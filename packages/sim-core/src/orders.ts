@@ -12,9 +12,10 @@ import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
 import {
-  OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS, type CellWork, type PathCell,
-  type PlacedStructure, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
+  OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
+  type CellWork, type PathCell, type PlacedStructure, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
 } from './works.js';
+import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
 import { cellsOfRuns, checkHigh, type AvenueAt } from './zones.js';
 import { coverFactors, landCoverAt, needsBridge, type LandCover, type LandCoverClass } from './landcover.js';
 
@@ -103,18 +104,24 @@ function checkPace(w: WorksParams, k: unknown): WorksPace {
   if (k !== 'normal' && !w.pace) throw new Error('a works pace needs works.pace in the params');
   return k as WorksPace;
 }
-/** R9 (§5.6): orders a pace cannot speed up: a station builds at its own pace, a co-financed order costs the city nothing. */
-function paceRefusal(o: WorksOrder): string | undefined {
-  if (o.placement?.kind === 'power_station') return 'a power station is built at its own pace, over its build months';
-  if (o.cofinanced) return 'a co-financed order is paid by its investor: its pace is theirs';
+/**
+ * R9 (§5.6): an order a pace cannot speed up, with the code the UI localizes. A station builds at its own pace; a
+ * co-financed order's pace is its investor's and is refused as a plain message (the city is not the payer).
+ */
+function paceRefusal(o: WorksOrder): { code: ValidationCode; message: string } | undefined {
+  if (o.placement?.kind === 'power_station') {
+    return { code: 'station_own_pace', message: 'a power station is built at its own pace, over its build months' };
+  }
   return undefined;
 }
+const investorPays = 'a co-financed order is paid by its investor: its pace is theirs';
 /** Set a new order's pace before its budget is priced (§5.6). */
 function withPace(o: WorksOrder, w: WorksParams, k: unknown): WorksOrder {
   const p = checkPace(w, k);
   if (p !== 'normal') {
     const why = paceRefusal(o);
-    if (why) throw new Error(why);
+    if (why) throw new SimValidationError(why.code, why.message);
+    if (o.cofinanced) throw new Error(investorPays);
     o.pace = p;
   }
   return o;
@@ -124,7 +131,8 @@ function setPace(s: GameState, wc: WorksContent, o: WorksOrder, k: unknown): voi
   const p = checkPace(wc.works, k);
   if ((o.pace ?? 'normal') === p) return;
   const why = p !== 'normal' ? paceRefusal(o) : undefined;
-  if (why) throw new Error(why);
+  if (why) throw new SimValidationError(why.code, why.message);
+  if (p !== 'normal' && o.cofinanced) throw new Error(investorPays);
   o.paceBase = { units: o.unitsDone, spent: o.spent };
   if (p === 'normal') delete o.pace; else o.pace = p;
   o.budget = costTo(o, wc.works, o.unitsTotal);
@@ -144,7 +152,7 @@ function checkPriority(p: Priority | undefined): Priority {
 const toCell = (s: GameState, xy: unknown): number => {
   if (!Array.isArray(xy) || xy.length !== 2 || !xy.every(Number.isSafeInteger)) throw new Error('expected an [x,y] cell');
   const [x, y] = xy as [number, number];
-  if (x < 0 || y < 0 || x >= s.grid.width || y >= s.grid.height) throw new Error(`cell ${x},${y} is off the grid`);
+  if (x < 0 || y < 0 || x >= s.grid.width || y >= s.grid.height) throw new SimValidationError('cell_off_grid', `cell ${x},${y} is off the grid`);
   return y * s.grid.width + x;
 };
 
@@ -245,15 +253,23 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     const zc = new Set(inZone);
     cells = [...new Set(cellsOfRuns(a.cells, s.grid))].sort((x, y) => x - y);
     for (const c of cells) {
-      if (!zc.has(c)) throw new Error(`cell ${c} is not in zone ${z.id}`);
-      if (!buildable(c)) throw new Error(`cell ${c} is not buildable: ${why(c)}`);
-      if (!eligible(c)) throw new Error(`cell ${c} is already formed, a road, or already has works`);
+      if (!zc.has(c)) throw new SimValidationError('cell_not_in_zone', `cell ${c} is not in zone ${z.id}`, { cell: c, zone: z.id });
+      if (!buildable(c)) {
+        const landCover = wc.landcover ? landCoverAt(wc.landcover, c) : undefined;
+        throw new SimValidationError('cell_not_buildable', `cell ${c} is not buildable: ${why(c)}`,
+          landCover ? { cell: c, landCover } : { cell: c });
+      }
+      if (!eligible(c)) {
+        throw new SimValidationError('cell_already_formed', `cell ${c} is already formed, a road, or already has works`, { cell: c });
+      }
     }
   } else {
-    if (wc.landcover && !inZone.some(buildable)) throw new Error(`zone ${z.id} has no formable land`);
+    if (wc.landcover && !inZone.some(buildable)) {
+      throw new SimValidationError('zone_no_formable', `zone ${z.id} has no formable land`, { zone: z.id });
+    }
     cells = inZone.filter((c) => buildable(c) && eligible(c));
   }
-  if (!cells.length) throw new Error(`zone ${z.id} has no cells left for site formation`);
+  if (!cells.length) throw new SimValidationError('zone_no_cells_left', `zone ${z.id} has no cells left for site formation`, { zone: z.id });
   const id = s.nextOrderId++;
   let units = 0;
   const added: CellWork[] = [];
@@ -310,7 +326,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
   const segments: number[][] = [];
   let run: number[] = [];
   for (const c of cells) {
-    if (seen.has(c)) throw new Error(`the road path crosses itself at cell ${c}`);
+    if (seen.has(c)) throw new SimValidationError('road_crosses_self', `the road path crosses itself at cell ${c}`, { cell: c });
     seen.add(c);
     // R8d (§5.12): a built or start road of a lower class is upgraded; any other road, or a queued cell, is stripped
     if (roads.has(c) && !queued.has(c) && rank(classes.get(c) ?? 'street') < rank(k)) { upgrades.add(c); run.push(c); continue; }
@@ -319,19 +335,19 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
       run = [];
       continue;
     }
-    if (!playable(s, c)) throw new Error(`cell ${c} is not playable land`);
-    if (feet.has(c)) throw new Error(`cell ${c} holds a structure`);
-    if (works.has(c)) throw new Error(`cell ${c} has works`);
+    if (!playable(s, c)) throw new SimValidationError('cell_not_playable', `cell ${c} is not playable land`, { cell: c });
+    if (feet.has(c)) throw new SimValidationError('cell_holds_structure', `cell ${c} holds a structure`, { cell: c });
+    if (works.has(c)) throw new SimValidationError('cell_has_works', `cell ${c} has works`, { cell: c });
     run.push(c);
   }
   if (run.length) segments.push(run);
-  if (!segments.length) throw new Error('that drag adds no new road');
+  if (!segments.length) throw new SimValidationError('road_no_new', 'that drag adds no new road');
   // either end of each segment may touch the network (R4.5): one drawn toward it is reversed, so it is built outward
   const touches = (c: number) => neighbours(c, s.grid.width, s.grid.height).some((n) => roads.has(n) || queued.has(n));
   const oriented = segments.map((seg) => {
     if (upgrades.has(seg[0]!) || touches(seg[0]!)) return seg;
     if (upgrades.has(seg[seg.length - 1]!) || touches(seg[seg.length - 1]!)) return [...seg].reverse();
-    throw new Error('a new road must start or end next to a road');
+    throw new SimValidationError('road_needs_connection', 'a new road must start or end next to a road');
   });
   const W = wc.works;
   return oriented.map((seg) => {
@@ -362,7 +378,7 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   const priority = checkPriority(a.priority);
   // R9 (§5.6): refused before anything is drawn, as withPace would refuse it
   if (checkPace(wc.works, a.pace) !== 'normal' && a.kind === 'power_station') {
-    throw new Error('a power station is built at its own pace, over its build months');
+    throw new SimValidationError('station_own_pace', 'a power station is built at its own pace, over its build months');
   }
   if (!(STRUCTURE_KINDS as readonly string[]).includes(a.kind)) throw new Error(`unknown structure kind ${a.kind}`);
   // R8c (§5.5): water is not an active constraint and the one-quarter power source is retired; both load, neither is ordered
@@ -372,10 +388,15 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   const placement: StructurePlacement = { kind: a.kind, cell, attach, capacity: sp.capacity,
     ...(a.kind === 'facility' ? { facility: a.facility } : {}) };
   checkPlacement(s, placement);
-  if (roadSet(s, wc.network).has(cell) || queuedPath(s).has(cell)) throw new Error(`cell ${cell} is a road`);
-  if (footprints(s).has(cell)) throw new Error(`cell ${cell} already holds a structure`);
+  if (roadSet(s, wc.network).has(cell) || queuedPath(s).has(cell)) {
+    throw new SimValidationError('cell_is_road', `cell ${cell} is a road`, { cell });
+  }
+  if (footprints(s).has(cell)) throw new SimValidationError('cell_holds_structure', `cell ${cell} already holds a structure`, { cell });
   const fx = sp.forex_usd ?? 0;
-  if (fx > s.fiscal.balances.forex) throw new Error(`the structure needs ${fx} USD of forex quota; ${s.fiscal.balances.forex} is left`);
+  if (fx > s.fiscal.balances.forex) {
+    throw new SimValidationError('structure_needs_forex', `the structure needs ${fx} USD of forex quota; ${s.fiscal.balances.forex} is left`,
+      { need: fx, have: s.fiscal.balances.forex });
+  }
   const id = s.nextOrderId++;
   if (fx > 0) post(s, 'import', 'forex', -fx, `works.${id}`);
   const o: WorksOrder = { id, kind: 'structure', priority, paused: false, committed: s.date, stage: 'queued',
@@ -445,7 +466,7 @@ function cancelWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     const fx = -s.fiscal.ledger.filter((l) => l.ref === `works.${o.id}` && l.account === 'forex').reduce((n, l) => n + l.amount, 0);
     if (fx > 0) post(s, 'import', 'forex', fx, `cancel:works.${o.id}`);
   }
-  if (units === 0) throw new Error(`works order ${o.id} has no unstarted work to cancel there`);
+  if (units === 0) throw new SimValidationError('cancel_no_unstarted', `works order ${o.id} has no unstarted work to cancel there`, { order: o.id });
   shrink(s, o, wc.works, units);
   afterCancel(s, wc.params);
 }
@@ -467,7 +488,7 @@ export function applyWorksAction(s: GameState, wc: WorksContent, a: PlayerAction
     const o = findOrder(s, a.order);
     if (!Number.isSafeInteger(a.crews) || a.crews < 1) throw new Error('crews must be a whole number >= 1');
     const max = wc.works.crew_per_order * 10;
-    if (a.crews > max) throw new Error(`crews may be at most ${max} per order`);
+    if (a.crews > max) throw new SimValidationError('crews_over_max', `crews may be at most ${max} per order`, { max });
     if (a.crews === wc.works.crew_per_order) delete o.crew; else o.crew = a.crews;
   } else if (a.type === 'set_works_pace') {
     if (a.pace === undefined) throw new Error('a pace is needed');
@@ -637,16 +658,21 @@ export interface WorksEstimate {
   byClass?: Partial<Record<LandCoverClass, number>>;   // a service order's cells by land-cover class, with the layer
   crewPerMonth: number; months: number;     // at full pace: no more than crew_per_order a month
 }
-export type WorksPreview = { ok: true; orders: WorksEstimate[] } | { ok: false; error: string };
+export type WorksPreview = { ok: true; orders: WorksEstimate[] }
+  | { ok: false; error: string; code?: ValidationCode; meta?: ValidationMeta };
 
 /**
  * What these actions would commit (§13.2), from a clone through the same validation: the state is untouched, so a
- * preview never spends. `apply` is the turn-action path (step.ts applyTurnAction).
+ * preview never spends. `apply` is the turn-action path (step.ts applyTurnAction). R13 A3: a refusal carries its code
+ * and facts, so the UI shows its own localized words rather than sim-core's English.
  */
 export function previewWorks(s: GameState, w: WorksParams, actions: readonly PlayerAction[],
   apply: (state: GameState, a: PlayerAction) => void, landcover?: LandCover): WorksPreview {
   const c = cloneState(s);
-  try { for (const a of actions) apply(c, a); } catch (e) { return { ok: false, error: (e as Error).message }; }
+  try { for (const a of actions) apply(c, a); } catch (e) {
+    if (e instanceof SimValidationError) return { ok: false, error: e.message, code: e.code, meta: e.meta };
+    return { ok: false, error: (e as Error).message };
+  }
   const forex = (id: number) => c.fiscal.ledger.filter((l) => l.ref === `works.${id}` && l.account === 'forex')
     .reduce((n, l) => n - l.amount, 0);
   return { ok: true, orders: c.worksOrders.filter((o) => o.id >= s.nextOrderId).map((o): WorksEstimate => ({

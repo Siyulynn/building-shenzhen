@@ -5,8 +5,8 @@
  * changes the session. Canvas text is limited to place labels, which stay bilingual (§11.1).
  */
 import { isFormable, landCoverAt, type GameState, type Slice, type StartSite } from '@sz/sim-core';
-import { bi } from './strings.js';
-import { REFERENCE_COLOR, USE_COLOR, areaAt, areaBox, areaName, playableBox, siteName, sliceBox, type HistoricalRoad, type HistoricalZone } from './views.js';
+import type { L } from './strings.js';
+import { REFERENCE_COLOR, SHORT_AREA, USE_COLOR, areaAt, areaBox, playableBox, siteName, sliceBox, type HistoricalRoad, type HistoricalZone } from './views.js';
 
 /** The present-day Shenzhen limit, loaded from data/starts/slice_city_border.json (reference only). */
 export interface CityBorder {
@@ -446,12 +446,37 @@ export class SliceMap {
     for (const zone of zones) {
       if (this.cellPx >= 8 && !this.drawMode) {                 // labels at a readable zoom; the flyout lists them before that
         const [lx, ly] = zone.label;
-        ctx.font = `bold ${10 * px}px "Courier New", Courier, ui-monospace, SimHei, "Heiti SC", "Microsoft YaHei", sans-serif`;
-        ctx.textAlign = 'left';
-        ctx.lineWidth = 3.5 * px; ctx.strokeStyle = 'rgba(243,236,216,.95)';
-        ctx.strokeText(bi(zone.name), lx + .4, ly + .3);
-        ctx.fillStyle = '#5c1f24'; ctx.fillText(bi(zone.name), lx + .4, ly + .3);
+        this.drawBiLabel(zone.name, lx + .4, ly + .3, px, {
+          size: 10, fill: '#5c1f24', stroke: 'rgba(243,236,216,.95)', align: 'left',
+        });
       }
+    }
+    ctx.restore();
+  }
+
+  /** R13 A3: stack bilingual place labels (bold ZH above smaller EN) so both languages stay legible without horizontal overlap. */
+  private drawBiLabel(name: L, x: number, y: number, px: number,
+    opts: { size: number; fill: string; stroke: string; align?: CanvasTextAlign; alpha?: number }) {
+    const { ctx } = this;
+    const face = '"Courier New", Courier, ui-monospace, SimHei, "Heiti SC", "Microsoft YaHei", sans-serif';
+    ctx.save();
+    ctx.textAlign = opts.align ?? 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = opts.alpha ?? 1;
+    ctx.strokeStyle = opts.stroke;
+    ctx.fillStyle = opts.fill;
+    ctx.font = `bold ${opts.size * px}px ${face}`;
+    ctx.lineWidth = 3.5 * px;
+    ctx.strokeText(name.zh, x, y);
+    ctx.fillText(name.zh, x, y);
+    if (name.en && name.en !== name.zh) {
+      const sub = opts.size * 0.76;
+      const dy = opts.size * 0.98 * px;
+      ctx.font = `${sub * px}px ${face}`;
+      ctx.lineWidth = 2.8 * px;
+      ctx.strokeText(name.en, x, y + dy);
+      ctx.fillText(name.en, x, y + dy);
     }
     ctx.restore();
   }
@@ -505,13 +530,14 @@ export class SliceMap {
       const x = sx / a.cells.length + (offset[a.id]?.[0] ?? 0);
       const y = sy / a.cells.length + (offset[a.id]?.[1] ?? 0);
       const playable = a.access === 'playable';
-      ctx.font = `${playable ? 'bold ' : ''}${(playable ? 11 : 9.5) * px}px "Courier New", Courier, ui-monospace, SimHei, "Heiti SC", "Microsoft YaHei", sans-serif`;
-      ctx.globalAlpha = playable ? 1 : 0.72;
-      ctx.lineWidth = 3.5 * px; ctx.strokeStyle = playable ? 'rgba(243,236,216,.92)' : 'rgba(31,26,21,.85)'; ctx.lineJoin = 'round';
-      const label = areaName(sc.state, a.id).en;
-      ctx.strokeText(label, x, y);
-      ctx.fillStyle = playable ? '#2b1d17' : '#f0e3c4';
-      ctx.fillText(label, x, y);
+      const name: L = SHORT_AREA[a.id] ?? a.name ?? { zh: `片区 ${a.id}`, en: `Area ${a.id}` };
+      this.drawBiLabel(name, x, y, px, {
+        size: playable ? 11.5 : 9.5,
+        fill: playable ? '#2b1d17' : '#f0e3c4',
+        stroke: playable ? 'rgba(243,236,216,.92)' : 'rgba(31,26,21,.85)',
+        align: 'center',
+        alpha: playable ? 1 : 0.72,
+      });
     }
     ctx.restore();
   }
@@ -643,11 +669,9 @@ export class SliceMap {
       ctx.fillStyle = s.layer === 'settlement' ? '#ffc78e' : s.layer === 'landmark' ? '#a3e7ff' : '#c3df92';
       if (!(s.layer === 'settlement' && this.cellPx >= CORE_ZOOM_PX)) ctx.fillRect(x + (1 - size) / 2, y + (1 - size) / 2, size, size);
       if (px <= 1 / 20) {
-        ctx.font = `bold ${11 * px}px "Courier New", Courier, ui-monospace, SimHei, "Heiti SC", "Microsoft YaHei", sans-serif`;
-        ctx.strokeStyle = 'rgba(243,236,216,.92)'; ctx.lineWidth = 3.5 * px; ctx.lineJoin = 'round';
-        const label = bi(siteName(s));                  // a place label: bilingual in both languages (§11.1)
-        ctx.strokeText(label, x + 1.1, y + .7);
-        ctx.fillStyle = '#2b1d17'; ctx.fillText(label, x + 1.1, y + .7);
+        this.drawBiLabel(siteName(s), x + 1.1, y + .4, px, {
+          size: 11, fill: '#2b1d17', stroke: 'rgba(243,236,216,.92)', align: 'left',
+        });
       }
     }
     void sc;

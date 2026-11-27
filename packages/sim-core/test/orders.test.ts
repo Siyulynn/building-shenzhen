@@ -1,7 +1,7 @@
 /** R2: municipal works orders, placement and the preview (buildings-and-construction §13.2; phase1-slice §12 R2). */
 import { describe, expect, it } from 'vitest';
 import {
-  Rng, SAVE_VERSION, applyTurnAction, landCoverAt, needsBridge, cellsOfRuns, createTickSteps, firstOption, liveOrder, loadGame, post, previewWorks, replay,
+  Rng, SAVE_VERSION, SimValidationError, applyTurnAction, landCoverAt, needsBridge, cellsOfRuns, createTickSteps, firstOption, liveOrder, loadGame, post, previewWorks, replay,
   runMonths, saveFromJson, saveGame, saveToJson, spatialViews, step, templateZoneAction, unspentCommitments,
   type CellRuns, type GameState, type PlayerAction, type WorksOrder,
 } from '../src/index.js';
@@ -96,6 +96,24 @@ describe('R2 placement validates the map', () => {
     apply(s, { type: 'place_structure', kind: 'power_substation', cell: [356, 345], attach: [356, 346] });
     expect(s.fiscal.balances.forex).toBe(forex - WORKS.structures.power_substation.forex_usd!);
     expect(() => apply(s, { type: 'place_structure', kind: 'power_substation', cell: [356, 345], attach: [356, 346] })).toThrow(/already holds/);
+  });
+
+  it('a refusal carries a stable code and its facts, and keeps sim-core\'s English message (R13 A3)', () => {
+    const s = funded();
+    let caught: unknown;
+    try { apply(s, { type: 'place_structure', kind: 'power_substation', cell: [356, 346], attach: [356, 346] }); } catch (e) { caught = e; }
+    expect(caught).toBeInstanceOf(SimValidationError);
+    const e = caught as SimValidationError;
+    expect(e.code).toBe('cell_is_road');
+    expect(e.meta).toEqual({ cell: at(356, 346) });
+    expect(e.message).toBe(`cell ${at(356, 346)} is a road`);     // unchanged: the CLI and older tests read it
+    // the preview hands the same code and facts to the UI instead of only an English string
+    const p = previewWorks(s, WORKS, [{ type: 'place_structure', kind: 'power_substation', cell: [356, 345], attach: [358, 345] }], apply);
+    expect(p).toMatchObject({ ok: false, code: 'attach_not_adjacent', meta: { cell: at(356, 345) } });
+    // a plain Error (no code) stays a plain refusal
+    const q = previewWorks(s, WORKS, [{ type: 'commit_works', zone: 999 }], apply);
+    expect(q).toMatchObject({ ok: false, error: 'no zone 999' });
+    expect(q.ok === false && q.code).toBeUndefined();
   });
 
   it('builds a placed source once its attach cell is a road, and its capacity then supplies along the network', () => {

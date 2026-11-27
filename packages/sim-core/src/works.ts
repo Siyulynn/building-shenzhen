@@ -11,6 +11,8 @@ import type { StartNetwork } from './sites.js';
 import type { GameState } from './state.js';
 import type { YM } from './ym.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
+import { SimValidationError } from './validation.js';
+export * from './validation.js';
 
 export const WORK_STAGES = ['planned', 'servicing', 'serviced'] as const;
 export type WorkStage = (typeof WORK_STAGES)[number];
@@ -110,9 +112,9 @@ export function commitCellWorks(s: GameState, zoneId: number, cells: readonly nu
   const taken = new Set(s.cellWorks.map((w) => w.cell));
   const fresh = [...new Set(cells)].sort((a, b) => a - b);
   for (const c of fresh) {
-    if (!inZone.has(c)) throw new Error(`cell ${c} is not in zone ${zoneId}`);
-    if (taken.has(c)) throw new Error(`cell ${c} already has works`);
-    if (served.has(c)) throw new Error(`cell ${c} is already serviced`);
+    if (!inZone.has(c)) throw new SimValidationError('cell_not_in_zone', `cell ${c} is not in zone ${zoneId}`, { cell: c, zone: zoneId });
+    if (taken.has(c)) throw new SimValidationError('cell_has_works', `cell ${c} already has works`, { cell: c });
+    if (served.has(c)) throw new SimValidationError('cell_already_formed', `cell ${c} is already serviced`, { cell: c });
   }
   const added = fresh.map((cell): CellWork => ({ cell, zone: zoneId, workTotal: workPerCell, workDone: 0, stage: 'planned' }));
   s.cellWorks = [...s.cellWorks, ...added].sort((a, b) => a.cell - b.cell);
@@ -147,11 +149,13 @@ export interface StructurePlacement { kind: StructureKind; cell: number; attach:
 /** placeStructure's checks alone: throws on a bad placement, changes nothing. */
 export function checkPlacement(s: GameState, p: StructurePlacement): void {
   if (!(STRUCTURE_KINDS as readonly string[]).includes(p.kind)) throw new Error(`unknown structure kind ${p.kind}`);
-  if (!onGrid(s, p.cell) || !onGrid(s, p.attach)) throw new Error('structure cell off the grid');
-  if (!s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, p.cell))) throw new Error(`cell ${p.cell} is not playable land`);
+  if (!onGrid(s, p.cell) || !onGrid(s, p.attach)) throw new SimValidationError('cell_off_grid', 'structure cell off the grid');
+  if (!s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, p.cell))) {
+    throw new SimValidationError('cell_not_playable', `cell ${p.cell} is not playable land`, { cell: p.cell });
+  }
   const w = s.grid.width, d = p.attach - p.cell;
   const adjacent = d === 0 || d === w || d === -w || (Math.abs(d) === 1 && Math.floor(p.attach / w) === Math.floor(p.cell / w));
-  if (!adjacent) throw new Error(`attach cell ${p.attach} does not touch cell ${p.cell}`);
+  if (!adjacent) throw new SimValidationError('attach_not_adjacent', `attach cell ${p.attach} does not touch cell ${p.cell}`, { cell: p.cell });
   if (!isCount(p.capacity, 0)) throw new Error(`invalid capacity: ${p.capacity}`);
   if ((p.kind === 'facility') !== (typeof p.facility === 'string' && p.facility.length > 0)) {
     throw new Error('a facility, and only a facility, names its facility type');

@@ -9,6 +9,7 @@ import type { SliceParams } from './params.js';
 import type { GameState, PlayerAction } from './state.js';
 import { addObligation } from './fiscal.js';
 import type { YM } from './ym.js';
+import { SimValidationError } from './validation.js';
 
 /** The city's purchased power: each purchase joins the pool from `from` (R8c). Absent before R8c's saves. */
 export interface PowerState { purchases: { kw: number; from: YM }[] }
@@ -91,7 +92,9 @@ export function buyPower(s: GameState, p: SliceParams, a: PlayerAction & { type:
   if (!Number.isInteger(a.kw) || a.kw <= 0) throw new Error('buy_power needs a whole kw > 0');
   const { arrived, pending } = importedKw(s);
   if (arrived + pending + a.kw > I.max_kw) {
-    throw new Error(`the line carries at most ${I.max_kw} kW; ${arrived + pending} kW is bought or on order`);
+    throw new SimValidationError('power_import_cap',
+      `the line carries at most ${I.max_kw} kW; ${arrived + pending} kW is bought or on order`,
+      { max: I.max_kw, used: arrived + pending });
   }
   const from = s.date + I.lead_months;
   s.power = { purchases: [...s.power.purchases, { kw: a.kw, from }] };

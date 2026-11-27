@@ -6,11 +6,11 @@
  * the detail after 'Could not apply' (§11.1). The language is never part of a session.
  */
 import {
-  Rng, createInitialState, createTickSteps, isFinished, runQuarter,
+  Rng, SimValidationError, createInitialState, createTickSteps, isFinished, runQuarter,
   type GameState, type PlayerAction, type Slice, type TickStep,
 } from '@sz/sim-core';
 import { T, type L } from './strings.js';
-import { dropQueued } from './views.js';
+import { dropQueued, formatValidationError } from './views.js';
 
 export type Mode = 'turn' | 'paused' | 'over';
 /** An error to show: what went wrong (a string-table entry) and, if any, a detail (ids, or sim-core's own message). */
@@ -119,7 +119,7 @@ export function submit(x: Session): Session {
   try {
     r = runQuarter(x.state, outgoing(x), x.rng, x.steps);
   } catch (e) {
-    return { ...x, rng: Rng.load(saved), error: simError(e) };
+    return { ...x, rng: Rng.load(saved), error: simError(e, x.state) };
   }
   const base = { slice: x.slice, steps: x.steps, seed: x.seed, rng: x.rng, state: r.state, answers: {}, queue: [] };
   if (r.status === 'paused') {
@@ -129,5 +129,10 @@ export function submit(x: Session): Session {
   return { ...base, mode: 'over', turnStart: x.turnStart, lastTurnStart: x.turnStart };
 }
 
-/** An error sim-core threw: 'Could not apply' and sim-core's own message, in English, as the detail. */
-export const simError = (e: unknown): UiError => err(T.error, e instanceof Error ? e.message : String(e));
+/**
+ * An error sim-core threw. R13 A3: a refused action (`SimValidationError`) is shown in the player's own words, with the
+ * site named; anything else keeps 'Could not apply' and sim-core's own English message as the detail (§11.1).
+ */
+export const simError = (e: unknown, s?: GameState): UiError =>
+  e instanceof SimValidationError && s ? { what: formatValidationError(s, e.code, e.meta) }
+    : err(T.error, e instanceof Error ? e.message : String(e));

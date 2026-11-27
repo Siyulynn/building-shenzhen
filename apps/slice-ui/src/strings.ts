@@ -3,7 +3,7 @@
  * of them (src/lang.ts). They name mechanics only: no dates, figures, names or claims. Content names (events,
  * investors, projects, teams, areas, leaders, zones) come from content, never from here.
  */
-import type { LocalizedString } from '@sz/sim-core';
+import type { LocalizedString, ValidationCode } from '@sz/sim-core';
 
 export type L = LocalizedString;
 const l = (zh: string, en: string): L => ({ zh, en });
@@ -26,7 +26,7 @@ export const OPTIONS: Readonly<Record<string, L>> = {
   use_land_money: l('动用土地收入', 'Use land money'),
   austerity: l('削减开支', 'Cut spending'),
 };
-export const ACCEPT_ZONE = l('接受，落户', 'Accept, sited in');
+export const ACCEPT_ZONE = l('接受，落户：', 'Accept, sited in');
 export const ACCEPT_PREMISES = l('接受，用现有厂房：', 'Accept, in existing premises in');
 export const ZONE = l('区块', 'Zone');
 export const NEW_ZONE = l('新区块', 'New zone');
@@ -143,7 +143,7 @@ export const TOOL_HINT: Readonly<Record<string, L>> = {
 export const CHIP_STAT: Readonly<Record<string, L>> = {
   crews: l('施工力量 · 已承诺', 'Crews · committed'), works: l('进行中／停滞', 'Running / stalled'),
   forProjects: l('项目资金', 'For projects'), commitments: l('已承诺 · 之后', 'Committed · after'),
-  residents: l('常住人口', 'Residents'), turnedAway: l('找不到床位', 'Turned away'),
+  residents: l('常住人口', 'Residents'), turnedAway: l('缺住房', 'Turned away'),
   gdp: l('本季度GDP', 'GDP, quarter'), vacancies: l('空缺岗位', 'Vacancies'),
   scrutiny: l('上级关注', 'Scrutiny'), targets: l('考核达标', 'Targets met'),
 };
@@ -156,7 +156,7 @@ export const CUE: Readonly<Record<string, L>> = { i: l('工', 'I'), c: l('商', 
 export const CUE_INPUT: Readonly<Record<string, L>> = {
   industrialDemand: l('工业用地需求', 'Industrial floor demand'), headroom: l('新企业的水电余量', 'Utility headroom for a new firm'),
   spending: l('消费带动的正式服务岗位', 'Formal service jobs from spending'), shopPosts: l('有铺面的正式岗位', 'Formal posts with shop floor'),
-  crowding: l('出租屋拥挤度', 'Rental crowding'), turnedAway: l('上月找不到床位的人', 'Turned away last month'),
+  crowding: l('出租屋拥挤度', 'Rental crowding'), turnedAway: l('上月缺住房人数', 'Turned away last month'),
 };
 /** R8a (phase1-slice §5.5): the land-cover classes; the four formable ones say so. */
 export const LAND_COVER: Readonly<Record<string, L>> = {
@@ -203,7 +203,7 @@ export const T = {
   remove: l('移除', 'Remove'),
   error: l('无法执行', 'Could not apply'),
   residents: l('常住人口', 'Residents'),
-  presentNonlocal: l('外来人口（在地）', 'Non-locals present'),
+  presentNonlocal: l('在地外来人口', 'Non-locals present'),
   firmJobs: l('企业岗位', 'Firm jobs posted'), offerJobs: l('提供岗位', 'Jobs offered'),
   gdpQuarter: l('本季度GDP（元）', "The quarter's GDP (yuan)"),
   gdpYear: l('全年GDP', "A year's GDP"),
@@ -233,6 +233,10 @@ export const T = {
   freightCapacity: l('容量 进/出', 'Capacity in / out'), freightRoute: l('片区至口岸的最弱路段', 'Weakest link, area to gateway'),
   freightHint: l('口岸容量为设计设定，非历史数据', 'Gateway capacities are design settings, not historical figures'),
   buyPowerHint: l('全市购电：到货前有等待期，到货后每月付费；线路有上限', 'A city purchase: it arrives after a wait, then is paid monthly; the line has a ceiling'),
+  powerBuyQueued: l('已加入本季购电计划（结束本季生效）', 'Power purchase queued (applies on End Quarter)'),
+  drawCredit: l('提取建设信贷', 'Draw construction credit'),
+  noLandToZone: l('此处没有可划区的空地', 'No land here can be zoned'),
+  offMap: l('所选位置超出了地图范围', 'Outside the map'),
   facilities: l('公共设施', 'Facilities'), schoolPlaces: l('学位', 'School places'), clinicVisits: l('门诊量', 'Clinic visits'),
   policePosts: l('派出所', 'Police posts'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
   firms: l('企业', 'Firms'), pickArea: l('点击地图上的片区', 'Click an area on the map'),
@@ -315,7 +319,7 @@ export const T = {
   worksQueue: l('工程队列', 'Works queue'), remaining: l('剩余费用', 'Remaining cost'),
   pause: l('暂停', 'Pause'), resume: l('恢复', 'Resume'),
   crewsInUse: l('在用施工力量／总数', 'Crews in use / total'), worksRunning: l('进行中／停滞的工程', 'Works running / stalled'),
-  netQuarter: l('每季度净收支', 'Net per quarter'), turnedAway: l('找不到床位的人', 'Turned away'),
+  netQuarter: l('每季度净收支', 'Net per quarter'), turnedAway: l('缺住房人数', 'Turned away'),
   vacancies: l('可到达的空缺岗位', 'Accessible vacancies'), targetsMet: l('达标的考核指标', 'Review targets met'),
   demandCue: l('需求', 'Demand'), low: l('偏低', 'low'), exports: l('出口（美元，本季度）', 'Exports (USD, this quarter)'),
   newZone: l('新区块', 'new zone'), queued: l('本回合', 'this turn'), stocks: l('区块与片区的存量', 'Zone and area stock'),
@@ -423,6 +427,33 @@ export const T = {
   sezResultDone: l('继续', 'Continue'),
 } as const satisfies Record<string, L>;
 
+/** R13 A3: a refused action's words, keyed by the sim's stable `ValidationCode` (formatValidationError adds the site). */
+export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
+  cell_is_road: l('该格已是道路，请选择临路的空地', 'That cell is a road — choose a cell beside a road instead'),
+  cell_holds_structure: l('该格已有设施建筑', 'That cell already holds a structure'),
+  cell_not_playable: l('该格不在可开发片区之内', 'That cell is outside the playable areas'),
+  cell_has_works: l('该格已有在建工程', 'That cell already has works underway'),
+  cell_already_zoned: l('该格已属于其他区块', 'That cell is already in another zone'),
+  cell_not_buildable: l('该格地形不可平整建设', 'That terrain cannot be formed for building'),
+  cell_already_formed: l('该格已平整、已是道路或已有工程', 'That cell is already formed, a road, or already has works'),
+  cell_not_in_zone: l('该格不在所选区块内', 'That cell is not inside the selected zone'),
+  cell_off_grid: l('所选位置超出了地图范围', 'That position is outside the map'),
+  zone_no_formable: l('该区块内没有可平整的土地', 'That zone has no formable land'),
+  zone_no_cells_left: l('该区块已没有剩余待平整地块', 'That zone has no cells left for site formation'),
+  zone_empty: l('划区至少需要一个可划地块', 'A zone needs at least one usable cell'),
+  road_no_new: l('这次拖画没有新增道路', 'That drag adds no new road'),
+  road_needs_connection: l('新修道路必须与现有道路相连', 'A new road must connect to an existing road'),
+  road_crosses_self: l('道路路径不能与自身交叉', 'The road path cannot cross itself'),
+  station_own_pace: l('发电厂按固定工期施工，不能加急', 'A power station builds on its own schedule and cannot be rushed'),
+  structure_needs_forex: l('外汇额度不足，无法开工建设', 'Not enough foreign-exchange quota to build this structure'),
+  high_intensity_locked: l('高强度开发尚未开放', 'High-intensity zoning is not available yet'),
+  high_intensity_needs_avenue: l('高强度区块必须紧邻主干道', 'High-intensity zoning requires an avenue beside the zone'),
+  cancel_no_unstarted: l('该工程此处已无未动工部分可取消', 'That works order has no unstarted work left to cancel here'),
+  power_import_cap: l('购电线路已达上限', 'Power import line is at capacity'),
+  crews_over_max: l('单个工程施工队数量已达上限', 'Crews per order exceed the allowed limit'),
+  attach_not_adjacent: l('接入点必须紧邻设施所在格', 'The road attachment must be adjacent to the structure cell'),
+};
+
 /** R9 (§5.6): the works pace steps. */
 export const PACE: Readonly<Record<string, L>> = { normal: l('正常', 'Normal'), push: l('加快', 'Push'), all_out: l('全力', 'All-out') };
 /** R9 (§11.2): the news desks, as the briefing's headings. */
@@ -461,7 +492,7 @@ export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
-  INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
+  INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
 };
 
 /** Both names, Chinese first: how a place label reads in either language. */

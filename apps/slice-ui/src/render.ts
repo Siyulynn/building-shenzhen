@@ -36,6 +36,7 @@ export interface UiState {
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
+  toast?: L;                                   // R13 A3: immediate confirmation feedback (e.g. buy power)
 }
 export const initialUi = (slice: Slice): UiState => ({
   layer: 'areas', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
@@ -181,7 +182,8 @@ export function renderStack(v: View): string {
   const decide = answeredCards.length
     ? `${t(S.T.pendingDecisions)} ${cards} · ${answeredCards.length} ${t(S.T.chosenCount)} · ${must} ${t(S.T.toAnswer)}`
     : `${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}`;
-  return `${error}${over}${renderReadinessStrip(v)}${queue}
+  const toast = v.ui.toast ? `<div class="toast" role="status">${t(v.ui.toast)}</div>` : '';
+  return `${toast}${error}${over}${renderReadinessStrip(v)}${queue}
     <button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
     <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${decide}</button>
     ${go}`;
@@ -486,16 +488,19 @@ function drawerEconomy(v: View): string {
   const bySector = new Map<string, { jobs: number; filled: number }>();
   for (const j of s.labour.jobs) { const r = bySector.get(j.sector) ?? { jobs: 0, filled: 0 }; bySector.set(j.sector, { jobs: r.jobs + j.jobs, filled: r.filled + j.filled }); }
   const exportsQ = s.history.exports.slice(-3).reduce((a, n) => a + n, 0);
+  const exportsUsd = exportsQ / (v.slice.params.fiscal.forex.yuan_per_usd || 1);
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
   const pw = powerView(s, v.slice);
+  const queuedBuyKw = v.x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
   return `<h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
-      ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsQ)}`)}</table>
+      ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
     <h2>${t(S.T.powerPool)}</h2><table>${tr(S.T.powerLocal, num(pw.local))}${tr(S.T.powerBought, num(pw.imported))}
       ${tr(S.T.powerOnOrder, num(pw.onOrder))}${tr(S.T.powerStations, num(pw.stations))}${tr(S.T.powerSited, num(pw.sited))}${tr(S.T.powerSpare, num(pw.spare))}
       ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
     <div class="muted">${t(S.T.buyPowerHint)}</div>
     ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)   // R9 (§11.2)
       : `<button data-act="buyPower" data-kw="${pw.step}" ${pw.step > 0 ? off(v) : 'disabled'}>${t(S.T.buyPower)} ${num(pw.step)} kW</button>`}
+    ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
     <h2>${t(S.T.utilities)}</h2><table>${areas.map((a) => tr(a.name, `${num(a.utilities.powerCap)} kW`)).join('')}</table>${drawerFreight(v)}`;
 }
 

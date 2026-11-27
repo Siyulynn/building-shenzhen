@@ -263,6 +263,7 @@ document.addEventListener('click', (e) => {
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!t) return;
   const d = t.dataset;
+  delete ui.toast;
   switch (d.act) {
     // R12: menus
     case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
@@ -344,7 +345,11 @@ document.addEventListener('click', (e) => {
     case 'permit': return act({ type: 'set_permit_regime', regime: d.v as never });
     case 'cancel': return act({ type: 'cancel_project', project: Number(d.id) });
     case 'team': return act({ type: 'contract_team', team: d.id!, mode: 'pool' });
-    case 'buyPower': return act({ type: 'buy_power', kw: Number(d.kw) });
+    case 'buyPower': {
+      const kw = Number(d.kw);
+      ui.toast = { zh: `+${kw} kW · ${T.powerBuyQueued.zh}`, en: `+${kw} kW · ${T.powerBuyQueued.en}` };
+      return act({ type: 'buy_power', kw });
+    }
     case 'pauseOrder': return act({ type: 'set_works_paused', order: Number(d.id), paused: d.paused === '1' });
     case 'orderCrews': return act({ type: 'set_works_crews', order: Number(d.id), crews: Number(d.crews) });
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });

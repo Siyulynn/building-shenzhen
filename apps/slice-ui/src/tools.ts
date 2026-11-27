@@ -6,11 +6,12 @@
 import {
   applyTurnAction, cellsOfRuns, expandPath, liveOrder, playableAreaOf, previewWorks, runsOfCells, templateZoneAction,
   type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
+  type ValidationCode, type ValidationMeta,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { actionLabel, clipZone, previewZone, queuedZoneIds } from './views.js';
+import { actionLabel, clipZone, formatValidationError, previewZone, queuedZoneIds } from './views.js';
 
 export const TOOLS = ['select', 'road', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -46,18 +47,20 @@ const onGrid = (s: GameState, [x, y]: XY) => x >= 0 && y >= 0 && x < s.grid.widt
 const inRuns = (runs: CellRuns, x: number, y: number) => runs.some(([ry, x0, x1]) => ry === y && x >= x0 && x <= x1);
 
 /** The orders the queue alone creates: cached per queue, since previewWorks clones the state. */
-const BASE = new WeakMap<readonly PlayerAction[], { state: GameState; n: number; error?: string }>();
-function previewOrders(x: Session, actions: readonly PlayerAction[]): { ok: true; orders: WorksEstimate[] } | { ok: false; error: string } {
+const BASE = new WeakMap<readonly PlayerAction[],
+  { state: GameState; n: number; error?: string; code?: ValidationCode; meta?: ValidationMeta }>();
+function previewOrders(x: Session, actions: readonly PlayerAction[]): { ok: true; orders: WorksEstimate[] }
+  | { ok: false; error: string; code?: ValidationCode; meta?: ValidationMeta } {
   const works = x.slice.params.works;
   if (!works) return { ok: false, error: 'no works params' };
   const apply = (st: GameState, a: PlayerAction) => applyTurnAction(st, a, x.steps);
   let base = BASE.get(x.queue);
   if (!base || base.state !== x.state) {
     const p = previewWorks(x.state, works, x.queue, apply, x.slice.tick.landcover);
-    base = p.ok ? { state: x.state, n: p.orders.length } : { state: x.state, n: 0, error: p.error };
+    base = p.ok ? { state: x.state, n: p.orders.length } : { state: x.state, n: 0, error: p.error, code: p.code, meta: p.meta };
     BASE.set(x.queue, base);
   }
-  if (base.error !== undefined) return { ok: false, error: base.error };
+  if (base.error !== undefined) return { ok: false, error: base.error, code: base.code, meta: base.meta };
   const p = previewWorks(x.state, works, [...x.queue, ...actions], apply, x.slice.tick.landcover);
   return p.ok ? { ok: true, orders: p.orders.slice(base.n) } : p;
 }
@@ -120,10 +123,10 @@ function summarize(orders: readonly WorksEstimate[], area: number, cells: number
   };
 }
 
-/** Try the actions on the queue; a refusal is sim-core's reason. */
+/** Try the actions on the queue; a refusal is its localized words (R13 A3) or sim-core's reason. */
 function tryActions(x: Session, actions: PlayerAction[], area: number, cells = 0, note?: L): Plan {
   const p = previewOrders(x, actions);
-  if (!p.ok) return refused(S.T.refused, p.error);
+  if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta)) : refused(S.T.refused, p.error);
   return { kind: 'actions', actions, preview: summarize(p.orders, area, cells, note) };
 }
 
@@ -132,7 +135,7 @@ const nextQueuedZone = (x: Session) => x.state.nextZoneId + x.queue.filter((a) =
 
 /** A zone and, unless Plan only, its servicing (§11.2). */
 function zonePlan(x: Session, o: ToolOptions, a: PlayerAction & { type: 'create_zone' }): Plan {
-  if (!a.runs.length) return refused(S.T.refused, 'no land here can be zoned');
+  if (!a.runs.length) return refused(S.T.noLandToZone);
   const zone = nextQueuedZone(x);
   const actions: PlayerAction[] = [a, ...(o.planOnly ? [] : [{ type: 'commit_works' as const, zone }])];
   const first = cellsOfRuns(a.runs, x.state.grid)[0]!;
@@ -238,7 +241,7 @@ function planGestureAt(x: Session, o: ToolOptions, g: Gesture): Plan {
   const s = x.state;
   if (g.tool === 'select') return { kind: 'none' };
   if (x.mode !== 'turn') return refused(S.T.turnStartOnly);
-  if (!onGrid(s, g.from) || !onGrid(s, g.to)) return refused(S.T.refused, 'off the map');
+  if (!onGrid(s, g.from) || !onGrid(s, g.to)) return refused(S.T.offMap);
   // R11.1: name the common refusal in the UI's words instead of sim-core's raw cell index.
   const fromArea = playableAreaOf(s, idx(s, g.from)), toArea = playableAreaOf(s, idx(s, g.to));
   if (g.tool === 'zone' && !fromArea && !toArea) return refused(S.T.outsidePlayable);
@@ -314,7 +317,7 @@ export function planGesture(x: Session, o: ToolOptions, g: Gesture): Plan {
   if (plan.kind !== 'actions' || !o.pace || o.pace === 'normal' || !plan.actions.some(isPacedAction)) return plan;
   const actions = plan.actions.map((a) => (isPacedAction(a) ? { ...a, pace: o.pace } as PlayerAction : a));
   const p = previewOrders(x, actions);
-  if (!p.ok) return refused(S.T.refused, p.error);
+  if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta)) : refused(S.T.refused, p.error);
   const n = plan.preview, paced = summarize(p.orders, n.area, n.cells, n.note);
   return { kind: 'actions', actions, preview: { ...paced, pace: { monthsSaved: n.months - paced.months, extraYuan: paced.budget - n.budget } } };
 }

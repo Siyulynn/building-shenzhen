@@ -135,7 +135,7 @@ describe('R5: a quarter played with the map tools alone', () => {
     expect(lone).toBeDefined();
     const far = gesture(x, { tool: 'road', from: [lone % W, Math.floor(lone / W)], to: [lone % W + 2, Math.floor(lone / W)] });
     expect(far.kind).toBe('refused');
-    if (far.kind === 'refused') expect(far.detail).toMatch(/next to a road/);
+    if (far.kind === 'refused') expect(far.what.en).toMatch(/existing road|next to a road/i);
     expect(applyPlan(x, far).queue).toEqual(x.queue);
   });
 });

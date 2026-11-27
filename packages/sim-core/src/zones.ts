@@ -7,6 +7,7 @@ import { HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, type Intensity, type LandUs
 import type { SliceParams } from './params.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction, Zone } from './state.js';
 import type { TickContext } from './step.js';
+import { SimValidationError } from './validation.js';
 
 type Grid = GameState['grid'];
 export const PRECEDENT_KINDS = ['zone'] as const;            // enterprise | landmark | cluster arrive with M3c (§5.4)
@@ -88,8 +89,8 @@ function checkPlaceable(s: GameState, cells: readonly number[], except?: number)
   const taken = zonedCells(s, except);
   for (const c of cells) {
     const where = `cell [${c % s.grid.width}, ${Math.floor(c / s.grid.width)}]`;
-    if (playableAreaOf(s, c) === 0) throw new Error(`${where} is not in a playable area`);
-    if (taken.has(c)) throw new Error(`${where} is already in another zone`);
+    if (playableAreaOf(s, c) === 0) throw new SimValidationError('cell_not_playable', `${where} is not in a playable area`, { cell: c });
+    if (taken.has(c)) throw new SimValidationError('cell_already_zoned', `${where} is already in another zone`, { cell: c });
   }
 }
 
@@ -112,9 +113,9 @@ function checkIntensity(s: GameState, k: unknown, cells: readonly number[], aven
 export type AvenueAt = (s: GameState, cells: readonly number[]) => boolean;
 /** High intensity's two conditions (§5.3), each refused with its reason. Exported for commit_works. */
 export function checkHigh(s: GameState, cells: readonly number[], avenueAt?: AvenueAt): void {
-  if (!s.events.unlocked.includes(HIGH_INTENSITY_KEY)) throw new Error('high intensity is not available yet');
+  if (!s.events.unlocked.includes(HIGH_INTENSITY_KEY)) throw new SimValidationError('high_intensity_locked', 'high intensity is not available yet');
   if (!avenueAt) throw new Error('high intensity needs the road network to check its avenue');
-  if (!avenueAt(s, cells)) throw new Error('high intensity needs an avenue beside the zone');
+  if (!avenueAt(s, cells)) throw new SimValidationError('high_intensity_needs_avenue', 'high intensity needs an avenue beside the zone');
 }
 
 /** Whether any of the zone's cells is serviced or has site-formation works (§5.3). */
@@ -135,7 +136,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
     case 'create_zone': {
       const use = checkUse(a.use);
       const cells = cellsOfRuns(a.runs, s.grid);
-      if (!cells.length) throw new Error('a zone needs at least one cell');
+      if (!cells.length) throw new SimValidationError('zone_empty', 'a zone needs at least one cell');
       checkPlaceable(s, cells);
       if (a.template !== undefined && typeof a.template !== 'string') throw new Error('a zone template must be a precedent id');
       const k = a.intensity !== undefined ? checkIntensity(s, a.intensity, cells, avenueAt) : undefined;

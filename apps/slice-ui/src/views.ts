@@ -12,7 +12,7 @@ import {
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, powerPool, importedKw, utilityShares,
   firmFreight, freightContent, freightNetwork, crewPool, modifierLive,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
-  type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt,
+  type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, type ValidationCode, type ValidationMeta,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
@@ -91,6 +91,28 @@ export function zoneName(s: GameState, slice: Slice, id: number): L {
   return n.kind === 'precedent' && precedents.some((p) => p.id === n.precedent) ? place(label) : label;
 }
 const named = <T extends { id: string; name: L }>(xs: readonly T[] | undefined, id: string) => xs?.find((x) => x.id === id)?.name;
+
+/**
+ * R13 A3: a refused action in the player's language. The code names the refusal; when the refusal is about a cell the
+ * site is put in front (`Area (x,y): …`), and a land-cover class or a pair of numbers is appended. No raw `cell 123`.
+ */
+export function formatValidationError(s: GameState, code: ValidationCode, meta?: ValidationMeta): L {
+  const base = S.VALIDATION_ERROR[code];
+  if (meta?.cell !== undefined) {
+    const areaId = playableAreaOf(s, meta.cell);
+    const x = meta.cell % s.grid.width, y = Math.floor(meta.cell / s.grid.width);
+    const loc: L = areaId ? cat(areaName(s, areaId), raw(` (${x},${y})`), '') : raw(`${x},${y}`);
+    if (meta.landCover && S.LAND_COVER[meta.landCover]) return cat(loc, cat(base, S.LAND_COVER[meta.landCover]!, ': '), ': ');
+    return cat(loc, base, ': ');
+  }
+  if (code === 'structure_needs_forex' && meta?.need !== undefined && meta?.have !== undefined) {
+    return cat(base, raw(`${num(meta.need)} / ${num(meta.have)} USD`), ' · ');
+  }
+  if (code === 'power_import_cap' && meta?.max !== undefined && meta?.used !== undefined) {
+    return cat(base, raw(`${num(meta.used)} / ${num(meta.max)} kW`), ' · ');
+  }
+  return base;
+}
 
 /** A card's title from content (events, investors) or the UI's strings (system cards); undefined if neither names it. */
 export function cardTitle(slice: Slice, card: string): L | undefined {
@@ -578,9 +600,11 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     }
     case 'cancel_works': return cat(S.T.cancel, cat(orderName(s, a.order), raw(a.cells ? ` (${cellsOfRuns(a.cells, s.grid).length})` : ''), ''), ': ');
     case 'set_works_paused': return cat(a.paused ? S.T.pause : S.T.resume, orderName(s, a.order), ': ');
-    case 'set_works_priority': return cat(cat(S.T.priority, orderName(s, a.order), ' '), S.PRIORITY[a.priority] ?? raw(a.priority), ': ');
-    case 'set_works_crews': return cat(cat(S.T.crews, orderName(s, a.order), ' '), raw(String(a.crews)), ': ');
-    case 'set_works_pace': return cat(cat(S.T.pace, orderName(s, a.order), ' '), S.PACE[a.pace] ?? raw(a.pace), ': ');
+    case 'set_works_priority': return cat(cat(S.T.priority, orderName(s, a.order), ' ', ' · '), S.PRIORITY[a.priority] ?? raw(a.priority), ': ');
+    case 'set_works_crews': return cat(cat(S.T.crews, orderName(s, a.order), ' ', ' · '), raw(String(a.crews)), ': ');
+    case 'set_works_pace': return cat(cat(S.T.pace, orderName(s, a.order), ' ', ' · '), S.PACE[a.pace] ?? raw(a.pace), ': ');
+    case 'buy_power': return cat(S.T.buyPower, raw(`${num(a.kw)} kW`), ' ', ' ');
+    case 'draw_credit': return cat(S.T.drawCredit, raw(yuan(a.amount)), ': ');
     default: return raw((a as { type: string }).type);
   }
 }
@@ -859,6 +883,8 @@ export interface ConstraintContext {
   zoneAt: Map<number, Zone>;
   works: Map<number, CellWork>;
   orders: Map<number, WorksOrder>;
+  /** R13 A3: cells a live road order will build, so a zone cell on one reads active, not "no site formation ordered". */
+  queuedRoadCells: Set<number>;
   siteAt: Map<number, GameState['fiscal']['projects'][number]>;
   structureAt: Map<number, GameState['structures'][number]>;
   buildingStructureAt: Map<number, WorksOrder>;
@@ -960,9 +986,11 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   const structureAt = new Map(s.structures.map((x) => [x.cell, x]));
   const buildingStructureAt = new Map<number, WorksOrder>();
   for (const o of s.worksOrders) if (liveOrder(o) && o.placement) buildingStructureAt.set(o.placement.cell, o);
+  const queuedRoadCells = new Set<number>();
+  for (const o of s.worksOrders) if (liveOrder(o) && o.path) for (const p of o.path) queuedRoadCells.add(p.cell);
   const ctx: ConstraintContext = {
     spatial, developable, served: new Set(cellsOfRuns(s.servicedLand, s.grid)), zoneAt,
-    works: new Map(s.cellWorks.map((w) => [w.cell, w])), orders: new Map(s.worksOrders.map((o) => [o.id, o])), siteAt,
+    works: new Map(s.cellWorks.map((w) => [w.cell, w])), orders: new Map(s.worksOrders.map((o) => [o.id, o])), queuedRoadCells, siteAt,
     structureAt, buildingStructureAt,
     shares: cellShares(s, slice, developable), cue: icrCue(s, slice), building, crowding: crowdingNow(s).byArea,
   };
@@ -988,6 +1016,9 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   }
   const z = k.zoneAt.get(cell);
   if (!z) return { rung: 'unzoned' };
+  // R13 A3: a non-growth zone (reserve) and a road cell are active even before site formation is ordered
+  if (!isGrowthUse(z.use)) return { rung: 'active' };
+  if (k.spatial.roads.component.has(cell) || k.queuedRoadCells.has(cell)) return { rung: 'active' };
   const served = k.served.has(cell);
   const w = k.works.get(cell);
   const o = w?.order !== undefined ? k.orders.get(w.order) : undefined;
@@ -1000,7 +1031,6 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   }
   if (!k.spatial.frontage.has(cell)) return { rung: 'no_frontage' };
   if (!served) return { rung: 'servicing' };
-  if (!isGrowthUse(z.use)) return { rung: 'active' };
   const sh = k.shares.get(cell);
   if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility', why: sh.power <= sh.water ? S.T.power : S.T.water };
   const G = slice.params.growth;
@@ -1026,14 +1056,21 @@ export function constraintLabel(c: CellConstraint): L {
  * The area most held back (§11.2): the playable area with the most zoned cells on the earliest rung, ties by area id.
  * Unbuildable and active cells never name an area. Undefined when nothing is held back.
  */
+/**
+ * R13 A3: what the inspector ranks first. An operational crisis (`utility`, `no_frontage`, `waiting`) outranks a passive
+ * or isolated gap (`not_queued`), and formation and demand rank below both. Rungs absent here never name an area.
+ */
+const HELD_PRIORITY: readonly Rung[] = ['utility', 'no_frontage', 'waiting', 'not_queued', 'servicing', 'low_demand', 'building'];
+
 export function mostHeldBack(s: GameState, slice: Slice): { area: number; name: L; constraint: CellConstraint; cells: number } | undefined {
   type Best = { rank: number; cells: number; constraint: CellConstraint };
   const best = new Map<number, Best>();
   const k = constraintContext(s, slice);
   for (const [c, z] of [...k.zoneAt].sort((a, b) => a[0] - b[0])) {
     const con = cellConstraint(s, slice, c);
-    if (con.rung === 'unbuildable' || con.rung === 'active') continue;
-    const area = playableAreaOf(s, c) || z.area, rank = RUNGS.indexOf(con.rung);
+    const rank = HELD_PRIORITY.indexOf(con.rung);
+    if (rank < 0) continue;
+    const area = playableAreaOf(s, c) || z.area;
     const b = best.get(area);
     if (!b || rank < b.rank) best.set(area, { rank, cells: 1, constraint: con });
     else if (rank === b.rank) b.cells += 1;
@@ -1201,7 +1238,7 @@ export function crewsView(s: GameState, slice: Slice): { used: number; total: nu
 export function targetsMet(s: GameState, slice: Slice): { met: number; of: number } {
   const r = reviewView(s, slice).next;
   if (!r) return { met: 0, of: 0 };
-  return { met: r.items.filter((i) => i.value >= i.target).length, of: r.items.length };
+  return { met: r.items.filter((i) => i.score >= 1).length, of: r.items.length };
 }
 
 /**
