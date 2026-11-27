@@ -19,9 +19,14 @@ import { verdict } from './verdict.js';
 import { parseYM, type YM } from './ym.js';
 import { isOpeningBeat } from './opening.js';
 import { LAND_COVER_CLASSES, type LandCover } from './landcover.js';
-import { OFFERED_STRUCTURES, liveOrder, type StructureKind } from './works.js';
+import { OFFERED_STRUCTURES, STRUCTURE_KINDS, liveOrder, type StructureKind } from './works.js';
 import { MODIFIER_TARGETS, dropExpired, type ModifierTarget } from './modifiers.js';
-import { orderCofinanced } from './orders.js';
+import { orderCityStructure, orderCofinanced } from './orders.js';
+import { buyPower, powerPool } from './power.js';
+import { ROAD_CLASSES, type RoadClass } from './params.js';
+import { cellsOfRuns, designateZone } from './zones.js';
+import type { Landmark } from './landmarks.js';
+import { LAND_USES } from './enums.js';
 import type { StartNetwork } from './sites.js';
 
 export type EventEffect = { option?: string } & (
@@ -50,20 +55,35 @@ export type EventEffect = { option?: string } & (
   | { kind: 'modifier'; target: ModifierTarget; factor?: string; months?: string }
   | { kind: 'modifier_shift'; source: string; months?: string }
   | { kind: 'credit_draw' }                          // R11a (§5.14): draw params.events.<id>.credit on the line
-  | { kind: 'crew_arrival'; team: string });          // R9 (§5.6): a permanent arrival of an event-only team
+  | { kind: 'crew_arrival'; team: string }           // R9 (§5.6): a permanent arrival of an event-only team
+  // R13 C2 (§5.3, §5.8): a protected site, a city-funded structure and purchased power
+  | { kind: 'set_aside'; site: string }
+  | { kind: 'order_structure'; structure: StructureKind; area?: number }
+  | { kind: 'buy_power' });
 const EFFECT_KINDS = ['offer', 'readiness_check', 'unlock', 'set_regime', 'sez_open', 'first_wave', 'scrutiny', 'cost',
   'standing', 'set_permit', 'commit_choice', 'offer_loan', 'cofinance', 'contract_team', 'rush', 'orders', 'budget_report',
-  'sweep', 'veto', 'end_run', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival'] as const;
+  'sweep', 'veto', 'end_run', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival',
+  'set_aside', 'order_structure', 'buy_power'] as const;
 /** The effect kinds whose number is params.events.<id>.<field>. */
 const NUMBER_OF: Partial<Record<EventEffect['kind'], string[]>> = {
   scrutiny: ['scrutiny'], cost: ['cost'], standing: ['standing'], orders: ['factor', 'months'],
-  credit_draw: ['credit'],
+  credit_draw: ['credit'], buy_power: ['kw'],
 };
 
 /** Milestone conditions (§5.8), read from the state. */
 export const EVENT_CONDITIONS = ['first_zone_firm_open', 'firm_open', 'shekou_captured', 'site_preparation_committed',
-  'village_works'] as const;
+  'village_works', 'power_shortage'] as const;
 export type EventCondition = (typeof EVENT_CONDITIONS)[number];
+/**
+ * R13 C2 (§5.8): a situational gate on an event, read from the state and content when it would fire. `arg` names
+ * the landmark, land use, road class, structure kind, team or event the kind reads.
+ */
+export const SITUATION_KINDS = ['site_free', 'formed_use', 'commercial_corridor', 'road_class', 'structure',
+  'structure_building', 'team_active', 'power_shortage', 'fired'] as const;
+export type SituationKind = (typeof SITUATION_KINDS)[number];
+export interface Situation { kind: SituationKind; arg?: string }
+/** The situation kinds that take no argument. */
+const BOOLEAN_SITUATIONS: readonly SituationKind[] = ['commercial_corridor', 'power_shortage'];
 export type EventTrigger =
   | { date: YM }
   | { prologueTurn: number }
@@ -85,6 +105,7 @@ export interface EventDef {
   description?: LocalizedString;                                  // R7 (§5.7): what happened and why it matters
   trigger: EventTrigger; recurring: boolean;
   requires?: string; until?: string;                              // gates: an unlock key that must be set, or not yet
+  when?: Situation[]; unless?: Situation[];                       // R13 C2 (§5.8): state gates, all / none
   effects: EventEffect[]; card?: EventCard; onAnswer: EventEffect[];
 }
 export type EventContent = readonly EventDef[];
@@ -118,6 +139,11 @@ function effectsOf(raw: unknown, id: string, what: string): EventEffect[] {
       throw new Error(`${id}: a modifier's target must be one of ${MODIFIER_TARGETS.join(', ')}`);
     }
     if (e.kind === 'modifier_shift' && (typeof e.source !== 'string' || !e.source)) throw new Error(`${id}: modifier_shift names its source event`);
+    if (e.kind === 'set_aside' && (typeof e.site !== 'string' || !e.site)) throw new Error(`${id}: set_aside names a landmark`);
+    if (e.kind === 'order_structure' && !(['power_substation', 'power_station'] as readonly string[]).includes(e.structure)) {
+      throw new Error(`${id}: order_structure orders a substation or a station, not a ${e.structure}`);
+    }
+    if (e.kind === 'order_structure' && e.area !== undefined && !Number.isInteger(e.area)) throw new Error(`${id}: order_structure's area must be a whole number`);
     if (e.option !== undefined && what !== 'on_answer') throw new Error(`${id}: only an on_answer effect names an option`);
     return { ...e } as EventEffect;
   });
@@ -164,6 +190,43 @@ function triggerOf(r: Record<string, any>): { trigger: EventTrigger; recurring: 
 }
 
 /**
+ * R13 C2 (§5.8): compile an event's `when` / `unless` gate. Each key is a situation kind and its value the argument
+ * (true for the kinds that take none). Validated against the content a condition can read.
+ */
+function situationsOf(raw: unknown, id: string, what: string, p: SliceParams,
+  landmarks: readonly Landmark[]): Situation[] | undefined {
+  if (raw === undefined) return undefined;
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`${id}: ${what} must be a map`);
+  const out: Situation[] = [];
+  for (const [kind, arg] of Object.entries(raw as Record<string, unknown>)) {
+    if (!(SITUATION_KINDS as readonly string[]).includes(kind)) throw new Error(`${id}: unknown ${what} condition ${kind}`);
+    const k = kind as SituationKind;
+    if (BOOLEAN_SITUATIONS.includes(k)) {
+      if (arg !== true) throw new Error(`${id}: ${what}.${k} takes no argument`);
+      out.push({ kind: k });
+      continue;
+    }
+    if (typeof arg !== 'string' || !arg) throw new Error(`${id}: ${what}.${k} needs an argument`);
+    if (k === 'site_free') {
+      const lm = landmarks.find((x) => x.id === arg);
+      if (!lm) throw new Error(`${id}: ${what}.site_free names no landmark ${arg}`);
+      if (!lm.use) throw new Error(`${id}: ${what}.site_free cannot set aside ${arg}: it has no land use`);
+    } else if (k === 'formed_use' && !(LAND_USES as readonly string[]).includes(arg)) {
+      throw new Error(`${id}: ${what}.formed_use names an unknown land use ${arg}`);
+    } else if (k === 'road_class' && !(ROAD_CLASSES as readonly string[]).includes(arg)) {
+      throw new Error(`${id}: ${what}.road_class names an unknown class ${arg}`);
+    } else if ((k === 'structure' || k === 'structure_building') && !(STRUCTURE_KINDS as readonly string[]).includes(arg)) {
+      throw new Error(`${id}: ${what}.${k} names an unknown structure ${arg}`);
+    } else if (k === 'team_active' && !p.teams[arg]) {
+      throw new Error(`${id}: ${what}.team_active names an unknown team ${arg}`);
+    }
+    out.push({ kind: k, arg });
+  }
+  if (!out.length) throw new Error(`${id}: ${what} needs at least one condition`);
+  return out;
+}
+
+/**
  * Validate content/slice/events.yaml (§5.7, §5.8) against the params, the investor archetypes and, if given, the
  * fiscal content: every effect and trigger kind is known; offers name archetypes with jobs in params.events; effect
  * numbers are in params.events; set_regime, commit_choice, cofinance and contract_team name fiscal content;
@@ -171,7 +234,7 @@ function triggerOf(r: Record<string, any>): { trigger: EventTrigger; recurring: 
  * keys of params.sez.priorities; a per-option effect names one of its card's options.
  */
 export function compileEvents(raw: unknown, p: SliceParams, investors: readonly InvestorArchetype[],
-  fiscal?: FiscalContent): EventDef[] {
+  fiscal?: FiscalContent, landmarks: readonly Landmark[] = []): EventDef[] {
   if (!Array.isArray(raw)) throw new Error('events: expected a list');
   for (const [pr, mix] of Object.entries(p.sez.priorities)) {
     for (const a of Object.keys(mix)) if (!investors.some((x) => x.id === a)) throw new Error(`params: sez.priorities.${pr} names unknown archetype ${a}`);
@@ -225,6 +288,8 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
     }
     const effects = effectsOf(r.effects, r.id, 'effects');
     const onAnswer = effectsOf(r.on_answer, r.id, 'on_answer');
+    const when = situationsOf(r.when, r.id, 'when', p, landmarks);
+    const unless = situationsOf(r.unless, r.id, 'unless', p, landmarks);
     // R7 (§5.8): a turn-0 beat fires in createInitialState, which has no RNG or tick: it may only unlock
     if (isOpeningBeat({ trigger, recurring }) && effects.some((e) => e.kind !== 'unlock')) {
       throw new Error(`${r.id}: a turn-0 beat fires at init and its effects may only unlock`);
@@ -273,6 +338,14 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
       }
       if ((e.kind === 'budget_report' || e.kind === 'end_run') && !card) throw new Error(`${r.id}: ${e.kind} needs a card`);
       if ((e.kind === 'sez_open' || e.kind === 'first_wave') && !onAnswer.includes(e)) throw new Error(`${r.id}: ${e.kind} runs on answer`);
+      if ((e.kind === 'set_aside' || e.kind === 'order_structure' || e.kind === 'buy_power') && !onAnswer.includes(e)) {
+        throw new Error(`${r.id}: ${e.kind} runs on answer`);
+      }
+      if (e.kind === 'set_aside') {
+        const lm = landmarks.find((x) => x.id === e.site);
+        if (!lm) throw new Error(`${r.id}: set_aside names no landmark ${e.site}`);
+        if (!lm.use) throw new Error(`${r.id}: set_aside cannot set aside ${e.site}: it has no land use`);
+      }
     }
     if (onAnswer.some((e) => e.kind === 'sez_open' || e.kind === 'first_wave')) {
       const keys = Object.keys(p.sez.priorities).sort().join(',');
@@ -281,6 +354,7 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
     return { id: r.id, name: { zh: r.name.zh, en: r.name.en }, family: r.family,
       ...(desc ? { description: { zh: desc.zh, en: desc.en } } : {}), ...(news ? { news, text } : {}), trigger, recurring,
       ...(r.requires ? { requires: r.requires } : {}), ...(r.until ? { until: r.until } : {}),
+      ...(when ? { when } : {}), ...(unless ? { unless } : {}),
       effects, ...(card ? { card } : {}), onAnswer };
   });
   // R9 (§5.8): a shift names an event that carries a modifier
@@ -288,6 +362,12 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
     if (e.kind !== 'modifier_shift') continue;
     const src = defs.find((x) => x.id === e.source);
     if (!src || ![...src.effects, ...src.onAnswer].some((x) => x.kind === 'modifier')) throw new Error(`${d.id}: modifier_shift's source ${e.source} carries no modifier`);
+  }
+  // R13 C2 (§5.8): a `fired` gate names another record, never itself
+  for (const d of defs) for (const sit of [...(d.when ?? []), ...(d.unless ?? [])]) {
+    if (sit.kind !== 'fired') continue;
+    if (sit.arg === d.id) throw new Error(`${d.id}: a fired gate cannot name its own record`);
+    if (!defs.some((x) => x.id === sit.arg)) throw new Error(`${d.id}: fired gate names no event ${sit.arg}`);
   }
   return defs;
 }
@@ -319,9 +399,90 @@ export function conditionHolds(s: GameState, c: EventCondition, villages: Readon
   if (c === 'first_zone_firm_open') return s.firms.some((f) => f.zone !== undefined && isOpen(f, s.date));
   if (c === 'firm_open') return s.firms.some((f) => isOpen(f, s.date));
   if (c === 'shekou_captured') return s.shekou.captured > 0;
+  if (c === 'power_shortage') return powerSpare(s) <= 0;
   // R4.5: a works service order prepares sites too (§5.8)
   return s.fiscal.projects.some((x) => x.kind === 'site_preparation' && x.stage !== 'cancelled')
     || s.worksOrders.some((o) => o.kind === 'service' && o.stage !== 'cancelled');
+}
+
+/** R13 C2: the city pool's spare kW against every firm's connected load (negative when the pool cannot cover it). */
+const powerSpare = (s: GameState): number =>
+  powerPool(s).total - s.firms.reduce((n, f) => n + f.powerKw, 0);
+
+/** The content a situational gate reads (§5.8). */
+export interface SituationContent { landmarks?: readonly Landmark[]; network?: StartNetwork }
+
+/** Every road cell on the map: the start routes, the built cells and live road orders' paths. */
+function roadCells(s: GameState, network?: StartNetwork): Set<number> {
+  const out = new Set<number>([...(network?.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells) ?? []), ...s.roads]);
+  for (const o of s.worksOrders) if (liveOrder(o)) for (const p of o.path ?? []) out.add(p.cell);
+  return out;
+}
+
+/**
+ * R13 C2 (§5.3): the cells a landmark contributes to a designation, excluding roads already on its footprint. A road
+ * along a park's edge is not the orchard built over, so it stays a road and the park forms around it; a footprint more
+ * than half paved has no park left and yields undefined.
+ */
+export function landmarkOpenCells(s: GameState, lm: Landmark, network?: StartNetwork): number[] | undefined {
+  const roads = roadCells(s, network);
+  const cells = lm.cells.filter((c) => !roads.has(c));
+  return cells.length > 0 && cells.length * 2 >= lm.cells.length ? cells : undefined;
+}
+
+/**
+ * R13 C2 (§5.8): whether every condition of a `when` list holds (vacuously true when empty). `unless` uses
+ * `anySituationHolds`: any one of its conditions holding blocks the record.
+ */
+export function situationsHold(s: GameState, list: readonly Situation[] | undefined, c: SituationContent): boolean {
+  if (!list?.length) return true;
+  return list.every((x) => situationHolds(s, x, c));
+}
+
+/** R13 C2 (§5.8): whether any of an `unless` list's conditions holds; empty means none does. */
+export function anySituationHolds(s: GameState, list: readonly Situation[] | undefined, c: SituationContent): boolean {
+  return !!list?.length && list.some((x) => situationHolds(s, x, c));
+}
+
+function situationHolds(s: GameState, x: Situation, c: SituationContent): boolean {
+  switch (x.kind) {
+    case 'site_free': {
+      const lm = c.landmarks?.find((q) => q.id === x.arg);
+      if (!lm) return false;
+      const open = landmarkOpenCells(s, lm, c.network);        // roads are not occupancy; a paved-over footprint fails
+      if (!open) return false;
+      const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
+      const feet = new Set([...s.structures.map((q) => q.cell),
+        ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
+      const works = new Set(s.cellWorks.map((q) => q.cell));
+      for (const p of s.fiscal.projects) if (p.cells && liveProject(p)) for (const q of cellsOfRuns(p.cells, s.grid)) works.add(q);
+      return lm.cells.every((q) => !zoned.has(q) && !feet.has(q)) && open.every((q) => !works.has(q));
+    }
+    case 'formed_use': {
+      const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+      const liveZones = new Set(s.worksOrders.filter((o) => o.kind === 'service' && liveOrder(o) && o.zone !== undefined).map((o) => o.zone!));
+      return s.zones.some((z) => z.use === x.arg
+        && (liveZones.has(z.id) || cellsOfRuns(z.runs, s.grid).some((q) => served.has(q))));
+    }
+    case 'commercial_corridor':
+      return situationHolds(s, { kind: 'formed_use', arg: 'commercial' }, c)
+        || situationHolds(s, { kind: 'road_class', arg: 'avenue' }, c);
+    case 'road_class': return roadClassCells(s, c.network).has(x.arg as RoadClass);
+    case 'structure': return s.structures.some((q) => q.kind === x.arg);
+    case 'structure_building': return s.worksOrders.some((o) => liveOrder(o) && o.placement?.kind === x.arg);
+    case 'team_active': return s.crew.some((a) => a.team === x.arg && a.from <= s.date);
+    case 'power_shortage': return powerSpare(s) <= 0;
+    case 'fired': return s.events.fired.some((f) => f.id === x.arg);
+  }
+}
+
+/** Every road class present on the map: the start network's, built cells and their overrides. */
+function roadClassCells(s: GameState, network?: StartNetwork): Set<RoadClass> {
+  const out = new Set<RoadClass>();
+  for (const r of network?.routes ?? []) if (r.kind === 'road') out.add(r.class ?? 'street');
+  if (s.roads.length) out.add('street');
+  for (const k of ROAD_CLASSES) if (s.roadClass?.[k]?.length) out.add(k);
+  return out;
 }
 
 const gated = (s: GameState, d: EventDef) =>
@@ -353,7 +514,7 @@ export function budgetReport(s: GameState, p: SliceParams, fc: FiscalContent) {
 /** Tick step 2 (§5.7, §5.8): expire event cards, apply this month's answers, then fire the events that are due. */
 export function events(p: SliceParams, content: {
   events?: EventContent; investors?: readonly InvestorArchetype[]; buildable?: Buildable; fiscal?: FiscalContent;
-  landcover?: LandCover; network?: StartNetwork;
+  landcover?: LandCover; network?: StartNetwork; landmarks?: readonly Landmark[];
 }) {
   const defs = content.events ?? [];
   const byId = new Map(defs.map((d) => [d.id, d]));
@@ -489,6 +650,40 @@ export function events(p: SliceParams, content: {
           else ev('event_action_failed', { action: 'credit_draw', by: d.id, reason: 'no room on the construction line' });
           return undefined;
         }
+        case 'set_aside': {                                        // R13 C2 (§5.3): a protected park on its footprint
+          const lm = (content.landmarks ?? []).find((x) => x.id === e.site);
+          if (!lm?.use) { ev('event_action_failed', { action: 'set_aside', by: d.id, reason: `no settable landmark ${e.site}` }); return undefined; }
+          const cells = landmarkOpenCells(s, lm, content.network);
+          if (!cells) { ev('event_action_failed', { action: 'set_aside', by: d.id, reason: `${e.site} is too paved over to set aside` }); return undefined; }
+          try {
+            const z = designateZone(s, { cells, use: lm.use, name: lm.name });
+            ev('site_set_aside', { site: lm.id, zone: z.id, cells: z.cellCount, by: d.id });
+          } catch (err) {
+            ev('event_action_failed', { action: 'set_aside', by: d.id, reason: (err as Error).message });
+          }
+          return undefined;
+        }
+        case 'order_structure': {                                  // R13 C2 (§5.8): a city-funded works order
+          if (!p.works || !content.network) return undefined;
+          if (e.structure === 'power_station' && (s.structures.some((x) => x.kind === 'power_station')
+            || s.worksOrders.some((o) => liveOrder(o) && o.placement?.kind === 'power_station'))) {
+            ev('event_action_failed', { action: 'order_structure', by: d.id, reason: 'a power station is already built or under construction' });
+            return undefined;
+          }
+          const o = orderCityStructure(s, p.works, content.network, e.structure, e.area);
+          if (o) ev('structure_ordered', { order: o.id, kind: e.structure, budget: o.budget, by: d.id });
+          else ev('event_action_failed', { action: 'order_structure', by: d.id, reason: `no free site for a ${e.structure}` });
+          return undefined;
+        }
+        case 'buy_power': {                                        // R13 C2 (§5.5): kW on the import line
+          try {
+            buyPower(s, p, { type: 'buy_power', kw: num(d, 'kw') });
+            ev('power_bought', { kw: num(d, 'kw'), by: d.id });
+          } catch (err) {
+            ev('event_action_failed', { action: 'buy_power', by: d.id, reason: (err as Error).message });
+          }
+          return undefined;
+        }
         case 'modifier': {                                         // R9 (§5.8): a timed modifier from this month
           const m = { source: d.id, target: e.target, factor: num(d, e.factor ?? e.target), until: s.date + num(d, e.months ?? 'months') - 1 };
           s.events.modifiers = [...(s.events.modifiers ?? []), m];
@@ -553,8 +748,11 @@ export function events(p: SliceParams, content: {
     // 3. fire the events that are due, in content order; a hazard draws once a month while it can fire
     const firedOnce = (d: EventDef) => s.events.fired.some((f) => f.id === d.id);
     const firedNow = (d: EventDef) => s.events.fired.some((f) => f.id === d.id && f.date === s.date);
+    // R13 C2 (§5.8): the unlock gates, then the state gates: every `when` condition, no `unless` one
+    const gatedNow = (d: EventDef) => gated(s, d)
+      && situationsHold(s, d.when, content) && !anySituationHolds(s, d.unless, content);
     for (const d of defs) {
-      if (firedNow(d) || (!d.recurring && firedOnce(d)) || !gated(s, d)) continue;
+      if (firedNow(d) || (!d.recurring && firedOnce(d)) || !gatedNow(d)) continue;
       const t = d.trigger;
       let due: boolean;
       if ('date' in t) due = s.date >= t.date;

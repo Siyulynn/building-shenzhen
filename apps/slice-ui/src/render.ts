@@ -312,7 +312,7 @@ export function renderFlyout(v: View): string {
   if (k === 'power') body += paceRow(v);                // a station builds at its own pace (§5.6)
   if (k === 'zone') {
     // R8b (§11.2): public is gone; facilities are placed directly
-    const uses = LAND_USES.filter((u) => u !== 'reserve').map((u) => {
+    const uses = LAND_USES.filter((u) => u !== 'reserve' && u !== 'park').map((u) => {
       const lock = gateLock(v.x.state, slice, `zone.${u}`);   // R9 (§11.2)
       return lock ? lockedButton(lock, v.lang, t(S.LAND_USE[u]!)) : `<button data-act="use" data-use="${u}" class="${ui.opts.use === u ? 'sel' : ''}"
       style="border-left:6px solid rgba(${USE_COLOR[u]!.slice(0, 3).join(',')})">${t(S.LAND_USE[u]!)}</button>`;
@@ -332,7 +332,7 @@ export function renderFlyout(v: View): string {
     const cellCost = (svc?.yuan_per_cell ?? 0) * (intensity?.formation_cost ?? 1);
     const cellUnits = (svc?.units_per_cell ?? 0) * (intensity?.formation_work ?? 1);
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
-    const floorCap = G ? 10000 * (ui.opts.use === 'reserve' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
+    const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
     body += `<div class="opts">${uses}</div>
       <div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>
@@ -425,6 +425,7 @@ export function renderInspector(v: View): string {
     ${c.landCover ? `<div class="muted">${t(S.T.landCover)}: ${t(c.landCover)}</div>` : ''}
     <div class="muted">${t(S.T.perCell)}</div><table>
       ${c.zone ? tr(S.ZONE, pick(c.zone, v.lang)) : ''}${c.use ? tr(S.T.use, pick(c.use, v.lang)) : ''}
+      ${c.protected ? tr(S.T.protectedPark, '✓') : ''}
       ${tr(S.T.stage, pick(c.stage, v.lang))}
       ${c.structure ? `<tr><td>${t(S.T.structure)}</td><td class="n">${t(c.structure.kind)}</td></tr>
         ${c.structure.capacity ? tr(S.T.structCapacity, pick(c.structure.capacity, v.lang)) : ''}

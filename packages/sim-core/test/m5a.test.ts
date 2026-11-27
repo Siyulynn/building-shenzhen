@@ -15,7 +15,7 @@ import {
 } from '../src/index.js';
 import {
   ROOT, areasJson, buildable, content, eventsM5a as events, fiscal, initial, investors, leaders, params, precedents, scenario,
-  start as startContent,
+  slice, start as startContent,
 } from './fixtures.js';
 import { checkInvariants } from './invariants.js';
 
@@ -143,7 +143,7 @@ describe('M5a: the SEZ chain', () => {
   it('reads its date from content: moving the record moves the chain, with no code change', () => {
     const raw = parse(readFileSync(join(ROOT, 'content/slice/events.yaml'), 'utf8')) as Record<string, any>[];
     raw.find((e) => e.id === 'event.sez_established')!.trigger = { date: '1980-11' };
-    const moved = compileEvents(raw, params, investors, fiscal);
+    const moved = compileEvents(raw, params, investors, fiscal, slice.tick.landmarks);
     const r = go(initial(), monthOf('1980-11') + 1, { steps: stepsFor(params, { events: moved }), answer: declineInvestors });
     const fired = r.state.events.fired.find((f) => f.id === 'event.sez_established')!;
     expect(fired.date).toBe(ym('1980-11'));

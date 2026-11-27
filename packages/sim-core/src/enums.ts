@@ -48,9 +48,13 @@ export type Enforcement = (typeof ENFORCEMENT_LEVELS)[number];
 export const IMPORT_QUOTAS = ['strict', 'balanced', 'open'] as const;
 export type ImportQuota = (typeof IMPORT_QUOTAS)[number];
 
-/** Zone uses (phase1-slice.md §5.3): buildings §2.2's plannedUse. R8b dropped `public`: facilities are placed directly. */
-export const LAND_USES = ['industrial', 'residential', 'commercial', 'reserve'] as const;
+/** Zone uses (phase1-slice.md §5.3): buildings §2.2's plannedUse. R8b dropped `public`: facilities are placed directly.
+ *  R13 C2 adds `park`: a protected site an event sets aside, never a tool the player paints. */
+export const LAND_USES = ['industrial', 'residential', 'commercial', 'reserve', 'park'] as const;
 export type LandUse = (typeof LAND_USES)[number];
+/** The uses a player may zone; `park` is designated by events (§5.3). */
+export const PLAYER_LAND_USES = ['industrial', 'residential', 'commercial', 'reserve'] as const;
+export type PlayerLandUse = (typeof PLAYER_LAND_USES)[number];
 /** Zone intensity (§5.3, R8b): absent on a zone means standard. */
 export const INTENSITIES = ['low', 'standard', 'high'] as const;
 export type Intensity = (typeof INTENSITIES)[number];

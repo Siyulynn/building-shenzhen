@@ -197,6 +197,26 @@
     - { kind: offer, archetype: investor.hk_processing, terms: true, option: accept }
   claims: []                             # a design beat
 
+- id: event.power_relief
+  name: { zh: 电力缺口, en: The power crunch }
+  description:
+    zh: "特区的企业接上了电，城市电厂的余量却见底了。可以立刻在线上买电、把缺口补上，也可以排一座自己的电厂——电要两年后才到，但从此不再看别人的脸色。"
+    en: "The zone's firms are connected, and the city's spare power is gone. The gap can be closed now with purchased power, or the city can commission a power station of its own: the station takes two years, but from then the supply is the city's."
+  family: milestone
+  trigger: { condition: power_shortage }        # R13 C2: the pool's spare is zero or negative
+  requires: investors.sez
+  unless: { structure: power_station, structure_building: power_station }
+  card:
+    interrupting: false
+    options:
+      - { id: buy, name: { zh: 先买电, en: Buy power for now } }
+      - { id: station, name: { zh: 上马电厂, en: Commission a power station } }
+      - { id: noted, name: { zh: 先撑一撑, en: Ride it out } }
+  on_answer:
+    - { kind: order_structure, structure: power_station, option: station }
+    - { kind: buy_power, option: buy }
+  claims: []                             # a situational directive (design_note): no dated claim
+
 # ---- M5b: the recurring cards ----
 
 - id: event.budget
@@ -236,16 +256,82 @@
 - id: event.bamboo_garden
   name: { zh: 竹园宾馆开业, en: The Bamboo Garden Hotel opens }
   description:
-    zh: "竹园宾馆开业。这里把它记作时代的标记，对游戏没有影响。"
-    en: "The Bamboo Garden Hotel opens. It is noted here as a marker of the times; it changes nothing in the game."
+    zh: "竹园宾馆开业。它是市饮食服务公司与港商合作的第一家宾馆，也说明沿罗湖、上步的商业路已经有了起色：来谈生意的人住得下，商业和旅游的名声也就立住了。"
+    en: "The Bamboo Garden Hotel opens. The municipal catering company's joint venture with a Hong Kong partner is the first of its kind, and it shows that the commercial spine toward Luohu and Shangbu has taken shape: visitors can stay, and the city's name for commerce and tourism begins to carry."
   family: anchor
   trigger: { date: 1981-01 }
+  when: { commercial_corridor: true }      # R13 C2: a commercial zone is formed or an avenue exists
+  unless: { fired: event.bamboo_garden.spine }
+  effects:
+    - { kind: standing }
+    - { kind: modifier, target: investor_rate }   # the hotel's trade makes the city better known
   card:
     interrupting: false
     options:
       - { id: noted, name: { zh: 知道了, en: Noted } }
   claims:
+    - { id: phase1.event.bamboo_garden_agreement, use: encyclopedia }
     - { id: phase1.event.bamboo_garden_opens, use: anchor_date }
+
+- id: event.bamboo_garden.spine
+  name: { zh: 竹园宾馆与商业街, en: The Bamboo Garden and a commercial spine }
+  description:
+    zh: "竹园宾馆开业，可沿罗湖、上步还没有一条像样的商业街：客人来了没有地方住，生意也没有门面。市里可以趁这个名声，先把商业地块和一条商业干道排出来。"
+    en: "The Bamboo Garden Hotel opens, but there is still no real commercial street toward Luohu and Shangbu: visitors have nowhere to stay and trade has no frontage. The city can turn the hotel's name into a first commercial block and a commercial spine."
+  family: anchor
+  trigger: { date: 1981-01 }
+  unless: { commercial_corridor: true, fired: event.bamboo_garden }
+  card:
+    interrupting: false
+    options:
+      - { id: plan_spine, name: { zh: 规划商业干道, en: Plan a commercial spine } }
+      - { id: noted, name: { zh: 暂不张罗, en: Leave it for now } }
+  on_answer:
+    - { kind: modifier, target: investor_rate, factor: spine, option: plan_spine }
+    - { kind: standing, option: plan_spine }
+  claims:
+    - { id: phase1.event.bamboo_garden_agreement, use: encyclopedia }
+    - { id: phase1.event.bamboo_garden_opens, use: anchor_date }
+
+- id: event.municipal_compound
+  name: { zh: 市政府迁往上步，荔枝园旁, en: "The municipal compound moves to Shangbu, beside the lychee orchard" }
+  description:
+    zh: "年底，市委、市政府机关搬上上步岭的新办公楼。选址时就留下了旁边的荔枝园，低洼处后来成了湖。现在可以把这片园子和湖留作公园，也可以留给城市开发。"
+    en: "At the end of the year the Party committee and municipal government move into the new office block on the Shangbu ridge. The site was chosen beside a lychee orchard, and the low hollow was turned into a lake. The orchard and lake can now be set aside as a park, or kept for building."
+  family: scripted                       # the claim gives the year and says late in it; the month is a design choice
+  trigger: { date: 1981-12 }
+  when: { site_free: lizhi-park }        # R13 C2: no zone, structure or non-road works; a road along the edge stays
+  unless: { fired: event.municipal_compound.built }
+  card:
+    interrupting: true
+    options:
+      - { id: set_aside, name: { zh: 留作荔枝公园, en: Set aside Lizhi Park } }
+      - { id: keep_open, name: { zh: 留给开发, en: Keep the land open for development } }
+  on_answer:
+    - { kind: set_aside, site: lizhi-park, option: set_aside }
+    - { kind: cost, option: set_aside }
+    - { kind: standing, option: set_aside }
+    - { kind: modifier, target: scrutiny_gain, option: set_aside }
+  claims:
+    - { id: phase1.site.municipal_government.1981_move, use: design_note }
+    - { id: phase1.site.municipal_government.site_choice, use: design_note }
+    - { id: phase1.landcover.1980.lychee_park_hill, use: design_note }
+
+- id: event.municipal_compound.built
+  name: { zh: 市政府迁往上步（果园已开发）, en: "The municipal compound moves to Shangbu (the orchard is built over)" }
+  description:
+    zh: "市委、市政府机关搬上上步岭的新办公楼。当年选址留下的荔枝园和洼地，已经被地块、建筑和工程占去，没有余地再留作公园。"
+    en: "The Party committee and municipal government move into the new office block on the Shangbu ridge. The lychee orchard and hollow that the site was chosen for have already been taken by zones, buildings and works; there is no room left to set them aside as a park."
+  family: scripted
+  trigger: { date: 1981-12 }
+  unless: { site_free: lizhi-park, fired: event.municipal_compound }
+  card:
+    interrupting: false
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  claims:
+    - { id: phase1.site.municipal_government.1981_move, use: design_note }
+    - { id: phase1.site.municipal_government.site_choice, use: design_note }
 
 - id: event.land_rules
   name: { zh: 特区土地管理暂行规定施行, en: The land-use rules take effect }
@@ -264,14 +350,18 @@
 - id: event.second_line
   name: { zh: 特区管理线动工, en: Work begins on the second-line fence }
   description:
-    zh: "特区管理线开始动工。这里只作记录，试玩不模拟这条管理线。"
-    en: "Work begins on the second-line fence. It is noted here as a marker; the slice does not model the fence."
+    zh: "特区管理线开始动工。沿线查得紧，违建楼面和越线的人就少，但进出也慢；沿线放得松，货和人来得快，上级却会问起边界上的秩序。试玩不模拟这条管理线本身，只记下市里的姿态。"
+    en: "Work begins on the second-line fence. Tight checks along the line hold down illegal floors and crossings, but slow everything that enters; a looser line keeps goods and people moving, and the province asks about order at the border. The slice does not model the fence itself, only the city's posture."
   family: anchor
   trigger: { date: 1982-06 }
   card:
     interrupting: false
     options:
-      - { id: noted, name: { zh: 知道了, en: Noted } }
+      - { id: order, name: { zh: 沿线从严检查, en: Check the line strictly } }
+      - { id: trade, name: { zh: 保持货客畅通, en: Keep goods and people moving } }
+  on_answer:
+    - { kind: modifier, target: scrutiny_gain, factor: order, option: order }
+    - { kind: modifier, target: investor_rate, factor: trade, option: trade }
   claims:
     - { id: phase1.event.second_line_construction, use: anchor_date }
 
@@ -291,6 +381,45 @@
     - { kind: crew_arrival, team: team.engineering_corps, option: accept }   # R9 (§5.6): permanent
   claims:
     - { id: phase1.event.construction_corps_arrival, use: design_note }
+
+- id: event.corps_transfer
+  name: { zh: 基建工程兵集体转业, en: The engineering corps converts into municipal companies }
+  description:
+    zh: "一九八三年九月十五日，基建工程兵集体转业，改编为市属建筑企业。近两万人的队伍（不是全市二十万建设大军）从此留在深圳。是把他们编成市属建筑公司、留住这支队伍，还是推行竞争性的工程承包、把市里的编制压小，现在要定下来。"
+    en: "On 15 September 1983 the Capital Construction Engineering Corps is collectively transferred and becomes municipal construction enterprises. The contingent of nearly twenty thousand (not the province's two hundred thousand construction workers) now stays in Shenzhen. The city must decide whether to organize them into municipal companies and keep the workforce, or push competitive contracting and keep its own establishment lean."
+  family: anchor
+  trigger: { date: 1983-09 }
+  when: { team_active: team.engineering_corps }     # R13 C2: the 1982 deployment was taken
+  unless: { fired: event.corps_transfer.note }
+  card:
+    interrupting: true
+    options:
+      - { id: organize, name: { zh: 编为市属建筑公司, en: Organize municipal construction companies } }
+      - { id: market, name: { zh: 推行竞争承包, en: Push competitive contracting } }
+  on_answer:
+    - { kind: crew_arrival, team: team.municipal_construction, option: organize }
+    - { kind: cost, option: organize }
+    - { kind: standing, option: organize }
+    - { kind: modifier, target: cohort_crew, factor: market_pace, option: market }
+    - { kind: modifier, target: investor_rate, factor: market_rate, option: market }
+  claims:
+    - { id: phase1.event.construction_corps_transfer, use: anchor_date }
+    - { id: phase1.event.construction_corps_arrival, use: design_note }
+
+- id: event.corps_transfer.note
+  name: { zh: 基建工程兵集体转业（未驻深）, en: The engineering corps transfer (no deployment here) }
+  description:
+    zh: "一九八三年九月十五日，基建工程兵集体转业，改编为市属建筑企业。市里当年没有接收那支大部队，所以这里没有队伍可以改编，也没有留下的施工力量。"
+    en: "On 15 September 1983 the Capital Construction Engineering Corps is collectively transferred and becomes municipal construction enterprises. The city declined the main deployment in 1982, so there is no contingent here to convert and no workforce retained."
+  family: anchor
+  trigger: { date: 1983-09 }
+  unless: { team_active: team.engineering_corps, fired: event.corps_transfer }
+  card:
+    interrupting: false
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  claims:
+    - { id: phase1.event.construction_corps_transfer, use: anchor_date }
 
 - id: event.temporary_residence
   name: { zh: 特区暂住证暂行规定, en: The temporary-residence rules }
@@ -868,9 +997,14 @@
     options:
       - { id: accept, name: { zh: 接住这一轮, en: Take the programme } }
       - { id: decline, name: { zh: 按自己的节奏, en: Keep to our own pace } }
+      - { id: accept_credit, name: { zh: 接住这一轮，并在基建贷款上支一笔, en: "Take the programme, and draw on the construction line" } }
   on_answer:
     - { kind: crew_arrival, team: team.investment_corps, option: accept }   # R9.2: permanent capacity
     - { kind: modifier, target: investor_rate, option: accept }             # R9.2: the year's investment push
     - { kind: cost, option: accept }
+    - { kind: crew_arrival, team: team.investment_corps, option: accept_credit }
+    - { kind: modifier, target: investor_rate, option: accept_credit }
+    - { kind: cost, option: accept_credit }
+    - { kind: credit_draw, option: accept_credit }                          # R13 C2: an optional bank draw
   claims:
     - { id: phase1.event.construction_corps_arrival, use: design_note }

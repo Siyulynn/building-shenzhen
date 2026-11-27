@@ -47,3 +47,11 @@
   # a composite (design_note): the crews the 1982 programme brought, not a documented headcount
   claims:
     - { id: phase1.event.construction_corps_arrival, use: design_note }
+
+- id: team.municipal_construction
+  name: { zh: 市属建筑公司, en: Municipal construction companies }
+  modes: [pool]
+  event_only: true                       # R13 C2: a permanent arrival with the 1983 corps conversion
+  # a composite (design_note): the converted corps' permanent municipal enterprises, not a documented headcount
+  claims:
+    - { id: phase1.event.construction_corps_transfer, use: design_note }

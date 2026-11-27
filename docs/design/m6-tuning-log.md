@@ -848,3 +848,58 @@ the historical reviews still pass and no band moves. Targets and weights are unc
 **Tests.** New `r13-crews.test.ts` (per-cell scaling, road/station bounds, override) and `r13-review.test.ts`
 (finished/live/co-financed project shares); the Building-crew UI case in `r11_2.test.ts`. `npm run check` and the
 R12.1 calibration command are the gates.
+
+## R13 C2 (historical-flavour events, Lizhi Park and the corps conversion, 2026-11-27)
+
+**What moved.** Four dated records become conditional, the 1983-09 corps transfer is new, and `park` joins the land
+uses. The events step gains `when` / `unless` state gates and three effects (`set_aside`, `order_structure`,
+`buy_power`). The design note is `docs/design/r13-c2-events-and-park.md`; the spec is `phase1-slice.md` §5.3/§5.8.
+
+**The edge-road rule (the one calibration decision).** The historical plan's Shennan Road runs along Lizhi Park's
+south edge and crosses exactly one of the 24 footprint cells, `(369,379)`. Treating a road as occupancy would make
+the historical run show "the orchard is already developed" instead of the park, and detouring the road broke the
+corridor's avenue upgrade: the run lost the avenue, exhausted its forex quota and fell to 19/20 bands (1983 GDP
+¥38.8M against ¥50.9M). The lead chose the edge-road rule: a road already on a landmark is not occupancy; it stays a
+road, `set_aside` excludes it, and the park forms around it. The footprint must keep at least half its cells off-road,
+so a paved grid cannot become a token park. Lizhi Park is therefore 23 cells in the historical run and 24 on an
+unroaded footprint; Shennan Road is untouched.
+
+**Historical calibration.** `historical_prologue` is **20 pass, 0 fail** (2 checks are cross-run/not-checkable, as
+before). End-1983: residents 70,142 (was 66,902), GDP ¥51,907,812 (was ¥50,749,120), revenue ¥6,356,098 (was
+¥6,284,540), spending ¥7,320,251 (was ¥7,115,441), spending ÷ revenue 1.152 (was 1.132; band 0.722–1.204), reserve
+¥2,087,136 (was ¥2,313,788), debt ¥4,531,068 (was ¥4,563,197), sheds 3,074 (was 2,866), scrutiny 21.566 (was 30.303).
+The park's `scrutiny_gain × 0.85` for 24 months is the largest single cause of the scrutiny fall; the park and the
+corps conversion together add ¥350,000 of one-off spending; the corps' 500-crew municipal company and the post-SEZ
+power purchase change the plan's site/power path, which is where the extra residents and GDP come from. No band moved
+out of range.
+
+**Golden deltas (end-1983, old → new).**
+
+| policy | residents | GDP | spending ÷ revenue | reserve | scrutiny |
+|---|---|---|---|---|---|
+| default | 30,915 → 30,915 | 8,868,155 → 8,868,155 | 0.939 → 1.012 | 5,609,533 → 5,259,533 | 10.001 → 10.001 |
+| cautious | 40,452 → 40,452 | 17,234,403 → 17,234,403 | unchanged | unchanged | unchanged |
+| aggressive | 60,870 → 61,756 | 38,936,897 → 40,475,804 | 1.054 → 1.047 | 3,363,384 → 2,891,181 | 81.736 → 82.976 |
+| decline_all | 30,340 → 30,340 | 8,328,000 → 8,328,000 | unchanged | unchanged | unchanged |
+| historical_prologue | 66,902 → 70,142 | 50,749,120 → 51,907,812 | 1.132 → 1.152 | 2,313,788 → 2,087,136 | 30.303 → 21.566 |
+
+- **default** spends ¥350,000 more (the park and the corps conversion) and moves no growth value: its first-option
+  answers set the park aside and organize the corps.
+- **cautious** and **decline_all** keep their land open and take no new cost; their states are otherwise identical
+  (the fired list gains the new records). `declineAll`'s new `DECLINE_EXTRA` map handles the park, power relief,
+  corps conversion and Bamboo spine deterministically.
+- **aggressive** keeps the land open, commissions the relief station and organizes the corps; its permanent crews and
+  station lift residents and GDP and draw down the reserve.
+- **historical_prologue** sets the park aside on 23 cells, buys 500 kW at the 1980-09 crunch, takes the second-line
+  order posture, accepts the 1982 programme without the extra credit draw and organizes the corps. The 1983 spending
+  band is the tight one and still has ~0.05 of headroom.
+
+**Power relief.** The card is a `condition: power_shortage` milestone, gated by `investors.sez` and `unless` a station
+built or building. It buys power first (headless default) and orders a station second; `orderCityStructure` refuses a
+second station, so the 1980-09 month (when the historical plan first places its own station after the SEZ gate opens)
+does not double-order. The historical plan's station is standing by 1981-12, so a later crunch cannot fire the card.
+
+**Tests.** `r13-c2-events.test.ts` (landmark compile, site gates and the edge-road rule, protected park, exclusive
+variant pairs, Bamboo, municipal compound, second line, programme credit option, power relief, corps branches,
+save/load, determinism) and `apps/slice-ui/test/r13_c2.test.ts` (park constraint/inspector/scene colour/label, zone
+tool filter, card badges). `npm run check` exits 0; the R12.1 command prints `20 pass, 0 fail`.

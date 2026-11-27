@@ -8,6 +8,7 @@ import { compileTools } from './gates.js';
 import { compileGateways } from './freight.js';
 import { compileInvestors } from './investors.js';
 import { compileLandCover, type LandCoverContent } from './landcover.js';
+import { compileLandmarks } from './landmarks.js';
 import { validateParams, type SliceParams } from './params.js';
 import type { SaveContent } from './save.js';
 import { compileStartNetwork, compileStartSites, type StartNetwork, type StartSite } from './sites.js';
@@ -36,6 +37,7 @@ export const SLICE_FILES = Object.freeze({
   targets: 'content/slice/targets.yaml',
   leaders: 'content/slice/leaders.yaml',
   tools: 'content/slice/tools.yaml',               // R9 (§5.8): the tool gates
+  historicalZones: 'data/starts/slice_historical_zones.json',   // R13 C2 (§5.3): the named footprints
 });
 export type SliceFile = keyof typeof SLICE_FILES;
 
@@ -66,8 +68,9 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const investors = compileInvestors(parse(text.investors), params);
   const landcover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
   const buildable = { cells: landcover.formable };     // the formable cells are the buildable ones (§5.5)
+  const landmarks = compileLandmarks(JSON.parse(text.historicalZones), areas);
   const fiscal = compileFiscal({ regimes: parse(text.regimes), projects: parse(text.projects), teams: parse(text.teams) }, params);
-  const events = compileEvents(parse(text.events), params, investors, fiscal);
+  const events = compileEvents(parse(text.events), params, investors, fiscal, landmarks);
   const targets = compileTargets(parse(text.targets));
   const gates = compileTools(parse(text.tools), events);
   const leaders = compileLeaders(parse(text.leaders));
@@ -79,7 +82,7 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
     startSites,
     startNetwork: network,
     init: { scenario: parse(text.scenario) as ScenarioContent, areas, start: parse(text.start) as StartContent, params, leaders, events },
-    tick: { precedents, investors, buildable, landcover, fiscal, events, targets, network, gateways, gates },
+    tick: { precedents, investors, buildable, landcover, fiscal, events, targets, network, gateways, gates, landmarks },
     params,
     content: {
       areas_sha256: areas.areas_sha256, params_sha256: hash(text.params), precedents_sha256: hash(text.precedents),

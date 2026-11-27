@@ -96,7 +96,8 @@ export interface Zone {
   created: YM;
   template?: string;          // the precedent it was applied from: a record of what the player did
   intensity?: Intensity;      // R8b (§5.3): absent = standard
-  servicedShare?: number;     // §5.5 hook: the share of its buildable cells serviced (三通一平), 0–1; absent = 1. Set by M4
+  servicedShare?: number;     // §5.5 hook: the share of its buildable cells serviced (三通一平), 0-1; absent = 1. Set by M4
+  protected?: true;           // R13 C2 (§5.3): a designated park, set aside by an event; absent = an ordinary zone
   name: ZoneName;
 }
 

@@ -19,11 +19,17 @@ export const FIRST_PROJECT_CARD = 'event.first_project';
 const answer = (c: CardInstance, option: string): PlayerAction => ({ type: 'answer_card', instance: c.id, option });
 /** An investor's card carries its offer; a shortcut's carries one too, but is its own kind. */
 const isInvestor = (c: CardInstance) => c.card !== SHORTCUT_CARD && c.payload?.offer !== undefined;
+/** R13 C2: the new optional-cost cards' no-commitment answers, for the policies that decline anything dear. */
+const DECLINE_EXTRA: Readonly<Record<string, string>> = Object.freeze({
+  'event.municipal_compound': 'keep_open', 'event.power_relief': 'noted', 'event.corps_transfer': 'market',
+  'event.bamboo_garden.spine': 'noted',
+});
 
-/** Decline every investor, shortcut, co-financing and loan; otherwise the first option. */
+/** Decline every investor, shortcut, co-financing and loan; otherwise the first option (or a new card's keep-open). */
 export const declineAll: DecisionPolicy = (_s, pending) => pending.map((c) =>
   answer(c, (isInvestor(c) || c.card === SHORTCUT_CARD || c.card === LOAN_CARD || c.card === COFINANCING_CARD)
-    && c.options.includes('decline') ? 'decline' : c.options[0]!));
+    && c.options.includes('decline') ? 'decline' : DECLINE_EXTRA[c.card] && c.options.includes(DECLINE_EXTRA[c.card]!)
+    ? DECLINE_EXTRA[c.card]! : c.options[0]!));
 
 /**
  * The scripted plan for the prologue snapshot (§9.1): its first project is the road toward Luohu, now its own
@@ -72,6 +78,8 @@ const firstAccept = (c: CardInstance) => c.options.find((o) => o.startsWith('acc
 export const CAUTIOUS_CHOICES: Readonly<Record<string, string>> = Object.freeze({
   'event.permit_choice': 'strict', 'event.temporary_residence': 'strict', 'event.sweep': 'no_sweep',
   'event.corps_advance': 'quarters',                 // R9: the sheds are the first option now; quarters draw no scrutiny
+  'event.municipal_compound': 'keep_open', 'event.power_relief': 'noted', 'event.corps_transfer': 'market',
+  'event.bamboo_garden.spine': 'noted', 'event.second_line': 'order',   // R13 C2: no civic cost, no new station
   [LOAN_CARD]: 'decline', [COFINANCING_CARD]: 'decline', [DEFICIT_CARD]: 'austerity',
 });
 
@@ -94,6 +102,9 @@ export const AGGRESSIVE_CHOICES: Readonly<Record<string, string>> = Object.freez
   'event.corps_advance': 'tents', 'event.fire': 'noted', 'event.escapes': 'noted', 'event.petition': 'noted',
   'event.readiness_check': 'rush', 'event.sweep': 'sweep', 'event.corps_deployment': 'accept',
   'event.investment_programme': 'decline',        // R11a: it never borrows on the construction line
+  // R13 C2: it keeps land for building, builds its own station, converts the corps and trades through the line
+  'event.municipal_compound': 'keep_open', 'event.power_relief': 'station', 'event.corps_transfer': 'organize',
+  'event.bamboo_garden.spine': 'plan_spine', 'event.second_line': 'trade',
   [COFINANCING_CARD]: 'accept', [LOAN_CARD]: 'take', [DEFICIT_CARD]: 'borrow_short',
   // R9 (§5.8): it backs the slogan, answers the storm in public and only transmits the rectification
   'event.1981q1.slogan': 'endorse', 'event.1982q1.concession_storm': 'public', 'event.1983q4.rectification': 'transmit',
@@ -175,7 +186,8 @@ const designZones = (list: readonly (readonly [string, number, number, number, n
  * R12 (§5.9): the design map's roads, as orthogonal paths inside the playable areas, off the design zones, so that
  * each zone the plan draws touches a road (frontage grows inward from a zone's own road-side cells). A design note:
  * the routes' claims cite the roads, not these cells.
- * - Shennan Road west to Shangbu, one row north of the design line, which lies outside area 7;
+ * - Shennan Road west to Shangbu, one row north of the design line, which lies outside area 7; its south edge borders
+ *   Lizhi Park, and R13 C2's designation keeps the road cells and sets the park aside around them (§5.3);
  * - Shennan East toward Huangbeiling, from the old town's south frontage;
  * - Huaqiang Road north through Shangbu, to the Sungang road;
  * - two Luohu streets standing in for the design's proxy grid: north–south beside the east commercial blocks, and

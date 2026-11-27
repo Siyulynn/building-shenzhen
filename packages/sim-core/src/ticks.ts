@@ -20,6 +20,7 @@ import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
 import { freightContent, type Gateway } from './freight.js';
 import { gateRefusal, type ToolContent } from './gates.js';
+import type { Landmark } from './landmarks.js';
 
 /**
  * Content the tick reads, never stored in state (§5.3, §5.5, §5.6, §5.7). Without precedents no zone takes a
@@ -36,6 +37,7 @@ export interface TickContent {
   landcover?: LandCover;                         // R8a (§5.5): formation cost, compensation and bridges; buildable is its formable cells
   gateways?: readonly Gateway[];                 // R8d (§5.12): with params.freight and works.roads, freight limits firms and building
   gates?: ToolContent;                           // R9 (§5.8): the tool gates; without them nothing is gated
+  landmarks?: readonly Landmark[];               // R13 C2 (§5.3): named footprints an event may set aside
 }
 
 /** Tick step 3: serviced shares (with the fiscal content), zone names, then investors look for sites (§5.3, §5.5, §5.6). */

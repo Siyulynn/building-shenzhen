@@ -41,6 +41,7 @@ export interface Scene {
   tutorial: { cells: readonly number[]; label: string } | null;   // R11.1: the suggested first block
   floor: ReadonlyMap<number, number>;      // core zoom: each developable cell's share of its zone's floor
   floorUse: ReadonlyMap<number, string>;
+  zoneLabels: readonly { name: L; x: number; y: number }[];   // R13 C2: designated parks
   villages: ReadonlyMap<number, number>;   // core zoom: village floor over footprint, by area
 }
 
@@ -313,6 +314,7 @@ export class SliceMap {
     this.drawRoads(sc);
     this.drawStructures(sc);
     this.drawSites(sc);
+    this.drawZoneLabels(sc);
     const outline = (cells: readonly number[], color: string, dash: number[]) => {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(px * 1.5, 0.08); ctx.setLineDash(dash.map((d) => d * px));
       for (const c of cells) { const [x, y] = at(c); ctx.strokeRect(x + .08, y + .08, .84, .84); }
@@ -566,6 +568,15 @@ export class SliceMap {
       });
     }
     ctx.restore();
+  }
+
+  /** R13 C2: a designated park's bilingual label, so it is not only a green patch. */
+  private drawZoneLabels(sc: Scene) {
+    if (this.cellPx < 3 || this.drawMode) return;
+    const px = devicePixelRatio / this.view.scale;
+    for (const l of sc.zoneLabels) this.drawBiLabel(l.name, l.x, l.y, px, {
+      size: 10, fill: '#173d1b', stroke: 'rgba(243,236,216,.95)', align: 'center',
+    });
   }
 
   /** R11.1: a faint 100 m grid while a build tool is open, so a drag can be aimed at cells. */

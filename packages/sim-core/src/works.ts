@@ -150,6 +150,10 @@ export interface StructurePlacement { kind: StructureKind; cell: number; attach:
 export function checkPlacement(s: GameState, p: StructurePlacement): void {
   if (!(STRUCTURE_KINDS as readonly string[]).includes(p.kind)) throw new Error(`unknown structure kind ${p.kind}`);
   if (!onGrid(s, p.cell) || !onGrid(s, p.attach)) throw new SimValidationError('cell_off_grid', 'structure cell off the grid');
+  // R13 C2 (§5.3): a protected park or civic site cannot be built over
+  if (s.zones.some((z) => z.protected && cellsOfRuns(z.runs, s.grid).includes(p.cell))) {
+    throw new SimValidationError('cell_protected_site', `cell ${p.cell} is a protected site`, { cell: p.cell });
+  }
   if (!s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, p.cell))) {
     throw new SimValidationError('cell_not_playable', `cell ${p.cell} is not playable land`, { cell: p.cell });
   }

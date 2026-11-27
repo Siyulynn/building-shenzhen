@@ -6,7 +6,7 @@ import { cellsOfRuns, expandPath, liveOrder, type GameState, type PlayerAction, 
 import type { Session } from './controller.js';
 import type { Plan } from './tools.js';
 import {
-  USE_COLOR, constraintContext, floorSpread, isBuildable, overlayRgba, villageFloors,
+  USE_COLOR, constraintContext, floorSpread, isBuildable, overlayRgba, villageFloors, zoneName,
   type HistoricalPlan, type OverlayLayer, type RGBA,
 } from './views.js';
 
@@ -27,7 +27,8 @@ export function zonesRgba(s: GameState, slice: Slice): Uint8ClampedArray {
   for (const [c, z] of k.zoneAt) {
     const use = USE_COLOR[z.use] ?? [255, 255, 255, 180];
     const w = k.works.get(c);
-    const alpha = k.served.has(c) ? 215 : !w ? 70 : w.stage === 'planned' ? 120 : 120 + Math.round(80 * w.workDone / Math.max(1, w.workTotal));
+    // R13 C2: a designated park stays solid green, whether or not it was ever serviced
+    const alpha = z.protected ? 210 : k.served.has(c) ? 215 : !w ? 70 : w.stage === 'planned' ? 120 : 120 + Math.round(80 * w.workDone / Math.max(1, w.workTotal));
     px.set([use[0], use[1], use[2], alpha], c * 4);
   }
   return px;
@@ -76,6 +77,13 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const previewCells = plan && plan.kind === 'actions' ? actionCells(s, x.queue, plan.actions) : ui.previewCells ?? [];
   const historical = (ui.layer === 'plan_1984' || ui.guide) ? ui.historical ?? null : null;
   const guide = ui.guide && !historical ? (slice.tick.precedents ?? []).flatMap((p) => [...p.cells]) : null;
+  // R13 C2: a designated site's bilingual label, at its cells' centre
+  const zoneLabels = s.zones.filter((z) => z.protected).map((z) => {
+    const cells = cellsOfRuns(z.runs, s.grid);
+    const x = cells.reduce((n, c) => n + (c % s.grid.width), 0) / Math.max(1, cells.length) + 0.5;
+    const y = cells.reduce((n, c) => n + Math.floor(c / s.grid.width), 0) / Math.max(1, cells.length) + 0.5;
+    return { name: zoneName(s, slice, z.id), x, y };
+  });
   return {
     state: s,
     overlay: memo(s, ui.layer, () => overlayRgba(s, slice, ui.layer)),
@@ -91,6 +99,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
     selected: ui.selected,
     tutorial: ui.tutorial ?? null,
     floor, floorUse,
+    zoneLabels,
     villages: villageFloors(s),
   };
 }

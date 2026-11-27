@@ -299,7 +299,18 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
       const w = m < 0 ? B.sooner! : B.later!;
       return [{ zh: `${src.zh}${B.effectsOf!.zh}${w.zh}${Math.abs(m)}${B.months!.zh}`, en: `${src.en}${B.effectsOf!.en} ${w.en} ${Math.abs(m)} ${B.months!.en}` }];
     }
-    case 'credit_draw': return [lv(B.credit!, `${Math.round((n.credit ?? 0) / 1e4)}万`)];
+    case 'credit_draw': return [lv(B.credit!, yuan(n.credit ?? 0))];
+    case 'set_aside': {                                    // R13 C2: the protected site, named from content
+      const lm = slice.tick.landmarks?.find((x) => x.id === e.site);
+      return [then(B.setAside!, lm?.name ?? raw(e.site))];
+    }
+    case 'order_structure': {                              // R13 C2: a city-funded works order, by kind and cost
+      const yuanCost = e.structure === 'power_station' || e.structure === 'power_substation'
+        ? p.works?.structures[e.structure]?.yuan : undefined;
+      return [then(B.ordersStructure!, S.STRUCTURE[e.structure] ?? raw(e.structure)),
+        ...(yuanCost !== undefined ? [lv(B.cost!, yuan(yuanCost))] : [])];
+    }
+    case 'buy_power': return [lv(B.buyPower!, `${num(n.kw ?? 0)} kW`)];
     default: { const never: never = e; return never; }
   }
 }
@@ -627,7 +638,7 @@ export function ramp(v: number): RGBA {
 }
 export const USE_COLOR: Record<string, RGBA> = {
   industrial: [126, 82, 160, 210], residential: [214, 192, 148, 210], commercial: [54, 96, 160, 210],
-  reserve: [120, 160, 110, 200],
+  reserve: [120, 160, 110, 200], park: [64, 132, 72, 220],
 };
 const PLAYABLE: RGBA = [255, 236, 120, 60], CARD_ONLY: RGBA = [200, 150, 80, 60];
 /** R8a (phase1-slice §5.5, §11.1): one colour per land-cover class. */
@@ -1109,6 +1120,7 @@ export function mostHeldBack(s: GameState, slice: Slice): { area: number; name: 
 
 export interface InspectorView {
   x: number; y: number; area?: L; zone?: L; use?: L; stage: L; landCover?: L;
+  protected?: L;                                      // R13 C2: a designated park's status line
   progress?: { done: number; total: number };
   frontage?: { depth: number; max: number };
   /** R11.1: an unzoned cell's frontage if it were zoned now, so scouting does not read "no access" beside a road. */
@@ -1148,6 +1160,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   if (areaId) v.area = areaName(s, areaId);
   if (lc) v.landCover = S.LAND_COVER[lc] ?? raw(lc);
   if (z) { v.zone = zoneName(s, slice, z.id); v.use = S.LAND_USE[z.use] ?? raw(z.use); v.zoneFloorM2 = zoneBuiltM2(s, z.id); }
+  if (z?.protected) { v.protected = S.T.protectedPark; v.stage = S.T.protectedPark; }
   if (w) v.progress = { done: w.workDone, total: w.workTotal };
   if (f) v.frontage = { depth: f.depth, max: slice.startNetwork.maxFrontageDepth };
   else if (!z) {

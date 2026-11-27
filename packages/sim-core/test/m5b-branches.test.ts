@@ -14,14 +14,14 @@ import {
   type CardInstance, type DecisionPolicy, type EventDef, type ReviewIndicator, type GameState, type PlayerAction, type SimEvent, type SliceParams,
 } from '../src/index.js';
 import {
-  ROOT, areasJson, buildable, events, fiscal, investors, leaders, params, precedents, scenario, start, targets, UNGATED } from './fixtures.js';
+  ROOT, areasJson, buildable, events, fiscal, investors, leaders, params, precedents, scenario, slice, start, targets, UNGATED } from './fixtures.js';
 
 const START = parseYM(scenario.start);
 const monthOf = (d: string) => parseYM(d) - START;
 const LAST = monthOf('1984-01');
 const rawEvents = () => parse(readFileSync(join(ROOT, 'content/slice/events.yaml'), 'utf8')) as Record<string, any>[];
 const stepsWith = (evs: readonly EventDef[] = events, p: SliceParams = params) =>
-  createTickSteps(p, { precedents, buildable, fiscal, investors, events: evs, targets });
+  createTickSteps(p, { precedents, buildable, fiscal, investors, events: evs, targets, landmarks: slice.tick.landmarks });
 const STEPS = stepsWith();
 const fresh = (p: SliceParams = params): GameState => createInitialState({ scenario, areas: areasJson, start, params: p, leaders });
 const answer = (c: CardInstance, option: string): PlayerAction => ({ type: 'answer_card', instance: c.id, option });
@@ -42,7 +42,7 @@ function run(policy: DecisionPolicy, months: number, steps = STEPS, s0 = fresh()
 function eventsWith(change: (r: Record<string, any>) => void, p: SliceParams = params) {
   const raw = rawEvents();
   for (const r of raw) change(r);
-  return compileEvents(raw, p, investors, fiscal);
+  return compileEvents(raw, p, investors, fiscal, slice.tick.landmarks);
 }
 
 describe('M5b: quarterly turns through the whole slice', () => {

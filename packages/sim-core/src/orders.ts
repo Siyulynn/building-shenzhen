@@ -252,6 +252,7 @@ export function syncWorksToZones(s: GameState, wc: WorksContent): void {
 function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'commit_works' }): WorksOrder {
   const z = s.zones.find((q) => q.id === a.zone);
   if (!z) throw new Error(`no zone ${a.zone}`);
+  if (z.protected) throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site: it cannot be formed`, { zone: z.id });
   const priority = checkPriority(a.priority);
   checkPace(wc.works, a.pace);
   const inZone = cellsOfRuns(z.runs, s.grid);
@@ -440,6 +441,24 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
 }
 
 /**
+ * R9 (§5.8): the lowest playable free cell of an area four-adjacent to a road (start, built or planned by an order),
+ * not zoned, with no works, path or structure; undefined when the area has none. Its attach cell is its lowest road
+ * neighbour. Shared by the co-financed order and R13 C2's city-funded one.
+ */
+function freeStructureSite(s: GameState, net: StartNetwork, a: GameState['areas'][number]): { cell: number; attach: number } | undefined {
+  const roads = roadSet(s, net), path = queuedPath(s), feet = footprints(s);
+  const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
+  const works = new Set(s.cellWorks.map((x) => x.cell));
+  for (const cell of a.cells) {                                    // area cells are sorted
+    if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell)) continue;
+    const attach = neighbours(cell, s.grid.width, s.grid.height).filter((c) => roads.has(c)).sort((x, y) => x - y)[0];
+    if (attach === undefined) continue;
+    return { cell, attach };
+  }
+  return undefined;
+}
+
+/**
  * R9 (§5.8): a co-financed structure order in an area: the lowest playable free cell four-adjacent to a road (start or
  * built), not zoned, with no works, path or structure; attached to its lowest road neighbour. Budget, spending and
  * forex 0; its crew comes from the pool. Undefined, ordering nothing, when the area has no such cell.
@@ -447,18 +466,37 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
 export function orderCofinanced(s: GameState, w: WorksParams, net: StartNetwork, kind: StructureKind, area: number): WorksOrder | undefined {
   const a = s.areas.find((x) => x.id === area && x.access === 'playable');
   if (!a) return undefined;
-  const roads = roadSet(s, net), path = queuedPath(s), feet = footprints(s);
-  const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
-  const works = new Set(s.cellWorks.map((x) => x.cell));
+  const site = freeStructureSite(s, net, a);
+  if (!site) return undefined;
   const sp = structureParams(w, kind);
-  for (const cell of a.cells) {                                    // area cells are sorted
-    if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell)) continue;
-    const attach = neighbours(cell, s.grid.width, s.grid.height).filter((c) => roads.has(c)).sort((x, y) => x - y)[0];
-    if (attach === undefined) continue;
-    const placement: StructurePlacement = { kind, cell, attach, capacity: sp.capacity };
+  const placement: StructurePlacement = { kind, cell: site.cell, attach: site.attach, capacity: sp.capacity };
+  checkPlacement(s, placement);
+  const o: WorksOrder = { id: s.nextOrderId++, kind: 'structure', priority: 'normal', paused: false, committed: s.date,
+    stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement, cofinanced: true };
+  s.worksOrders.push(o);
+  return o;
+}
+
+/**
+ * R13 C2 (§5.8): a city-funded structure order at the lowest free road-side site, in `area` first and then every other
+ * playable area. Its budget is the works rate, paid as the work is done, and its forex is drawn at commit. Undefined,
+ * ordering nothing, when no playable area has a site or the forex quota cannot cover it.
+ */
+export function orderCityStructure(s: GameState, w: WorksParams, net: StartNetwork, kind: StructureKind, area?: number): WorksOrder | undefined {
+  const areas = s.areas.filter((a) => a.access === 'playable')
+    .sort((a, b) => (a.id === area ? -1 : b.id === area ? 1 : a.id - b.id));
+  const sp = structureParams(w, kind);
+  const fx = sp.forex_usd ?? 0;
+  if (fx > s.fiscal.balances.forex) return undefined;
+  for (const a of areas) {
+    const site = freeStructureSite(s, net, a);
+    if (!site) continue;
+    const placement: StructurePlacement = { kind, cell: site.cell, attach: site.attach, capacity: sp.capacity };
     checkPlacement(s, placement);
     const o: WorksOrder = { id: s.nextOrderId++, kind: 'structure', priority: 'normal', paused: false, committed: s.date,
-      stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement, cofinanced: true };
+      stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement };
+    o.budget = costTo(o, w, sp.units);
+    if (fx > 0) post(s, 'import', 'forex', -fx, `works.${o.id}`);
     s.worksOrders.push(o);
     return o;
   }

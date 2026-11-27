@@ -28,7 +28,10 @@ export type ValidationCode =
   | 'cancel_no_unstarted'
   | 'power_import_cap'
   | 'crews_over_max'
-  | 'attach_not_adjacent';
+  | 'attach_not_adjacent'
+  | 'zone_protected'
+  | 'zone_use_reserved'
+  | 'cell_protected_site';
 
 /** What a refusal is about: a cell, a zone, an order, a land-cover class, or a pair of numbers. */
 export interface ValidationMeta {

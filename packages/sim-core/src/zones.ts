@@ -85,6 +85,47 @@ function checkUse(use: unknown): LandUse {
   return use as LandUse;
 }
 
+/** A use the player may zone (§5.3): `park` is designated by an event, never painted. */
+function checkPlayerUse(use: LandUse): LandUse {
+  if (use === 'park') {
+    throw new SimValidationError('zone_use_reserved', 'park land is designated by an event, not zoned by the player');
+  }
+  return use;
+}
+
+/** A zone a player action may change: a designated (protected) site may not be edited, removed or renamed (§5.3). */
+function checkMutable(z: Zone, what: string): void {
+  if (z.protected) {
+    throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site: it cannot ${what}`, { zone: z.id });
+  }
+}
+
+/**
+ * R13 C2 (§5.3): designate a protected zone on a content footprint. The event calls this, never a player action:
+ * the cells must be playable and in no other zone. Its use, name and cells come from the landmark content.
+ */
+export function designateZone(s: GameState, site: { cells: readonly number[]; use: LandUse; name: LocalizedString }): Zone {
+  const cells = [...new Set(site.cells)].sort((a, b) => a - b);
+  if (!cells.length) throw new Error('a designated site needs at least one cell');
+  checkPlaceable(s, cells);
+  const roads = new Set(s.roads), feet = new Set(s.structures.map((x) => x.cell)), works = new Set(s.cellWorks.map((x) => x.cell));
+  for (const o of s.worksOrders) if (o.stage !== 'done' && o.stage !== 'cancelled') {
+    for (const p of o.path ?? []) roads.add(p.cell);
+    if (o.placement) feet.add(o.placement.cell);
+  }
+  for (const c of cells) {
+    if (roads.has(c)) throw new SimValidationError('cell_is_road', `cell ${c} is a road`, { cell: c });
+    if (feet.has(c)) throw new SimValidationError('cell_holds_structure', `cell ${c} already holds a structure`, { cell: c });
+    if (works.has(c)) throw new SimValidationError('cell_has_works', `cell ${c} already has works underway`, { cell: c });
+  }
+  const z: Zone = { id: s.nextZoneId, use: site.use, runs: [], cellCount: 0, area: 0, created: s.date,
+    protected: true, name: { kind: 'custom', zh: site.name.zh, en: site.name.en } };
+  setCells(s, z, cells);
+  s.nextZoneId += 1;
+  s.zones.push(z);
+  return z;
+}
+
 function checkPlaceable(s: GameState, cells: readonly number[], except?: number): void {
   const taken = zonedCells(s, except);
   for (const c of cells) {
@@ -134,7 +175,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
   };
   switch (a.type) {
     case 'create_zone': {
-      const use = checkUse(a.use);
+      const use = checkPlayerUse(checkUse(a.use));
       const cells = cellsOfRuns(a.runs, s.grid);
       if (!cells.length) throw new SimValidationError('zone_empty', 'a zone needs at least one cell');
       checkPlaceable(s, cells);
@@ -150,6 +191,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
     }
     case 'edit_zone': {
       const z = find(a.zone);
+      checkMutable(z, 'be edited');
       const current = cellsOfRuns(z.runs, s.grid);
       const here = new Set(current);
       const added = (a.add ? cellsOfRuns(a.add, s.grid) : []).filter((c) => !here.has(c));
@@ -157,7 +199,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       checkPlaceable(s, added, z.id);
       const cells = [...current, ...added].filter((c) => !removed.has(c)).sort((x, y) => x - y);
       if (!cells.length) throw new Error(`the edit would leave zone ${z.id} empty: remove it instead`);
-      const use = a.use !== undefined ? checkUse(a.use) : z.use;
+      const use = a.use !== undefined ? checkPlayerUse(checkUse(a.use)) : z.use;
       const k = a.intensity !== undefined ? a.intensity : z.intensity ?? 'standard';
       // a high zone's cells are rechecked on every edit: it must still touch an avenue
       if (a.intensity !== undefined || k === 'high') checkIntensity(s, k, cells, avenueAt);
@@ -172,12 +214,13 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       return;
     }
     case 'remove_zone': {
-      find(a.zone);
+      checkMutable(find(a.zone), 'be removed');
       s.zones = s.zones.filter((z) => z.id !== a.zone);
       return;
     }
     case 'rename_zone': {
       const z = find(a.zone);
+      checkMutable(z, 'be renamed');
       if (a.name === null) { z.name = { kind: 'generic' }; return; }
       const n = a.name as Partial<LocalizedString> | undefined;
       if (typeof n?.zh !== 'string' || typeof n.en !== 'string' || !n.zh.trim() || !n.en.trim()) {
@@ -321,6 +364,7 @@ const USE_LABEL: Record<LandUse, LocalizedString> = {
   residential: { zh: '居住区', en: 'residential zone' },
   commercial: { zh: '商业区', en: 'commercial zone' },
   reserve: { zh: '储备用地', en: 'reserve land' },
+  park: { zh: '公园', en: 'park' },
 };
 
 /** A zone's display name: its custom or precedent name, or the generic label from its area, use and id (§5.3). */
