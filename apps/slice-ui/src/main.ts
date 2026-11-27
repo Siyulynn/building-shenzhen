@@ -4,7 +4,7 @@
  * sends them to the controller. The UI shows one language, English or Simplified Chinese (?lang=, the stored choice,
  * then English); switching it only re-renders, and place labels stay bilingual in both.
  */
-import { choose, chooseGroup, dequeue, enqueue, newSession, submit, type Session } from './controller.js';
+import { clearAnswer, dequeue, enqueue, newSession, submit, toggleChoice, type Session } from './controller.js';
 import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } from './lang.js';
 import { loadSlice, readBundled } from './load.js';
 import { SliceMap, type Cell, type CityBorder } from './map.js';
@@ -160,11 +160,21 @@ function render(): void {
   show('drawer', renderDrawer(v));
   show('tutorial', tut ? renderTutorial(v) : '');
   applyTutorialFocus(tut?.target);
+  // R13: keep the open card's fold and scroll position across a re-render (an answer must not jump the list)
+  const decisionsEl = $('decisions');
+  const prevMore = decisionsEl.querySelector<HTMLDetailsElement>('details.more')?.open;
+  const prevScroll = decisionsEl.querySelector<HTMLElement>('.modal-body')?.scrollTop;
   show('decisions', ui.decisions ? renderDecisions(v) : '');
   const briefingOn = ui.briefing && x.mode === 'turn' && !ui.decisions;
   show('briefing', briefingOn ? renderBriefing(v) : '');
   if (briefingOn && !briefingShown) { const b = $('briefing').querySelector<HTMLElement>('.modal-body'); if (b) b.scrollTop = 0; }
   if (ui.decisions && !decisionsShown) { const b = $('decisions').querySelector<HTMLElement>('.modal-body'); if (b) b.scrollTop = 0; }
+  else if (ui.decisions && decisionsShown) {
+    const body = $('decisions').querySelector<HTMLElement>('.modal-body');
+    if (body && prevScroll !== undefined) body.scrollTop = prevScroll;
+    const more = $('decisions').querySelector<HTMLDetailsElement>('details.more');
+    if (more && prevMore !== undefined) more.open = prevMore;
+  }
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => ty * x.state.grid.width + tx) ?? null;
@@ -264,6 +274,7 @@ document.addEventListener('click', (e) => {
       // R11.1: choosing a tool is also how a player leaves the briefing or the decisions modal;
       // the tool switch was happening behind the open modal, so the click looked dead.
       ui.tool = d.tool as Tool; plan = null; ui.drawer = null;
+      delete ui.opts.pace;                                 // R13: Push/All-out never leaks across tools
       ui.briefing = false; ui.decisions = false;
       if (isBuildTool(ui.tool) && x.mode === 'turn') map.ensureBuildView();   // R11.1: open at a buildable scale
       break;
@@ -301,10 +312,10 @@ document.addEventListener('click', (e) => {
     case 'scrutinyDone': ui.scrutinySeen = true; break;
     case 'sezDone': ui.sezReported = true; break;
     case 'choose':
-      x = d.group === '1'
-        ? chooseGroup(x, d.card!, d.opt!)
-        : choose(x, d.card!, x.answers[d.card!] === d.opt ? undefined : d.opt);
+      // R13: a single-option card ("Noted") stays chosen on a repeated click; only a real choice toggles off
+      x = toggleChoice(x, d.card!, d.opt!, d.group === '1');
       break;
+    case 'clearAnswer': x = clearAnswer(x, (d.ids ?? '').split(',').filter(Boolean)); break;
     case 'dequeue': x = dequeue(x, Number(d.k)); break;
     case 'submit': {
       const before = x.turnStart;
@@ -357,8 +368,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (menu) { if (menu === 'load') { menu = 'home'; menuNote = undefined; render(); } return; }
   if (gameMenu) { gameMenu = false; menuNote = undefined; render(); return; }
-  if (plan) plan = null;
-  else if (ui.decisions && !unanswered(x).length) ui.decisions = false;
+  if (plan || map.isDragging()) { map.cancelDrag(); plan = null; render(); return; }
+  if (ui.decisions) {
+    if (!unanswered(x).length) ui.decisions = false;
+    else return;                                         // R13: a must-answer modal locks the Escape key
+  }
   else if (ui.drawer) ui.drawer = null;
   else if (ui.briefing) leaveBriefing();
   else if (ui.selected) ui.selected = null;

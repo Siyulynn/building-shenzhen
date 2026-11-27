@@ -661,9 +661,17 @@ export function previewWorks(s: GameState, w: WorksParams, actions: readonly Pla
       if (k) m[k] = (m[k] ?? 0) + 1;
       return m;
     }, {} as Partial<Record<LandCoverClass, number>>) } : {}),
-    // R9 (§5.6): at the order's pace a month's full draw does floor(crew_per_order ÷ units) units
-    crewPerMonth: Math.min(o.crew ?? w.crew_per_order, crewFor(o, w, o.unitsTotal)),
-    months: Math.ceil(o.unitsTotal / Math.max(1, workFor(o, w, o.crew ?? w.crew_per_order))),
+    // R9 (§5.6): at the order's pace a month's full draw does floor(crew_per_order ÷ units) units.
+    // R8c: a power station builds at its own pace, ceil(units ÷ build_months) a month, as orderMonth caps it.
+    ...(() => {
+      const st = o.placement?.kind === 'power_station' ? w.structures.power_station : undefined;
+      const capWork = st ? Math.ceil(st.units / st.build_months) : o.unitsTotal;
+      const monthlyWork = Math.min(capWork, workFor(o, w, o.crew ?? w.crew_per_order));
+      return {
+        crewPerMonth: Math.min(o.crew ?? w.crew_per_order, crewFor(o, w, monthlyWork)),
+        months: Math.ceil(o.unitsTotal / Math.max(1, monthlyWork)),
+      };
+    })(),
   })) };
 }
 

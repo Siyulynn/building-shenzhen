@@ -165,6 +165,12 @@ export class SliceMap {
   /** Left drags draw with a build tool; otherwise they pan. Right-drag always pans, even while building (R11.1). */
   drawMode = false;
   private zoneMode = false;
+  // R13: the pointer gesture in flight, promoted from bind()'s closures so Escape can cancel it.
+  private down: { x: number; y: number; button: number } | null = null;
+  private from: Cell | null = null;
+  private pan: { x: number; y: number } | null = null;
+  private last: Cell | null = null;
+  private pointerId: number | null = null;
 
   constructor(private canvas: HTMLCanvasElement, private slice: Slice, s: GameState, private border: CityBorder,
     private h: MapHandlers) {
@@ -668,30 +674,43 @@ export class SliceMap {
       this.view.scale = ns; this.moved = true; this.request();
     }, { passive: false });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
-    let down: { x: number; y: number; button: number } | null = null, from: Cell | null = null, pan: { x: number; y: number } | null = null, last: Cell | null = null;
     c.addEventListener('pointerdown', (e) => {
-      down = { x: e.clientX, y: e.clientY, button: e.button };
+      this.down = { x: e.clientX, y: e.clientY, button: e.button };
+      this.pointerId = e.pointerId;
       c.setPointerCapture(e.pointerId);
       const cell = this.cellAt(e);
       // R11.1: left draws, any other button pans, even while a build tool is open.
-      if (this.drawMode && e.button === 0 && cell) { from = cell; last = cell; this.h.drag(cell, cell, false); return; }
-      pan = { x: e.clientX, y: e.clientY }; c.classList.add('dragging');
+      if (this.drawMode && e.button === 0 && cell) { this.from = cell; this.last = cell; this.h.drag(cell, cell, false); return; }
+      this.pan = { x: e.clientX, y: e.clientY }; c.classList.add('dragging');
     });
     c.addEventListener('pointermove', (e) => {
       const cell = this.cellAt(e);
       this.h.hover(cell, { x: e.clientX, y: e.clientY });
-      if (from && cell && (cell.x !== last?.x || cell.y !== last?.y)) { last = cell; this.h.drag(from, cell, false); return; }
-      if (pan) {
-        this.view.ox += (e.clientX - pan.x) * devicePixelRatio; this.view.oy += (e.clientY - pan.y) * devicePixelRatio;
-        pan = { x: e.clientX, y: e.clientY }; this.moved = true; this.request();
+      if (this.from && cell && (cell.x !== this.last?.x || cell.y !== this.last?.y)) { this.last = cell; this.h.drag(this.from, cell, false); return; }
+      if (this.pan) {
+        this.view.ox += (e.clientX - this.pan.x) * devicePixelRatio; this.view.oy += (e.clientY - this.pan.y) * devicePixelRatio;
+        this.pan = { x: e.clientX, y: e.clientY }; this.moved = true; this.request();
       }
     });
     c.addEventListener('pointerup', (e) => {
-      const f = from, cell = this.cellAt(e) ?? last;
-      from = null; pan = null; last = null; c.classList.remove('dragging');
+      const f = this.from, cell = this.cellAt(e) ?? this.last, down = this.down;
+      this.from = null; this.pan = null; this.last = null; this.down = null; this.pointerId = null; c.classList.remove('dragging');
       if (f && cell) { this.h.drag(f, cell, true); return; }
       if (down?.button === 0 && cell && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) this.h.click(cell);
     });
+    c.addEventListener('pointercancel', () => this.cancelDrag());
     c.addEventListener('pointerleave', () => this.h.hover(null, { x: 0, y: 0 }));
+  }
+
+  /** R13: is a build drag or a pan in flight? */
+  isDragging(): boolean { return this.from !== null || this.pan !== null; }
+  /** R13: drop the gesture without finishing it: no drag end, no click, and the pointer capture released. */
+  cancelDrag(): void {
+    this.from = null; this.pan = null; this.last = null; this.down = null;
+    this.canvas.classList.remove('dragging');
+    if (this.pointerId !== null) {
+      try { this.canvas.releasePointerCapture(this.pointerId); } catch { /* the browser already released it */ }
+      this.pointerId = null;
+    }
   }
 }

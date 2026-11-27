@@ -60,8 +60,25 @@ export function chooseGroup(x: Session, instance: string, option: string): Sessi
   if (!card.options.includes(option)) return { ...x, error: err(T.noSuchOption, option) };
   const group = x.state.pendingCards.filter((c) => c.card === card.card && !c.interrupting && c.options.includes(option));
   const answers = { ...x.answers };
-  const clear = group.length > 0 && group.every((c) => answers[c.id] === option);
+  // R13: a single-option card ("Noted") stays chosen on a second click; only a real choice toggles
+  const clear = card.options.length > 1 && group.length > 0 && group.every((c) => answers[c.id] === option);
   for (const c of group) { if (clear) delete answers[c.id]; else answers[c.id] = option; }
+  const { error: _e, ...rest } = x;
+  return { ...rest, answers };
+}
+
+/** R13: toggle a choice from a UI click. Single-option cards ("Noted") stay chosen on a second click. */
+export function toggleChoice(x: Session, instance: string, option: string, group = false): Session {
+  if (group) return chooseGroup(x, instance, option);
+  const card = x.state.pendingCards.find((c) => c.id === instance);
+  if (!card) return { ...x, error: err(T.noSuchCard, instance) };
+  return choose(x, instance, x.answers[instance] === option && card.options.length > 1 ? undefined : option);
+}
+
+/** R13: clear the answers for the named card instances (the ✕ on an answered decision), and any stale error. */
+export function clearAnswer(x: Session, ids: readonly string[]): Session {
+  const answers = { ...x.answers };
+  for (const id of ids) delete answers[id];
   const { error: _e, ...rest } = x;
   return { ...rest, answers };
 }

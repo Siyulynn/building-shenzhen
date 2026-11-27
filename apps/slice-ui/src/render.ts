@@ -15,7 +15,7 @@ import { BUILD_TOOLS, TOOLS, queuedBudget, type Plan, type Tool, type ToolOption
 import { tutorialView } from './tutorial.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
-  commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, pct, projectsView,
+  commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, siteName, teamsView, verdictView, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   type DrawerId, type OverlayLayer,
 } from './views.js';
@@ -163,16 +163,27 @@ export function renderReadinessStrip(v: View): string {
 /** The bottom-right stack: readiness, the queue, Briefing, Pending decisions, End quarter or Continue; errors as a toast. */
 export function renderStack(v: View): string {
   const { x, slice } = v, s = x.state, t = tx(v.lang);
-  const queue = x.mode === 'turn' && x.queue.length ? `<div class="queue"><div class="muted">${t(S.T.queue)}</div>${x.queue.map((_, k) =>
-    `<div class="q"><span>${t(actionLabel(s, slice, x.queue, k))}</span><button data-act="dequeue" data-k="${k}" aria-label="${esc(pick(S.T.remove, v.lang))}">✕</button></div>`).join('')}</div>` : '';
+  const queued = x.mode === 'turn' && x.queue.length ? x.queue.map((_, k) =>
+    `<div class="q"><span>${t(actionLabel(s, slice, x.queue, k))}</span><button data-act="dequeue" data-k="${k}" aria-label="${esc(pick(S.T.remove, v.lang))}">✕</button></div>`).join('') : '';
+  // R13: the cards already answered this turn sit in the same list, each clearable before End quarter
+  const answeredCards = cardStack(s, slice).filter((c) => x.answers[c.id] !== undefined);
+  const answered = answeredCards.map((c) => {
+    const opt = x.answers[c.id]!;
+    const chosen = optionLabel(s, slice, c.card, opt) ?? { zh: opt, en: opt };
+    return `<div class="q"><span>${t(c.title)} · ${t(chosen)}${c.count > 1 ? ` ×${c.count}` : ''}</span><button data-act="clearAnswer" data-ids="${esc(c.ids.join(','))}" aria-label="${esc(pick(S.T.remove, v.lang))}">✕</button></div>`;
+  }).join('');
+  const queue = queued || answered ? `<div class="queue"><div class="muted">${t(S.T.queue)}</div>${queued}${answered}</div>` : '';
   const cards = cardStack(s, slice).length, must = unanswered(x).length;
   const error = x.error ? `<div class="err" role="alert">${x.error.what === S.T.error ? '' : `${t(S.T.error)}: `}${t(x.error.what)}${x.error.detail !== undefined ? `: ${diag(x.error.detail)}` : ''}</div>` : '';
   const committed = commitments(s, slice, queuedBudget(x));
   const over = committed.projected < 0 ? `<div class="warn">${t(S.T.overspend)}: ${yuan(-committed.projected)}</div>` : '';
   const go = x.mode === 'over' ? '' : `<button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(x.mode === 'paused' ? S.T.continue : S.T.endQuarter)}</button>`;
+  const decide = answeredCards.length
+    ? `${t(S.T.pendingDecisions)} ${cards} · ${answeredCards.length} ${t(S.T.chosenCount)} · ${must} ${t(S.T.toAnswer)}`
+    : `${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}`;
   return `${error}${over}${renderReadinessStrip(v)}${queue}
     <button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
-    <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}</button>
+    <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${decide}</button>
     ${go}`;
 }
 
@@ -308,6 +319,9 @@ export function renderInspector(v: View): string {
     <div class="muted">${t(S.T.perCell)}</div><table>
       ${c.zone ? tr(S.ZONE, pick(c.zone, v.lang)) : ''}${c.use ? tr(S.T.use, pick(c.use, v.lang)) : ''}
       ${tr(S.T.stage, pick(c.stage, v.lang))}
+      ${c.structure ? `<tr><td>${t(S.T.structure)}</td><td class="n">${t(c.structure.kind)}</td></tr>
+        ${c.structure.capacity ? tr(S.T.structCapacity, pick(c.structure.capacity, v.lang)) : ''}
+        <tr><td>${t(S.T.attachedRoad)}</td><td class="n">${c.structure.attach[0]},${c.structure.attach[1]} · ${t(c.structure.attachedToRoad ? S.T.roadAccess : S.T.noRoadAccess)}</td></tr>` : ''}
       ${c.progress ? `<tr><td>${t(S.T.progress)}${bar(c.progress.done / c.progress.total)}</td><td class="n">${num(c.progress.done)} / ${num(c.progress.total)}</td></tr>` : ''}
       ${tr(S.T.roadAccess, c.frontage ? `${t(S.T.depth)} ${c.frontage.depth} / ${c.frontage.max}`
         : c.prospectiveFrontage ? `${t(S.T.frontageIfZoned)} · ${t(S.T.depth)} ${c.prospectiveFrontage.depth} / ${c.prospectiveFrontage.max}`
@@ -357,18 +371,25 @@ export function renderDecisions(v: View): string {
     c.card === SHORTCUT_CARD || (slice.tick.investors ?? []).some((a) => a.id === c.card);
   const main = cards.filter((c) => !investor(c) || c.interrupting);
   const more = cards.filter((c) => investor(c) && !c.interrupting);
-  const html = (c: (typeof cards)[number]) => `<div class="card ${c.interrupting ? 'int' : ''}">
-      <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}</h3>
+  const html = (c: (typeof cards)[number]) => {
+    const answered = x.answers[c.id] !== undefined;
+    return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}">
+      <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
       ${c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
       ${c.lines.map((l) => `<div class="line">${t(l.label)}: ${t(l.value)}</div>`).join('')}
       <div class="opts">${c.options.map((o) => `<div class="opt"><button data-act="choose" data-card="${esc(c.id)}" data-opt="${esc(o.id)}" data-group="${c.count > 1 ? '1' : '0'}"
         class="${x.answers[c.id] === o.id ? 'sel' : ''}">${t(o.label)}</button>${o.note ? `<div class="muted">${t(o.note)}</div>` : ''}${o.badges.length ? `<ul class="badges">${o.badges.map((b) =>
         `<li>${t(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>`;
+  };
   const moreHtml = more.length
-    ? `<details class="more"><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
+    ? `<details class="more"${main.length === 0 ? ' open' : ''}><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
+  const must = unanswered(x).length;
+  const foot = x.mode === 'paused'
+    ? `<div class="modal-foot"><button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(S.T.confirmContinue)}</button><button data-act="closeDecisions">${t(S.T.close)}</button></div>`
+    : `<div class="modal-foot">${cards.length ? `<button class="go" data-act="closeDecisions" ${must ? 'disabled' : ''}>${t(S.T.confirmClose)}</button>` : ''}<button data-act="closeDecisions">${t(S.T.close)}</button></div>`;
   return `${closeBtn(v.lang, 'closeDecisions')}<h2>${t(S.T.pendingDecisions)}</h2><div class="modal-body">${main.map(html).join('')}${moreHtml || (main.length ? '' : `<div class="muted">${t(S.T.noCards)}</div>`)}</div>
-    <div class="modal-foot"><button data-act="closeDecisions">${t(S.T.close)}</button></div>`;
+    ${foot}`;
 }
 
 // ---- the drawers ----

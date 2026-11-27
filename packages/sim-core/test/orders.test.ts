@@ -110,6 +110,13 @@ describe('R2 placement validates the map', () => {
     checkOrders(s);
   });
 
+  it('previews a power station at its own build months and crew a month (§5.5, R8c)', () => {
+    const p = previewWorks(funded(), WORKS, [{ type: 'place_structure', kind: 'power_station', cell: [356, 345], attach: [356, 346] }], apply);
+    expect(p.ok).toBe(true);
+    if (!p.ok) return;
+    expect(p.orders[0]).toMatchObject({ kind: 'structure', crewPerMonth: 30, months: 24 });
+  });
+
   it('keeps M4 site preparation off cells that have works', () => {
     const s = funded();
     apply(s, guide(s));

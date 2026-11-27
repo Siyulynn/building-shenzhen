@@ -369,6 +369,11 @@ export const T = {
   outsidePlayable: l('不在七个可开发片区之内', 'Outside the seven playable areas'),
   frontageIfZoned: l('划区后可临路', 'Frontage if zoned'), noFrontageNear: l('附近没有临路条件', 'No road frontage nearby'),
   raised: l('提出', 'Raised'), allAnswered: l('已全部答复', 'all answered'), stacked: l('本季度共', 'This quarter:'),
+  // R13: the optional-decision confirmation state
+  chosenApplies: l('已选 — 结束本季时生效', 'Chosen — applies on End Quarter'), chosenCount: l('已选', 'chosen'),
+  confirmContinue: l('确认并继续', 'Confirm & continue'), confirmClose: l('确认并关闭', 'Confirm & close'),
+  structure: l('设施建筑', 'Structure'), structureBuilt: l('已建成', 'Built'), structureBuilding: l('建设中', 'Under construction'),
+  attachedRoad: l('道路接入', 'Attached road'), places: l('个学位', 'places'), structCapacity: l('容量', 'Capacity'),
   readinessTarget: l('序章目标', 'Prologue target'), readinessForecast: l('首批投资卡预计', 'First-wave cards forecast'),
   readinessCards: l('张首批投资卡', 'first-wave cards'),
   weakestPart: l('最弱的一环', 'Weakest part'), startHere: l('先从这里开始', 'Start here'),

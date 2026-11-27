@@ -852,6 +852,8 @@ export interface ConstraintContext {
   works: Map<number, CellWork>;
   orders: Map<number, WorksOrder>;
   siteAt: Map<number, GameState['fiscal']['projects'][number]>;
+  structureAt: Map<number, GameState['structures'][number]>;
+  buildingStructureAt: Map<number, WorksOrder>;
   shares: Map<number, CellShare>;
   cue: Cue;
   building: Set<number>;
@@ -946,9 +948,14 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   const building = new Set<number>();
   for (const b of s.blocks) for (const c of b.cohorts) if (c.zone !== undefined && c.stage === 'under_construction') building.add(c.zone);
   for (const f of s.firms) if (f.zone !== undefined && !isOpenFirm(f, s.date)) building.add(f.zone);
+  // R13: a built or in-progress structure changes what a cell says (active/building, not "unzoned")
+  const structureAt = new Map(s.structures.map((x) => [x.cell, x]));
+  const buildingStructureAt = new Map<number, WorksOrder>();
+  for (const o of s.worksOrders) if (liveOrder(o) && o.placement) buildingStructureAt.set(o.placement.cell, o);
   const ctx: ConstraintContext = {
     spatial, developable, served: new Set(cellsOfRuns(s.servicedLand, s.grid)), zoneAt,
     works: new Map(s.cellWorks.map((w) => [w.cell, w])), orders: new Map(s.worksOrders.map((o) => [o.id, o])), siteAt,
+    structureAt, buildingStructureAt,
     shares: cellShares(s, slice, developable), cue: icrCue(s, slice), building, crowding: crowdingNow(s).byArea,
   };
   CTX.set(s, ctx);
@@ -964,6 +971,12 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   if (!isBuildable(slice, cell)) {
     const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, cell) : undefined;   // R8a: name the class
     return lc ? { rung: 'unbuildable', why: S.LAND_COVER[lc]! } : { rung: 'unbuildable' };
+  }
+  // R13: a structure's cell is active (built) or building (in progress); it is not "unzoned" any more
+  if (k.structureAt.get(cell)) return { rung: 'active' };
+  const buildOrder = k.buildingStructureAt.get(cell);
+  if (buildOrder) {
+    return buildOrder.waiting ? { rung: 'waiting', why: S.WAITING[buildOrder.waiting] ?? raw(buildOrder.waiting) } : { rung: 'building' };
   }
   const z = k.zoneAt.get(cell);
   if (!z) return { rung: 'unzoned' };
@@ -1036,6 +1049,12 @@ export interface InspectorView {
   zoneFloorM2?: number; villageFloorM2?: number;
   jobs: { filled: number; posted: number }; beds: { occupants: number; beds: number };
   site?: L; route?: L;
+  /** R13: a built or in-progress structure on this cell, so the inspector reads as a structure, not "not zoned". */
+  structure?: {
+    kind: L; status: L; capacity?: L;
+    attach: readonly [number, number]; attachedToRoad: boolean;
+    progress?: { done: number; total: number };
+  };
   constraint: CellConstraint;
 }
 
@@ -1072,6 +1091,40 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   if (areaId && village > 0) v.villageFloorM2 = village;
   if (site) v.site = place(siteName(site));
   if (route) v.route = place(route.name);
+  // R13: a structure reads as itself: built, or under construction with its progress
+  const W = s.grid.width;
+  const builtSt = k.structureAt.get(cell), buildOrder = k.buildingStructureAt.get(cell);
+  const kindLabel = (kind: string, facility?: string): L => kind === 'facility'
+    ? (S.FACILITY[facility ?? ''] ?? S.STRUCTURE.facility!)
+    : (S.STRUCTURE[kind] ?? raw(kind));
+  const places = (cap: number): L => ({ zh: `${num(cap)} ${S.T.places.zh}`, en: `${num(cap)} ${S.T.places.en}` });
+  if (builtSt) {
+    const cap = builtSt.kind === 'power_substation' || builtSt.kind === 'power_station'
+      ? raw(`${num(builtSt.capacity)} kW`) : builtSt.capacity > 0 ? places(builtSt.capacity) : undefined;
+    v.structure = {
+      kind: kindLabel(builtSt.kind, builtSt.facility), status: S.T.structureBuilt,
+      ...(cap ? { capacity: cap } : {}),
+      attach: [builtSt.attach % W, Math.floor(builtSt.attach / W)] as const,
+      attachedToRoad: k.spatial.roads.component.has(builtSt.attach),
+    };
+    v.stage = S.T.structureBuilt;
+  } else if (buildOrder?.placement) {
+    const pl = buildOrder.placement, works = slice.params.works?.structures;
+    const cap = pl.kind === 'power_substation' ? works?.power_substation.capacity
+      : pl.kind === 'power_station' ? works?.power_station.capacity
+      : pl.facility ? slice.params.works?.facilities?.[pl.facility]?.capacity : undefined;
+    const capacity = cap === undefined ? undefined
+      : pl.kind === 'power_substation' || pl.kind === 'power_station' ? raw(`${num(cap)} kW`) : places(cap);
+    v.structure = {
+      kind: kindLabel(pl.kind, pl.facility), status: S.T.structureBuilding,
+      ...(capacity ? { capacity } : {}),
+      attach: [pl.attach % W, Math.floor(pl.attach / W)] as const,
+      attachedToRoad: k.spatial.roads.component.has(pl.attach),
+      progress: { done: buildOrder.unitsDone, total: buildOrder.unitsTotal },
+    };
+    v.stage = S.T.structureBuilding;
+    if (!w) v.progress = { done: buildOrder.unitsDone, total: buildOrder.unitsTotal };
+  }
   return v;
 }
 

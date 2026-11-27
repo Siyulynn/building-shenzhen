@@ -68,15 +68,43 @@ function previewOrders(x: Session, actions: readonly PlayerAction[]): { ok: true
  * budget chip honest before End quarter (R11.1).
  */
 const QUEUED = new WeakMap<readonly PlayerAction[], { state: GameState; budget: number }>();
+/**
+ * R13: the immediate money the answered cards commit: a `cost` effect's obligation, a sweep's cash cost, and a
+ * `commit_choice` that names a project template. Read live from `x.answers`, so it moves with the answers.
+ */
+export function answeredCardCost(x: Session): number {
+  let cost = 0;
+  for (const c of x.state.pendingCards) {
+    const opt = x.answers[c.id];
+    if (opt === undefined) continue;
+    const d = x.slice.tick.events.find((e) => e.id === c.card);
+    if (!d) continue;
+    const n = (x.slice.params.events[d.id] ?? {}) as Record<string, number | undefined>;
+    for (const e of d.onAnswer) {
+      if (e.option !== undefined && e.option !== opt) continue;
+      if (e.kind === 'cost') cost += n.cost ?? 0;
+      else if (e.kind === 'sweep') cost += x.slice.params.sweep.cash_cost;
+      else if (e.kind === 'commit_choice' && x.slice.tick.fiscal?.projects.some((t) => t.id === opt)) {
+        cost += x.slice.params.projects[opt]?.budget ?? 0;
+      }
+    }
+  }
+  return cost;
+}
 export function queuedBudget(x: Session): number {
   const works = x.slice.params.works;
-  if (!works || !x.queue.length) return 0;
-  const hit = QUEUED.get(x.queue);
-  if (hit && hit.state === x.state) return hit.budget;
-  const p = previewWorks(x.state, works, x.queue, (st, a) => applyTurnAction(st, a, x.steps));
-  const budget = p.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
-  QUEUED.set(x.queue, { state: x.state, budget });
-  return budget;
+  let queueCost = 0;
+  if (works && x.queue.length) {
+    const hit = QUEUED.get(x.queue);
+    if (hit && hit.state === x.state) queueCost = hit.budget;
+    else {
+      const p = previewWorks(x.state, works, x.queue, (st, a) => applyTurnAction(st, a, x.steps));
+      queueCost = p.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
+      QUEUED.set(x.queue, { state: x.state, budget: queueCost });
+    }
+  }
+  // R13: answers are not the queue: they change without x.queue, so this part stays outside the WeakMap cache
+  return queueCost + answeredCardCost(x);
 }
 
 function summarize(orders: readonly WorksEstimate[], area: number, cells: number, note?: L): GesturePreview {
@@ -269,15 +297,22 @@ export function applyPlan(x: Session, plan: Plan): Session {
   return x;
 }
 
-const PACED: readonly string[] = ['commit_works', 'build_road', 'place_structure'];
+/**
+ * The actions a pace can be attached to: works orders, except a power station, which builds at its own pace
+ * (§5.6, R8c). A station placement with a pace is refused by sim-core, so the UI never attaches one.
+ */
+export function isPacedAction(a: PlayerAction): boolean {
+  if (a.type === 'place_structure' && a.kind === 'power_station') return false;
+  return a.type === 'commit_works' || a.type === 'build_road' || a.type === 'place_structure';
+}
 /**
  * A gesture's actions and preview (§11.2). R9 (§5.6): at a pace other than normal, its works actions carry the pace,
  * and the preview gives the months saved and the extra yuan against the same orders at normal pace.
  */
 export function planGesture(x: Session, o: ToolOptions, g: Gesture): Plan {
   const plan = planGestureAt(x, o, g);
-  if (plan.kind !== 'actions' || !o.pace || o.pace === 'normal' || !plan.actions.some((a) => PACED.includes(a.type))) return plan;
-  const actions = plan.actions.map((a) => (PACED.includes(a.type) ? { ...a, pace: o.pace } as PlayerAction : a));
+  if (plan.kind !== 'actions' || !o.pace || o.pace === 'normal' || !plan.actions.some(isPacedAction)) return plan;
+  const actions = plan.actions.map((a) => (isPacedAction(a) ? { ...a, pace: o.pace } as PlayerAction : a));
   const p = previewOrders(x, actions);
   if (!p.ok) return refused(S.T.refused, p.error);
   const n = plan.preview, paced = summarize(p.orders, n.area, n.cells, n.note);
