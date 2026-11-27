@@ -6,14 +6,20 @@ import { formatYM } from '@sz/sim-core';
 import type { Session } from './controller.js';
 import { pick, type Lang } from './lang.js';
 import { esc, renderLangSwitch } from './render.js';
-import { canSave, SLOTS, type SlotId, type SlotInfo } from './saves.js';
-import { MENU, type L } from './strings.js';
+import { canSave, SLOTS, type GuidanceMode, type SlotId, type SlotInfo } from './saves.js';
+import { MENU, T, type L } from './strings.js';
 
 /** A message under the menu: the string, an optional detail (a file name or an error), and whether it is a warning. */
 export interface MenuNote { readonly what: L; readonly detail?: string; readonly warn?: boolean }
 export type MenuPage = 'home' | 'load';
 
 const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
+
+/** R13 C1: the guidance preference, set before a new game or mid-run; stored as the default for new games. */
+const guidanceRow = (lang: Lang, mode: GuidanceMode) => `<div class="menu-guide" role="group" aria-label="${tx(lang)(T.guidance)}">
+  <button data-act="guidanceSet" data-mode="full" class="${mode === 'full' ? 'sel' : ''}">${tx(lang)(T.guidanceFullOption)}</button>
+  <button data-act="guidanceSet" data-mode="low" class="${mode === 'low' ? 'sel' : ''}">${tx(lang)(T.guidanceLowOption)}</button>
+</div>`;
 
 function note(lang: Lang, n?: MenuNote): string {
   if (!n) return '';
@@ -42,7 +48,8 @@ const fileRow = (lang: Lang, exporting: boolean, allowSave: boolean) => `<div cl
   <button data-act="menuImport">${tx(lang)(MENU.importFile)}</button></div>`;
 
 /** The title screen. */
-export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotInfo[], latest?: SlotInfo, n?: MenuNote): string {
+export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotInfo[], latest?: SlotInfo, n?: MenuNote,
+  mode: GuidanceMode = 'full'): string {
   const t = tx(lang);
   if (page === 'load') {
     return `${renderLangSwitch(lang)}<h1>${t(MENU.load)}</h1>${slotRows(lang, slots, false, false)}
@@ -54,16 +61,16 @@ export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotI
       <button class="go" data-act="menuNew">${t(MENU.newGame)}</button>
       ${latest ? `<button data-act="menuLoad" data-slot="${latest.slot}">${t(MENU.continue)} · ${slotName(lang, latest.slot)} · ${slotWhen(lang, latest)}</button>` : ''}
       <button data-act="menuLoadPage">${t(MENU.load)}</button>
-    </div>${note(lang, n)}`;
+    </div>${guidanceRow(lang, mode)}${note(lang, n)}`;
 }
 
-/** The in-game Game menu: save to a slot or a file, load, or leave for the title screen. */
-export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[], n?: MenuNote): string {
+/** The in-game Game menu: save to a slot or a file, load, the guidance switch, or leave for the title screen. */
+export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[], n?: MenuNote, mode: GuidanceMode = 'full'): string {
   const t = tx(lang), ok = canSave(x);
   return `<h1>${t(MENU.game)}</h1>
     ${ok ? '' : `<div class="muted">${t(MENU.saveOnlyAtTurnStart)}</div>`}
     ${slotRows(lang, slots, true, ok)}${fileRow(lang, true, ok)}
-    <div class="muted">${t(MENU.autosaveNote)}</div>${note(lang, n)}
+    <div class="muted">${t(MENU.autosaveNote)}</div>${guidanceRow(lang, mode)}${note(lang, n)}
     <div class="menu-foot"><button class="go" data-act="gameMenuClose">${t(MENU.resume)}</button>
     <button data-act="menuHome" title="${t(MENU.leaveWarning)}">${t(MENU.mainMenu)}</button></div>`;
 }

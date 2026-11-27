@@ -16,12 +16,13 @@ import {
 import { sceneOf } from './scene.js';
 import { BUILD_TOOLS, applyPlan, planGesture, type Plan, type Tool } from './tools.js';
 import { unanswered } from './controller.js';
-import { STARTER_FROM, STARTER_TO, tutorialView } from './tutorial.js';
+import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { T } from './strings.js';
 import { historicalPlan, type DrawerId, type OverlayLayer } from './views.js';
 import { renderGameMenu, renderMainMenu, type MenuNote, type MenuPage } from './menu.js';
 import {
-  canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave, writeSlot, type SlotId,
+  canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
+  storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
 } from './saves.js';
 import { MENU } from './strings.js';
 import type { Intensity, LandUse, RoadClass } from '@sz/sim-core';
@@ -107,6 +108,7 @@ function bindTutorialDrag(): void {
   const el = $('tutorial');
   el.addEventListener('pointerdown', (e) => {
     if (!(e.target as HTMLElement).closest('.tuthead')) return;
+    if ((e.target as HTMLElement).closest('button')) return;   // R13 C1: the mode switch is not a drag handle
     e.preventDefault();
     const r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
     el.classList.add('dragged');
@@ -222,17 +224,44 @@ function render(): void {
 /** R12: the title screen and the Game menu, over everything else. */
 function renderMenus(): void {
   const slots = listSlots(slice);
-  if (menu) { $('mainmenuBody').innerHTML = renderMainMenu(lang, menu, slots, latestSlot(slice), menuNote); $('mainmenu').style.display = 'flex'; }
+  if (menu) { $('mainmenuBody').innerHTML = renderMainMenu(lang, menu, slots, latestSlot(slice), menuNote, ui.guidanceMode); $('mainmenu').style.display = 'flex'; }
   else $('mainmenu').style.display = 'none';
-  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote); $('gamemenu').style.display = 'flex'; }
+  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode); $('gamemenu').style.display = 'flex'; }
   else $('gamemenu').style.display = 'none';
 }
 
+/** R13 C1: switch guidance without touching the run; the choice is stored as the default for new games. */
+function setGuidance(mode: GuidanceMode): void {
+  ui.guidanceMode = mode;
+  if (mode === 'low') {
+    // switching mid-run should not dump every past unlock at once: only features opening from now on get a badge
+    const seen = new Set(ui.seenUnlocks);
+    for (const n of UNLOCK_NOTICES) if (x.state.events.unlocked.includes(n.key)) seen.add(n.key);
+    ui.seenUnlocks = [...seen];
+  }
+  storeGuidanceMode(mode);
+}
+
+/** The guidance state a save carries: the mode and what has already been shown or dismissed. */
+const guidanceSave = (): GuidanceSave => ({ guidanceMode: ui.guidanceMode, seenTips: ui.seenTips, seenUnlocks: ui.seenUnlocks });
+
+/** Mark one one-time dialogue seen, so no reload or mode switch repeats it. */
+function markTip(id: string): void {
+  if (!ui.seenTips.includes(id)) ui.seenTips = [...ui.seenTips, id];
+}
+
 /** Start a fresh UI over session `next`: a new game opens with the guide, a loaded one without it. */
-function adopt(next: Session, fresh: boolean): void {
+function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   x = next; plan = null;
   ui.briefing = true; ui.selected = null; ui.drawer = null;
-  ui.tutorial = fresh; ui.tutorialStep = 0;
+  if (fresh) {
+    ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
+    ui.tutorial = ui.guidanceMode === 'full';
+  } else {
+    if (g) { ui.guidanceMode = g.guidanceMode; ui.seenTips = [...g.seenTips]; ui.seenUnlocks = [...g.seenUnlocks]; }
+    ui.tutorial = false;
+  }
+  ui.tutorialStep = 0;
   ui.scrutinySeen = !fresh && x.state.climate.scrutiny > 0;
   ui.sezReported = !fresh && x.state.sez.opened !== undefined;
   briefingShown = false; decisionsShown = false; tutorialFocusStep = -1;
@@ -242,8 +271,8 @@ function adopt(next: Session, fresh: boolean): void {
 function loadText(text: string | undefined, source: string): void {
   if (text === undefined) { menuNote = { what: MENU.badFile, detail: source, warn: true }; return; }
   try {
-    const { session, contentMatches } = sessionFromSave(slice, text);
-    adopt(session, false);
+    const { session, contentMatches, ui: saveUi } = sessionFromSave(slice, text);
+    adopt(session, false, saveUi);
     menu = null; gameMenu = false;
     menuNote = contentMatches ? undefined : { what: MENU.otherContent, warn: true };
     if (!contentMatches) gameMenu = true;            // show the warning once, in the Game menu
@@ -254,12 +283,12 @@ function loadText(text: string | undefined, source: string): void {
 
 /** Autosave at each new turn's start; quietly skipped when storage refuses it. */
 function autosave(): void {
-  if (canSave(x)) writeSlot(x, 'auto', new Date().toISOString());
+  if (canSave(x)) writeSlot(x, 'auto', new Date().toISOString(), undefined, guidanceSave());
 }
 
 function exportSave(): void {
   if (!canSave(x)) { menuNote = { what: MENU.saveOnlyAtTurnStart, warn: true }; return; }
-  const url = URL.createObjectURL(new Blob([sessionToSave(x)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([sessionToSave(x, guidanceSave())], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url; a.download = exportName(x.state);
   document.body.appendChild(a); a.click(); a.remove();
@@ -291,7 +320,7 @@ document.addEventListener('click', (e) => {
     case 'menuDelete': deleteSlot(d.slot as SlotId); menuNote = undefined; break;
     case 'menuSave':
       menuNote = !canSave(x) ? { what: MENU.saveOnlyAtTurnStart, warn: true }
-        : writeSlot(x, d.slot as SlotId, new Date().toISOString()) ? { what: MENU.saved, detail: `${pickSlot(d.slot)}` }
+        : writeSlot(x, d.slot as SlotId, new Date().toISOString(), undefined, guidanceSave()) ? { what: MENU.saved, detail: `${pickSlot(d.slot)}` }
         : { what: MENU.storageFull, warn: true };
       break;
     case 'menuExport': exportSave(); break;
@@ -350,9 +379,34 @@ document.addEventListener('click', (e) => {
     case 'tutorialBlock':
       x = applyPlan(x, planGesture(x, ui.opts, { tool: 'zone', from: STARTER_FROM, to: STARTER_TO }));
       break;
-    case 'tutorialDone': case 'tutorialSkip': ui.tutorial = false; break;
+    case 'tutorialDone': ui.tutorial = false; break;
     case 'scrutinyDone': ui.scrutinySeen = true; break;
     case 'sezDone': ui.sezReported = true; break;
+    // R13 C1: the live guidance switch, the dialogue's dismiss/helper actions and the low-guidance badges
+    case 'guidance': setGuidance(ui.guidanceMode === 'full' ? 'low' : 'full'); break;
+    case 'guidanceSet': if (d.mode === 'full' || d.mode === 'low') setGuidance(d.mode); break;
+    case 'tipDone': if (d.tip) markTip(d.tip); break;
+    case 'tipDrawer':
+      if (d.tip) markTip(d.tip);
+      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
+      ui.briefing = false; ui.decisions = false;
+      break;
+    case 'dismissUnlock': {
+      const key = d.key!;
+      if (!ui.seenUnlocks.includes(key)) ui.seenUnlocks = [...ui.seenUnlocks, key];
+      const tip = tipOfUnlock(key);
+      if (tip) markTip(tip);                       // switching back to full must not repeat it
+      break;
+    }
+    case 'unlock': {
+      const key = d.key!;
+      if (!ui.seenUnlocks.includes(key)) ui.seenUnlocks = [...ui.seenUnlocks, key];
+      const tip = tipOfUnlock(key);
+      if (tip) markTip(tip);
+      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
+      ui.decisions = false; ui.briefing = false;
+      break;
+    }
     case 'choose':
       // R13: a single-option card ("Noted") stays chosen on a repeated click; only a real choice toggles off
       x = toggleChoice(x, d.card!, d.opt!, d.group === '1');
@@ -391,7 +445,8 @@ document.addEventListener('click', (e) => {
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
       x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null;
-      ui.tutorial = true; ui.tutorialStep = 0; ui.scrutinySeen = false; ui.sezReported = false;
+      ui.tutorial = ui.guidanceMode === 'full'; ui.tutorialStep = 0; ui.scrutinySeen = false; ui.sezReported = false;
+      ui.seenTips = []; ui.seenUnlocks = [];
       briefingShown = false; decisionsShown = false; tutorialFocusStep = -1;
       break;
   }
@@ -425,6 +480,11 @@ document.addEventListener('keydown', (e) => {
   if (menu) { if (menu === 'load') { menu = 'home'; menuNote = undefined; render(); } return; }
   if (gameMenu) { gameMenu = false; menuNote = undefined; render(); return; }
   if (plan || map.isDragging()) { map.cancelDrag(); plan = null; render(); return; }
+  // R13 C1: Escape dismisses Old Liang's one-time dialogue cleanly, marking it seen (only when it is the visible panel)
+  if (x.mode === 'turn' && !ui.decisions && !ui.briefing && !ui.drawer) {
+    const guide = tutorialView(x, ui, slice);
+    if (guide?.tip) { markTip(guide.tip); render(); return; }
+  }
   if (ui.decisions) {
     if (!unanswered(x).length) ui.decisions = false;
     else return;                                         // R13: a must-answer modal locks the Escape key

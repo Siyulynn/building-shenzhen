@@ -12,7 +12,8 @@ import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, queuedBudget, type Plan, type Tool, type ToolOptions } from './tools.js';
-import { tutorialView } from './tutorial.js';
+import { pendingUnlocks, tutorialView } from './tutorial.js';
+import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
@@ -34,6 +35,9 @@ export interface UiState {
   area: number;                                // the Population drawer's area
   tutorial: boolean;                           // R11.1: the guided opening, session-only
   tutorialStep: number;
+  guidanceMode: GuidanceMode;                  // R13 C1: full (Old Liang) or low (strips only)
+  seenTips: readonly string[];                 // R13 C1: one-time dialogues already shown
+  seenUnlocks: readonly string[];              // R13 C1: low-guidance unlock badges already dismissed
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
@@ -41,7 +45,8 @@ export interface UiState {
 }
 export const initialUi = (slice: Slice): UiState => ({
   layer: 'areas', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
-  tutorial: true, tutorialStep: 0, scrutinySeen: false, sezReported: false, details: false,
+  tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
+  scrutinySeen: false, sezReported: false, details: false,
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
 /** Everything a screen reads. */
@@ -87,13 +92,17 @@ const delta = (d: number | undefined, money?: boolean) => d === undefined || d =
 
 // ---- the first level: the quarter, the cue, the overlay switcher, the chips, the stack ----
 
-/** The quarter label (top left): the date and the turn out of 21, and the language switch. */
+/** The quarter label (top left): the date and the turn out of 21, the language switch and the guidance toggle. */
 export function renderQuarter(v: View): string {
   const { x } = v, s = x.state, t = tx(v.lang);
   const turn = Math.min(s.turn + 1, s.scenario.turns);
+  const full = v.ui.guidanceMode === 'full';
   return `${renderLangSwitch(v.lang)}<div class="when">${esc(formatYM(s.date))}</div>
     <div class="muted">${t(S.T.turn)} ${turn} / ${s.scenario.turns}${x.mode === 'paused' ? ` · ${t(S.T.paused)}` : ''}</div>
-    <button class="gamebtn" data-act="gameMenu">${t(S.MENU.game)}</button>`;
+    <span class="quarteracts">
+      <button class="guidebtn" data-act="guidance" title="${esc(t(full ? S.T.guidanceFullTitle : S.T.guidanceLowTitle))}">${t(S.T.guidance)} · ${t(full ? S.T.guidanceFull : S.T.guidanceLow)}</button>
+      <button class="gamebtn" data-act="gameMenu">${t(S.MENU.game)}</button>
+    </span>`;
 }
 
 /** The I/C/R cue (top centre): three bars and no numbers; hovering a bar names its two inputs. */
@@ -171,6 +180,18 @@ export function renderReadinessStrip(v: View): string {
   </button>`;
 }
 
+/** R13 C1: in low guidance, newly unlocked features as compact dismissible badges above the bottleneck strip. */
+export function renderUnlocks(v: View): string {
+  if (v.ui.guidanceMode !== 'low') return '';
+  const list = pendingUnlocks(v.x.state, v.ui.seenUnlocks).slice(0, 4);   // the strip stays compact like the bottlenecks
+  if (!list.length) return '';
+  const t = tx(v.lang);
+  const rows = list.map((n) => `<div class="unlock">
+    <button class="ub" data-act="unlock" data-key="${esc(n.key)}" data-drawer="${n.drawer}"><b>${t(S.T.unlockNew)}</b> ${t(n.label)}</button>
+    <button class="ux" data-act="dismissUnlock" data-key="${esc(n.key)}" aria-label="${esc(t(S.T.unlockDismiss))}">✕</button></div>`).join('');
+  return `<div class="unlocks" role="group" aria-label="${esc(t(S.T.unlockNew))}">${rows}</div>`;
+}
+
 /** R13 B1: the persistent, prioritized city bottleneck strip. At most four pills, each opening its drawer (and overlay). */
 export function renderBottlenecks(v: View): string {
   const t = tx(v.lang), list = bottlenecks(v.x.state, v.slice);
@@ -204,28 +225,34 @@ export function renderStack(v: View): string {
     ? `${t(S.T.pendingDecisions)} ${cards} · ${answeredCards.length} ${t(S.T.chosenCount)} · ${must} ${t(S.T.toAnswer)}`
     : `${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}`;
   const toast = v.ui.toast ? `<div class="toast" role="status">${t(v.ui.toast)}</div>` : '';
-  return `${toast}${error}${over}${renderReadinessStrip(v)}${renderBottlenecks(v)}${queue}
+  return `${toast}${error}${over}${renderReadinessStrip(v)}${renderUnlocks(v)}${renderBottlenecks(v)}${queue}
     <button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
     <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${decide}</button>
     ${go}`;
 }
 
-/** R11.1: the guided opening as a movable dialogue with old Liang. main.ts applies the highlight. */
+/** R11.1/R13 C1: Old Liang's dialogue: the opening steps, the scrutiny/SEZ panels and the one-time tips. */
 export function renderTutorial(v: View): string {
   const tut = tutorialView(v.x, v.ui, v.slice);
   if (!tut) return '';
-  const t = tx(v.lang), scrutiny = tut.kind === 'scrutiny', sez = tut.kind === 'sez';
+  const t = tx(v.lang), scrutiny = tut.kind === 'scrutiny', sez = tut.kind === 'sez', tip = tut.tip !== undefined;
+  const drawerLabel = tut.helper ? t(S.CHIP[tut.helper]!) : '';
+  const helper = tut.helper
+    ? `<button data-act="tipDrawer" data-drawer="${tut.helper}"${tut.tip ? ` data-tip="${esc(tut.tip)}"` : ''}>${v.lang === 'zh' ? `${t(S.T.tipOpen)}${drawerLabel}` : `${t(S.T.tipOpen)} ${drawerLabel}`}</button>`
+    : '';
   const action = tut.action === 'start' ? `<button class="go" data-act="tutorialNext">${t(S.T.tutorialStart)}</button>`
     : tut.action === 'block' ? `<button data-act="tutorialBlock">${t(S.T.tutorialUseBlock)}</button>`
     : tut.action === 'done' ? `<button class="go" data-act="tutorialDone">${t(S.T.tutorialDone)}</button>`
     : tut.action === 'scrutiny' ? `<button class="go" data-act="scrutinyDone">${t(S.T.tutScrutinyDone)}</button>`
-    : tut.action === 'sez' ? `<button class="go" data-act="sezDone">${t(S.T.sezResultDone)}</button>` : '';
-  const step = sez ? t(S.T.sezResult) : scrutiny ? t(S.T.scrutiny) : `${tut.step + 1} / 6`;
+    : tut.action === 'sez' ? `<button class="go" data-act="sezDone">${t(S.T.sezResultDone)}</button>`
+    : tut.action === 'tip' ? `<button class="go" data-act="tipDone" data-tip="${esc(tut.tip!)}">${t(S.T.tipGotIt)}</button>` : '';
+  const step = sez ? t(S.T.sezResult) : scrutiny ? t(S.T.scrutiny) : tip ? t(S.T.guidance) : `${tut.step + 1} / 6`;
   return `<div class="tuthead"><span class="grip" aria-hidden="true">⠿</span><b>${t(S.T.tutorialSpeaker)}</b>
-      <small>${t(S.T.tutorialRole)}</small><span class="tutstep">${step}</span></div>
+      <small>${t(S.T.tutorialRole)}</small><span class="tutstep">${step}</span>
+      <button class="tutmode" data-act="guidance" title="${esc(t(S.T.guidanceToLow))}">${t(S.T.guidanceToLow)}</button></div>
     <div class="tutbody"><img class="tutportrait" src="${esc(LAOLIANG)}" alt="" width="76" height="96">
       <div class="tutsay"><h3>${t(tut.title)}</h3><p>“${t(tut.body)}”</p>
-      <div class="opts">${action}${scrutiny || sez ? '' : `<button data-act="tutorialSkip">${t(S.T.tutorialSkip)}</button>`}</div>
+      <div class="opts">${action}${helper}</div>
       ${tut.waiting ? `<div class="muted">${t(S.T.tutorialWait)}</div>` : ''}</div></div>`;
 }
 

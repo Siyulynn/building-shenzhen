@@ -48,6 +48,9 @@
     #quarter .when { font: bold 19px/1.2 var(--type); letter-spacing: .04em; }
     #quarter .lang button { background: transparent; color: var(--paper); border-color: rgba(243,236,216,.7); box-shadow: none; }
     #quarter .lang button.sel { background: var(--paper); color: var(--maroon); box-shadow: inset 0 0 0 1px var(--maroon); }
+    /* R13 C1: the compact guidance toggle sits with the Game button on the quarter plate */
+    #quarter .quarteracts { display: flex; gap: 4px; align-items: stretch; margin-top: 4px; }
+    #quarter .quarteracts button { margin: 0; font-size: 10.5px; padding: 2px 5px; }
     #cue { top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; font-family: var(--type); }
     .cue { position: relative; display: flex; align-items: center; gap: 5px; } .cue .bar { width: 46px; }
     #cue .bar { background: #3d1216; border-color: rgba(243,236,216,.6); } #cue .bar > i { background: var(--gold); }
@@ -167,6 +170,13 @@
     .bn b { grid-column: 1; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--maroon); }
     .bn span { grid-column: 2; text-align: right; font-weight: bold; font-variant-numeric: tabular-nums; }
     .bn small { grid-column: 1 / -1; color: var(--ink-2); font-size: 10px; line-height: 1.2; white-space: normal; }
+    /* R13 C1: the low-guidance "new unlocked" badges, compact and dismissible above the bottleneck strip */
+    .unlocks { display: flex; flex-direction: column; gap: 2px; }
+    .unlock { display: flex; align-items: stretch; gap: 2px; }
+    .unlock .ub { flex: 1; text-align: left; padding: 2px 6px; font: 11px/1.25 var(--type); border-left: 5px solid var(--blue);
+      box-shadow: 1px 1px 0 var(--maroon); }
+    .unlock .ub b { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--maroon); margin-right: 4px; }
+    .unlock .ux { flex: none; padding: 0 5px; font-size: 11px; color: var(--ink-2); }
     .bn.power { border-left-color: #b8860b; } .bn.stalled { border-left-color: var(--red); }
     .bn.housing { border-left-color: var(--blue); } .bn.fiscal, .bn.review { border-left-color: var(--maroon); }
     .bn.idle { border-left-color: var(--green); }
@@ -215,6 +225,9 @@
     .tuthead .grip { color: var(--ink-2); letter-spacing: 0; cursor: move; }
     .tuthead b { font-size: 12.5px; } .tuthead small { font-size: 10px; color: var(--ink-2); text-transform: none; letter-spacing: 0; }
     .tuthead .tutstep { margin-left: auto; }
+    /* R13 C1: the dialogue's guidance switch replaces the old dead-end Skip */
+    #tutorial .tutmode { margin-left: 6px; font-size: 9.5px; line-height: 1.4; padding: 0 4px; color: var(--ink-2);
+      background: transparent; box-shadow: none; text-transform: none; letter-spacing: 0; white-space: nowrap; }
     .tutbody { display: flex; gap: 9px; align-items: flex-start; }
     .tutportrait { width: 76px; height: 96px; object-fit: cover; border: 2px solid var(--maroon); box-shadow: 2px 2px 0 rgba(43,29,23,.35); flex: none; background: var(--paper-2); }
     .tutsay { flex: 1; min-width: 0; }
@@ -304,6 +317,10 @@
     .menu-sub { text-align: center; color: var(--ink-2); margin-bottom: 16px; }
     .menu-buttons { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin: 10px auto; max-width: 340px; }
     .menu-buttons button.go { margin: 0; }
+    /* R13 C1: the guidance preference, shown on the title screen and in the Game menu */
+    .menu-guide { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 10px auto 0; max-width: 340px; }
+    .menu-guide button { flex: 1 1 140px; font-size: 11.5px; padding: 4px 6px; }
+    .menu-guide button.sel { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2px var(--maroon), 1px 1px 0 var(--maroon); }
     .menu-note { margin-top: 10px; }
     .slots { width: 100%; border-collapse: collapse; margin: 8px 0; }
     .slots th, .slots td { border-bottom: 1px solid var(--rule); padding: 5px 4px; text-align: left; }

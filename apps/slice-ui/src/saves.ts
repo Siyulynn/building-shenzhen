@@ -11,12 +11,30 @@ import {
   type GameState, type PlayerAction, type SaveContent, type Slice,
 } from '@sz/sim-core';
 import type { Session } from './controller.js';
+import { normalizeSeenTips, seedSeenTips, UNLOCK_NOTICES } from './tutorial.js';
 
 export const UI_SAVE_FORMAT = 'sz-slice-ui-save';
-export const UI_SAVE_VERSION = 1;
+export const UI_SAVE_VERSION = 2;
 export const SLOTS = ['auto', '1', '2', '3'] as const;
 export type SlotId = (typeof SLOTS)[number];
 const KEY = 'sz-slice-saves-v1';
+
+/** R13 C1: full guidance runs Old Liang's dialogues; low keeps him quiet and shows strip badges only. */
+export type GuidanceMode = 'full' | 'low';
+/** The guidance choices a save carries: the mode and what has already been shown or dismissed. */
+export interface GuidanceSave {
+  guidanceMode: GuidanceMode;
+  seenTips: readonly string[];
+  seenUnlocks: readonly string[];
+}
+const GUIDANCE_KEY = 'sz.slice-ui.guidance';
+/** The stored preference for a new game; 'full' when storage is missing or blocked. */
+export function readStoredGuidanceMode(storage: () => Storage = () => localStorage): GuidanceMode {
+  try { return storage().getItem(GUIDANCE_KEY) === 'low' ? 'low' : 'full'; } catch { return 'full'; }
+}
+export function storeGuidanceMode(mode: GuidanceMode, storage: () => Storage = () => localStorage): void {
+  try { storage().setItem(GUIDANCE_KEY, mode); } catch { /* storage blocked: the choice lasts this page only */ }
+}
 
 /** The file and slot body: the sim save as its canonical JSON text, and the unsent choices. */
 interface UiSave {
@@ -25,6 +43,9 @@ interface UiSave {
   sim: string;                                        // saveToJson(saveGame(state, rng, content))
   answers: Record<string, string>;
   queue: PlayerAction[];
+  guidanceMode?: GuidanceMode;                        // R13 C1; absent in pre-C1 saves (version 1)
+  seenTips?: string[];
+  seenUnlocks?: string[];
 }
 
 /** What a slot list shows: no state, just enough to choose. */
@@ -33,12 +54,13 @@ export interface SlotInfo { slot: SlotId; date: number; turn: number; savedAt: s
 /** Saving is possible only at a turn's start: mid-quarter the state is not a turn boundary, and a finished run has no next turn. */
 export const canSave = (x: Session): boolean => x.mode === 'turn';
 
-export function sessionToSave(x: Session): string {
+export function sessionToSave(x: Session, guidance?: GuidanceSave): string {
   if (!canSave(x)) throw new Error('a game can be saved only at the start of a turn');
   const body: UiSave = {
     format: UI_SAVE_FORMAT, version: UI_SAVE_VERSION, seed: x.seed,
     sim: saveToJson(saveGame(x.state, x.rng, x.slice.content)),
     answers: { ...x.answers }, queue: [...x.queue],
+    ...(guidance ? { guidanceMode: guidance.guidanceMode, seenTips: [...guidance.seenTips], seenUnlocks: [...guidance.seenUnlocks] } : {}),
   };
   return JSON.stringify(body);
 }
@@ -50,7 +72,7 @@ const sameContent = (a: SaveContent, b: SaveContent) =>
  * Rebuild a session. Throws on a file that is not a slice save. A save made with other content still loads (the
  * migration handles older save versions); `contentMatches` says so, and the caller warns the player.
  */
-export function sessionFromSave(slice: Slice, text: string): { session: Session; contentMatches: boolean } {
+export function sessionFromSave(slice: Slice, text: string): { session: Session; contentMatches: boolean; ui: GuidanceSave } {
   let d: UiSave;
   try { d = JSON.parse(text) as UiSave; } catch { throw new Error('not a save file'); }
   if (d?.format !== UI_SAVE_FORMAT) throw new Error('not a save file');
@@ -62,7 +84,15 @@ export function sessionFromSave(slice: Slice, text: string): { session: Session;
   const mode = isFinished(state) && !state.pendingCards.some((c) => c.interrupting) ? 'over' : 'turn';
   const session: Session = { slice, steps: createTickSteps(slice.params, slice.tick), seed: d.seed, rng, state, mode,
     turnStart: state, answers, queue: d.queue ?? [] };
-  return { session, contentMatches: sameContent(sim.header.content, slice.content) };
+  // R13 C1: a pre-C1 save keeps the player's stored preference, and its already-passed beats are seeded seen
+  // instead of firing in a burst on the first render.
+  const legacy = !Array.isArray(d.seenTips);
+  const guidanceMode: GuidanceMode = d.guidanceMode === 'low' ? 'low' : d.guidanceMode === 'full' ? 'full' : readStoredGuidanceMode();
+  const seenTips = legacy ? seedSeenTips(state, slice) : normalizeSeenTips(d.seenTips ?? []);
+  const seenUnlocks = Array.isArray(d.seenUnlocks)
+    ? d.seenUnlocks.filter((k) => UNLOCK_NOTICES.some((n) => n.key === k))
+    : UNLOCK_NOTICES.filter((n) => state.events.unlocked.includes(n.key)).map((n) => n.key);
+  return { session, contentMatches: sameContent(sim.header.content, slice.content), ui: { guidanceMode, seenTips, seenUnlocks } };
 }
 
 /** The slot table in storage. Every access is guarded: storage can be missing, full or blocked. */
@@ -82,8 +112,9 @@ export function listSlots(slice: Slice, storage: () => Storage = () => localStor
 }
 
 /** Write a slot. Returns false when storage refused it (full, blocked, private mode). */
-export function writeSlot(x: Session, slot: SlotId, savedAt: string, storage: () => Storage = () => localStorage): boolean {
-  const text = sessionToSave(x);
+export function writeSlot(x: Session, slot: SlotId, savedAt: string, storage: () => Storage = () => localStorage,
+  guidance?: GuidanceSave): boolean {
+  const text = sessionToSave(x, guidance);
   const t = readTable(storage);
   t[slot] = { savedAt, date: x.state.date, turn: x.state.turn, content: { ...x.slice.content }, text };
   try { storage().setItem(KEY, JSON.stringify(t)); return true; } catch { return false; }

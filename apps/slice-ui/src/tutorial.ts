@@ -3,11 +3,16 @@
  * changes the session; main.ts advances it when the player actually does the step. The suggested
  * block is beside the temporary Guangshen road in the market town (cells 386,376 and 387,376):
  * buildable, in area 1, and fronting the road as a one-cell zone.
+ *
+ * R13 C1: the same panel carries Old Liang's one-time dialogues for the rest of the run. They are
+ * purely state-driven (unlocks, the SEZ, the power pool, stalled works, credit, imports, intensity and
+ * the annual review); no tip reads a calendar year. `guidanceMode` switches them off for a run and
+ * leaves only the low-guidance unlock badges on the persistent bottleneck strip.
  */
 import type { Session } from './controller.js';
 import type { UiState } from './render.js';
-import { pct, readinessView } from './views.js';
-import type { Slice } from '@sz/sim-core';
+import { creditView, illegalTargetOf, powerView, pct, readinessView, reviewView, worksCounts } from './views.js';
+import { realIllegalShare, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -15,15 +20,20 @@ export const STARTER_CELLS: readonly (readonly [number, number])[] = [[386, 376]
 export const STARTER_FROM: readonly [number, number] = [386, 376];
 export const STARTER_TO: readonly [number, number] = [387, 376];
 
+/** A drawer a dialogue can open in one click (the readiness strip has no helper button of its own). */
+export type HelperDrawer = 'building' | 'budget' | 'population' | 'economy' | 'politics';
+
 export interface Tutorial {
   step: number;
   kind?: 'scrutiny' | 'sez';          // R11.1/R11.2: a one-off panel, not a guide step
+  tip?: string;                        // R13 C1: the one-time dialogue's id, for seenTips
   title: L;
   body: L;
   target?: string;
   waiting: boolean;
   cells?: readonly (readonly [number, number])[];
-  action?: 'start' | 'block' | 'done' | 'scrutiny' | 'sez';
+  action?: 'start' | 'block' | 'done' | 'scrutiny' | 'sez' | 'tip';
+  helper?: HelperDrawer;
 }
 
 const CONTENT: readonly { title: L; body: L }[] = [
@@ -35,25 +45,118 @@ const CONTENT: readonly { title: L; body: L }[] = [
   { title: S.T.tut5Title, body: S.T.tut5Body },
 ];
 
+/** R13 C1: one contextual Old Liang dialogue. `historical` tips are seeded seen when a pre-C1 save loads. */
+export interface TipDef {
+  id: string; title: L; body: L;
+  when: (s: GameState, slice: Slice) => boolean;
+  helper?: HelperDrawer;
+  historical?: boolean;
+}
+
+const unlocked = (s: GameState, key: string) => s.events.unlocked.includes(key);
+
+/**
+ * The catalogue, in the order the beats become relevant. Each fires at most once a run and only from
+ * sim state. The opening tutorial and the scrutiny/SEZ panels above are separate, older beats.
+ */
+export const TIPS: readonly TipDef[] = [
+  { id: 'corps', historical: true, helper: 'population',
+    title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
+    when: (s) => unlocked(s, 'tools.corps') },
+  { id: 'power-unlock', historical: true, helper: 'economy',
+    title: S.T.tipPowerTitle, body: S.T.tipPowerBody,
+    when: (s) => unlocked(s, 'power.purchase') || unlocked(s, 'power.substations') },
+  { id: 'power-deficit', helper: 'economy',
+    title: S.T.tipDeficitTitle, body: S.T.tipDeficitBody,
+    when: (s, slice) => { const pw = powerView(s, slice); return pw.sited > 0 && pw.spare <= 0; } },
+  { id: 'stalled', helper: 'building',
+    title: S.T.tipStalledTitle, body: S.T.tipStalledBody,
+    when: (s) => worksCounts(s).stalled > 0 },
+  { id: 'credit', historical: true, helper: 'budget',
+    title: S.T.tipCreditTitle, body: S.T.tipCreditBody,
+    when: (s, slice) => unlocked(s, 'finance.credit') || (creditView(s, slice)?.open ?? false) || s.fiscal.loans.length > 0 },
+  { id: 'quota', historical: true, helper: 'politics',
+    title: S.T.tipQuotaTitle, body: S.T.tipQuotaBody,
+    when: (s) => unlocked(s, 'tools.import_quota') },
+  { id: 'intensity', historical: true, helper: 'economy',
+    title: S.T.tipIntensityTitle, body: S.T.tipIntensityBody,
+    when: (s) => unlocked(s, 'intensity.high') },
+  { id: 'review', helper: 'politics',
+    title: S.T.tipReviewTitle, body: S.T.tipReviewBody,
+    when: (s, slice) => {
+      if (s.reviews.held.some((r) => !r.pass)) return true;
+      const illegal = realIllegalShare(s);
+      if (illegal > 0 && illegal > illegalTargetOf(s, slice)) return true;
+      const next = reviewView(s, slice).next;
+      // the score is only a tempo cue once the year has some play behind it, never a calendar test
+      return next !== undefined && next.score < 0.85 && s.history.months.length >= 6;
+    } },
+];
+
+/** The next unseen tip whose state trigger is true, or undefined. */
+export function guidanceTip(s: GameState, seenTips: readonly string[], slice: Slice): TipDef | undefined {
+  return TIPS.find((t) => !seenTips.includes(t.id) && t.when(s, slice));
+}
+
+/** A pre-C1 save has no tip record: seed the transitions that already happened so they do not spam. */
+export function seedSeenTips(s: GameState, slice: Slice): string[] {
+  return TIPS.filter((t) => t.historical && t.when(s, slice)).map((t) => t.id);
+}
+
+/** Keep only ids this build knows, in catalogue order, so a save never grows a stale list. */
+export function normalizeSeenTips(ids: readonly string[]): string[] {
+  return TIPS.filter((t) => ids.includes(t.id)).map((t) => t.id);
+}
+
+/** R13 C1: a low-guidance unlock badge on the persistent strip. `tip` is the dialogue it stands in for. */
+export interface UnlockNotice { key: string; label: L; drawer: HelperDrawer; tip?: string }
+export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
+  { key: 'tools.corps', label: S.T.unlockCorps, drawer: 'population', tip: 'corps' },
+  { key: 'power.purchase', label: S.T.unlockPower, drawer: 'economy', tip: 'power-unlock' },
+  { key: 'power.substations', label: S.T.unlockSubstation, drawer: 'economy', tip: 'power-unlock' },
+  { key: 'investors.sez', label: S.T.unlockSez, drawer: 'economy' },
+  { key: 'finance.credit', label: S.T.unlockCredit, drawer: 'budget', tip: 'credit' },
+  { key: 'tools.import_quota', label: S.T.unlockQuota, drawer: 'politics', tip: 'quota' },
+  { key: 'intensity.high', label: S.T.unlockIntensity, drawer: 'economy', tip: 'intensity' },
+];
+
+/** The unlocks not yet dismissed in low guidance, newest catalogue entry last. */
+export function pendingUnlocks(s: GameState, seenUnlocks: readonly string[]): UnlockNotice[] {
+  return UNLOCK_NOTICES.filter((n) => unlocked(s, n.key) && !seenUnlocks.includes(n.key));
+}
+
+/** The tip id a dismissed low-guidance badge stands for, so switching back to full does not repeat it. */
+export function tipOfUnlock(key: string): string | undefined {
+  return UNLOCK_NOTICES.find((n) => n.key === key)?.tip;
+}
+
 /** The step shown now. Action steps advance when the state shows the player did them. */
 export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial | undefined {
-  // R11.1: after (or instead of) the opening guide, the first scrutiny score gets one explanation.
-  // R11.2: the SEZ opening gets a prologue result, once, with the actual readiness and first wave.
+  // R13 C1: low guidance keeps Old Liang quiet; the unlock badges and the bottleneck strip carry the news
+  if (ui.guidanceMode === 'low') return undefined;
+  // R13 C1: the SEZ result fires even if the opening guide was never finished; it is the bigger transition
+  if (slice && x.state.sez.opened !== undefined && !ui.sezReported) {
+    const r = readinessView(x.state, slice);
+    const met = r.bar >= r.targetBar;
+    const lead = met ? S.T.sezResultMet : S.T.sezResultMissed;
+    const wave = x.state.sez.waveCards ?? r.forecast;
+    const body: L = {
+      zh: `${lead.zh}特区成立时准备程度 ${pct(r.bar)}，目标 ${pct(r.targetBar)}；首批投资 ${wave} 张。商业区、大道、电厂、基建贷款和投资者意向都开了。右下角的准备程度条到这里收尾，往后看城市瓶颈条和年度考核。`,
+      en: `${lead.en} Readiness when the zone opened: ${pct(r.bar)}; target ${pct(r.targetBar)}; first wave ${wave} cards. Commercial zones, avenues, power stations, construction credit and investor offers are open. The readiness bar retires here; the city bottleneck strip and the annual review carry on from now.`,
+    };
+    return { step: 0, kind: 'sez', title: S.T.sezResultTitle, body, waiting: false, action: 'sez', helper: 'economy' };
+  }
   if (!ui.tutorial) {
+    // R11.1: the first scrutiny score gets one explanation, pointing at Politics and its thresholds.
     if (!ui.scrutinySeen && x.state.climate.scrutiny > 0) {
       return { step: 0, kind: 'scrutiny', title: S.T.tutScrutinyTitle, body: S.T.tutScrutinyBody,
-        waiting: false, action: 'scrutiny' };
+        waiting: false, action: 'scrutiny', helper: 'politics' };
     }
-    if (slice && x.state.sez.opened !== undefined && !ui.sezReported) {
-      const r = readinessView(x.state, slice);
-      const met = r.bar >= r.targetBar;
-      const lead = met ? S.T.sezResultMet : S.T.sezResultMissed;
-      const wave = x.state.sez.waveCards ?? r.forecast;
-      const body: L = {
-        zh: `${lead.zh}特区成立时准备程度 ${pct(r.bar)}，目标 ${pct(r.targetBar)}；首批投资 ${wave} 张。`,
-        en: `${lead.en} Readiness when the zone opened: ${pct(r.bar)}; target ${pct(r.targetBar)}; first wave ${wave} cards.`,
-      };
-      return { step: 0, kind: 'sez', title: S.T.sezResultTitle, body, waiting: false, action: 'sez' };
+    // R13 C1: then Old Liang's next state-driven one-time dialogue, one at a time.
+    if (slice) {
+      const tip = guidanceTip(x.state, ui.seenTips, slice);
+      if (tip) return { step: 0, tip: tip.id, title: tip.title, body: tip.body, waiting: false,
+        action: 'tip', ...(tip.helper ? { helper: tip.helper } : {}) };
     }
     return undefined;
   }
