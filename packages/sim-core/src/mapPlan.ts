@@ -24,11 +24,31 @@ import { importedKw, powerPool } from './power.js';
  */
 export type ZonePlan = { template: string } | { use: LandUse; area: number; cells: number } | DesignZonePlan;
 /** R12 (§5.9): a zone drawn on given cells (the visit's design map, designPlan.ts), once, at the first turn from `from_turn` its gates allow. */
-export interface DesignZonePlan { id: string; use: LandUse; intensity?: Intensity; runs: CellRuns; from_turn?: number }
+export interface DesignZonePlan {
+  id: string; use: LandUse; intensity?: Intensity; runs: CellRuns; from_turn?: number;
+  /**
+   * R12 (§5.9): the cells of the zone the plan forms by the visit. Absent: the plan's usual servicing rules (room ahead).
+   * 0 leaves the ground unformed (a reserve or retained farm); a design zone's target is its own cells, roads excluded.
+   */
+  service?: number;
+  /** R12 (§5.9): the most cells of the zone formed in one turn: the construction programme's pace. Absent: no cap. */
+  service_rate?: number;
+  /** R12 (§5.9): how strongly the plan favours the zone when fronts are scarce. Absent: 1. */
+  service_weight?: number;
+  /**
+   * R12 (§5.9): the servicing stage. Zones of a lower stage are formed before any of a higher one, so the visit's built
+   * ground is occupied and earning before the graded works are opened. Absent: 0.
+   */
+  service_stage?: number;
+}
 const isDesign = (z: ZonePlan): z is DesignZonePlan => 'runs' in z;
 /** Water and power: a source is placed when its areas' sited firms plus `headroom_jobs` would need more than they have. */
 /** R8c (§5.5): substations ahead of need, purchases from a turn in chunks, and one station from a turn (none if absent). */
-export interface UtilityPlan { headroom_jobs: number; max_sources: number; import_kw: number; import_from_turn: number; station_turn?: number }
+export interface UtilityPlan {
+  headroom_jobs: number; max_sources: number; import_kw: number; import_from_turn: number; station_turn?: number;
+  /** R12 (§5.9): the area the station is sited in, beside any road, when no industrial zone has a free site. */
+  station_area?: number;
+}
 export interface MapPlan {
   zones: readonly ZonePlan[];
   /** Outbound roads, as orthogonal [x, y] waypoints, committed in order once the one before is queued. */
@@ -60,6 +80,12 @@ export interface MapPlan {
   import_quota?: { level: ImportQuota; from_turn: number };
   /** R9 (§5.6): live road orders at once (default 1): a later plan road that touches the network starts beside the first. */
   roads_at_once?: number;
+  /**
+   * R12 (§5.9): service orders the plan keeps live together (default 1). Each design zone with a `service` target gets
+   * its own front, so the map's zones are formed side by side rather than one after another. Each front commits a
+   * share of the turn's crew and is served at the usual monthly pace.
+   */
+  service_fronts?: number;
 }
 
 const neighbours = (c: number, w: number) => [c - w, c - 1, c + 1, c + w];
@@ -198,24 +224,58 @@ function roadOrder(s: GameState, tick: TickContent, p: SliceParams, waypoints: r
 
 /**
  * A free cell for a structure beside a road cell that touches `zoneCells`: playable, not a road, not zoned, with no
- * works and no structure. Lowest cell first, then the lowest road cell. Undefined if there is none.
+ * works and no structure. Lowest cell first, then the lowest road cell. Undefined if there is none. R12: a planned
+ * road (a live order's path) may carry the attach, so a station can be sited before its road is finished; `allowZoned`
+ * lets it take a reserve cell, which develops nothing.
  */
-function structureSite(s: GameState, tick: TickContent, zoneCells: ReadonlySet<number>, used: ReadonlySet<number>): [number, number] | undefined {
+function structureSite(s: GameState, tick: TickContent, zoneCells: ReadonlySet<number>, used: ReadonlySet<number>,
+  allowZoned = false, extraRoads?: ReadonlySet<number>): [number, number] | undefined {
   const w = s.grid.width, roads = plannedRoads(s, tick);
   const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
   const works = new Set(s.cellWorks.map((x) => x.cell));
   const feet = new Set([...s.structures.map((x) => x.cell), ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
-  const built = new Set([...(tick.network?.routes ?? []).filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...s.roads]);
   const playable = (c: number) => s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c));
   let best: [number, number] | undefined;
-  for (const r of [...built].sort((a, b) => a - b)) {
+  for (const r of [...new Set([...roads, ...(extraRoads ?? [])])].sort((a, b) => a - b)) {
     if (!neighbours(r, w).some((x) => zoneCells.has(x))) continue;
     for (const c of neighbours(r, w)) {
-      if (roads.has(c) || zoned.has(c) || works.has(c) || feet.has(c) || used.has(c) || !playable(c)) continue;
+      if (roads.has(c) || (!allowZoned && zoned.has(c)) || works.has(c) || feet.has(c) || used.has(c) || !playable(c)) continue;
       if (!best || c < best[0]) best = [c, r];
     }
   }
   return best;
+}
+
+/**
+ * R12 (§5.9): each drawn design zone's service target, stage and plan order, by its current zone id. The target is
+ * capped to the zone's own formable cells (roads excluded), so a clipped draw never asks for cells it no longer has.
+ */
+interface ServiceTarget { target: number; stage: number; order: number; rate: number; weight: number }
+function designServiceTargets(s: GameState, tick: TickContent, plan: MapPlan): Map<number, ServiceTarget> {
+  const out = new Map<number, ServiceTarget>();
+  const roads = plannedRoads(s, tick);
+  const used = new Set<number>();
+  const zoneCells = new Map(s.zones.map((z) => [z.id, new Set(cellsOfRuns(z.runs, s.grid))]));
+  const designs = plan.zones.flatMap((p, order) => (isDesign(p) && p.service !== undefined ? [{ p, order }] : []));
+  for (const { p, order } of designs) {
+    const own = new Set(cellsOfRuns(p.runs, s.grid));
+    // one current zone per design zone, by overlap: the Luohu works zone sits inside the commercial core's cells, so the
+    // nearest match by shared cells, never merely the first zone of the use
+    let best: { id: number; cells: Set<number>; overlap: number } | undefined;
+    for (const z of s.zones) {
+      if (used.has(z.id) || z.use !== p.use) continue;
+      const cells = zoneCells.get(z.id)!;
+      let overlap = 0;
+      for (const c of cells) if (own.has(c)) overlap++;
+      if (overlap > 0 && (!best || overlap > best.overlap)) best = { id: z.id, cells, overlap };
+    }
+    if (!best) continue;
+    used.add(best.id);
+    const formable = [...best.cells].filter((c) => !roads.has(c));
+    out.set(best.id, { target: Math.min(p.service!, formable.length), stage: p.service_stage ?? 0, order,
+      rate: p.service_rate ?? Infinity, weight: Math.max(0.01, p.service_weight ?? 1) });
+  }
+  return out;
 }
 
 /**
@@ -256,7 +316,83 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     return total > 0 ? [{ type: 'draw_credit', amount: total }, a] : [a];
   };
 
-  // 1. outbound roads, `roads_at_once` live road orders at a time (one by default)
+  // 1. power (R8c, §5.5): substations ahead of each industrial zone's area need, purchases ahead of the city's need,
+  // and one station from the plan's turn. Power is funded before roads and new land: a city that cannot connect its
+  // firms gets floor with no output. Water is not an active constraint and is never built
+  const org = p.growth?.industrial;
+  const per = org ? p.industry.by_ownership[org.ownership] : undefined;
+  const placements = [...s.structures.map((x) => ({ kind: x.kind, attach: x.attach, facility: x.facility })),
+    ...live.flatMap((o) => (o.placement ? [{ kind: o.placement.kind, attach: o.placement.attach, facility: o.placement.facility }] : []))];
+  const U = plan.utilities;
+  const sub = W.structures.power_substation;
+  const sited = s.firms.reduce((n, f) => n + f.powerKw, 0);
+  const subOpen = gateAllows(s, tick, { type: 'place_structure', kind: 'power_substation', cell: [0, 0], attach: [0, 0] });
+  // R10c (§5.13): trading firms' imports draw on the same forex quota; a structure the quota cannot cover waits
+  let forex = s.fiscal.balances.forex;
+  for (const z of s.zones.filter((x) => x.use === 'industrial' || x.use === 'commercial')) {
+    if (!per || !subOpen) break;
+    const a = s.areas.find((x) => x.id === z.area)!;
+    const zoneCells = new Set(cellsOfRuns(z.runs, s.grid));
+    // a zone's substations are those attached to a road cell beside it (the cells structureSite picks)
+    const serves = (attach: number) => neighbours(attach, w).some((c) => zoneCells.has(c));
+    let kw = 0;
+    for (const f of s.firms) if (f.area === a.id) kw += f.powerKw;
+    const n = placements.filter((x) => (x.kind === 'power_substation' || x.kind === 'power_source') && serves(x.attach)).length;
+    // R12: a trading block's firms draw on the trading row's power per job, not the factories'
+    const zonePower = z.use === 'commercial' ? p.industry.by_ownership.trading_company.power_kw_per_job : per.power_kw_per_job;
+    const need = kw + U.headroom_jobs * zonePower;
+    if (n >= U.max_sources || a.utilities.powerCap + n * sub.capacity >= need) continue;
+    if (sub.yuan > money + credit || (sub.forex_usd ?? 0) > forex) break;
+    const site = structureSite(s, tick, zoneCells, used);
+    if (!site) continue;
+    const place: PlayerAction = { type: 'place_structure', kind: 'power_substation', cell: xy(site[0], w), attach: xy(site[1], w) };
+    const acts = gateAllows(s, tick, place) ? spend(sub.yuan, place) : [];
+    if (!acts.length) continue;
+    used.add(site[0]);
+    out.push(...acts); forex -= sub.forex_usd ?? 0;
+  }
+  // purchases: the pool with what is on order, against every sited firm and the headroom; up to the line's limit
+  if (per && U.import_kw > 0 && s.turn >= U.import_from_turn) {
+    const I = p.fiscal.power_import;
+    const bought = importedKw(s), pool = powerPool(s);
+    // a station still building is years away: it does not count
+    const short = sited + U.headroom_jobs * per.power_kw_per_job - (pool.total + bought.pending);
+    const room = I.max_kw - bought.arrived - bought.pending;
+    const a: PlayerAction = { type: 'buy_power', kw: Math.min(room, U.import_kw) };
+    if (short > 0 && room > 0 && gateAllows(s, tick, a)) out.push(a);
+  }
+  // a station, once, from the plan's turn: beside the first industrial zone, while money covers its first year. The
+  // plan's reserve is kept for the station: it is the one work that must not wait for a later turn's cash.
+  const st = W.structures.power_station;
+  if (per && U.station_turn !== undefined && s.turn >= U.station_turn && !placements.some((x) => x.kind === 'power_station')
+    && gateAllows(s, tick, { type: 'place_structure', kind: 'power_station', cell: [0, 0], attach: [0, 0] })
+    && money + plan.reserve + credit >= (st.yuan * 12) / st.build_months && (st.forex_usd ?? 0) <= forex) {
+    // R12: beside the first industrial zone that has a free site (a design zone's roads may be flanked by zones); if
+    // none has one, in the plan's station area, beside any road there
+    let site: [number, number] | undefined;
+    for (const z of s.zones) if (!site && z.use === 'industrial') site = structureSite(s, tick, new Set(cellsOfRuns(z.runs, s.grid)), used, false, used);
+    if (!site && U.station_area !== undefined) {
+      const a = s.areas.find((x) => x.id === U.station_area && x.access === 'playable');
+      if (a) {
+        // a reserve or retained-farm zone in the area first: it develops nothing, so the station displaces no growth
+        for (const z of s.zones) if (!site && z.area === a.id && z.use === 'reserve') {
+          site = structureSite(s, tick, new Set(cellsOfRuns(z.runs, s.grid)), used, true, used);
+        }
+        if (!site) site = structureSite(s, tick, new Set(a.cells), used, true, used);
+      }
+    }
+    if (site) {
+      const a: PlayerAction = { type: 'place_structure', kind: 'power_station', cell: xy(site[0], w), attach: xy(site[1], w) };
+      money += plan.reserve;                                  // the reserve is the station's first year
+      const acts = spend((st.yuan * 12) / st.build_months, a);
+      if (acts.length) {
+        used.add(site[0]);
+        out.push(...acts); forex -= st.forex_usd ?? 0;
+      } else money -= plan.reserve;
+    }
+  }
+
+  // 2. outbound roads, `roads_at_once` live road orders at a time (one by default)
   let roadSlots = (plan.roads_at_once ?? 1) - live.filter((o) => o.kind === 'road').length;
   if (roadSlots > 0) {
     let pending = live.some((o) => o.kind === 'road');
@@ -291,8 +427,14 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     }
   }
 
-  // 2. servicing, phased to the crew pool: one service order at a time, the zone with the least room first
-  if (!holdServicing && !live.some((o) => o.kind === 'service')) {
+  // 3. servicing, phased to the crew pool. The usual plan runs one service order at a time, the zone with the least room
+  // first. R12 (§5.9): a plan with design zones and several fronts forms every zone with a target side by side, each
+  // front taking a share of the turn's crew, until the zone reaches its target.
+  const liveService = live.filter((o) => o.kind === 'service');
+  const fronts = Math.max(1, Math.floor(plan.service_fronts ?? 1));
+  const targets = fronts > 1 ? designServiceTargets(s, tick, plan) : new Map<number, ServiceTarget>();
+  const targetMode = targets.size > 0;
+  if (!holdServicing && (targetMode ? liveService.length < fronts : liveService.length === 0)) {
     // R8a (§5.5): a cell's units and money follow its land cover, and an unrequisitioned cell owes compensation
     const capUnits = Math.floor(plan.crew_share * s.scenario.monthsPerTurn * p.capacity.local_crew);
     const rate = W.service.yuan_per_cell / W.service.units_per_cell;
@@ -313,84 +455,66 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       for (const x of s.fiscal.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);
       const ok = (c: number) => views.frontage.has(c) && !served.has(c) && !works.has(c) && !roads.has(c) && !newRoad.has(c)
         && (!tick.buildable || inSorted(tick.buildable.cells, c));
-      const candidates = s.zones.filter((z) => z.use === 'industrial' || z.use === 'residential' || z.use === 'commercial')
-        .map((z) => ({ z, room: zoneRoomM2(s, z, dev.get(z.id)?.length ?? 0, p.growth!), todo: cellsOfRuns(z.runs, s.grid).filter(ok) }))
-        .filter((x) => x.todo.length > 0 && x.room < plan.room_ahead_m2)
-        // R10c (§5.13): a plan may put the zone with the fewest cells left first on equal room
-        .sort((a, b) => a.room - b.room || (plan.small_zones_first ? a.todo.length - b.todo.length : 0) || a.z.id - b.z.id);
-      const pick = candidates[0];
-      if (pick) {
-        const cells: number[] = [];
-        let units = 0, cost = 0;
-        for (const c of pick.todo) {
-          const k = cellCost(pick.z, c);
-          if (units + k.u > capUnits || cost + k.yuan > money + credit) break;
-          cells.push(c); units += k.u; cost += k.yuan;
-        }
-        const a: PlayerAction = { type: 'commit_works', zone: pick.z.id, cells: runsOfCells(cells, w) };
-        if (cells.length && gateAllows(s, tick, a)) {
+      if (targetMode) {
+        // Fronts are assigned by need: each turn a zone's share of the crews follows how far it is from its target, so
+        // a large built zone gets several fronts and a small one gets one. Only the lowest unfinished stage is formed:
+        // the built ground first, the graded works after it.
+        const formed = (z: Zone) => cellsOfRuns(z.runs, s.grid).filter((c) => served.has(c) || works.has(c)).length;
+        const perFront = Math.max(1, Math.floor(capUnits / fronts));
+        let slots = fronts - liveService.length;
+        const pending = new Map<number, number>();              // cells committed this turn, by zone
+        const committed = new Set<number>();                    // cells committed this turn, anywhere
+        while (slots > 0) {
+          const open = s.zones
+            .filter((z) => targets.has(z.id) && formed(z) + (pending.get(z.id) ?? 0) < targets.get(z.id)!.target)
+            .filter((z) => (pending.get(z.id) ?? 0) < targets.get(z.id)!.rate)
+            .filter((z) => cellsOfRuns(z.runs, s.grid).some((c) => !committed.has(c) && ok(c)));
+          if (!open.length) break;
+          const stage = Math.min(...open.map((z) => targets.get(z.id)!.stage));
+          const pick = open.filter((z) => targets.get(z.id)!.stage === stage)
+            .sort((a, b) => {
+              const ta = targets.get(a.id)!, tb = targets.get(b.id)!;
+              return (formed(a) + (pending.get(a.id) ?? 0)) / (ta.target * ta.weight)
+                - (formed(b) + (pending.get(b.id) ?? 0)) / (tb.target * tb.weight)
+                || ta.order - tb.order || a.id - b.id;
+            })[0]!;
+          const t = targets.get(pick.id)!;
+          const room = Math.min(t.target - formed(pick) - (pending.get(pick.id) ?? 0), t.rate - (pending.get(pick.id) ?? 0));
+          const cells: number[] = [];
+          let units = 0, cost = 0;
+          for (const c of cellsOfRuns(pick.runs, s.grid).filter((c) => !committed.has(c) && ok(c))) {
+            const k = cellCost(pick, c);
+            if (cells.length >= room || units + k.u > perFront || cost + k.yuan > money + credit) break;
+            cells.push(c); units += k.u; cost += k.yuan;
+          }
+          if (!cells.length) break;
+          const a: PlayerAction = { type: 'commit_works', zone: pick.id, cells: runsOfCells(cells, w) };
+          if (!gateAllows(s, tick, a)) break;
           out.push(...spend(cost, a));
+          for (const c of cells) committed.add(c);
+          pending.set(pick.id, (pending.get(pick.id) ?? 0) + cells.length);
+          slots--;
         }
-      }
-    }
-  }
-
-  // 3. power (R8c, §5.5): substations ahead of each industrial zone's area need, purchases ahead of the city's need,
-  // and one station from the plan's turn. Water is not an active constraint and is never built
-  const org = p.growth?.industrial;
-  const per = org ? p.industry.by_ownership[org.ownership] : undefined;
-  const placements = [...s.structures.map((x) => ({ kind: x.kind, attach: x.attach, facility: x.facility })),
-    ...live.flatMap((o) => (o.placement ? [{ kind: o.placement.kind, attach: o.placement.attach, facility: o.placement.facility }] : []))];
-  const U = plan.utilities;
-  const sub = W.structures.power_substation;
-  const sited = s.firms.reduce((n, f) => n + f.powerKw, 0);
-  const subOpen = gateAllows(s, tick, { type: 'place_structure', kind: 'power_substation', cell: [0, 0], attach: [0, 0] });
-  // R10c (§5.13): trading firms' imports draw on the same forex quota; a structure the quota cannot cover waits
-  let forex = s.fiscal.balances.forex;
-  for (const z of s.zones.filter((x) => x.use === 'industrial')) {
-    if (!per || !subOpen) break;
-    const a = s.areas.find((x) => x.id === z.area)!;
-    const zoneCells = new Set(cellsOfRuns(z.runs, s.grid));
-    // a zone's substations are those attached to a road cell beside it (the cells structureSite picks)
-    const serves = (attach: number) => neighbours(attach, w).some((c) => zoneCells.has(c));
-    let kw = 0;
-    for (const f of s.firms) if (f.area === a.id) kw += f.powerKw;
-    const n = placements.filter((x) => (x.kind === 'power_substation' || x.kind === 'power_source') && serves(x.attach)).length;
-    const need = kw + U.headroom_jobs * per.power_kw_per_job;
-    if (n >= U.max_sources || a.utilities.powerCap + n * sub.capacity >= need) continue;
-    if (sub.yuan > money + credit || (sub.forex_usd ?? 0) > forex) break;
-    const site = structureSite(s, tick, zoneCells, used);
-    if (!site) continue;
-    const place: PlayerAction = { type: 'place_structure', kind: 'power_substation', cell: xy(site[0], w), attach: xy(site[1], w) };
-    const acts = gateAllows(s, tick, place) ? spend(sub.yuan, place) : [];
-    if (!acts.length) continue;
-    used.add(site[0]);
-    out.push(...acts); forex -= sub.forex_usd ?? 0;
-  }
-  // purchases: the pool with what is on order, against every sited firm and the headroom; up to the line's limit
-  if (per && U.import_kw > 0 && s.turn >= U.import_from_turn) {
-    const I = p.fiscal.power_import;
-    const bought = importedKw(s), pool = powerPool(s);
-    // a station still building is years away: it does not count
-    const short = sited + U.headroom_jobs * per.power_kw_per_job - (pool.total + bought.pending);
-    const room = I.max_kw - bought.arrived - bought.pending;
-    const a: PlayerAction = { type: 'buy_power', kw: Math.min(room, U.import_kw) };
-    if (short > 0 && room > 0 && gateAllows(s, tick, a)) out.push(a);
-  }
-  // a station, once, from the plan's turn: beside the first industrial zone, while money covers its first year
-  const st = W.structures.power_station;
-  if (per && U.station_turn !== undefined && s.turn >= U.station_turn && !placements.some((x) => x.kind === 'power_station')
-    && gateAllows(s, tick, { type: 'place_structure', kind: 'power_station', cell: [0, 0], attach: [0, 0] })
-    && money + credit >= (st.yuan * 12) / st.build_months && (st.forex_usd ?? 0) <= forex) {
-    // R12: beside the first industrial zone that has a free site (a design zone's roads may be flanked by zones)
-    let site: [number, number] | undefined;
-    for (const z of s.zones) if (!site && z.use === 'industrial') site = structureSite(s, tick, new Set(cellsOfRuns(z.runs, s.grid)), used);
-    if (site) {
-      const a: PlayerAction = { type: 'place_structure', kind: 'power_station', cell: xy(site[0], w), attach: xy(site[1], w) };
-      const acts = spend((st.yuan * 12) / st.build_months, a);
-      if (acts.length) {
-        used.add(site[0]);
-        out.push(...acts); forex -= st.forex_usd ?? 0;
+      } else {
+        const candidates = s.zones.filter((z) => z.use === 'industrial' || z.use === 'residential' || z.use === 'commercial')
+          .map((z) => ({ z, room: zoneRoomM2(s, z, dev.get(z.id)?.length ?? 0, p.growth!), todo: cellsOfRuns(z.runs, s.grid).filter(ok) }))
+          .filter((x) => x.todo.length > 0 && x.room < plan.room_ahead_m2)
+          // R10c (§5.13): a plan may put the zone with the fewest cells left first on equal room
+          .sort((a, b) => a.room - b.room || (plan.small_zones_first ? a.todo.length - b.todo.length : 0) || a.z.id - b.z.id);
+        const pick = candidates[0];
+        if (pick) {
+          const cells: number[] = [];
+          let units = 0, cost = 0;
+          for (const c of pick.todo) {
+            const k = cellCost(pick.z, c);
+            if (units + k.u > capUnits || cost + k.yuan > money + credit) break;
+            cells.push(c); units += k.u; cost += k.yuan;
+          }
+          const a: PlayerAction = { type: 'commit_works', zone: pick.z.id, cells: runsOfCells(cells, w) };
+          if (cells.length && gateAllows(s, tick, a)) {
+            out.push(...spend(cost, a));
+          }
+        }
       }
     }
   }

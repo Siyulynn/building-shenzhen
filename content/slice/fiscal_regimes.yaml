@@ -37,10 +37,13 @@
   land_fee:                              # yuan per m² of land per year, from the rules' in-force date
     - { from: 1982-01, per_m2_year: 15 } # placeholder; the 1981 ranges are a lead (land.regulations_1981)
   land_for_recurring: grey
-  # R11a (§5.14): the state bank's construction line. The 1982 investment programme is the dated opening (design_note:
-  # the 1979-85 financing table shows bank loans going 0 → 32% (1982) → 41% (1984) of capital construction).
+  # R11a (§5.14): the state bank's construction line. R12: it opens with the SEZ in 1980, when the Luohu works begin,
+  # not at the 1982 programme. The 1979-85 financing table shows bank loans at 25% of capital construction in 1980 and
+  # 32% in 1982; the Luohu servicing package was financed by a Construction Bank loan. The shares are leads; the multiple
+  # and cap are design notes (m6-tuning-log.md, R12).
   construction_credit:
-    - { from: 1982-01, limit_revenue_multiple: 1.5, bank_loan_share_max: 0.4, rate_month: 0.005, grace_months: 18, term_months: 60 }
+    - { from: 1980-08, limit_revenue_multiple: 3.0, bank_loan_share_max: 0.5, rate_month: 0.005, grace_months: 18, term_months: 60 }
+    - { from: 1982-01, limit_revenue_multiple: 3.0, bank_loan_share_max: 0.5, rate_month: 0.005, grace_months: 18, term_months: 60 }
   grant_schedule:                        # the grant runs on its own schedule through both regimes (fiscal §4.2)
     - { from: 1979-01, factor: 1 }
     - { from: 1983-01, factor: 0.5 }
@@ -50,6 +53,7 @@
     - { id: phase1.fiscal.provincial_base.1982, use: fiscal_rule }
     - { id: phase1.fiscal.provincial_base.1983, use: fiscal_rule }
     - { id: phase1.fiscal.provincial_base.1984, use: fiscal_rule }
+    - { id: phase1.fiscal.luohu.ccb_project_loan, use: design_note }   # R12: the Luohu works were bank-financed
     - { id: phase1.event.land_rules_1981, use: anchor_date }
     - { id: land.regulations_1981, use: design_note }
     - { id: phase1.fiscal.sez_income_tax_1980, use: design_note }   # the SEZ's 15% income tax (§5.7)

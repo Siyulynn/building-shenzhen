@@ -7,8 +7,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  Rng, SAVE_VERSION, aggressive, applyTurnAction, cloneState, createTickSteps, firmFreight, firmValueAdded, firstOption, freightContent, gatewayAreas, gateRefusal,
-  gdpBySector, historical, importsUsd, loadGame, playQuarters, popCategories, runMonths, saveFromJson, saveGame, saveToJson,
+  Rng, SAVE_VERSION, aggressive, applyTurnAction, addServicedLand, cellsOfRuns, cloneState, createTickSteps, firmFreight, firmValueAdded, firstOption, freightContent, gatewayAreas, gateRefusal,
+  gdpBySector, historical, importsUsd, loadGame, playQuarters, popCategories, runMonths, runsOfCells, saveFromJson, saveGame, saveToJson,
   validateParams, verdict, yearPoint, type GameState,
 } from '../src/index.js';
 import { ROOT, events, initial, params, slice } from './fixtures.js';
@@ -197,12 +197,15 @@ describe('R10c trading firms, customs and forex (§5.13)', () => {
   });
 
   it('the SEZ\'s first priority steers the trading stream; a services ownership must build on commercial zones', () => {
-    // from the same state, a trade priority builds more trading firms in a year than an industry priority
+    // from the same state and the same commercial land, a trade priority starts more trading firms
     const s1 = full.rec.quarterEnds.find((q) => q.firms.some((f) => f.sector === 'services'))!;
     const built = (priority: string) => {
       const s = cloneState(s1);
       s.sez.priority = priority as never;
-      return runMonths(s, 12, new Rng(4), firstOption, STEPS).firms.filter((f) => f.sector === 'services').length;
+      // give both runs the same room: the priority steers the stream, not the land supply
+      const cells = s.zones.filter((z) => z.use === 'commercial').flatMap((z) => cellsOfRuns(z.runs, s.grid));
+      addServicedLand(s, runsOfCells([...new Set(cells)].sort((a, b) => a - b), s.grid.width));
+      return runMonths(s, 2, new Rng(4), firstOption, STEPS).firms.filter((f) => f.sector === 'services').length;
     };
     expect(built('priority.trade')).toBeGreaterThan(built('priority.industry'));
     expect(T.priority_factor!['priority.trade']!).toBeGreaterThan(T.priority_factor!.default!);

@@ -748,3 +748,77 @@ What did not help: crew share, room ahead, staging and road slots each moved GDP
 
 All 20 bands pass at every step. Firm jobs stay 27% below the old path, because the servicing goes to the many newly
 drawn zones rather than to the factories.
+
+### R12.1: the 1984-state calibration (2026-11-26)
+
+The first switch drew the map but kept one service order at a time; it formed 44 cells. R12.1 turns the historical
+plan into a dated construction programme: every design zone has a start turn, a target, a pace and a weight, and up to 16
+service fronts run together. The schedule and the map-coverage table are in `docs/design/r12-core-basin.md`.
+
+**What moved the run:**
+- **Servicing fronts.** One order at a time at 40 crew-months a month formed 44 cells. Target mode, the core weighted 2 and
+  16 fronts, formed 129 built cells and 27 graded cells.
+- **Power before roads.** The station is placed early in Shangbu (its first year reserved) and may attach to a planned
+  road; substations now serve commercial zones. Before this, Luohu's trading firms ran on the area's local plant and
+  staffed at a fraction.
+- **Freight corridor.** Design avenues alone left the gateway corridor too narrow: factories posted about a third of
+  their jobs. Restoring the Guangshen-Jianshe corridor upgrades lifted factory posts to about 80% and firm jobs from
+  12.8k to 22.8k.
+- **The construction line opens with the SEZ.** The 1981-82 cash gap (land revenue starts in 1982) stopped the map at
+  the factories. The line's terms are 3.0x trailing revenue and a 50% share from 1980-08; the plan draws 40%.
+  The 1979-85 financing table (25% bank loans in 1980, 32% in 1982) and the Luohu Construction Bank loan are the leads.
+- **Service cost �18k a cell.** At �30k the map breaches the 1983 spending/revenue band; at �18k the ratio is 1.19
+  against the 1.20 ceiling.
+
+**Result (seed 1, end 1983; previous switch -> calibrated):** GDP �40.7M -> �46.0M; revenue �6.08M -> �6.20M; customs
+32%; residents 62.1k -> 62.1k; firm jobs 12.8k -> 22.8k; present 70.1k -> 83.7k; spending/revenue 0.90 -> 1.19;
+debt/revenue 0.39 -> 0.71; bank share 0.34 -> 0.41. The historical run passes all 20 bands.
+
+**Map coverage:** built 129/157 formable (82%): factories 52/56, Luohu commercial 16/16, housing 61/85. Graded works
+27/95 (28%), with Bagualing 2/39 from its October earthworks, Guomao 2/6, the Shangbu works 8/18 and Huangbeiling
+15/32. The retained farm stays 0.
+
+**The remaining gap is fiscal, not physical.** The 1983 spending/revenue band is at 1.19 against 1.20, so every
+further formed cell needs revenue or off-budget capital first. Completing the remaining built housing would breach the
+general-budget ratio; that is a revenue/capital-accounting decision, not a faster plan.
+
+
+**The aggressive policy is 19/20 after this pass.** Its 1979 spending/revenue is 1.2932 against the sourced floor
+1.2947 (0.1% below): the lower service cost trims 1979 project spending. The historical run, the calibration target,
+passes all 20. Closing the aggressive gap needs a 1979-only work or a service-cost split, not a band change; it is
+left open with the R12.1 fiscal finding.
+
+## R12.2 (the corridor order and the tempo curve, 2026-11-26)
+
+**Change.** One line: `HISTORICAL_PLAN.upgrades` now commits the Guangshen–Jianshe corridor upgrades before
+`DESIGN_AVENUES` (`policies.ts:203`), reversing R12.1's order. Both orders pass 20 bands; this one follows the
+year-over-year claims more closely.
+
+**Why the order matters.** `mapPlan.ts:413` holds every upgrade until the plan's roads are built, and `mapPlan.ts:426`
+commits strictly one upgrade per turn in array order. The order therefore decides whether the corridor reaches the
+Luohu gateway during 1981 or only after the two design avenues. R12.1's order lifted end-1983 firm posts to 22.8k;
+this order serves the corridor first and lifts 1982 instead.
+
+**The tempo** (`historical_prologue`, seed 1; the claim's rate in brackets; R12.1 → R12.2):
+
+| Year | Residents | GDP |
+|---|---|---:|
+| 1980 | 9% (19) | 34% (38) |
+| 1981 | 29% → 28% (17) | 74% → 75% (84) |
+| 1982 | 18% → **29%** (31) | 39% → **49%** (67) |
+| 1983 | 24% → 23% (28) | 48% → **52%** (59) |
+
+1982 moves furthest: residents 18% → 29% against a 31% claim, GDP 39% → 49% against 67%. 1981's resident overshoot is
+unchanged, and 1980 stays flat on both.
+
+**What it costs.** End-1983 firm posts 22.8k → 20.8k and GDP ¥46.0M → ¥50.7M; residents 62.1k → 66.9k; spending ÷
+revenue 1.19 → 1.13, so the fiscal ceiling that closed R12.1 now has headroom. The plan's zoned cells are unchanged —
+the zones are the same land; servicing order and timing moved, not the map.
+
+**Gate.** 20 bands pass; `npm run check` green with 1,210 tests and evidence 697 claims / 234 sources; the five seed-1
+goldens regenerated for this run.
+
+**Left open.** 1982 GDP is still 18 points below its claim, and 1980 is flat on both series. The next honest lever is
+the arrival path into 1980–82, not another servicing re-order: the curve's remaining error is timing at the start, not
+capacity in the middle.
+

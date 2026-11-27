@@ -93,4 +93,22 @@ describe('R12 the historical plan follows the design map', () => {
     expect(HISTORICAL_PLAN.zones.map((z) => ('runs' in z ? z.id : '')).sort())
       .toEqual(DESIGN_PLAN_ZONES.map((z) => z.id).filter((id) => id !== 'shuibei').sort());
   });
+
+  it('sets a dated service target and pace for every design zone, and leaves the retained farm unformed', () => {
+    expect(HISTORICAL_PLAN.service_fronts).toBeGreaterThan(1);
+    for (const z of HISTORICAL_PLAN.zones) {
+      if (!('runs' in z)) continue;
+      const design = DESIGN_PLAN_ZONES.find((d) => d.id === z.id)!;
+      const cells = cellsOfRuns(z.runs, s.grid).length;
+      expect(z.service, z.id).toBeTypeOf('number');
+      expect(z.service!, z.id).toBeLessThanOrEqual(cells);       // never more than its own cells
+      if (design.ground === 'farm') expect(z.service, z.id).toBe(0);
+      else {
+        expect(z.service!, z.id).toBeGreaterThan(0);
+        expect(z.service_rate, z.id).toBeGreaterThan(0);
+        expect(z.service_weight, z.id).toBeGreaterThan(0);
+      }
+      if (design.ground === 'graded') expect(z.service!, z.id).toBeLessThan(cells);  // earthworks in progress
+    }
+  });
 });

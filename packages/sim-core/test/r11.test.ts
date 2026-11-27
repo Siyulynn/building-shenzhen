@@ -26,17 +26,17 @@ describe('R11a: the construction credit line', () => {
     expect(constructionCreditRoom(before, params, fiscal)).toBe(0);          // the county regime has no line
 
     const s = in1982();
-    // the flow cap: 40% of the ¥100,000 project payment since the line opened (the ceiling is ¥7.2M)
-    expect(constructionCreditRoom(s, params, fiscal)).toBe(40_000);
+    // the flow cap: 50% of the ¥100,000 project payment since the line opened (the ceiling is ¥12M)
+    expect(constructionCreditRoom(s, params, fiscal)).toBe(50_000);
   });
 
   it('draws up to the room, posts debt and a loan, and refuses past the room', () => {
     const s = in1982();
     const drawn = drawConstructionCredit(s, params, fiscal, 100_000);
-    expect(drawn).toBe(40_000);
-    expect(s.fiscal.balances.debt).toBe(40_000);
+    expect(drawn).toBe(50_000);
+    expect(s.fiscal.balances.debt).toBe(50_000);
     expect(s.fiscal.loans).toHaveLength(1);
-    expect(s.fiscal.loans[0]!.principal).toBe(40_000);
+    expect(s.fiscal.loans[0]!.principal).toBe(50_000);
     expect(constructionCreditRoom(s, params, fiscal)).toBe(0);
     expect(drawConstructionCredit(s, params, fiscal, 1)).toBe(0);
   });
@@ -51,8 +51,9 @@ describe('R11a: the construction credit line', () => {
   it('the plan reports a bank share of the works it draws against', () => {
     // the credit's terms are content: no line before the dated entry, one after it
     const regime = fiscal.regimes.find((r) => r.id === 'regime.contracting_1980s')!;
-    expect(regime.credit.length).toBe(1);
-    expect(regime.credit[0]!.from).toBe(parseYM('1982-01'));
+    expect(regime.credit.length).toBe(2);
+    expect(regime.credit[0]!.from).toBe(parseYM('1980-08'));
+    expect(regime.credit[1]!.from).toBe(parseYM('1982-01'));
     expect(regime.credit[0]!.bankLoanShareMax).toBeGreaterThan(0);
   });
 

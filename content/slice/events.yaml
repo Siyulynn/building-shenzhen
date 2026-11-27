@@ -66,6 +66,7 @@
     - { kind: sez_open }
     - { kind: set_regime, regime: regime.contracting_1980s }
     - { kind: unlock, key: investors.sez }
+    - { kind: unlock, key: finance.credit }        # R12: the state bank's construction line opens with the zone's works
     - { kind: first_wave }
     - { kind: crew_arrival, team: team.sez_builders }    # R9 (§5.6): the zone's own construction companies
   claims:

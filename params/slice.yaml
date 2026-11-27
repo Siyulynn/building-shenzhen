@@ -185,7 +185,7 @@ works:                                   # R2 municipal works orders (buildings-
     normal:  { units: 1,    money: 1 }
     push:    { units: 0.75, money: 1.25 }
     all_out: { units: 0.55, money: 1.6 }
-  service: { units_per_cell: 40, yuan_per_cell: 30000 }   # project.site_preparation: 10 crew × 4 months; budget_per_cell
+  service: { units_per_cell: 40, yuan_per_cell: 18000 }   # project.site_preparation: 10 crew × 4 months; budget_per_cell
   road:    { units_per_cell: 12, yuan_per_cell: 30000 }    # project.road_link over its 2 km (20 cells): 40 × 6 ÷ 20; 600,000 ÷ 20
   bridge:  { units_per_cell: 48, yuan_per_cell: 120000 }   # a guess: four road cells, at a road's yuan per unit
   # R8d (phase1-slice §5.12): road tiers. A class costs its units at the road's yuan per unit (street = works.road);

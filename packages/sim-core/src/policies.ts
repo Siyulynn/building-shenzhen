@@ -146,20 +146,31 @@ export const AGGRESSIVE_PLAN: MapPlan = Object.freeze<MapPlan>({
   borrow_until_turn: 3, roads_at_once: 3,
 });
 /**
- * R12 (§5.9): the visit's design-map zones the historical plan draws, in its order, from each turn (a floor; the
- * gates can push it later). Shangbu's factories and reserve from the start; Luohu's trading blocks and Shangbu's
- * housing when their gates open; Luohu's housing and core from the third year; the graded works and the Hubei housing
- * from the fourth. Shuibei, still farmed at the visit, is not drawn. The order and turns are a design note.
+ * R12 (§5.9): the visit's design-map zones the historical plan draws, from the turn their evidence or a design note
+ * allows, and the cells formed by the visit. The dates follow the sites' claims (docs/design/r12-core-basin.md): the
+ * Luohu servicing estimate, Shangbu's factory completions, the Hubei and Huangbeiling photographs, and Bagualing's
+ * first works, so only a few cells are formed at the visit. The graded works are partly formed: earthworks in progress,
+ * not finished land. Cells, not dates, are the plan's budget: the extents are a design note. `service_weight` lets the
+ * economic core take several fronts before housing and works.
  */
-const HISTORICAL_DESIGN: readonly (readonly [string, number])[] = [
-  ['shangbu-factories', 0], ['shangbu-edge', 0], ['luohu-support', 0], ['shangbu-housing', 0],
-  ['luohu-housing', 8], ['luohu-high', 8],
-  ['shangbu-works', 12], ['bagualing', 12], ['huangbeiling-works', 12], ['hubei-housing', 12], ['luohu-works', 12]];
-const designZones = (list: readonly (readonly [string, number])[]): DesignZonePlan[] => list.map(([id, from_turn]) => {
-  const z = DESIGN_PLAN_ZONES.find((x) => x.id === id);
-  if (!z) throw new Error(`no design zone ${id}`);
-  return { id, use: z.use, intensity: z.intensity, runs: z.runs, from_turn };
-});
+const HISTORICAL_DESIGN: readonly (readonly [string, number, number, number, number])[] = [
+  ['shangbu-factories', 0, 56, 6, 2],                 // from the opening; the first zone's factories
+  ['luohu-support', 0, 12, 4, 2],                     // Luohu's trading frontage, from the first servicing package
+  ['luohu-high', 0, 12, 4, 2],                        // the commercial core, once its avenue and gate allow
+  ['shangbu-housing', 10, 37, 4, 1],                  // the later programme: the housing blocks
+  ['luohu-housing', 10, 24, 4, 1],                    // the rest of the Luohu package
+  ['hubei-housing', 10, 33, 4, 1],                    // the Hubei frontage
+  ['shangbu-works', 12, 8, 2, 1],                     // earthworks north of the factories
+  ['huangbeiling-works', 12, 15, 3, 1],               // the eastern works
+  ['luohu-works', 12, 3, 1, 1],                       // Guomao's site, floors starting
+  ['bagualing', 18, 6, 2, 1],                         // earthworks begun, named later
+  ['shangbu-edge', 0, 0, 0, 0]];                      // retained farm: never formed
+const designZones = (list: readonly (readonly [string, number, number, number, number])[]): DesignZonePlan[] =>
+  list.map(([id, from_turn, service, rate, weight]) => {
+    const z = DESIGN_PLAN_ZONES.find((x) => x.id === id);
+    if (!z) throw new Error(`no design zone ${id}`);
+    return { id, use: z.use, intensity: z.intensity, runs: z.runs, from_turn, service, service_rate: rate, service_weight: weight };
+  });
 /**
  * R12 (§5.9): the design map's roads, as orthogonal paths inside the playable areas, off the design zones, so that
  * each zone the plan draws touches a road (frontage grows inward from a zone's own road-side cells). A design note:
@@ -184,17 +195,17 @@ const DESIGN_ROADS: MapPlan['roads'] = [
 const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [{ path: DESIGN_ROADS[0]!, class: 'avenue' }, { path: DESIGN_ROADS[1]!, class: 'avenue' }];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);
- * a third of the crews; a school in Luohu.
+ * sixteen servicing fronts so the zones are formed side by side, with the economic core weighted; a school in Luohu.
  */
 export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
   zones: designZones(HISTORICAL_DESIGN),
   roads: DESIGN_ROADS,
-  upgrades: [...CORRIDOR_UPGRADES!, ...DESIGN_AVENUES],
-  crew_share: 0.34, room_ahead_m2: 30_000, small_zones_first: true,
+  upgrades: [...CORRIDOR_UPGRADES!.map((u) => ({ ...u, from_turn: 4 })), ...DESIGN_AVENUES],
+  crew_share: 1, room_ahead_m2: 30_000, small_zones_first: true, service_fronts: 16,
   credit_share: 0.4,                                                      // R11a: the bank funds about two fifths of the works
   import_quota: { level: 'open', from_turn: 16 },                         // R11: loosen import approval from its turn 16
-  utilities: { headroom_jobs: 200, max_sources: 8, import_kw: 1000, import_from_turn: 2, station_turn: 6 }, facilities: [['school', 2]],   // R12: in Luohu; the design plan zones nothing in the town
-  teams: ['team.outside_soe'], reserve: 0,               // R9 (§5.6): the corps is an event's arrival, never a contract
+  utilities: { headroom_jobs: 200, max_sources: 8, import_kw: 1000, import_from_turn: 2, station_turn: 2, station_area: 7 }, facilities: [['school', 2]],   // R12: in Luohu; the design plan zones nothing in the town
+  teams: ['team.outside_soe'], reserve: 750_000,          // R12: the station's first year is kept back until it is placed
   borrow_until_turn: 3, roads_at_once: 2,
 });
 

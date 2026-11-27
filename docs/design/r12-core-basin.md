@@ -14,7 +14,8 @@ their outlines cite claims for the sites, not for the extents.
 | 1979 map reconciliation | Done | See below. |
 | Main menu, save and load | Done | Title screen (New game, Continue, Load), a Game menu in play (three slots, an autosave at each turn start, export and import as a file). Saves only at a turn start; a save keeps the unsent answers and queued actions, so End turn after a load gives what it would have given. `apps/slice-ui/src/saves.ts`. |
 | 1984 overlay: reference areas | Done | Lizhi Park, the municipal compound and the three yards are drawn on the 1984 plan (`context` in the overlay file), with their own key entry. No game effect. |
-| Historical run follows the 1984 map | Done | Explicit-cell zone plans (`DesignZonePlan`, §5.9), the switch, the Luohu strip fix and the plan recalibration. All 20 bands pass; end-1983 GDP is 6% below the old path (see below). |
+| Historical run follows the 1984 map | Done | Explicit-cell zone plans (`DesignZonePlan`, §5.9), the switch, the Luohu strip fix and the plan recalibration. The historical run passes all 20 bands; end-1983 GDP is 6% below the old path (see below). |
+| 1984-state calibration | Done | The historical plan follows a dated construction programme, with target-driven multi-front servicing; the run ends at a recognisable January 1984 state. The historical run passes all 20 bands; 129 of 157 formable built cells are formed (see below). |
 | 1984 save state | Next | |
 
 ## 1979 reconciliation
@@ -132,3 +133,94 @@ which is Bagualing from 1982: Shangbu's roads are flanked by zones.
 - **The station arrives late.** It is still building at the visit.
 - **The generator now lives in the repository.** `pipeline/make-zoning-maps.py` (Stage B app at `apps/snapshot-3d/`)
   rebuilds both plates and the grid with `npm run design:maps`; only the prepared `public/grid/` inputs are local.
+
+## The 1984-state calibration
+
+The first switch drew the design map's cells but kept the old plan's pacing: one service order at a time, the first
+zone with the least room, and the station sited wherever a road happened to leave a gap. That formed about 50 cells.
+The calibration below makes the plan a **construction programme**: every zone has a start, a target and a pace, and
+several fronts run together. The historical run passes all 20 §9 bands at the end. (The aggressive plan ends 19/20: its
+1979 spending ÷ revenue is 0.1% below a sourced floor after the lower service cost; see the tuning log, R12.1.)
+
+**What the map asks for.** The design map's zones contain 157 formable **built** cells and 95 formable **graded** cells
+on the game grid (roads, unbuildable land and the retained farm excluded). The graded works are earthworks in progress
+in January 1984, so the plan forms only part of them. The economic core — Shangbu's factories, Luohu's trading
+frontage and commercial core — is formed first; housing follows; the graded works open last.
+
+**The schedule** (`HISTORICAL_DESIGN` in `packages/sim-core/src/policies.ts`; turns are the plan's floors, gates can
+push them later):
+
+| Zone | From turn | Target cells | Pace (cells/turn) | Weight | Why |
+|---|---:|---:|---:|---:|---|
+| Shangbu factories | 0 | 56 | 6 | 2 | the opening's first zone; the factory completions and the electronics building |
+| Luohu trading frontage | 0 | 12 | 4 | 2 | the first Luohu servicing package |
+| Luohu commercial core | 0 | 12 | 4 | 2 | the core, once its avenue and high-intensity gate allow |
+| Shangbu housing | 10 | 37 | 4 | 1 | the later housing programme |
+| Luohu housing | 10 | 24 | 4 | 1 | the rest of the Luohu package |
+| Hubei housing | 10 | 33 | 4 | 1 | the Hubei frontage, photographed in the works |
+| Shangbu works | 12 | 8 | 2 | 1 | earthworks north of the factories |
+| Huangbeiling works | 12 | 15 | 3 | 1 | the eastern works |
+| Luohu works (Guomao) | 12 | 3 | 1 | 1 | the site's floors starting |
+| Bagualing | 18 | 6 | 2 | 1 | earthworks begun before the zone is named |
+| Shangbu edge | 0 | 0 | — | — | retained farm; never formed |
+
+The plan keeps up to 16 service orders live (`service_fronts`), each committing a share of the turn's crew. The weight
+lets the core take several fronts before housing and works; it is not a hard stage, so a partly formed zone never
+blocks the rest.
+
+**Levers that moved the run** (all are plan data or placeholders; the numeric attempts are in `m6-tuning-log.md`):
+
+- **The crux was not land, it was the city's services.** The old plan serviced one zone at a time at 40 crew-months a
+  month: about 44 cells over the run. Multi-front target servicing, with the core weighted, formed the factory and
+  commercial cores and lifted firm posts from 12.8k to 22.8k.
+- **Power before roads and land.** The station now goes in Shangbu early (its first year is reserved), a station can
+  attach to a planned road, and substations now serve commercial zones as well as industrial ones. Before this, Luohu's
+  trading firms ran on the area's tiny local plant and staffed at a fraction.
+- **Freight, not floor, capped the factories.** The design avenues alone left the corridor to the Hong Kong gateway too
+  narrow: firms posted about a third of their jobs. Restoring the Guangshen–Jianshe corridor upgrades after the design
+  avenues lifted factory posts to about 80% of their jobs. (R12.2 later reversed this order to fit the tempo curve —
+  see the tuning log.)
+- **The state-bank construction line opens with the SEZ.** The 1981–82 cash gap (land revenue starts in 1982) is what
+  stopped the map at the factories. The line's terms are now 3.0× trailing revenue and a 50% bank share from the zone's
+  establishment, with the plan drawing 40%; the 1979–85 financing table (bank loans 25% of capital construction in
+  1980, 32% in 1982) and the Luohu Construction Bank loan are the leads. Debt ÷ revenue ends at 0.71, bank share 0.41.
+- **Service cost is ¥18k a cell (a placeholder).** The run cannot form the map at ¥30k without breaching the 1983
+  spending ÷ revenue band. At ¥18k the ratio is 1.19 against the 1.20 ceiling.
+- **Housing is later than the factories.** Starting housing in 1982 keeps completed dormitory floor from outrunning
+  village rental (the `village_outgrows_planned` design band) while still forming the housing land at the visit.
+
+**Result** (seed 1, end 1983; the previous switch → calibrated):
+
+| | Previous switch | Calibrated |
+|---|---:|---:|
+| GDP | ¥40.7M | ¥46.0M |
+| Revenue | ¥6.08M | ¥6.20M |
+| Customs share of revenue | 34% | 32% |
+| Residents (常住) | 62.1k | 62.1k |
+| Firm jobs posted | 12.8k | 22.8k |
+| Present population | 70.1k | 83.7k |
+| Spending ÷ revenue | 0.90 | 1.19 |
+| Debt ÷ revenue | 0.39 | 0.71 |
+| Bank share (1982–83) | 0.34 | 0.41 |
+
+**Map coverage** (formed ÷ formable cells):
+
+| Ground | Formed | Formable | Share |
+|---|---:|---:|---:|
+| Built — Shangbu factories | 52 | 56 | 93% |
+| Built — Luohu commercial (frontage + core) | 16 | 16 | 100% |
+| Built — housing (Luohu, Shangbu, Hubei) | 61 | 85 | 72% |
+| Built total | 129 | 157 | 82% |
+| Graded works (all four) | 27 | 95 | 28% |
+| Retained farm | 0 | 18 | 0% |
+
+Bagualing has 2 formed cells (its earthworks begin in October 1983), Guomao 2 of 6, the Shangbu works 8 of 18 and the
+Huangbeiling works 15 of 32. The built housing gap is the largest remaining difference. It is not a land-supply
+failure: the 1983 spending ÷ revenue band is at 1.19 against a 1.20 ceiling, so every further formed cell needs
+revenue or off-budget capital first. The design map's ~two-thirds-built January state is therefore the honest
+general-budget equilibrium; completing the remaining built housing needs a revenue or capital-accounting decision,
+not a faster plan.
+
+**Still open.** The station's first year comes from the plan's reserve, so `reserve` is not free money elsewhere; the
+schedule's turns and the 0.7 graded share are design notes, not evidence; and the construction line's 1980 opening is
+a design decision from the financing leads (the 1982 programme remains the dated investment push).
