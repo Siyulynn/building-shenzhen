@@ -112,7 +112,7 @@ export const historicalAnswers: DecisionPolicy = (s, pending) => historicalProlo
 /** The cautious plan: one small industrial zone and a dormitory block in Shangbu, a quarter of the crews, little power. */
 export const CAUTIOUS_PLAN: MapPlan = Object.freeze<MapPlan>({
   zones: [{ use: 'industrial', area: 7, cells: 12 }, { use: 'residential', area: 7, cells: 4 }],
-  roads: [[[385, 370], [395, 370]]], crew_share: 0.25, room_ahead_m2: 10_000,
+  roads: [[[385, 370], [395, 370]]], crew_share: 0.25, room_ahead_m2: 10_000, service_crews: 40,
   utilities: { headroom_jobs: 100, max_sources: 2, import_kw: 500, import_from_turn: 4 }, facilities: [], teams: [], reserve: 300_000,
 });
 /**
@@ -139,7 +139,7 @@ export const AGGRESSIVE_PLAN: MapPlan = Object.freeze<MapPlan>({
     { use: 'industrial', area: 5, cells: 16 }, { use: 'commercial', area: 2, cells: 8 }],   // R10c: Luohu's trading street
   roads: [[[365, 353], [365, 372], [355, 372]], [[355, 373], [355, 376], [349, 376]], [[355, 371], [355, 369], [351, 369]], LUOHU_STREET, LUOHU_LANE],
   upgrades: CORRIDOR_UPGRADES.map((u) => ({ ...u, from_turn: 12 })),   // R8d: from turn 12, once it has met the limit
-  crew_share: 0.5, room_ahead_m2: 40_000,
+  crew_share: 0.5, room_ahead_m2: 40_000, service_crews: 40,           // R13 B2: its pre-R13 servicing pace
   credit_share: 0.4,                                     // R11a: the push leans on the bank harder
   utilities: { headroom_jobs: 300, max_sources: 8, import_kw: 1000, import_from_turn: 8, station_turn: 9 }, facilities: [['school', 1]],
   teams: ['team.outside_soe'], reserve: 0,               // R9 (§5.6): the corps is an event's arrival, never a contract
@@ -201,7 +201,7 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
   zones: designZones(HISTORICAL_DESIGN),
   roads: DESIGN_ROADS,
   upgrades: [...CORRIDOR_UPGRADES!.map((u) => ({ ...u, from_turn: 4 })), ...DESIGN_AVENUES],
-  crew_share: 1, room_ahead_m2: 30_000, small_zones_first: true, service_fronts: 16,
+  crew_share: 1, room_ahead_m2: 30_000, small_zones_first: true, service_fronts: 16, service_crews: 40,   // R13 B2: the calibrated pace
   credit_share: 0.4,                                                      // R11a: the bank funds about two fifths of the works
   import_quota: { level: 'open', from_turn: 16 },                         // R11: loosen import approval from its turn 16
   utilities: { headroom_jobs: 200, max_sources: 8, import_kw: 1000, import_from_turn: 2, station_turn: 2, station_area: 7 }, facilities: [['school', 2]],   // R12: in Luohu; the design plan zones nothing in the town

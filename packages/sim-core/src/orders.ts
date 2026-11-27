@@ -13,7 +13,7 @@ import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
 import {
   OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
-  type CellWork, type PathCell, type PlacedStructure, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
+  type CellWork, type PathCell, type PlacedStructure, type SpatialViews, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
 } from './works.js';
 import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
 import { cellsOfRuns, checkHigh, type AvenueAt } from './zones.js';
@@ -97,6 +97,31 @@ function crewFor(o: WorksOrder, w: WorksParams, work: number): number {
 function workFor(o: WorksOrder, w: WorksParams, crew: number): number {
   const u = paceStep(o, w).units;
   return u === 1 ? crew : Math.floor(crew / u + EPS);
+}
+/**
+ * R13 B2 (§5.6): the cells of a service order with road reach. Each one carries a `works.crew_per_cell` crew a
+ * month, so a larger block is not one flat cap shared by every cell. A formed cell still counts: it is the front the
+ * crews stand on while the row behind it opens, and the order's remaining work caps the draw anyway. Counting only
+ * unfinished cells would shrink the cap as the order nears its end and leave the last cells with a long tail.
+ */
+export function orderReachableCells(s: GameState, o: WorksOrder, views?: SpatialViews): number {
+  if (o.kind !== 'service') return 1;
+  let n = 0;
+  for (const x of s.cellWorks) {
+    if (x.order !== o.id) continue;
+    if (!views || views.frontage.has(x.cell)) n++;
+  }
+  return n;
+}
+/**
+ * R13 B2 (§5.6): the most crews an order may draw this month before the city pool, materials, money and its own
+ * remaining work cap it. A service order scales with its reached cells; a road works one active front
+ * (its next path cell) and a structure one site. `o.crew` is a flat override that replaces the default.
+ */
+export function orderCrewCap(s: GameState, o: WorksOrder, w: WorksParams, views?: SpatialViews): number {
+  if (o.crew !== undefined) return o.crew;
+  if (o.kind === 'service') return Math.max(1, orderReachableCells(s, o, views) * w.crew_per_cell);
+  return Math.max(1, w.crew_per_front);
 }
 function checkPace(w: WorksParams, k: unknown): WorksPace {
   if (k === undefined) return 'normal';
@@ -287,6 +312,13 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     unitsTotal: units, unitsDone: 0, budget: 0, spent: 0, zone: z.id,
     ...(tier.formation_cost !== tier.formation_work ? { rateFactor: tier.formation_cost / tier.formation_work } : {}) };
   withPace(o, wc.works, a.pace);
+  // R13 B2: a plan may commit its servicing at a fixed monthly cap; the player's orders use the per-cell default.
+  if (a.crew !== undefined) {
+    if (!Number.isSafeInteger(a.crew) || a.crew < 1) throw new Error('crew must be a whole number >= 1');
+    const max = Math.max(wc.works.crew_per_front, wc.works.crew_per_cell) * 10;
+    if (a.crew > max) throw new SimValidationError('crews_over_max', `crews may be at most ${max} per order`, { max });
+    o.crew = a.crew;
+  }
   o.budget = costTo(o, wc.works, units);
   s.worksOrders.push(o);
   requisition(s, wc, cells, `works.${id}`);
@@ -487,9 +519,15 @@ export function applyWorksAction(s: GameState, wc: WorksContent, a: PlayerAction
   } else if (a.type === 'set_works_crews') {
     const o = findOrder(s, a.order);
     if (!Number.isSafeInteger(a.crews) || a.crews < 1) throw new Error('crews must be a whole number >= 1');
-    const max = wc.works.crew_per_order * 10;
+    // R13 B2 (§5.6): a cap of up to ten times the order's per-cell or per-front default. The default itself clears the
+    // field, so a service order keeps scaling with its reachable cells.
+    const views = spatialViews(s, wc.network);
+    const dirs = o.kind === 'service' ? Math.max(1, orderReachableCells(s, o, views)) : 1;
+    const max = Math.max(wc.works.crew_per_front, wc.works.crew_per_cell) * 10 * dirs;
     if (a.crews > max) throw new SimValidationError('crews_over_max', `crews may be at most ${max} per order`, { max });
-    if (a.crews === wc.works.crew_per_order) delete o.crew; else o.crew = a.crews;
+    const def = o.kind === 'service' ? Math.max(1, orderReachableCells(s, o, views) * wc.works.crew_per_cell)
+      : Math.max(1, wc.works.crew_per_front);
+    if (a.crews === def) delete o.crew; else o.crew = a.crews;
   } else if (a.type === 'set_works_pace') {
     if (a.pace === undefined) throw new Error('a pace is needed');
     setPace(s, wc, findOrder(s, a.order), a.pace);
@@ -501,6 +539,8 @@ export function applyWorksAction(s: GameState, wc: WorksContent, a: PlayerAction
 export interface OrderMonth {
   /** Units this order can use this month (0 = waiting for access). */
   usable(o: WorksOrder): number;
+  /** R13 B2 (§5.6): the crews this order may draw this month, before the pool, materials and money cap it. */
+  cap(o: WorksOrder): number;
   /** Do `units` of work: pay, then progress. Returns the units used. */
   work(o: WorksOrder, units: number, events: SimEvent[]): number;
   /** The most of `units` the city can pay for now. */
@@ -549,6 +589,7 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
   return {
     // R9 (§5.6): the pool deals in crew units; an order's work is in units of work. At normal pace they are the same
     usable(o) { return crewFor(o, W, usableWork(o)); },
+    cap(o) { return orderCrewCap(s, o, W, views); },
     affordable(o, crew) { return Math.min(crew, crewFor(o, W, affordableWork(o, Math.min(usableWork(o), workFor(o, W, crew))))); },
     work(o, crew, events) {
       if (crew <= 0) return 0;
@@ -656,7 +697,7 @@ export interface WorksEstimate {
   units: number; budget: number; forexUsd: number;
   compensation: number;                     // R8a (§5.5): the one-off land compensation it owes next month
   byClass?: Partial<Record<LandCoverClass, number>>;   // a service order's cells by land-cover class, with the layer
-  crewPerMonth: number; months: number;     // at full pace: no more than crew_per_order a month
+  crewPerMonth: number; months: number;     // at full pace: the per-cell/per-front cap a month
 }
 export type WorksPreview = { ok: true; orders: WorksEstimate[] }
   | { ok: false; error: string; code?: ValidationCode; meta?: ValidationMeta };
@@ -667,12 +708,13 @@ export type WorksPreview = { ok: true; orders: WorksEstimate[] }
  * and facts, so the UI shows its own localized words rather than sim-core's English.
  */
 export function previewWorks(s: GameState, w: WorksParams, actions: readonly PlayerAction[],
-  apply: (state: GameState, a: PlayerAction) => void, landcover?: LandCover): WorksPreview {
+  apply: (state: GameState, a: PlayerAction) => void, landcover?: LandCover, network?: StartNetwork): WorksPreview {
   const c = cloneState(s);
   try { for (const a of actions) apply(c, a); } catch (e) {
     if (e instanceof SimValidationError) return { ok: false, error: e.message, code: e.code, meta: e.meta };
     return { ok: false, error: (e as Error).message };
   }
+  const views = network ? spatialViews(c, network) : undefined;
   const forex = (id: number) => c.fiscal.ledger.filter((l) => l.ref === `works.${id}` && l.account === 'forex')
     .reduce((n, l) => n - l.amount, 0);
   return { ok: true, orders: c.worksOrders.filter((o) => o.id >= s.nextOrderId).map((o): WorksEstimate => ({
@@ -687,14 +729,21 @@ export function previewWorks(s: GameState, w: WorksParams, actions: readonly Pla
       if (k) m[k] = (m[k] ?? 0) + 1;
       return m;
     }, {} as Partial<Record<LandCoverClass, number>>) } : {}),
-    // R9 (§5.6): at the order's pace a month's full draw does floor(crew_per_order ÷ units) units.
-    // R8c: a power station builds at its own pace, ceil(units ÷ build_months) a month, as orderMonth caps it.
+    // R13 B2 (§5.6): the default crew scales with a service order's reachable cells; a road or structure works one
+    // front. R9: at the order's pace a month's full draw does floor(cap ÷ units) units. R8c: a power station builds at
+    // its own pace, ceil(units ÷ build_months) a month, as orderMonth caps it.
     ...(() => {
       const st = o.placement?.kind === 'power_station' ? w.structures.power_station : undefined;
       const capWork = st ? Math.ceil(st.units / st.build_months) : o.unitsTotal;
-      const monthlyWork = Math.min(capWork, workFor(o, w, o.crew ?? w.crew_per_order));
+      // with no road reach yet, a committed block is previewed at every cell's rate (the drawing shows the road)
+      const all = o.kind === 'service' ? orderReachableCells(c, o) : 0;
+      const reach = o.kind === 'service' && views ? orderReachableCells(c, o, views) : 0;
+      const crewCap = o.crew ?? (o.kind === 'service'
+        ? Math.max(1, (views ? reach || all : all) * w.crew_per_cell)
+        : w.crew_per_front);
+      const monthlyWork = Math.min(capWork, workFor(o, w, crewCap));
       return {
-        crewPerMonth: Math.min(o.crew ?? w.crew_per_order, crewFor(o, w, monthlyWork)),
+        crewPerMonth: Math.min(crewCap, crewFor(o, w, monthlyWork)),
         months: Math.ceil(o.unitsTotal / Math.max(1, monthlyWork)),
       };
     })(),

@@ -7,7 +7,7 @@ import {
 import { content, initial, params, slice, UNGATED } from './fixtures.js';
 import { checkLedger } from './invariants.js';
 
-const WORKS = { ...params.works!, crew_per_order: 30 };
+const WORKS = { ...params.works!, crew_per_cell: 5, crew_per_front: 30 };
 const PARAMS = { ...params, works: WORKS };
 const STEPS = createTickSteps(PARAMS, UNGATED);
 const apply = (s: GameState, a: PlayerAction) => applyTurnAction(s, a, STEPS);
@@ -49,7 +49,7 @@ describe('R9 works pace (§5.6)', () => {
       expect(r.o.spent).toBe(r.o.budget);
       expect(worksPaid(r.s, r.o.id)).toBe(r.o.spent);
     }
-    // the monthly draw stays at crew_per_order, so a month does floor(30 ÷ u) units
+    // the monthly draw stays at crew_per_front for a road, so a month does floor(30 ÷ u) units
     expect(normal.months).toBe(Math.ceil(units / 30));
     expect(push.months).toBe(Math.ceil(units / Math.floor(30 / PACE.push.units)));
     expect(all.months).toBe(Math.ceil(units / Math.floor(30 / PACE.all_out.units)));
@@ -69,7 +69,7 @@ describe('R9 works pace (§5.6)', () => {
     const rng = new Rng(21);
     let s = play(funded(), 1, rng, [{ type: 'build_road', path: SPUR, priority: 'high' }]);
     const o = s.worksOrders[0]!;
-    expect(o.crew).toBeUndefined();                                           // the default is works.crew_per_order
+    expect(o.crew).toBeUndefined();                                           // the default is works.crew_per_front for a road
     const before = o.unitsDone;
     apply(s, { type: 'set_works_crews', order: o.id, crews: 90 });
     expect(s.worksOrders[0]!.crew).toBe(90);

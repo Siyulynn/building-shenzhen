@@ -56,9 +56,10 @@ describe('R6: the map-first policies', () => {
       for (const o of rec.final.worksOrders.filter((x) => x.kind === 'service')) {
         expect(o.unitsTotal).toBeLessThanOrEqual(cap);
       }
-      // one service order at a time
+      // one service order at a time, or the plan's own number of fronts (R12: the historical plan runs 16)
+      const fronts = plan.service_fronts ?? 1;
       const live = (s: GameState) => s.worksOrders.filter((o) => o.kind === 'service' && (o.stage === 'queued' || o.stage === 'working'));
-      for (const s of rec.quarterEnds) expect(live(s).length).toBeLessThanOrEqual(1);
+      for (const s of rec.quarterEnds) expect(live(s).length).toBeLessThanOrEqual(fronts);
     }
   });
 

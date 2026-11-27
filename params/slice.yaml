@@ -177,7 +177,8 @@ teams:                                   # by team id (content/slice/teams.yaml)
 
 works:                                   # R2 municipal works orders (buildings-and-construction §13.2). Placeholders taken
                                          # from the M4 templates' rates above, not sourced. Units are crew units (worker-months)
-  crew_per_order: 40                     # the most units one order takes in a month
+  crew_per_cell: 20                      # R13 B2 (§5.6): monthly crews per reachable unfinished cell of a service order
+  crew_per_front: 40                     # R13 B2: monthly crews for a road's active front, or a structure's site
   maint_rate_year: 0.02                  # R4 (phase1-slice §5.11): a done order's maintenance a year, on its spending (project.road_link's rate)
   # R9 (phase1-slice §5.6, revision plan §4.6): works pace. A step's crew units per unit of work and its money per unit,
   # times the normal rate: a rushed order takes fewer crew-months and more yuan. Placeholders (design_note), not figures

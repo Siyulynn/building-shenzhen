@@ -113,7 +113,7 @@ bindTutorialDrag();
 function placePreview(): void {
   const el = $('preview');
   if (!plan || plan.kind === 'none') { el.style.display = 'none'; return; }
-  el.innerHTML = renderPreview(plan, { x, lang });
+  el.innerHTML = renderPreview(plan, { x, lang, slice });
   el.style.display = 'block';
   // R11.2: clamp the preview to the window and put it above/left near the bottom-right stack.
   const w = el.offsetWidth || 240, h = el.offsetHeight || 120;
@@ -351,7 +351,12 @@ document.addEventListener('click', (e) => {
       return act({ type: 'buy_power', kw });
     }
     case 'pauseOrder': return act({ type: 'set_works_paused', order: Number(d.id), paused: d.paused === '1' });
-    case 'orderCrews': return act({ type: 'set_works_crews', order: Number(d.id), crews: Number(d.crews) });
+    case 'orderCrews': {
+      // R13 B2: one allocation per order in the queue; a second click replaces the first instead of stacking
+      const order = Number(d.id), crews = Number(d.crews);
+      x = { ...x, queue: x.queue.filter((a) => !(a.type === 'set_works_crews' && a.order === order)) };
+      return act({ type: 'set_works_crews', order, crews });
+    }
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
       x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null;

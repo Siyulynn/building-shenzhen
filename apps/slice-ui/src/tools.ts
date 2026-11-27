@@ -56,12 +56,12 @@ function previewOrders(x: Session, actions: readonly PlayerAction[]): { ok: true
   const apply = (st: GameState, a: PlayerAction) => applyTurnAction(st, a, x.steps);
   let base = BASE.get(x.queue);
   if (!base || base.state !== x.state) {
-    const p = previewWorks(x.state, works, x.queue, apply, x.slice.tick.landcover);
+    const p = previewWorks(x.state, works, x.queue, apply, x.slice.tick.landcover, x.slice.startNetwork);
     base = p.ok ? { state: x.state, n: p.orders.length } : { state: x.state, n: 0, error: p.error, code: p.code, meta: p.meta };
     BASE.set(x.queue, base);
   }
   if (base.error !== undefined) return { ok: false, error: base.error, code: base.code, meta: base.meta };
-  const p = previewWorks(x.state, works, [...x.queue, ...actions], apply, x.slice.tick.landcover);
+  const p = previewWorks(x.state, works, [...x.queue, ...actions], apply, x.slice.tick.landcover, x.slice.startNetwork);
   return p.ok ? { ok: true, orders: p.orders.slice(base.n) } : p;
 }
 
@@ -101,7 +101,7 @@ export function queuedBudget(x: Session): number {
     const hit = QUEUED.get(x.queue);
     if (hit && hit.state === x.state) queueCost = hit.budget;
     else {
-      const p = previewWorks(x.state, works, x.queue, (st, a) => applyTurnAction(st, a, x.steps));
+      const p = previewWorks(x.state, works, x.queue, (st, a) => applyTurnAction(st, a, x.steps), x.slice.tick.landcover, x.slice.startNetwork);
       queueCost = p.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
       QUEUED.set(x.queue, { state: x.state, budget: queueCost });
     }

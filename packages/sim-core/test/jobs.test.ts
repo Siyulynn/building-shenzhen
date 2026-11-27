@@ -213,7 +213,7 @@ describe('R4: arrivals who find no bed', () => {
 });
 
 describe('R4: construction jobs during works', () => {
-  const WORKS_STEPS = createTickSteps({ ...params, works: { ...params.works!, crew_per_order: 30 } }, TICK);
+  const WORKS_STEPS = createTickSteps({ ...params, works: { ...params.works!, crew_per_cell: 5, crew_per_front: 30 } }, TICK);
 
   it('a funded works order posts construction jobs where it works, and they go when it is done', () => {
     const s = initial();

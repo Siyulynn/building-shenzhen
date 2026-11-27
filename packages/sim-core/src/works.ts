@@ -64,7 +64,7 @@ export interface WorksOrder {
   cofinanced?: true;                       // R9 (§5.8): an investor pays: rate 0, no forex, no maintenance
   pace?: Exclude<WorksPace, 'normal'>;     // R9 (§5.6): absent = normal
   paceBase?: { units: number; spent: number };   // R9: units done and spent when the pace last changed; later units at its rate
-  crew?: number;                           // R11.2 (§5.6): this order's monthly crew allocation; absent = works.crew_per_order
+  crew?: number;                           // R11.2/R13 B2 (§5.6): a flat monthly cap; absent = the per-cell/per-front default
 }
 /** R9 (§5.6): a works order's pace, the money-for-time lever. */
 export const WORKS_PACES = ['normal', 'push', 'all_out'] as const;

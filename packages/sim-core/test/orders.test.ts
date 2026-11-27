@@ -9,7 +9,7 @@ import { content, initial, params, slice, UNGATED, events } from './fixtures.js'
 import { checkInvariants, checkLedger } from './invariants.js';
 
 // A pace that does not divide a cell's units, so months end with cells part-serviced
-const WORKS = { ...params.works!, crew_per_order: 30 };
+const WORKS = { ...params.works!, crew_per_cell: 5, crew_per_front: 30 };
 const STEPS = createTickSteps({ ...params, works: WORKS }, UNGATED);
 const W = slice.init.areas.grid.width;
 const at = (x: number, y: number) => y * W + x;

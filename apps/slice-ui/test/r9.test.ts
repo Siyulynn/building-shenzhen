@@ -80,7 +80,7 @@ describe('R9 the works pace in the flyout and preview (§5.6, §11.2)', () => {
     expect(push.preview.pace!.extraYuan).toBeGreaterThan(0);
     expect(push.preview.pace!.monthsSaved).toBe(normal.preview.months - push.preview.months);
     expect(push.preview.pace!.monthsSaved).toBeGreaterThan(0);
-    const html = renderPreview(push, { x, lang: 'en' });
+    const html = renderPreview(push, { x, lang: 'en', slice });
     expect(html).toContain(S.T.monthsSaved.en);
     expect(html).toContain(S.T.extraYuan.en);
     // locked, the same gesture is refused with sim-core's reason

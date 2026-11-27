@@ -7,7 +7,7 @@ import {
   FAILURE_CARD, LOAN_CARD, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage,
-  zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, developableCells, placedSupply,
+  zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, powerPool, importedKw, utilityShares,
   firmFreight, freightContent, freightNetwork, crewPool, modifierLive,
@@ -219,7 +219,10 @@ function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
     const r = pl.review as GameState['reviews']['held'][number];
     const verdictL = joinL([r.pass ? S.T.pass : S.T.fail, ...(r.vetoed ? [S.T.vetoed] : [])], ', ');
     out.push({ label: S.T.score, value: cat(raw(`${r.score.toFixed(2)} (`), cat(verdictL, raw(')'), ''), '') });
-    for (const it of r.items) out.push({ label: S.INDICATOR[it.indicator] ?? raw(it.indicator), value: raw(`${num(it.value * (it.indicator === 'order_check' ? 100 : 1))}${it.indicator === 'order_check' ? '%' : ''} → ${it.score.toFixed(2)}`) });
+    for (const it of r.items) {
+      const v = it.indicator === 'order_check' ? `${num(it.value * 100)}%` : it.indicator === 'projects_completed' ? it.value.toFixed(1) : num(it.value);
+      out.push({ label: S.INDICATOR[it.indicator] ?? raw(it.indicator), value: raw(`${v} → ${it.score.toFixed(2)}`) });
+    }
   }
   if (c.card === FAILURE_CARD) out.push({ label: S.T.scrutiny, value: raw(num(pl.scrutiny)) });
   if (pl.report) {
@@ -498,7 +501,7 @@ export function reviewView(s: GameState, slice: Slice) {
   const now = t ? scoreReview(s, slice.params, t) : undefined;
   return {
     next: t && now ? { lightweight: t.lightweight, score: now.score, items: t.indicators.map((x, k) => ({
-      label: S.INDICATOR[x.indicator] ?? raw(x.indicator), floor: x.floor, target: x.target, weight: x.weight,
+      label: S.INDICATOR[x.indicator] ?? raw(x.indicator), indicator: x.indicator, floor: x.floor, target: x.target, weight: x.weight,
       value: now.items[k]!.value, score: now.items[k]!.score, share: x.indicator === 'order_check' })) } : undefined,
     held: s.reviews.held.map((r) => ({ at: formatYM(r.date), score: r.score, pass: r.pass, vetoed: r.vetoed })),
     indicatorNow: (k: Parameters<typeof indicatorValue>[2]) => indicatorValue(s, slice.params, k),
@@ -1287,7 +1290,8 @@ export function chipsView(s: GameState, slice: Slice, queuedBudget = 0): Chip[] 
 export interface WorkRow {
   id: number; kind: L; where: L; stage: L; waiting?: L; paused: boolean; priority: string;
   done: number; total: number; spent: number; budget: number;
-  crew: number; crewDefault: number; crewMax: number;    // R11.2: this order's allocation and the drawer's choices
+  crew: number; crewDefault: number; crewMax: number;    // R11.2/R13: this order's cap and the drawer's choices
+  crewPerCell?: number; crewReachable?: number;          // R13 B2: a service order's per-cell step and reached cells
   crewPending?: boolean;                                  // R11.2: a new allocation is queued this turn
   cancelling: boolean;                                   // R11.2: a cancel is queued for this order
   compensation?: number;                                 // R11.2: land compensation owed by this order
@@ -1307,9 +1311,12 @@ function orderWhere(s: GameState, slice: Slice, o: WorksOrder): L {
   return cat(kind, cat(areaName(s, playableAreaOf(s, pl.cell)), raw(` · ${xy(pl.cell)}`), '', ''), ': ');
 }
 export function worksView(s: GameState, slice: Slice, queue: readonly PlayerAction[] = []): WorkRow[] {
-  const W = s.grid.width, defaultCrew = slice.params.works?.crew_per_order ?? 0;
+  const W = s.grid.width, works = slice.params.works;
   const cancelling = new Set(queue.flatMap((a) => (a.type === 'cancel_works' ? [a.order] : [])));
   const crewsQueued = new Map(queue.flatMap((a) => (a.type === 'set_works_crews' ? [[a.order, a.crews] as const] : [])));
+  // R13 B2: a service order's default cap follows its reachable unfinished cells, so the drawer shows the same
+  // number the pool will give it this month
+  const views = works && s.worksOrders.some((o) => liveOrder(o) && o.kind === 'service') ? spatialViews(s, slice.startNetwork) : undefined;
   return s.worksOrders.filter(liveOrder).map((o) => {
     const cells = o.kind === 'service' ? s.cellWorks.filter((w) => w.order === o.id) : [];
     const byClass = o.kind === 'service' && slice.tick.landcover
@@ -1320,11 +1327,16 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
     const compensation = s.fiscal.obligations
       .filter((x) => x.kind === 'compensation' && x.createdBy === `works.${o.id}`)
       .reduce((n, x) => n + x.perMonth, 0);
+    const reachable = o.kind === 'service' && works ? orderReachableCells(s, o, views) : undefined;
+    const defaultCrew = works ? orderCrewCap(s, o, works, views) : 0;
+    const dirs = Math.max(1, reachable ?? 1);
     return {
       id: o.id, kind: S.ORDER_KIND[o.kind]!, where: orderWhere(s, slice, o), stage: S.ORDER_STAGE[o.stage]!,
       ...(o.waiting ? { waiting: S.WAITING[o.waiting] ?? raw(o.waiting) } : {}), paused: o.paused, priority: o.priority,
       done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget,
-      crew: crewsQueued.get(o.id) ?? o.crew ?? defaultCrew, crewDefault: defaultCrew, crewMax: defaultCrew * 10,
+      crew: crewsQueued.get(o.id) ?? o.crew ?? defaultCrew, crewDefault: defaultCrew,
+      crewMax: works ? Math.max(works.crew_per_front, works.crew_per_cell) * 10 * dirs : 0,
+      ...(o.kind === 'service' && works ? { crewPerCell: works.crew_per_cell, crewReachable: reachable } : {}),
       ...(crewsQueued.has(o.id) ? { crewPending: true } : {}), cancelling: cancelling.has(o.id),
       ...(compensation > 0 ? { compensation } : {}), ...(byClass && Object.keys(byClass).length ? { byClass } : {}),
       ...(gap ? { gap } : {}),

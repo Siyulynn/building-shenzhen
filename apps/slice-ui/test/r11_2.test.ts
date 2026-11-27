@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { sizeOffer, type GameState, type WorksOrder } from '@sz/sim-core';
+import { runsOfCells, sizeOffer, type GameState, type WorksOrder } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { newSession, type Session } from '../src/controller.js';
 import { initialUi, renderDecisions, renderDrawer, renderOverlaySelect, renderTutorial, type UiState, type View } from '../src/render.js';
@@ -90,7 +90,7 @@ describe('R11.2 works feedback', () => {
     expect(html).toContain(S.T.cancelPending.en);
     expect(html).toContain(S.T.showGap.en);
     expect(html).toContain(S.T.compensation.en);
-    expect(html).toContain(S.T.crewCap.en);
+    expect(html).toContain(S.T.crewHint.en);
     expect(html).toContain('data-act="orderCrews"');
     expect(html).toContain('data-crews="80"');
     const label = actionLabel(state, slice, [{ type: 'set_works_crews', order: 7, crews: 80 }], 0);
@@ -98,6 +98,38 @@ describe('R11.2 works feedback', () => {
     expect(label.en).toContain('80');
     const pending = worksView(state, slice, [{ type: 'set_works_crews', order: 7, crews: 80 }]).find((q) => q.id === 7)!;
     expect(pending.crew).toBe(80);
+    expect(pending.crewPending).toBe(true);
+  });
+});
+
+describe('R13 B2 works crews', () => {
+  it('shows a service order at crews per reached cell, with the pool and its choices', () => {
+    const s = base.state, W = s.grid.width;
+    const startRoads = new Set(slice.startNetwork.routes.flatMap((r) => r.cells));
+    const areaCells = new Set(s.areas.find((a) => a.id === 1)!.cells);
+    // a horizontal run of four free cells in area 1: their row above carries the frontage road
+    const cells = [...areaCells].sort((a, b) => a - b).map((c) => [c, c + 1, c + 2, c + 3])
+      .find((run) => run.every((c) => areaCells.has(c) && !startRoads.has(c) && c % W < W - 3))!;
+    const zone1 = { ...zone(s), runs: runsOfCells(cells, W), cellCount: cells.length };
+    const service: WorksOrder = { id: 9, kind: 'service', priority: 'normal', paused: false, committed: s.date, stage: 'working',
+      unitsTotal: 160, unitsDone: 40, budget: 72_000, spent: 18_000, zone: 1 };
+    const state: GameState = { ...s, zones: [zone1], worksOrders: [service],
+      cellWorks: cells.map((cell, k) => ({ cell, zone: 1, workTotal: 40, workDone: k === 0 ? 40 : 0,
+        stage: k === 0 ? 'serviced' : 'planned', order: 9 })),
+      roads: [...new Set(cells.map((c) => (c >= W ? c - W : c + W)))] };
+    const row = worksView(state, slice).find((q) => q.id === 9)!;
+    expect(row.crewPerCell).toBe(slice.params.works!.crew_per_cell);
+    expect(row.crewReachable).toBe(4);                       // a formed front still carries crews behind it
+    expect(row.crewDefault).toBe(4 * slice.params.works!.crew_per_cell);
+    const html = renderDrawer(view({ ...base, state }, { drawer: 'building' }));
+    expect(html).toContain(S.T.crewHint.en);
+    expect(html).toContain(S.T.crewPerCell.en);
+    expect(html).not.toContain('Default crews per order');
+    expect(html).toContain('data-act="orderCrews"');
+    expect(html).toContain(`data-crews="${4 * slice.params.works!.crew_per_cell}"`);
+    // a queued allocation wins over the order's own, and one order keeps one queued allocation
+    const pending = worksView(state, slice, [{ type: 'set_works_crews', order: 9, crews: 60 }]).find((q) => q.id === 9)!;
+    expect(pending.crew).toBe(60);
     expect(pending.crewPending).toBe(true);
   });
 });

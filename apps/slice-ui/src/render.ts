@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, formatYM, landCoverAt,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, crewPool, formatYM, landCoverAt,
   type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -17,7 +17,7 @@ import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, siteName, teamsView, verdictView, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
-  type DrawerId, type OverlayLayer,
+  type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
@@ -291,8 +291,9 @@ export function renderFlyout(v: View): string {
 }
 
 /** The live preview next to the cursor while a tool is used. */
-export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang'>): string {
+export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>): string {
   const t = tx(v.lang), tr = row(v.lang);
+  const pool = crewPool(v.x.state, v.slice.params);
   if (plan.kind === 'none') return '';
   if (plan.kind === 'refused') return `<div class="refused">${t(plan.what)}${plan.detail ? `<div class="muted">${diag(plan.detail)}</div>` : ''}</div>`;
   if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}: ${t(plan.label)}</div>`;
@@ -302,7 +303,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang'>): string {
     ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd ? ` + $${num(p.forexUsd)}` : ''}`)}
     ${p.compensation ? tr(S.OBLIGATION.compensation!, yuan(p.compensation)) : ''}
     ${Object.keys(p.byClass).length > 0 ? tr(S.T.landCover, Object.entries(p.byClass).map(([k, n]) => `${t(S.LAND_COVER[k]!)} ${num(n!)}`).join(', ')) : ''}
-    ${p.orders ? `${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, num(p.crewPerMonth))}${tr(S.T.months, num(p.months))}` : ''}
+    ${p.orders ? `${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(pool)}`)}${tr(S.T.months, num(p.months))}` : ''}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
     ${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
 }
@@ -405,6 +406,21 @@ export function renderDecisions(v: View): string {
 
 // ---- the drawers ----
 
+/** R13 B2: the order's crew line and its choices: per-cell for site formation, per front for a road or structure. */
+function crewControls(v: View, w: WorkRow): string {
+  const t = tx(v.lang);
+  if (!w.crewDefault) return '';
+  const base = w.crewPerCell;
+  const scale = base ? `${num(base)} ${t(S.T.crewPerCell)} × ${num(w.crewReachable ?? 0)}` : t(S.T.crewPerFront);
+  const opts = base
+    ? [1, 2, 3, 4].map((k) => ({ crews: base * k * (w.crewReachable ?? 0), label: `${num(base * k)} ${t(S.T.crewPerCell)}` }))
+    : [1, 2, 3, 4].map((k) => ({ crews: w.crewDefault * k, label: num(w.crewDefault * k) }));
+  const unique = [...new Map(opts.map((o) => [o.crews, o])).values()].filter((o) => o.crews > 0 && o.crews <= w.crewMax);
+  return `<div class="muted">${t(S.T.crews)}: ${num(w.crew)} / ${num(crewPool(v.x.state, v.slice.params))} · ${scale}${w.crewPending ? ` · ${t(S.T.queue)}` : ''}</div>
+    <div class="opts">${unique.map((o) => `<button data-act="orderCrews" data-id="${w.id}" data-crews="${o.crews}"
+      class="${w.crew === o.crews ? 'sel' : ''}" ${off(v) || w.cancelling ? 'disabled' : ''}>${o.label}</button>`).join('')}</div>`;
+}
+
 function drawerBuilding(v: View): string {
   const t = tx(v.lang), { x, slice } = v;
   const teamLock = gateLock(x.state, slice, 'team.contract');
@@ -414,18 +430,16 @@ function drawerBuilding(v: View): string {
       ${w.compensation ? `<div class="line">${t(S.T.compensation)}: ${yuan(w.compensation)}</div>` : ''}
       ${w.byClass ? `<div class="line">${t(S.T.landCover)}: ${Object.entries(w.byClass).map(([k, n]) => `${t(S.LAND_COVER[k] ?? { zh: k, en: k })} ${num(n!)}`).join(' · ')}</div>` : ''}
       ${bar(w.total ? w.done / w.total : 0)}
-      ${w.crewDefault ? `<div class="muted">${t(S.T.crews)}${w.crewPending ? ` · ${t(S.T.queue)}` : ''}</div><div class="opts">${[...new Set([w.crewDefault, w.crewDefault * 2, w.crewDefault * 3, w.crewDefault * 4, w.crew])]
-        .filter((n) => n > 0 && n <= w.crewMax).map((n) => `<button data-act="orderCrews" data-id="${w.id}" data-crews="${n}"
-        class="${w.crew === n ? 'sel' : ''}" ${off(v) || w.cancelling ? 'disabled' : ''}>${num(n)}</button>`).join('')}</div>` : ''}
+      ${crewControls(v, w)}
       ${w.cells ? `<div class="cells">${w.cells.map((c) => `<span title="${c.x},${c.y}">${c.x},${c.y} ${t(c.stage)}</span>`).join(' · ')}</div>` : ''}
       ${w.gap ? `<button data-act="showGap" data-x="${w.gap.x}" data-y="${w.gap.y}" ${off(v)}>${t(S.T.showGap)}</button>` : ''}
       <button data-act="pauseOrder" data-id="${w.id}" data-paused="${w.paused ? '0' : '1'}" ${off(v) || w.cancelling ? 'disabled' : ''}>${t(w.paused ? S.T.resume : S.T.pause)}</button>
       <button data-act="cancelOrder" data-id="${w.id}" ${off(v) || w.cancelling ? 'disabled' : ''}>${t(w.cancelling ? S.T.cancelPending : S.T.cancel)}</button></div>`).join('') || `<div class="muted">${t(S.T.none)}</div>`;
-  const crewCap = `<div class="muted">${t(S.T.crewCap)}: ${num(slice.params.works?.crew_per_order ?? 0)}</div>`;
+  const crewHint = `<div class="muted">${t(S.T.crewHint)}</div>`;
   const projects = projectsView(x.state, slice).map((p) => `<div class="card"><b>#${p.id}</b> ${t(p.name)} · ${t(p.where)}
       <div class="muted">${t(p.stage)}${p.waiting ? ` · ${t(p.waiting)}` : ''} · ${yuan(p.spent)} / ${yuan(p.budget)}</div>${bar(p.progress)}
       <button data-act="cancel" data-id="${p.id}" ${off(v)}>${t(S.T.cancel)}</button></div>`).join('');
-  return `<h2>${t(S.T.worksQueue)}</h2>${crewCap}${works}
+  return `<h2>${t(S.T.worksQueue)}</h2>${crewHint}${works}
     ${projects ? `<h2>${t(S.T.projectsList)}</h2>${projects}` : ''}
     <h2>${t(S.T.teams)}</h2>${teamsView(x.state, slice).map((m) => `<div class="q"><span>${t(m.name)} <span class="muted">${num(m.crew)} · ${yuan(m.costPerMonth)}/${t(S.T.month)}</span></span>
       ${m.live ? `<span class="muted">${t(S.T.live)}</span>` : teamLock ? lockedButton(teamLock, v.lang, t(S.T.contract))   // R9 (§11.2)
@@ -520,10 +534,12 @@ function drawerPolitics(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), { x } = v, p = x.state.policy;
   const lv = leadersView(x.state, v.slice), m = lv.mandate;
   const r = reviewView(x.state, v.slice);
-  const fmt = (share: boolean, n: number) => (share ? pct(n) : num(n));
+  const fmt = (share: boolean, n: number, indicator?: string) =>
+    (share ? pct(n) : indicator === 'projects_completed' ? n.toFixed(1) : num(n));
   const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div>${t(S.T.projected)}: ${r.next.score.toFixed(2)}</div>
       <table><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.target)}</td></tr>
-      ${r.next.items.map((i) => `<tr><td>${t(i.label)}${bar(i.score)}</td><td class="n">${fmt(i.share, i.value)}</td><td class="n">${fmt(i.share, i.target)}</td></tr>`).join('')}</table>`
+      ${r.next.items.map((i) => `<tr><td>${t(i.label)}${bar(i.score)}</td><td class="n">${fmt(i.share, i.value, i.indicator)}</td><td class="n">${fmt(i.share, i.target, i.indicator)}</td></tr>`).join('')}</table>
+      <div class="muted">${t(S.T.projectsCompletedHint)}</div>`
     : `<div class="muted">${t(S.T.noReviewLeft)}</div>`;
   // R13 A2: the levers the player can pull this quarter, and this year's review, sit above the fold;
   // the mandate, the leaders, their replacements and the reviews held follow below.

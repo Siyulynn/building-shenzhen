@@ -86,6 +86,12 @@ export interface MapPlan {
    * share of the turn's crew and is served at the usual monthly pace.
    */
   service_fronts?: number;
+  /**
+   * R13 B2 (§5.6): the monthly crew a plan's service orders draw. Absent, each order follows the per-cell default.
+   * The scripted plans set it to the pre-R13 pace so their calibration stays a controlled comparison; a player's
+   * orders are never capped by a plan.
+   */
+  service_crews?: number;
 }
 
 const neighbours = (c: number, w: number) => [c - w, c - 1, c + 1, c + w];
@@ -488,7 +494,8 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
             cells.push(c); units += k.u; cost += k.yuan;
           }
           if (!cells.length) break;
-          const a: PlayerAction = { type: 'commit_works', zone: pick.id, cells: runsOfCells(cells, w) };
+          const a: PlayerAction = { type: 'commit_works', zone: pick.id, cells: runsOfCells(cells, w),
+            ...(plan.service_crews !== undefined ? { crew: plan.service_crews } : {}) };
           if (!gateAllows(s, tick, a)) break;
           out.push(...spend(cost, a));
           for (const c of cells) committed.add(c);
@@ -510,7 +517,8 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
             if (units + k.u > capUnits || cost + k.yuan > money + credit) break;
             cells.push(c); units += k.u; cost += k.yuan;
           }
-          const a: PlayerAction = { type: 'commit_works', zone: pick.z.id, cells: runsOfCells(cells, w) };
+          const a: PlayerAction = { type: 'commit_works', zone: pick.z.id, cells: runsOfCells(cells, w),
+            ...(plan.service_crews !== undefined ? { crew: plan.service_crews } : {}) };
           if (cells.length && gateAllows(s, tick, a)) {
             out.push(...spend(cost, a));
           }

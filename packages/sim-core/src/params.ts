@@ -261,7 +261,10 @@ export interface FreightParams {
   by_archetype: Record<string, { t_per_yuan: number; mode: 'rail' | 'road'; input_ratio: number }>;
 }
 export interface WorksParams {
-  crew_per_order: number;
+  /** R13 B2 (§5.6): the monthly crew a service order may put on each cell it can reach and still has work on. */
+  crew_per_cell: number;
+  /** R13 B2 (§5.6): the monthly crew a road order may put on its active front, or a structure on its site. */
+  crew_per_front: number;
   maint_rate_year: number;           // R4 (phase1-slice §5.11): a done order's yearly maintenance, on its spending
   service: CellWorksParams; road: CellWorksParams; bridge: CellWorksParams;
   roads?: { classes: Record<RoadClass, RoadClassParams> };   // R8d (§5.12): absent = every road a street, no capacity
@@ -277,7 +280,8 @@ export interface WorksParams {
 
 function validateWorksParams(w: WorksParams): void {
   const whole = (n: unknown, min: number) => Number.isSafeInteger(n) && (n as number) >= min;
-  if (!whole(w.crew_per_order, 1)) throw new Error('params: works.crew_per_order must be a whole number >= 1');
+  if (!whole(w.crew_per_cell, 1)) throw new Error('params: works.crew_per_cell must be a whole number >= 1');
+  if (!whole(w.crew_per_front, 1)) throw new Error('params: works.crew_per_front must be a whole number >= 1');
   if (!(w.maint_rate_year >= 0 && w.maint_rate_year <= 1)) throw new Error('params: works.maint_rate_year must be in [0, 1]');
   if (w.pace !== undefined) {
     for (const k of ['normal', 'push', 'all_out'] as const) {

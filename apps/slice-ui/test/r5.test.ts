@@ -87,7 +87,7 @@ describe('R5: a quarter played with the map tools alone', () => {
       budget += Math.round(S.units_per_cell * coverFactors(slice.params, slice.tick.landcover, idx(bx + dx, by + dy)).cost) * S.yuan_per_cell / S.units_per_cell;
     }
     expect(zone.preview.budget).toBe(budget);
-    expect(zone.preview.crewPerMonth).toBe(slice.params.works!.crew_per_order);
+    expect(zone.preview.crewPerMonth).toBe(9 * slice.params.works!.crew_per_cell);
     x = applyPlan(x, zone);
     const road = ok(gesture(x, roadOut(x)));
     x = applyPlan(x, road);
@@ -188,41 +188,46 @@ describe('R5: the limiting constraint at a cell, and the change at the next turn
     renderInspector({ slice, x, lang, ui: { ...initialUi(slice), selected: { x: cx, y: cy } } });
 
   it('climbs the ladder: unbuildable, unzoned, not queued, waiting, no frontage, servicing', () => {
-    let x = answered(newSession(slice));
+    // One crew a cell keeps a quarter from finishing a block: the ladder is about the rung, not the per-cell pace.
+    const slow = { ...slice, params: { ...slice.params, works: { ...slice.params.works!, crew_per_cell: 1 } } };
+    const heldHere = (x: Session, c: number) => cellConstraint(x.state, slow, c).rung;
+    const inspectHere = (x: Session, cx: number, cy: number, lang: 'en' | 'zh' = 'en') =>
+      renderInspector({ slice: slow, x, lang, ui: { ...initialUi(slow), selected: { x: cx, y: cy } } });
+    let x = answered(newSession(slow));
     const s0 = x.state;
     const off = s0.areas.find((a) => a.id === 1)!.cells.find((c) => !isBuildable(slice, c))!;
-    expect(held(x, off)).toBe('unbuildable');
+    expect(heldHere(x, off)).toBe('unbuildable');
     const [bx, by] = guangshenBlock(s0);
-    expect(held(x, idx(bx, by))).toBe('unzoned');
-    expect(inspector(x, bx, by)).toContain(`${T.heldBackBy.en}:</b> ${RUNG.unzoned!.en}`);
+    expect(heldHere(x, idx(bx, by))).toBe('unzoned');
+    expect(inspectHere(x, bx, by)).toContain(`${T.heldBackBy.en}:</b> ${RUNG.unzoned!.en}`);
 
     // plan only: zoned, not queued
     x = applyPlan(x, ok(gesture(x, { tool: 'zone', from: [bx, by], to: [bx + 2, by + 2] }, { ...OPTS, planOnly: true })));
     x = endQuarter(x);
-    expect(held(x, idx(bx, by))).toBe('not_queued');
+    expect(heldHere(x, idx(bx, by))).toBe('not_queued');
     // the Service tool on the zone, then a pause: the order waits, and says why
     x = applyPlan(x, ok(gesture(x, { tool: 'service', from: [bx, by], to: [bx, by] })));
     x = endQuarter(x);
-    expect(held(x, idx(bx, by))).not.toBe('not_queued');
+    expect(heldHere(x, idx(bx, by))).not.toBe('not_queued');
     const order = x.state.worksOrders.at(-1)!;
     x = endQuarter(enqueue(x, { type: 'set_works_paused', order: order.id, paused: true }));
     const unfinished = x.state.cellWorks.find((w) => w.order === order.id && w.stage !== 'serviced')!;
-    expect(cellConstraint(x.state, slice, unfinished.cell)).toEqual({ rung: 'waiting', why: expect.objectContaining({ en: 'paused' }) });
-    expect(inspector(x, unfinished.cell % W, Math.floor(unfinished.cell / W), 'zh')).toContain(RUNG.waiting!.zh);
+    expect(cellConstraint(x.state, slow, unfinished.cell)).toEqual({ rung: 'waiting', why: expect.objectContaining({ en: 'paused' }) });
+    expect(inspectHere(x, unfinished.cell % W, Math.floor(unfinished.cell / W), 'zh')).toContain(RUNG.waiting!.zh);
 
     // a long strip running away from the road: its far cells have no frontage while the near ones are serviced
-    let y = answered(newSession(slice));
+    let y = answered(newSession(slow));
     // R8a: land compensation now competes with formation for the start's money; a grant keeps this strip a frontage test
     post(y.state, 'grant', 'general', 2_000_000, 'test.fund');
     const depth = slice.startNetwork.maxFrontageDepth;
     const [sx, sy] = guangshenBlock(y.state);
     y = applyPlan(y, ok(gesture(y, { tool: 'zone', from: [sx, sy], to: [sx + depth + 2, sy] })));
     y = endQuarter(y);
-    expect(held(y, idx(sx + depth + 1, sy))).toBe('no_frontage');
-    // 9 cells × 40 units is more than one quarter's 40-crew order finishes: some fronted cells are still being serviced
-    const working = y.state.cellWorks.find((w) => w.stage !== 'serviced' && constraintContext(y.state, slice).spatial.frontage.has(w.cell));
+    expect(heldHere(y, idx(sx + depth + 1, sy))).toBe('no_frontage');
+    // at a crew a cell, one quarter does not finish the fronted strip: some near cells are still being serviced
+    const working = y.state.cellWorks.find((w) => w.stage !== 'serviced' && constraintContext(y.state, slow).spatial.frontage.has(w.cell));
     expect(working).toBeDefined();
-    expect(held(y, working!.cell)).toBe('servicing');
+    expect(heldHere(y, working!.cell)).toBe('servicing');
   });
 
   it('a developed zone reads utility shortfall, building or active, never a blanket shortfall without cause', () => {
@@ -266,9 +271,10 @@ describe('R5: the limiting constraint at a cell, and the change at the next turn
     let x = answered(newSession(slice));
     expect(icrCue(x.state, slice).c.low).toBe(true);                 // before any quarter, formal induced jobs are nil
     const [bx, by] = guangshenBlock(x.state);
-    x = applyPlan(x, ok(gesture(x, { tool: 'zone', from: [bx, by], to: [bx + 2, by + 2] }, { ...OPTS, use: 'reserve' })));
+    x = applyPlan(x, ok(gesture(x, { tool: 'zone', from: [bx, by], to: [bx, by] }, { ...OPTS, use: 'reserve' })));
     const [rx, ry] = guangshenBlock(x.state, (cx, cy) => cy < by - 3 || cy > by + 3);   // a second block beside the road, clear of the first
-    x = applyPlan(x, ok(gesture(x, { tool: 'zone', from: [rx, ry], to: [rx + 2, ry] }, { ...OPTS, use: 'residential' })));
+    // R13 B2: two cells form in about two months; a bigger block would also build work-unit beds and move crowding
+    x = applyPlan(x, ok(gesture(x, { tool: 'zone', from: [rx, ry], to: [rx + 1, ry] }, { ...OPTS, use: 'residential' })));
     const y = endQuarter(x);
     const k = constraintContext(y.state, slice);
     const served = (use: string) => [...k.served].filter((c) => k.zoneAt.get(c)?.use === use);
