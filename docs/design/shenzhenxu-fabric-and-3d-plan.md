@@ -1,0 +1,97 @@
+# Shenzhenxu fabric, map grain and the 3D integration plan
+
+**Date:** 2026-11-27
+**Status:** plan. Atlas work only until Phase 1 exits. It changes no `sim-core` state, save version or golden run.
+**Inputs:** the designer's review of the 3D atlas and the 100 m design-map plates, the [GTA Shenzhen and map-granularity review](gtashenzhen-and-map-granularity-review.md) (read its review notes first), the [3D modelling protocol](3d-modelling-protocol.md), [`buildings-and-construction.md`](systems/buildings-and-construction.md) §2 and the [evidence protocol](../research/evidence-protocol.md).
+**Phase boundary:** `AGENTS.md` says Phase 1 builds no 3D into the game. The atlas (`apps/snapshot-3d/`) is a parallel review tool. This plan keeps it that way: Parts 1–3 touch only the atlas, the design-map plates and the evidence store. Part 4 starts after Phase 1 exits.
+
+---
+
+## 1. The designer's comments
+
+The designer reviewed both the 3D atlas and the flat 100 m design-map plates (`docs/spikes/scene-review/zoning/`).
+
+> 底图的路网太简单了，功能区颗粒100m太粗了一些。深圳墟的建筑密度还不够，相对周边的社区，应该是非常高密度的。另外不知道建筑朝向是否能引导控制，相对来说过去坡顶的老房子都是南北向最多，而且深圳南方不是四合院，而是以排屋为主、小合院为辅。深圳墟的密度可以参考这张图的表达，则除了白色的街巷，其余深色区域都应该排满老房子，而且沿主街老房子一般是2-3层，底层后退留下一排柱子，这种房子叫骑楼。
+
+| # | Comment | Where it shows | Cause in the current build |
+|---|---|---|---|
+| D1 | The base road network is too simple | Atlas and plates | The atlas core has 15 traced alignments, drawn as overlapping strips with no junction surfaces and no lanes inside settled areas. The plates draw roads as 100 m cell runs. |
+| D2 | 100 m function zones are too coarse | Plates, and the atlas's January ground | The 1984 zones in `core-basin-proposals.json` are authored as 100 m boxes. `january-ground.ts` paints them from the resolved 100 m grid. |
+| D3 | Shenzhenxu should be much denser than its surroundings | Atlas | Shenzhenxu uses the same plot generator as other settlements: 64 m plots with 4 m gaps (`basin-gen.json`). The LOD2 close-up covers only 120 × 59 m at the crossroads. |
+| D4 | Old pitched-roof houses mostly face south; Shenzhen fabric is row houses (排屋) with a few small courtyards (小合院), not 四合院 | Atlas | `lingnanBlock` in `procgen/fabric.ts` rings each plot with terraces that face outward on all four sides around an open yard. That is a courtyard block, and no rule makes houses face south. |
+| D5 | Except for the white streets and lanes, every dark area should be packed with old houses | Atlas | The yard inside each `lingnanBlock` plot is mostly empty: only a few back rooms are placed in it. |
+| D6 | Main-street houses are 2–3 storeys with a recessed, colonnaded ground floor (骑楼) | Atlas | `lingnanBlock` sets `arcade: true` on every frontage bay, whatever street it faces. In the LOD2 close-up, the 1979 and January 1984 rows (`continuityRows` in `shenzhenxu-lod2.json`) are all `plain`, with no arcades. |
+
+### The reference plate
+
+The designer's density reference is the 城区详图 plate of the 1997 《深圳市地图集》, compiled by 深圳市规划国土局. It is already registered as [`phase1_shenzhenxu_1997_atlas_map`](../../data/evidence/sources/phase1_shenzhenxu_1997_atlas_map.yaml): tier D, `reuse: reference_only`, with a local copy outside Git.
+
+- **Use it for** density, grain and building type: how completely old fabric fills a block, typical lane spacing, and the contrast between Dongmen/南塘/北门 and the newer slabs around them.
+- **Do not use it for** 1979 or January 1984 footprints, building positions or street widths. It shows the city 13–18 years later. The [map register](../research/shenzhenxu-map-register.md) already says it must never be back-projected.
+- **Keep it out of** the published atlas and the game, like every `reference_only` image.
+
+## 2. Evidence for the design rules
+
+The designer's statements are professional design feedback. Under the protocol they are leads (tier E): they guide modelling, and they need sources before any rule is presented as historical. Two existing encyclopedia sentences in `docs/research/szbaike/candidates.json` already support them:
+
+| Lead | Source | What it supports |
+|---|---|---|
+| szbaike 1537, 《罗湖东门旧城改造规划》, from 《深圳百科全书》 | "清末民初至1979年前，形成以人民北路与解放路十字大街为骨架、人民北路为主干、组织多条横街的街道格局和以两层为主、设骑楼、带有南洋风格的历史建筑。" | The pre-1979 skeleton (the 人民北路 × 解放路 crossroads, 人民北路 as the trunk, several cross streets) and buildings that are mostly two storeys with arcades |
+| szbaike 6534, 《深圳传统建筑：宝安（本地）型》, from 《深圳风物志：传统建筑卷》 | "…都以三间一排的直排屋为组合单元，往往又扩展为四间、五间…" | The three-bay row (三间一排) as the basic unit, extended into longer rows |
+| `atlas.shenzhenxu.r01.frontage_reference` (already a `lead`) | R01 annotated photo | Arcade rhythm, setbacks and relative roof heights at the crossroads |
+| `phase1_shenzhenxu_1977_shenzhen_street_map` (`reference_only`, not yet georeferenced) | 1977 1:5,000 street sheet | Street and lane topology, once it passes the georeferencing gate |
+
+**Still unsourced:** the south-facing rule and the share of small courtyards. Look for a period or scholarly source on Lingnan market-town and comb-plan (梳式) layout before the rule is described as historical. Until then the atlas labels it a design rule.
+
+## 3. Plan
+
+### Part 1: Shenzhenxu pilot (atlas only, first)
+
+The goal is one area the designer can judge before the pattern spreads.
+
+1. **Baseline.** Measure footprint coverage inside the Shenzhenxu mask and in two neighbouring settlements at today's settings. Record the numbers in this doc. They are the "before" for the acceptance tests.
+2. **Evidence intake.** Add the two szbaike sentences above as `lead` claims (tier D source records, with locators and quotes, `extracted_by: ai:...`). Record the designer's comments as a tier-E design note in this doc, not as claims.
+3. **Street classes.** Tag the Shenzhenxu streets as `main` (人民北路, 解放路 and the cross streets the 1537 lead names, as their positions allow), `street` or `lane`. The class drives frontage type, not per-bay chance.
+4. **Row-house layout.** Add a new layout beside `lingnanBlock`:
+   - Interior rows of row houses run east–west and face south (within about ±15°), with narrow north–south lanes between them (about 1.2–2.5 m).
+   - Rows are built from three-bay units extended to 4–10 bays, with about 4 m bays and 1–2 storey pitched roofs.
+   - A minority of plots (start at about 15%, tunable) become small courtyards (小合院).
+   - Rows are clipped back from street edges. Everything that is not street or lane is built.
+5. **骑楼 frontage.** On `main` streets, a continuous band of narrow, deep shophouses: 2–3 storeys, the ground floor recessed behind a colonnade about 3–4 m deep, with the arcade continuous across bays. `street` frontages get plain 1–2 storey shophouses. Interior lanes get no arcades.
+6. **LOD2 close-up.** Rebuild the crossroads `continuityRows` for 1979 and January 1984 with arcaded rows on the main streets, and extend the close-up beyond 120 × 59 m along 人民北路.
+7. **Status labels.** The evidence drawer lists generated rows, lanes and courtyards as `inferred` and the orientation rule as a design rule. Streets traced from KH-9 keep their existing status.
+8. **Tests** (in `apps/snapshot-3d/test/`):
+   - Coverage inside Shenzhenxu reaches a target set from the baseline. As a working figure, built cover is at least 1.5× the neighbouring settlements.
+   - At least 85% of interior rows are within ±15° of south.
+   - Arcades appear only on `main` frontages, and every `main` frontage bay is 2–3 storeys.
+   - No building overlaps a street or lane polygon.
+   - The draw-call budget in protocol §3 still holds. LOD2 is at most 150.
+9. **Review.** Publish the atlas build and send the designer matched views: an aerial view, the crossroads at street level, and a side-by-side with the 1997 plate's density, shown only in the private review build.
+
+### Part 2: Roads and other villages (atlas only)
+
+1. Build junction polygons where alignments meet, with kerb and footway cross-sections.
+2. Give each road class one physical width across LOD0, LOD1 and the core, ending today's drift (protocol §3).
+3. Generate lanes inside settled envelopes and tag them `inferred`. Take lane topology from the 1977 sheet and KH-9, not from modern OSM, and measure density against the 1997 plate only as a later upper bound.
+4. Apply the orientation rule and row-house layout to Yumin, Caiwuwei, Hubei and the other villages, each with its own evidence check. Yumin's 1980s villas are a different type and keep their own layout.
+5. Adopt the low-risk techniques from the review: per-building seeded facade shaders and road markings in the fragment shader.
+
+### Part 3: Zone grain on the plates (design inputs, no game change)
+
+1. Re-author the 1979 and 1984 design zones in `core-basin-proposals.json` as road-bounded polygons, keeping the 100 m boxes as the game's resolved grid.
+2. Have `pipeline/` draw the plates and the atlas's January ground from the polygons. Have `m3d_historical_zones.py` keep producing the 100 m grid for `designPlan.ts` so the R12 calibration does not move.
+3. Show both on the plates: the polygon edges as the design intent, and the 100 m cells as what the game simulates.
+
+### Part 4: Integration (after Phase 1 exits, spec first)
+
+1. **Spec decision.** Choose between `buildings-and-construction.md` §2.1 (polygon parcels over a vector road network) and the review's 25 m sub-cell layer. Write the result into the spec before any code (hard rule 6).
+2. **Vector roads in `sim-core`.** Store a `RoadNetwork` (nodes and edges in integer metres), with the 100 m road mask derived from it. Both start networks come from one shared road file that carries claim IDs and provenance. Recalibrate the golden runs once and explain every number that moves.
+3. **`packages/render`.** Move the atlas's terrain streaming, LOD0 batching, ground and fabric generators and the style kit out of the atlas app. The renderer reads `BlockStock`, roads, structures and land cover. Building type, construction stage and orientation rule drive the geometry, never a calendar year (hard rule 3). Add a test: the same save always gives the same scene.
+4. **Remaining gates from the earlier review:** the timed Yumin authoring pass (Spike B), automated protocol §7 checks and draw-call budgets, and moving dates and prose out of `apps/snapshot-3d/src/main.ts` into content that cites claims.
+5. **3D tools.** Only after 1–3: the gesture adapter, snapping to roads, and block fill, as the review's Part IV describes.
+
+## 4. Open questions
+
+- What target density and lane spacing should Shenzhenxu reach for January 1984? The 1997 plate is an upper bound, and a 1980s source is needed.
+- Was 人民北路 the arcaded trunk for its full length at the cutoff, or only near the crossroads? The 1537 lead gives the pattern, not the extent.
+- Is there a period source for the south-facing rule in the 深圳墟 core specifically? Market-town shophouses face the street, so the rule may hold only for interior rows and villages.
