@@ -39,6 +39,7 @@ const ui: UiState = initialUi(slice);
 let plan: Plan | null = null;                      // the gesture being drawn, and its preview
 let cursor = { x: 0, y: 0 };
 let briefingShown = false, decisionsShown = false;  // reset a modal's scroll only when it opens
+let lastDrawer: DrawerId | null = null;             // R13 A2: keep the drawer's scroll while the same drawer stays open
 let tutorialFocusStep = -1;                        // centre the starter block once when its step opens
 // R12: the title screen opens first; the Game menu saves and loads in play
 let menu: MenuPage | null = 'home';
@@ -62,7 +63,7 @@ function gesture(from: Cell, to: Cell, done: boolean): void {
 function leaveBriefing(): void {
   ui.briefing = false;
   // R11.1: with the guide on, point at the Pending decisions button instead of opening it for the player.
-  if (unanswered(x).length && !ui.tutorial) ui.decisions = true;
+  if (unanswered(x).length && !ui.tutorial) { ui.decisions = true; ui.drawer = null; }
 }
 
 const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBorder, {
@@ -140,7 +141,9 @@ function applyTutorialFocus(target?: string): void {
 
 function render(): void {
   if (x.mode !== 'turn' && isBuildTool(ui.tool)) ui.tool = 'select';   // tools are off mid-quarter and after the end
-  if (x.mode === 'paused' && unanswered(x).length) ui.decisions = true;
+  if (x.mode === 'paused' && unanswered(x).length) { ui.decisions = true; ui.drawer = null; }
+  // R13 A2: a modal owns the screen; #drawer is never visible behind #briefing or #decisions
+  if (ui.decisions || (ui.briefing && x.mode === 'turn')) ui.drawer = null;
   const v = view();
   const tut = x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer ? tutorialView(x, ui, slice) : undefined;
   if (tut) ui.tutorialStep = tut.step;                                  // action steps advance from the state
@@ -157,7 +160,14 @@ function render(): void {
   show('flyout', ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
   show('chips', renderChips(v));
   show('stack', renderStack(v));
+  const drawerBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
+  const prevDrawerScroll = ui.drawer && ui.drawer === lastDrawer ? drawerBody?.scrollTop : undefined;
   show('drawer', renderDrawer(v));
+  if (ui.drawer && prevDrawerScroll !== undefined) {
+    const nextBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
+    if (nextBody) nextBody.scrollTop = prevDrawerScroll;
+  }
+  lastDrawer = ui.drawer;
   show('tutorial', tut ? renderTutorial(v) : '');
   applyTutorialFocus(tut?.target);
   // R13: keep the open card's fold and scroll position across a re-render (an answer must not jump the list)
@@ -203,7 +213,7 @@ function renderMenus(): void {
 /** Start a fresh UI over session `next`: a new game opens with the guide, a loaded one without it. */
 function adopt(next: Session, fresh: boolean): void {
   x = next; plan = null;
-  ui.briefing = true; ui.selected = null;
+  ui.briefing = true; ui.selected = null; ui.drawer = null;
   ui.tutorial = fresh; ui.tutorialStep = 0;
   ui.scrutinySeen = !fresh && x.state.climate.scrutiny > 0;
   ui.sezReported = !fresh && x.state.sez.opened !== undefined;
@@ -297,11 +307,16 @@ document.addEventListener('click', (e) => {
     case 'roadClass': ui.opts.roadClass = d.cls as RoadClass; break;
     case 'intensity': ui.opts.intensity = d.tier as Intensity; break;
     case 'pace': if (d.pace === 'normal') delete ui.opts.pace; else ui.opts.pace = d.pace as 'push' | 'all_out'; break;   // R9 (§5.6)
-    case 'drawer': ui.drawer = ui.drawer === d.drawer ? null : d.drawer as DrawerId; break;
+    case 'drawer':
+      // R13 A2: a locked must-answer modal owns the screen; opening a drawer closes the briefing and decisions
+      if (ui.decisions && unanswered(x).length) return;
+      ui.drawer = ui.drawer === d.drawer ? null : d.drawer as DrawerId;
+      if (ui.drawer !== null) { ui.briefing = false; ui.decisions = false; }
+      break;
     case 'closeDrawer': ui.drawer = null; break;
-    case 'decisions': ui.decisions = !ui.decisions; ui.briefing = false; break;
+    case 'decisions': ui.decisions = !ui.decisions; ui.briefing = false; if (ui.decisions) ui.drawer = null; break;
     case 'closeDecisions': ui.decisions = false; break;
-    case 'briefing': ui.briefing = true; ui.decisions = false; break;
+    case 'briefing': ui.briefing = true; ui.decisions = false; ui.drawer = null; break;
     case 'toMap': leaveBriefing(); break;
     case 'unselect': ui.selected = null; break;
     case 'tutorialNext': ui.tutorial = true; ui.tutorialStep = 1; break;
@@ -320,8 +335,8 @@ document.addEventListener('click', (e) => {
     case 'submit': {
       const before = x.turnStart;
       x = submit(x);
-      if (x.turnStart !== before && x.mode === 'turn') { ui.briefing = true; ui.decisions = false; autosave(); }
-      if (x.mode === 'paused') ui.decisions = true;
+      if (x.turnStart !== before && x.mode === 'turn') { ui.briefing = true; ui.decisions = false; ui.drawer = null; autosave(); }
+      if (x.mode === 'paused') { ui.decisions = true; ui.drawer = null; }
       break;
     }
     case 'enforce': return act({ type: 'set_enforcement', level: d.v as never });
@@ -334,7 +349,7 @@ document.addEventListener('click', (e) => {
     case 'orderCrews': return act({ type: 'set_works_crews', order: Number(d.id), crews: Number(d.crews) });
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
-      x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null;
+      x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null;
       ui.tutorial = true; ui.tutorialStep = 0; ui.scrutinySeen = false; ui.sezReported = false;
       briefingShown = false; decisionsShown = false; tutorialFocusStep = -1;
       break;

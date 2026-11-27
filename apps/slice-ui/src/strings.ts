@@ -184,6 +184,8 @@ export const T = {
   mustAnswer: l('必须回答', 'Must be answered'),
   optional: l('可稍后回答', 'Can wait'),
   moreOffers: l('更多要约', 'More offers'), firstWaveMix: l('首批投资构成', 'First-wave mix'),
+  offerZonesGroup: l('新建厂房（已划工业/商业区块）', 'New factory sites (zoned)'),
+  offerPremisesGroup: l('现有厂房（按片区）', 'Existing premises (by district)'),
   shortcutFrom: l('来自要约', 'Shortcut for'),
   expires: l('到期', 'Expires'),
   noCards: l('没有待办的卡片', 'No cards waiting'),

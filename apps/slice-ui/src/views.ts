@@ -117,7 +117,8 @@ export interface CardView {
   id: string; card: string; title: L; interrupting: boolean; raised?: string; expires?: string;
   ids: readonly string[]; count: number;              // R11.1: identical emergent cards stack into one
   description?: L;                                    // R7: an event card's content description
-  options: { id: string; label: L; badges: L[]; note?: L }[];   // note: R11.1's site status on an offer
+  options: { id: string; label: L; badges: L[]; note?: L;   // note: R11.1's site status on an offer
+    siteKind?: 'existing' | 'new_factory'; siteArea?: L }[];   // R13 A2: an investor site's kind and district
   lines: Line[];
 }
 
@@ -150,7 +151,9 @@ function offerFigure(v: ReturnType<typeof previewOffer>, label: L, pick: (site: 
 }
 
 /** R11.2: an offer's project figures, and the one-line status shown under each site's button. */
-function offerView(s: GameState, c: CardInstance, slice: Slice): { lines: Line[]; notes: Map<string, L> } {
+function offerView(s: GameState, c: CardInstance, slice: Slice): {
+  lines: Line[]; notes: Map<string, L>; kinds: Map<string, 'existing' | 'new_factory'>; areas: Map<string, L>;
+} {
   const v = previewOffer(s, c, slice.params, slice.tick);
   const lines: Line[] = [
     { label: S.T.offerJobs, value: raw(num(v.jobs)) }, { label: S.T.powerNeed, value: raw(`${num(v.powerKw)} kW`) }];
@@ -162,17 +165,21 @@ function offerView(s: GameState, c: CardInstance, slice: Slice): { lines: Line[]
     offerFigure(v, S.T.newObligations!, (site) => site.fiscal?.newObligationsPerYear, yuan),
   ];
   for (const f of figures) if (f) lines.push(f);
-  const notes = new Map<string, L>();
+  const notes = new Map<string, L>(), kinds = new Map<string, 'existing' | 'new_factory'>(), areas = new Map<string, L>();
   for (const site of v.sites) {
     const h = s.housing.find((q) => q.area === site.area);
     const bedsFree = h ? Math.max(0, h.beds.local + h.beds.rental - h.occupants.local - h.occupants.rental) : 0;
-    const parts = [lv(S.T.opensIn, String(site.opensInMonths)),
+    // R13 A2: every site's note opens with its district, so two premises options never read alike
+    const where = areaName(s, site.area);
+    const parts = [where, lv(S.T.opensIn, String(site.opensInMonths)),
       site.powerFreeKw >= v.powerKw ? S.T.powerEnough! : S.T.powerShort!,
       bedsFree >= site.bedsNeeded ? S.T.bedsEnough! : S.T.bedsShort!];
     if (site.premises === 'existing' && site.premisesJobsFree !== undefined) parts.push(lv(S.T.premisesFree, num(site.premisesJobsFree)));
     notes.set(site.option, joinL(parts, ' · '));
+    kinds.set(site.option, site.premises);
+    areas.set(site.option, where);
   }
-  return { lines, notes };
+  return { lines, notes, kinds, areas };
 }
 
 function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
@@ -313,8 +320,9 @@ export function cardView(s: GameState, slice: Slice, c: CardInstance, count = 1,
     ...(ev?.description ? { description: ev.description } : {}),
     options: c.options.map((o) => {
       const note = offer?.notes.get(o) ?? sezNote(o);
+      const kind = offer?.kinds.get(o), where = offer?.areas.get(o);
       return { id: o, label: optionLabel(s, slice, c.card, o) ?? raw(o), badges: badges[o] ?? [],
-        ...(note ? { note } : {}) };
+        ...(note ? { note } : {}), ...(kind ? { siteKind: kind } : {}), ...(where ? { siteArea: where } : {}) };
     }),
     lines: [...(offer?.lines ?? []), ...shortcutLine, ...cardLines(s, slice, c)],
   };

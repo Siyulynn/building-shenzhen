@@ -373,14 +373,23 @@ export function renderDecisions(v: View): string {
   const more = cards.filter((c) => investor(c) && !c.interrupting);
   const html = (c: (typeof cards)[number]) => {
     const answered = x.answers[c.id] !== undefined;
+    // R13 A2: an investor offer's site options are grouped by kind; its Decline stays in a plain row below.
+    const opt = (o: (typeof c.options)[number]) => `<div class="opt"><button data-act="choose" data-card="${esc(c.id)}" data-opt="${esc(o.id)}" data-group="${c.count > 1 ? '1' : '0'}"
+        class="${x.answers[c.id] === o.id ? 'sel' : ''}">${t(o.label)}</button>${o.note ? `<div class="muted">${t(o.note)}</div>` : ''}${o.badges.length ? `<ul class="badges">${o.badges.map((b) =>
+        `<li>${t(b)}</li>`).join('')}</ul>` : ''}</div>`;
+    const group = (title: L, list: (typeof c.options)) => list.length
+      ? `<div class="opt-group"><div class="opt-group-title">${t(title)}</div><div class="opts">${list.map(opt).join('')}</div></div>` : '';
+    const zoned = c.options.filter((o) => o.siteKind === 'new_factory'), inPremises = c.options.filter((o) => o.siteKind === 'existing');
+    const rest = c.options.filter((o) => o.siteKind === undefined);
+    const options = zoned.length || inPremises.length
+      ? `${group(S.T.offerZonesGroup, zoned)}${group(S.T.offerPremisesGroup, inPremises)}${rest.length ? `<div class="opts">${rest.map(opt).join('')}</div>` : ''}`
+      : `<div class="opts">${c.options.map(opt).join('')}</div>`;
     return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}">
       <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
       ${c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
       ${c.lines.map((l) => `<div class="line">${t(l.label)}: ${t(l.value)}</div>`).join('')}
-      <div class="opts">${c.options.map((o) => `<div class="opt"><button data-act="choose" data-card="${esc(c.id)}" data-opt="${esc(o.id)}" data-group="${c.count > 1 ? '1' : '0'}"
-        class="${x.answers[c.id] === o.id ? 'sel' : ''}">${t(o.label)}</button>${o.note ? `<div class="muted">${t(o.note)}</div>` : ''}${o.badges.length ? `<ul class="badges">${o.badges.map((b) =>
-        `<li>${t(b)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div></div>`;
+      ${options}</div>`;
   };
   const moreHtml = more.length
     ? `<details class="more"${main.length === 0 ? ' open' : ''}><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
@@ -511,14 +520,9 @@ function drawerPolitics(v: View): string {
       <table><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.target)}</td></tr>
       ${r.next.items.map((i) => `<tr><td>${t(i.label)}${bar(i.score)}</td><td class="n">${fmt(i.share, i.value)}</td><td class="n">${fmt(i.share, i.target)}</td></tr>`).join('')}</table>`
     : `<div class="muted">${t(S.T.noReviewLeft)}</div>`;
-  return `<h2>${t(S.T.mandate)}</h2><div>${m.priority ? `${t(m.priority)} · ${t(m.met ? S.T.mandateMet : S.T.mandateOpen)}` : `<span class="muted">${t(S.T.noMandate)}</span>`}</div>`
-    + lv.leaders.map((l) => `<div class="card"><div class="portrait">${esc([...pick(l.name, v.lang)][0] ?? '?')}</div><h3>${t(l.role)} · ${t(l.name)}</h3>
-      <div class="muted">${l.traits.map(t).join(' · ')}</div>
-      <table>${tr(S.T.rapport, String(Math.round(l.rapport)))}${tr(S.T.standing, String(Math.round(l.standing)))}
-      ${tr(S.T.disciplineRisk, pick(l.risk, v.lang))}${tr(S.T.shortcuts, String(l.shortcuts))}</table></div>`).join('')
-    + (lv.falls.length ? `<h2>${t(S.T.falls)}</h2>${lv.falls.map((f) => `<div class="muted">${f.at}: ${t(f.leader)} → ${t(f.replacedBy)}</div>`).join('')}` : '')
-    + next + `<h2>${t(S.T.held)}</h2>` + r.held.map((h) => `<div>${h.at}: ${h.score.toFixed(2)} ${t(h.pass ? S.T.pass : S.T.fail)}${h.vetoed ? ` · ${t(S.T.vetoed)}` : ''}</div>`).join('')
-    + `<h2>${t(S.T.enforcement)}</h2><div class="opts">${ENFORCEMENT_LEVELS.map((n) => {
+  // R13 A2: the levers the player can pull this quarter, and this year's review, sit above the fold;
+  // the mandate, the leaders, their replacements and the reviews held follow below.
+  return `<h2>${t(S.T.enforcement)}</h2><div class="opts">${ENFORCEMENT_LEVELS.map((n) => {
       const lock = n !== p.enforcement ? gateLock(v.x.state, v.slice, 'policy.enforcement') : undefined;   // R9 (§11.2)
       return lock ? lockedButton(lock, v.lang, t(S.ENFORCEMENT[n]!))
         : `<button data-act="enforce" data-v="${n}" class="${p.enforcement === n ? 'sel' : ''}" ${off(v)}>${t(S.ENFORCEMENT[n]!)}</button>`;
@@ -529,7 +533,15 @@ function drawerPolitics(v: View): string {
       return lock ? lockedButton(lock, v.lang, t(S.IMPORT_QUOTA[n]!))
         : `<button data-act="quota" data-v="${n}" class="${cur === n ? 'sel' : ''}" ${off(v)}>${t(S.IMPORT_QUOTA[n]!)}</button>`;
     }).join('')}</div>
-    <h2>${t(S.T.permits)}</h2><div class="opts">${PERMIT_REGIMES.map((n) => `<button data-act="permit" data-v="${n}" class="${p.permitRegime === n ? 'sel' : ''}" ${off(v)}>${t(S.PERMIT[n]!)}</button>`).join('')}</div>`;
+    <h2>${t(S.T.permits)}</h2><div class="opts">${PERMIT_REGIMES.map((n) => `<button data-act="permit" data-v="${n}" class="${p.permitRegime === n ? 'sel' : ''}" ${off(v)}>${t(S.PERMIT[n]!)}</button>`).join('')}</div>`
+    + next
+    + `<h2>${t(S.T.mandate)}</h2><div>${m.priority ? `${t(m.priority)} · ${t(m.met ? S.T.mandateMet : S.T.mandateOpen)}` : `<span class="muted">${t(S.T.noMandate)}</span>`}</div>`
+    + lv.leaders.map((l) => `<div class="card"><div class="portrait">${esc([...pick(l.name, v.lang)][0] ?? '?')}</div><h3>${t(l.role)} · ${t(l.name)}</h3>
+      <div class="muted">${l.traits.map(t).join(' · ')}</div>
+      <table>${tr(S.T.rapport, String(Math.round(l.rapport)))}${tr(S.T.standing, String(Math.round(l.standing)))}
+      ${tr(S.T.disciplineRisk, pick(l.risk, v.lang))}${tr(S.T.shortcuts, String(l.shortcuts))}</table></div>`).join('')
+    + (lv.falls.length ? `<h2>${t(S.T.falls)}</h2>${lv.falls.map((f) => `<div class="muted">${f.at}: ${t(f.leader)} → ${t(f.replacedBy)}</div>`).join('')}` : '')
+    + `<h2>${t(S.T.held)}</h2>` + r.held.map((h) => `<div>${h.at}: ${h.score.toFixed(2)} ${t(h.pass ? S.T.pass : S.T.fail)}${h.vetoed ? ` · ${t(S.T.vetoed)}` : ''}</div>`).join('');
 }
 
 export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) => string>> = {
@@ -539,8 +551,9 @@ export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) =>
 export function renderDrawer(v: View): string {
   const d = v.ui.drawer;
   if (!d) return '';
-  if (d === 'readiness') return `${closeBtn(v.lang, 'closeDrawer')}<h2>${tx(v.lang)(S.T.bar)}</h2>${drawerReadiness(v)}`;
-  return `${closeBtn(v.lang, 'closeDrawer')}<h2>${tx(v.lang)(S.CHIP[d]!)}</h2>${DRAWER_BODY[d](v)}`;
+  const title = d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
+  const body = d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
+  return `<div class="drawer-head"><h2>${title}</h2>${closeBtn(v.lang, 'closeDrawer')}</div><div class="drawer-body">${body}</div>`;
 }
 export { DRAWERS };
 
