@@ -41,12 +41,13 @@ export interface UiState {
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
+  inspectVerdict: boolean;                     // R13.1: the final 1984 map is on screen with the verdict folded away
   toast?: L;                                   // R13 A3: immediate confirmation feedback (e.g. buy power)
 }
 export const initialUi = (slice: Slice): UiState => ({
   layer: 'areas', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
   tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
-  scrutinySeen: false, sezReported: false, details: false,
+  scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false,
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
 /** Everything a screen reads. */
@@ -64,6 +65,9 @@ const LAOLIANG = new URL('./assets/laoliang.webp', import.meta.url).href;
 
 /** The language's text of a string, escaped. */
 const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
+/** R13.1: Chinese copy uses full-width punctuation; English keeps its half-width marks. */
+const colon = (lang: Lang) => (lang === 'zh' ? '：' : ': ');
+const parens = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : `(${text})`);
 
 export const pageTitle = (lang: Lang) => pick(S.T.title, lang);
 export const htmlLang = (lang: Lang) => HTML_LANG[lang];
@@ -176,7 +180,7 @@ export function renderReadinessStrip(v: View): string {
   return `<button class="readystrip${v.ui.drawer === 'readiness' ? ' sel' : ''}" data-act="drawer" data-drawer="readiness">
     <span class="readyrow"><b>${t(S.T.bar)}</b><span>${pct(r.bar)}</span><small>${t(S.T.readinessTarget)} ${pct(r.targetBar)}</small></span>
     <span class="bar readibar"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, r.bar)))}%"></i><b class="mark" style="left:${Math.round(100 * r.targetBar)}%"></b></span>
-    <small class="readyweak">${t(S.T.weakestPart)}: ${t(weakest)}</small>
+    <small class="readyweak">${t(S.T.weakestPart)}${colon(v.lang)}${t(weakest)}</small>
   </button>`;
 }
 
@@ -217,10 +221,11 @@ export function renderStack(v: View): string {
   }).join('');
   const queue = queued || answered ? `<div class="queue"><div class="muted">${t(S.T.queue)}</div>${queued}${answered}</div>` : '';
   const cards = cardStack(s, slice).length, must = unanswered(x).length;
-  const error = x.error ? `<div class="err" role="alert">${x.error.what === S.T.error ? '' : `${t(S.T.error)}: `}${t(x.error.what)}${x.error.detail !== undefined ? `: ${diag(x.error.detail)}` : ''}</div>` : '';
+  const error = x.error ? `<div class="err" role="alert">${x.error.what === S.T.error ? '' : `${t(S.T.error)}${colon(v.lang)}`}${t(x.error.what)}${x.error.detail !== undefined ? `${colon(v.lang)}${diag(x.error.detail)}` : ''}</div>` : '';
   const committed = commitments(s, slice, queuedBudget(x));
-  const over = committed.projected < 0 ? `<div class="warn">${t(S.T.overspend)}: ${yuan(-committed.projected)}</div>` : '';
+  const over = committed.projected < 0 ? `<div class="warn">${t(S.T.overspend)}${colon(v.lang)}${yuan(-committed.projected)}</div>` : '';
   const go = x.mode === 'over' ? '' : `<button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(x.mode === 'paused' ? S.T.continue : S.T.endQuarter)}</button>`;
+  const showVerdict = x.mode === 'over' && v.ui.inspectVerdict ? `<button class="go" data-act="showVerdict">${t(S.T.showVerdict)}</button>` : '';
   const decide = answeredCards.length
     ? `${t(S.T.pendingDecisions)} ${cards} · ${answeredCards.length} ${t(S.T.chosenCount)} · ${must} ${t(S.T.toAnswer)}`
     : `${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}`;
@@ -228,7 +233,7 @@ export function renderStack(v: View): string {
   return `${toast}${error}${over}${renderReadinessStrip(v)}${renderUnlocks(v)}${renderBottlenecks(v)}${queue}
     <button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
     <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${decide}</button>
-    ${go}`;
+    ${go}${showVerdict}`;
 }
 
 /** R11.1/R13 C1: Old Liang's dialogue: the opening steps, the scrutiny/SEZ panels and the one-time tips. */
@@ -262,10 +267,15 @@ const GLYPH: Readonly<Record<Tool, string>> = { select: '◎', road: '═', zone
 
 /** R9 (§11.2): the gate a whole tool needs; its zone uses, road classes and tiers are gated inside the flyout. */
 const TOOL_GATE: Partial<Record<Tool, string>> = { power: 'structure.power_substation', station: 'structure.power_station', facility: 'structure.facility' };
-/** R11.1/R13 B3: a gated choice is greyed, and names the milestone or event that opens it (EN and ZH). */
+/** R11.1/R13 B3: a gated choice is greyed; R13.1 keeps the button compact and puts the opener in its title. */
 const lockedButton = (lock: L, lang: Lang, label: string) => {
   const why = pick(lock, lang);
-  return `<button class="lockedchoice" disabled aria-disabled="true" title="${esc(why)}">${label}<span class="opens">${esc(why)}</span></button>`;
+  return `<button class="lockedchoice" disabled aria-disabled="true" title="${esc(why)}" aria-label="${esc(`${label} — ${why}`)}">${label}</button>`;
+};
+/** R13.1: one compact caption under a group of locked choices, never inside the buttons themselves. */
+const lockNote = (locks: readonly (L | undefined)[], lang: Lang) => {
+  const uniq = [...new Map(locks.filter((l): l is L => l !== undefined).map((l) => [pick(l, lang), l])).values()];
+  return uniq.length ? `<div class="locknote">${uniq.map((l) => esc(pick(l, lang))).join(' · ')}</div>` : '';
 };
 
 export function renderRail(v: View): string {
@@ -275,16 +285,21 @@ export function renderRail(v: View): string {
     const dis = (BUILD_TOOLS.includes(k) && v.x.mode !== 'turn') || lock ? 'disabled' : '';
     const why = lock ? pick(lock, v.lang) : '';
     return `<button class="tool${v.ui.tool === k ? ' sel' : ''}${lock ? ' locked' : ''}" data-act="tool" data-tool="${k}" ${dis}
-    ${lock ? `title="${esc(why)}"` : ''}><i>${GLYPH[k]}</i><span>${t(S.TOOL[k]!)}</span>${lock ? `<small class="opens">${esc(why)}</small>` : ''}</button>`;
+    ${lock ? `title="${esc(why)}"` : ''}><i>${GLYPH[k]}</i><span>${t(S.TOOL[k]!)}</span></button>`;
   }).join('');
 }
 
 /** R9 (§5.6): the works pace, for the tools that order works; greyed until works.priority opens. */
 function paceRow(v: View): string {
   const t = tx(v.lang), cur = v.ui.opts.pace ?? 'normal', lock = gateLock(v.x.state, v.slice, 'works.priority');
-  const steps = ['normal', 'push', 'all_out'].map((k) => k !== 'normal' && lock ? lockedButton(lock, v.lang, t(S.PACE[k]!))
-    : `<button data-act="pace" data-pace="${k}" class="${cur === k ? 'sel' : ''}" title="${esc(t(S.PACE_BRIEF[k]!))}">${t(S.PACE[k]!)}</button>`).join('');
-  return `<div class="muted">${t(S.T.pace)}</div><div class="opts">${steps}</div>
+  const locks: (L | undefined)[] = [];
+  const steps = ['normal', 'push', 'all_out'].map((k) => {
+    const l = k !== 'normal' ? lock : undefined;
+    locks.push(l);
+    return l ? lockedButton(l, v.lang, t(S.PACE[k]!))
+      : `<button data-act="pace" data-pace="${k}" class="${cur === k ? 'sel' : ''}" title="${esc(t(S.PACE_BRIEF[k]!))}">${t(S.PACE[k]!)}</button>`;
+  }).join('');
+  return `<div class="muted">${t(S.T.pace)}</div><div class="opts">${steps}</div>${lockNote(locks, v.lang)}
     <div class="hint">${t(v.ui.details ? S.T.paceHint : S.PACE_BRIEF[cur]!)}</div>`;
 }
 
@@ -312,16 +327,20 @@ export function renderFlyout(v: View): string {
   if (k === 'power') body += paceRow(v);                // a station builds at its own pace (§5.6)
   if (k === 'zone') {
     // R8b (§11.2): public is gone; facilities are placed directly
+    const useLocks: (L | undefined)[] = [];
     const uses = LAND_USES.filter((u) => u !== 'reserve' && u !== 'park').map((u) => {
       const lock = gateLock(v.x.state, slice, `zone.${u}`);   // R9 (§11.2)
+      useLocks.push(lock);
       return lock ? lockedButton(lock, v.lang, t(S.LAND_USE[u]!)) : `<button data-act="use" data-use="${u}" class="${ui.opts.use === u ? 'sel' : ''}"
       style="border-left:6px solid rgba(${USE_COLOR[u]!.slice(0, 3).join(',')})">${t(S.LAND_USE[u]!)}</button>`;
     }).join('');
     // R8b (§5.3): the intensity; high is shown disabled with its reason until it is unlocked
     const tier = ui.opts.intensity ?? 'standard', highOpen = v.x.state.events.unlocked.includes(HIGH_INTENSITY_KEY);
     // R9 (§11.2): a tier's gate names its opener; without gates, high keeps its R8b reason
+    const tierLocks: (L | undefined)[] = [];
     const tiers = INTENSITIES.map((k) => {
       const lock = gateLock(v.x.state, slice, `zone.intensity.${k}`) ?? (k === 'high' && !highOpen && !slice.tick.gates?.length ? S.T.highLocked : undefined);
+      tierLocks.push(lock);
       return lock ? lockedButton(lock, v.lang, t(S.INTENSITY[k]!))
         : `<button data-act="intensity" data-tier="${k}" class="${tier === k ? 'sel' : ''}" title="${esc(t(S.INTENSITY_DETAIL[k]!))}">${t(S.INTENSITY[k]!)}</button>`;
     }).join('');
@@ -333,8 +352,8 @@ export function renderFlyout(v: View): string {
     const cellUnits = (svc?.units_per_cell ?? 0) * (intensity?.formation_work ?? 1);
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
     const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
-    body += `<div class="opts">${uses}</div>
-      <div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>
+    body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}
+      <div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
         ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${tr(S.T.floorCap, `${num(floorCap)} m²`)}
@@ -350,14 +369,15 @@ export function renderFlyout(v: View): string {
         ${guides.map((p) => `<div class="q"><span>${esc(bi(p.name))}</span></div>`).join('')}</details>`;
   } else if (k === 'road') {
     // R8d (§5.12): the tier before the drag
-    const cls = ui.opts.roadClass ?? 'street';
+    const cls = ui.opts.roadClass ?? 'street', roadLocks: (L | undefined)[] = [];
     body += `<div class="muted">${t(S.T.roadTier)}</div><div class="opts">${(['track', 'street', 'avenue'] as const).map((c) => {
       const lock = gateLock(v.x.state, slice, `road.${c}`);   // R9 (§11.2)
+      roadLocks.push(lock);
       return lock ? lockedButton(lock, v.lang, t(S.ROAD_CLASS[c]!))
         : `<button data-act="roadClass" data-cls="${c}" class="${cls === c ? 'sel' : ''}">${t(S.ROAD_CLASS[c]!)}</button>`;
-    }).join('')}</div>
+    }).join('')}</div>${lockNote(roadLocks, v.lang)}
       <div class="hint">${t(v.ui.details ? S.T.roadTierHint : S.T.roadTierBrief)}</div>
-      <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
+      <div class="muted">${t(S.T.toolNumbers)}</div><table class="params multi">
         <tr><td></td><td class="n">${t(S.T.costPerCell)}</td><td class="n">${t(S.T.capacityCol)}</td><td class="n">${t(S.T.buildMonthsCol)}</td></tr>
         ${(['track', 'street', 'avenue'] as const).map((c) => {
           const rp = works?.roads?.classes[c], units = rp?.units_per_cell ?? works?.road.units_per_cell ?? 0;
@@ -388,7 +408,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   const pool = crewPool(v.x.state, v.slice.params);
   if (plan.kind === 'none') return '';
   if (plan.kind === 'refused') return `<div class="refused">${t(plan.what)}${plan.detail ? `<div class="muted">${diag(plan.detail)}</div>` : ''}</div>`;
-  if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}: ${t(plan.label)}</div>`;
+  if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}${colon(v.lang)}${t(plan.label)}</div>`;
   const p = plan.preview;
   // R13 B3: the active zone type, and the pre-flight check before the mouse comes up
   const zoneAction = plan.actions.find((a) => a.type === 'create_zone');
@@ -400,7 +420,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   const structure = p.structure ? `${tr(S.T.capacityCol, t(p.structure.capacity))}
     ${tr(S.T.attachedRoad, `${p.structure.attach[0]},${p.structure.attach[1]} · ${t(p.structure.attached ? S.T.roadAccess : S.T.noRoadAccess)}`)}
     ${tr(S.T.buildMonthsCol, `${num(p.structure.months)} ${t(S.T.month)}`)}` : '';
-  return `${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}: ${t(use)}</div>` : ''}<table>
+  return `${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}${colon(v.lang)}${t(use)}</div>` : ''}<table>
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
     ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd ? ` + $${num(p.forexUsd)}` : ''}`)}
     ${p.compensation ? tr(S.OBLIGATION.compensation!, yuan(p.compensation)) : ''}
@@ -422,7 +442,7 @@ export function renderInspector(v: View): string {
   return `${closeBtn(v.lang, 'unselect')}<h3>${t(S.T.cell)} ${c.x},${c.y}</h3>
     ${c.area ? `<div>${t(c.area)}</div>` : ''}${c.site ? `<div>${t(c.site)}</div>` : ''}
     ${c.route ? `<div>${t(c.route)} · ${t(S.T.temporaryAlignment)}</div>` : ''}
-    ${c.landCover ? `<div class="muted">${t(S.T.landCover)}: ${t(c.landCover)}</div>` : ''}
+    ${c.landCover ? `<div class="muted">${t(S.T.landCover)}${colon(v.lang)}${t(c.landCover)}</div>` : ''}
     <div class="muted">${t(S.T.perCell)}</div><table>
       ${c.zone ? tr(S.ZONE, pick(c.zone, v.lang)) : ''}${c.use ? tr(S.T.use, pick(c.use, v.lang)) : ''}
       ${c.protected ? tr(S.T.protectedPark, '✓') : ''}
@@ -452,7 +472,7 @@ export function renderBriefing(v: View): string {
   const fin = finishedWork(s, x.lastTurnStart).map((f) => {
     const parts: [number, L][] = [[f.serviced, S.T.servicedCells], [f.roads, S.T.roadCells], [f.sources, S.T.sourcesPlaced],
       [f.facilities, S.T.facilitiesPlaced], [f.orders, S.T.ordersDone], [f.firms, S.T.firmsOpened]];
-    return `<div>${t(f.name)}: ${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
+    return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
   }).join('') || `<div class="muted">${t(S.T.noWorkFinished)}</div>`;
   const held = mostHeldBack(s, slice);
   const dip = readinessNote(s, slice, x.lastTurnStart);
@@ -467,7 +487,7 @@ export function renderBriefing(v: View): string {
     <div class="modal-body"><h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}
     <h3>${t(S.T.workFinished)}</h3>${fin}
-    <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}: ${t(constraintLabel(held.constraint))} (${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)})</div>`
+    <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
       : `<div class="muted">${t(S.T.nothingHeld)}</div>`}</div>
     <div class="modal-foot"><button class="go" data-act="toMap">${t(S.T.toMap)}</button></div>`;
 }
@@ -491,14 +511,16 @@ export function renderDecisions(v: View): string {
       ? `<div class="opt-group"><div class="opt-group-title">${t(title)}</div><div class="opts">${list.map(opt).join('')}</div></div>` : '';
     const zoned = c.options.filter((o) => o.siteKind === 'new_factory'), inPremises = c.options.filter((o) => o.siteKind === 'existing');
     const rest = c.options.filter((o) => o.siteKind === undefined);
+    // R13.1: a small multi-effect card frames each option in its own row, so chips never merge across buttons
+    const framed = !(zoned.length || inPremises.length) && c.options.length <= 3 && c.options.some((o) => o.badges.length > 0);
     const options = zoned.length || inPremises.length
       ? `${group(S.T.offerZonesGroup, zoned)}${group(S.T.offerPremisesGroup, inPremises)}${rest.length ? `<div class="opts">${rest.map(opt).join('')}</div>` : ''}`
-      : `<div class="opts">${c.options.map(opt).join('')}</div>`;
+      : `<div class="opts${framed ? ' framed' : ''}">${c.options.map(opt).join('')}</div>`;
     return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}">
       <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
       ${c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
-      ${c.lines.map((l) => `<div class="line">${t(l.label)}: ${t(l.value)}</div>`).join('')}
+      ${c.lines.map((l) => `<div class="line">${t(l.label)}${colon(v.lang)}${t(l.value)}</div>`).join('')}
       ${options}</div>`;
   };
   const moreHtml = more.length
@@ -523,7 +545,7 @@ function crewControls(v: View, w: WorkRow): string {
     ? [1, 2, 3, 4].map((k) => ({ crews: base * k * (w.crewReachable ?? 0), label: `${num(base * k)} ${t(S.T.crewPerCell)}` }))
     : [1, 2, 3, 4].map((k) => ({ crews: w.crewDefault * k, label: num(w.crewDefault * k) }));
   const unique = [...new Map(opts.map((o) => [o.crews, o])).values()].filter((o) => o.crews > 0 && o.crews <= w.crewMax);
-  return `<div class="muted">${t(S.T.crews)}: ${num(w.crew)} / ${num(crewPool(v.x.state, v.slice.params))} · ${scale}${w.crewPending ? ` · ${t(S.T.queue)}` : ''}</div>
+  return `<div class="muted">${t(S.T.crews)}${colon(v.lang)}${num(w.crew)} / ${num(crewPool(v.x.state, v.slice.params))} · ${scale}${w.crewPending ? ` · ${t(S.T.queue)}` : ''}</div>
     <div class="opts">${unique.map((o) => `<button data-act="orderCrews" data-id="${w.id}" data-crews="${o.crews}"
       class="${w.crew === o.crews ? 'sel' : ''}" ${off(v) || w.cancelling ? 'disabled' : ''}>${o.label}</button>`).join('')}</div>`;
 }
@@ -534,8 +556,8 @@ function drawerBuilding(v: View): string {
   const works = worksView(x.state, slice, x.queue).map((w) => `<div class="card"><b>#${w.id}</b> ${t(w.kind)} · ${t(w.where)}
       ${w.priority === 'high' ? `<span class="tag">${t(S.T.highPriority)}</span>` : ''}
       <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}</div>
-      ${w.compensation ? `<div class="line">${t(S.T.compensation)}: ${yuan(w.compensation)}</div>` : ''}
-      ${w.byClass ? `<div class="line">${t(S.T.landCover)}: ${Object.entries(w.byClass).map(([k, n]) => `${t(S.LAND_COVER[k] ?? { zh: k, en: k })} ${num(n!)}`).join(' · ')}</div>` : ''}
+      ${w.compensation ? `<div class="line">${t(S.T.compensation)}${colon(v.lang)}${yuan(w.compensation)}</div>` : ''}
+      ${w.byClass ? `<div class="line">${t(S.T.landCover)}${colon(v.lang)}${Object.entries(w.byClass).map(([k, n]) => `${t(S.LAND_COVER[k] ?? { zh: k, en: k })} ${num(n!)}`).join(' · ')}</div>` : ''}
       ${bar(w.total ? w.done / w.total : 0)}
       ${crewControls(v, w)}
       ${w.cells ? `<div class="cells">${w.cells.map((c) => `<span title="${c.x},${c.y}">${c.x},${c.y} ${t(c.stage)}</span>`).join(' · ')}</div>` : ''}
@@ -561,12 +583,12 @@ function drawerReadiness(v: View): string {
   const deltaKey = { roads: 'roads', land: 'servicedLand', power: 'waterPower' } as const;
   const partDelta = (k: string) => r.delta?.[deltaKey[k as keyof typeof deltaKey]];
   const weakest = r.weakest === 'servicedLand' ? 'land' : r.weakest === 'waterPower' ? 'power' : 'roads';
-  const target = `${t(S.T.readinessTarget)}: ${pct(r.targetBar)} · ${r.targetCards} ${t(S.T.readinessCards)}`;
+  const target = `${t(S.T.readinessTarget)}${colon(v.lang)}${pct(r.targetBar)} · ${r.targetCards} ${t(S.T.readinessCards)}`;
   return `<div class="readihead"><span class="readipct">${pct(r.bar)}</span><span class="muted">· ${t(S.T.readinessForecast)} ${r.forecast}</span></div>
     <div class="bar readibar"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, r.bar)))}%"></i><b class="mark" style="left:${Math.round(100 * r.targetBar)}%"></b></div>
     <div class="readitarget">${target}</div>
     <div class="readiparts">${parts.map(([k, n]) => { const d = partDelta(k); return `<div class="${k === weakest ? 'weak' : ''}"><span>${t(labels[k]!)}</span>${bar(n)}<b>${pct(n)}</b>${d === undefined || Math.abs(d) < 0.0005 ? '' : `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '-'}${(100 * Math.abs(d)).toFixed(1)} ${t(S.T.points)}</span>`}</div>`; }).join('')}</div>
-    <div class="muted">${t(S.T.weakestPart)}: ${t(labels[weakest]!)}${r.newFirms ? ` · ${num(r.newFirms)} ${t(S.T.newFirms)}` : ''}</div>
+    <div class="muted">${t(S.T.weakestPart)}${colon(v.lang)}${t(labels[weakest]!)}${r.newFirms ? ` · ${num(r.newFirms)} ${t(S.T.newFirms)}` : ''}</div>
     ${(() => { const note = readinessNote(x.state, slice, x.lastTurnStart); return note ? `<div class="hint">${t(note)}</div>` : ''; })()}
     <div class="hint">${t(S.T.readinessExplainer)}</div>`;
 }
@@ -584,10 +606,10 @@ function drawerBudget(v: View): string {
     <table>${tr(S.T.creditRoom, yuan(cv.room))}${tr(S.T.rate, pct(cv.rate))}${tr(S.T.grace, num(cv.grace))}${tr(S.T.term, num(cv.term))}
       ${tr(S.T.creditBankShareMax, pct(cv.shareMax))}${tr(S.T.creditCeiling, `×${num(cv.ceiling)}`)}
       ${cv.open ? '' : tr(S.T.creditLine, `${t(S.T.opensAt)} ${formatYM(cv.from)}`)}</table>
-    ${cv.locked ? lockedButton(cv.locked, v.lang, t(S.T.drawCredit))
+    ${cv.locked ? lockedButton(cv.locked, v.lang, t(S.T.drawCredit)) + lockNote([cv.locked], v.lang)
       : presets.length ? `<div class="opts">${presets.map((n) => `<button data-act="drawCredit" data-amount="${n}" ${off(v)}>${t(S.T.drawCredit)} ${yuan(n)}</button>`).join('')}</div>`
       : `<div class="muted">${t(S.T.creditNoRoom)}</div>`}
-    ${queuedCredit > 0 ? `<div class="hint up" role="status">${t(S.T.creditQueued)}: ${yuan(queuedCredit)}</div>` : ''}
+    ${queuedCredit > 0 ? `<div class="hint up" role="status">${t(S.T.creditQueued)}${colon(v.lang)}${yuan(queuedCredit)}</div>` : ''}
     <div class="hint">${t(S.T.creditHint)}</div>`;
   return `<div class="muted">${t(l.regime)}</div>
     <h2>${t(S.T.recurring)}</h2><table>${tr(S.T.revenue, yuan(l.recurring.revenue))}${tr(S.T.due, yuan(l.recurring.due))}
@@ -615,7 +637,7 @@ function drawerPopulation(v: View): string {
   if (!a) return pickArea;
   const h = a.housing;
   return `${pickArea}
-    <h2>${t(S.T.pops)}</h2><table><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
+    <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
     ${h ? `<h2>${t(S.T.beds)}</h2><table>${tr(S.T.localBeds, `${num(h.occupants.local)} / ${num(h.beds.local)}`)}
       ${tr(S.T.rentalBeds, `${num(h.occupants.rental)} / ${num(h.beds.rental)}`)}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
@@ -638,9 +660,16 @@ function drawerEconomy(v: View): string {
   const sectors = gdpSectorView(s), drivers = gdpDrivers(s, v.slice), comm = commercialView(s, v.slice);
   const sectorRows = sectors.map((r) => `<tr><td>${t(r.label)}${r.share !== undefined ? ` <span class="muted">${pct(r.share)}</span>` : ''}</td>
     <td class="n">${yuan(r.value)}</td><td class="n">${delta(r.delta, true)}</td></tr>`).join('');
-  return `<h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
+  return `<h2>${t(S.T.powerPool)}</h2><table>${tr(S.T.powerLocal, num(pw.local))}${tr(S.T.powerBought, num(pw.imported))}
+      ${tr(S.T.powerOnOrder, num(pw.onOrder))}${tr(S.T.powerStations, num(pw.stations))}${tr(S.T.powerSited, num(pw.sited))}${tr(S.T.powerSpare, num(pw.spare))}
+      ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
+    <div class="muted">${t(S.T.buyPowerHint)}</div>
+    ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)+ lockNote([buyLock], v.lang)   // R9 (§11.2)
+      : `<button data-act="buyPower" data-kw="${pw.step}" ${pw.step > 0 ? off(v) : 'disabled'}>${t(S.T.buyPower)} ${num(pw.step)} kW</button>`}
+    ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
+    <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
-    <h2>${t(S.T.gdpBySector)}</h2><table><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.gdpDeltaPrev)}</td></tr>
+    <h2>${t(S.T.gdpBySector)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.gdpDeltaPrev)}</td></tr>
       ${sectorRows}</table>
     <h2>${t(S.T.whatMovedGdp)}</h2><table>
       ${tr(S.T.powerFactorLine, `${pct(drivers.powerFactor)}${drivers.powerFactor < 0.999 ? ` · ${t(S.T.powerThrottled)}` : ''}`)}
@@ -652,14 +681,7 @@ function drawerEconomy(v: View): string {
       ${tr(S.T.tradingFirms, num(comm.trading))}${tr(S.T.forexCue, `$${num(comm.forex)}`)}
       ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[comm.quota] ?? { zh: comm.quota, en: comm.quota }))}</table>
     <div class="hint">${t(S.T.commercialUpside)}</div>
-    <h2>${t(S.T.powerPool)}</h2><table>${tr(S.T.powerLocal, num(pw.local))}${tr(S.T.powerBought, num(pw.imported))}
-      ${tr(S.T.powerOnOrder, num(pw.onOrder))}${tr(S.T.powerStations, num(pw.stations))}${tr(S.T.powerSited, num(pw.sited))}${tr(S.T.powerSpare, num(pw.spare))}
-      ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
-    <div class="muted">${t(S.T.buyPowerHint)}</div>
-    ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)   // R9 (§11.2)
-      : `<button data-act="buyPower" data-kw="${pw.step}" ${pw.step > 0 ? off(v) : 'disabled'}>${t(S.T.buyPower)} ${num(pw.step)} kW</button>`}
-    ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
-    <h2>${t(S.T.powerByArea)}</h2><table><tr><td></td><td class="n">${t(S.T.areaNeed)}</td><td class="n">${t(S.T.areaLocalPlant)}</td>
+    <h2>${t(S.T.powerByArea)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.areaNeed)}</td><td class="n">${t(S.T.areaLocalPlant)}</td>
       <td class="n">${t(S.T.areaDelivered)}</td><td class="n">${t(S.T.areaSupplied)}</td></tr>
       ${pw.areas.map((a) => `<tr><td>${t(areaName(s, a.id))}</td><td class="n">${num(a.need)}</td><td class="n">${num(a.local)}</td>
         <td class="n">${num(a.delivered)}</td><td class="n">${pct(a.share)}</td></tr>`).join('')}</table>
@@ -677,7 +699,7 @@ function drawerFreight(v: View): string {
   return `<h2>${t(S.T.freight)}</h2><div class="muted">${t(S.T.freightHint)}</div><table>
       ${fv.gateways.map((g) => tr({ zh: bi(g.name), en: bi(g.name) }, `${num(g.capacity.in)} / ${num(g.capacity.out)}${g.unmet.in + g.unmet.out > 0
         ? ` · ${t(S.T.freightUnmet)} ${num(g.unmet.in)} / ${num(g.unmet.out)}` : ''}`)).join('')}</table>
-    ${fv.areas.length && fv.hk ? `<div class="muted">${t(S.T.freightRoute)}: ${esc(bi(fv.hk))}</div><table>${fv.areas.map((a) =>
+    ${fv.areas.length && fv.hk ? `<div class="muted">${t(S.T.freightRoute)}${colon(v.lang)}${esc(bi(fv.hk))}</div><table>${fv.areas.map((a) =>
       tr(areaName(s, a.area), `${num(a.capacity)}${a.weakest ? ` · ${a.weakest[0]},${a.weakest[1]}` : ''}`)).join('')}</table>` : ''}`;
 }
 
@@ -688,24 +710,29 @@ function drawerPolitics(v: View): string {
   const sc = scrutinyView(x.state, v.slice), mood = migrantMood(x.state);
   const fmt = (share: boolean, n: number, indicator?: string) =>
     (share ? pct(n) : indicator === 'projects_completed' ? n.toFixed(1) : num(n));
-  const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div class="muted">${t(S.T.reviewTargetsAll)}</div><div>${t(S.T.projected)}: ${r.next.score.toFixed(2)}</div>
-      <table><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.target)}</td></tr>
+  const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div class="muted">${t(S.T.reviewTargetsAll)}</div><div>${t(S.T.projected)}${colon(v.lang)}${r.next.score.toFixed(2)}</div>
+      <table class="multi"><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.target)}</td></tr>
       ${r.next.items.map((i) => `<tr><td>${t(i.label)}${bar(i.score)}</td><td class="n">${fmt(i.share, i.value, i.indicator)}</td><td class="n">${fmt(i.share, i.target, i.indicator)}</td></tr>`).join('')}</table>
       <div class="muted">${t(S.T.projectsCompletedHint)}</div>`
     : `<div class="muted">${t(S.T.noReviewLeft)}</div>`;
+  // R13.1: the levers' locked buttons stay compact; one caption under each group names their opener
+  const enforceLocks: (L | undefined)[] = ENFORCEMENT_LEVELS.map((n) =>
+    n !== p.enforcement ? gateLock(v.x.state, v.slice, 'policy.enforcement') : undefined);
+  const enforceHtml = ENFORCEMENT_LEVELS.map((n, i) => enforceLocks[i]
+    ? lockedButton(enforceLocks[i]!, v.lang, t(S.ENFORCEMENT[n]!))
+    : `<button data-act="enforce" data-v="${n}" class="${p.enforcement === n ? 'sel' : ''}" ${off(v)}>${t(S.ENFORCEMENT[n]!)}</button>`).join('');
+  const quotaCur = p.importQuota ?? 'balanced';
+  const quotaLocks: (L | undefined)[] = IMPORT_QUOTAS.map((n) =>
+    n !== quotaCur ? gateLock(v.x.state, v.slice, 'policy.import_quota') : undefined);
+  const quotaHtml = IMPORT_QUOTAS.map((n, i) => quotaLocks[i]
+    ? lockedButton(quotaLocks[i]!, v.lang, t(S.IMPORT_QUOTA[n]!))
+    : `<button data-act="quota" data-v="${n}" class="${quotaCur === n ? 'sel' : ''}" ${off(v)}>${t(S.IMPORT_QUOTA[n]!)}</button>`).join('');
   // R13 A2: the levers the player can pull this quarter, and this year's review, sit above the fold;
   // R13 B3 adds the scrutiny sources, risk thresholds, the policy trade-offs and migrants' mood.
-  return `<h2>${t(S.T.enforcement)}</h2><div class="opts">${ENFORCEMENT_LEVELS.map((n) => {
-      const lock = n !== p.enforcement ? gateLock(v.x.state, v.slice, 'policy.enforcement') : undefined;   // R9 (§11.2)
-      return lock ? lockedButton(lock, v.lang, t(S.ENFORCEMENT[n]!))
-        : `<button data-act="enforce" data-v="${n}" class="${p.enforcement === n ? 'sel' : ''}" ${off(v)}>${t(S.ENFORCEMENT[n]!)}</button>`;
-    }).join('')}</div><div class="hint">${t(S.T.enforceHint)}</div>
-    <h2>${t(S.T.importQuota)}</h2><div class="opts">${IMPORT_QUOTAS.map((n) => {
-      const cur = p.importQuota ?? 'balanced';                    // R10d (§5.13)
-      const lock = n !== cur ? gateLock(v.x.state, v.slice, 'policy.import_quota') : undefined;
-      return lock ? lockedButton(lock, v.lang, t(S.IMPORT_QUOTA[n]!))
-        : `<button data-act="quota" data-v="${n}" class="${cur === n ? 'sel' : ''}" ${off(v)}>${t(S.IMPORT_QUOTA[n]!)}</button>`;
-    }).join('')}</div><div class="hint">${t(S.T.quotaHint)}</div>
+  return `<h2>${t(S.T.enforcement)}</h2><div class="opts">${enforceHtml}</div>${lockNote(enforceLocks, v.lang)}
+    <div class="hint">${t(S.T.enforceHint)}</div>
+    <h2>${t(S.T.importQuota)}</h2><div class="opts">${quotaHtml}</div>${lockNote(quotaLocks, v.lang)}
+    <div class="hint">${t(S.T.quotaHint)}</div>
     <h2>${t(S.T.permits)}</h2><div class="opts">${PERMIT_REGIMES.map((n) => `<button data-act="permit" data-v="${n}" class="${p.permitRegime === n ? 'sel' : ''}" ${off(v)}>${t(S.PERMIT[n]!)}</button>`).join('')}</div>
     <div class="hint">${t(S.T.permitHint)}</div>`
     + next
@@ -716,14 +743,14 @@ function drawerPolitics(v: View): string {
       ${sweepActive(x.state) ? `<div class="hint down">${t(S.T.sweepInForce)}</div>` : ''}
     <h2>${t(S.T.scrutinyRiskLine)}</h2><table>${tr(S.T.riskLine, `${num(sc.threshold)} · ${num(sc.quarters)} ${t(S.T.quarters)}`)}
       ${tr(S.T.reviewPassMark, sc.passMark.toFixed(2))}</table>
-    ${mood ? `<div class="line">${t(S.T.migrantsMood)}: ${pct(mood.mood)} · ${t(S.MOOD[mood.band])}</div>` : ''}`
+    ${mood ? `<div class="line">${t(S.T.migrantsMood)}${colon(v.lang)}${pct(mood.mood)} · ${t(S.MOOD[mood.band])}</div>` : ''}`
     + `<h2>${t(S.T.mandate)}</h2><div>${m.priority ? `${t(m.priority)} · ${t(m.met ? S.T.mandateMet : S.T.mandateOpen)}` : `<span class="muted">${t(S.T.noMandate)}</span>`}</div>`
     + lv.leaders.map((l) => `<div class="card"><div class="portrait">${esc([...pick(l.name, v.lang)][0] ?? '?')}</div><h3>${t(l.role)} · ${t(l.name)}</h3>
       <div class="muted">${l.traits.map(t).join(' · ')}</div>
       <table>${tr(S.T.rapport, String(Math.round(l.rapport)))}${tr(S.T.standing, String(Math.round(l.standing)))}
       ${tr(S.T.disciplineRisk, pick(l.risk, v.lang))}${tr(S.T.shortcuts, String(l.shortcuts))}</table></div>`).join('')
-    + (lv.falls.length ? `<h2>${t(S.T.falls)}</h2>${lv.falls.map((f) => `<div class="muted">${f.at}: ${t(f.leader)} → ${t(f.replacedBy)}</div>`).join('')}` : '')
-    + `<h2>${t(S.T.held)}</h2>` + r.held.map((h) => `<div>${h.at}: ${h.score.toFixed(2)} ${t(h.pass ? S.T.pass : S.T.fail)}${h.vetoed ? ` · ${t(S.T.vetoed)}` : ''}</div>`).join('');
+    + (lv.falls.length ? `<h2>${t(S.T.falls)}</h2>${lv.falls.map((f) => `<div class="muted">${f.at}${colon(v.lang)}${t(f.leader)} → ${t(f.replacedBy)}</div>`).join('')}` : '')
+    + `<h2>${t(S.T.held)}</h2>` + r.held.map((h) => `<div>${h.at}${colon(v.lang)}${h.score.toFixed(2)} ${t(h.pass ? S.T.pass : S.T.fail)}${h.vetoed ? ` · ${t(S.T.vetoed)}` : ''}</div>`).join('');
 }
 
 export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) => string>> = {
@@ -762,15 +789,23 @@ export function renderVerdict(v: View): string | undefined {
       ${tr(S.T.forexBurned, `$${num(vd.forex.burnedUsd)} · $${num(vd.forex.earnedUsd)} · $${num(vd.forex.quotaUsd)}`)}</table>` : `<div class="muted">${t(S.T.ended)} · ${formatYM(x.state.date)}</div>`}
     ${vd ? (() => {
       const threshold = slice.params.climate.failure_threshold, target = illegalTargetOf(x.state, slice);
+      const margin = (value: number, limit: number, points: boolean) => {
+        const diff = points ? (100 * Math.abs(limit - value)).toFixed(1) : num(Math.abs(limit - value));
+        if (value <= limit) return v.lang === 'zh'
+          ? `未超线 · 余量 ${diff}${points ? ` ${t(S.T.points)}` : ''}`
+          : `within · ${diff}${points ? ' pts' : ''} below limit`;
+        return v.lang === 'zh' ? `超线 · +${diff}${points ? ` ${t(S.T.points)}` : ''}`
+          : `over · +${diff}${points ? ' pts' : ''}`;
+      };
       return `<h2>${t(S.T.verdictMargins)}</h2><table>
         ${tr(S.T.riskLine, num(threshold))}
         ${tr(S.T.scrutiny, `${num(vd.scrutiny)} / ${num(threshold)} · ${t(vd.scrutiny <= threshold ? S.T.within : S.T.over)}`)}
-        ${tr(S.T.margin, `${vd.scrutiny <= threshold ? '−' : '+'}${num(Math.abs(threshold - vd.scrutiny))}`)}
+        ${tr(S.T.margin, margin(vd.scrutiny, threshold, false))}
         ${tr(S.T.illegalShare, `${pct(vd.illegalShare)} / ${pct(target)} · ${t(vd.illegalShare <= target ? S.T.within : S.T.over)}`)}
-        ${tr(S.T.margin, `${vd.illegalShare <= target ? '−' : '+'}${(100 * Math.abs(target - vd.illegalShare)).toFixed(1)} ${t(S.T.points)}`)}</table>`;
+        ${tr(S.T.margin, margin(vd.illegalShare, target, true))}</table>`;
     })() : ''}
-    <h2>${t(S.T.held)}</h2>${reviewView(x.state, slice).held.map((r) => `<div>${r.at}: ${r.score.toFixed(2)} ${t(r.pass ? S.T.pass : S.T.fail)}</div>`).join('')}
-    <button class="go" data-act="restart">${t(S.T.restart)}</button>`;
+    <h2>${t(S.T.held)}</h2>${reviewView(x.state, slice).held.map((r) => `<div>${r.at}${colon(v.lang)}${r.score.toFixed(2)} ${t(r.pass ? S.T.pass : S.T.fail)}</div>`).join('')}
+    <div class="opts"><button data-act="inspectMap">${t(S.T.inspectMap)}</button><button class="go" data-act="restart">${t(S.T.restart)}</button></div>`;
 }
 
 /** The hover readout for a cell (plain text): the cell, its area and zone, a site or route there, and road access. */
@@ -781,23 +816,23 @@ export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang' | 'ui'>, c: { x: 
   // R13 B3: the Zone tool names the use the next drag will take (or the zone's own use under the pointer)
   if (v.ui.tool === 'zone') {
     const use = z ? z.use : v.ui.opts.use;
-    out += ` · ${p(S.T.zoneTypeActive)}: ${p(S.LAND_USE[use] ?? { zh: use, en: use })}`;
+    out += ` · ${p(S.T.zoneTypeActive)}${colon(lang)}${p(S.LAND_USE[use] ?? { zh: use, en: use })}`;
   }
   const site = slice.startSites.find((q) => q.cell[0] === c.x && q.cell[1] === c.y);
   if (site) out += ` · ${bi(siteName(site))}`;
   const index = c.y * s.grid.width + c.x;
   const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, index) : undefined;
-  if (lc) out += ` · ${p(S.T.landCover)}: ${p(S.LAND_COVER[lc] ?? { zh: lc, en: lc })}`;
+  if (lc) out += ` · ${p(S.T.landCover)}${colon(lang)}${p(S.LAND_COVER[lc] ?? { zh: lc, en: lc })}`;
   for (const r of slice.startNetwork.routes) if (r.cells.includes(index)) out += ` · ${bi(r.name)} · ${p(S.T.temporaryAlignment)}`;
   const spatial = constraintContext(s, slice).spatial;
   if (z && !spatial.roads.component.has(index)) {
     const reach = spatial.frontage.get(index);
-    out += reach ? ` · ${p(S.T.roadAccess)}: ${reach.depth}/${slice.startNetwork.maxFrontageDepth}` : ` · ${p(S.T.noRoadAccess)}`;
+    out += reach ? ` · ${p(S.T.roadAccess)}${colon(lang)}${reach.depth}/${slice.startNetwork.maxFrontageDepth}` : ` · ${p(S.T.noRoadAccess)}`;
   }
   // R13 B3: an unzoned cell reads the frontage it would get, so scouting beside a road is never "no access"
   if (!z && !spatial.roads.component.has(index)) {
     const reach = zoneFrontage(spatial.roads, [index], slice.startNetwork.maxFrontageDepth).get(index);
-    out += reach ? ` · ${p(S.T.frontageIfZoned)}: ${p(S.T.depth)} ${reach.depth}/${slice.startNetwork.maxFrontageDepth}`
+    out += reach ? ` · ${p(S.T.frontageIfZoned)}${colon(lang)}${p(S.T.depth)} ${reach.depth}/${slice.startNetwork.maxFrontageDepth}`
       : ` · ${p(S.T.noFrontageNear)} (${slice.startNetwork.maxFrontageDepth})`;
   }
   return out;

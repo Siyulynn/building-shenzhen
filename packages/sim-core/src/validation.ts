@@ -31,7 +31,8 @@ export type ValidationCode =
   | 'attach_not_adjacent'
   | 'zone_protected'
   | 'zone_use_reserved'
-  | 'cell_protected_site';
+  | 'cell_protected_site'
+  | 'gate_locked';
 
 /** What a refusal is about: a cell, a zone, an order, a land-cover class, or a pair of numbers. */
 export interface ValidationMeta {
@@ -43,6 +44,10 @@ export interface ValidationMeta {
   have?: number;
   max?: number;
   used?: number;
+  gateNameZh?: string;
+  gateNameEn?: string;
+  openerNameZh?: string;
+  openerNameEn?: string;
 }
 
 /** A refused action: the code and facts the UI localizes, and the unchanged English message. */

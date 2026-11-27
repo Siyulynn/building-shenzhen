@@ -29,7 +29,7 @@ export interface TickStep {
   /** R8b (§5.3): whether an avenue touches these cells, for a high zone; the construction step gives it */
   avenueAt?: AvenueAt;
   /** R9 (§5.8): why a turn action is refused before it applies (the tool gates); the events step gives it */
-  refuse?(state: GameState, action: PlayerAction): string | undefined;
+  refuse?(state: GameState, action: PlayerAction): string | Error | undefined;
 }
 
 export type StepResult =
@@ -78,7 +78,7 @@ const log = (s: GameState, action: PlayerAction) =>
 
 /** A turn action (§4, §5.1): validated, applied and logged. Exported for previews, which apply to a clone. */
 export function applyTurnAction(s: GameState, action: PlayerAction, steps: readonly TickStep[]): void {
-  for (const st of steps) { const why = st.refuse?.(s, action); if (why) throw new Error(why); }
+  for (const st of steps) { const why = st.refuse?.(s, action); if (why) throw typeof why === 'string' ? new Error(why) : why; }
   if (action.type === 'set_enforcement') {
     if (!(ENFORCEMENT_LEVELS as readonly string[]).includes(action.level)) throw new Error(`unknown enforcement ${action.level}`);
     s.policy.enforcement = action.level;

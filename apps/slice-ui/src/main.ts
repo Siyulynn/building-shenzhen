@@ -178,6 +178,8 @@ function render(): void {
   const guidedDraw = tut?.step === 3 || tut?.step === 4 || tut?.step === 5;
   show('flyout', ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
   show('chips', renderChips(v));
+  // R13.1: the drawer and flyout stop just above the chip bar, whatever the chips wrap to at 1440x900
+  document.documentElement.style.setProperty('--panel-bottom', `${Math.max(180, Math.round($('chips').getBoundingClientRect().top - 8))}px`);
   show('stack', renderStack(v));
   const drawerBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
   const prevDrawerScroll = ui.drawer && ui.drawer === lastDrawer ? drawerBody?.scrollTop : undefined;
@@ -216,7 +218,7 @@ function render(): void {
   else if (tut?.step !== 3) tutorialFocusStep = -1;
   placePreview();
   const verdict = renderVerdict(v);
-  if (verdict === undefined || menu || gameMenu) $('verdict').style.display = 'none';
+  if (verdict === undefined || menu || gameMenu || ui.inspectVerdict) $('verdict').style.display = 'none';
   else { $('verdictBody').innerHTML = verdict; $('verdict').style.display = 'flex'; }
   renderMenus();
 }
@@ -253,7 +255,7 @@ function markTip(id: string): void {
 /** Start a fresh UI over session `next`: a new game opens with the guide, a loaded one without it. */
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   x = next; plan = null;
-  ui.briefing = true; ui.selected = null; ui.drawer = null;
+  ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
   if (fresh) {
     ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
     ui.tutorial = ui.guidanceMode === 'full';
@@ -374,6 +376,8 @@ document.addEventListener('click', (e) => {
     case 'closeDecisions': ui.decisions = false; break;
     case 'briefing': ui.briefing = true; ui.decisions = false; ui.drawer = null; break;
     case 'toMap': leaveBriefing(); break;
+    case 'inspectMap': ui.inspectVerdict = true; ui.drawer = null; ui.decisions = false; ui.briefing = false; break;
+    case 'showVerdict': ui.inspectVerdict = false; break;
     case 'unselect': ui.selected = null; break;
     case 'tutorialNext': ui.tutorial = true; ui.tutorialStep = 1; break;
     case 'tutorialBlock':
@@ -444,7 +448,7 @@ document.addEventListener('click', (e) => {
     }
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
-      x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null;
+      x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
       ui.tutorial = ui.guidanceMode === 'full'; ui.tutorialStep = 0; ui.scrutinySeen = false; ui.sezReported = false;
       ui.seenTips = []; ui.seenUnlocks = [];
       briefingShown = false; decisionsShown = false; tutorialFocusStep = -1;

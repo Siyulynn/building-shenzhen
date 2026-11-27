@@ -610,6 +610,11 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       return started || neighbours(next, s.grid.width, s.grid.height).some((n) => roads.has(n)) ? left : 0;
     }
     const pl = o.placement!;
+    // R13.1: a road built beside a waiting structure attaches it without re-issuing the order
+    if (!roads.has(pl.attach)) {
+      const beside = neighbours(pl.cell, s.grid.width, s.grid.height).find((n) => roads.has(n));
+      if (beside !== undefined) pl.attach = beside;
+    }
     if (!roads.has(pl.attach) && !views.frontage.has(pl.cell)) return 0;
     // R8c (§5.5): a power station is built at its own pace, over build_months, whatever the pool could give it
     const st = pl.kind === 'power_station' ? W.structures.power_station : undefined;

@@ -27,8 +27,14 @@ const raw = (t: string): L => ({ zh: t, en: t });
 /** A label then a value, as one localized string. */
 const lv = (l: L, v: string): L => ({ zh: `${l.zh} ${v}`, en: `${l.en} ${v}` });
 const joinL = (xs: readonly L[], sep: string): L => ({ zh: xs.map((x) => x.zh).join(sep), en: xs.map((x) => x.en).join(sep) });
-export const yuan = (x: number) => `¥${Math.round(x).toLocaleString('en-US')}`;
-export const num = (x: number) => Math.round(x).toLocaleString('en-US');
+export const yuan = (x: number) => {
+  const r = Math.round(x);
+  return `¥${(Object.is(r, -0) ? 0 : r).toLocaleString('en-US')}`;
+};
+export const num = (x: number) => {
+  const r = Math.round(x);
+  return (Object.is(r, -0) ? 0 : r).toLocaleString('en-US');
+};
 export const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 
 // ---- names ----
@@ -99,6 +105,11 @@ const named = <T extends { id: string; name: L }>(xs: readonly T[] | undefined, 
  */
 export function formatValidationError(s: GameState, code: ValidationCode, meta?: ValidationMeta): L {
   const base = S.VALIDATION_ERROR[code];
+  if (code === 'gate_locked' && meta?.gateNameZh !== undefined && meta.gateNameEn !== undefined
+    && meta.openerNameZh !== undefined && meta.openerNameEn !== undefined) {
+    return { zh: `${meta.gateNameZh}尚未开放：随${meta.openerNameZh}开放`,
+      en: `${meta.gateNameEn} is locked: it opens with ${meta.openerNameEn}` };
+  }
   if (meta?.cell !== undefined) {
     const areaId = playableAreaOf(s, meta.cell);
     const x = meta.cell % s.grid.width, y = Math.floor(meta.cell / s.grid.width);
@@ -1066,7 +1077,7 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   if (!k.spatial.frontage.has(cell)) return { rung: 'no_frontage' };
   if (!served) return { rung: 'servicing' };
   const sh = k.shares.get(cell);
-  if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility', why: sh.power <= sh.water ? S.T.power : S.T.water };
+  if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility' };
   const G = slice.params.growth;
   const room = G ? zoneRoomM2(s, z, k.developable.get(z.id)?.length ?? 0, G) : 0;
   if (room > 0) {
@@ -1300,9 +1311,10 @@ export function illegalTargetOf(s: GameState, slice: Slice): number {
  */
 export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
   const out: Bottleneck[] = [];
-  // 1. the power pool: a deficit, or a spare margin too thin for the next firm
+  // 1. the power pool: a deficit, or a spare margin genuinely too thin for the next firm (< 15% of the pool)
   const pw = powerView(s, slice);
-  if (pw.sited > 0 && (pw.spare <= 0 || pw.spare < Math.max(pw.step, 0.05 * pw.total))) {
+  const spareRatio = pw.total > 0 ? pw.spare / pw.total : 0;
+  if (pw.sited > 0 && (pw.spare <= 0 || spareRatio < 0.15)) {
     out.push({ id: 'power', rank: 1, label: S.T.bnPower, value: raw(`${num(pw.sited)} / ${num(pw.total)} kW`),
       detail: cat(S.T.bnPowerHint, cat(S.T.bnSpare, raw(num(pw.spare)), ': '), ' · '), drawer: 'economy', overlay: 'utilities' });
   }
@@ -1318,26 +1330,31 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
     out.push({ id: 'stalled', rank: 2, label: S.T.bnStalled, value: raw(num(stalled)),
       detail: joinL(parts, ' · '), drawer: 'building' });
   }
-  // 3. housing and labour: the turned away, or accessible vacancies piling up
+  // 3. housing and labour: only people actually turned away are a squeeze; idle vacancies are not
   const turned = s.housing.reduce((a, h) => a + h.turnedAway, 0), vacancies = last(s.history.vacancies);
-  if (turned > 0 || vacancies >= 250) {
+  if (turned > 0) {
     out.push({ id: 'housing', rank: 3, label: S.T.bnHousing,
       value: joinL([cat(S.T.turnedAway, raw(num(turned)), ' '), cat(S.T.vacancies, raw(num(vacancies)), ' ')], ' · '),
       detail: S.T.bnHousingHint, drawer: 'population' });
   }
   // 4. fiscal and political risk: commitments, the grant-free balance, illegal floors and scrutiny
-  const issues: L[] = [];
+  const issues: { label: L; value: string }[] = [];
   let fiscalRisk = false, politicalRisk = false;
   const projected = commitments(s, slice).projected;
-  if (projected < 0) { issues.push(cat(S.T.bnOverCommitted, raw(yuan(-projected)), ' · ')); fiscalRisk = true; }
+  if (projected < 0) { issues.push({ label: S.T.bnOverCommitted, value: yuan(-projected) }); fiscalRisk = true; }
   const exGrant = last(s.history.revenue) - grantPerMonth(s) - last(s.history.obligationsDue);
-  if (exGrant < 0) { issues.push(cat(S.T.bnDeficitExGrant, raw(yuan(-exGrant)), ' · ')); fiscalRisk = true; }
+  if (exGrant < 0) { issues.push({ label: S.T.bnDeficitExGrant, value: yuan(-exGrant) }); fiscalRisk = true; }
   const illegal = realIllegalShare(s), illegalTarget = illegalTargetOf(s, slice);
-  if (illegal > illegalTarget) { issues.push(cat(S.T.bnIllegalOver, raw(`${pct(illegal)} / ${pct(illegalTarget)}`), ' · ')); politicalRisk = true; }
+  if (illegal > illegalTarget) { issues.push({ label: S.T.bnIllegalOver, value: `${pct(illegal)} / ${pct(illegalTarget)}` }); politicalRisk = true; }
   const threshold = slice.params.climate.failure_threshold;
-  if (s.climate.scrutiny >= threshold / 2) { issues.push(cat(S.T.bnScrutinyHigh, raw(`${num(s.climate.scrutiny)} / ${num(threshold)}`), ' · ')); politicalRisk = true; }
-  if (issues.length) out.push({ id: 'fiscal', rank: 4, label: S.T.bnFiscal, value: issues[0]!, detail: joinL(issues, ' · '),
-    drawer: fiscalRisk || !politicalRisk ? 'budget' : 'politics' });
+  if (s.climate.scrutiny >= threshold / 2) { issues.push({ label: S.T.bnScrutinyHigh, value: `${num(s.climate.scrutiny)} / ${num(threshold)}` }); politicalRisk = true; }
+  if (issues.length) {
+    const first = issues[0]!;
+    out.push({ id: 'fiscal', rank: 4, label: S.T.bnFiscal, value: raw(first.value),
+      // R13.1: the first issue's figure is already the pill's value, so its detail line names it once without repeating it
+      detail: joinL([first.label, ...issues.slice(1).map((i) => cat(i.label, raw(i.value), ' '))], ' · '),
+      drawer: fiscalRisk || !politicalRisk ? 'budget' : 'politics' });
+  }
   // 5. the annual review, in the quarter before December while a target is unmet
   const review = reviewView(s, slice).next, met = targetsMet(s, slice);
   const toDecember = (11 - (s.date % 12) + 12) % 12;

@@ -19,7 +19,7 @@ import { climate, reviews, type TargetContent } from './systems/reviews.js';
 import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
 import { freightContent, type Gateway } from './freight.js';
-import { gateRefusal, type ToolContent } from './gates.js';
+import { gateRefusalError, type ToolContent } from './gates.js';
 import type { Landmark } from './landmarks.js';
 
 /**
@@ -84,7 +84,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     return true;
   } : undefined;
   const gates = content.gates;
-  const refuse = gates?.length ? (s: GameState, a: PlayerAction) => gateRefusal(s, gates, a) : undefined;
+  const refuse = gates?.length ? (s: GameState, a: PlayerAction) => gateRefusalError(s, gates, a) : undefined;
   return Object.freeze(TICK_STEPS.map((st) => {
     if (st.name === 'events' && refuse) return { name: st.name, run: impl.events ?? st.run, refuse };
     const run = impl[st.name];

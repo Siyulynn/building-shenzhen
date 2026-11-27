@@ -9,6 +9,7 @@ import type { EventContent } from './events.js';
 import { ROAD_CLASSES } from './params.js';
 import type { GameState, LocalizedString, PlayerAction } from './state.js';
 import { OFFERED_STRUCTURES, liveOrder } from './works.js';
+import { SimValidationError } from './validation.js';
 
 /** Every gate id the sim knows (§5.8). A gate not in the content is open. */
 export const GATE_IDS: readonly string[] = Object.freeze([
@@ -104,4 +105,12 @@ export function lockedGate(s: GameState, gates: ToolContent, a: PlayerAction): T
 export function gateRefusal(s: GameState, gates: ToolContent, a: PlayerAction): string | undefined {
   const g = lockedGate(s, gates, a);
   return g ? `${g.name.en} is locked: it opens with ${g.opener.name.en}` : undefined;
+}
+/** R13.1: the same refusal as a localizable error: the English stays the same, the UI adds both names. */
+export function gateRefusalError(s: GameState, gates: ToolContent, a: PlayerAction): SimValidationError | undefined {
+  const g = lockedGate(s, gates, a);
+  if (!g) return undefined;
+  return new SimValidationError('gate_locked', `${g.name.en} is locked: it opens with ${g.opener.name.en}`, {
+    gateNameZh: g.name.zh, gateNameEn: g.name.en, openerNameZh: g.opener.name.zh, openerNameEn: g.opener.name.en,
+  });
 }

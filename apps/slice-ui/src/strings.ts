@@ -548,6 +548,8 @@ export const T = {
   areaHeld: l('受制', 'Held'),
   // R13 B3/B4: verdict margins and the annual review definition
   verdictMargins: l('阈值与余量', 'Thresholds and margins'),
+  inspectMap: l('查看地图', 'Inspect map'),
+  showVerdict: l('查看结局', 'Show verdict'),
   riskLine: l('风险线', 'Risk line'),
   within: l('以内', 'within'),
   over: l('超出', 'over'),
@@ -561,6 +563,10 @@ export const T = {
   tipPowerTitle: l('电从哪里来', 'Where the power comes from'),
   tipPowerBody: l('购电和变电站开放了。城市只有一个电力池：买来的电、电厂和本地电源都汇进去，变电站再把电送到附近片区。留一点余量，新企业接进来才不会把老企业压低。',
     'Buying power and substations are open. The city runs one power pool: purchased power, stations and local plant all feed it, and substations deliver it to the areas nearby. Keep a spare margin so a new firm does not throttle the ones already running.'),
+  tipPowerBuyOnlyBody: l('购电开放了；变电站还没有。买来的电先进城市的电力池，再由现有的变电站送到附近片区。先买电保住眼前的生产，变电站则要等它自己的里程碑。',
+    'Buying power is open; substations are not yet. Purchased power joins the city pool and the substations already built deliver it to the areas nearby. Buy power to keep production up now; substations wait for their own milestone.'),
+  tipPowerSubOnlyBody: l('变电站开放了；购电还没有。变电站只把现有电力池里的电送到附近片区，池子本身要靠电厂和本地电源；先看经济面板里的电力池。',
+    'Substations are open; buying power is not yet. Substations only carry the existing city pool to the areas nearby; the pool itself comes from stations and local plant. Check the power pool in the Economy drawer.'),
   tipDeficitTitle: l('电不够用了', 'The power is short'),
   tipDeficitBody: l('有企业因为电力不足被压低了产量。快办法是去经济面板购电，一按就能补上；长办法是建电厂，工期要两年上下。先保住眼前的生产，再排长远的电源。',
     'Some firms are being throttled for lack of power. The quick fix is Buy power in the Economy drawer; the long fix is a power station, which takes about two years to build. Keep production up now, then plan the capacity.'),
@@ -616,6 +622,7 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   zone_protected: l('这里是保护公园，不能修改或取消', 'This is a protected park: it cannot be changed or removed'),
   zone_use_reserved: l('公园用地由城市事件划定，不能手工圈地', 'Park land is set aside by an event, not painted as a zone'),
   cell_protected_site: l('这里是保护公园，不能建设', 'This is a protected park: nothing can be built on it'),
+  gate_locked: l('尚未开放', 'Locked'),
 };
 
 /** R9 (§5.6): the works pace steps. */

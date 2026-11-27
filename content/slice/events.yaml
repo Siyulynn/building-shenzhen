@@ -984,7 +984,7 @@
 - id: event.investment_programme
   name: { zh: 1982年基建投资, en: The 1982 investment programme }
   description:
-    zh: "省里和市里把1982年定为大建设年:一支基建队伍开进特区,几笔投资同时落地。接住它,工地就能同时铺开;银行也开出了基建贷款额度,钱和人都要现在定下来。"
+    zh: "省里和市里把1982年定为大建设年：一支基建队伍开进特区，几笔投资同时落地。接住它，工地就能同时铺开；银行也开出了基建贷款额度，钱和人都要现在定下来。"
     en: "The province and the city make 1982 a big construction year: an investment corps moves in and several projects are funded at once. The state bank opens a construction credit line as well. Taking it on lets more sites open together, but the money and the crews are committed now."
   family: scripted                       # the year is remembered; the month within it is a design choice
   trigger: { date: 1982-01 }

@@ -155,10 +155,10 @@ describe('R11.1 the reference-only historical plan and the wording', () => {
     expect(html).toContain(T.guideReference.en);
   });
 
-  it('shows a locked choice’s opener inline, in the same footprint', () => {
+  it('shows a locked choice’s opener as a compact caption in the same footprint', () => {
     const html = renderFlyout(view({ tool: 'zone' }));
     expect(html).toContain(T.opensWith.en);
-    expect(html).toContain('class="opens"');
+    expect(html).toContain('class="locknote"');
     expect(html).toContain('class="lockedchoice"');
     expect(html).not.toContain(T.unlockLater.en);
   });

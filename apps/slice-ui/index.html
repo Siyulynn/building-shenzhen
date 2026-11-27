@@ -76,9 +76,12 @@
     .opt-group .opt { width: 100%; padding: 4px 6px; background: rgba(243,236,216,.65); border: 1px dotted var(--rule); }
     .hint { font-size: 12px; margin: 4px 0; color: var(--ink-2); white-space: normal; } .off { display: inline-block; cursor: help; }
     label.switch { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--ink-2); margin: 2px 0 4px; }
-    /* R9 (§11.2): a locked choice shows its opener; a locked tool is greyed with "Locked" under its name */
-    .off .opens { display: block; font-size: 10px; color: var(--ink-2); max-width: 12em; white-space: normal; }
-    .tool.locked { opacity: .5; } .tool.locked small { display: block; font-size: 9px; }
+    /* R13.1: a locked choice's opener sits in its title plus one compact caption under the group */
+    .locknote { font: normal 10px/1.3 var(--type); color: var(--ink-2); margin: 1px 0 5px; }
+    /* R13.1: a two-option multi-effect card gives each option its own framed row, so chips never merge across buttons */
+    .opts.framed { flex-direction: column; align-items: stretch; }
+    .opts.framed .opt { width: 100%; padding: 4px 6px; background: rgba(243,236,216,.65); border: 1px dotted var(--rule); }
+    .tool.locked { opacity: .5; }
     .news p { margin: 2px 0 6px; white-space: normal; } .desk h4 { margin: 6px 0 2px; }
     /* R11.1: an opening letter reads as a letter, not a card with a disclaimer */
     .news.letter { background: rgba(250,245,230,.72); border: 1px solid var(--rule); border-top: 3px double var(--maroon);
@@ -136,9 +139,10 @@
     .tool { display: flex; align-items: center; gap: 6px; text-align: left; min-width: 114px; font: bold 11.5px/1.3 var(--type); text-transform: uppercase; letter-spacing: .01em; }
     .tool i { font-style: normal; width: 16px; text-align: center; color: var(--red-ink); } .tool.sel i { color: var(--maroon); }
     .tool:lang(zh), :lang(zh) .tool { font-size: 13px; letter-spacing: .06em; font-weight: normal; }
-    /* R11.1: the flyout scrolls; the old fixed box ran past the bottom of a 980x664 window */
-    #flyout { top: 100px; left: 172px; width: 286px; max-height: calc(100vh - 220px); overflow: auto; z-index: 3; }
-    #drawer { top: 70px; left: 172px; width: 400px; max-height: calc(100vh - 160px); z-index: 3;
+    /* R11.1: the flyout scrolls; R13.1: both panels stop above the chip bar, whose height is measured in main.ts */
+    #flyout { top: 100px; left: 172px; width: 286px; max-height: calc(var(--panel-bottom, 100vh) - 108px); min-height: 0;
+      overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; z-index: 3; }
+    #drawer { top: 70px; left: 172px; width: 400px; max-height: calc(var(--panel-bottom, 100vh) - 78px); z-index: 3;
       display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; padding: 0; }
     /* R13 A2: the title bar stays put while the body scrolls */
     .drawer-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -170,21 +174,19 @@
     .bn b { grid-column: 1; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--maroon); }
     .bn span { grid-column: 2; text-align: right; font-weight: bold; font-variant-numeric: tabular-nums; }
     .bn small { grid-column: 1 / -1; color: var(--ink-2); font-size: 10px; line-height: 1.2; white-space: normal; }
-    /* R13 C1: the low-guidance "new unlocked" badges, compact and dismissible above the bottleneck strip */
-    .unlocks { display: flex; flex-direction: column; gap: 2px; }
-    .unlock { display: flex; align-items: stretch; gap: 2px; }
-    .unlock .ub { flex: 1; text-align: left; padding: 2px 6px; font: 11px/1.25 var(--type); border-left: 5px solid var(--blue);
-      box-shadow: 1px 1px 0 var(--maroon); }
-    .unlock .ub b { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--maroon); margin-right: 4px; }
-    .unlock .ux { flex: none; padding: 0 5px; font-size: 11px; color: var(--ink-2); }
+    /* R13 C1: the low-guidance "new unlocked" badges; R13.1 keeps them to one compact wrapping line each */
+    .unlocks { display: flex; flex-direction: row; flex-wrap: wrap; gap: 3px; align-items: stretch; }
+    .unlock { display: flex; align-items: stretch; gap: 2px; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+    .unlock .ub { flex: 0 1 auto; min-width: 0; max-width: 220px; text-align: left; padding: 1px 5px; font: 10px/1.35 var(--type);
+      border-left: 5px solid var(--blue); box-shadow: 1px 1px 0 var(--maroon); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .unlock .ub b { font-size: 9.5px; text-transform: uppercase; letter-spacing: .03em; color: var(--maroon); margin-right: 4px; }
+    .unlock .ux { flex: none; padding: 0 4px; font-size: 10px; line-height: 1.35; color: var(--ink-2); }
     .bn.power { border-left-color: #b8860b; } .bn.stalled { border-left-color: var(--red); }
     .bn.housing { border-left-color: var(--blue); } .bn.fiscal, .bn.review { border-left-color: var(--maroon); }
     .bn.idle { border-left-color: var(--green); }
     .bnclear { font-size: 11px; color: var(--ink-2); padding: 2px 4px; }
     .readyweak { display: block; font-size: 10px; color: var(--ink-2); margin-top: 1px; }
-    /* R13 B3: a locked choice's opener, the params tables and the pre-flight card */
-    .opens { display: block; font-size: 10px; line-height: 1.2; color: var(--ink-2); white-space: normal; max-width: 14em;
-      text-transform: none; letter-spacing: 0; font-weight: normal; }
+    /* R13 B3: the params tables and the pre-flight card */
     .params td { font-size: 11.5px; padding: 1px 3px; }
     #preview .preflight { margin-top: 4px; padding-top: 4px; border-top: 1px dotted var(--rule); }
     .areastat { display: flex; flex-direction: column; min-width: 0; }
@@ -212,6 +214,12 @@
     #preview table { table-layout: fixed; }
     #preview td:first-child { width: 58%; }
     #preview td.n { width: 42%; white-space: normal; overflow-wrap: anywhere; }
+    /* R13.1: a drawer/flyout/verdict table gives its label column a real width instead of collapsing it to one letter */
+    .drawer-body table, #flyout table, #verdictBody table { table-layout: fixed; }
+    .drawer-body td:first-child, #flyout td:first-child, #verdictBody td:first-child { width: 58%; }
+    .drawer-body table.multi td:first-child, #flyout table.multi td:first-child { width: auto; }
+    .drawer-body td, #flyout td, #verdictBody td { overflow-wrap: break-word; }
+    .drawer-body td.n, #flyout td.n, #verdictBody td.n { white-space: normal; overflow-wrap: break-word; }
     #hover { bottom: 120px; left: 50%; transform: translateX(-50%); font: 12px/1.3 var(--type); padding: 3px 9px; border-width: 1px; box-shadow: 1px 2px 0 rgba(43,29,23,.35); }
     #hover:empty { display: none; }
     /* R11.1: the guided opening card and the outline it puts on the real control */
@@ -293,10 +301,11 @@
     .key { font-size: 11.5px; color: var(--ink-2); } .key i { display: inline-block; width: 22px; height: 0; margin: 0 6px 3px 1px; vertical-align: middle;
       border-top: 2px dashed #eab977; background: #312e31; box-shadow: 0 0 0 1px #312e31; }
     .key .railway { border-top: 2px dashed #c6d9ef; }
-    #verdict { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(43,29,23,.6); z-index: 9; }
+    #verdict { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(43,29,23,.6); z-index: 9; min-height: 0; }
     .verdict-summary { border-left: 4px solid var(--blue); background: var(--paper-2); padding: 4px 8px; margin: 4px 0 8px; }
     .verdict-summary p { margin: 2px 0; }
-    #verdict > div { background: var(--guilloche), var(--paper); color: var(--ink); border: 4px double var(--maroon); padding: 16px 20px; width: 520px; max-height: 80vh; overflow: auto;
+    #verdict > div { background: var(--guilloche), var(--paper); color: var(--ink); border: 4px double var(--maroon); padding: 16px 20px; width: 520px;
+      max-height: min(80vh, calc(100vh - 32px)); min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
       box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px rgba(168,50,45,.5), 4px 6px 0 rgba(43,29,23,.45); }
     .portrait { float: right; width: 34px; height: 40px; border: 1px dashed var(--ink-2); background: var(--paper-2); display: flex; align-items: center; justify-content: center; font: 18px var(--type); color: var(--ink-2); }
     .bar { height: 6px; background: var(--paper-2); border: 1px solid var(--ink-2); flex: 1; min-width: 30px; } .bar > i { display: block; height: 6px; background: var(--maroon); }

@@ -47,11 +47,20 @@ const CONTENT: readonly { title: L; body: L }[] = [
 
 /** R13 C1: one contextual Old Liang dialogue. `historical` tips are seeded seen when a pre-C1 save loads. */
 export interface TipDef {
-  id: string; title: L; body: L;
+  id: string; title: L; body: L | ((s: GameState) => L);
   when: (s: GameState, slice: Slice) => boolean;
   helper?: HelperDrawer;
   historical?: boolean;
 }
+
+/** R13.1: the power tip names exactly what opened; substations are not claimed before their own key is set. */
+const powerTipBody = (s: GameState): L => {
+  const buy = unlocked(s, 'power.purchase'), sub = unlocked(s, 'power.substations');
+  if (buy && sub) return S.T.tipPowerBody;
+  if (buy) return S.T.tipPowerBuyOnlyBody;
+  if (sub) return S.T.tipPowerSubOnlyBody;
+  return S.T.tipPowerBody;
+};
 
 const unlocked = (s: GameState, key: string) => s.events.unlocked.includes(key);
 
@@ -64,7 +73,7 @@ export const TIPS: readonly TipDef[] = [
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },
   { id: 'power-unlock', historical: true, helper: 'economy',
-    title: S.T.tipPowerTitle, body: S.T.tipPowerBody,
+    title: S.T.tipPowerTitle, body: powerTipBody,
     when: (s) => unlocked(s, 'power.purchase') || unlocked(s, 'power.substations') },
   { id: 'power-deficit', helper: 'economy',
     title: S.T.tipDeficitTitle, body: S.T.tipDeficitBody,
@@ -88,8 +97,9 @@ export const TIPS: readonly TipDef[] = [
       const illegal = realIllegalShare(s);
       if (illegal > 0 && illegal > illegalTargetOf(s, slice)) return true;
       const next = reviewView(s, slice).next;
-      // the score is only a tempo cue once the year has some play behind it, never a calendar test
-      return next !== undefined && next.score < 0.85 && s.history.months.length >= 6;
+      // the score is only a tempo cue near year end once the year has some play behind it, never a calendar branch
+      const toDecember = (11 - (s.date % 12) + 12) % 12;
+      return next !== undefined && toDecember <= 3 && next.score < 0.85 && s.history.months.length >= 6;
     } },
 ];
 
@@ -155,7 +165,8 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
     // R13 C1: then Old Liang's next state-driven one-time dialogue, one at a time.
     if (slice) {
       const tip = guidanceTip(x.state, ui.seenTips, slice);
-      if (tip) return { step: 0, tip: tip.id, title: tip.title, body: tip.body, waiting: false,
+      if (tip) return { step: 0, tip: tip.id, title: tip.title,
+        body: typeof tip.body === 'function' ? tip.body(x.state) : tip.body, waiting: false,
         action: 'tip', ...(tip.helper ? { helper: tip.helper } : {}) };
     }
     return undefined;
