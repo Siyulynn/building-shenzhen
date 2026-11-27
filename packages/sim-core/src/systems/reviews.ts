@@ -4,6 +4,7 @@
  * Both run only with the events content; the review needs content/slice/targets.yaml too.
  */
 import { quotaParams, type SliceParams } from '../params.js';
+import { liveProject } from '../fiscal.js';
 import type { GameState, ReviewRecord } from '../state.js';
 import type { TickContext } from '../step.js';
 import { FAILURE_CARD } from '../events.js';
@@ -68,9 +69,25 @@ export function indicatorValue(s: GameState, p: SliceParams, k: ReviewIndicator)
   if (k === 'foreign_firm_jobs') return s.firms.reduce((a, f) => a + (f.ownership !== 'inland_soe' ? f.posted : 0), 0);
   if (k === 'projects_completed') {
     const inWindow = (d: number | undefined) => d !== undefined && d > end - 12 && d <= end;
+    // R13 B4 (§5.8): a finished project or works order counts one. An unfinished one counts the share of its budget
+    // paid in the window, so a large servicing order that has already formed cells and a 24-month station in its
+    // second year are not scored as nothing. Payment is the work done, and the ledger dates it; the maintenance paid
+    // after a completion is an obligation, not a project payment, so it is not counted twice.
+    const paid = (ref: string, budget: number) => budget > 0 ? Math.min(1, -s.fiscal.ledger.reduce((a, e) =>
+      (e.type === 'project' && e.ref === ref && e.date > end - 12 && e.date <= end ? a + e.amount : a), 0) / budget) : 0;
+    let n = 0;
+    for (const x of s.fiscal.projects) {
+      if (inWindow(x.completed)) n += 1;
+      else if (liveProject(x)) n += paid(`project.${x.id}`, x.budget);
+    }
     // R4.5: a done works order counts as a project (§5.8)
-    return s.fiscal.projects.filter((x) => inWindow(x.completed)).length
-      + s.worksOrders.filter((o) => o.stage === 'done' && inWindow(o.completed)).length;
+    for (const o of s.worksOrders) {
+      if (o.stage === 'done' && inWindow(o.completed)) n += 1;
+      else if (o.stage === 'queued' || o.stage === 'working') {
+        n += o.budget > 0 ? paid(`works.${o.id}`, o.budget) : (o.unitsTotal > 0 ? Math.min(1, o.unitsDone / o.unitsTotal) : 0);
+      }
+    }
+    return n;
   }
   return visibleIllegalShare(s, p);
 }

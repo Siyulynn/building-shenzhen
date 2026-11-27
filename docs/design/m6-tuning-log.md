@@ -822,3 +822,29 @@ goldens regenerated for this run.
 the arrival path into 1980â€“82, not another servicing re-order: the curve's remaining error is timing at the start, not
 capacity in the middle.
 
+
+## R13 B2/B4 (per-cell crews and review projects, 2026-11-27)
+
+**B2: the crew model.** `works.crew_per_order: 40` is replaced by `crew_per_cell: 20` and `crew_per_front: 40`. A
+service order's monthly cap is its reached cells × 20 (formed cells still count as fronts; remaining work, materials,
+money and the pool cap the draw), a road works one front at 40, and a station keeps 30 a month from its 24-month
+schedule. `WorksOrder.crew` remains a flat override; `set_works_crews` accepts up to ten times the per-cell/per-front
+default, and the default clears it. No save version bump.
+
+**Why the goldens barely move.** The scripted plans set `service_crews: 40`: the historical target-mode orders are
+about two cells (cap 40 already), and cautious/aggressive keep the pre-R13 pace deliberately. Without it the
+aggressive run serviced its large orders several times faster, raised its illegal-floor share and ended in the failure
+state in 1983-06. With it, all five runs reproduce their previous year values. The five goldens change only in
+`params_sha256`, `targets_sha256`, and (aggressive) the review item below.
+
+**Historical calibration.** 20/20 bands; residents 66,902, GDP ¥50,749,120, spending ÷ revenue 1.132, debt ÷ revenue
+0.726, bank share 0.517, scrutiny 30.3033 (unchanged from R12.2).
+
+**B4: projects_completed.** A finished project/order counts 1; a live one counts the share of its budget paid in the
+trailing 12 months. The old rule counted only `done` orders, so a large servicing order that had formed cells and a
+24-month station started in 1982-83 scored 0. The new rule gives the aggressive review's projects item 3.625 (was 3);
+the historical reviews still pass and no band moves. Targets and weights are unchanged.
+
+**Tests.** New `r13-crews.test.ts` (per-cell scaling, road/station bounds, override) and `r13-review.test.ts`
+(finished/live/co-financed project shares); the Building-crew UI case in `r11_2.test.ts`. `npm run check` and the
+R12.1 calibration command are the gates.

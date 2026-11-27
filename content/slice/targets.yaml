@@ -2,8 +2,8 @@
 # December review of the run: no year is read. Each indicator scores clamp((value − floor) ÷ (target − floor), 0, 1);
 # when floor > target, lower is better. Every floor, target and weight is a placeholder design guess (design_note).
 # Indicators: exports_usd and forex_earned_usd (the last 12 months), foreign_firm_jobs (posted now by firms of
-# foreign or Hong Kong origin), projects_completed (city projects finished in the last 12 months), order_check (the
-# visible illegal-floor share).
+# foreign or Hong Kong origin), projects_completed (R13 B4: finished projects count one; an unfinished live project or
+# works order counts the share of its budget paid in the last 12 months), order_check (the visible illegal-floor share).
 
 - id: review.1
   lightweight: true                      # the first review scores and teaches, and always passes
