@@ -20,8 +20,9 @@ describe('R8b the zone intensity', () => {
       expect(html).toContain('data-tier="low"');
       expect(html).toContain('data-tier="standard"');
       expect(html).not.toContain('data-tier="high"');
-      // R11.1: a locked tier is greyed and only says it unlocks later
-      expect(html).toContain(esc(S.T.unlockLater[lang]));
+      // R13 B3: a locked tier is greyed and names the milestone/event that opens it
+      const gate = slice.tick.gates!.find((g) => g.gate === 'zone.intensity.high')!;
+      expect(html).toContain(esc(`${S.T.opensWith[lang]}${gate.opener.name[lang]}`));
       expect(html).not.toContain('data-use="public"');
     }
     const open: Session = { ...x, state: { ...x.state, events: { ...x.state.events, unlocked: [HIGH_INTENSITY_KEY] } } };

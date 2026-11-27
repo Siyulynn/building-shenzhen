@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, crewPool, formatYM, landCoverAt,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, crewPool, formatYM, landCoverAt, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -17,6 +17,7 @@ import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, siteName, teamsView, verdictView, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
+  bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
@@ -108,9 +109,16 @@ export function renderCue(v: View): string {
 /** The overlay switcher (top right): the dropdown, the map controls and the key (R11.1). */
 export function renderOverlaySelect(v: View): string {
   const t = tx(v.lang), s = v.x.state;
-  const areas = s.areas.map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
+  // R13 B3: the Areas legend is a compact per-district status list, each still one click to focus
+  const status = areaStatus(s, v.slice);
+  const areas = status.map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
+    title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(a.name)} · ${t(S.T.focusArea)}`)}">${a.id}</button>
+    <span class="areastat"><b>${esc(t(a.name))}</b>${a.held ? ` <i class="abadge">${t(S.T.areaHeld)}</i>` : ''}
+      <small>${t(S.T.residents)} ${num(a.residents)} · ${t(S.T.jobsShort)} ${num(a.jobs.filled)}/${num(a.jobs.posted)}${a.serviceGap > 0 ? ` · ${t(S.T.serviceGap)} ${pct(a.serviceGap)}` : ''}</small>
+      ${a.held ? `<small class="heldline">${t(a.held.label)} (${num(a.held.cells)} ${t(S.T.cells)})</small>` : ''}</span></div>`).join('');
+  const cardOnly = s.areas.filter((a) => a.access !== 'playable').map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(areaName(s, a.id))} · ${t(S.T.focusArea)}`)}">${a.id}</button>
-    <span class="${a.access === 'playable' ? '' : 'muted'}">${esc(t(areaName(s, a.id)))}${a.access === 'playable' ? '' : ` · ${t(S.T.cardsOnly)}`}</span></div>`).join('');
+    <span class="muted">${esc(t(areaName(s, a.id)))} · ${t(S.T.cardsOnly)}</span></div>`).join('');
   return `<label class="muted">${t(S.T.overlay)} <select data-ui="layer">${OVERLAY_LAYERS.map((k) =>
     `<option value="${k}" ${v.ui.layer === k ? 'selected' : ''}>${t(S.OVERLAYS[k]!)}</option>`).join('')}</select></label>
     <div class="mapctl"><button data-act="mapFitPlayable">${t(S.T.fitPlayable)}</button><button data-act="mapFitAll">${t(S.T.fitAll)}</button>
@@ -134,7 +142,7 @@ export function renderOverlaySelect(v: View): string {
         <div><i class="sw" style="border:0;border-top:2px dashed #7a8b70"></i>${t(S.T.historicalRoadTrack)}</div>` : ''}
       <div><i class="sw road"></i>${t(S.T.startRoutes)}</div>
     </details>
-    <details class="key"><summary>${t(S.T.areasLegend)} (${s.areas.length})</summary>${areas}</details>
+    <details class="key"><summary>${t(S.T.areasLegend)} (${status.length + s.areas.filter((a) => a.access !== 'playable').length})</summary>${areas}${cardOnly}</details>
     <details class="key"><summary>${t(S.T.temporaryAlignments)}</summary><div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${v.slice.startNetwork.routes.map((r) =>
       `<div><i class="${r.kind}"></i>${esc(bi(r.name))}</div>`).join('')}</details>
     ${v.ui.layer === 'land_cover' ? `<details class="key" open><summary>${t(S.OVERLAYS.land_cover!)}</summary>${Object.entries(LAND_COVER_COLOR)
@@ -150,15 +158,28 @@ export function renderChips(v: View): string {
     <b>${t(c.label)}</b>${stat(c, 0)}${stat(c, 1)}</button>`).join('');
 }
 
-/** R11.1: the readiness strip in the lower-right stack; the details open as a drawer. */
+/** R11.1: the readiness strip in the lower-right stack; the details open as a drawer. R13 B1: it stacks above the bottleneck strip. */
 export function renderReadinessStrip(v: View): string {
   const { x, slice } = v, t = tx(v.lang);
   if (x.state.sez.opened || x.mode === 'over') return '';
   const r = readinessView(x.state, slice);
+  const weakest = r.weakest === 'servicedLand' ? S.T.readyLand : r.weakest === 'waterPower' ? S.T.readyWaterPower : S.T.readyRoads;
   return `<button class="readystrip${v.ui.drawer === 'readiness' ? ' sel' : ''}" data-act="drawer" data-drawer="readiness">
     <span class="readyrow"><b>${t(S.T.bar)}</b><span>${pct(r.bar)}</span><small>${t(S.T.readinessTarget)} ${pct(r.targetBar)}</small></span>
     <span class="bar readibar"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, r.bar)))}%"></i><b class="mark" style="left:${Math.round(100 * r.targetBar)}%"></b></span>
+    <small class="readyweak">${t(S.T.weakestPart)}: ${t(weakest)}</small>
   </button>`;
+}
+
+/** R13 B1: the persistent, prioritized city bottleneck strip. At most four pills, each opening its drawer (and overlay). */
+export function renderBottlenecks(v: View): string {
+  const t = tx(v.lang), list = bottlenecks(v.x.state, v.slice);
+  const pills = list.map((b) => `<button class="bn ${b.id}" data-act="bottleneck" data-drawer="${b.drawer}"
+      ${b.overlay ? `data-overlay="${b.overlay}"` : ''} title="${esc(t(b.detail))}" aria-label="${esc(`${t(b.label)}: ${t(b.value)}`)}">
+      <b>${t(b.label)}</b><span>${t(b.value)}</span><small>${t(b.detail)}</small></button>`).join('');
+  return `<div class="bottlenecks" role="group" aria-label="${esc(t(S.T.cityBottlenecks))}">
+    <div class="bhead">${t(S.T.cityBottlenecks)}</div>
+    ${pills || `<div class="bnclear">${t(S.T.noBottleneck)}</div>`}</div>`;
 }
 
 /** The bottom-right stack: readiness, the queue, Briefing, Pending decisions, End quarter or Continue; errors as a toast. */
@@ -183,7 +204,7 @@ export function renderStack(v: View): string {
     ? `${t(S.T.pendingDecisions)} ${cards} · ${answeredCards.length} ${t(S.T.chosenCount)} · ${must} ${t(S.T.toAnswer)}`
     : `${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}`;
   const toast = v.ui.toast ? `<div class="toast" role="status">${t(v.ui.toast)}</div>` : '';
-  return `${toast}${error}${over}${renderReadinessStrip(v)}${queue}
+  return `${toast}${error}${over}${renderReadinessStrip(v)}${renderBottlenecks(v)}${queue}
     <button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
     <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${decide}</button>
     ${go}`;
@@ -214,17 +235,20 @@ const GLYPH: Readonly<Record<Tool, string>> = { select: '◎', road: '═', zone
 
 /** R9 (§11.2): the gate a whole tool needs; its zone uses, road classes and tiers are gated inside the flyout. */
 const TOOL_GATE: Partial<Record<Tool, string>> = { power: 'structure.power_substation', station: 'structure.power_station', facility: 'structure.facility' };
-/** R11.1: a gated choice is simply greyed; the opener is a hover tooltip, not extra copy. */
-const lockedButton = (_lock: L, lang: Lang, label: string) =>
-  `<button disabled aria-disabled="true" title="${esc(pick(S.T.unlockLater, lang))}">${label}</button>`;
+/** R11.1/R13 B3: a gated choice is greyed, and names the milestone or event that opens it (EN and ZH). */
+const lockedButton = (lock: L, lang: Lang, label: string) => {
+  const why = pick(lock, lang);
+  return `<button class="lockedchoice" disabled aria-disabled="true" title="${esc(why)}">${label}<span class="opens">${esc(why)}</span></button>`;
+};
 
 export function renderRail(v: View): string {
   const t = tx(v.lang), s = v.x.state;
   return TOOLS.map((k) => {
     const lock = TOOL_GATE[k] ? gateLock(s, v.slice, TOOL_GATE[k]!) : undefined;
     const dis = (BUILD_TOOLS.includes(k) && v.x.mode !== 'turn') || lock ? 'disabled' : '';
+    const why = lock ? pick(lock, v.lang) : '';
     return `<button class="tool${v.ui.tool === k ? ' sel' : ''}${lock ? ' locked' : ''}" data-act="tool" data-tool="${k}" ${dis}
-    ${lock ? `title="${esc(pick(S.T.unlockLater, v.lang))}"` : ''}><i>${GLYPH[k]}</i><span>${t(S.TOOL[k]!)}</span></button>`;
+    ${lock ? `title="${esc(why)}"` : ''}><i>${GLYPH[k]}</i><span>${t(S.TOOL[k]!)}</span>${lock ? `<small class="opens">${esc(why)}</small>` : ''}</button>`;
   }).join('');
 }
 
@@ -237,9 +261,21 @@ function paceRow(v: View): string {
     <div class="hint">${t(v.ui.details ? S.T.paceHint : S.PACE_BRIEF[cur]!)}</div>`;
 }
 
-/** The open tool's flyout: what it does, and its choices. */
+/** R13 B3: a structure's or facility's unit numbers, before the click. */
+function structureNumbers(v: View, spec: { units: number; yuan: number; capacity: number; forex_usd?: number; build_months?: number },
+  kind: 'power' | 'station' | 'facility'): string {
+  const t = tx(v.lang), tr = row(v.lang), works = v.slice.params.works;
+  const months = spec.build_months ?? Math.ceil(spec.units / Math.max(1, works?.crew_per_front ?? 1));
+  const cap = kind === 'facility' ? `${num(spec.capacity)} ${t(S.T.places)}` : `${num(spec.capacity)} kW`;
+  return `<div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
+    ${tr(S.T.cost, `${yuan(spec.yuan)} · $${num(spec.forex_usd ?? 0)}`)}${tr(S.T.capacityCol, cap)}
+    ${tr(S.T.buildMonthsCol, `${num(months)} ${t(S.T.month)}`)}</table>`;
+}
+
+/** The open tool's flyout: what it does, its choices, and R13 B3's pre-commit numbers. */
 export function renderFlyout(v: View): string {
-  const t = tx(v.lang), { ui, slice } = v, k = ui.tool;
+  const t = tx(v.lang), tr = row(v.lang), { ui, slice } = v, k = ui.tool;
+  const works = slice.params.works;
   let body = `<div class="muted">${t(S.TOOL_HINT[k]!)}</div>`;
   if (BUILD_TOOLS.includes(k)) body += `<div class="hint gesture">${t(S.T.mapGestureHint)}</div>`;
   body += `<label class="switch"><input type="checkbox" data-ui="details" ${ui.details ? 'checked' : ''}> ${t(S.T.showDetails)}</label>`;
@@ -263,9 +299,21 @@ export function renderFlyout(v: View): string {
         : `<button data-act="intensity" data-tier="${k}" class="${tier === k ? 'sel' : ''}" title="${esc(t(S.INTENSITY_DETAIL[k]!))}">${t(S.INTENSITY[k]!)}</button>`;
     }).join('');
     const guides = v.historical?.zones.length ? v.historical.zones : (slice.tick.precedents ?? []).filter((p) => p.cells.length);
+    // R13 B3: the per-cell cost, floor cap and site-formation months of the current use and tier
+    const G = slice.params.growth, intensity = G?.intensity?.[tier];
+    const svc = works?.service;
+    const cellCost = (svc?.yuan_per_cell ?? 0) * (intensity?.formation_cost ?? 1);
+    const cellUnits = (svc?.units_per_cell ?? 0) * (intensity?.formation_work ?? 1);
+    const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
+    const floorCap = G ? 10000 * (ui.opts.use === 'reserve' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
     body += `<div class="opts">${uses}</div>
       <div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>
+      <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
+        ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${tr(S.T.floorCap, `${num(floorCap)} m²`)}
+        ${tr(S.T.buildMonthsCol, `${num(cellMonths)} ${t(S.T.month)}`)}</table>
+      ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div>` : ''}
+      <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
       ${ui.opts.planOnly ? '' : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
       <label><input type="checkbox" data-ui="planOnly" ${ui.opts.planOnly ? 'checked' : ''}> ${t(S.T.planOnly)}</label>
       <label><input type="checkbox" data-ui="guide" ${ui.guide ? 'checked' : ''}> ${t(S.T.showGuide)}</label>
@@ -276,16 +324,33 @@ export function renderFlyout(v: View): string {
   } else if (k === 'road') {
     // R8d (§5.12): the tier before the drag
     const cls = ui.opts.roadClass ?? 'street';
-    body += `<div class="muted">${t(S.T.roadTier)}</div><div class="opts">${['track', 'street', 'avenue'].map((c) => {
+    body += `<div class="muted">${t(S.T.roadTier)}</div><div class="opts">${(['track', 'street', 'avenue'] as const).map((c) => {
       const lock = gateLock(v.x.state, slice, `road.${c}`);   // R9 (§11.2)
       return lock ? lockedButton(lock, v.lang, t(S.ROAD_CLASS[c]!))
         : `<button data-act="roadClass" data-cls="${c}" class="${cls === c ? 'sel' : ''}">${t(S.ROAD_CLASS[c]!)}</button>`;
     }).join('')}</div>
-      <div class="hint">${t(v.ui.details ? S.T.roadTierHint : S.T.roadTierBrief)}</div>${paceRow(v)}`;
-  } else if (k === 'facility') {
-    const types = Object.keys(slice.params.works?.facilities ?? {});
-    body += `<label>${t(S.T.facilityType)} <select data-ui="facility">${types.map((f) =>
-      `<option value="${esc(f)}" ${ui.opts.facility === f ? 'selected' : ''}>${t(S.FACILITY[f] ?? { zh: f, en: f })}</option>`).join('')}</select></label>${paceRow(v)}`;
+      <div class="hint">${t(v.ui.details ? S.T.roadTierHint : S.T.roadTierBrief)}</div>
+      <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
+        <tr><td></td><td class="n">${t(S.T.costPerCell)}</td><td class="n">${t(S.T.capacityCol)}</td><td class="n">${t(S.T.buildMonthsCol)}</td></tr>
+        ${(['track', 'street', 'avenue'] as const).map((c) => {
+          const rp = works?.roads?.classes[c], units = rp?.units_per_cell ?? works?.road.units_per_cell ?? 0;
+          const months = Math.ceil(units / Math.max(1, works?.crew_per_front ?? 1));
+          return `<tr><td>${t(S.ROAD_CLASS[c]!)}</td><td class="n">${yuan(units * (works?.road.yuan_per_cell ?? 0) / Math.max(1, works?.road.units_per_cell ?? 1))}</td>
+            <td class="n">${num(rp?.capacity_t_month ?? 0)} ${t(S.T.tonMonth)}</td><td class="n">${num(months)} ${t(S.T.month)}</td></tr>`;
+        }).join('')}</table>
+      <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${paceRow(v)}`;
+  } else if (k === 'power' || k === 'station' || k === 'facility') {
+    const structures = works?.structures;
+    if (k === 'facility') {
+      const types = Object.keys(works?.facilities ?? {});
+      const spec = works?.facilities[ui.opts.facility] ?? Object.values(works?.facilities ?? {})[0];
+      body += `<label>${t(S.T.facilityType)} <select data-ui="facility">${types.map((f) =>
+        `<option value="${esc(f)}" ${ui.opts.facility === f ? 'selected' : ''}>${t(S.FACILITY[f] ?? { zh: f, en: f })}</option>`).join('')}</select></label>`;
+      if (spec) body += structureNumbers(v, spec, 'facility');
+      body += paceRow(v);
+    } else if (structures) {
+      body += structureNumbers(v, structures[k === 'power' ? 'power_substation' : 'power_station'], k);
+    }
   }
   return `<h3>${t(S.TOOL[k]!)}</h3>${body}`;
 }
@@ -298,13 +363,25 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   if (plan.kind === 'refused') return `<div class="refused">${t(plan.what)}${plan.detail ? `<div class="muted">${diag(plan.detail)}</div>` : ''}</div>`;
   if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}: ${t(plan.label)}</div>`;
   const p = plan.preview;
-  return `${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}<table>
+  // R13 B3: the active zone type, and the pre-flight check before the mouse comes up
+  const zoneAction = plan.actions.find((a) => a.type === 'create_zone');
+  const use = zoneAction?.type === 'create_zone' ? S.LAND_USE[zoneAction.use] : undefined;
+  const zone = p.zone ? `<div class="preflight"><b>${t(S.T.preflight)}</b>
+    <table>${tr(S.T.cells, num(p.zone.total))}${tr(S.T.formableCount, num(p.zone.formable))}
+      ${tr(S.T.excludedCount, num(p.zone.excluded))}${tr(S.T.accessCount, `${num(p.zone.roadAccess)} / ${num(p.zone.formable)}`)}</table>
+    ${p.zone.roadAccess === 0 ? `<div class="down">${t(S.T.noAccessWarn)}</div>` : ''}</div>` : '';
+  const structure = p.structure ? `${tr(S.T.capacityCol, t(p.structure.capacity))}
+    ${tr(S.T.attachedRoad, `${p.structure.attach[0]},${p.structure.attach[1]} · ${t(p.structure.attached ? S.T.roadAccess : S.T.noRoadAccess)}`)}
+    ${tr(S.T.buildMonthsCol, `${num(p.structure.months)} ${t(S.T.month)}`)}` : '';
+  return `${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}: ${t(use)}</div>` : ''}<table>
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
     ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd ? ` + $${num(p.forexUsd)}` : ''}`)}
     ${p.compensation ? tr(S.OBLIGATION.compensation!, yuan(p.compensation)) : ''}
     ${Object.keys(p.byClass).length > 0 ? tr(S.T.landCover, Object.entries(p.byClass).map(([k, n]) => `${t(S.LAND_COVER[k]!)} ${num(n!)}`).join(', ')) : ''}
     ${p.orders ? `${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(pool)}`)}${tr(S.T.months, num(p.months))}` : ''}
+    ${structure}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
+    ${zone}
     ${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
 }
 
@@ -350,6 +427,7 @@ export function renderBriefing(v: View): string {
     return `<div>${t(f.name)}: ${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
   }).join('') || `<div class="muted">${t(S.T.noWorkFinished)}</div>`;
   const held = mostHeldBack(s, slice);
+  const dip = readinessNote(s, slice, x.lastTurnStart);
   // R9 (§11.2): the news since the previous turn's start, by desk, and the timed modifiers still in force
   const news = newsView(s, slice, x.lastTurnStart).map((g) => `<div class="desk"><h4>${t(S.DESK[g.desk] ?? { zh: g.desk, en: g.desk })}</h4>${g.items.map((n) =>
     n.text ? (n.letter ? `<article class="news letter"><div class="letterhead">${t(n.name)}</div><p>${t(n.text)}</p></article>`
@@ -359,6 +437,7 @@ export function renderBriefing(v: View): string {
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
     <div class="modal-body"><h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
+    ${dip ? `<div class="hint">${t(dip)}</div>` : ''}
     <h3>${t(S.T.workFinished)}</h3>${fin}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}: ${t(constraintLabel(held.constraint))} (${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)})</div>`
       : `<div class="muted">${t(S.T.nothingHeld)}</div>`}</div>
@@ -460,6 +539,7 @@ function drawerReadiness(v: View): string {
     <div class="readitarget">${target}</div>
     <div class="readiparts">${parts.map(([k, n]) => { const d = partDelta(k); return `<div class="${k === weakest ? 'weak' : ''}"><span>${t(labels[k]!)}</span>${bar(n)}<b>${pct(n)}</b>${d === undefined || Math.abs(d) < 0.0005 ? '' : `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '-'}${(100 * Math.abs(d)).toFixed(1)} ${t(S.T.points)}</span>`}</div>`; }).join('')}</div>
     <div class="muted">${t(S.T.weakestPart)}: ${t(labels[weakest]!)}${r.newFirms ? ` · ${num(r.newFirms)} ${t(S.T.newFirms)}` : ''}</div>
+    ${(() => { const note = readinessNote(x.state, slice, x.lastTurnStart); return note ? `<div class="hint">${t(note)}</div>` : ''; })()}
     <div class="hint">${t(S.T.readinessExplainer)}</div>`;
 }
 
@@ -467,15 +547,35 @@ function drawerBudget(v: View): string {
   const t = tx(v.lang), tr = row(v.lang);
   const l = ledgerView(v.x.state, v.slice);
   const m = commitments(v.x.state, v.slice, queuedBudget(v.x));
+  const ft = fiscalTestView(v.x.state, v.slice), cv = creditView(v.x.state, v.slice);
+  const queuedCredit = v.x.queue.reduce((n, a) => n + (a.type === 'draw_credit' ? a.amount : 0), 0);
+  const presets = cv && cv.room > 0 ? [...new Set([cv.room, Math.floor(cv.room / 2 / 1e4) * 1e4, Math.floor(cv.room / 4 / 1e4) * 1e4])]
+    .filter((n) => n > 0) : [];
+  // R13 B3/B4: the grant-free fiscal test and the credit line are visible during play, not only at the verdict
+  const credit = !cv ? `<div class="muted">${t(S.T.unlockLater)}</div>` : `
+    <table>${tr(S.T.creditRoom, yuan(cv.room))}${tr(S.T.rate, pct(cv.rate))}${tr(S.T.grace, num(cv.grace))}${tr(S.T.term, num(cv.term))}
+      ${tr(S.T.creditBankShareMax, pct(cv.shareMax))}${tr(S.T.creditCeiling, `×${num(cv.ceiling)}`)}
+      ${cv.open ? '' : tr(S.T.creditLine, `${t(S.T.opensAt)} ${formatYM(cv.from)}`)}</table>
+    ${cv.locked ? lockedButton(cv.locked, v.lang, t(S.T.drawCredit))
+      : presets.length ? `<div class="opts">${presets.map((n) => `<button data-act="drawCredit" data-amount="${n}" ${off(v)}>${t(S.T.drawCredit)} ${yuan(n)}</button>`).join('')}</div>`
+      : `<div class="muted">${t(S.T.creditNoRoom)}</div>`}
+    ${queuedCredit > 0 ? `<div class="hint up" role="status">${t(S.T.creditQueued)}: ${yuan(queuedCredit)}</div>` : ''}
+    <div class="hint">${t(S.T.creditHint)}</div>`;
   return `<div class="muted">${t(l.regime)}</div>
     <h2>${t(S.T.recurring)}</h2><table>${tr(S.T.revenue, yuan(l.recurring.revenue))}${tr(S.T.due, yuan(l.recurring.due))}
       ${tr(S.T.available, yuan(l.recurring.available))}${tr(S.T.perYear, yuan(l.recurring.perYear))}</table>
+    <h2>${t(S.T.fiscalExGrant)}</h2><table>${tr(S.T.revenueLastMonth, yuan(ft.revenue))}${tr(S.T.grantOfRevenue, yuan(ft.grant))}
+      ${tr(S.T.due, yuan(ft.due))}${tr(S.T.balanceExGrant, yuan(ft.exGrant))}</table>
+    <h2>${t(S.T.grantSchedule)}</h2><table>${tr(S.T.grantFactor, pct(ft.grantFactor))}${tr(S.T.grantMonthly, yuan(ft.grantBase * ft.grantFactor))}
+      ${ft.scheduled.map((e) => tr({ zh: e.at, en: e.at }, `×${e.factor}`)).join('')}</table>
     <h2>${t(S.T.projectsView)}</h2><table>${tr(S.T.funds, yuan(l.projects.funds))}${tr(S.T.unspent, yuan(l.projects.unspent))}
       ${tr(S.T.available, yuan(l.projects.available))}${tr(S.T.borrowing, yuan(l.borrowing))}${tr(S.T.forex, `$${num(l.forexUsd)}`)}</table>
     <h2>${t(S.T.committed)}</h2><table>${tr(S.T.unspent, yuan(m.live))}${tr(S.T.queuedThisTurn, yuan(m.queued))}${tr(S.T.oneOffDue, yuan(m.oneOff))}
       ${tr(S.T.committed, yuan(m.committed))}${tr(S.T.afterCommitments, yuan(m.projected))}</table>
+    <h2>${t(S.T.creditLine)}</h2>${credit}
     <h2>${t(S.T.obligations)}</h2><table>${l.obligations.map((o) => tr(o.label, yuan(o.value))).join('')}</table>
-    <h2>${t(S.T.loans)}</h2>${l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
+    <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>
+    ${l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
       <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('') || `<div class="muted">${t(S.T.noLoans)}</div>`}`;
 }
 
@@ -506,8 +606,24 @@ function drawerEconomy(v: View): string {
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
   const pw = powerView(s, v.slice);
   const queuedBuyKw = v.x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
+  // R13 B3: GDP by sector with the quarter's deltas, and the one-line cause of the movement
+  const sectors = gdpSectorView(s), drivers = gdpDrivers(s, v.slice), comm = commercialView(s, v.slice);
+  const sectorRows = sectors.map((r) => `<tr><td>${t(r.label)}${r.share !== undefined ? ` <span class="muted">${pct(r.share)}</span>` : ''}</td>
+    <td class="n">${yuan(r.value)}</td><td class="n">${delta(r.delta, true)}</td></tr>`).join('');
   return `<h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
+    <h2>${t(S.T.gdpBySector)}</h2><table><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.gdpDeltaPrev)}</td></tr>
+      ${sectorRows}</table>
+    <h2>${t(S.T.whatMovedGdp)}</h2><table>
+      ${tr(S.T.powerFactorLine, `${pct(drivers.powerFactor)}${drivers.powerFactor < 0.999 ? ` · ${t(S.T.powerThrottled)}` : ''}`)}
+      ${tr(S.T.vacancies, num(drivers.vacancies))}
+      ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[drivers.quotaLevel] ?? { zh: drivers.quotaLevel, en: drivers.quotaLevel }))}</table>
+    <h2>${t(S.T.commercialDemand)}</h2><table>
+      ${tr(S.T.commercialDemand, `${comm.low ? t(S.T.low) : t(S.T.demandOk)} · ${pct(comm.level)}`)}
+      ${tr(S.T.tertiaryShare, `${pct(comm.tertiaryShare)} · ${yuan(comm.tertiary)}`)}
+      ${tr(S.T.tradingFirms, num(comm.trading))}${tr(S.T.forexCue, `$${num(comm.forex)}`)}
+      ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[comm.quota] ?? { zh: comm.quota, en: comm.quota }))}</table>
+    <div class="hint">${t(S.T.commercialUpside)}</div>
     <h2>${t(S.T.powerPool)}</h2><table>${tr(S.T.powerLocal, num(pw.local))}${tr(S.T.powerBought, num(pw.imported))}
       ${tr(S.T.powerOnOrder, num(pw.onOrder))}${tr(S.T.powerStations, num(pw.stations))}${tr(S.T.powerSited, num(pw.sited))}${tr(S.T.powerSpare, num(pw.spare))}
       ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
@@ -515,6 +631,13 @@ function drawerEconomy(v: View): string {
     ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)   // R9 (§11.2)
       : `<button data-act="buyPower" data-kw="${pw.step}" ${pw.step > 0 ? off(v) : 'disabled'}>${t(S.T.buyPower)} ${num(pw.step)} kW</button>`}
     ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
+    <h2>${t(S.T.powerByArea)}</h2><table><tr><td></td><td class="n">${t(S.T.areaNeed)}</td><td class="n">${t(S.T.areaLocalPlant)}</td>
+      <td class="n">${t(S.T.areaDelivered)}</td><td class="n">${t(S.T.areaSupplied)}</td></tr>
+      ${pw.areas.map((a) => `<tr><td>${t(areaName(s, a.id))}</td><td class="n">${num(a.need)}</td><td class="n">${num(a.local)}</td>
+        <td class="n">${num(a.delivered)}</td><td class="n">${pct(a.share)}</td></tr>`).join('')}</table>
+    <h2>${t(S.T.stationsBuilding)}</h2>${pw.stationsBuilding.length ? pw.stationsBuilding.map((q) =>
+      `<div>#${q.id} ${t(areaName(s, q.area))} · ${num(q.done)} / ${num(q.total)}${q.monthsLeft !== undefined ? ` · ${t(S.T.monthsLeft)} ${num(q.monthsLeft)}` : ''}</div>`).join('')
+      : `<div class="muted">${t(S.T.none)}</div>`}
     <h2>${t(S.T.utilities)}</h2><table>${areas.map((a) => tr(a.name, `${num(a.utilities.powerCap)} kW`)).join('')}</table>${drawerFreight(v)}`;
 }
 
@@ -534,28 +657,38 @@ function drawerPolitics(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), { x } = v, p = x.state.policy;
   const lv = leadersView(x.state, v.slice), m = lv.mandate;
   const r = reviewView(x.state, v.slice);
+  const sc = scrutinyView(x.state, v.slice), mood = migrantMood(x.state);
   const fmt = (share: boolean, n: number, indicator?: string) =>
     (share ? pct(n) : indicator === 'projects_completed' ? n.toFixed(1) : num(n));
-  const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div>${t(S.T.projected)}: ${r.next.score.toFixed(2)}</div>
+  const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div class="muted">${t(S.T.reviewTargetsAll)}</div><div>${t(S.T.projected)}: ${r.next.score.toFixed(2)}</div>
       <table><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.target)}</td></tr>
       ${r.next.items.map((i) => `<tr><td>${t(i.label)}${bar(i.score)}</td><td class="n">${fmt(i.share, i.value, i.indicator)}</td><td class="n">${fmt(i.share, i.target, i.indicator)}</td></tr>`).join('')}</table>
       <div class="muted">${t(S.T.projectsCompletedHint)}</div>`
     : `<div class="muted">${t(S.T.noReviewLeft)}</div>`;
   // R13 A2: the levers the player can pull this quarter, and this year's review, sit above the fold;
-  // the mandate, the leaders, their replacements and the reviews held follow below.
+  // R13 B3 adds the scrutiny sources, risk thresholds, the policy trade-offs and migrants' mood.
   return `<h2>${t(S.T.enforcement)}</h2><div class="opts">${ENFORCEMENT_LEVELS.map((n) => {
       const lock = n !== p.enforcement ? gateLock(v.x.state, v.slice, 'policy.enforcement') : undefined;   // R9 (§11.2)
       return lock ? lockedButton(lock, v.lang, t(S.ENFORCEMENT[n]!))
         : `<button data-act="enforce" data-v="${n}" class="${p.enforcement === n ? 'sel' : ''}" ${off(v)}>${t(S.ENFORCEMENT[n]!)}</button>`;
-    }).join('')}</div>
+    }).join('')}</div><div class="hint">${t(S.T.enforceHint)}</div>
     <h2>${t(S.T.importQuota)}</h2><div class="opts">${IMPORT_QUOTAS.map((n) => {
       const cur = p.importQuota ?? 'balanced';                    // R10d (§5.13)
       const lock = n !== cur ? gateLock(v.x.state, v.slice, 'policy.import_quota') : undefined;
       return lock ? lockedButton(lock, v.lang, t(S.IMPORT_QUOTA[n]!))
         : `<button data-act="quota" data-v="${n}" class="${cur === n ? 'sel' : ''}" ${off(v)}>${t(S.IMPORT_QUOTA[n]!)}</button>`;
-    }).join('')}</div>
-    <h2>${t(S.T.permits)}</h2><div class="opts">${PERMIT_REGIMES.map((n) => `<button data-act="permit" data-v="${n}" class="${p.permitRegime === n ? 'sel' : ''}" ${off(v)}>${t(S.PERMIT[n]!)}</button>`).join('')}</div>`
+    }).join('')}</div><div class="hint">${t(S.T.quotaHint)}</div>
+    <h2>${t(S.T.permits)}</h2><div class="opts">${PERMIT_REGIMES.map((n) => `<button data-act="permit" data-v="${n}" class="${p.permitRegime === n ? 'sel' : ''}" ${off(v)}>${t(S.PERMIT[n]!)}</button>`).join('')}</div>
+    <div class="hint">${t(S.T.permitHint)}</div>`
     + next
+    + `<h2>${t(S.T.scrutinySources)}</h2><table>${sc.drivers.map((d) =>
+      tr(d.label, `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(1)}`)).join('')}
+      ${tr(S.T.margin, `${sc.total >= 0 ? '+' : '−'}${Math.abs(sc.total).toFixed(1)}`)}</table>
+      <div class="muted">${t(S.T.scrutinyEventsNote)}</div>
+      ${sweepActive(x.state) ? `<div class="hint down">${t(S.T.sweepInForce)}</div>` : ''}
+    <h2>${t(S.T.scrutinyRiskLine)}</h2><table>${tr(S.T.riskLine, `${num(sc.threshold)} · ${num(sc.quarters)} ${t(S.T.quarters)}`)}
+      ${tr(S.T.reviewPassMark, sc.passMark.toFixed(2))}</table>
+    ${mood ? `<div class="line">${t(S.T.migrantsMood)}: ${pct(mood.mood)} · ${t(S.MOOD[mood.band])}</div>` : ''}`
     + `<h2>${t(S.T.mandate)}</h2><div>${m.priority ? `${t(m.priority)} · ${t(m.met ? S.T.mandateMet : S.T.mandateOpen)}` : `<span class="muted">${t(S.T.noMandate)}</span>`}</div>`
     + lv.leaders.map((l) => `<div class="card"><div class="portrait">${esc([...pick(l.name, v.lang)][0] ?? '?')}</div><h3>${t(l.role)} · ${t(l.name)}</h3>
       <div class="muted">${l.traits.map(t).join(' · ')}</div>
@@ -599,15 +732,29 @@ export function renderVerdict(v: View): string | undefined {
       ${tr(S.T.briefingLoan, yuan(vd.briefingLoan))}
       ${tr(S.T.wage, yuan(vd.wageMonth))}${tr(S.T.sheds, num(vd.shedBeds))}
       ${tr(S.T.forexBurned, `$${num(vd.forex.burnedUsd)} · $${num(vd.forex.earnedUsd)} · $${num(vd.forex.quotaUsd)}`)}</table>` : `<div class="muted">${t(S.T.ended)} · ${formatYM(x.state.date)}</div>`}
+    ${vd ? (() => {
+      const threshold = slice.params.climate.failure_threshold, target = illegalTargetOf(x.state, slice);
+      return `<h2>${t(S.T.verdictMargins)}</h2><table>
+        ${tr(S.T.riskLine, num(threshold))}
+        ${tr(S.T.scrutiny, `${num(vd.scrutiny)} / ${num(threshold)} · ${t(vd.scrutiny <= threshold ? S.T.within : S.T.over)}`)}
+        ${tr(S.T.margin, `${vd.scrutiny <= threshold ? '−' : '+'}${num(Math.abs(threshold - vd.scrutiny))}`)}
+        ${tr(S.T.illegalShare, `${pct(vd.illegalShare)} / ${pct(target)} · ${t(vd.illegalShare <= target ? S.T.within : S.T.over)}`)}
+        ${tr(S.T.margin, `${vd.illegalShare <= target ? '−' : '+'}${(100 * Math.abs(target - vd.illegalShare)).toFixed(1)} ${t(S.T.points)}`)}</table>`;
+    })() : ''}
     <h2>${t(S.T.held)}</h2>${reviewView(x.state, slice).held.map((r) => `<div>${r.at}: ${r.score.toFixed(2)} ${t(r.pass ? S.T.pass : S.T.fail)}</div>`).join('')}
     <button class="go" data-act="restart">${t(S.T.restart)}</button>`;
 }
 
 /** The hover readout for a cell (plain text): the cell, its area and zone, a site or route there, and road access. */
-export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang'>, c: { x: number; y: number; area: number }): string {
+export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang' | 'ui'>, c: { x: number; y: number; area: number }): string {
   const { x, slice, lang } = v, s = x.state, p = (l: L) => pick(l, lang);
   const z = s.zones.find((q) => q.runs.some(([y, x0, x1]) => y === c.y && c.x >= x0 && c.x <= x1));
   let out = `${c.x},${c.y}${c.area ? ` · ${p(areaName(s, c.area))}` : ''}${z ? ` · ${p(zoneName(s, slice, z.id))}` : ''}`;
+  // R13 B3: the Zone tool names the use the next drag will take (or the zone's own use under the pointer)
+  if (v.ui.tool === 'zone') {
+    const use = z ? z.use : v.ui.opts.use;
+    out += ` · ${p(S.T.zoneTypeActive)}: ${p(S.LAND_USE[use] ?? { zh: use, en: use })}`;
+  }
   const site = slice.startSites.find((q) => q.cell[0] === c.x && q.cell[1] === c.y);
   if (site) out += ` · ${bi(siteName(site))}`;
   const index = c.y * s.grid.width + c.x;
@@ -618,6 +765,12 @@ export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang'>, c: { x: number;
   if (z && !spatial.roads.component.has(index)) {
     const reach = spatial.frontage.get(index);
     out += reach ? ` · ${p(S.T.roadAccess)}: ${reach.depth}/${slice.startNetwork.maxFrontageDepth}` : ` · ${p(S.T.noRoadAccess)}`;
+  }
+  // R13 B3: an unzoned cell reads the frontage it would get, so scouting beside a road is never "no access"
+  if (!z && !spatial.roads.component.has(index)) {
+    const reach = zoneFrontage(spatial.roads, [index], slice.startNetwork.maxFrontageDepth).get(index);
+    out += reach ? ` · ${p(S.T.frontageIfZoned)}: ${p(S.T.depth)} ${reach.depth}/${slice.startNetwork.maxFrontageDepth}`
+      : ` · ${p(S.T.noFrontageNear)} (${slice.startNetwork.maxFrontageDepth})`;
   }
   return out;
 }

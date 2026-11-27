@@ -162,6 +162,8 @@ export class SliceMap {
   private zoneEdges: HTMLCanvasElement | null = null;
   private scene: Scene | null = null;
   private pending = false;
+  /** R13 B3: the structure tool's hover ghost, drawn before the click. */
+  private ghost: { cell: number; ok: boolean; attach?: readonly [number, number] } | null = null;
   /** Left drags draw with a build tool; otherwise they pan. Right-drag always pans, even while building (R11.1). */
   drawMode = false;
   private zoneMode = false;
@@ -201,6 +203,11 @@ export class SliceMap {
     this.request();
   }
   setDrawMode(on: boolean) { this.drawMode = on; this.canvas.classList.toggle('drawing', on); }
+  /** R13 B3: the hover ghost for a single-click structure tool; null clears it. */
+  setGhost(g: { cell: number; ok: boolean; attach?: readonly [number, number] } | null) {
+    this.ghost = g;
+    this.request();
+  }
   /** R11.1: the Zoning tool marks the land a zone cannot use, like the farmland cover does. */
   setZoneMode(on: boolean) { this.zoneMode = on; this.request(); }
   /** Screen pixels per cell. */
@@ -327,6 +334,25 @@ export class SliceMap {
       ctx.setLineDash([]);
       ctx.strokeStyle = '#f3ecd8'; ctx.lineWidth = Math.max(4 * px, 0.18); ctx.strokeRect(sc.selected.x, sc.selected.y, 1, 1);
       ctx.strokeStyle = '#5c1f24'; ctx.lineWidth = Math.max(2 * px, 0.08); ctx.strokeRect(sc.selected.x, sc.selected.y, 1, 1);
+    }
+    if (this.ghost) {
+      // R13 B3: a translucent footprint and its road attachment, green when it would build, red when refused
+      const g = this.ghost, gx = g.cell % W, gy = Math.floor(g.cell / W);
+      ctx.save();
+      ctx.fillStyle = g.ok ? 'rgba(120,200,120,.42)' : 'rgba(220,70,60,.42)';
+      ctx.fillRect(gx, gy, 1, 1);
+      ctx.strokeStyle = g.ok ? '#2f5d34' : '#8f2622';
+      ctx.lineWidth = Math.max(3 * px, .1);
+      ctx.setLineDash([3 * px, 2 * px]);
+      ctx.strokeRect(gx + .06, gy + .06, .88, .88);
+      if (g.attach) {
+        ctx.setLineDash([]);
+        ctx.lineWidth = Math.max(3 * px, .1);
+        ctx.beginPath(); ctx.moveTo(gx + .5, gy + .5); ctx.lineTo(g.attach[0] + .5, g.attach[1] + .5); ctx.stroke();
+        ctx.fillStyle = g.ok ? '#2f5d34' : '#8f2622';
+        ctx.fillRect(g.attach[0] + .22, g.attach[1] + .22, .56, .56);
+      }
+      ctx.restore();
     }
     if (sc.tutorial) {
       // R11.1: the suggested first block, drawn as a gold surveyed outline with its label.

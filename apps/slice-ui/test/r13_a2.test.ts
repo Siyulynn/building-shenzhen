@@ -59,8 +59,9 @@ describe('R13 A2 — Politics: levers and the review above the fold', () => {
         expect(html.indexOf(act), act).toBeLessThan(html.indexOf('class="portrait"'));
       }
       expect(html.indexOf(text(S.T.thisYear, lang))).toBeLessThan(html.indexOf('class="portrait"'));
-      // the baseline gate checks are untouched: a locked lever still names its opener in a tooltip only
-      expect(html).not.toContain('class="opens"');
+      // R13 B3: a locked lever names its opener inline as well as in the tooltip
+      expect(html).toContain('class="opens"');
+      expect(html).toContain(S.T.opensWith[lang]);
     });
   }
 });

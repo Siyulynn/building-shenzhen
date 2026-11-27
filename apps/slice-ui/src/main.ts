@@ -37,6 +37,8 @@ let x: Session = newSession(slice, seed);
 const historical = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width);
 const ui: UiState = initialUi(slice);
 let plan: Plan | null = null;                      // the gesture being drawn, and its preview
+let hoverCell: { x: number; y: number } | null = null;   // R13 B3: the cell under the pointer
+let hoverPlan: Plan | null = null;                       // R13 B3: a structure's ghost preview, before the click
 let cursor = { x: 0, y: 0 };
 let briefingShown = false, decisionsShown = false;  // reset a modal's scroll only when it opens
 let lastDrawer: DrawerId | null = null;             // R13 A2: keep the drawer's scroll while the same drawer stays open
@@ -50,6 +52,18 @@ const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.c
 const view = (): View => ({ slice, x, ui, lang, historical: historical ?? undefined,
   selectedSite: ui.selected ? siteAt(ui.selected) : undefined });
 const isBuildTool = (t: Tool) => BUILD_TOOLS.includes(t);
+/** R13 B3: the single-click structure tools get a hover ghost and a pre-click card. */
+const isStructureTool = (t: Tool) => t === 'power' || t === 'station' || t === 'facility';
+const cellIndex = (c: { x: number; y: number }) => c.y * x.state.grid.width + c.x;
+
+/** R13 B3: recompute the hover plan/ghost from the current tool, state and pointer cell. */
+function updateGhost(): void {
+  const on = isStructureTool(ui.tool) && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer && hoverCell !== null;
+  if (!on || !hoverCell) { hoverPlan = null; map.setGhost(null); return; }
+  hoverPlan = planGesture(x, ui.opts, { tool: ui.tool, from: [hoverCell.x, hoverCell.y], to: [hoverCell.x, hoverCell.y] });
+  const attach = hoverPlan.kind === 'actions' ? hoverPlan.preview.structure?.attach : undefined;
+  map.setGhost({ cell: cellIndex(hoverCell), ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
+}
 
 function gesture(from: Cell, to: Cell, done: boolean): void {
   const p = planGesture(x, ui.opts, { tool: ui.tool, from: [from.x, from.y], to: [to.x, to.y] });
@@ -69,7 +83,9 @@ function leaveBriefing(): void {
 const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBorder, {
   hover: (c, client) => {
     cursor = client;
+    hoverCell = c ? { x: c.x, y: c.y } : null;
     $('hover').textContent = c ? hoverText(view(), c) : '';
+    updateGhost();
     placePreview();
   },
   click: (c) => {
@@ -112,8 +128,9 @@ bindTutorialDrag();
 
 function placePreview(): void {
   const el = $('preview');
-  if (!plan || plan.kind === 'none') { el.style.display = 'none'; return; }
-  el.innerHTML = renderPreview(plan, { x, lang, slice });
+  const active = plan ?? hoverPlan;
+  if (!active || active.kind === 'none') { el.style.display = 'none'; return; }
+  el.innerHTML = renderPreview(active, { x, lang, slice });
   el.style.display = 'block';
   // R11.2: clamp the preview to the window and put it above/left near the bottom-right stack.
   const w = el.offsetWidth || 240, h = el.offsetHeight || 120;
@@ -192,6 +209,7 @@ function render(): void {
     tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null }));
   map.setDrawMode(isBuildTool(ui.tool) && x.mode === 'turn');
   map.setZoneMode(ui.tool === 'zone' && x.mode === 'turn');
+  updateGhost();                                       // R13 B3: the structure ghost follows the tool and state
   if (tut?.step === 3 && tutorialFocusStep !== 3) { map.centerOn(tut.cells ?? []); tutorialFocusStep = 3; }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
   placePreview();
@@ -315,6 +333,14 @@ document.addEventListener('click', (e) => {
       if (ui.drawer !== null) { ui.briefing = false; ui.decisions = false; }
       break;
     case 'closeDrawer': ui.drawer = null; break;
+    case 'bottleneck': {
+      // R13 B1: a sick pill opens its drawer and, when it has one, its overlay at the same time
+      if (ui.decisions && unanswered(x).length) return;
+      if (d.overlay) ui.layer = d.overlay as OverlayLayer;
+      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
+      ui.decisions = false; ui.briefing = false;
+      break;
+    }
     case 'decisions': ui.decisions = !ui.decisions; ui.briefing = false; if (ui.decisions) ui.drawer = null; break;
     case 'closeDecisions': ui.decisions = false; break;
     case 'briefing': ui.briefing = true; ui.decisions = false; ui.drawer = null; break;
@@ -349,6 +375,11 @@ document.addEventListener('click', (e) => {
       const kw = Number(d.kw);
       ui.toast = { zh: `+${kw} kW · ${T.powerBuyQueued.zh}`, en: `+${kw} kW · ${T.powerBuyQueued.en}` };
       return act({ type: 'buy_power', kw });
+    }
+    case 'drawCredit': {
+      const amount = Number(d.amount);
+      ui.toast = { zh: `+¥${amount.toLocaleString('en-US')} · ${T.creditQueued.zh}`, en: `+¥${amount.toLocaleString('en-US')} · ${T.creditQueued.en}` };
+      return act({ type: 'draw_credit', amount });
     }
     case 'pauseOrder': return act({ type: 'set_works_paused', order: Number(d.id), paused: d.paused === '1' });
     case 'orderCrews': {

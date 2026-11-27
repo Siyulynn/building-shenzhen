@@ -5,13 +5,14 @@
  */
 import {
   applyTurnAction, cellsOfRuns, expandPath, liveOrder, playableAreaOf, previewWorks, runsOfCells, templateZoneAction,
+  isFormable, landCoverAt, spatialViews, zoneFrontage,
   type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
   type ValidationCode, type ValidationMeta,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { actionLabel, clipZone, formatValidationError, previewZone, queuedZoneIds } from './views.js';
+import { actionLabel, clipZone, formatValidationError, num, previewZone, queuedZoneIds } from './views.js';
 
 export const TOOLS = ['select', 'road', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -34,6 +35,10 @@ export interface GesturePreview {
   pace?: { monthsSaved: number; extraYuan: number };   // R9 (§5.6): against the same orders at normal pace
   compensation: number;                       // R8a (§5.5): land compensation owed next month
   byClass: Partial<Record<string, number>>;   // service cells by land-cover class
+  /** R13 B3: a zone's pre-flight counts: cells zoned, formable, excluded by terrain, and with road access. */
+  zone?: { total: number; formable: number; excluded: number; roadAccess: number };
+  /** R13 B3: a structure's capacity, road attachment and build months before the click. */
+  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number };
 }
 export type Plan =
   | { kind: 'none' }
@@ -139,7 +144,20 @@ function zonePlan(x: Session, o: ToolOptions, a: PlayerAction & { type: 'create_
   const zone = nextQueuedZone(x);
   const actions: PlayerAction[] = [a, ...(o.planOnly ? [] : [{ type: 'commit_works' as const, zone }])];
   const first = cellsOfRuns(a.runs, x.state.grid)[0]!;
-  return tryActions(x, actions, playableAreaOf(x.state, first), cellsOfRuns(a.runs, x.state.grid).length);
+  const plan = tryActions(x, actions, playableAreaOf(x.state, first), cellsOfRuns(a.runs, x.state.grid).length);
+  // R13 B3: the pre-flight check before the mouse comes up
+  if (plan.kind === 'actions') plan.preview.zone = zonePreflight(x, a.runs);
+  return plan;
+}
+
+/** R13 B3: how many zoned cells can actually be formed, and how many have road access if zoned. */
+export function zonePreflight(x: Session, runs: CellRuns): { total: number; formable: number; excluded: number; roadAccess: number } {
+  const s = x.state, lc = x.slice.tick.landcover;
+  const cells = cellsOfRuns(runs, s.grid);
+  const roads = spatialViews(s, x.slice.startNetwork).roads;
+  const formable = cells.filter((c) => (!lc || isFormable(lc, c)) && !roads.component.has(c));
+  const reach = zoneFrontage(roads, formable, x.slice.startNetwork.maxFrontageDepth);
+  return { total: cells.length, formable: formable.length, excluded: cells.length - formable.length, roadAccess: reach.size };
 }
 
 /** Road cells now and this turn: the start network's, the built ones, live orders' paths and queued paths. */
@@ -261,7 +279,20 @@ function planGestureAt(x: Session, o: ToolOptions, g: Gesture): Plan {
       const a: PlayerAction = g.tool === 'facility'
         ? { type: 'place_structure', kind: 'facility', facility: o.facility, cell: [g.to[0], g.to[1]], attach }
         : { type: 'place_structure', kind: g.tool === 'station' ? 'power_station' : 'power_substation', cell: [g.to[0], g.to[1]], attach };
-      return tryActions(x, [a], playableAreaOf(s, idx(s, g.to)), 1, road ? undefined : S.T.noAttachRoad);
+      const plan = tryActions(x, [a], playableAreaOf(s, idx(s, g.to)), 1, road ? undefined : S.T.noAttachRoad);
+      // R13 B3: the hover ghost's numbers: capacity, attachment and build months before the click
+      if (plan.kind === 'actions' && s.grid) {
+        const w = x.slice.params.works;
+        const spec = g.tool === 'facility' ? w?.facilities[o.facility] : g.tool === 'station' ? w?.structures.power_station : w?.structures.power_substation;
+        if (spec) {
+          const capacity: L = g.tool === 'facility'
+            ? { zh: `${num(spec.capacity)} ${S.T.places.zh}`, en: `${num(spec.capacity)} ${S.T.places.en}` }
+            : { zh: `${num(spec.capacity)} kW`, en: `${num(spec.capacity)} kW` };
+          const buildMonths = (spec as { build_months?: number }).build_months ?? Math.ceil(spec.units / Math.max(1, w?.crew_per_front ?? 1));
+          plan.preview.structure = { capacity, attach, attached: road, months: buildMonths };
+        }
+      }
+      return plan;
     }
     case 'service': {
       const z = zonesNow(x).find((q) => inRuns(q.runs, g.from[0], g.from[1]));

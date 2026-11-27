@@ -9,8 +9,9 @@ import {
   readiness, firstWaveCards, zoneFrontage,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder,
-  VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, powerPool, importedKw, utilityShares,
+  VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
   firmFreight, freightContent, freightNetwork, crewPool, modifierLive,
+  constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, type ValidationCode, type ValidationMeta,
 } from '@sz/sim-core';
@@ -698,23 +699,23 @@ export function stageColor(w: Pick<CellWork, 'stage' | 'workDone' | 'workTotal'>
   const t = w.workDone / Math.max(1, w.workTotal);
   return [Math.round(120 - 60 * t), Math.round(160 + 40 * t), Math.round(255 - 135 * t), 200];
 }
-const ROAD_COLOR: RGBA = [245, 245, 235, 235], NO_REACH: RGBA = [220, 70, 60, 190], NO_DEMAND: RGBA = [170, 170, 170, 110];
+const ROAD_COLOR: RGBA = [24, 40, 56, 245], NO_REACH: RGBA = [190, 20, 30, 225], NO_DEMAND: RGBA = [40, 70, 90, 160];
 const POWER_COLOR: RGBA = [255, 220, 60, 255], WATER_COLOR: RGBA = [80, 170, 255, 255], FACILITY_COLOR: RGBA = [200, 120, 255, 255];
 const STATION_COLOR: RGBA = [255, 150, 60, 255];
-/** Frontage depth 1 (green) to the deepest reach (yellow). */
+/** Frontage depth 1 (deep blue) to the deepest reach (pale cyan): the network layer never reads as the Areas tint. */
 export function depthColor(depth: number, max: number): RGBA {
   const t = max > 1 ? (depth - 1) / (max - 1) : 0;
-  return [Math.round(80 + 170 * t), Math.round(200 + 20 * t), 90, 200];
+  return [Math.round(30 + 110 * t), Math.round(110 + 110 * t), Math.round(210 + 45 * t), 230];
 }
 /** A share or a level 0..1: red (0) to green (1). */
 export function shareColor(v: number): RGBA {
   const t = Math.max(0, Math.min(1, v));
-  return [Math.round(230 - 170 * t), Math.round(70 + 140 * t), 70, 210];
+  return [Math.round(230 - 170 * t), Math.round(70 + 140 * t), 70, 225];
 }
 export const RUNG_COLOR: Readonly<Record<Rung, RGBA>> = {
-  unbuildable: [90, 90, 90, 200], unzoned: [0, 0, 0, 0], not_queued: [200, 200, 200, 170], waiting: [230, 60, 60, 220],
-  no_frontage: [240, 120, 40, 220], servicing: [100, 150, 255, 200], utility: [250, 210, 40, 220], low_demand: [190, 120, 220, 210],
-  building: [120, 220, 230, 210], active: [60, 200, 120, 220],
+  unbuildable: [70, 55, 50, 210], unzoned: [0, 0, 0, 0], not_queued: [150, 150, 150, 200], waiting: [220, 30, 40, 230],
+  no_frontage: [190, 0, 150, 230], servicing: [30, 80, 220, 225], utility: [255, 130, 0, 235], low_demand: [150, 80, 220, 225],
+  building: [0, 150, 170, 225], active: [0, 150, 70, 225],
 };
 
 /** The area (playable or card-only) a cell belongs to, or 0. */
@@ -946,10 +947,29 @@ export function powerView(s: GameState, slice: Slice) {
   const pool = powerPool(s), bought = importedKw(s);
   const sited = s.firms.reduce((n, f) => n + f.powerKw, 0);
   const g = growthContent(slice);
-  const shares = utilityShares(s, placedSupply(s, g, (f) => isOpenFirm(f, s.date)));
+  const supply = placedSupply(s, g, (f) => isOpenFirm(f, s.date));
+  const shares = utilityShares(s, supply);
   const unmet = [...shares].filter(([, v]) => v < 1).map(([a]) => a).sort((a, b) => a - b);
   const I = slice.params.fiscal.power_import;
-  return { ...pool, onOrder: bought.pending, sited, spare: Math.max(0, pool.total - sited), unmet,
+  // R13 B3: each playable area's demand against its local plant and what substations deliver, with the pool share
+  const need = new Map<number, number>();
+  for (const f of s.firms) if (isOpenFirm(f, s.date)) need.set(f.area, (need.get(f.area) ?? 0) + f.powerKw);
+  const areaShare = poolShares(s, need, supply);
+  const areas = s.areas.filter((a) => a.access === 'playable').map((a) => ({
+    id: a.id, need: need.get(a.id) ?? 0, local: a.utilities.powerCap, delivered: supply.get(a.id)?.power ?? 0,
+    share: areaShare.get(a.id) ?? 1,
+  }));
+  // R13 B3: power stations under construction, with the engineering schedule's months left
+  const works = slice.params.works;
+  const monthsTotal = works?.structures.power_station.build_months ?? 0;
+  const unitsTotal = works?.structures.power_station.units ?? 0;
+  const stations = s.worksOrders.filter((o) => liveOrder(o) && o.placement?.kind === 'power_station').map((o) => {
+    const left = Math.max(0, o.unitsTotal - o.unitsDone);
+    const rate = monthsTotal > 0 ? unitsTotal / monthsTotal : 0;
+    return { id: o.id, area: playableAreaOf(s, o.placement!.cell), done: o.unitsDone, total: o.unitsTotal,
+      monthsLeft: rate > 0 ? Math.ceil(left / rate) : undefined };
+  });
+  return { ...pool, onOrder: bought.pending, sited, spare: Math.max(0, pool.total - sited), unmet, areas, stationsBuilding: stations,
     room: Math.max(0, I.max_kw - bought.arrived - bought.pending), step: Math.min(500, Math.max(0, I.max_kw - bought.arrived - bought.pending)) };
 }
 
@@ -1242,6 +1262,209 @@ export function targetsMet(s: GameState, slice: Slice): { met: number; of: numbe
   const r = reviewView(s, slice).next;
   if (!r) return { met: 0, of: 0 };
   return { met: r.items.filter((i) => i.score >= 1).length, of: r.items.length };
+}
+
+// ---- R13 B1: the persistent city bottleneck strip ----
+
+/** One clickable warning: what is wrong, its figures, and the drawer (with an optional overlay) that explains it. */
+export interface Bottleneck {
+  id: 'power' | 'stalled' | 'housing' | 'fiscal' | 'review' | 'idle';
+  rank: number; label: L; value: L; detail: L;
+  drawer: DrawerId; overlay?: OverlayLayer;
+}
+const grantPerMonth = (s: GameState): number => {
+  const recent = s.fiscal.ledger.filter((e) => e.type === 'grant' && e.date > s.date - 3);
+  const months = new Set(recent.map((e) => e.date)).size;
+  return months ? recent.reduce((a, e) => a + e.amount, 0) / months : 0;
+};
+/** The annual review's illegal-floor target (lower is better), from the next target; a tenth without content. */
+export function illegalTargetOf(s: GameState, slice: Slice): number {
+  return reviewView(s, slice).next?.items.find((i) => i.indicator === 'order_check')?.target ?? 0.1;
+}
+/**
+ * The city's bottlenecks, worst first (§11.2, R13 B1): power, stalled works, housing, fiscal/review risk and idle crews.
+ * A display ranking only: it reads existing views and never changes the sim. At most four are shown.
+ */
+export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
+  const out: Bottleneck[] = [];
+  // 1. the power pool: a deficit, or a spare margin too thin for the next firm
+  const pw = powerView(s, slice);
+  if (pw.sited > 0 && (pw.spare <= 0 || pw.spare < Math.max(pw.step, 0.05 * pw.total))) {
+    out.push({ id: 'power', rank: 1, label: S.T.bnPower, value: raw(`${num(pw.sited)} / ${num(pw.total)} kW`),
+      detail: cat(S.T.bnPowerHint, cat(S.T.bnSpare, raw(num(pw.spare)), ': '), ' · '), drawer: 'economy', overlay: 'utilities' });
+  }
+  // 2. stalled works and projects, naming the cause the queue gives
+  const causes = new Map<string, number>();
+  for (const o of s.worksOrders) if (liveOrder(o) && o.waiting) causes.set(o.waiting, (causes.get(o.waiting) ?? 0) + 1);
+  for (const x of s.fiscal.projects) if (liveProject(x) && x.waiting) causes.set(x.waiting, (causes.get(x.waiting) ?? 0) + 1);
+  const stalled = [...causes.values()].reduce((a, n) => a + n, 0);
+  if (stalled > 0) {
+    const order = ['access', 'finance', 'capacity', 'mobilization', 'frozen', 'paused'];
+    const parts = [...causes].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([k, n]) =>
+      cat(S.WAITING[k] ?? raw(k), raw(` ${num(n)}`), ' '));
+    out.push({ id: 'stalled', rank: 2, label: S.T.bnStalled, value: raw(num(stalled)),
+      detail: joinL(parts, ' · '), drawer: 'building' });
+  }
+  // 3. housing and labour: the turned away, or accessible vacancies piling up
+  const turned = s.housing.reduce((a, h) => a + h.turnedAway, 0), vacancies = last(s.history.vacancies);
+  if (turned > 0 || vacancies >= 250) {
+    out.push({ id: 'housing', rank: 3, label: S.T.bnHousing,
+      value: joinL([cat(S.T.turnedAway, raw(num(turned)), ' '), cat(S.T.vacancies, raw(num(vacancies)), ' ')], ' · '),
+      detail: S.T.bnHousingHint, drawer: 'population' });
+  }
+  // 4. fiscal and political risk: commitments, the grant-free balance, illegal floors and scrutiny
+  const issues: L[] = [];
+  let fiscalRisk = false, politicalRisk = false;
+  const projected = commitments(s, slice).projected;
+  if (projected < 0) { issues.push(cat(S.T.bnOverCommitted, raw(yuan(-projected)), ' · ')); fiscalRisk = true; }
+  const exGrant = last(s.history.revenue) - grantPerMonth(s) - last(s.history.obligationsDue);
+  if (exGrant < 0) { issues.push(cat(S.T.bnDeficitExGrant, raw(yuan(-exGrant)), ' · ')); fiscalRisk = true; }
+  const illegal = realIllegalShare(s), illegalTarget = illegalTargetOf(s, slice);
+  if (illegal > illegalTarget) { issues.push(cat(S.T.bnIllegalOver, raw(`${pct(illegal)} / ${pct(illegalTarget)}`), ' · ')); politicalRisk = true; }
+  const threshold = slice.params.climate.failure_threshold;
+  if (s.climate.scrutiny >= threshold / 2) { issues.push(cat(S.T.bnScrutinyHigh, raw(`${num(s.climate.scrutiny)} / ${num(threshold)}`), ' · ')); politicalRisk = true; }
+  if (issues.length) out.push({ id: 'fiscal', rank: 4, label: S.T.bnFiscal, value: issues[0]!, detail: joinL(issues, ' · '),
+    drawer: fiscalRisk || !politicalRisk ? 'budget' : 'politics' });
+  // 5. the annual review, in the quarter before December while a target is unmet
+  const review = reviewView(s, slice).next, met = targetsMet(s, slice);
+  const toDecember = (11 - (s.date % 12) + 12) % 12;
+  if (review && toDecember <= 3 && met.met < met.of) {
+    out.push({ id: 'review', rank: 4.5, label: S.T.bnReview, value: raw(`${met.met} / ${met.of}`),
+      detail: cat(S.T.bnTargetsLow, raw(`${review.score.toFixed(2)} / ${slice.params.review.pass_mark.toFixed(2)}`), ' · '), drawer: 'politics' });
+  }
+  // 6. crews with too little work
+  const crews = crewsView(s, slice), counts = worksCounts(s), idle = crews.total - crews.used;
+  if (counts.running > 0 && idle >= Math.max(100, crews.total * 0.5)) {
+    out.push({ id: 'idle', rank: 5, label: S.T.bnIdle, value: raw(`${num(idle)} / ${num(crews.total)}`), detail: S.T.bnIdleHint, drawer: 'building' });
+  }
+  return out.sort((a, b) => a.rank - b.rank).slice(0, 4);
+}
+
+/** The readiness dip a new firm's draw on the spare power margin explains, or undefined. */
+export function readinessNote(s: GameState, slice: Slice, before?: GameState): L | undefined {
+  const r = readinessView(s, slice, before);
+  if (!r.delta || !before || !(r.newFirms > 0) || !((r.delta.waterPower ?? 0) < -0.0005)) return undefined;
+  const after = r.waterPower, prev = after - (r.delta.waterPower ?? 0);
+  return { zh: `${S.T.readinessDipFirms.zh}：${S.T.readinessDipLine.zh} ${pct(prev)} → ${pct(after)}（${num(r.newFirms)} ${S.T.firms.zh}）。`,
+    en: `${S.T.readinessDipFirms.en}: ${S.T.readinessDipLine.en} ${pct(prev)} → ${pct(after)} (${num(r.newFirms)} ${S.T.firms.en.toLowerCase()}).` };
+}
+
+// ---- R13 B3: the Economy drawer's sector, power and commercial diagnostics ----
+
+export type SectorKey = 'primary' | 'secondary' | 'tertiary' | 'construction';
+/** The quarter's GDP by sector, its previous quarter and share of the total (construction is inside secondary). */
+export function gdpSectorView(s: GameState) {
+  const h = s.history.gdpSector;
+  const cur = (k: SectorKey) => sum(h[k].slice(-3)), prev = (k: SectorKey) => sum(h[k].slice(-6, -3));
+  const total = (['primary', 'secondary', 'tertiary'] as const).reduce((a, k) => a + cur(k), 0);
+  return (['primary', 'secondary', 'tertiary', 'construction'] as const).map((k) => ({
+    key: k, label: S.GDP_SECTOR[k]!, value: cur(k), previous: prev(k), delta: cur(k) - prev(k),
+    share: k === 'construction' || total <= 0 ? undefined : cur(k) / total,
+  }));
+}
+/** What moved GDP: the power pool's throttling factor, vacancies and the import approval setting. */
+export function gdpDrivers(s: GameState, slice: Slice) {
+  const shares = [...constraintContext(s, slice).shares.values()];
+  const powerFactor = shares.length ? sum(shares.map((x) => Math.min(x.power, x.water))) / shares.length : 1;
+  const q = quotaParams(slice.params, s.policy.importQuota);
+  return { powerFactor, vacancies: last(s.history.vacancies), quotaLevel: s.policy.importQuota ?? 'balanced', quotaDemand: q.demand_factor };
+}
+/** Commercial demand, tertiary GDP and the trading companies' forex cue. */
+export function commercialView(s: GameState, slice: Slice) {
+  const cue = icrCue(s, slice).c;
+  const view = gdpSectorView(s);
+  const tertiary = view.find((x) => x.key === 'tertiary')!;
+  const total = (['primary', 'secondary', 'tertiary'] as const).reduce((a, k) => a + (view.find((x) => x.key === k)?.value ?? 0), 0);
+  const trading = s.firms.filter((f) => isOpenFirm(f, s.date) && f.ownership === 'trading_company').length;
+  return { low: cue.low, level: cue.level, tertiary: tertiary.value, tertiaryShare: total > 0 ? tertiary.value / total : 0,
+    trading, forex: s.fiscal.balances.forex, quota: s.policy.importQuota ?? 'balanced' };
+}
+
+// ---- R13 B3: scrutiny's sources, risk thresholds and migrants' mood ----
+
+export interface ScrutinyDriver { label: L; value: number }
+/** The modelled monthly drivers of scrutiny, in the climate step's own terms, plus the fade. Pure. */
+export function scrutinyView(s: GameState, slice: Slice) {
+  const C = slice.params.climate, pf = C.permit_factor[s.policy.permitRegime];
+  // the import setting adds scrutiny only in a month whose forex balance fell (the climate step's own test)
+  const lastLedger = s.fiscal.ledger.reduce((a, e) => Math.max(a, e.date), s.date - 1);
+  const lastFx = s.fiscal.ledger.reduce((a, e) => a + (e.date === lastLedger && e.account === 'forex' ? e.amount : 0), 0);
+  const drivers: ScrutinyDriver[] = [
+    { label: S.T.illegalShare, value: C.gain.illegal_share * realIllegalShare(s) * pf },
+    { label: S.T.loosePermits, value: (s.policy.permitRegime === 'loose' ? C.gain.loose_permit : 0) * pf },
+    { label: S.T.scrutinySheds, value: (C.gain.shed_per_1000 ?? 0) * totalShedBeds(s, slice.params) / 1000 * pf },
+    { label: S.T.scrutinyQuota, value: lastFx < 0 ? quotaParams(slice.params, s.policy.importQuota).scrutiny_gain * pf : 0 },
+  ];
+  if (s.climate.scrutiny > 0) drivers.push({ label: S.T.scrutinyFade, value: -s.climate.scrutiny * C.scrutiny_decay });
+  const total = drivers.reduce((a, d) => a + d.value, 0);
+  return { drivers, total, threshold: C.failure_threshold,
+    quarters: C.failure_quarters, passMark: slice.params.review.pass_mark, permitFactor: pf };
+}
+/** The non-local present people's mean mood and its band; undefined without any. */
+export function migrantMood(s: GameState): { mood: number; band: 'low' | 'mid' | 'high' } | undefined {
+  const groups = s.pops.filter((g) => g.registration === 'nonlocal' && g.present > 0);
+  const present = sum(groups.map((g) => g.present));
+  if (!(present > 0)) return undefined;
+  const mood = sum(groups.map((g) => g.mood * g.present)) / present;
+  return { mood, band: mood < 0.4 ? 'low' : mood < 0.6 ? 'mid' : 'high' };
+}
+
+// ---- R13 B3/B4: the grant-free fiscal test and the construction credit line ----
+
+export function fiscalTestView(s: GameState, slice: Slice) {
+  const fc = slice.tick.fiscal;
+  const regime = fc ? regimeOf(s, fc) : undefined;
+  const revenue = last(s.history.revenue), due = last(s.history.obligationsDue), grant = grantPerMonth(s);
+  const next12 = s.fiscal.loans.reduce((a, l) =>
+    a + l.schedule.filter((e) => e.date >= s.date && e.date < s.date + 12).reduce((n, e) => n + e.principal + e.interest, 0), 0);
+  const factor = regime ? grantFactor(regime, s.date) : 0;
+  const scheduled = (regime?.grantSchedule ?? []).filter((e) => e.from > s.date).slice(0, 3)
+    .map((e) => ({ at: formatYM(e.from), factor: e.factor }));
+  return { revenue, due, grant, balance: revenue - due, exGrant: revenue - grant - due, next12,
+    grantFactor: factor, grantBase: slice.params.fiscal.provincial_base_grant_per_year / 12, scheduled };
+}
+/** The bank's construction line once content opens it: room, terms, and whether the tool gate still holds it. */
+export function creditView(s: GameState, slice: Slice) {
+  const fc = slice.tick.fiscal;
+  if (!fc) return undefined;
+  const regime = regimeOf(s, fc), first = regime.credit[0];
+  if (!first) return undefined;
+  const now = creditAt(regime, s.date), terms = now ?? first;
+  return { open: now !== undefined, from: first.from, room: constructionCreditRoom(s, slice.params, fc),
+    rate: terms.rateMonth, grace: terms.graceMonths, term: terms.termMonths, ceiling: terms.limitRevenueMultiple,
+    shareMax: terms.bankLoanShareMax, locked: gateLock(s, slice, 'finance.credit') };
+}
+
+// ---- R13 B3: the Areas panel's compact per-district status ----
+
+export interface AreaStatus {
+  id: number; name: L; residents: number; jobs: { filled: number; posted: number }; serviceGap: number;
+  held?: { label: L; cells: number };
+}
+const AREA_STATUS = new WeakMap<GameState, AreaStatus[]>();
+/** Each playable area's residents, jobs and its worst held-back rung, for the map key's status list. Pure. */
+export function areaStatus(s: GameState, slice: Slice): AreaStatus[] {
+  const hit = AREA_STATUS.get(s);
+  if (hit) return hit;
+  const k = constraintContext(s, slice);
+  const out = s.areas.filter((a) => a.access === 'playable').map((a) => {
+    let rank = Infinity, con: CellConstraint | undefined, cells = 0;
+    for (const [c] of k.zoneAt) {
+      if (playableAreaOf(s, c) !== a.id) continue;
+      const x = cellConstraint(s, slice, c), r = HELD_PRIORITY.indexOf(x.rung);
+      if (r < 0) continue;
+      if (r < rank) { rank = r; con = x; cells = 1; } else if (r === rank) cells++;
+    }
+    const jobs = s.labour.jobs.filter((j) => j.area === a.id);
+    return {
+      id: a.id, name: areaName(s, a.id), residents: s.pops.filter((g) => g.area === a.id).reduce((n, g) => n + g.stayedSixMonths, 0),
+      jobs: { filled: jobs.reduce((n, j) => n + j.filled, 0), posted: jobs.reduce((n, j) => n + j.jobs, 0) },
+      serviceGap: a.serviceGap,
+      ...(con ? { held: { label: constraintLabel(con), cells } } : {}),
+    };
+  });
+  AREA_STATUS.set(s, out);
+  return out;
 }
 
 /**

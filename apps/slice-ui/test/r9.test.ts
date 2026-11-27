@@ -15,6 +15,8 @@ const opened = (x: Session, ...keys: string[]): Session =>
   ({ ...x, state: { ...x.state, events: { ...x.state.events, unlocked: [...x.state.events.unlocked, ...keys] } } });
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 const opener = (gate: string) => slice.tick.gates!.find((g) => g.gate === gate)!;
+/** R13 B3: a locked control names its milestone/event inline, not a generic "unlocks later". */
+const lockText = (gate: string, lang: 'en' | 'zh') => esc(`${S.T.opensWith[lang]}${opener(gate).opener.name[lang]}`);
 
 describe('R9 locked tools (§11.2)', () => {
   it('greys a locked tool on the rail with an unlock-later tooltip, in both languages, and frees it once its key is set', () => {
@@ -22,7 +24,7 @@ describe('R9 locked tools (§11.2)', () => {
     for (const lang of ['en', 'zh'] as const) {
       const rail = renderRail(view(x, 'select', lang));
       expect(rail).toMatch(/class="tool locked" data-act="tool" data-tool="power" disabled/);
-      expect(rail).toContain(esc(S.T.unlockLater[lang]));
+      expect(rail).toContain(lockText('structure.power_substation', lang));
     }
     const open = opened(x, opener('structure.power_substation').requires);
     expect(renderRail(view(open))).not.toMatch(/data-tool="power" disabled/);
@@ -33,11 +35,11 @@ describe('R9 locked tools (§11.2)', () => {
     const x = newSession(slice);
     const zone = renderFlyout(view(x, 'zone'));
     expect(zone).not.toContain('data-use="residential"');
-    expect(zone).toContain(esc(S.T.unlockLater.en));
+    expect(zone).toContain(lockText('zone.residential', 'en'));
     expect(zone).toContain('data-use="industrial"');
     const road = renderFlyout(view(x, 'road'));
     expect(road).not.toContain('data-cls="avenue"');
-    expect(road).toContain(esc(S.T.unlockLater.en));
+    expect(road).toContain(lockText('road.avenue', 'en'));
     expect(road).toContain('data-cls="street"');
   });
 });
@@ -46,12 +48,12 @@ describe('R9 locked Govern controls (§11.2)', () => {
   it('greys the team contract and the power purchase until their keys are set', () => {
     const x = newSession(slice);
     const building = DRAWER_BODY.building(view(x)), economy = DRAWER_BODY.economy(view(x));
-    expect(building).toContain(esc(S.T.unlockLater.en));
-    expect(economy).toContain(esc(S.T.unlockLater.en));
+    expect(building).toContain(lockText('team.contract', 'en'));
+    expect(economy).toContain(lockText('power.buy', 'en'));
     expect(economy).not.toContain('data-act="buyPower"');
     const open = opened(x, opener('team.contract').requires, opener('power.buy').requires);
     expect(DRAWER_BODY.economy(view(open))).toContain('data-act="buyPower"');
-    expect(DRAWER_BODY.building(view(open))).not.toContain(esc(S.T.unlockLater.en));
+    expect(DRAWER_BODY.building(view(open))).not.toContain(lockText('team.contract', 'en'));
   });
 });
 
@@ -61,7 +63,7 @@ describe('R9 the works pace in the flyout and preview (§5.6, §11.2)', () => {
     const lockedHtml = renderFlyout(view(x, 'road'));
     expect(lockedHtml).toContain('data-pace="normal"');
     expect(lockedHtml).not.toContain('data-pace="push"');
-    expect(lockedHtml).toContain(esc(S.T.unlockLater.en));
+    expect(lockedHtml).toContain(lockText('works.priority', 'en'));
     const open = opened(x, opener('works.priority').requires);
     expect(renderFlyout(view(open, 'road'))).toContain('data-pace="all_out"');
   });
