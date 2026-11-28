@@ -1,12 +1,12 @@
-"""Draw two 100 m design-map plates (1979 opening and Jan 1984) and export the resolved design grid."""
+"""Draw the design-intent and 100 m game layers for 1979 and Jan 1984."""
 import json
 from collections import defaultdict
 from html import escape
 from pathlib import Path
 
 import yaml
-from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
+from shapely.geometry import LineString, Point, Polygon, box, shape
+from shapely.ops import nearest_points, transform, unary_union
 from shapely.prepared import prep
 from shapely.affinity import translate
 
@@ -42,6 +42,10 @@ def to_grid(point):
 def to_utm(point):
     gx, gy = point
     return round(origin_x + gx * cell, 1), round(origin_y - gy * cell, 1)
+
+
+def polygon_in_grid(document):
+    return transform(lambda x, y: ((x - origin_x) / cell, (origin_y - y) / cell), shape(document))
 
 
 core = load(ATLAS / "core-basin-gis.json")
@@ -169,8 +173,8 @@ def routes_for(phase):
     jan = plan["routes"]["january"]
     align = epochs["shangbu-east-west-corridor"]["visit"]["roadAlignments"]
     for key in jan.get("avenue_dated", []):
-        shape = LineString(map(to_grid, align[key])) if key in align else alignments[key]
-        yield key, "avenue", "dated", shape
+        geom = LineString(map(to_grid, align[key])) if key in align else alignments[key]
+        yield key, "avenue", "dated", geom
     for key in jan.get("avenue_photo", []):
         geom = LineString(map(to_grid, photo_routes[key]["geometry"]))
         # R12: the game's Jianshe Road takes column 386, so Renmin Road lies one cell east of its photo trace and
@@ -193,6 +197,11 @@ def routes_for(phase):
         yield key, "track", "proxy", alignments[key]
     for key in jan.get("track_photo", []):
         yield key, "track", "proxy", LineString(map(to_grid, photo_routes[key]["geometry"]))
+
+
+def drawn_routes(phase):
+    return [(key, grade, state, geom.intersection(window).difference(road_barriers))
+            for key, grade, state, geom in routes_for(phase)]
 
 
 def cells_for_routes(routes, min_length=0.45):
@@ -353,6 +362,9 @@ text{font-family:"Segoe UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill
 .industrial{fill:#ebad50}.residential{fill:#6bbf9f}.commercial{fill:#85a9de}.reserve{fill:#c7b4d6}
 .low{fill-opacity:.58}.standard{fill-opacity:.84}.high{fill:#3b6eb9;fill-opacity:.92;stroke:#1f4b86;stroke-width:1.1}
 .inherited{fill:url(#stock-hatch)}.works{fill:url(#works-hatch)}.works-high{fill:url(#works-high-hatch)}
+.design-fill{fill-rule:evenodd;stroke:#394d44;stroke-width:.65}
+.design-hatch{fill-rule:evenodd}
+.sim-cells{fill:none;stroke:#233d36;stroke-opacity:.42;stroke-width:.55;pointer-events:none}
 .place path,.facility path,.zone-mark path{fill:none;stroke:#5d6862;stroke-width:.75}
 .place circle{fill:#354f4c;stroke:#f8f6ed;stroke-width:1.3}.facility rect{fill:#f8f6ed;stroke:#2d4057;stroke-width:1.4}
 .scale{stroke:#283636;stroke-width:1.4;fill:none}
@@ -361,18 +373,19 @@ text{font-family:"Segoe UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill
 
 def plate(phase):
     page = plan[phase]
-    routes = [(key, grade, state, shape.intersection(window).difference(road_barriers))
-              for key, grade, state, shape in routes_for(phase)]
+    routes = drawn_routes(phase)
     avenue_cells = cells_for_routes([line for _, grade, _, line in routes if grade == "avenue"], min_length=0.45)
     context_areas, context_cells = resolve_context(phase, avenue_cells)
     zones = list(proposed_cells(phase, routes, context_cells))
+    design_shapes = {area["id"]: polygon_in_grid(page.get("inherited_polygons", {}).get(area["id"], area["polygon"]))
+                     for area, _ in [*context_areas, *zones]}
     print(page["date"],
           "zones:", [(zone["id"], len(cells)) for zone, cells in zones],
           "context:", [(area["id"], len(cells)) for area, cells in context_areas])
 
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="1250" height="845" viewBox="0 0 1250 845" role="img" aria-labelledby="title desc">',
            f'<title id="title">{escape(page["title"]["en"])} / {escape(page["title"]["zh"])}</title>',
-           '<desc id="desc">100 m design map for Shenzhen core basin zoning, ground states and road tiers. Dated, proxy and inherited features are distinguished.</desc>',
+           '<desc id="desc">Filled design-intent polygons and outlined 100 m game cells. Dated, proxy and inherited features are distinguished.</desc>',
            f'<style>{STYLE}</style>',
            '<defs><pattern id="stock-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
            '<path d="M0,0v5" stroke="#324c57" stroke-opacity=".55" stroke-width="1.3"/></pattern>'
@@ -399,25 +412,27 @@ def plate(phase):
         out.append(path(cells_path(cells), shade))
 
     for area, cells in context_areas:
-        plate_cells = cells_path(cells)
+        outline = polygon_path(design_shapes[area["id"]])
         name = area["name"]
         out.append(f'<g class="context"><title>{escape(name["en"])} / {escape(name["zh"])} · '
                    f'{area["ground_state"]} · {len(cells)} cells</title>' +
-                   path(plate_cells, area["ground_state"]) + '</g>')
+                   path(outline, f'{area["ground_state"]} design-fill') + '</g>')
 
     for zone, cells in zones:
         classes = zone["use"] + " " + zone["intensity"]
-        plate_cells = cells_path(cells)
+        outline = polygon_path(design_shapes[zone["id"]])
         name = zone["name"]
         out.append(f'<g><title>{escape(name["en"])} / {escape(name["zh"])} · {zone["use"]}, '
-                   f'{zone["intensity"]}, {zone["stage"]} · {len(cells)} cells</title>' + path(plate_cells, classes))
+                   f'{zone["intensity"]}, {zone["stage"]} · {len(cells)} cells</title>' +
+                   path(outline, f"{classes} design-fill"))
         if zone["stage"] != "proposal":
             hatch = "works-high" if zone["stage"] == "works" and zone["intensity"] == "high" else zone["stage"]
-            out.append(path(plate_cells, hatch))
+            out.append(path(outline, f"{hatch} design-hatch"))
         out.append('</g>')
 
     out.append(path(polygon_path(water_edges), "wet"))
     out.append(path(polygon_path(channels), "channel"))
+    out.append(path(cells_path(set().union(*(cells for _, cells in [*context_areas, *zones]), avenue_cells)), "sim-cells"))
     for x in range(x0, x1, 5):
         sx, sy = xy((x, y0))
         out.append(path(f'M{sx},{sy}v{HEIGHT}', "grid"))
@@ -436,25 +451,14 @@ def plate(phase):
         out.append(path(f'M{x-4},{y-4}l8,8m0,-8l-8,8', "gap"))
         out.append(text(x - 8, y + 18, "rail gap / 铁路间断", "map-en", **{"text-anchor": "end"}))
 
-    for area, cells in context_areas:
+    for area, _ in [*context_areas, *zones]:
         if "label" not in area:
             continue
-        a, b = area["label"]
-        x, y = xy((a, b))
-        cx, cy = min(cells, key=lambda c: ((c[0] + .5 - a) ** 2 + (c[1] + .5 - b) ** 2, c))
-        ex, ey = xy((cx + .5, cy + .5))
+        x, y = xy(area["label"])
+        target, _ = nearest_points(design_shapes[area["id"]], Point(area["label"]))
+        ex, ey = xy(target.coords[0])
         out.append(f'<g class="zone-mark"><path d="M{ex},{ey}L{x},{y-2}"/>' +
                    pair(x + 3, y, area["name"], "zone-en", "zone-zh", 11.5) + '</g>')
-
-    for zone, cells in zones:
-        if "label" not in zone:
-            continue
-        a, b = zone["label"]
-        x, y = xy((a, b))
-        cx, cy = min(cells, key=lambda c: ((c[0] + .5 - a) ** 2 + (c[1] + .5 - b) ** 2, c))
-        ex, ey = xy((cx + .5, cy + .5))
-        out.append(f'<g class="zone-mark"><path d="M{ex},{ey}L{x},{y-2}"/>' +
-                   pair(x + 3, y, zone["name"], "zone-en", "zone-zh", 11.5) + '</g>')
 
     out.append(map_labels(phase))
     sx, sy = LEFT + WIDTH - 35, TOP + 50
@@ -571,9 +575,12 @@ def legend(phase):
         out.append(pair(x + 31, row, {"en": en, "zh": zh}, "panel-en", "panel-zh", 12.5))
 
     note_y = yy + 38 + len(r_items) * 28 + 16
-    note = ({"en": "1979 baseline; hatching marks stock.", "zh": "1979 基准；斜线标示既有建成地。"} if phase == "opening" else
-            {"en": "Built/works/civic override 1980 fields.", "zh": "建成/工地/机关区替代 1980 年农田。"})
-    out.append(pair(x, note_y, note, "minor", "minor", 15))
+    out.append(f'<rect x="{x}" y="{note_y-11}" width="22" height="17" class="residential design-fill"/>')
+    out.append(pair(x + 31, note_y, {"en": "Fill · design intent, not surveyed parcels",
+                                   "zh": "填色 · 设计意向，非实测地块"}, "panel-en", "panel-zh", 13))
+    out.append(f'<rect x="{x}" y="{note_y+20}" width="12" height="12" class="sim-cells"/>')
+    out.append(pair(x + 31, note_y + 31, {"en": "Outline · resolved 100 m game cells",
+                                        "zh": "细框 · 游戏采用的百米网格"}, "panel-en", "panel-zh", 13))
     return "".join(out)
 
 

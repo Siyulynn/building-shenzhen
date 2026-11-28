@@ -1,4 +1,6 @@
-import design from '../../../../docs/spikes/scene-review/zoning/core-basin-design-grid.json';
+import design from '../../../../docs/spikes/scene-review/zoning/core-basin-proposals.json';
+import simulation from '../../../../docs/spikes/scene-review/zoning/core-basin-design-grid.json';
+import {contains,poly,segDist,type Poly} from './geom';
 import {toWorld,type GroundTint} from './gis';
 import type {District} from './districts';
 
@@ -15,70 +17,93 @@ const surfaces:Readonly<Record<string,DesignSurface>>={
 const {cell_m:cell,origin_top_left:origin}=design.grid;
 const [left,top,right,bottom]=design.grid.box as [number,number,number,number];
 const [x0,z0]=toWorld(origin);
-const january=design.phases.visit;
-const cells=new Map<number,DesignCell>();
-const cuts:GroundTint['rect'][]=[];
-/** Cells the design map explicitly keeps as 1984 farmland; avenues never turn these to verge. */
-const retainedFarmCells=new Set<number>();
+const january=design.visit;
+type PolygonDocument={type:string;coordinates:number[][][]|number[][][][]};
+const inherited=design.opening.zones.filter(area=>january.inherit.includes(area.id));
+const inheritedPolygons:Readonly<Record<string,PolygonDocument>>=january.inherited_polygons;
+const areas=[...inherited.map(area=>({...area,polygon:inheritedPolygons[area.id]!})),
+  ...january.zones,...january.context_areas];
+const polygons=(doc:PolygonDocument):Poly[]=>{
+  const parts=doc.type==='Polygon'?[doc.coordinates as number[][][]]:doc.coordinates as number[][][][];
+  return parts.map(rings=>poly(rings.map(ring=>ring.map(toWorld))));
+};
+const resolved=simulation.phases.visit;
+const districtRuns=new Map([...resolved.zones,...resolved.context_areas].map(area=>[area.id,area.runs]));
+const buckets=new Map<number,{geometry:Poly;tag:DesignCell}[]>();
 const index=(col:number,row:number)=>(row-top)*(right-left)+col-left;
+const gridCol=(x:number)=>Math.floor((x-x0)/cell);
+const gridRow=(z:number)=>Math.floor((z-z0)/cell);
 
-for(const area of [...january.zones,...january.context_areas]){
+// Buckets only accelerate exact polygon queries; a polygon may cut across any bucket.
+function add(parts:Poly[],tag:DesignCell){
+  for(const geometry of parts){
+    const [l,t,r,b]=geometry.box;
+    for(let row=Math.max(top,gridRow(t));row<=Math.min(bottom-1,gridRow(b));row++){
+      for(let col=Math.max(left,gridCol(l));col<=Math.min(right-1,gridCol(r));col++){
+        const key=index(col,row);
+        const entries=buckets.get(key);
+        if(entries)entries.push({geometry,tag});
+        else buckets.set(key,[{geometry,tag}]);
+      }
+    }
+  }
+}
+
+// The legacy close-up field-piece filter accepts rectangles. Cover only the interior
+// with 25 m rectangles; the terrain surface itself always uses the exact polygon.
+const cuts:GroundTint['rect'][]=[];
+function cutFields(parts:Poly[]){
+  const step=25, radius=Math.SQRT2*step/2;
+  for(const geometry of parts){
+    const [l,t,r,b]=geometry.box;
+    const edges=geometry.rings.flatMap(ring=>ring.slice(1).map((point,i)=>[ring[i]!,point] as const));
+    for(let z=Math.ceil(t/step)*step;z+step<=b;z+=step){
+      let first:number|undefined;
+      const start=Math.ceil(l/step)*step;
+      for(let x=start;x<=r;x+=step){
+        const cx=x+step/2,cz=z+step/2;
+        const inside=x+step<=r&&contains(geometry,cx,cz)&&
+          edges.every(([a,b])=>segDist(cx,cz,a,b)>radius);
+        if(inside)first??=x;
+        else if(first!==undefined){
+          cuts.push([first,z,x,z+step]);
+          first=undefined;
+        }
+      }
+    }
+  }
+}
+
+for(const area of areas){
   const surface=surfaces[area.ground_state];
-  if(!surface){
-    if(area.ground_state==='retained_farm')
-      for(const [row,first,last] of area.runs as [number,number,number][])
-        for(let col=first;col<=last;col++)retainedFarmCells.add(index(col,row));
-    continue;
-  }
-  const tag:DesignCell={id:area.id,surface,...(area.ground_state==='inherited_urban'?{inherited:true}:{})};
-  for(const [row,first,last] of area.runs as [number,number,number][]){
-    cuts.push([x0+first*cell,z0+row*cell,x0+(last+1)*cell,z0+(row+1)*cell]);
-    for(let col=first;col<=last;col++)cells.set(index(col,row),tag);
-  }
+  if(!surface)continue;
+  const parts=polygons(area.polygon);
+  add(parts,{id:area.id,surface,...(area.ground_state==='inherited_urban'?{inherited:true}:{})});
+  cutFields(parts);
 }
-
-// A mapped avenue cell bordering any 1984 urban, works, civic or inherited urban cell reads as
-// a disturbed road verge rather than reverting to 1980 paddyfields. Inherited villages count:
-// a paved road through a village is still road, not a field.
-const developedCells=new Set(cells.keys());
-const verge:DesignCell={id:'avenue-reserve',surface:'avenue_verge'};
-for(const [row,first,last] of january.avenue_cells as [number,number,number][]){
-  for(let col=first;col<=last;col++){
-    if(cells.has(index(col,row)))continue;
-    // Keep explicitly preserved farmland off the verge layer.
-    if(retainedFarmCells.has(index(col,row)))continue;
-    const touches=
-      (col>left&&developedCells.has(index(col-1,row)))||
-      (col<right-1&&developedCells.has(index(col+1,row)))||
-      (row>top&&developedCells.has(index(col,row-1)))||
-      (row<bottom-1&&developedCells.has(index(col,row+1)));
-    if(!touches)continue;
-    cells.set(index(col,row),verge);
-    cuts.push([x0+col*cell,z0+row*cell,x0+(col+1)*cell,z0+(row+1)*cell]);
-  }
-}
+const verge=polygons(january.avenue_verge_polygon);
+add(verge,{id:'avenue-reserve',surface:'avenue_verge'});
+cutFields(verge);
 
 export const januaryFieldCuts:readonly GroundTint['rect'][]=cuts;
 
+/** Terrain callers retain their existing relief blend around this exact sample. */
 export function januaryGroundAt(x:number,z:number):DesignCell|undefined{
-  const col=Math.floor((x-x0)/cell),row=Math.floor((z-z0)/cell);
+  const col=gridCol(x),row=gridRow(z);
   if(col<left||col>=right||row<top||row>=bottom)return;
-  return cells.get(index(col,row));
+  return buckets.get(index(col,row))?.find(({geometry})=>contains(geometry,x,z))?.tag;
 }
 
-/** Check whether a stray inherited_urban cell (with no 1980 settlement fabric) sits immediately
- * beside a named January design zone so converted blocks don't leave empty holes. */
+/** Keep the existing one-cell search for infill building candidates near inherited ground. */
 export function januaryAdjacentZone(x:number,z:number,zoneId:string):boolean{
-  const col=Math.floor((x-x0)/cell),row=Math.floor((z-z0)/cell);
+  const col=gridCol(x),row=gridRow(z);
   if(col<left||col>=right||row<top||row>=bottom)return false;
-  for(const [dc,dr] of [[-1,0],[1,0],[0,-1],[0,1]] as const){
-    const c=col+dc,r=row+dr;
-    if(c>=left&&c<right&&r>=top&&r<bottom&&cells.get(index(c,r))?.id===zoneId)return true;
-  }
-  return false;
+  const neighbours=[[col-1,row],[col+1,row],[col,row-1],[col,row+1]] as const;
+  const runs=districtRuns.get(zoneId);
+  return !!runs&&neighbours.some(([c,r])=>runs.some(([y,first,last])=>r===y&&c>=first!&&c<=last!));
 }
 
-/** The grid resolves a design decision; fine-scale water and rail exclusions still win. */
+/** Fine-scale water and rail exclusions still win at the terrain callers. */
 export function retainedField(original:string|undefined,x:number,z:number,useJanuary:boolean){
   return original==='field'&&(!useJanuary||!januaryGroundAt(x,z));
 }
@@ -103,22 +128,17 @@ const ZONE_PRESETS:Readonly<Record<string,ZonePreset>>={
 
 export const DESIGN_GENERATED_ZONES=new Set(Object.keys(ZONE_PRESETS));
 
-/** Synthesize 3D districts directly from the resolved January 1984 design map so every
- * built, works, civic and yard zone receives coherent fabric in both overview and close tiles. */
+/** Preserve the candidate-building lattice origin; the polygon lookup clips its footprint. */
 export function januaryDesignDistricts(excludeRects:GroundTint['rect'][]):District[]{
   const out:District[]=[];
-  for(const area of [...january.zones,...january.context_areas]){
+  for(const area of areas){
     const preset=ZONE_PRESETS[area.id];
-    if(!preset||!area.runs.length)continue;
-    let c0=Infinity,r0=Infinity,c1=-Infinity,r1=-Infinity;
-    for(const [row,first,last] of area.runs as [number,number,number][]){
-      if(first<c0)c0=first;
-      if(last>c1)c1=last;
-      if(row<r0)r0=row;
-      if(row>r1)r1=row;
-    }
-    // Expand by 1 cell margin on sides only to reach any adjacent stray inherited_urban hole
-    // while districtCoverBlocked strictly enforces designZone / adjacent-hole membership.
+    const runs=districtRuns.get(area.id);
+    if(!preset||!runs?.length)continue;
+    const c0=Math.min(...runs.map(([,first])=>first!));
+    const r0=Math.min(...runs.map(([row])=>row!));
+    const c1=Math.max(...runs.map(([,,last])=>last!));
+    const r1=Math.max(...runs.map(([row])=>row!));
     const rect:GroundTint['rect']=[x0+c0*cell,z0+r0*cell,x0+(c1+1)*cell,z0+(r1+1)*cell];
     out.push({
       ...preset,
