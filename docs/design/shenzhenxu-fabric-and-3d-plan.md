@@ -75,6 +75,15 @@ The goal is one area the designer can judge before the pattern spreads.
    - A minority of plots (start at about 15%, tunable) become small courtyards (小合院).
    - Rows are clipped back from street edges. Everything that is not street or lane is built.
 5. **骑楼 frontage.** On `main` streets, a continuous band of narrow, deep shophouses: 2–3 storeys, the ground floor recessed behind a colonnade about 3–4 m deep, with the arcade continuous across bays. `street` frontages get plain 1–2 storey shophouses. Interior lanes get no arcades.
+
+   **Revised after the source search (2026-11-27,** [open questions note](../research/shenzhenxu-fabric-open-questions.md)**).**
+   - Courtyards: the 宝安 local row house has its own small light well (二水归堂), so every row bay carries one 小天井
+     and freestanding 小合院 drop to about 10% of plots, as a 广府-type minority.
+   - Arcade depth: 2.5–3.5 m by default, 4 m only within 30 m of the 人民北路 × 解放路 crossroads. Measured Guangdong
+     arcades are 2–2.4 m and the 1912 Guangzhou rule is about 2.5 m, so this stays a design choice, not a period norm.
+   - Main-street storeys: 2–3, with 2 dominant. Row pitch about 12–15 m (rows 10–12 m deep).
+   - The south-facing rule applies to interior rows and villages only; frontages face their street.
+   - A main street can carry continuous arcades or fragments (see §4 on 人民北路).
 6. **LOD2 close-up.** Rebuild the crossroads `continuityRows` for 1979 and January 1984 with arcaded rows on the main streets, and extend the close-up beyond 120 × 59 m along 人民北路.
 7. **Status labels.** The evidence drawer lists generated rows, lanes and courtyards as `inferred` and the orientation rule as a design rule. Streets traced from KH-9 keep their existing status.
 8. **Tests** (in `apps/snapshot-3d/test/`):
@@ -110,5 +119,5 @@ The goal is one area the designer can judge before the pattern spreads.
 ## 4. Open questions
 
 - What target density and lane spacing should Shenzhenxu reach for January 1984? The 1997 plate is an upper bound, and a 1980s source is needed.
-- Was 人民北路 the arcaded trunk for its full length at the cutoff, or only near the crossroads? The 1537 lead gives the pattern, not the extent.
+- Was 人民北路 the arcaded trunk for its full length at the cutoff, or only near the crossroads? The 1537 claim gives the pattern, not the extent. A further lead (澎湃 2019, quoting 《深圳市志》) says 人民北路 was completed in 1981, 40 m wide, against an old main street under 10 m. It is not established whether the 1981 road widened the old trunk or took a new alignment. Until it is, the September 1980 scene keeps the arcades on both main streets, and the January 1984 close-up keeps continuous arcades on 解放路 and only fragments on 人民北路, labelled as uncertain. This is an open question, not a conflict: the two statements do not contradict each other.
 - Is there a period source for the south-facing rule in the 深圳墟 core specifically? Market-town shophouses face the street, so the rule may hold only for interior rows and villages.
