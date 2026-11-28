@@ -443,7 +443,10 @@ def plate(phase):
     if phase == "opening":
         for line in fixtures:
             out.append(path(lines(line), "fixture"))
-    for _, grade, state, line in sorted(routes, key=lambda r: ("track", "street", "avenue").index(r[1])):
+    route_gaps = page.get("polygon_route_gaps", {})
+    for key, grade, state, line in sorted(routes, key=lambda r: ("track", "street", "avenue").index(r[1])):
+        if key in route_gaps:
+            line = line.difference(polygon_in_grid(route_gaps[key]))
         out.append(path(lines(line), f"{grade}" + (" proxy" if state == "proxy" else "")))
     out.append(path(lines(rail), "rail"))
     if phase == "visit":
