@@ -1,6 +1,6 @@
 import design from '../../../../docs/spikes/scene-review/zoning/core-basin-proposals.json';
 import simulation from '../../../../docs/spikes/scene-review/zoning/core-basin-design-grid.json';
-import {contains,poly,segDist,type Poly} from './geom';
+import {poly,segDist,type Poly} from './geom';
 import {toWorld,type GroundTint} from './gis';
 import type {District} from './districts';
 
@@ -23,27 +23,64 @@ const inherited=design.opening.zones.filter(area=>january.inherit.includes(area.
 const inheritedPolygons:Readonly<Record<string,PolygonDocument>>=january.inherited_polygons;
 const areas=[...inherited.map(area=>({...area,polygon:inheritedPolygons[area.id]!})),
   ...january.zones,...january.context_areas];
-const polygons=(doc:PolygonDocument):Poly[]=>{
+type PreparedPolygon={geometry:Poly;has:(x:number,z:number)=>boolean};
+const slabHeight=4;
+
+function preparePolygon(geometry:Poly):PreparedPolygon{
+  const [l,t,r,b]=geometry.box;
+  const slabOf=(z:number)=>Math.floor((z-t)/slabHeight);
+  const rings=geometry.rings.map(ring=>{
+    const slabs:number[][]=[];
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [xi,zi]=ring[i]!,[xj,zj]=ring[j]!;
+      if(zi===zj)continue;
+      for(let slab=slabOf(Math.min(zi,zj));slab<=slabOf(Math.max(zi,zj));slab++){
+        (slabs[slab]??=[]).push(xi,zi,xj,zj);
+      }
+    }
+    return slabs;
+  });
+  function crosses(edges:number[]|undefined,x:number,z:number){
+    if(!edges)return false;
+    let inside=false;
+    for(let i=0;i<edges.length;i+=4){
+      const xi=edges[i]!,zi=edges[i+1]!,xj=edges[i+2]!,zj=edges[i+3]!;
+      // Use the same arithmetic and half-open edge rule as geom.contains.
+      if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;
+    }
+    return inside;
+  }
+  return {geometry,has(x,z){
+    if(x<l||x>r||z<t||z>b)return false;
+    const slab=slabOf(z);
+    if(!crosses(rings[0]![slab],x,z))return false;
+    for(let i=1;i<rings.length;i++)if(crosses(rings[i]![slab],x,z))return false;
+    return true;
+  }};
+}
+
+const polygons=(doc:PolygonDocument):PreparedPolygon[]=>{
   const parts=doc.type==='Polygon'?[doc.coordinates as number[][][]]:doc.coordinates as number[][][][];
-  return parts.map(rings=>poly(rings.map(ring=>ring.map(toWorld))));
+  return parts.map(rings=>preparePolygon(poly(rings.map(ring=>ring.map(toWorld)))));
 };
 const resolved=simulation.phases.visit;
 const districtRuns=new Map([...resolved.zones,...resolved.context_areas].map(area=>[area.id,area.runs]));
-const buckets=new Map<number,{geometry:Poly;tag:DesignCell}[]>();
+const buckets=new Map<number,{has:PreparedPolygon['has'];tag:DesignCell}[]>();
 const index=(col:number,row:number)=>(row-top)*(right-left)+col-left;
 const gridCol=(x:number)=>Math.floor((x-x0)/cell);
 const gridRow=(z:number)=>Math.floor((z-z0)/cell);
 
 // Buckets only accelerate exact polygon queries; a polygon may cut across any bucket.
-function add(parts:Poly[],tag:DesignCell){
-  for(const geometry of parts){
+function add(parts:PreparedPolygon[],tag:DesignCell){
+  for(const {geometry,has} of parts){
     const [l,t,r,b]=geometry.box;
+    const entry={has,tag};
     for(let row=Math.max(top,gridRow(t));row<=Math.min(bottom-1,gridRow(b));row++){
       for(let col=Math.max(left,gridCol(l));col<=Math.min(right-1,gridCol(r));col++){
         const key=index(col,row);
         const entries=buckets.get(key);
-        if(entries)entries.push({geometry,tag});
-        else buckets.set(key,[{geometry,tag}]);
+        if(entries)entries.push(entry);
+        else buckets.set(key,[entry]);
       }
     }
   }
@@ -52,9 +89,9 @@ function add(parts:Poly[],tag:DesignCell){
 // The legacy close-up field-piece filter accepts rectangles. Cover only the interior
 // with 25 m rectangles; the terrain surface itself always uses the exact polygon.
 const cuts:GroundTint['rect'][]=[];
-function cutFields(parts:Poly[]){
+function cutFields(parts:PreparedPolygon[]){
   const step=25, radius=Math.SQRT2*step/2;
-  for(const geometry of parts){
+  for(const {geometry,has} of parts){
     const [l,t,r,b]=geometry.box;
     const edges=geometry.rings.flatMap(ring=>ring.slice(1).map((point,i)=>[ring[i]!,point] as const));
     for(let z=Math.ceil(t/step)*step;z+step<=b;z+=step){
@@ -62,7 +99,7 @@ function cutFields(parts:Poly[]){
       const start=Math.ceil(l/step)*step;
       for(let x=start;x<=r;x+=step){
         const cx=x+step/2,cz=z+step/2;
-        const inside=x+step<=r&&contains(geometry,cx,cz)&&
+        const inside=x+step<=r&&has(cx,cz)&&
           edges.every(([a,b])=>segDist(cx,cz,a,b)>radius);
         if(inside)first??=x;
         else if(first!==undefined){
@@ -91,7 +128,8 @@ export const januaryFieldCuts:readonly GroundTint['rect'][]=cuts;
 export function januaryGroundAt(x:number,z:number):DesignCell|undefined{
   const col=gridCol(x),row=gridRow(z);
   if(col<left||col>=right||row<top||row>=bottom)return;
-  return buckets.get(index(col,row))?.find(({geometry})=>contains(geometry,x,z))?.tag;
+  const bucket=buckets.get(index(col,row));
+  if(bucket)for(const {has,tag} of bucket)if(has(x,z))return tag;
 }
 
 /** Keep the existing one-cell search for infill building candidates near inherited ground. */

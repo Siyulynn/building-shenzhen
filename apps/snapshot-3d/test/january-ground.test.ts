@@ -5,7 +5,7 @@ import grid from '../../../docs/spikes/scene-review/zoning/core-basin-design-gri
 import {epochEntries} from '../src/epochs';
 import {bbox,contains,poly,segDist,segmentMeeting,type P,type Poly} from '../src/procgen/geom';
 import {toWorld} from '../src/procgen/gis';
-import {januaryGroundAt,retainedField} from '../src/procgen/january-ground';
+import {januaryGroundAt,retainedField,type DesignCell} from '../src/procgen/january-ground';
 
 type Document={type:string;coordinates:number[][][]|number[][][][]};
 const polygons=(doc:Document)=>(
@@ -56,6 +56,42 @@ function overlaps(a:Triangle,b:Triangle){
 }
 
 describe('January design ground',()=>{
+  it('matches a full polygon scan across the January window and on polygon edges',()=>{
+    const surfaceByGround:Record<string,DesignCell['surface']>={inherited_urban:'settlement',
+      built_1984:'settlement',graded_works:'graded_ground',civic_park:'civic_park',transport_yard:'transport_land'};
+    const {inherit,inherited_polygons,zones,context_areas,avenue_verge_polygon}=plan.visit;
+    const inherited:Readonly<Record<string,Document>>=inherited_polygons;
+    const areas=[...inherit.map(id=>({id,ground_state:'inherited_urban',polygon:inherited[id]!})),...zones,...context_areas];
+    const shapes=areas.flatMap(({id,ground_state,polygon})=>{
+      const surface=surfaceByGround[ground_state];
+      if(!surface)return [];
+      const tag:DesignCell={id,surface,...(ground_state==='inherited_urban'?{inherited:true}:{})};
+      return polygons(polygon).map(geometry=>({geometry,tag}));
+    });
+    for(const geometry of polygons(avenue_verge_polygon)){
+      shapes.push({geometry,tag:{id:'avenue-reserve',surface:'avenue_verge'}});
+    }
+    const {box:[left,top,right,bottom],cell_m:cell,origin_top_left}=plan.grid;
+    const [ox,oz]=toWorld(origin_top_left);
+    const l=ox+left!*cell,t=oz+top!*cell,r=ox+right!*cell,b=oz+bottom!*cell;
+    const points:P[]=[];
+    for(let z=t+21;z<b;z+=71)for(let x=l+13;x<r;x+=79)points.push([x,z]);
+    for(const {geometry} of shapes)for(const ring of geometry.rings){
+      // Exact vertices and midpoints exercise the ray-cast's half-open edge rule.
+      for(let i=1;i<ring.length;i+=Math.max(1,Math.floor(ring.length/16))){
+        const a=ring[i-1]!,b=ring[i]!;
+        points.push(a,[(a[0]+b[0])/2,(a[1]+b[1])/2]);
+      }
+    }
+    expect(points.length).toBeGreaterThan(7000);
+    const mismatch=points.find(([x,z])=>{
+      const expected=x>=l&&x<r&&z>=t&&z<b?shapes.find(({geometry})=>contains(geometry,x,z))?.tag:undefined;
+      const actual=januaryGroundAt(x,z);
+      return actual?.id!==expected?.id||actual?.surface!==expected?.surface||actual?.inherited!==expected?.inherited;
+    });
+    expect(mismatch).toBeUndefined();
+  });
+
   it.each([
     ['guomao','luohu-works','graded_ground'],
     ['guoshang','luohu-high','settlement'],

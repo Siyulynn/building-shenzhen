@@ -111,6 +111,24 @@ venv (shapely 2.2.0). Baseline results on `7296a74`:
 - Checks: `npm run check` passes (1,209 tests). `test:atlas` passes 116 of 117; the miss is the known Stage B timeout
   under load, which passes alone in 27 s.
 
+- P1.7 (`03bb24e`): the evidence drawer lists the generated fabric as `inferred`. It cites the three claims and gives
+  the orientation, light-well, courtyard and arcade-depth values as a design rule, not a historical claim. The text
+  is data, in `basin-gen.json` → `settlement.shenzhenxu.drawer`. `crossroads()` moved to `procgen/xu-frame.ts`
+  (`f572920`), so the basin plan no longer imports three.js.
+
+**Part 3 status (2026-11-28, `eef2e08`, `e1946ef`, `4636ac7`).**
+- `pipeline/snap-zoning-polygons.py` gives every zone and context area a design-intent polygon. Edges within 60 m
+  snap to the drawn roads, rail, channels and land-cover edges; zones never overlap each other or cover a corridor
+  or water. No polygon was edited by hand.
+- The helper fails if any of these falls outside its zone: six atlas anchors, 1,131 dry resolved-cell and site
+  centres, and six inferred field pins.
+- The plates draw the polygons filled and the 100 m game cells as outlines. The atlas's January ground paints from
+  the polygons.
+- The first snap shrank Luohu works so far that the Guomao model sat on settlement ground; Stage B's anchor test
+  caught it.
+- Invariance: `slice_historical_zones.json`, the resolved cells, the design grid and `designPlan.ts` all hash
+  identically, and the R12 design-plan and golden-run tests pass.
+
 ### Wave 3: Acceptance Tests & Designer Review Gate
 
 | Task | Model | Files | Exact Scope & Acceptance |
