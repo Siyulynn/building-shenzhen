@@ -23,6 +23,36 @@
     "shenzhenxu": {
       "area": "shenzhenxu-fabric",
       "_note": "Frontage classes interpret tier D sources (atlas.shenzhenxu.street_skeleton_pre_1979, atlas.shenzhenxu.arcaded_shophouses_pre_1979) over KH-9 traces. The jiefang and renmin pins support candidate identifications; the cross streets mentioned in the source are not individually identified. Continuous arcades on both main streets are a September 1980 design assumption.",
+      "drawer": {
+        "status": "inferred",
+        "statusLabel": {"en": "Inferred", "zh": "推定"},
+        "title": {"en": "Generated Shenzhenxu fabric", "zh": "深圳墟生成肌理"},
+        "claims": [
+          "atlas.shenzhenxu.street_skeleton_pre_1979",
+          "atlas.shenzhenxu.arcaded_shophouses_pre_1979",
+          "atlas.shenzhenxu.three_bay_row_unit"
+        ],
+        "note": {
+          "en": "Rows, lanes, courtyards, frontage plots and storey counts are generated design values, not observed footprints.",
+          "zh": "排屋、巷道、小合院、沿街地块与层数均为生成的设计值，并非实测轮廓。"
+        },
+        "streets": {
+          "en": "解放路 and 人民北路 are treated as main streets with arcades, reading tier D sources over the KH-9 traces. Streets traced from KH-9 keep their existing status.",
+          "zh": "解放路与人民北路按主街设骑楼，是依据 D 级文献在 KH-9 描线上的判读。KH-9 描绘的街道维持原有状态。"
+        },
+        "unit": {
+          "en": "Rows use the sourced three-bay unit (三间一排) as their basic bay, extended along the row.",
+          "zh": "排屋以有据的“三间一排”为基本单元，沿排屋延伸。"
+        },
+        "rule": {
+          "en": "Design rule, not a historical claim: interior rows face south within 15°; one small light well per row bay; about 10% small courtyard plots; arcade depth 2.5–3.5 m (4 m near the crossroads), while the measured Guangdong norm is shallower (2–2.4 m).",
+          "zh": "设计规则，不是史料结论：内部排屋朝南（±15°以内）；每个排屋开间设一处小天井；约 10% 的地块为小合院；骑楼进深 2.5–3.5 米（路口附近 4 米），而实测广东常见做法更浅（2–2.4 米）。"
+        },
+        "counts": {
+          "en": "Generated now: {buildings} buildings — {frontage_main} main-street frontage, {frontage_street} street frontage, {row} interior row houses, {courtyard} courtyard buildings; {lanes} lanes.",
+          "zh": "当前生成：{buildings} 栋（主街沿街 {frontage_main}、街巷沿街 {frontage_street}、内部排屋 {row}、小合院 {courtyard}），巷道 {lanes} 条。"
+        }
+      },
       "streets": {
         "town-cross-east-west": {"cls": "main", "arcade": "continuous"},
         "town-cross-north-south": {"cls": "main", "arcade": "continuous"},

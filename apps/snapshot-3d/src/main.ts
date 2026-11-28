@@ -18,6 +18,7 @@ import {neighbourhood,pilotSelection,tileKey,tileOf,TileCutouts} from './procgen
 import {buildShenzhenxu,crossroads,postcardViewport,shenzhenxu,shenzhenxuState} from './shenzhenxu';
 import {deltaLabels,deriveEpoch,epochEntries,epochRegister,modelTints,type BuiltDate,type EpochModel} from './epochs';
 import {districtTints} from './procgen/districts';
+import {fillXuCounts,xuDrawer,xuFabricCounts} from './procgen/xu-drawer';
 import {comparisonDate,comparisonShortcut,dateLabels} from './comparison';
 import {isStreetId,streetClaims,streetEntries,streetLayout,streetStudies,type StreetId} from './street-studies';
 import {applyStageB,previewGround,shennanViews,stageBRegister} from './stage-b';
@@ -840,6 +841,27 @@ async function start(){
         a.title=`${id} [${c?.status??'not packaged'}] ${c?.locator??''}`;const p=elem('p','');p.append(a);host.append(p);
       }
     };
+    // The generated Shenzhenxu fabric. Its text, status, claims and design rule come from
+    // basin-gen.json; the role counts come from the plan on screen.
+    const appendXuFabric=(host:HTMLElement,withCounts:boolean)=>{
+      const drawer=xuDrawer;if(!drawer)return;
+      const zh=(text:string)=>Object.assign(elem('p',text),{className:'zh'});
+      const section=elem('section','');section.id='evidence-xu-fabric';
+      section.append(elem('strong',`${drawer.title.en} · ${drawer.title.zh}`),
+        elem('p',`${drawer.statusLabel.en} · ${drawer.statusLabel.zh} (${drawer.status})`),
+        elem('p',drawer.note.en),zh(drawer.note.zh),
+        elem('p',drawer.streets.en),zh(drawer.streets.zh),
+        elem('p',drawer.unit.en),zh(drawer.unit.zh),
+        elem('p',drawer.rule.en),zh(drawer.rule.zh));
+      // The counts describe the September 1980 plan, and only where that plan is already
+      // materialised: a streamed epoch builds its tiles in workers, not here.
+      if(withCounts&&plan){
+        const counts=xuFabricCounts(getPlan());
+        section.append(elem('p',fillXuCounts(drawer.counts.en,counts)),zh(fillXuCounts(drawer.counts.zh,counts)));
+      }
+      appendClaims(section,drawer.claims);
+      host.append(section);
+    };
     if(street){
       if(date==='visit')for(const {id,name,state,claims} of streetClaims(street)){
         const section=elem('section','');section.id='evidence-'+id;
@@ -853,6 +875,7 @@ async function start(){
       const [east,north]=utm(meta,...junction.at);
       e.append(elem('p',`Candidate junction · 候选路口：UTM 50N ${east} E / ${north} N`));
       if(date==='baseline')e.append(elem('p','A published 1980 caption could not be matched to R01. The two bookends use a separate, unnamed frontage model. 出版物的 1980 年题注尚未与 R01 核对；前后两个时点另用无名街屋模型。'));
+      appendXuFabric(e,date==='baseline');
       for(const id of xu.claims){
         const c=citations[id], section=elem('section','');
         const a=elem('a',c?.source??id) as HTMLAnchorElement;
@@ -911,6 +934,7 @@ async function start(){
         }
         e.append(review);
       }
+      if(basinOn())appendXuFabric(e,date==='baseline');
       e.append(elem('p','Modern terrain and the October 1979 water comparator are shared across dates. Estimated routes are dashed from afar and warm-toned up close. Wide dashes are review bands, not track. 各时点共用现代地形和 1979 年 10 月水体对照。估计线路远看为虚线，近看为暖色。宽虚线带并非实际轨道。'));
       e.append(elem('p','At close range a thin estuary guide stays visible where modern terrain hides the illustrative water profile. It is not a bank survey or tide level. 近景中，细线指示被现代地形遮挡的河口示意水面；不代表实测河岸或潮位。'));
       const pockets=doc.features.filter(f=>f.reasonZh&&f.geometry.type==='Polygon');
@@ -954,6 +978,7 @@ async function start(){
       for(const s of sites.filter(s=>!s.cell))e.append(elem('p',s.name.en+' · '+s.name.zh));
     }else if(basinOn()){
       e.append(elem('p',`Base map 11 Sep 1980, status ${basinMap.status}: KH-9 A048/c registered to Landsat at ~25 m RMS, not survey accuracy. Relief uses ${relief?'the 30 m modern surface patch':'the 100 m modern grid fallback'}, not historic grades. The reservoir outline is the 19 Oct 1979 MSS water mask; no dam is modelled. 底图配准误差约 25 米；地形基于${relief?'30 米现代地表':'100 米现代地形备用网格'}，非历史标高；水库轮廓取自 1979 年 10 月水体掩膜，未建坝体。`));
+      appendXuFabric(e,true);
       e.append(elem('p','Detail areas reserved for hand-built models · 精模预留区'));
       for(const m of cfg.masks)e.append(elem('p',m.name.join(' · ')));
       e.append(elem('p','Some crossings use estimated model-only decks or level approaches; the rest stay open. The KH-9 record is unchanged. 部分交叉仅在模型中推定桥面或平交，其余留空。影像记录不变。'));
