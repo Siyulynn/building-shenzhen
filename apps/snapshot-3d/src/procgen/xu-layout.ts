@@ -1,6 +1,6 @@
 // Inferred market-town fabric in world metres; +z is south.
-import {corners, fits, type Area, type Building, type Env} from './fabric';
-import {bbox, contains, segDist, segmentMeeting, type P} from './geom';
+import {corners, type Area, type Building, type Env} from './fabric';
+import {bbox, densify, segDist, segmentMeeting, type P, type Poly} from './geom';
 import {Corridors} from './network';
 import {rng, type Rand} from './rng';
 
@@ -41,7 +41,11 @@ function shifted(q: Rect, u: number, v: number, w: number, d: number): Rect {
 
 // Separating axes of both rectangles. Shared party walls are legal.
 function overlaps(p: Rect, q: Rect) {
-  const dx=q.x-p.x, dz=q.z-p.z, c=Math.abs(Math.cos(p.a-q.a)), s=Math.abs(Math.sin(p.a-q.a));
+  const dx=q.x-p.x, dz=q.z-p.z;
+  // Centres farther apart than the two half-diagonals cannot overlap; the axis test would also say so.
+  const reach=(Math.hypot(p.w,p.d)+Math.hypot(q.w,q.d))/2+1e-6;
+  if(dx*dx+dz*dz>reach*reach) return false;
+  const c=Math.abs(Math.cos(p.a-q.a)), s=Math.abs(Math.sin(p.a-q.a));
   for (const [a,b] of [[p,q],[q,p]] as const) {
     const ca=Math.cos(a.a), sa=Math.sin(a.a);
     if (2*Math.abs(dx*ca+dz*sa) >= a.w+b.w*c+b.d*s-1e-7 ||
@@ -66,6 +70,39 @@ class Plots {
   add(q: Rect) {this.visit(q,true);}
 }
 
+// Exact point-in-polygon for the settlement, with the edges bucketed in 4 m z-slabs. It evaluates the same
+// crossing test as `contains` in geom.ts on the same edges, so it gives identical answers; only edges that
+// span the query's z are visited. The layout probes this hundreds of thousands of times per settlement.
+const SLAB = 4;
+function areaTest(p: Poly) {
+  const [a, b, c, d] = p.box;
+  const rings = p.rings.map(ring => {
+    const slabs: number[][] = Array.from({length: Math.floor((d - b) / SLAB) + 1}, () => []);
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const zi = ring[i]![1], zj = ring[j]![1];
+      const s0 = Math.max(0, Math.floor((Math.min(zi, zj) - b) / SLAB)), s1 = Math.min(slabs.length - 1, Math.floor((Math.max(zi, zj) - b) / SLAB));
+      for (let s = s0; s <= s1; s++) slabs[s]!.push(i, j);
+    }
+    return {ring, slabs};
+  });
+  const inRing = ({ring, slabs}: (typeof rings)[number], x: number, z: number) => {
+    const edges = slabs[Math.floor((z - b) / SLAB)];
+    if (!edges) return false;
+    let inside = false;
+    for (let e = 0; e < edges.length; e += 2) {
+      const [xi, zi] = ring[edges[e]!]!, [xj, zj] = ring[edges[e + 1]!]!;
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  return (x: number, z: number) => {
+    if (x < a || x > c || z < b || z > d) return false;
+    if (!inRing(rings[0]!, x, z)) return false;
+    for (let k = 1; k < rings.length; k++) if (inRing(rings[k]!, x, z)) return false;
+    return true;
+  };
+}
+
 // Remove survey vertices inside straight stretches: a new vertex must not split a terrace.
 function straightRuns(points: P[]) {
   const run: P[]=[];
@@ -87,9 +124,15 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
   for(const s of streets) buffers.add(s.points,s.half+cfg.setback,s.id);
   // Zero-radius boundary segments also catch a hole entirely enclosed by one bay.
   for(const edge of area.poly.rings) buffers.add([...edge,edge[0]!],0,'boundary');
+  const inside=areaTest(area.poly);
+  // fits() in fabric.ts with the fast area test: the same probes (corners, 3 m perimeter samples, centre).
+  function fitsHere(pts: P[]) {
+    const probe=[...densify([...pts.slice(0,4),pts[0]!],3),...pts.slice(4)];
+    return probe.every(([x,z])=>inside(x,z) && !env.blocked(x,z));
+  }
   function clear(q: Rect) {
-    return contains(area.poly,q.x,q.z) && !occupied.hits(q) && !buffers.hitsFootprint(q.x,q.z,q.w,q.d,q.a)
-      && fits(area,env,[...ring(q),[q.x,q.z]]);
+    return inside(q.x,q.z) && !occupied.hits(q) && !buffers.hitsFootprint(q.x,q.z,q.w,q.d,q.a)
+      && fitsHere([...ring(q),[q.x,q.z]]);
   }
   function relief(q: Rect) {
     const heights=ring(q).map(p=>env.height(...p));
@@ -187,6 +230,13 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
     }
     let slots=0, courts=0;
     const phase=random(a,'grain')();
+    // Hoisted out of the scan: a closure per scan position cost more than the geometry.
+    const room=(k:number,w:number,north:number)=>{
+      if(k+w>width) return false;
+      for(let ix=k;ix<k+w-1e-8;ix++) if(skyline[ix]!>north) return false;
+      return true;
+    };
+    const plotAt=(u:number,north:number,depth:number,w:number)=>shifted(origin,u+w/2,north+depth/2,w,depth);
     for(let north=top;north+cfg.rowDepth[0]<=bottom+1e-7;north+=.5) {
       const pr=random(a,'pitch',north-top);
       const gap=minGap+(maxGap-minGap)*pr()*pr(), depth=pitch-gap;
@@ -194,15 +244,11 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
       for(let k=0;k+endWidth<=width;k++) {
         if(skyline[k]!>north) continue;
         const u=left+k;
-        const room=(w:number)=>{
-          if(k+w>width) return false;
-          for(let ix=k;ix<k+w-1e-8;ix++) if(skyline[ix]!>north) return false;
-          return true;
-        };
-        if(!room(endWidth)) continue;
-        const plot=(w:number)=>shifted(origin,u+w/2,north+depth/2,w,depth);
-        let q=plot(endWidth), bayCount=2;
-        if(!clear(q)) continue;
+        if(!room(k,endWidth,north)) continue;
+        let q=plotAt(u,north,depth,endWidth), bayCount=2;
+        // Both tests are pure and clear() starts with the same inside() test, so this order changes no result:
+        // most scan positions fall outside the polygon, then the guide test is cheaper than the clearance test.
+        if(!inside(q.x,q.z)) continue;
         if(grains.length>1) {
           let best=Infinity, local=0;
           for(const g of guides) {
@@ -211,14 +257,15 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
           }
           if(Math.abs(a-local)>1e-8) continue;
         }
+        if(!clear(q)) continue;
         const key=`row:${a}/${north-top},${k}`, roll=random(key);
         const preferred=Math.min(integer(roll,cfg.rowBays),integer(roll,cfg.rowBays));
         for(let bays=cfg.rowBays[0];bays<=preferred;bays++) {
           // Try standard terraces first; the two-bay end piece survives only if none fit.
           const w=Math.min(Math.floor((cfg.bay+.4)*bays),
             Math.max(Math.ceil((cfg.bay-.4)*bays),Math.round(bay*bays)));
-          if(!room(w)) break;
-          const wide=plot(w);
+          if(!room(k,w,north)) break;
+          const wide=plotAt(u,north,depth,w);
           if(!clear(wide)) break;
           q=wide;
           bayCount=bays;

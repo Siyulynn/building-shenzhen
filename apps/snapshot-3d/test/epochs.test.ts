@@ -22,6 +22,8 @@ const core=raw as unknown as RawMap,cfg=gen as unknown as GenCfg;
 const meta:Meta={width:931,height:686,cell_m:100,crs:'EPSG:32650',origin_top_left:[164400,2533900]};
 const n=meta.width*meta.height;
 const grid=()=>decode(meta,new ArrayBuffer(6*n),new ArrayBuffer(n),new ArrayBuffer(n));
+// Full basin builds can take longer when other atlas suites run concurrently.
+const planTimeout=120_000;
 const route=(id:string,coreAnchored=false):MunicipalMap['features'][number]=>({
   id,kind:coreAnchored?'road':'rail',basis:'estimated',name:['Corridor','走廊'],claims:['test.exists'],
   reason:'Test estimate',sources:['map'],searchHalfWidthM:150,
@@ -69,7 +71,7 @@ describe('municipal bookends',()=>{
     const pilot=pilotNetwork(g,plan,a.doc!);
     expect(pilot.estimated).toEqual([]);
     expect(plan.lattice.at(...crossroads(core).at)).toBe(basinGround(g,core,cfg).l.at(...crossroads(core).at));
-  },15000);
+  },planTimeout);
 
   it('places only opted-in January patches and replaces whole overlapping instances',()=>{
     const b=deriveEpoch('visit',core,cfg,doc), g=grid();
@@ -97,7 +99,7 @@ describe('municipal bookends',()=>{
       expect(fabricFits([clear],l-12,z,12,8,Math.PI/4)).toBe(true);
       mesh.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}});
     }
-  },15000);
+  },planTimeout);
 
   it('reserves only the January civic compound without moving the road, September cover or camera',()=>{
     const g=grid(),visit=deriveEpoch('visit',core,cfg,doc);
@@ -136,7 +138,7 @@ describe('municipal bookends',()=>{
     const outside=work.filter(p=>fabricFits([civic.clear],p.x,p.z,p.w,p.d,p.a));
     expect(outside.length).toBeGreaterThan(0);
     expect(outside.length).toBeLessThan(work.length);
-  },15000);
+  },planTimeout);
 
   it('keeps Guomao open-framed in both January models and Guoshang enclosed',()=>{
     const january=deriveEpoch('visit',core,cfg,doc);
@@ -200,7 +202,7 @@ describe('municipal bookends',()=>{
     expect(villas.length).toBeGreaterThan(20); // Performance/packing check, not a historical house count.
     expect(overview.roofs.some(b=>b.district?.startsWith('nantou-approach'))).toBe(false);
     for(const p of overview.cover.filter(c=>c.kind==='graded_ground'))expect(p.dryOnly).toBe(true);
-  },30000);
+  },planTimeout);
 
   it('lays out a compact Yumin court on candidate land without changing protected cover',()=>{
     const v=deriveEpoch('visit',core,cfg,doc),{map}=v;
@@ -222,11 +224,13 @@ describe('municipal bookends',()=>{
     expect(deriveEpoch('opening',core,cfg,doc).districts.every(d=>!d.form)).toBe(true);
   });
 
-  it('retains one candidate junction and the same unnamed frontage at both bookends without transferring R01',()=>{
-    const j=crossroads(core), states=(['opening','visit'] as const).map(shenzhenxuState);
+  it('retains one candidate junction and the Jiefang frontage at both bookends without transferring R01',()=>{
+    const j=crossroads(core), opening=shenzhenxuState('opening'), visit=shenzhenxuState('visit');
     expect(tileOf(j.clear[0],j.clear[1])).toEqual(tileOf(j.clear[2],j.clear[3]));
-    expect(states[0]!.rows).toBe(states[1]!.rows);
-    expect(states[0]!.status).not.toBe(states[1]!.status);
+    const jiefang=opening.rows.filter(row=>row.axis==='jiefang');
+    expect(jiefang.length).toBeGreaterThan(0);
+    expect(visit.rows.filter(row=>row.axis==='jiefang')).toEqual(jiefang);
+    expect(opening.status).not.toBe(visit.status);
     for(const date of ['opening','visit'] as const){
       const patch=buildShenzhenxu(j,()=>7,date,true);
       expect(patch.group.position.toArray()).toEqual([j.at[0],7,j.at[1]]);

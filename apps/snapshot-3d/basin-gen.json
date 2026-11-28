@@ -19,7 +19,19 @@
     },
     "parcel_m": 64,
     "lane_m": 4,
-    "street_setback_m": 2.5
+    "street_setback_m": 2.5,
+    "shenzhenxu": {
+      "area": "shenzhenxu-fabric",
+      "_note": "Frontage classes interpret tier D sources (atlas.shenzhenxu.street_skeleton_pre_1979, atlas.shenzhenxu.arcaded_shophouses_pre_1979) over KH-9 traces. The jiefang and renmin pins support candidate identifications; the cross streets mentioned in the source are not individually identified. Continuous arcades on both main streets are a September 1980 design assumption.",
+      "streets": {
+        "town-cross-east-west": {"cls": "main", "arcade": "continuous"},
+        "town-cross-north-south": {"cls": "main", "arcade": "continuous"},
+        "town-north-frontage": {"cls": "street"},
+        "town-south-frontage": {"cls": "street"},
+        "town-west-link": {"cls": "street"},
+        "town-west-approach": {"cls": "street"}
+      }
+    }
   },
   "roads": {
     "town-west-approach": {"width": 10, "class": "main"},
@@ -71,7 +83,7 @@
     "_note": "Outside the KH-9 window. Outline from the 19 Oct 1979 MSS water mask (lead-level automated observation); level from the modern DSM water surface. No dam or spillway is modelled."
   },
   "masks": [
-    {"id": "shenzhenxu", "name": ["Shenzhenxu detail area", "深圳墟精模区"], "from": ["pilot-extent"], "margin_m": 25,
+    {"id": "shenzhenxu", "name": ["Shenzhenxu detail area", "深圳墟精模区"], "fromLod2": "shenzhenxu", "margin_m": 4,
       "clears": ["buildings", "trees", "fields", "ponds", "streets"]},
     {"id": "luohu", "name": ["Luohu station, yard and bridge detail area", "罗湖车站、站场与桥梁精模区"], "from": ["yard-envelope", "luohu-rail-bridge", "station"], "margin_m": 30,
       "clears": ["buildings", "trees", "fields", "ponds"]},

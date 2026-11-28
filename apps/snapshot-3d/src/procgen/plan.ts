@@ -1,18 +1,23 @@
 // The whole procedural basin as plain records: deterministic for a seed, built before any masking so
 // switching a mask off or on never reshuffles anything outside it.
 import type {Grid} from '../grid';
+import {crossroads} from '../shenzhenxu';
 import {contains, densify, nearest, principalAngle, segDist, type P} from './geom';
-import {grainFor, inWindow, loadBasin, masksAt, type Basin, type GroundTint, type MaskDef, type RawMap} from './gis';
+import {grainFor, inWindow, loadBasin, masksAt, type Basin, type GroundTint, type MaskDef, type MaskOptions, type RawMap} from './gis';
 import {carve, lattice, type Lattice, type HeightProxy} from './ground';
 import {network, ponds as pondLevels, rivers, type NetCfg, type Network, type Ribbon} from './network';
 import {grove, plots, settlement, worksite, type SettlementOpts, type Building, type Env, type Piece, type Tree} from './fabric';
+import {xuLayout, XU_DEFAULTS, type XuStreet} from './xu-layout';
 
 export interface GenCfg extends NetCfg {
   seed: string; lattice_m: number; smooth_radius_cells: number; edge_blend_m: number;
-  settlement: {default: SettlementOpts['mix']; mix: Record<string, SettlementOpts['mix']>; parcel_m: number; lane_m: number; street_setback_m: number};
+  settlement: {
+    default: SettlementOpts['mix']; mix: Record<string, SettlementOpts['mix']>; parcel_m: number; lane_m: number; street_setback_m: number;
+    shenzhenxu?: {area: string; streets: Record<string, Pick<XuStreet, 'cls' | 'arcade'>>};
+  };
   rivers: NetCfg['rivers'] & {dyke_m?: number; dyke_height_m?: number; bank_setback_m?: number};
   reservoir?: {site: string; cell: [number, number]; search_cells: [number, number, number, number]};
-  masks: MaskDef[];
+  masks: (MaskDef | MaskOptions & {fromLod2: 'shenzhenxu'})[];
 }
 export interface Pond {id: string; parent: string; ring: P[]; level: number}
 export interface Reservoir {site: string; level: number; quads: [number, number, number, number][]; cells: number}
@@ -20,12 +25,17 @@ export interface BasinPlan {
   basin: Basin; lattice: Lattice; net: Network; ponds: Pond[]; banks: Ribbon[]; dykes: Ribbon[]; reservoir?: Reservoir;
   groundTints?:GroundTint[];
   buildings: Building[]; trees: Tree[]; pieces: Piece[];
+  xuLanes: ReturnType<typeof xuLayout>['lanes'];
 }
 export type BasinRenderPlan=Omit<BasinPlan,'net'>&{net:Pick<Network,'ribbons'|'tracks'|'rivers'|'bridges'>};
 
 /** Shared land/water grade for procedural batches and authored patches. */
 export function basinGround(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProxy) {
-  const b = loadBasin(raw, cfg.masks);
+  const b = loadBasin(raw, cfg.masks.map(def => {
+    if (!('fromLod2' in def)) return def;
+    const {fromLod2, ...opts} = def;
+    return {...opts, rect: crossroads(raw).clear};
+  }));
   const l = lattice(g, b, cfg.lattice_m, cfg.smooth_radius_cells, cfg.edge_blend_m, relief);
   const dyke = cfg.rivers.dyke_m ?? 4, dykeH = cfg.rivers.dyke_height_m ?? 1.4, setback = cfg.rivers.bank_setback_m ?? 6;
   const rs = rivers(b, l, cfg);
@@ -80,6 +90,13 @@ export function planBasin(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProx
     masks: (x, z, what) => masksAt(b, x, z, what),
   };
   const buildings: Building[] = [], trees: Tree[] = [], pieces: Piece[] = [];
+  const xuLanes: BasinPlan['xuLanes'] = [];
+  const xu = cfg.settlement.shenzhenxu;
+  const xuStreets: XuStreet[] = Object.entries(xu?.streets ?? {}).map(([id, style]) => {
+    const line = b.lines.get(id), road = cfg.roads[id];
+    if (!line || !road) throw Error('Shenzhenxu street requires a traced road ribbon: ' + id);
+    return {...style, id, points: line.points, half: road.width / 2};
+  });
   const roadLines = Object.keys(cfg.roads).map(id => b.lines.get(id)!.points);
   const streetAngle = (ring: P[]): number | undefined => {
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
@@ -95,6 +112,12 @@ export function planBasin(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProx
     const own = principalAngle(ring);
     switch (a.kind) {
       case 'settlement': {
+        if (xu?.area === a.parent) {
+          const s = xuLayout(a, xuStreets, {...XU_DEFAULTS, setback: cfg.settlement.street_setback_m}, env, cfg.seed);
+          buildings.push(...s.buildings);
+          xuLanes.push(...s.lanes);
+          break; // No generic grove inside the dense town blocks.
+        }
         const mix = cfg.settlement.mix[a.parent] ?? cfg.settlement.default;
         const s = settlement(a, streetAngle(ring) ?? grainFor(b, a.parent, cx, cz) ?? own,
           {parcel: cfg.settlement.parcel_m, lane: cfg.settlement.lane_m, mix}, env, cfg.seed);
@@ -151,7 +174,7 @@ export function planBasin(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProx
     open.forEach((o, i) => { if (o) run.push(i); else flush(); });
     flush();
   }
-  return {basin: b, lattice: l, net, ponds: pd, banks, dykes, buildings, trees, pieces,
+  return {basin: b, lattice: l, net, ponds: pd, banks, dykes, buildings, trees, pieces, xuLanes,
     reservoir: cfg.reservoir ? reservoir(g, cfg.reservoir) : undefined};
 }
 

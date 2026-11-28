@@ -298,6 +298,7 @@ export type FabricResources=ReturnType<typeof fabricResources>;
 /** All offsets are local to the fitted rectangle; multipart silhouettes rotate with the parcel. */
 export function buildingParts(buildings:readonly Building[], boxes:Inst[] = []) {
   const walls=new Map<Arch,Inst[]>(), roofs:Inst[]=[];
+  const piers=new Map<string,Inst>();
   for (const b of buildings) {
     const {w,d,floors}=b, spec=ARCH[b.arch], s=spec.storey, h=floors*s, top=b.base+h;
     const pick=(xs:number[])=>xs[Math.floor(b.tone*xs.length)%xs.length]!;
@@ -311,7 +312,8 @@ export function buildingParts(buildings:readonly Building[], boxes:Inst[] = []) 
       part(walls.get(b.arch)!,u,y,v,w,h,d,palette);
     }
     const concrete=0xb6b2a4, cap=0xa39f93, plaster=0xd2cdbb;
-    boxes.push(inst(b.x,b.foot,b.z,b.a,w+.5,b.base-b.foot,d+.5,0x9c9585));
+    const apron=b.role ? 0 : .5;
+    boxes.push(inst(b.x,b.foot,b.z,b.a,w+apron,b.base-b.foot,d+apron,0x9c9585));
     if(b.arch==='early_highrise'){
       const sw=w-9.6, sd=d-6.4;
       if(b.stage==='tower_works'){
@@ -391,23 +393,35 @@ export function buildingParts(buildings:readonly Building[], boxes:Inst[] = []) 
       box(0,h,-.8,w,.25,d-1.6,cap);
     }else{
       if(b.arcade){
-        const arcadeDepth=1.6;
-        wall(0,0,-arcadeDepth/2,w,h,d-arcadeDepth);
+        const arcadeDepth=Math.min(b.arcadeDepth ?? 3,d-.1);
+        wall(0,0,-arcadeDepth/2,w,s,d-arcadeDepth);
+        if(floors>1)wall(0,s,0,w,h-s,d);
         box(0,.01,d/2-arcadeDepth/2,w,.13,arcadeDepth,0xbfb29b);
-        box(0,s-.36,d/2-arcadeDepth/2,w,.4,arcadeDepth+.15,plaster);
-        if(floors>1)box(0,s,d/2-.68,w,.84,.77,palette);
-        const bays=Math.max(1,Math.round(w/ARCH.lingnan_block.bay));
-        for(let i=0;i<=bays;i++)box((w-.38)*(i/bays-.5),0,d/2-.24,.32,s-.28,.34,palette);
+        box(0,s-.28,d/2-arcadeDepth/2,w,.28,arcadeDepth,plaster);
+        const bays=b.role==='frontage_main' ? 1 : Math.max(1,Math.round(w/ARCH.lingnan_block.bay));
+        for(let i=0;i<=bays;i++){
+          const u=w*(i/bays-.5), v=d/2-.18;
+          const x=b.x+cos*u-sin*v, z=b.z+sin*u+cos*v;
+          // Party-wall endpoints coincide. Share one pier even where two bases step on grade.
+          const key=`${Math.round(x*1000)},${Math.round(z*1000)}`;
+          const pier=piers.get(key), ceiling=b.base+s-.28;
+          if(pier){
+            const bottom=Math.min(pier.y,b.base);
+            pier.h=Math.max(pier.y+pier.h,ceiling)-bottom;
+            pier.y=bottom;
+          }else piers.set(key,inst(x,b.base,z,b.a,.36,s-.28,.36,palette));
+        }
       }else wall(0,0,0,w,h,d);
       if (spec.roof === 'flat') {
         boxes.push(inst(b.x, top, b.z, b.a, w + 0.3, 0.7, d + 0.3, 0x9d998e));
         if (b.tone > 0.4) box(w*(b.tone-.7),h,0,4,2.6,4,0xb8b2a2);
       } else {
         const rise = spec.roof === 'low' ? d * 0.13 : d * 0.3;
-        roofs.push(inst(b.x, top, b.z, b.a, w + 0.7, rise, d + 1.1, pick(ROOF[b.arch]!)));
+        roofs.push(inst(b.x, top, b.z, b.a, w + (b.role ? 0 : .7), rise, d + (b.role ? 0 : 1.1), pick(ROOF[b.arch]!)));
       }
     }
   }
+  boxes.push(...piers.values());
   return {boxes,walls,roofs};
 }
 

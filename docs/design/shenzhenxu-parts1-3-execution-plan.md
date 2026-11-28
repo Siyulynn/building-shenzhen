@@ -89,6 +89,28 @@ venv (shapely 2.2.0). Baseline results on `7296a74`:
 | **P1.6 LOD2 crossroads rebuild & 人民北路 extension** | `openai/gpt-6.2-sol` | `apps/snapshot-3d/shenzhenxu-lod2.json`, `apps/snapshot-3d/src/shenzhenxu.ts` | Rebuild `continuityRows` for both `opening` (1979) and `visit` (Jan 1984) with continuous arcaded 2–3 storey main-street rows (replacing current `plain` rows), and extend the LOD2 close-up footprint beyond `120 × 59 m` along 人民北路. Keep draw calls ≤150. |
 | **P1.7 Evidence drawer status labels** | `opencode-go/deepseek-v4.1-flash` | `apps/snapshot-3d/src/` (evidence drawer & bilingual strings) | Label generated rows, lanes, and courtyards as `inferred`, and the south-facing orientation rule as a design rule (`{zh, en}`). Preserve existing status tags on KH-9 traced streets. |
 
+**Waves 1–2 status (2026-11-28).**
+- Wave 1: baseline and evidence are done (`bd42fca`, `6071e2b`), and the source search is in `e8d635a`. It revised the
+  kernel parameters: one 天井 per row bay, 小合院 about 10%, arcades 2.5–3.5 m (4 m within 30 m of the crossroads),
+  and 人民北路 shown as fragments in January 1984.
+- P1.4a: the kernel is `ba10369`.
+- Integration (P1.3/1.4b/1.5): GPT-6.2 Sol.
+- LOD2 rebuild (P1.6): GPT-6.2 Sol. The close-up now covers 199 m of 人民北路. 1979 has 14 rows and 108 arcaded bays;
+  January 1984 has 7 rows, with 3 uncertain 人民北路 rows. It still uses 6 draw calls.
+- Result: Shenzhenxu built coverage is **70.98%** (baseline 37.6%), 1.65 × its neighbours. Every interior row is within
+  ±15° of south. Other settlements are byte-identical. The core scene is unchanged at 21 draw calls (22 with outlines).
+- Performance: on the prepared grid the kernel first took planning from 1.7 s to 24.0 s. Its tests used a trivial
+  `env`. The fix was done by hand after the ChatGPT limit stopped Astra:
+  - exact slab-bucketed point-in-polygon;
+  - the cheap tests ordered first;
+  - no per-position closures;
+  - a circle pre-reject in the rectangle test.
+
+  Output is byte-identical (Shenzhenxu hash `9faaf8b4fa585270`). Planning now takes **3.45 s**. A test caps
+  `env.blocked` calls at 45 per placed building; the measured figure is 30.8.
+- Checks: `npm run check` passes (1,209 tests). `test:atlas` passes 116 of 117; the miss is the known Stage B timeout
+  under load, which passes alone in 27 s.
+
 ### Wave 3: Acceptance Tests & Designer Review Gate
 
 | Task | Model | Files | Exact Scope & Acceptance |

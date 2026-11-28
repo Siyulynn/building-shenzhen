@@ -177,4 +177,25 @@ describe('Shenzhenxu market-town fabric',()=>{
     expect(result.buildings.length).toBeGreaterThan(1000);
     expect(ms).toBeLessThan(1500);
   });
+  // The real env.blocked scans road and water buffers, so its call count is the cost that matters on the
+  // prepared grid (a trivial env hid a 22 s regression). Budget: probes per placed building, with headroom.
+  it('keeps env.blocked calls per placed building within budget on a many-vertex polygon',()=>{
+    const ring:P[]=[];
+    for(let k=0;k<400;k++){const t=2*Math.PI*k/400;ring.push([300+290*Math.cos(t)+6*Math.sin(9*t),250+240*Math.sin(t)]);}
+    const area:Area={id:'xu',poly:poly([ring])};
+    const streets:XuStreet[]=[
+      {id:'trunk',cls:'main',points:[[0,250],[600,250]],half:4},
+      {id:'oblique',cls:'main',points:[[150,0],[450,500]],half:4},
+      {id:'cross',cls:'street',points:[[300,0],[300,500]],half:3},
+    ];
+    let calls=0;
+    const counted:Env={height:()=>0,blocked:()=>{calls++;return false;},masks:()=>[]};
+    const result=xuLayout(area,streets,XU_DEFAULTS,counted,'atlas');
+    const perBuilding=calls/result.buildings.length;
+    console.info('blocked calls',{calls,buildings:result.buildings.length,perBuilding});
+    expect(result.buildings.length).toBeGreaterThan(1000);
+    expect(perBuilding).toBeLessThan(BLOCKED_PER_BUILDING);
+  });
 });
+/** Measured 30.8 on 2026-11-27 (kernel after the real-data speed-up); about 1.5× headroom. */
+const BLOCKED_PER_BUILDING=45;

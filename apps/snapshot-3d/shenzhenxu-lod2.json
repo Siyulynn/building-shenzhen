@@ -7,28 +7,51 @@
     "phase1.map.dongmen.crossroads_early_reform",
     "atlas.shenzhenxu.r01.frontage_reference",
     "atlas.shenzhenxu.dongmen_july_1980",
-    "atlas.shenzhenxu.paper_crossroads_1980_caption"
+    "atlas.shenzhenxu.paper_crossroads_1980_caption",
+    "atlas.shenzhenxu.street_skeleton_pre_1979",
+    "atlas.shenzhenxu.arcaded_shophouses_pre_1979"
   ],
   "referenceFrame": [864, 587],
   "streetCamera": {"eye": [-12.5, 2.35, 1.68], "look": [35, -5.6, 0.77], "fov": 43},
-  "patch": [-29, -30, 91, 29],
-  "clear": [-29, -25, 91, 25],
+  "patch": [-29, -122, 91, 77],
+  "clear": [-29, -111, 91, 68],
+  "baselinePatch": [-29, -30, 91, 29],
+  "baselineClear": [-29, -25, 91, 25],
   "bookends": {
     "opening": {"id": "continuity", "status": "pre_opening_continuity"},
     "visit": {"id": "continuity", "status": "january_continuity"}
   },
-  "continuityRows": [
-    {"id":"north-west","side":-1,"start":-27,"front":6.2,"depth":8.8,"style":"plain","bays":[5.3,5.2,5.0,5.6],"heights":[5.2,5.3,5.1,5.4]},
-    {"id":"south-west","side":1,"start":-27,"front":6.3,"depth":9.4,"style":"plain","bays":[5.0,5.6,5.2,5.0],"heights":[5.4,5.5,5.4,5.6]},
-    {"id":"north-east","side":-1,"start":6.4,"front":6.0,"depth":9.4,"style":"plain","bays":[5.1,4.6,5.7,4.6,5.6,5.9,5.3,5.4,4.7,4.8,5.3,5.3,5.8,5.2,5.1,5.0],"heights":[5.7,5.65,5.7,6.1,5.4,5.25,5.5,5.6,5.7,5.65,5.4,5.4,5.45,5.3,5.3,5.2]},
-    {"id":"south-east","side":1,"start":6.6,"front":6.2,"depth":9.2,"style":"plain","bays":[5.4,4.8,4.9,5.9,5.4,5.8,4.9,4.6,5.6,5.1,5.5,5.7,5.2,5.5,5.4,4.1],"heights":[5.9,5.8,5.6,5.65,5.5,5.5,5.6,5.5,5.35,5.4,5.45,5.4,5.6,5.55,5.65,5.5]}
-  ],
+  "continuityRows": {
+    "jiefang": [
+      {"id":"north-west","axis":"jiefang","side":-1,"start":-28,"front":6,"depth":12.5,"style":"corner","cornerAt":"end","arcadeDepth":4,"bays":[4.4,4.2,4.5,4.5,4.5],"heights":[6.2,6.4,6.5,6.7,9.2]},
+      {"id":"south-west","axis":"jiefang","side":1,"start":-28,"front":6.2,"depth":13,"style":"corner","cornerAt":"end","arcadeDepth":4,"bays":[4.4,4.5,4.3,4.5,4.5],"heights":[6.4,6.4,6.6,6.7,6.9]},
+      {"id":"north-east","axis":"jiefang","side":-1,"start":5.8,"front":6,"depth":13.5,"style":"corner","arcadeDepth":3.2,"bays":[4.4,4.1,4.2,3.9,4.5,4.4,4.3,4.4,4.1,4.1,4.4,3.9,4.2,4.4,4,4.5,3.9,4.3,4.1,4.1],"heights":[9.6,6.7,6.4,6.3,6.5,6.4,6.3,6.5,6.6,6.3,9.1,6.6,6.4,6.3,6.2,6.4,6.3,6.3,6.2,6.1]},
+      {"id":"south-east","axis":"jiefang","side":1,"start":5.8,"front":6.2,"depth":14,"style":"corner","arcadeDepth":3.4,"bays":[4.4,4.3,4.2,4.4,4.5,4.4,4.1,4.2,4,4.1,4.4,4.3,4.1,4.3,4.2,3.8,4.3,4.2,4.1,3.7],"heights":[9.3,6.8,6.6,6.6,6.7,6.6,6.3,6.4,6.2,6.4,6.4,6.2,6.5,9.2,6.5,6.3,6.4,6.4,6.2,6.1]}
+    ],
+    "opening": [
+      {"id":"west-north-outer","axis":"renmin","side":-1,"start":-108,"front":6,"depth":13,"style":"arcade","arcadeDepth":2.7,"bays":[4.1,4,4.2,3.9,4.4,4.2,4.2,4],"heights":[6.3,6.5,6.4,6.3,6.6,6.5,6.1,6.2]},
+      {"id":"east-north-outer","axis":"renmin","side":1,"start":-107,"front":6.1,"depth":12.5,"style":"arcade","arcadeDepth":2.8,"bays":[4.2,4.2,4,4.1,4.2,3.8,4.1,4.2],"heights":[6.2,6.3,6.3,6.5,6.5,6.2,6.4,6.1]},
+      {"id":"west-north-middle","axis":"renmin","side":-1,"start":-70.8,"front":6,"depth":14,"style":"arcade","arcadeDepth":3,"bays":[4,4.3,4.1,4.5,4.4,4.3,4.1,4.2,4.5,4.4],"heights":[6.3,6.3,6.4,6.6,6.5,6.6,6.4,9.1,6.6,6.6]},
+      {"id":"east-north-middle","axis":"renmin","side":1,"start":-70.6,"front":6.1,"depth":13,"style":"arcade","arcadeDepth":3,"bays":[4.2,4.3,4.1,4.4,4.3,4.3,4.4,4.3,4.1,4],"heights":[6.1,6.4,6.3,6.5,6.5,6.4,6.5,6.6,9.2,6.7]},
+      {"id":"west-north-inner","axis":"renmin","side":-1,"start":-26.2,"front":6,"depth":12,"style":"arcade","arcadeDepth":3.4,"bays":[4],"heights":[6.7]},
+      {"id":"east-north-inner","axis":"renmin","side":1,"start":-26.2,"front":6.1,"depth":12.5,"style":"arcade","arcadeDepth":3.5,"bays":[4],"heights":[6.7]},
+      {"id":"west-south-inner","axis":"renmin","side":-1,"start":21,"front":6,"depth":13.5,"style":"arcade","arcadeDepth":3.2,"bays":[4.2,4.1,4.2,4.1,3.8],"heights":[6.5,6.4,6.4,9.1,6.4]},
+      {"id":"east-south-inner","axis":"renmin","side":1,"start":21.2,"front":6.1,"depth":13.5,"style":"arcade","arcadeDepth":3.3,"bays":[4.3,4,4.2,3.8,4],"heights":[6.7,6.4,6.3,6.3,6.4]},
+      {"id":"west-south-outer","axis":"renmin","side":-1,"start":43.5,"front":6,"depth":12,"style":"arcade","arcadeDepth":2.7,"bays":[4.2,4.1,4.3,4.2,4.4],"heights":[6.3,6.2,6.4,6.3,6.1]},
+      {"id":"east-south-outer","axis":"renmin","side":1,"start":43.5,"front":6.1,"depth":13,"style":"arcade","arcadeDepth":2.8,"bays":[4.3,4.2,4.1,4.2,4.1],"heights":[6.4,6.5,6.3,6.4,6.2]}
+    ],
+    "visit": [
+      {"id":"west-north-middle","axis":"renmin","side":-1,"start":-45.5,"front":6,"depth":14,"style":"arcade","arcadeDepth":3,"uncertain":true,"bays":[4.1,4.2,4.5,4.4],"heights":[6.4,9.1,6.6,6.6]},
+      {"id":"west-north-inner","axis":"renmin","side":-1,"start":-26.2,"front":6,"depth":12,"style":"arcade","arcadeDepth":3.4,"uncertain":true,"bays":[4],"heights":[6.7]},
+      {"id":"east-south-inner","axis":"renmin","side":1,"start":21.2,"front":6.1,"depth":13.5,"style":"arcade","arcadeDepth":3.3,"uncertain":true,"bays":[4.3,4,4.2,3.8,4],"heights":[6.7,6.4,6.3,6.3,6.4]}
+    ]
+  },
   "rows": [
-    {"id":"north-corner", "side":-1, "start":5.4, "front":5.75, "depth":11.5, "style":"corner", "bays":[6.5,3.7,3.45,3.75,3.45], "heights":[7.6,7.25,6.6,6.2,5.9]},
-    {"id":"north-east", "side":-1, "start":27, "front":5.55, "depth":9.1, "style":"arcade", "bays":[4.2,3.7,4.3,3.7,4.5,4.5,3.8,4.6,4.5,4.2,4.4,4.6,4.3], "heights":[6.1,5.65,5.8,5.9,5.8,6.25,6.1,5.45,5.75,5.5,6.15,5.85,5.55]},
-    {"id":"south-corner", "side":1, "start":5.8, "front":5.8, "depth":11, "style":"arcade", "bays":[4.4,3.9,4.0,4.2,3.8,3.9,4.2], "heights":[7.4,7.25,6.9,6.55,6.45,6.35,6.2]},
-    {"id":"south-east", "side":1, "start":34.5, "front":5.65, "depth":8.7, "style":"arcade", "bays":[4,4.7,4.4,4.2,4.6,4.1,4.4,3.9,4.3,4.3,4.7,4.3], "heights":[6,6,6.2,5.6,5.75,5.55,5.55,5.4,5.75,5.85,5.5,5.35]},
-    {"id":"north-foreground", "side":-1, "start":-28.5, "front":5.7, "depth":9.8, "style":"arcade", "bays":[4.1,4.6,4.2,4.6,5.5], "heights":[6.2,6.3,6.5,6.55,6.95]},
-    {"id":"south-foreground", "side":1, "start":-28.5, "front":5.85, "depth":11.1, "style":"gallery", "bays":[4.1,4.2,4.4,4.6,5.25], "heights":[6.95,7.1,7.15,7.4,7.6]}
+    {"id":"north-corner", "side":-1, "start":5.4, "front":5.75, "depth":11.5, "style":"corner", "arcadeDepth":2.5, "bays":[6.5,3.7,3.45,3.75,3.45], "heights":[7.6,7.25,6.6,6.2,5.9]},
+    {"id":"north-east", "side":-1, "start":27, "front":5.55, "depth":9.1, "style":"arcade", "arcadeDepth":2.5, "bays":[4.2,3.7,4.3,3.7,4.5,4.5,3.8,4.6,4.5,4.2,4.4,4.6,4.3], "heights":[6.1,5.65,5.8,5.9,5.8,6.25,6.1,5.45,5.75,5.5,6.15,5.85,5.55]},
+    {"id":"south-corner", "side":1, "start":5.8, "front":5.8, "depth":11, "style":"arcade", "arcadeDepth":2.5, "bays":[4.4,3.9,4.0,4.2,3.8,3.9,4.2], "heights":[7.4,7.25,6.9,6.55,6.45,6.35,6.2]},
+    {"id":"south-east", "side":1, "start":34.5, "front":5.65, "depth":8.7, "style":"arcade", "arcadeDepth":2.5, "bays":[4,4.7,4.4,4.2,4.6,4.1,4.4,3.9,4.3,4.3,4.7,4.3], "heights":[6,6,6.2,5.6,5.75,5.55,5.55,5.4,5.75,5.85,5.5,5.35]},
+    {"id":"north-foreground", "side":-1, "start":-28.5, "front":5.7, "depth":9.8, "style":"arcade", "arcadeDepth":2.5, "bays":[4.1,4.6,4.2,4.6,5.5], "heights":[6.2,6.3,6.5,6.55,6.95]},
+    {"id":"south-foreground", "side":1, "start":-28.5, "front":5.85, "depth":11.1, "style":"gallery", "arcadeDepth":2.5, "bays":[4.1,4.2,4.4,4.6,5.25], "heights":[6.95,7.1,7.15,7.4,7.6]}
   ]
 }

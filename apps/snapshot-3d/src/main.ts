@@ -336,7 +336,8 @@ async function start(){
     const heroAt=xin?junction.at:study?study.at:undefined;
     const heroTile=heroAt&&tileKey(tileOf(...heroAt));
     const heroRequested=!!(heroAt&&basinOn()&&(xin?hero:regional));
-    streamer?.update(tiles,estimates.checked,xin&&heroRequested?junction.clear:undefined);
+    const xuClear=date==='baseline'?junction.baselineClear:junction.clear;
+    streamer?.update(tiles,estimates.checked,xin&&heroRequested?xuClear:undefined);
     const active=streamer?.ready()??[];
     const amounts=new Map(active.map(t=>[tileKey(t.tile),t.detail]));
     for(const {fine,proxy,tile} of stagePairs){
@@ -352,7 +353,7 @@ async function start(){
     const waitingForHero=heroRequested&&!showHero&&(street||tiles.some(t=>tileKey(t)===heroTile));
     const activeCamera=aerial?reviewCamera:street?streetCamera:camera;
     const viewport=aerial?postcardViewport(w,h,1.52):street?postcardViewport(w,h,study?16/9:undefined):[0,0,w,h] as const;
-    tileCutouts.setPrototype(xin&&showHero?junction.clear:undefined);
+    tileCutouts.setPrototype(xin&&showHero?xuClear:undefined);
     if(hero)hero.group.visible=xin&&showHero;
     if(streetHero)streetHero.detail.group.visible=id===streetHero.id&&showHero;
     ambient.intensity=showHero?(study?1.7:1.48):1.9;
@@ -488,7 +489,9 @@ async function start(){
   function resize(){
     const w=map.clientWidth,h=map.clientHeight,aspect=w/Math.max(1,h);
     // Fit the long axis of the regional sheet even on a portrait display.
-    const view=fitCityWidth?Math.max(span,101000/aspect):fitCoreWidth?Math.max(span,(bx1-bx0+300)/aspect):span;
+    const fitXuAerial=date!=='baseline'&&vignette?.id==='shenzhenxu'&&vignette.mode==='aerial';
+    const view=fitCityWidth?Math.max(span,101000/aspect):fitCoreWidth?Math.max(span,(bx1-bx0+300)/aspect):
+      fitXuAerial?Math.max(span,span/aspect):span;
     camera.left=-view*aspect/2;camera.right=-camera.left;camera.top=view/2;camera.bottom=-camera.top;
     camera.updateProjectionMatrix();renderer.setSize(w,h,false);paint();
   }
@@ -527,7 +530,11 @@ async function start(){
     const study=next.id==='shenzhenxu'?undefined:getStreet(next.id);
     const pose=study?study.camera(localGrade('visit')):hero!.camera();
     streetCamera.position.copy(pose.eye);streetCamera.fov=pose.fov;streetCamera.lookAt(pose.look);
-    pins();frame(study?.at??junction.at,study?.span??180);
+    pins();
+    if(next.id==='shenzhenxu'&&next.mode==='aerial'&&date!=='baseline'){
+      const [left,top,right,bottom]=junction.patch;
+      frame([(left+right)/2,(top+bottom)/2],1.1*Math.hypot(right-left,bottom-top));
+    }else frame(study?.at??junction.at,study?.span??180);
     updateAssembly();
     renderer.domElement.focus({preventScroll:true});
   }

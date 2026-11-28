@@ -21,8 +21,9 @@ export interface Area {id: string; parent: string; kind: Cover; basis: string; p
 export interface Line {id: string; kind: string; basis: string; points: P[]; links: string[]; raw: RawFeature}
 export interface Spot {id: string; kind: string; basis: string; at: P; links: string[]; raw: RawFeature}
 export type Clear = 'buildings' | 'trees' | 'fields' | 'ponds' | 'streets';
-export interface MaskDef {id: string; name: string[]; from: string[]; margin_m: number; radius_m?: number; clears: Clear[]}
-export interface Mask extends MaskDef {poly: Poly}
+export interface MaskOptions {id: string; name: string[]; margin_m: number; clears: Clear[]}
+export type MaskDef = MaskOptions & ({from: string[]; radius_m?: number} | {rect: [number, number, number, number]});
+export type Mask = MaskDef & {poly: Poly};
 
 /** UTM 50N metres → atlas world metres. The origin is the centre of grid cell (0, 0). */
 export const toWorld = ([e, n]: number[]): P => [e! - 164450, 2533850 - n!];
@@ -72,6 +73,10 @@ export function loadBasin(map: RawMap, maskDefs: MaskDef[]): Basin {
     return buckets[r * cols + c]!.find(a => contains(a.poly, x, z));
   };
   const masks = maskDefs.map(def => {
+    if ('rect' in def) {
+      const [x0, z0, x1, z1] = def.rect, m = def.margin_m;
+      return {...def, poly: poly([[[x0-m, z0-m], [x1+m, z0-m], [x1+m, z1+m], [x0-m, z1+m]]])};
+    }
     const pts: P[] = [];
     for (const id of def.from) {
       const src = areaPicks.get(id)?.poly.rings[0] ?? lines.get(id)?.points

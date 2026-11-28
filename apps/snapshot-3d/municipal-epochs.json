@@ -21,10 +21,10 @@
   "features": [
     {
       "id": "shenzhenxu-crossroads", "name": {"en": "Shenzhenxu crossroads", "zh": "深圳墟十字街口"},
-      "claims": ["site.shenzhen_market_town.exists_1979", "phase1.map.dongmen.crossroads_early_reform", "phase1.map.kh9_1977"],
+      "claims": ["site.shenzhen_market_town.exists_1979", "phase1.map.dongmen.crossroads_early_reform", "phase1.map.kh9_1977", "atlas.shenzhenxu.street_skeleton_pre_1979", "atlas.shenzhenxu.arcaded_shophouses_pre_1979"],
       "states": {
-        "opening": {"status": "continuity", "note": {"en": "1977 and 1980 support the old-town envelope and street grain, not exact corner bays. Carry the two candidate street axes and use unnamed low-rise frontages. R01 is not assigned to 1979.", "zh": "1977 与 1980 年影像支持老城范围和街巷走向，不支持具体转角开间。暂沿用两条候选街轴与无名低层街屋，不将 R01 定年为 1979。"}},
-        "visit": {"status": "continuity", "claims": ["core_basin.photo.dongmen.1983", "core_basin.photo.dongmen.li_1985"], "note": {"en": "The 1983 Dongmen caption is district context; the 1985 series identifies the junction but postdates January. Carry the same generic street-edge form, not specific R01 facades, signs or shops. No corner-level change is established.", "zh": "1983 年东门图注仅作片区参考；1985 年组照辨认了路口，但晚于目标一月。沿用同样的通用街沿形态，不复制 R01 的具体立面、招牌或店铺。尚未证实路口层面的变化。"}}
+        "opening": {"status": "continuity", "note": {"en": "1977 and 1980 support the old-town envelope and street grain. The candidate Jiefang Road and Renmin North Road axes carry illustrative, mostly two-storey arcades on both sides. Bay positions and dimensions are design values; R01 is not assigned to 1979.", "zh": "1977 与 1980 年影像支持老城范围和街巷走向。解放路与人民北路候选街轴两侧均示意以两层为主的骑楼。开间位置和尺寸为设计值，不将 R01 定年为 1979。"}},
+        "visit": {"status": "continuity", "claims": ["core_basin.photo.dongmen.1983", "core_basin.photo.dongmen.li_1985"], "note": {"en": "The 1983 Dongmen caption is district context; the 1985 series identifies the junction but postdates January. Jiefang Road retains illustrative continuous arcades on each approach. The 2019 report in The Paper, citing the Shenzhen gazetteer, gives a lead for a 40 m Renmin North Road completed in 1981; its alignment relative to the old street is unknown. Keep the traced street and show uncertain arcade fragments. Bay positions and dimensions are design values.", "zh": "1983 年东门图注仅作片区参考；1985 年组照辨认了路口，但晚于目标一月。解放路各路段保留示意性的连续骑楼。澎湃新闻 2019 年报道援引《深圳市志》，提供人民北路于 1981 年建成、宽 40 米的线索；其与旧街的线位关系未明。保留影像判读的旧街线位，人民北路仅示意若干待核骑楼段。开间位置和尺寸为设计值。"}}
       }
     },
     {

@@ -8,6 +8,14 @@ import {epochEntries,type BuiltDate} from './epochs';
 export const shenzhenxu=layout;
 type Rect=[number,number,number,number];
 type Height=(x:number,z:number)=>number;
+type FrontageRow={
+  id:string; axis?:'jiefang'|'renmin'; side:number; start:number; front:number; depth:number;
+  bays:number[]; heights:number[]; uncertain?:boolean;
+}&(
+  {style:'plain'; arcadeDepth?:never; cornerAt?:never}|
+  {style:'arcade'|'gallery'; arcadeDepth:number; cornerAt?:never}|
+  {style:'corner'; arcadeDepth:number; cornerAt?:'start'|'end'}
+);
 
 /** Author in signed chainage along the two existing traces, not on a modern
  * street grid. R01 gives a camera composition, not a survey or a bearing. */
@@ -17,6 +25,8 @@ export function crossroads(map:RawMap){
     if(l?.type!=='LineString')throw Error('Missing Shenzhenxu trace: '+id);
     return l.coordinates.map(toWorld);
   });
+  // The GIS place pins assign 解放路 to the east–west candidate and 人民北路
+  // to the north–south candidate. The shared image vertex remains provisional.
   const [east,south]=lines as [P[],P[]];
   const common=east.filter(([x,z])=>south.some(p=>p[0]===x&&p[1]===z));
   if(common.length!==1)throw Error('Expected one shared Shenzhenxu trace vertex');
@@ -35,7 +45,7 @@ export function crossroads(map:RawMap){
     const [a,b,c,d]=r as Rect;
     return bbox([world(a,b),world(c,b),world(c,d),world(a,d),world(0,b),world(0,d)]);
   };
-  return {at,world,patch:bounds(layout.patch),clear:bounds(layout.clear)};
+  return {at,world,patch:bounds(layout.patch),clear:bounds(layout.clear),baselineClear:bounds(layout.baselineClear)};
 }
 type Crossroads=ReturnType<typeof crossroads>;
 
@@ -96,15 +106,21 @@ function patina(mat:T.MeshLambertMaterial, amount:number){
 /** Draw one deliberately small, reversible art patch. All dimensions, grade
  * lifts and facade colours are design values, including where the kit joins
  * the modern-surface proxy used for atlas terrain. */
-export function shenzhenxuState(date:BuiltDate){
-  if(date==='baseline')return {status:layout.status,rows:layout.rows,claims:layout.claims,note:undefined};
+export function shenzhenxuState(date:BuiltDate):{status:string;rows:FrontageRow[];claims:string[];note?:{en:string;zh:string}}{
+  if(date==='baseline')return {status:layout.status,rows:layout.rows as FrontageRow[],claims:layout.claims,note:undefined};
   const entry=epochEntries(date).find(e=>e.id===layout.id)!;
-  return {...layout.bookends[date],rows:layout.continuityRows,claims:entry.claims,note:entry.state.note};
+  return {...layout.bookends[date],rows:continuityRows[date],claims:entry.claims,note:entry.state.note};
 }
+const continuityRows={
+  opening:[...layout.continuityRows.jiefang,...layout.continuityRows.opening],
+  visit:[...layout.continuityRows.jiefang,...layout.continuityRows.visit],
+} as {opening:FrontageRow[];visit:FrontageRow[]};
 
 export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='baseline', sharedStreets=false){
   const state=shenzhenxuState(date);
   const group=new T.Group(), world=xr.world;
+  const photoStudy=date==='baseline';
+  const patch=(photoStudy?layout.baselinePatch:layout.patch) as Rect;
   group.name=layout.id;
   group.userData={name_en:layout.name[0],name_zh:layout.name[1],status:state.status,
     origin:'ground_contact',claim_ids:state.claims.join(';')};
@@ -115,7 +131,7 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
   };
   const groundAt=(u:number,v:number)=>ground(...world(u,v));
   const surface=(u:number,v:number)=>{
-    const [u0,v0,u1,v1]=layout.patch as Rect;
+    const [u0,v0,u1,v1]=patch;
     const t=Math.max(0,Math.min(1,(u-u0)/6,(u1-u)/6,(v-v0)/6,(v1-v)/6));
     return groundAt(u,v)+.08+.52*t;
   };
@@ -128,9 +144,9 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
     if(!batches.has(shape))batches.set(shape,[]);
     batches.get(shape)!.push({position,scale,rotation,colour});
   };
-  function piece(u:number,y:number,v:number,w:number,h:number,d:number,colour:number,shape:Shape='solid'){
+  function piece(u:number,y:number,v:number,w:number,h:number,d:number,colour:number,shape:Shape='solid',yaw=yawAt(u,v)){
     part(shape,point(u,y,v),new T.Vector3(w,h,d),
-      new T.Quaternion().setFromAxisAngle(T.Object3D.DEFAULT_UP,yawAt(u,v)),colour);
+      new T.Quaternion().setFromAxisAngle(T.Object3D.DEFAULT_UP,yaw),colour);
   }
   const box=(u:number,y:number,v:number,w:number,h:number,d:number,c:number,trim=false)=>piece(u,y+h/2,v,w,h,d,c,trim?'trim':'solid');
   function rod(a:T.Vector3,b:T.Vector3,r:number,c:number){
@@ -144,18 +160,32 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
   // forcing identical repeated shopfronts.
   let bay=0;
   for(const row of state.rows){
+    const transverse=row.axis==='renmin';
+    // Row-local X runs along its street, and signed Z picks the side of that street.
+    const uv=(along:number,across:number):P=>transverse?[across,along]:[along,across];
+    const rowGround=(a:number,b:number)=>groundAt(...uv(a,b));
     let u0=row.start;
     for(const [i,width] of row.bays.entries()){
       const u=u0+width/2, s=row.side, depth=row.depth,h=row.heights[i]!;
       const v=row.front*s, wear=bay%plasters.length, plaster=plasters[wear]!, brick=masonry[wear]!;
-      const corner=row.style==='corner'&&i===0;
+      const [x,z]=world(...uv(u,v)), [x1,z1]=world(...uv(u+.1,v));
+      const yaw=-Math.atan2(z1-z,x1-x);
+      const rowPiece=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,shape:Shape='solid')=>{
+        const [ru,rv]=uv(a,b);
+        piece(ru,y,rv,w,h,d,c,shape,yaw);
+      };
+      const box=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,trim=false)=>
+        rowPiece(a,y+h/2,b,w,h,d,c,trim?'trim':'solid');
+      const last=i===row.bays.length-1;
+      const cornerAtEnd=row.cornerAt==='end';
+      const corner=row.style==='corner'&&(cornerAtEnd?last:i===0);
       const gallery=row.style==='gallery'&&i>=row.bays.length-2;
       const plain=row.style==='plain';
-      const slab=3.15+(i%3)*.09, inset=plain?.26:corner?2.5:2.05;
-      const floor=surface(u,v)+.13, rear=v+s*depth, insetFace=v+s*inset;
+      const slab=photoStudy?3.15+(i%3)*.09:3.2, inset=row.arcadeDepth??.26;
+      const floor=surface(...uv(u,v))+.13, rear=v+s*depth, insetFace=v+s*inset;
       const body=depth-inset;
-      const bayWidth=width-.07;
-      const low=Math.min(floor-1.65,...[u0,u0+width].flatMap(x=>[v,rear].map(z=>groundAt(x,z)-.35)));
+      const bayWidth=photoStudy?width-.07:width;
+      const low=Math.min(floor-1.65,...[u0,u0+width].flatMap(x=>[v,rear].map(z=>rowGround(x,z)-.35)));
       box(u,low,v+s*depth*.5,bayWidth,floor-low,depth,stone);
       box(u,floor,v+s*depth*.5,bayWidth,.16,depth+.32,stone);
       box(u,floor,insetFace+s*(body-.65)*.5,bayWidth,slab,body-.65,brick);
@@ -163,21 +193,23 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
       box(u,floor+slab-.12,v+s*.08,bayWidth,.27,.42,stone);
       box(u,floor+h-.29,v+s*.01,bayWidth,.18,.36,plaster);
       box(u,floor+slab+.02,v+s*depth-.1,bayWidth,h-slab-.02,.24,brick);
-      for(const uCol of plain?[]:[u0+.2]){
+      // One pier per shared bay boundary, plus the end pier on each free return.
+      for(const uCol of plain?[]:[u0+(photoStudy||i===0?.2:0)]){
         box(uCol,floor,v+s*.16,.43,slab+.05,.49,plaster);
         box(uCol,floor-.02,v+s*.15,.55,.4,.61,stone,true);
         box(uCol,floor+slab-.23,v+s*.16,.52,.23,.55,plaster,true);
       }
-      if(!plain&&i===row.bays.length-1)box(u0+width-.2,floor,v+s*.16,.43,slab+.05,.49,plaster);
-      // At the first left return show a masonry gable with a taller, narrow
+      if(!plain&&last)box(u0+width-.2,floor,v+s*.16,.43,slab+.05,.49,plaster);
+      // At the crossroads return show a masonry gable with a taller, narrow
       // opening and quoins, instead of treating the corner as a generic bay.
       if(corner){
-        box(u0+.08,floor,v+s*depth/2,.24,h-.2,depth,brick);
-        box(u0-.06,floor+.05,v+s*depth/2,.052,2.92,depth-.12,0xa89e88);
-        box(u0-.06,floor+3.98,v+s*4.6,.15,1.9,1.45,dark,true);
-        box(u0-.12,floor+4.12,v+s*4.6,.06,1.6,.24,timber,true);
-        box(u0-.11,floor+.45,v+s*1.02,.18,2.25,1.44,dark,true);
-        for(let n=0;n<12;n++)box(u0-.065,floor+.48+n*.53,v+s*(n%2?.75:.62),.10,.14,.6,plaster,true);
+        const end=cornerAtEnd?u0+width:u0, inward=cornerAtEnd?-1:1;
+        box(end+inward*.08,floor,v+s*depth/2,.24,h-.2,depth,brick);
+        box(end-inward*.06,floor+.05,v+s*depth/2,.052,2.92,depth-.12,0xa89e88);
+        box(end-inward*.06,floor+3.98,v+s*4.6,.15,1.9,1.45,dark,true);
+        box(end-inward*.12,floor+4.12,v+s*4.6,.06,1.6,.24,timber,true);
+        box(end-inward*.11,floor+.45,v+s*1.02,.18,2.25,1.44,dark,true);
+        for(let n=0;n<Math.round(h/.63);n++)box(end-inward*.065,floor+.48+n*.53,v+s*(n%2?.75:.62),.10,.14,.6,plaster,true);
       }
       // Shop openings and shutters are unnamed. Frontage glazing sits in
       // front of the recessed masonry, never painted onto the arcade piers.
@@ -185,8 +217,9 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
       box(u-.46,floor+.21,insetFace-s*.36,.10,2.37,.12,beam,true);
       box(u+.72,floor+.21,insetFace-s*.36,.07,2.37,.12,beam,true);
       if(bay%4===1)box(u,floor+2.72,insetFace-s*.39,width*.53,.31,.13,0x957a56,true);
-      for(const f of [-.22,.22]){
-        const a=u+width*f, wy=floor+slab+(h-slab-1.55)*.52;
+      const upperStoreys=!photoStudy&&h>=9?2:1, storeyHeight=(h-slab)/upperStoreys;
+      for(let level=0;level<upperStoreys;level++)for(const f of [-.22,.22]){
+        const a=u+width*f, wy=floor+slab+storeyHeight*level+(storeyHeight-1.55)*.52;
         box(a,wy,v-s*.055,width*(gallery?.29:.22),1.55,.14,dark,true);
         box(a,wy-.05,v-s*.15,width*.28,.12,.15,stone,true);
         if(bay%4!==0||gallery){
@@ -199,11 +232,11 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
         for(let k=1;k<=8;k++)box(u0+width*k/9,floor+slab+.16,v-s*.98,.07,1.43,.07,timber,true);
         box(u,floor+slab+.96,v-s*.98,bayWidth,.09,.13,timber,true);
       }
-      if((gallery||bay%8===2)&&!corner){
+      if((gallery||photoStudy&&bay%8===2)&&!corner){
         box(u,floor+2.74,v-s*.7,bayWidth,.10,1.45,bay%2===0?0x7f6b51:0x938264);
       }
       const rise=.95+depth*.08, clay=tiles[bay%tiles.length]!;
-      piece(u,floor+h,v+s*depth/2,width+.29,rise,depth+.74,clay,'roof');
+      rowPiece(u,floor+h,v+s*depth/2,width+.29,rise,depth+.74,clay,'roof');
       box(u,floor+h+rise-.045,v+s*depth/2,width+.35,.115,.18,0x78604d,true);
       box(u,floor+h-.07,v-s*.3,width+.35,.13,.16,0x766153,true);
       box(u,floor+h-.07,rear+s*.28,width+.28,.13,.16,clay,true);
@@ -229,7 +262,7 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
       roadColours.push(shade.r,shade.g,shade.b);
     }
   }
-  const [a,b,c,d]=layout.patch as Rect, half=3.65;
+  const [a,b,c,d]=patch, half=3.65;
   const axis=(a:number,b:number)=>{
     const n=Math.ceil((b-a)/3);
     return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
@@ -252,6 +285,11 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
         const z=k*half;
         box(x,surface(x,z)+.01,z,.89,.14,.16,stone,true);
       }
+    }
+    if(!photoStudy){
+      const u0=k<0?-5.72:half,u1=k<0?-half:5.72;
+      grid(u0,b,u1,-5.72,.118,0x9e8a70);
+      grid(u0,5.72,u1,d,.118,0x9e8a70);
     }
   }
   const street=new T.BufferGeometry();

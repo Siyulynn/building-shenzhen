@@ -136,9 +136,12 @@ describe('procedural basin · focus masks', () => {
     expect(planBasin(g, raw, {...cfg, masks: []},proxy).buildings.map(b => b.key)).toEqual(plan.buildings.map(b => b.key));
     all.dispose(); some.dispose();
   });
-  it('builds masks around the traced features they protect', () => {
+  it('reserves the authored Shenzhenxu close-up and the traced Luohu bridge', () => {
     const sz = plan.basin.masks.find(m => m.id === 'shenzhenxu')!;
-    for (const [x, z] of plan.basin.areaPicks.get('pilot-extent')!.poly.rings[0]!) expect(contains(sz.poly, x, z)).toBe(true);
+    const [x0, z0, x1, z1] = crossroads(raw).clear;
+    expect(sz.poly.box).toEqual([x0 - sz.margin_m, z0 - sz.margin_m, x1 + sz.margin_m, z1 + sz.margin_m]);
+    const town = plan.buildings.filter(b => b.parent.startsWith('shenzhenxu-fabric/'));
+    expect(town.filter(b => !b.masks.includes(sz.id)).length).toBeGreaterThan(town.length / 2);
     const lh = plan.basin.masks.find(m => m.id === 'luohu')!;
     expect(contains(lh.poly, ...plan.basin.crossings.find(c => c.id === 'luohu-rail-bridge')!.at)).toBe(true);
   });
