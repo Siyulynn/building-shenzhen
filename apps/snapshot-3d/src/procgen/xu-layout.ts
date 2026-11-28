@@ -1,0 +1,272 @@
+// Inferred market-town fabric in world metres; +z is south.
+import {corners, fits, type Area, type Building, type Env} from './fabric';
+import {bbox, contains, segDist, segmentMeeting, type P} from './geom';
+import {Corridors} from './network';
+import {rng, type Rand} from './rng';
+
+type Range = readonly [number, number];
+export interface XuStreet {
+  id: string; cls: 'main' | 'street' | 'lane'; points: P[]; half: number;
+  arcade?: 'continuous' | 'fragments' | 'none';
+}
+export interface XuLayoutCfg {
+  bay: number; rowBays: Range; rowDepth: Range; rowGap: Range; crossLaneEvery: Range;
+  crossLane: number; lane: Range; southTol: number; courtyardShare: number;
+  frontDepth: Range; frontBay: Range; arcadeDepth: Range; crossroadsArcadeDepth: number; crossroadsRadius: number;
+  mainFloors: Range; streetFloors: Range; rowFloors: Range; setback: number; backLane: number;
+}
+export const XU_DEFAULTS: XuLayoutCfg = {
+  bay: 4, rowBays: [3,10], rowDepth: [10,12], rowGap: [1,2], crossLaneEvery: [5,7],
+  crossLane: 2, lane: [1.2,1.5], southTol: 15, courtyardShare: .10,
+  frontDepth: [17,18], frontBay: [3.6,4.8], arcadeDepth: [2.5,3.5], crossroadsArcadeDepth:4, crossroadsRadius:30,
+  mainFloors: [2,3], streetFloors: [1,2], rowFloors: [1,2], setback: .5, backLane: 1.2,
+};
+
+type Role = NonNullable<Building['role']>;
+export interface XuBuilding extends Building {
+  role: Role;
+  /** Recess in metres, present only on an arcaded frontage bay. */
+  arcadeDepth?: number;
+  /** Internal light wells, one per bay of a solid row-house footprint. */
+  wells?: number;
+}
+type Rect = Pick<Building, 'x'|'z'|'w'|'d'|'a'>;
+const uniform = (r: Rand, [lo,hi]: Range) => lo + r()*(hi-lo);
+const integer = (r: Rand, [lo,hi]: Range) => lo + Math.floor(r()*(hi-lo+1));
+const ring = (q: Rect) => corners(q.x,q.z,q.a,q.w,q.d);
+function shifted(q: Rect, u: number, v: number, w: number, d: number): Rect {
+  const c = Math.cos(q.a), s = Math.sin(q.a);
+  return {x:q.x+c*u-s*v, z:q.z+s*u+c*v, a:q.a, w,d};
+}
+
+// Separating axes of both rectangles. Shared party walls are legal.
+function overlaps(p: Rect, q: Rect) {
+  const dx=q.x-p.x, dz=q.z-p.z, c=Math.abs(Math.cos(p.a-q.a)), s=Math.abs(Math.sin(p.a-q.a));
+  for (const [a,b] of [[p,q],[q,p]] as const) {
+    const ca=Math.cos(a.a), sa=Math.sin(a.a);
+    if (2*Math.abs(dx*ca+dz*sa) >= a.w+b.w*c+b.d*s-1e-7 ||
+        2*Math.abs(dz*ca-dx*sa) >= a.d+b.d*c+b.w*s-1e-7) return false;
+  }
+  return true;
+}
+class Plots {
+  private cells = new Map<number, Rect[]>();
+  private visit(q: Rect, put: boolean) {
+    const [l,t,r,b]=bbox(ring(q));
+    for(let j=Math.floor(t/24); j<=Math.floor(b/24); j++)
+      for(let i=Math.floor(l/24); i<=Math.floor(r/24); i++) {
+        const key=j*100003+i, cell=this.cells.get(key);
+        if (put) {
+          if(cell) cell.push(q); else this.cells.set(key,[q]);
+        } else if(cell?.some(p=>overlaps(p,q))) return true;
+      }
+    return false;
+  }
+  hits(q: Rect) {return this.visit(q,false);}
+  add(q: Rect) {this.visit(q,true);}
+}
+
+// Remove survey vertices inside straight stretches: a new vertex must not split a terrace.
+function straightRuns(points: P[]) {
+  const run: P[]=[];
+  for(const p of points) {
+    const last=run.at(-1), prev=run.at(-2);
+    if(last && p[0]===last[0] && p[1]===last[1]) continue;
+    if(prev && last && segDist(...last,prev,p)<1e-7) run.pop();
+    run.push(p);
+  }
+  return run.slice(1).map((end,i)=>({start:run[i]!, end}));
+}
+
+export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env: Env, seed: string) {
+  const random=(...parts:(number|string)[])=>rng(seed,area.id,...parts);
+  const buildings: XuBuilding[]=[], lanes:{id:string;ring:P[]}[]=[];
+  const counts: Record<Role,number>={frontage_main:0, frontage_street:0, row:0, courtyard:0};
+  let builtFootprintM2=0, south=0;
+  const occupied=new Plots(), buffers=new Corridors();
+  for(const s of streets) buffers.add(s.points,s.half+cfg.setback,s.id);
+  // Zero-radius boundary segments also catch a hole entirely enclosed by one bay.
+  for(const edge of area.poly.rings) buffers.add([...edge,edge[0]!],0,'boundary');
+  function clear(q: Rect) {
+    return contains(area.poly,q.x,q.z) && !occupied.hits(q) && !buffers.hitsFootprint(q.x,q.z,q.w,q.d,q.a)
+      && fits(area,env,[...ring(q),[q.x,q.z]]);
+  }
+  function relief(q: Rect) {
+    const heights=ring(q).map(p=>env.height(...p));
+    return {hi:Math.max(...heights),lo:Math.min(...heights)};
+  }
+  function build(q: Rect, key: string, role: Role, floors: number) {
+    const front=role.startsWith('frontage');
+    const {hi,lo}=relief(q), probes:P[]=[...ring(q),[q.x,q.z]];
+    buildings.push({...q,key:`${area.id}/xu/${key}`,parent:area.id,role,
+      arch:front?'lingnan_block':'village_row',
+      floors,base:hi+.3,foot:lo-1.5,tone:random(key,'tone')(),
+      masks:[...new Set(probes.flatMap(p=>env.masks(...p,'buildings')))]});
+    counts[role]++;
+    builtFootprintM2+=q.w*q.d;
+    if(!front && Math.abs(q.a)<=cfg.southTol*Math.PI/180+1e-10) south++;
+    occupied.add(q);
+    return buildings[buildings.length-1]!;
+  }
+  function lane(q: Rect, id: string) {
+    if(q.w>0 && q.d>0 && clear(q)) {
+      lanes.push({id:`${area.id}/xu/${id}`,ring:ring(q)});
+      occupied.add(q);
+    }
+  }
+  const segments=[...streets].filter(s=>s.cls!=='lane')
+    .sort((p,q)=>Number(q.cls==='main')-Number(p.cls==='main') || p.id.localeCompare(q.id))
+    .flatMap(street=>straightRuns(street.points).map(({start,end},i)=>{
+      const dx=end[0]-start[0], dz=end[1]-start[1], a=Math.atan2(dz,dx);
+      const east=Math.atan2(dz*Math.sign(dx||1),Math.abs(dx));
+      const grain=Math.abs(east)<=cfg.southTol*Math.PI/180 ? east : 0;
+      return {street,start,end,i,a,grain,length:Math.hypot(dx,dz)};
+    }));
+  const mains=segments.filter(s=>s.street.cls==='main'), crossings:P[]=[];
+  mains.forEach((p,i)=>{
+    for(const q of mains.slice(i+1)) if(p.street.id!==q.street.id) {
+      const point=segmentMeeting(p.start,p.end,q.start,q.end);
+      if(point) crossings.push(point);
+    }
+  });
+  for(const {street,start,i,a,length} of segments) for(const side of [-1,1]) {
+    const band=`${street.id}:${i}:${side}`, r=random(band);
+    const d=uniform(r,cfg.frontDepth), span=length-.00002;
+    const min=Math.ceil(span/cfg.frontBay[1]), max=Math.floor(span/cfg.frontBay[0]);
+    if(max===0) continue;
+    const count=min<=max?integer(r,[min,max]):max, w=Math.min(span/count,cfg.frontBay[1]);
+    const arcadeDepth=uniform(r,cfg.arcadeDepth);
+    const origin={x:start[0],z:start[1],a,w,d};
+    let arcaded=street.arcade!=='none', runEnd=0;
+    for(let k=0;k<count;k++) {
+      if(street.arcade==='fragments' && k===runEnd) {
+        arcaded=k===0?r()>.5:!arcaded;
+        runEnd+=integer(random(band,'fragment',k),[3,8]);
+      }
+      const key=`${band}/${k}`, q=shifted(origin,.00001+(k+.5)*w,side*(street.half+cfg.setback+.00001+d/2),w,d);
+      if(side===1) q.a+=Math.PI;
+      if(!clear(q)) continue;
+      const {hi,lo}=relief(q);
+      if(hi-lo>4) continue;
+      const main=street.cls==='main';
+      const floors=main?(random(key)()<.7?cfg.mainFloors[0]:cfg.mainFloors[1]):integer(random(key),cfg.streetFloors);
+      const house=build(q,key,main?'frontage_main':'frontage_street',floors);
+      if(main && arcaded) {
+        house.arcade=true;
+        const face=shifted(q,0,d/2,w,0);
+        house.arcadeDepth=crossings.some(([x,z])=>Math.hypot(x-face.x,z-face.z)<=cfg.crossroadsRadius)
+          ?cfg.crossroadsArcadeDepth:arcadeDepth;
+      }
+      const rear=shifted(q,0,-(d+cfg.backLane)/2,w,cfg.backLane);
+      if(clear(rear)) lanes.push({id:`${area.id}/xu/${key}/back`,ring:ring(rear)});
+      occupied.add(rear); // Keep the setback even if the lane terminates at a boundary or crossing.
+    }
+  }
+
+  // The nearest backbone run governs a patch. Multiple runs of the same bearing share a grid.
+  const guides=segments.some(s=>s.street.cls==='main')?segments.filter(s=>s.street.cls==='main'):segments;
+  const grains=[...new Set(guides.map(s=>Number(s.grain.toFixed(10))))];
+  if(!grains.length) grains.push(0);
+  for(const a of grains) {
+    const c=Math.cos(a), s=Math.sin(a), origin={x:0,z:0,a,w:0,d:0};
+    const [l,t,r,b]=bbox(area.poly.rings[0]!.map(([x,z])=>[x*c+z*s,z*c-x*s]));
+    const endWidth=2*cfg.bay;
+    const top=t+.001, bottom=b-.001, left=l+.001, width=r-.001-left;
+    if(width<endWidth) continue;
+    const pitch=(cfg.rowDepth[0]+cfg.rowDepth[1]+cfg.rowGap[0]+cfg.rowGap[1])/2;
+    const minGap=Math.max(cfg.rowGap[0],pitch-cfg.rowDepth[1]);
+    const maxGap=Math.min(cfg.rowGap[1],pitch-cfg.rowDepth[0]);
+    const col=random(a,'column'), tooth=uniform(col,cfg.lane), bay=cfg.bay+(col()-.5)*.8;
+    // Per metre across the grain: the first free south coordinate and number of rows built.
+    // A courtyard or oblique street can thus stagger one terrace independently of its neighbour.
+    const skyline=new Float64Array(Math.ceil(width)).fill(top);
+    const rowNumber=new Uint32Array(skyline.length), crossRows=new Set<number>();
+    for(let row=0;row<(bottom-top)/cfg.rowDepth[0];) {
+      row+=integer(random(a,'cross',row),cfg.crossLaneEvery);
+      crossRows.add(row);
+    }
+    let slots=0, courts=0;
+    const phase=random(a,'grain')();
+    for(let north=top;north+cfg.rowDepth[0]<=bottom+1e-7;north+=.5) {
+      const pr=random(a,'pitch',north-top);
+      const gap=minGap+(maxGap-minGap)*pr()*pr(), depth=pitch-gap;
+      let adjoining=0;
+      for(let k=0;k+endWidth<=width;k++) {
+        if(skyline[k]!>north) continue;
+        const u=left+k;
+        const room=(w:number)=>{
+          if(k+w>width) return false;
+          for(let ix=k;ix<k+w-1e-8;ix++) if(skyline[ix]!>north) return false;
+          return true;
+        };
+        if(!room(endWidth)) continue;
+        const plot=(w:number)=>shifted(origin,u+w/2,north+depth/2,w,depth);
+        let q=plot(endWidth), bayCount=2;
+        if(!clear(q)) continue;
+        if(grains.length>1) {
+          let best=Infinity, local=0;
+          for(const g of guides) {
+            const dist=segDist(q.x,q.z,g.start,g.end);
+            if(dist<best) {best=dist;local=g.grain;}
+          }
+          if(Math.abs(a-local)>1e-8) continue;
+        }
+        const key=`row:${a}/${north-top},${k}`, roll=random(key);
+        const preferred=Math.min(integer(roll,cfg.rowBays),integer(roll,cfg.rowBays));
+        for(let bays=cfg.rowBays[0];bays<=preferred;bays++) {
+          // Try standard terraces first; the two-bay end piece survives only if none fit.
+          const w=Math.min(Math.floor((cfg.bay+.4)*bays),
+            Math.max(Math.ceil((cfg.bay-.4)*bays),Math.round(bay*bays)));
+          if(!room(w)) break;
+          const wide=plot(w);
+          if(!clear(wide)) break;
+          q=wide;
+          bayCount=bays;
+        }
+        const {hi,lo}=relief(q);
+        if(hi-lo>4) continue;
+        let preceding=0;
+        for(let ix=k;ix<k+q.w;ix++) preceding=Math.max(preceding,rowNumber[ix]!);
+        const row=preceding+1, cross=crossRows.has(row);
+        const yard=4+2*roll(), wing=Math.min(bay,q.w/3);
+        const yardRect=shifted(q,0,(depth+yard)/2,q.w,yard);
+        const wings=[shifted(q,(wing-q.w)/2,(depth+yard)/2,wing,yard)];
+        if(roll()<.65) wings.push(shifted(q,(q.w-wing)/2,(depth+yard)/2,wing,yard));
+        slots++;
+        const court=Math.floor(slots*cfg.courtyardShare+phase)>courts &&
+          north+depth+yard<=bottom && clear(yardRect) && wings.every(p=>{
+            const {hi,lo}=relief(p);return hi-lo<=4;
+          });
+        const main=build(q,key,court?'courtyard':'row',roll()<.8?cfg.rowFloors[0]:cfg.rowFloors[1]);
+        if(court) {
+          wings.forEach((p,n)=>build(p,`${key}/wing${n}`,'courtyard',1));
+          occupied.add(yardRect);
+          courts++;
+        } else main.wells=bayCount;
+        const setback=cross?cfg.crossLane:gap, end=north+depth+(court?yard:0);
+        if(cross) lane(shifted(q,0,end-north+(setback-depth)/2,q.w,setback),`${key}/cross`);
+        skyline.fill(end+setback,k,k+Math.ceil(q.w));
+        rowNumber.fill(row,k,k+Math.ceil(q.w));
+        k+=Math.ceil(q.w)-1;
+        if(++adjoining===3) {
+          lane(shifted(q,(q.w+tooth)/2,0,tooth,depth),`${key}/tooth`);
+          const cells=Math.ceil(tooth);
+          for(let ix=k+1;ix<Math.min(width,k+1+cells);ix++)
+            skyline[ix]=Math.max(skyline[ix]!,north+depth+gap);
+          k+=cells;
+          adjoining=0;
+        }
+      }
+    }
+  }
+  // Oblique streets leave staggered terrace ends. Their side passages are also
+  // comb teeth where a full-width lane fits alongside the completed houses.
+  for(const house of buildings) if(house.role==='row') {
+    const width=uniform(random(house.key,'passage'),cfg.lane);
+    for(const side of [-1,1]) {
+      const key=house.key.slice(`${area.id}/xu/`.length);
+      lane(shifted(house,side*(house.w+width)/2,0,width,house.d),`${key}/edge${side}/tooth`);
+    }
+  }
+  return {buildings,lanes,stats:{counts,builtFootprintM2,southShare:south/Math.max(1,counts.row+counts.courtyard)}};
+}
