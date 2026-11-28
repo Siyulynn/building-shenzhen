@@ -2,6 +2,7 @@ import {ShapeUtils,Vector2} from 'three';
 import {describe,expect,it} from 'vitest';
 import plan from '../../../docs/spikes/scene-review/zoning/core-basin-proposals.json';
 import grid from '../../../docs/spikes/scene-review/zoning/core-basin-design-grid.json';
+import {epochEntries} from '../src/epochs';
 import {bbox,contains,poly,segDist,segmentMeeting,type P,type Poly} from '../src/procgen/geom';
 import {toWorld} from '../src/procgen/gis';
 import {januaryGroundAt,retainedField} from '../src/procgen/january-ground';
@@ -18,6 +19,17 @@ const ringsOf=(phase:'opening'|'visit')=>{
 };
 const boundsOverlap=([l,t,r,b]:Poly['box'],[a,c,d,e]:Poly['box'])=>l<d&&a<r&&t<e&&c<b;
 const edges=(line:P[])=>line.slice(1).map((p,i)=>[line[i]!,p] as const);
+
+function outsidePads(line:P[],pads:Poly[]){
+  return edges(line).flatMap(([a,b])=>{
+    const intersections=pads.flatMap(pad=>pad.rings.flatMap(ring=>edges(ring).flatMap(([c,d])=>{
+      const p=segmentMeeting(a,b,c,d);
+      return p?[p]:[];
+    })));
+    const points=[a,...intersections.sort((p,q)=>Math.hypot(p[0]-a[0],p[1]-a[1])-Math.hypot(q[0]-a[0],q[1]-a[1])),b];
+    return edges(points).filter(([p,q])=>!pads.some(pad=>contains(pad,(p[0]+q[0])/2,(p[1]+q[1])/2)));
+  });
+}
 
 type Triangle={points:P[];box:Poly['box']};
 function triangulate(geometry:Poly):Triangle[]{
@@ -44,6 +56,16 @@ function overlaps(a:Triangle,b:Triangle){
 }
 
 describe('January design ground',()=>{
+  it.each([
+    ['guomao','luohu-works','graded_ground'],
+    ['guoshang','luohu-high','settlement'],
+    ['electronics-building','shangbu-factories','settlement'],
+    ['municipal-government','municipal-civic','civic_park'],
+  ])('keeps the %s model anchor inside %s',(id,zone,surface)=>{
+    const model=epochEntries('visit').find(entry=>entry.id===id)!.state.model!;
+    expect(januaryGroundAt(...toWorld(model.at))).toMatchObject({id:zone,surface});
+  });
+
   it('samples the same zone beyond its boxes and preserves field inside a clipped part of a box',()=>{
     const [e,n]=plan.grid.origin_top_left as [number,number];
     const [ox,oz]=toWorld([e,n]);
@@ -83,12 +105,15 @@ describe('January design ground',()=>{
 
   it.each(['opening','visit'] as const)('%s polygons clear the drawn road corridors',phase=>{
     const areas=ringsOf(phase);
+    const page=plan[phase] as {polygon_route_gaps?:Readonly<Record<string,Document>>};
     for(const route of grid.phases[phase].routes){
       const stroke=route.tier==='avenue'?(route.basis==='dated'?4.8:4):route.tier==='street'?2.3:1.3;
       // The resolved file stores centreline coordinates to 0.1 m. The pipeline's
       // Shapely check verifies the unrounded buffers as well as water and rail.
       const half=stroke/24*plan.grid.cell_m-.1;
-      for(const line of route.utm_parts.map(part=>part.map(toWorld)))for(const [a,b] of edges(line)){
+      const gap=page.polygon_route_gaps?.[route.id];
+      const pads=gap?polygons(gap):[];
+      for(const line of route.utm_parts.map(part=>part.map(toWorld)))for(const [a,b] of outsidePads(line,pads)){
         const [l,t,r,d]=bbox([a,b]);
         for(const {id,geometry} of areas){
           if(!boundsOverlap([l-half,t-half,r+half,d+half],geometry.box))continue;

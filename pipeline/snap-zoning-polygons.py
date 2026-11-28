@@ -5,12 +5,13 @@ import re
 import runpy
 from collections import defaultdict
 from itertools import combinations, pairwise
+from math import floor
 from pathlib import Path
 
 from shapely import set_precision
-from shapely.geometry import LineString, Polygon, box, mapping
+from shapely.geometry import LineString, Point, Polygon, box, mapping
 from shapely.geometry.polygon import orient
-from shapely.ops import transform, unary_union
+from shapely.ops import nearest_points, transform, unary_union
 from shapely.strtree import STRtree
 
 maps = runpy.run_path(str(Path(__file__).with_name("make-zoning-maps.py")))
@@ -25,6 +26,8 @@ ROAD_STROKE = {("avenue", "dated"): 4.8, ("avenue", "proxy"): 4.0,
 RAIL_HALF = .17
 # Millimetre storage; pad the corridor cut by 5 mm so output rounding never paints it.
 CLEARANCE = .005 / cell
+SUPPORT = 20 / cell
+ROUTE_GAPS = "polygon_route_gaps"
 
 
 def land_masks():
@@ -46,14 +49,133 @@ def area_source(area, masks):
     return envelope
 
 
-def corridors(phase):
-    rows = maps["drawn_routes"](phase)
+def corridors(rows):
     roads = [geom.buffer(ROAD_STROKE[grade, state] / (2 * maps["SCALE"]))
              for _, grade, state, geom in rows if not geom.is_empty]
     rail = maps["rail"].buffer(RAIL_HALF)
     water = unary_union([maps["water_edges"], maps["channels"]])
     avenues = unary_union([geom for _, tier, _, geom in rows if tier == "avenue"])
     return unary_union([rail, *roads]), water, avenues
+
+
+def resolved_areas(phase):
+    routes = maps["drawn_routes"](phase)
+    avenues = maps["cells_for_routes"]([line for _, tier, _, line in routes if tier == "avenue"])
+    context, blocked = maps["resolve_context"](phase, avenues)
+    return [*context, *maps["proposed_cells"](phase, routes, blocked)]
+
+
+def atlas_targets(phase, rows, masks):
+    """Recover the old owner from the exact cell, or the box and its claims in avenue cells."""
+    by_cell = {cell: area["id"] for area, cells in rows for cell in cells}
+    sources = {area["id"]: area_source(area, masks) for area, _ in rows}
+    area_claims = {area["id"]: set(area["claims"]) for area, _ in rows}
+    targets = defaultdict(list)
+    model_pads = {}
+    field_pins = {}
+    register = maps["load"](maps["ATLAS"] / "municipal-epochs.json")
+
+    def owner(point, claims, model=False):
+        cell_owner = by_cell.get((floor(point.x), floor(point.y)))
+        candidates = [key for key, geom in sources.items() if geom.covers(point)]
+        claimed = [key for key in candidates if area_claims[key].intersection(claims)]
+        if model and len(claimed) == 1:
+            return claimed[0]
+        return cell_owner or (claimed or candidates or [None])[0]
+
+    for feature in register["features"]:
+        state = feature["states"].get(phase, {})
+        if not (model := state.get("model")):
+            continue
+        point = Point(maps["to_grid"](model["at"]))
+        if zone := owner(point, [*feature["claims"], *state.get("claims", [])], model=True):
+            targets[zone].append((feature["id"], point))
+            west, south, east, north = model["clear"]
+            pad = box(*maps["to_grid"]((west, north)), *maps["to_grid"]((east, south)))
+            model_pads[feature["id"]] = point, pad
+
+    if phase == "visit":
+        paint = {area["id"] for area, _ in rows if area["ground_state"] != "retained_farm"}
+        developed = {cell for cell, key in by_cell.items() if key in paint}
+        routes = maps["drawn_routes"](phase)
+        avenues = maps["cells_for_routes"]([line for _, tier, _, line in routes if tier == "avenue"])
+        old_verges = {(x, y) for x, y in avenues if (x, y) not in by_cell and any(
+            neighbour in developed for neighbour in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))}
+        field_cover = unary_union([maps["polygon_in_grid"](feature["geometry"]).buffer(0)
+                                   for feature in maps["core"]["layers"]["cover"] if feature["kind"] == "field"])
+        for site in maps["stage_b"]["sites"]:
+            # Existing pins resolve to the model above; reference pins are never placed.
+            if not site.get("at") or site["mode"] in {"existing", "reference"}:
+                continue
+            point = Point(maps["to_grid"](site["at"]))
+            zone = owner(point, site["claims"])
+            if zone and area_claims[zone].intersection(site["claims"]):
+                targets[zone].append((site["id"], point))
+                continue
+            square = floor(point.x), floor(point.y)
+            if (site["mode"] == "inferred" and square not in developed and square not in old_verges
+                    and field_cover.covers(point)):
+                # A map-label proxy never displaced September fields on its own.
+                field_pins[site["id"]] = point
+    return targets, model_pads, field_pins
+
+
+def design_routes(phase, model_pads):
+    """As in Stage B, yield the design preview trace where an estimated road meets a model pad."""
+    rows, gaps = [], {}
+    for key, grade, state, geom in maps["drawn_routes"](phase):
+        if state == "proxy" and not geom.is_empty:
+            half = ROAD_STROKE[grade, state] / (2 * maps["SCALE"])
+            pads = [pad.buffer(half) for point, pad in model_pads.values() if geom.distance(point) <= half]
+            if pads:
+                gaps[key] = utm_document(unary_union(pads))
+                geom = geom.difference(maps["polygon_in_grid"](gaps[key]))
+        rows.append((key, grade, state, geom))
+    return rows, gaps
+
+
+def required_points(rows, anchors, exclusions):
+    required = defaultdict(list)
+    for area, cells in rows:
+        key = area["id"]
+        required[key].extend(anchors[key])
+        sites = {claim.rsplit(".", 1)[0] for claim in area["claims"]}
+        named_cells = {}
+        for site in sorted(sites & maps["site_cells"].keys()):
+            col, row = maps["site_cells"][site]["cell"]
+            point = Point(col + .5, row + .5)
+            if maps["geometry_for"](area).covers(point):
+                named_cells[col, row] = site
+        for col, row in sorted(cells | named_cells.keys()):
+            point = Point(col + .5, row + .5)
+            # Site placements are 100 m cell references too; only genuine corridors exempt a centre.
+            if not exclusions.covers(point):
+                required[key].append((named_cells.get((col, row), f"cell ({col}, {row})"), point))
+    return required
+
+
+def preserve_points(shapes, required, exclusions, model_pads):
+    """Restore local dry frontage where snapping would orphan an authored point."""
+    targets = {key: unary_union([p.buffer(CLEARANCE * 4) for _, p in points])
+               for key, points in required.items()}
+    dry = window.difference(exclusions.buffer(CLEARANCE))
+    for key, points in required.items():
+        others = unary_union([g for other, g in targets.items() if other != key])
+        patches = []
+        for label, p in points:
+            if shapes[key].contains(p):
+                continue
+            patch = model_pads[label][1] if label in model_pads else p.buffer(SUPPORT)
+            nearest = nearest_points(p, shapes[key])[1]
+            if p.distance(nearest) <= TOLERANCE:
+                patch = patch.union(LineString([p, nearest]).buffer(SUPPORT / 2))
+            patches.append(patch)
+        if not patches:
+            continue
+        patch = unary_union(patches).intersection(dry).difference(others)
+        for other in sorted(shapes.keys() - {key}):
+            shapes[other] = shapes[other].difference(patch.buffer(CLEARANCE))
+        shapes[key] = shapes[key].union(patch)
 
 
 class BoundaryGuides:
@@ -147,9 +269,10 @@ def utm_document(geom):
 
 def derive(phase, masks):
     page = plan[phase]
-    inherited = [z for z in plan["opening"]["zones"] if z["id"] in page.get("inherit", [])]
-    rows = [*page.get("context_areas", []), *inherited, *page["zones"]]
-    road, water, avenues = corridors(phase)
+    rows = resolved_areas(phase)
+    anchors, pads, field_pins = atlas_targets(phase, rows, masks)
+    routes, gaps = design_routes(phase, pads)
+    road, water, avenues = corridors(routes)
     wet_classes = classes_mask(masks, maps["WET"])
     protected = classes_mask(masks, ("town", "village", "hill"))
     exclusions = unary_union([road, water, wet_classes])
@@ -161,9 +284,9 @@ def derive(phase, masks):
                   if feature["kind"] in {"settlement", "upland_cover"}]
     guides = BoundaryGuides(unary_union([road.boundary, water.boundary, wet_classes.boundary, *land_edges]))
     occupied = Polygon()
-    developed = []
+    shapes = {}
     docs = {}
-    for area in rows:
+    for area, _ in rows:
         source = area_source(area, masks)
         geom = guides.snap(source).intersection(window).difference(exclusion_cut)
         if area.get("stage") == "inherited":
@@ -175,27 +298,40 @@ def derive(phase, masks):
         doc = utm_document(geom)
         geom = maps["polygon_in_grid"](doc)
         occupied = occupied.union(geom)
+        shapes[area["id"]] = geom
+
+    required = required_points(rows, anchors, exclusions)
+    preserve_points(shapes, required, exclusions, pads)
+    field_cuts = unary_union([point.buffer(SUPPORT / 2) for point in field_pins.values()])
+    developed = []
+    for area, _ in rows:
+        key = area["id"]
+        if area["ground_state"] != "retained_farm":
+            shapes[key] = shapes[key].difference(field_cuts)
+        doc = utm_document(shapes[key])
+        geom = maps["polygon_in_grid"](doc)
+        docs[key] = doc
         if area["ground_state"] != "retained_farm":
             developed.append(geom)
-        docs[area["id"]] = doc
-
         base_boxes = unary_union([box(*bounds) for bounds in area["boxes"]])
-        print(f"{phase:7s} {area['id']:24s} {geom.area:8.2f} / {base_boxes.area:8.2f} ha"
-              + (f" ({source.area:.2f} ha class mask)" if area.get("stage") == "inherited" else ""))
+        previous = page.get("inherited_polygons", {}).get(key, area.get("polygon"))
+        before = maps["polygon_in_grid"](previous).area if previous else 0
+        print(f"{phase:7s} {key:24s} {geom.area:8.2f} / {base_boxes.area:8.2f} ha "
+              f"({geom.area - before:+.4f} ha vs stored)")
 
     if phase == "visit":
         # Reproduce the disturbed verge along developed avenue frontages as a separate
         # atlas-only strip. Its reach along a frontage is the old one-cell adjacency distance.
         verge = avenues.buffer(.28).intersection(unary_union(developed).buffer(1))
         verge = verge.intersection(window).difference(
-            unary_union([occupied, exclusions]).buffer(CLEARANCE))
+            unary_union([*shapes.values(), exclusions, field_cuts]).buffer(CLEARANCE))
         docs["avenue-verge"] = utm_document(verge)
-    return docs
+    fields = {area["id"] for area, _ in rows if area["ground_state"] == "retained_farm"}
+    verify(phase, docs, road, water.union(wet_classes), required, anchors, field_pins, fields)
+    return docs, gaps
 
 
-def verify(phase, docs, masks):
-    road, water, _ = corridors(phase)
-    wet = water.union(classes_mask(masks, maps["WET"]))
+def verify(phase, docs, road, wet, required, anchors, field_pins, fields):
     shapes = {key: maps["polygon_in_grid"](doc) for key, doc in docs.items()}
     for key, geom in shapes.items():
         assert geom.is_valid and window.covers(geom), (phase, key, "invalid or outside window")
@@ -203,13 +339,23 @@ def verify(phase, docs, masks):
         assert geom.intersection(road).area == 0, (phase, key, "road or rail overlap")
     for (key, geom), (other, neighbour) in combinations(shapes.items(), 2):
         assert geom.intersection(neighbour).area == 0, (phase, key, other, "zone overlap")
+    for key, points in required.items():
+        for label, point in points:
+            assert shapes[key].contains(point), (phase, key, f"lost anchor or centre: {label}", point.wkt)
+    for label, point in field_pins.items():
+        assert not any(geom.covers(point) for key, geom in shapes.items() if key not in fields), (
+            phase, f"inferred site no longer on retained field: {label}", point.wkt)
+    print(f"{phase}: verified {sum(map(len, anchors.values()))} atlas anchors, "
+          f"{sum(map(len, required.values())) - sum(map(len, anchors.values()))} dry cell/site centres; "
+          f"{len(field_pins)} inferred field pins; road, rail, water and overlap checks passed")
 
 
-def write_polygons(opening, visit, path):
+def write_polygons(opening_result, visit_result, path):
     # Keep the compact, hand-authored box/claim rows readable; only rewrite generated fields.
     source = path.read_text(encoding="utf-8")
     source = re.sub(r'\n    "inherited_polygons": \{\n.*?\n    \},', "", source, flags=re.S)
     source = re.sub(r'\n    "avenue_verge_polygon": [^\n]+,\n', "\n", source)
+    source = re.sub(r'\n    "polygon_route_gaps": [^\n]+,\n', "\n", source)
 
     def compact(doc):
         return json.dumps(doc, separators=(",", ":"), ensure_ascii=False)
@@ -221,15 +367,23 @@ def write_polygons(opening, visit, path):
         return re.sub(r'(?m)^(      \{"id": "([^"]+)"[^\n]*?)(?:,\n        "polygon": [^\n]+)?\}(,?)$',
                       row, page)
 
+    def attach_gaps(page, gaps):
+        if not gaps:
+            return page
+        return re.sub(r'(?m)^(    "date": [^\n]+)$',
+                      lambda m: m[0] + f'\n    "{ROUTE_GAPS}": {compact(gaps)},', page)
+
+    opening, opening_gaps = opening_result
+    visit, visit_gaps = visit_result
     start, january = source.split('\n  "visit": {', maxsplit=1)
     january, routes = january.split('\n  "routes": {', maxsplit=1)
-    january = attach(january, visit)
+    january = attach_gaps(attach(january, visit), visit_gaps)
     inherited = ",\n".join(f'      "{key}": {compact(visit[key])}' for key in plan["visit"]["inherit"])
     january = re.sub(r'(?m)^(    "inherit": [^\n]+)$',
                      lambda m: m[0] + f'\n    "inherited_polygons": {{\n{inherited}\n    }},'
                                      f'\n    "avenue_verge_polygon": {compact(visit["avenue-verge"])},',
                      january)
-    result = attach(start, opening) + '\n  "visit": {' + january + '\n  "routes": {' + routes
+    result = attach_gaps(attach(start, opening), opening_gaps) + '\n  "visit": {' + january + '\n  "routes": {' + routes
     updated = json.loads(result)
     for phase, expected in (("opening", opening), ("visit", visit)):
         page = updated[phase]
@@ -253,12 +407,17 @@ def main():
             docs.update(page.get("inherited_polygons", {}))
             if phase == "visit":
                 docs["avenue-verge"] = page["avenue_verge_polygon"]
-            verify(phase, docs, masks)
-            print(f"{phase}: {len(docs)} valid, disjoint polygons clear of roads, rails and water")
+            rows = resolved_areas(phase)
+            anchors, pads, field_pins = atlas_targets(phase, rows, masks)
+            routes, gaps = design_routes(phase, pads)
+            assert page.get(ROUTE_GAPS, {}) == gaps, (phase, "stale design road gaps")
+            road, water, _ = corridors(routes)
+            wet = water.union(classes_mask(masks, maps["WET"]))
+            required = required_points(rows, anchors, road.union(wet))
+            fields = {area["id"] for area, _ in rows if area["ground_state"] == "retained_farm"}
+            verify(phase, docs, road, wet, required, anchors, field_pins, fields)
     else:
         opening, visit = (derive(phase, masks) for phase in ("opening", "visit"))
-        verify("opening", opening, masks)
-        verify("visit", visit, masks)
         write_polygons(opening, visit, maps["OUTPUT"] / "core-basin-proposals.json")
 
 
