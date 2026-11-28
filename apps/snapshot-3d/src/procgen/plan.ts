@@ -1,7 +1,7 @@
 // The whole procedural basin as plain records: deterministic for a seed, built before any masking so
 // switching a mask off or on never reshuffles anything outside it.
 import type {Grid} from '../grid';
-import {crossroads} from '../shenzhenxu';
+import {crossroads} from './xu-frame';
 import {contains, densify, nearest, principalAngle, segDist, type P} from './geom';
 import {grainFor, inWindow, loadBasin, masksAt, type Basin, type GroundTint, type MaskDef, type MaskOptions, type RawMap} from './gis';
 import {carve, lattice, type Lattice, type HeightProxy} from './ground';
