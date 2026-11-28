@@ -116,6 +116,18 @@ venv (shapely 2.2.0). Baseline results on `7296a74`:
   is data, in `basin-gen.json` → `settlement.shenzhenxu.drawer`. `crossroads()` moved to `procgen/xu-frame.ts`
   (`f572920`), so the basin plan no longer imports three.js.
 
+**Review captures (P1.9, 2026-11-28).** Captured in headless Chrome at 1600 × 1000 into `build/review/` (not in Git):
+the September 1980 aerial, both bookends' crossroads in street and aerial views, and the January 1984 aerial. Every
+view had all 7 tiles loaded and drew 39–63 calls.
+- An earlier stall in the OpenChamber panel was an artefact: browsers pause `requestAnimationFrame` in background
+  tabs.
+- Two defects showed up in the captures and are fixed in `ebc4893`:
+  - January 1984 dropped whole terraces after layout wherever a dated road or site crossed them. Coverage was
+    49.7%; it is now 60.8%. 1979 and September stay at 70.98%, and the September records are unchanged.
+  - The close-up cleared a 120 × 180 m rectangle. It now hides only the procedural buildings that overlap its bays.
+- `test:atlas`: 132 of 132 pass. Still to do: the private side-by-side with the 1997 plate, which needs the local
+  copy of the plate.
+
 **Part 3 status (2026-11-28, `eef2e08`, `e1946ef`, `4636ac7`).**
 - `pipeline/snap-zoning-polygons.py` gives every zone and context area a design-intent polygon. Edges within 60 m
   snap to the drawn roads, rail, channels and land-cover edges; zones never overlap each other or cover a corridor
