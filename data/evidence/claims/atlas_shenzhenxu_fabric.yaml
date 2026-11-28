@@ -1,0 +1,38 @@
+# Fabric claims for the Shenzhenxu design pass: the pre-1979 street skeleton and
+# building stock, and the Bao'an row-house unit. Both sentences were read on the
+# published encyclopedia entries (links in the source records) and transcribed
+# verbatim. Tier D carriers; they describe a pattern, not extents. A person has
+# not checked them against a period map or the printed books.
+
+- id: atlas.shenzhenxu.street_skeleton_pre_1979
+  source: szbaike_2022_dongmen_old_town_plan
+  locator: "Opening paragraph, second sentence (the sentence after 罗湖东门旧城是深圳城市最早的商业中心…)"
+  quote: "清末民初至1979年前，形成以人民北路与解放路十字大街为骨架、人民北路为主干、组织多条横街的街道格局"
+  summary: "From the late Qing and Republican period to 1979 the old town's street pattern was a crossroads of 人民北路 and 解放路, with 人民北路 as the trunk and several cross streets running off it."
+  geography: "Dongmen old town (罗湖东门旧城), Luohu"
+  reference_period: "late Qing and Republican period to before 1979"
+  notes: "The sentence gives the hierarchy but no street names beyond 人民北路 and 解放路, no widths, no lengths and no count of cross streets. Use it to class the two named streets as main and to justify cross streets as a class; do not derive a street count or a geometry from it. The entry is a planning summary, not a survey."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.arcaded_shophouses_pre_1979
+  source: szbaike_2022_dongmen_old_town_plan
+  locator: "Opening paragraph, second sentence, final clause (after 街道格局)"
+  quote: "以两层为主、设骑楼、带有南洋风格的历史建筑"
+  summary: "Before 1979 the old town's historic buildings were mostly two storeys, had arcades (骑楼) and carried a Nanyang style."
+  geography: "Dongmen old town (罗湖东门旧城), Luohu"
+  reference_period: "late Qing and Republican period to before 1979"
+  notes: "“以两层为主” leaves a minority at other heights; the sentence does not say which streets carry arcades or how deep they are. It supports arcades on the old-town frontages as a class, not a per-bay rule and not the 3–4 m depth used in the atlas."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.three_bay_row_unit
+  source: szbaike_2023_bao_an_traditional_house
+  locator: "Feature 3, 单开间门厅主屋二水归堂式排屋, opening sentence"
+  quote: "无论是围合式还是开敞式建筑组群，都以三间一排的直排屋为组合单元，往往又扩展为四间、五间、六间、七间、八间乃至十几间一排的直排屋"
+  summary: "In Bao'an local traditional building, both enclosed and open groupings were composed of three-bay straight rows (三间一排), often extended to four, five, six, seven, eight or a dozen or more bays in one row."
+  geography: "Bao'an (本地) cultural area, including Shenzhen"
+  reference_period: "before 1980"
+  notes: "The chapter surveys villages across the Bao'an area, so this is not a Dongmen-specific measurement. It supports three bays as the unit and the extension to five or more; it does not give bay width, row length, storey height or orientation. The preceding clause dates the pattern to before 1980."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
