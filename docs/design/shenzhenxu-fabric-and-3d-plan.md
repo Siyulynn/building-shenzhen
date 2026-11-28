@@ -50,7 +50,24 @@ The designer's statements are professional design feedback. Under the protocol t
 The goal is one area the designer can judge before the pattern spreads.
 
 1. **Baseline.** Measure footprint coverage inside the Shenzhenxu mask and in two neighbouring settlements at today's settings. Record the numbers in this doc. They are the "before" for the acceptance tests.
-2. **Evidence intake.** Add the two szbaike sentences above as `lead` claims (tier D source records, with locators and quotes, `extracted_by: ai:...`). Record the designer's comments as a tier-E design note in this doc, not as claims.
+
+   **Baseline (2026-11-27, commit 160a9b0).** September 1980 plan, `parcel_m: 64`, `lane_m: 4`:
+
+   | Settlement id | Envelope ha | Built ha | Coverage | Buildings | Mean footprint m² |
+   |---|---|---|---|---|---|
+   | `shenzhenxu-fabric` | 22.903 | 8.614 | 37.6% | 1054 | 81.7 |
+   | `town-north-fabric` | 32.779 | 14.404 | 43.9% | 1723 | 83.6 |
+   | `hubei-candidate-fabric` | 8.827 | 3.724 | 42.2% | 412 | 90.4 |
+
+   Envelope is the cover polygon and built is the union of the rotated footprints clipped to it, sampled on a deterministic 0.5 m raster (`apps/snapshot-3d/test/coverage.ts`); the figures move by under 0.05 points at 0.25 m or 1 m spacing and agree within 0.1 point on the synthetic test grid. They count every generated building, not the subset a detail mask clears: the `shenzhenxu` mask covers 96% of the envelope, so subtracting it would leave 0.9 ha. The neighbours are the nearest settlement envelopes the mask leaves whole and that share the same parcel grid — `town-north-fabric` for the market-town mix and `hubei-candidate-fabric` for the village mix (`rail-market-edge` is nearer but 72% inside the mask). Their mean is 43.1%, so Part 1's target is built coverage ≥ 64.6% (1.5 ×).
+
+2. **Evidence intake.** Add the two szbaike sentences above as claims (tier D source records, with locators and quotes, `extracted_by: ai:...`). Record the designer's comments as a tier-E design note in this doc, not as claims.
+
+   **Done (2026-11-27).** Both pages were opened and quoted, so the claims are `sourced`, like the other szbaike
+   article claims: `atlas.shenzhenxu.street_skeleton_pre_1979` and `atlas.shenzhenxu.arcaded_shophouses_pre_1979`
+   (source `szbaike_2022_dongmen_old_town_plan`), and `atlas.shenzhenxu.three_bay_row_unit` (source
+   `szbaike_2023_bao_an_traditional_house`), in `data/evidence/claims/atlas_shenzhenxu_fabric.yaml`. None gives a
+   width, an arcade extent or an orientation.
 3. **Street classes.** Tag the Shenzhenxu streets as `main` (人民北路, 解放路 and the cross streets the 1537 lead names, as their positions allow), `street` or `lane`. The class drives frontage type, not per-bay chance.
 4. **Row-house layout.** Add a new layout beside `lingnanBlock`:
    - Interior rows of row houses run east–west and face south (within about ±15°), with narrow north–south lanes between them (about 1.2–2.5 m).
