@@ -3,7 +3,7 @@
 import type {Grid} from '../grid';
 import {crossroads} from './xu-frame';
 import {contains, densify, nearest, principalAngle, segDist, type P} from './geom';
-import {grainFor, inWindow, loadBasin, masksAt, type Basin, type GroundTint, type MaskDef, type MaskOptions, type RawMap} from './gis';
+import {grainFor, inWindow, loadBasin, masksAt, type Area, type Basin, type GroundTint, type MaskDef, type MaskOptions, type RawMap} from './gis';
 import {carve, lattice, type Lattice, type HeightProxy} from './ground';
 import {network, ponds as pondLevels, rivers, type NetCfg, type Network, type Ribbon} from './network';
 import {grove, plots, settlement, worksite, type SettlementOpts, type Building, type Env, type Piece, type Tree} from './fabric';
@@ -29,11 +29,21 @@ export interface BasinPlan {
 }
 export type BasinRenderPlan=Omit<BasinPlan,'net'>&{net:Pick<Network,'ribbons'|'tracks'|'rivers'|'bridges'>};
 
+export function basinXuLayout(a:Area,b:Basin,cfg:GenCfg,env:Env,added:readonly XuStreet[]=[]){
+  const streets=Object.entries(cfg.settlement.shenzhenxu?.streets??{}).map(([id,style])=>{
+    const line=b.lines.get(id),road=cfg.roads[id];
+    if(!line||!road)throw Error('Shenzhenxu street requires a traced road ribbon: '+id);
+    return {...style,id,points:line.points,half:road.width/2};
+  });
+  return xuLayout(a,[...streets,...added],{...XU_DEFAULTS,setback:cfg.settlement.street_setback_m},env,cfg.seed);
+}
+
 /** Shared land/water grade for procedural batches and authored patches. */
 export function basinGround(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProxy) {
   const b = loadBasin(raw, cfg.masks.map(def => {
     if (!('fromLod2' in def)) return def;
     const {fromLod2, ...opts} = def;
+    // Keep existing record tags stable; the viewer supplies epoch-specific actual replacement footprints.
     return {...opts, rect: crossroads(raw).clear};
   }));
   const l = lattice(g, b, cfg.lattice_m, cfg.smooth_radius_cells, cfg.edge_blend_m, relief);
@@ -92,11 +102,6 @@ export function planBasin(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProx
   const buildings: Building[] = [], trees: Tree[] = [], pieces: Piece[] = [];
   const xuLanes: BasinPlan['xuLanes'] = [];
   const xu = cfg.settlement.shenzhenxu;
-  const xuStreets: XuStreet[] = Object.entries(xu?.streets ?? {}).map(([id, style]) => {
-    const line = b.lines.get(id), road = cfg.roads[id];
-    if (!line || !road) throw Error('Shenzhenxu street requires a traced road ribbon: ' + id);
-    return {...style, id, points: line.points, half: road.width / 2};
-  });
   const roadLines = Object.keys(cfg.roads).map(id => b.lines.get(id)!.points);
   const streetAngle = (ring: P[]): number | undefined => {
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
@@ -113,7 +118,7 @@ export function planBasin(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProx
     switch (a.kind) {
       case 'settlement': {
         if (xu?.area === a.parent) {
-          const s = xuLayout(a, xuStreets, {...XU_DEFAULTS, setback: cfg.settlement.street_setback_m}, env, cfg.seed);
+          const s = basinXuLayout(a,b,cfg,env);
           buildings.push(...s.buildings);
           xuLanes.push(...s.lanes);
           break; // No generic grove inside the dense town blocks.

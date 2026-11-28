@@ -8,7 +8,8 @@ import {bytes,json} from './io';
 import {coreCells, cropUv, type Kh9Meta} from './core';
 import {makeObservationOverlay, observations, observationColors, photoToWorld, placementLabels, type PhotoPlace} from './kh9-observations';
 import {basinGround,planBasin, type BasinRenderPlan, type GenCfg} from './procgen/plan';
-import {buildScene, type BasinScene} from './procgen/mesh';
+import {buildScene,XU_REPLACED,type BasinScene} from './procgen/mesh';
+import {xuReplacement} from './procgen/xu-frame';
 import {facadeTextures} from './procgen/textures';
 import {readRelief, type ReliefPatch} from './procgen/ground';
 import {toWorld,type RawMap} from './procgen/gis';
@@ -43,6 +44,11 @@ async function start(){
   ]);
   const g=decode(meta,raw,water,change),sites=sitesData.sites,cell=g.meta.cell_m;
   const coreMap=basinMap as unknown as RawMap, junction=crossroads(coreMap);
+  const xuReplacements={
+    baseline:xuReplacement(junction,'baseline'),
+    opening:xuReplacement(junction,'opening'),
+    visit:xuReplacement(junction,'visit'),
+  };
   const cfg=basinCfg as unknown as GenCfg, relief=reliefInput?.relief;
   const municipalInput=await Promise.all([json<MunicipalMap>('municipal-gis.json'),bytes('municipal-water.bin')])
     .then(([doc,bin])=>{
@@ -245,10 +251,10 @@ async function start(){
     scene.fog=on?new T.Fog('#e6e9de',8000,18000):null;
     if(on&&!regional){
       basinTextures??=facadeTextures();
-      basinScene=buildScene(getPlan(),{clear:new Set(clear),textures:basinTextures});
+      basinScene=buildScene(getPlan(),{clear:new Set(clear),textures:basinTextures,xuReplacement:xuReplacements[date]});
       const instancedMaterials=new Set<T.Material>();
       basinScene.group.traverse(o=>{if(o instanceof T.InstancedMesh)instancedMaterials.add(o.material as T.Material);});
-      instancedMaterials.forEach(m=>tileCutouts.apply(m,true,true,true));
+      instancedMaterials.forEach(m=>tileCutouts.apply(m,true,true));
       scene.add(basinScene.group);
     }
     refreshTerrain();
@@ -327,7 +333,8 @@ async function start(){
       const {map,cfg,doc,models,districts,januaryDesign,anchorAccess}=getEpoch();
       streamer=createStreamer({init:{grid:g,map,cfg,patch:reliefInput?.patch,doc:doc!,
         water:municipalInput!.classes,reviewRoutes,track:!!basinTextures.track,reserved:models.map(m=>m.clear),
-        groundTints:[...previewGround(doc),...districtTints(districts),...modelTints(models)],districts,januaryDesign,anchorAccess},
+        groundTints:[...previewGround(doc),...districtTints(districts),...modelTints(models)],districts,januaryDesign,anchorAccess,
+        xuReplacement:xuReplacements[date]},
         textures:basinTextures,material:fineMat,cutouts:tileCutouts,onFrame:paint});
       scene.add(streamer.group);
       streamInitMs=performance.now()-start;
@@ -337,8 +344,7 @@ async function start(){
     const heroAt=xin?junction.at:study?study.at:undefined;
     const heroTile=heroAt&&tileKey(tileOf(...heroAt));
     const heroRequested=!!(heroAt&&basinOn()&&(xin?hero:regional));
-    const xuClear=date==='baseline'?junction.baselineClear:junction.clear;
-    streamer?.update(tiles,estimates.checked,xin&&heroRequested?xuClear:undefined);
+    streamer?.update(tiles,estimates.checked);
     const active=streamer?.ready()??[];
     const amounts=new Map(active.map(t=>[tileKey(t.tile),t.detail]));
     for(const {fine,proxy,tile} of stagePairs){
@@ -354,7 +360,9 @@ async function start(){
     const waitingForHero=heroRequested&&!showHero&&(street||tiles.some(t=>tileKey(t)===heroTile));
     const activeCamera=aerial?reviewCamera:street?streetCamera:camera;
     const viewport=aerial?postcardViewport(w,h,1.52):street?postcardViewport(w,h,study?16/9:undefined):[0,0,w,h] as const;
-    tileCutouts.setPrototype(xin&&showHero?xuClear:undefined);
+    streamer?.setPrototype(xin&&showHero);
+    if(basinScene)for(const o of basinScene.group.children)
+      if(o.name.startsWith(XU_REPLACED))o.visible=!(xin&&showHero);
     if(hero)hero.group.visible=xin&&showHero;
     if(streetHero)streetHero.detail.group.visible=id===streetHero.id&&showHero;
     ambient.intensity=showHero?(study?1.7:1.48):1.9;

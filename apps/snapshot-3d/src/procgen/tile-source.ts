@@ -1,14 +1,14 @@
 import * as T from 'three';
 import {ground,type Grid} from '../grid';
 import {terrainMesh} from '../terrain';
-import {chainage,densify,offset,poly,principalAngle} from './geom';
-import {inTint,masksAt,toWorld} from './gis';
+import {bbox,chainage,densify,footprintsOverlap,offset,poly,principalAngle,type Footprint} from './geom';
+import {inTint,inWindow,masksAt,toWorld} from './gis';
 import {coreDry,districtCoverBlocked,districtFabric,type District} from './districts';
 import {buildScene,fabricResources,groundMesh,ribbonGeometry,type BuildOpts} from './mesh';
 import {dryAt,overviewHeight,routeMesh,type MunicipalMap,type MunicipalPlan} from './municipal-lod0';
 import {Corridors,openKerbAtJunctions,type Ribbon} from './network';
 import {grove,settlement} from './fabric';
-import type {BasinPlan,BasinRenderPlan} from './plan';
+import {basinXuLayout,type BasinPlan,type BasinRenderPlan,type GenCfg} from './plan';
 import {bucket,overlaps,partitionSurface,TILE,tileKey,tileRect,type Tile} from './tiles';
 import {januaryGroundAt,januaryFieldCuts} from './january-ground';
 
@@ -101,11 +101,11 @@ export function tileGround(g:Grid,lattice:BasinPlan['lattice']){
   return {vertex,at,bounds};
 }
 
-export function createTileSource({g,plan,doc,reviewRoutes,water,material,textures,clear,reserved=[],districts=[],januaryDesign=false,anchorAccess=[]}:{
-  g:Grid;plan:BasinPlan;doc:MunicipalMap;water:Uint8Array;material:T.Material;
+export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,textures,clear,reserved=[],districts=[],januaryDesign=false,anchorAccess=[],xuReplacement}:{
+  g:Grid;plan:BasinPlan;cfg:GenCfg;doc:MunicipalMap;water:Uint8Array;material:T.Material;
   reviewRoutes:MunicipalPlan['routes'];
   textures:BuildOpts['textures'];clear:ReadonlySet<string>;reserved?:[number,number,number,number][];districts?:District[];
-  januaryDesign?:boolean;anchorAccess?:Ribbon[];
+  januaryDesign?:boolean;anchorAccess?:Ribbon[];xuReplacement?:readonly Footprint[];
 }){
   const res=fabricResources(textures);
   const coreMaterial=new T.MeshLambertMaterial({vertexColors:true});
@@ -125,7 +125,7 @@ export function createTileSource({g,plan,doc,reviewRoutes,water,material,texture
     return avenue?openKerbAtJunctions(r,avenue,junctionRoads):[r];
   });
   const core=buildScene({...plan,net:{...plan.net,ribbons:[...ribbons,...frontage.flatMap(layout=>layout.access),...anchorAccess]}},
-    {clear,textures,sections:'static',deferGround:true});
+    {clear,textures,sections:'static',deferGround:true,xuReplacement});
   const tint=(cls:string)=>new T.Color(cls==='river'?'#5f8d8e':cls==='works'?'#bb9b73':'#9c896d');
   const baseMesh=new T.Mesh(ribbonGeometry(at,network.base,noMask,tint,true),
     new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
@@ -208,10 +208,39 @@ export function createTileSource({g,plan,doc,reviewRoutes,water,material,texture
   const urbanTints=plan.groundTints?.filter(t=>t.ring&&!t.protectFields)??[];
   const layeredTrees=overlays.flatMap((a,i)=>
     districts[i]!.form==='villa-court'||districts[i]!.form==='grove'||districts[i]!.form==='park'||districts[i]!.compound?a.trees:[]);
-  const buildings=bucket([...plan.buildings.filter(ordinaryBuilding),...overlays.flatMap((a,i)=>
+  // Fit the inherited town against dated road and parcel boundaries before placing
+  // rows. Cutting whole September terraces after packing leaves avoidable gaps.
+  const xu=cfg.settlement.shenzhenxu;
+  const xuAreas=januaryDesign&&xu?plan.basin.cover.filter(a=>a.kind==='settlement'&&a.parent===xu.area):[];
+  const xuIds=new Set(xuAreas.map(a=>a.id));
+  const frontageBuildings=frontage.flatMap(layout=>layout.buildings);
+  const frontagePieces=frontage.flatMap(layout=>layout.pieces);
+  const xuBuildings=xuAreas.flatMap(a=>{
+    const [l,t,r,b]=a.poly.box, nearby=[l-60,t-60,r+60,b+60];
+    const cuts=ordinary.filter(rect=>overlaps(nearby,rect));
+    const roads=previewStreets.filter(road=>overlaps(nearby,bbox(road.points)));
+    const additions=[...roads,...frontage.flatMap(layout=>layout.access),...anchorAccess]
+      .filter(road=>overlaps(nearby,bbox(road.points)));
+    const inserts=[...frontageBuildings,...frontagePieces].filter(({x,z})=>
+      x>nearby[0]!&&x<nearby[2]!&&z>nearby[1]!&&z<nearby[3]!).map(b=>({...b,w:b.w+1.2,d:b.d+1.2}));
+    const setback=cfg.settlement.street_setback_m;
+    return basinXuLayout(a,plan.basin,cfg,{
+      height:at,
+      masks:(x,z,what)=>masksAt(plan.basin,x,z,what),
+      blocked:(x,z)=>{
+        const surface=designAt?.(x,z)?.surface;
+        return !inWindow(plan.basin,x,z,2)||!!plan.net.corridors.hit(x,z,setback)||!!plan.net.water.hit(x,z)||
+          surface==='graded_ground'||surface==='transport_land'||surface==='civic_park';
+      },
+      blockedFootprint:q=>!fabricFits(cuts,q.x,q.z,q.w,q.d,q.a)||inserts.some(b=>footprintsOverlap(q,b)),
+    },additions.map(road=>({id:road.id,points:road.points,half:road.half,
+      cls:roads.includes(road)&&road.cls!=='preview-works'?'street':'lane'}))).buildings;
+  });
+  const coreBuildings=[...plan.buildings.filter(b=>!xuIds.has(b.parent)&&ordinaryBuilding(b)),...xuBuildings,...overlays.flatMap((a,i)=>
       a.buildings.filter(b=>fitsBuilding(b)&&(districts[i]!.infill||fitsInfill(b)))),
-      ...frontage.flatMap(layout=>layout.buildings)]),
-    trees=bucket([...plan.trees.filter(ordinaryTree),...layeredTrees.filter(({x,z,r})=>
+      ...frontageBuildings];
+  const buildings=bucket(coreBuildings);
+  const trees=bucket([...plan.trees.filter(ordinaryTree),...layeredTrees.filter(({x,z,r})=>
       fitsInfill({x,z,w:2*r,d:2*r,a:0})&&fits(x,z,2*r,2*r)),...frontage.flatMap(layout=>layout.trees)]),
     pieces=bucket([...plan.pieces.filter(p=>{
       if(pondPrefixes.some(id=>p.key.startsWith(id)))return true;
@@ -221,7 +250,7 @@ export function createTileSource({g,plan,doc,reviewRoutes,water,material,texture
         !(farm&&urbanTints.some(t=>inTint(t,p.x,p.z)));
     }),
         ...overlays.flatMap((a,i)=>a.pieces.filter(p=>fits(p.x,p.z,p.w,p.d,p.a)&&
-          (districts[i]!.infill||fitsInfill(p)))),...frontage.flatMap(layout=>layout.pieces)]);
+           (districts[i]!.infill||fitsInfill(p)))),...frontagePieces]);
   const bridges=new Map<string,typeof plan.net.bridges>();
   for(const b of plan.net.bridges)for(const [key,boxes] of bucket(b.boxes)){
     const list=bridges.get(key)??[];
@@ -288,7 +317,7 @@ export function createTileSource({g,plan,doc,reviewRoutes,water,material,texture
     });
     const part=buildScene({...plan,buildings:[...buildings.get(k)??[],...fabric.flatMap(a=>a.buildings.filter(ordinaryBuilding))],
       trees:[...trees.get(k)??[],...fabric.flatMap(a=>a.trees.filter(ordinaryTree))],
-      pieces:pieces.get(k)??[],net:{...plan.net,bridges:bridges.get(k)??[]}},{clear,shared:res,sections:'fabric'});
+       pieces:pieces.get(k)??[],net:{...plan.net,bridges:bridges.get(k)??[]}},{clear,shared:res,sections:'fabric',xuReplacement});
     const tileEst:T.Mesh[]=[], owned:T.BufferGeometry[]=[];
     const [l,t,r,b]=rect.map(v=>v/cell) as [number,number,number,number];
     const touchesCore=overlaps(rect,allCore);
@@ -312,7 +341,7 @@ export function createTileSource({g,plan,doc,reviewRoutes,water,material,texture
       owned.forEach(g=>g.dispose());part.dispose();
     }};
   }
-  return {make,outlines,dispose:()=>{
+  return {make,outlines,coreBuildings,dispose:()=>{
     core.dispose();res.dispose();coreMaterial.dispose();
     regional.forEach(m=>{m.geometry.dispose();m.material.dispose();});
   }};

@@ -1,11 +1,14 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {beforeAll, describe, expect, it} from 'vitest';
+import {InstancedMesh,Matrix4} from 'three';
+import {buildShenzhenxu} from '../src/shenzhenxu';
 import {decode, type Grid, type Meta} from '../src/grid';
 import {ARCH, corners, type Building} from '../src/procgen/fabric';
-import {bbox, normals, type P} from '../src/procgen/geom';
+import {bbox, footprintsOverlap, normals, type P} from '../src/procgen/geom';
 import type {RawMap} from '../src/procgen/gis';
 import {readRelief, type ReliefPatch} from '../src/procgen/ground';
-import {buildingParts, buildScene} from '../src/procgen/mesh';
+import {buildingParts, buildScene, XU_REPLACED, xuReplacesBuilding} from '../src/procgen/mesh';
+import {crossroads,xuReplacement} from '../src/procgen/xu-frame';
 import {Corridors} from '../src/procgen/network';
 import {planBasin, type BasinPlan, type GenCfg} from '../src/procgen/plan';
 import gen from '../basin-gen.json';
@@ -126,6 +129,38 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
     });
     for (const a of plan.basin.cover.filter(a => a.kind === 'settlement' && a.parent !== townId))
       expect(records(plan, a.id), a.id).toBe(records(legacy, a.id));
+  });
+
+  it.each(['opening','visit'] as const)('clears only authored bay footprints in the %s close-up',date=>{
+    const junction=crossroads(raw), footprints=xuReplacement(junction,date);
+    const retained=town.filter(b=>!xuReplacesBuilding(b,footprints));
+    const reserved=town.length-retained.length;
+    expect(reserved).toBeGreaterThan(0);
+    const [left,top,right,bottom]=junction.clear;
+    const inPatch=town.filter(b=>b.x>left&&b.x<right&&b.z>top&&b.z<bottom);
+    expect(retained.filter(b=>inPatch.includes(b)).length).toBeGreaterThan(inPatch.length/2);
+    const hero=buildShenzhenxu(junction,plan.lattice.at,date,true);
+    const full=buildScene(plan,{clear:new Set(),xuReplacement:footprints,sections:'fabric'});
+    const cleared=buildScene(plan,{clear:new Set(['shenzhenxu']),xuReplacement:footprints,sections:'fabric'});
+    try{
+      const matrix=new Matrix4();
+      for(const name of ['crossroads-roof','crossroads-solid','crossroads-trim']){
+        const batch=hero.group.getObjectByName(name) as InstancedMesh;
+        for(let i=0;i<batch.count;i++){
+          batch.getMatrixAt(i,matrix);
+          const m=matrix.elements;
+          const part={x:m[12]!+junction.at[0],z:m[14]!+junction.at[1],a:Math.atan2(m[2]!,m[0]!),
+            w:Math.hypot(m[0]!,m[2]!),d:Math.hypot(m[8]!,m[10]!)};
+          expect(retained.some(b=>footprintsOverlap(part,b)),`${name} ${i}`).toBe(false);
+        }
+      }
+      expect(full.group.children.some(o=>o.name.startsWith(XU_REPLACED))).toBe(true);
+      expect(cleared.group.children.some(o=>o.name.startsWith(XU_REPLACED))).toBe(false);
+      expect(full.counts.buildings-cleared.counts.buildings).toBe(
+        plan.buildings.filter(b=>xuReplacesBuilding(b,footprints)).length);
+    }finally{
+      hero.dispose();full.dispose();cleared.dispose();
+    }
   });
 
   it('keeps the core scene within 120 draw calls including the shadow pass', () => {

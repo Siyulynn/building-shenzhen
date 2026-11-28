@@ -1,8 +1,8 @@
 // three.js meshing for a BasinPlan. Every repeated thing is one InstancedMesh per material role; every
 // static ribbon or water surface is merged into one geometry. Masks filter records, they never re-seed.
 import * as T from 'three';
-import {normals} from './geom';
-import {ARCH, type Arch, type Building, type Tree} from './fabric';
+import {footprintsOverlap,normals,type Footprint,type P} from './geom';
+import {ARCH,corners, type Arch, type Building, type Tree} from './fabric';
 import {inTint} from './gis';
 import type {Box, Ribbon} from './network';
 import type {BasinRenderPlan} from './plan';
@@ -15,6 +15,13 @@ export interface BuildOpts {
   sections?: 'static'|'fabric';
   shared?: FabricResources;
   deferGround?:boolean;
+  xuReplacement?:readonly Footprint[];
+}
+
+export const XU_REPLACED='xu-replaced/';
+export function xuReplacesBuilding(b:Building,footprints:readonly Footprint[]){
+  const footprint={...b,w:b.w+(b.role?(b.arcade ? .36 : 0):.7),d:b.d+(b.role?0:1.1)};
+  return footprints.some(row=>footprintsOverlap(footprint,row));
 }
 
 const live = (masks: string[], clear: ReadonlySet<string>) => !masks.some(m => clear.has(m));
@@ -440,6 +447,10 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
   const keepM = <M extends T.Material>(m: M) => (materials.push(m), m);
   const keepG = <G extends T.BufferGeometry>(g: G) => (geometries.push(g), g);
   const add = (o3: T.Object3D) => { group.add(o3); return o3; };
+  // The old rectangle remains in baseline planning metadata. The viewer's
+  // strip or photo-study replacement takes precedence when rendering it.
+  const clear=o.xuReplacement?new Set([...o.clear].filter(id=>id!=='shenzhenxu')):o.clear;
+  const clearXu=!!o.xuReplacement&&o.clear.has('shenzhenxu');
 
   if(o.sections!=='fabric'){
   if(!o.deferGround){
@@ -452,25 +463,31 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
   water.name = 'basin-water'; water.receiveShadow = true; add(water);
 
   const civilColour = (cls: string) => new T.Color(RIBBON[cls] ?? '#b0a088');
-  const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...p.net.ribbons, ...p.banks, ...p.dykes], o.clear, civilColour, true)),
+  const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...p.net.ribbons, ...p.banks, ...p.dykes], clear, civilColour, true)),
     keepM(new T.MeshLambertMaterial({vertexColors: true})));
   civil.name = 'basin-civil'; civil.receiveShadow = true; civil.castShadow = true; add(civil);
 
   const trackTex = o.textures?.track;
-  const tracks = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, p.net.tracks, o.clear, () => new T.Color(trackTex ? '#ffffff' : '#5d5650'), false)),
+  const tracks = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, p.net.tracks, clear, () => new T.Color(trackTex ? '#ffffff' : '#5d5650'), false)),
     keepM(new T.MeshLambertMaterial({vertexColors: true, map: trackTex ?? null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1})));
   tracks.name = 'basin-tracks'; add(tracks);
   }
 
   // Boxes: land pieces, bridge parts, foundation skirts, flat-roof parapets, tree trunks.
   const boxes: Inst[] = [], canopy: Inst[] = [], cones: Inst[] = [];
-  let roofCount=0;
-  const buildings = o.sections==='static'?[]:p.buildings.filter(b => live(b.masks, o.clear));
-  const trees = o.sections==='static'?[]:p.trees.filter(t => live(t.masks, o.clear));
+  let roofCount=0,replacedBoxCount=0;
+  const buildings:Building[]=[], replaced:Building[]=[];
+  if(o.sections!=='static')for(const b of p.buildings){
+    if(!live(b.masks,clear))continue;
+    if(o.xuReplacement&&xuReplacesBuilding(b,o.xuReplacement)){
+      if(!clearXu)replaced.push(b);
+    }else buildings.push(b);
+  }
+  const trees = o.sections==='static'?[]:p.trees.filter(t => live(t.masks, clear));
   const own = o.sections!=='static'&&!o.shared?fabricResources(o.textures):undefined;
   if(o.sections!=='static'){
   const res=o.shared??own!;
-  for (const pc of p.pieces) if (live(pc.masks, o.clear)) boxes.push(boxInst(pc));
+  for (const pc of p.pieces) if (live(pc.masks, clear)) boxes.push(boxInst(pc));
   for (const br of p.net.bridges) for (const bx of br.boxes) boxes.push(boxInst(bx));
   const parts=buildingParts(buildings,boxes);
   roofCount=parts.roofs.length;
@@ -484,18 +501,27 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
     else canopy.push(inst(t.x, t.base + trunk + (t.h - trunk) / 2, t.z, t.tone * 6, t.r * 2, (t.h - trunk) * (t.kind === 'banyan' ? 0.7 : 0.95), t.r * 2, c));
   }
   buildingMeshes(parts,res).forEach(add);
+  if(replaced.length){
+    const replacement=buildingParts(replaced);
+    roofCount+=replacement.roofs.length;
+    replacedBoxCount=replacement.boxes.length;
+    buildingMeshes(replacement,res).forEach(m=>{m.name=XU_REPLACED+m.name;add(m);});
+  }
   if(canopy.length)add(batch('basin-canopy',res.sphere,res.flat,canopy));
   if(cones.length)add(batch('basin-cones',res.cone,res.flat,cones));
   }
 
   // Mask outlines appear only while their areas are cleared for detailed models.
   const outlines: number[] = [];
-  for (const m of p.basin.masks) if (o.sections!=='fabric'&&o.clear.has(m.id)) {
-    const ring = m.poly.rings[0]!;
+  const outline=(ring:P[])=>{
     ring.forEach(([x, z], i) => {
       const [x2, z2] = ring[(i + 1) % ring.length]!;
       outlines.push(x, p.lattice.at(x, z) + 1.5, z, x2, p.lattice.at(x2, z2) + 1.5, z2);
     });
+  };
+  if(o.sections!=='fabric'){
+    for(const m of p.basin.masks)if(clear.has(m.id))outline(m.poly.rings[0]!);
+    if(clearXu)for(const f of o.xuReplacement!)outline(corners(f.x,f.z,f.a,f.w,f.d));
   }
   if (outlines.length) {
     const g = keepG(new T.BufferGeometry());
@@ -503,7 +529,7 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
     const line = new T.LineSegments(g, keepM(new T.LineDashedMaterial({color: '#b0472f', dashSize: 14, gapSize: 8, depthTest: false, toneMapped: false})));
     line.computeLineDistances(); line.renderOrder = 9; line.name = 'basin-mask-outlines'; add(line);
   }
-  const counts = {buildings: buildings.length, trees: trees.length, boxes: boxes.length, roofs: roofCount, meshes: group.children.length};
+  const counts = {buildings: buildings.length+replaced.length, trees: trees.length, boxes: boxes.length+replacedBoxCount, roofs: roofCount, meshes: group.children.length};
   return {group, counts, dispose: () => {
     group.traverse(x => { if (x instanceof T.InstancedMesh) x.dispose(); });
     geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());own?.dispose();

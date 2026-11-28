@@ -36,6 +36,7 @@ export interface Piece extends Box {key: string; role: string; masks: string[]}
 
 export interface Env {
   height(x: number, z: number): number;
+  blockedFootprint?(footprint: Pick<Building, 'x'|'z'|'a'|'w'|'d'>): boolean;
   /** True where nothing may be generated: corridors, water, other cover, outside the window. */
   blocked(x: number, z: number): boolean;
   /** Mask ids clearing `what` at this point. */

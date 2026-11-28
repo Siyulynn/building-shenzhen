@@ -1,6 +1,6 @@
 // Inferred market-town fabric in world metres; +z is south.
 import {corners, type Area, type Building, type Env} from './fabric';
-import {bbox, densify, segDist, segmentMeeting, type P, type Poly} from './geom';
+import {bbox, densify, footprintsOverlap, segDist, segmentMeeting, type P, type Poly} from './geom';
 import {Corridors} from './network';
 import {rng, type Rand} from './rng';
 
@@ -39,20 +39,6 @@ function shifted(q: Rect, u: number, v: number, w: number, d: number): Rect {
   return {x:q.x+c*u-s*v, z:q.z+s*u+c*v, a:q.a, w,d};
 }
 
-// Separating axes of both rectangles. Shared party walls are legal.
-function overlaps(p: Rect, q: Rect) {
-  const dx=q.x-p.x, dz=q.z-p.z;
-  // Centres farther apart than the two half-diagonals cannot overlap; the axis test would also say so.
-  const reach=(Math.hypot(p.w,p.d)+Math.hypot(q.w,q.d))/2+1e-6;
-  if(dx*dx+dz*dz>reach*reach) return false;
-  const c=Math.abs(Math.cos(p.a-q.a)), s=Math.abs(Math.sin(p.a-q.a));
-  for (const [a,b] of [[p,q],[q,p]] as const) {
-    const ca=Math.cos(a.a), sa=Math.sin(a.a);
-    if (2*Math.abs(dx*ca+dz*sa) >= a.w+b.w*c+b.d*s-1e-7 ||
-        2*Math.abs(dz*ca-dx*sa) >= a.d+b.d*c+b.w*s-1e-7) return false;
-  }
-  return true;
-}
 class Plots {
   private cells = new Map<number, Rect[]>();
   private visit(q: Rect, put: boolean) {
@@ -62,7 +48,7 @@ class Plots {
         const key=j*100003+i, cell=this.cells.get(key);
         if (put) {
           if(cell) cell.push(q); else this.cells.set(key,[q]);
-        } else if(cell?.some(p=>overlaps(p,q))) return true;
+        } else if(cell?.some(p=>footprintsOverlap(p,q))) return true;
       }
     return false;
   }
@@ -132,6 +118,7 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
   }
   function clear(q: Rect) {
     return inside(q.x,q.z) && !occupied.hits(q) && !buffers.hitsFootprint(q.x,q.z,q.w,q.d,q.a)
+      && !env.blockedFootprint?.(q)
       && fitsHere([...ring(q),[q.x,q.z]]);
   }
   function relief(q: Rect) {

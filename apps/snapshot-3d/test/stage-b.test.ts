@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {MeshLambertMaterial} from 'three';
 import {expect,it} from 'vitest';
 import raw from '../core-basin-gis.json';
 import gen from '../basin-gen.json';
@@ -18,6 +19,8 @@ import {planBasin,type GenCfg} from '../src/procgen/plan';
 import {joinRoadApproaches} from '../src/procgen/road-approaches';
 import {tileBuilder,type TileResult} from '../src/procgen/tile-build';
 import {tileOf} from '../src/procgen/tiles';
+import {createTileSource,pilotNetwork} from '../src/procgen/tile-source';
+import {footprintCoverage} from './coverage';
 
 const asset=(name:string)=>new URL(`../public/grid/${name}`,import.meta.url);
 const json=<T>(name:string)=>JSON.parse(readFileSync(asset(name),'utf8')) as T;
@@ -154,6 +157,20 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   const tiles=new Map<string,TileResult>();
   // Verify the rendered crop instances, not just the land-cover lookup.
   const original=planBasin(g,map,cfg,readRelief(patch));
+  const town=original.basin.cover.find(a=>a.parent==='shenzhenxu-fabric')!;
+  const material=new MeshLambertMaterial();
+  const local=createTileSource({g,plan:original,cfg,doc:overlay!,reviewRoutes:[],water,material,
+    textures:undefined,clear:new Set(),reserved,districts,januaryDesign:staged.januaryDesign,anchorAccess:staged.anchorAccess});
+  try{
+    const shops=local.coreBuildings.filter(b=>b.parent===town.id);
+    expect(footprintCoverage(local.coreBuildings,town.poly).coverage).toBeGreaterThan(.55);
+    const streets=new Corridors();
+    for(const road of pilotNetwork(g,original,overlay!).estimated.filter(r=>r.cls.startsWith('preview-')))
+      streets.add(road.points,road.half,road.id);
+    expect(shops.every(b=>b.role&&!streets.hitsFootprint(b.x,b.z,b.w,b.d,b.a))).toBe(true);
+  }finally{
+    local.dispose();material.dispose();
+  }
   const plots=original.pieces.filter(p=>p.key.startsWith('east-market-fields/1/'));
   const converted=plots.find(p=>view.designAt(p.x,p.z)?.id==='luohu-works')!;
   expect(converted).toBeDefined();
@@ -236,4 +253,4 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   }
   for(const id of ['b1984.shenzhen_theatre','b1984.boya','b1984.xinan_restaurant','b1984.library_hongli'])
     expect(staged.stageBSites.find(s=>s.id===id)?.plotted,id).toBe(true);
-},30000);
+});

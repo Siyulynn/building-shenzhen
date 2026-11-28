@@ -1,11 +1,30 @@
 // The Shenzhenxu crossroads frame: signed chainage along the two traced streets. No three.js, so the
 // headless basin plan (plan.ts) can derive the detail mask from it.
 import layout from '../../shenzhenxu-lod2.json';
-import {bbox,chainage,type P} from './geom';
+import {bbox,chainage,type Footprint,type P} from './geom';
 import {toWorld,type RawMap} from './gis';
 import {pointAt} from './network';
+import type {BuiltDate} from '../epochs';
 
 type Rect=[number,number,number,number];
+type FrontageRow={
+  id:string; axis?:'jiefang'|'renmin'; side:number; start:number; front:number; depth:number;
+  bays:number[]; heights:number[]; uncertain?:boolean;
+}&(
+  {style:'plain'; arcadeDepth?:never; cornerAt?:never}|
+  {style:'arcade'|'gallery'; arcadeDepth:number; cornerAt?:never}|
+  {style:'corner'; arcadeDepth:number; cornerAt?:'start'|'end'}
+);
+
+export function xuRows(date:BuiltDate):FrontageRow[]{
+  return (date==='baseline'?layout.rows:[...layout.continuityRows.jiefang,...layout.continuityRows[date]]) as FrontageRow[];
+}
+
+export const xuRowUV=(row:FrontageRow,u:number,v:number):P=>row.axis==='renmin'?[v,u]:[u,v];
+export function xuBayAngle(world:ReturnType<typeof crossroads>['world'],row:FrontageRow,u:number,v:number){
+  const [x,z]=world(...xuRowUV(row,u,v)),[x1,z1]=world(...xuRowUV(row,u+.1,v));
+  return Math.atan2(z1-z,x1-x);
+}
 
 /** Author in signed chainage along the two existing traces, not on a modern
  * street grid. R01 gives a camera composition, not a survey or a bearing. */
@@ -36,4 +55,38 @@ export function crossroads(map:RawMap){
     return bbox([world(a,b),world(c,b),world(c,d),world(a,d),world(0,b),world(0,d)]);
   };
   return {at,world,patch:bounds(layout.patch),clear:bounds(layout.clear),baselineClear:bounds(layout.baselineClear)};
+}
+
+/** Replacement strips follow individual bays around bends and leave the blocks behind them intact. */
+export function xuReplacement(xr:ReturnType<typeof crossroads>,date:BuiltDate):Footprint[]{
+  if(date==='baseline'){
+    const [l,t,r,b]=xr.baselineClear;
+    return [{x:(l+r)/2,z:(t+b)/2,w:r-l,d:b-t,a:0}];
+  }
+  return xuRows(date).flatMap(row=>{
+    const v=row.front*row.side;
+    let start=row.start;
+    return row.bays.flatMap((width,i)=>{
+      const u=start+width/2;
+      start+=width;
+      const a=xuBayAngle(xr.world,row,u,v);
+      const at=(along:number,across:number,w:number,d:number)=>{
+        const [x,z]=xr.world(...xuRowUV(row,along,across));
+        return {x,z,a,w,d};
+      };
+      // Include the roof eaves, end returns and projecting gallery. The
+      // foundation and the recessed wall are inside this envelope.
+      const rear=v+row.side*row.depth;
+      const bay=at(u,(v+rear)/2,width+.75,row.depth+1.3);
+      // The two traced axes aren't perpendicular. In the authored frame the
+      // front and back details can shift along the bay relative to the roof.
+      const shear=Math.max(...[v,rear].map(across=>{
+        const [x,z]=xr.world(...xuRowUV(row,u,across));
+        return Math.abs((x-bay.x)*Math.cos(a)+(z-bay.z)*Math.sin(a));
+      }));
+      bay.w+=2*shear;
+      return row.style==='gallery'&&i>=row.bays.length-2?
+        [bay,at(u,v-row.side*.65,width+.6,1.65)]:[bay];
+    });
+  });
 }

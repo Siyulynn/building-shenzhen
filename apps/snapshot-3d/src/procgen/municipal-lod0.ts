@@ -284,7 +284,7 @@ export function buildMunicipal(g:Grid,plan:MunicipalPlan,cut?:TileCutouts){
   const walls=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:'#c5ad8a'}),plan.roofs.length);
   const roofs=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:'#857660'}),plan.roofs.length);
   cut?.apply(base.material);cut?.apply(est.material);cut?.apply(review.material);
-  cut?.apply(walls.material,true,false,true);cut?.apply(roofs.material,true,false,true);
+  cut?.apply(walls.material,true);cut?.apply(roofs.material,true);
   const obj=new T.Object3D();
   plan.roofs.forEach(({x,z,size,height,depth=size,angle=0},i)=>{
     const ys=corners(x,z,angle,size,depth).map(([px,pz])=>overviewHeight(g,px,pz));

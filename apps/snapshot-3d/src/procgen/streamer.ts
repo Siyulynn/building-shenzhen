@@ -1,7 +1,7 @@
 import * as T from 'three';
 import BasinWorker from './basin.worker?worker&inline';
 import {tileBuilder,type PackedMesh,type TileInit,type TileReply,type TileRequest,type TileResult} from './tile-build';
-import {fabricResources,type BuildOpts} from './mesh';
+import {fabricResources,XU_REPLACED,type BuildOpts} from './mesh';
 import type {Arch} from './fabric';
 import {MAX_TILES,overlaps,tileKey,tileRect,type Tile,type TileBlend,type TileCutouts} from './tiles';
 
@@ -68,7 +68,7 @@ function backend(){
 const fadeMs=180;
 const sphere=([x,y,z,r]:[number,number,number,number])=>new T.Sphere(new T.Vector3(x,y,z),r);
 interface Entry {
-  tile:Tile;group:T.Group;estimates:T.Object3D[];casts:T.Object3D[];
+  tile:Tile;group:T.Group;estimates:T.Object3D[];casts:T.Object3D[];replaced:T.Object3D[];
   detail:number;stamp:number;dispose():void;
 }
 
@@ -79,11 +79,11 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
   const outlineGroup=new T.Group();group.add(outlineGroup);
   const cache=new TileCache<Entry>(), res=fabricResources(textures), builder=backend();
   const materials=new Map<string,T.Material>(), loader=new T.MaterialLoader();
-  cutouts.apply(res.flat,true,true,true);res.walls.forEach(m=>cutouts.apply(m,true,true,true));
+  cutouts.apply(res.flat,true,true);res.walls.forEach(m=>cutouts.apply(m,true,true));
   let desired:Tile[]=[], wanted=new Set<string>(), active:TileBlend[]=[], est=true;
   let ready=false,failed=false,closed=false,busy=false,frame=0,configMs=0,workerMs=0,attachMs=0;
   let clear:string[]|undefined, revision=0, configured=-1;
-  let prototype:readonly number[]|undefined;
+  let prototype=false;
   const [w,s,e,n]=init.map.bounds as [number,number,number,number];
   const {origin_top_left:[left,top],cell_m}=init.grid.meta,west=left+cell_m/2,north=top-cell_m/2;
   const core=[w-west,north-n,e-west,north-s];
@@ -94,8 +94,9 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
   function unpack(m:PackedMesh){
     let o:T.Mesh|T.LineSegments;
     if(m.instances){
-      const arch=m.name.startsWith('basin-walls-')?m.name.slice('basin-walls-'.length) as Arch:undefined;
-      const g=m.name==='basin-roofs'?res.roof:m.name==='basin-canopy'?res.sphere:m.name==='basin-cones'?res.cone:res.box;
+      const name=m.name.startsWith(XU_REPLACED)?m.name.slice(XU_REPLACED.length):m.name;
+      const arch=name.startsWith('basin-walls-')?name.slice('basin-walls-'.length) as Arch:undefined;
+      const g=name==='basin-roofs'?res.roof:name==='basin-canopy'?res.sphere:name==='basin-cones'?res.cone:res.box;
       const mesh=new T.InstancedMesh(g,arch?res.walls.get(arch)!:res.flat,0);
       mesh.count=m.instances.matrices.length/16;
       mesh.instanceMatrix=new T.InstancedBufferAttribute(m.instances.matrices,16);
@@ -137,10 +138,7 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
       e.stamp=now;e.group.visible=e.detail>0;
       if(e.group.visible)active.push({tile:e.tile,detail:e.detail});
       for(const o of e.estimates)o.visible=est;
-      // A visual cutout doesn't clip the depth pass. Let the authored patch
-      // cast its own shadows rather than leaving ghosts of removed massing.
-      const cast=e.detail>=1&&(!prototype||!overlaps(tileRect(e.tile),prototype));
-      for(const o of e.casts)o.castShadow=cast;
+      for(const o of e.casts)o.castShadow=e.detail>=1;
     });
     outlineGroup.visible=desired.length>0&&configured===revision;
   }
@@ -181,14 +179,15 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
       workerMs=Math.max(workerMs,result.ms);
       const k=tileKey(tile);
       if(!wanted.has(k)||revision!==v&&overlaps(tileRect(tile),maskedCore))return;
-      const start=performance.now(), part=new T.Group(), estimates:T.Object3D[]=[], casts:T.Object3D[]=[];
+      const start=performance.now(), part=new T.Group(), estimates:T.Object3D[]=[], casts:T.Object3D[]=[],replaced:T.Object3D[]=[];
       for(const m of result.meshes){
         const o=unpack(m);part.add(o);
         if(m.estimate)estimates.push(o);
         if(m.casts)casts.push(o);
+        if(m.name.startsWith(XU_REPLACED)){o.visible=!prototype;replaced.push(o);}
       }
       part.name='tile:'+k;group.add(part);
-      cache.put(k,{tile,group:part,estimates,casts,detail:0,stamp:performance.now(),
+      cache.put(k,{tile,group:part,estimates,casts,replaced,detail:0,stamp:performance.now(),
         dispose:()=>{group.remove(part);disposeMeshes(part);}},wanted);
       attachMs=Math.max(attachMs,performance.now()-start);
     }catch{
@@ -199,10 +198,14 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
     }
   }
   void builder.start(init).then(()=>{if(!closed){ready=true;onFrame();}}).catch(()=>{if(!closed){failed=true;onFrame();}});
-  return {group,setClear,update(tiles:Tile[],estimates:boolean,replaced?:readonly number[]){
+  return {group,setClear,setPrototype(shown:boolean){
+    if(prototype===shown)return;
+    prototype=shown;
+    cache.forEach(e=>{for(const o of e.replaced)o.visible=!shown;});
+  },update(tiles:Tile[],estimates:boolean){
     // Apply the time elapsed with the previous target before changing it.
     updateActive();
-    desired=tiles;wanted=new Set(tiles.map(tileKey));est=estimates;prototype=replaced;
+    desired=tiles;wanted=new Set(tiles.map(tileKey));est=estimates;
     tiles.forEach(t=>cache.touch(tileKey(t)));
     updateActive();schedule();
   },ready:()=>active,settled:()=>active.filter(t=>t.detail>=1&&wanted.has(tileKey(t.tile))).length,

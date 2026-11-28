@@ -6,17 +6,9 @@ import {epochEntries,type BuiltDate} from './epochs';
 export const shenzhenxu=layout;
 type Rect=[number,number,number,number];
 type Height=(x:number,z:number)=>number;
-type FrontageRow={
-  id:string; axis?:'jiefang'|'renmin'; side:number; start:number; front:number; depth:number;
-  bays:number[]; heights:number[]; uncertain?:boolean;
-}&(
-  {style:'plain'; arcadeDepth?:never; cornerAt?:never}|
-  {style:'arcade'|'gallery'; arcadeDepth:number; cornerAt?:never}|
-  {style:'corner'; arcadeDepth:number; cornerAt?:'start'|'end'}
-);
 
 // The crossroads frame lives in procgen/xu-frame.ts (no three.js) so plan.ts can use it headless.
-import {crossroads} from './procgen/xu-frame';
+import {crossroads,xuBayAngle,xuRows,xuRowUV} from './procgen/xu-frame';
 export {crossroads};
 type Crossroads=ReturnType<typeof crossroads>;
 
@@ -77,15 +69,11 @@ function patina(mat:T.MeshLambertMaterial, amount:number){
 /** Draw one deliberately small, reversible art patch. All dimensions, grade
  * lifts and facade colours are design values, including where the kit joins
  * the modern-surface proxy used for atlas terrain. */
-export function shenzhenxuState(date:BuiltDate):{status:string;rows:FrontageRow[];claims:string[];note?:{en:string;zh:string}}{
-  if(date==='baseline')return {status:layout.status,rows:layout.rows as FrontageRow[],claims:layout.claims,note:undefined};
+export function shenzhenxuState(date:BuiltDate):{status:string;rows:ReturnType<typeof xuRows>;claims:string[];note?:{en:string;zh:string}}{
+  if(date==='baseline')return {status:layout.status,rows:xuRows(date),claims:layout.claims,note:undefined};
   const entry=epochEntries(date).find(e=>e.id===layout.id)!;
-  return {...layout.bookends[date],rows:continuityRows[date],claims:entry.claims,note:entry.state.note};
+  return {...layout.bookends[date],rows:xuRows(date),claims:entry.claims,note:entry.state.note};
 }
-const continuityRows={
-  opening:[...layout.continuityRows.jiefang,...layout.continuityRows.opening],
-  visit:[...layout.continuityRows.jiefang,...layout.continuityRows.visit],
-} as {opening:FrontageRow[];visit:FrontageRow[]};
 
 export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='baseline', sharedStreets=false){
   const state=shenzhenxuState(date);
@@ -131,16 +119,14 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
   // forcing identical repeated shopfronts.
   let bay=0;
   for(const row of state.rows){
-    const transverse=row.axis==='renmin';
     // Row-local X runs along its street, and signed Z picks the side of that street.
-    const uv=(along:number,across:number):P=>transverse?[across,along]:[along,across];
+    const uv=(along:number,across:number)=>xuRowUV(row,along,across);
     const rowGround=(a:number,b:number)=>groundAt(...uv(a,b));
     let u0=row.start;
     for(const [i,width] of row.bays.entries()){
       const u=u0+width/2, s=row.side, depth=row.depth,h=row.heights[i]!;
       const v=row.front*s, wear=bay%plasters.length, plaster=plasters[wear]!, brick=masonry[wear]!;
-      const [x,z]=world(...uv(u,v)), [x1,z1]=world(...uv(u+.1,v));
-      const yaw=-Math.atan2(z1-z,x1-x);
+      const yaw=-xuBayAngle(world,row,u,v);
       const rowPiece=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,shape:Shape='solid')=>{
         const [ru,rv]=uv(a,b);
         piece(ru,y,rv,w,h,d,c,shape,yaw);
