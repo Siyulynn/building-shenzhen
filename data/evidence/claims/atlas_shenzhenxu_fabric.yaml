@@ -36,3 +36,106 @@
   notes: "The chapter surveys villages across the Bao'an area, so this is not a Dongmen-specific measurement. It supports three bays as the unit and the extension to five or more; it does not give bay width, row length, storey height or orientation. The preceding clause dates the pattern to before 1980."
   status: sourced
   extracted_by: ai:deepseek-v4.1-flash
+
+# The designer's 2026-11-30 material and the web sources traced from it. The two
+# text claims below were read on the web pages and transcribed verbatim; the
+# three photograph readings and the AI-image finding were made on the local image
+# files by another model (ai:claude-opus-5-5) and stay leads. No item here has a
+# person's sign-off.
+
+- id: atlas.shenzhenxu.jiefang_cut_early_1950s
+  source: szbaike_2023_liao_honglei_shenzhenxu
+  locator: "《深圳墟何以称“东门”》, body paragraph beginning 新中国成立之初，深圳墟拆了西和街"
+  quote: "新中国成立之初，深圳墟拆了西和街、谷行街等几条小街，建成了横贯镇东西的解放路。"
+  summary: "At the founding of the PRC, 深圳墟 demolished 西和街, 谷行街 and several other small streets and built 解放路 running east–west across the town."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "early 1950s (新中国成立之初)"
+  notes: "The source gives no year; ‘新中国成立之初’ is the only date. The same event is described in 深圳特区报's interview with 梁柏合 as several streets being opened through and widened, and 梁柏合 says part of his 谷行街 shop was demolished. Do not put a year in content without a 1950s gazetteer or 宝安县志 entry."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.shangdajie_residential_to_late_1970s
+  source: szbaike_2023_liao_honglei_shenzhenxu
+  locator: "Photo caption above the passage (marked ▲), beginning 新中国成立之初，深圳墟上大街的店铺纷纷迁往新建成的解放路营业; the body sentences that follow add 人民路 and 成为城镇居民的住宅区"
+  quote: "新中国成立之初，深圳墟上大街的店铺纷纷迁往新建成的解放路营业，上大街失去了商业功能，却沉淀下岭南小镇深厚古朴的民俗文化：青砖黛瓦，石板街巷；山歌驳唱，悠然绕梁，一直延续至20世纪70年代末。"
+  summary: "With the 解放路 cut, 上大街's shops moved to the new 解放路 (the body text adds 人民路) and the street lost its commercial function, becoming a residential area; the old street's life is described as lasting into the late 1970s."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "early 1950s to late 1970s"
+  notes: "The late-1970s clause sits in the photo caption above the passage, where it closes a description of the old street's folk culture; it is not a dated land-use statement. The body sentences give the residential use without a date. The article is about commercial function, not demolition: it describes 上大街's narrow frontage and dates the Dongmen rebuild to 1996–1999, so the fabric survived the period. The article gives 上大街 as 5–6 m at its widest and under 3 m at its narrowest."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.main_streets_1979_arcaded
+  source: thepaper_2019_renmin_road
+  locator: "The section on 深圳墟 before the SEZ; paragraph quoting 民俗学者 廖虹雷, beginning 当年，深圳墟规模不大"
+  quote: "当年，深圳墟规模不大，路主要有两条，即人民路和解放路，都没铺水泥，是土路；街上房屋多是骑楼，2-3层，一楼为铺面，楼上住人；周围是农田，散布着简易的民房，当地村民多以务农为生，少数人捕鱼为业。"
+  summary: "In 廖虹雷's account of the old town before the SEZ, there were two main roads, 人民路 and 解放路, both unpaved dirt roads; most street houses were 2–3 storey arcades with shops below and dwellings above, surrounded by farmland."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "before 1980 (廖虹雷's recollection of the old town)"
+  notes: "The article does not date the sentence; it introduces 廖虹雷's account of the old town, and ‘around 1979’ is the atlas's framing, not the article's date. In this article 人民路 is the street now called 人民北路 (formerly 维新路); that identification comes from the research note, not from this sentence. The same article quotes 梁学爝 giving the first 人民路 as just over 1 km long and under 10 m wide; it gives no width for 解放路."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.first_mcdonalds_1990
+  source: sz_archive_2023_first_mainland_mcdonalds
+  locator: "Page line dating the opening (1990年10月8日，中国大陆第一家麦当劳开业现场); the body sentence beginning 麦当劳总部决定投资3000万港币 gives the site"
+  quote: "1990年10月8日，中国大陆第一家麦当劳开业现场"
+  summary: "The first McDonald's on the mainland opened on 1990-10-08 in 光华楼, 西华宫, 解放路, on the second floor, with 500 seats."
+  date: {value: "1990-10-08", precision: day}
+  reference_period: "1990"
+  notes: "The body sentence reads ‘麦当劳总部决定投资3000万港币，在深圳解放路西华宫光华楼开设中国大陆第一家麦当劳’. The article is a retrospective official-archive feature; the 1990 press report behind it was not opened. It also gives 20 registers on the second floor and 500 seats. Any photograph showing the McDonald's sign, 光华楼 or the 西华宫 frontage is therefore dated 1990-10 or later and cannot illustrate 1979–84."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.renmin_junction_1983_photo
+  source: designer_2026_11_30_renmin_junction_1983_photo
+  locator: "Whole frame, local copy data/Shenzhenxu/designer_2026-11-30/photos/1983年深圳墟解放路人民路口北望（周顺斌）.jpg; rooftop sign at upper right, read right to left"
+  quote: "家乡野味餐馆"
+  summary: "The 1983 view north from the 解放路/人民路 junction shows an open junction, a 2-storey corner block on the north-west corner with recessed shopfronts behind columns, two watchtowers (炮楼) behind it on the west side of 人民北路, a 3-storey curved-corner restaurant (sign 家乡野味餐馆) on the north-east corner, and 人民北路 continuing north as a narrow street about 7–10 m wide."
+  date: {value: "1983", precision: year}
+  geography: "解放路 × 人民路 junction, looking north up 人民北路, 深圳墟"
+  notes: "Width is a visual estimate from the frame, not a measurement: no scale, camera position or lens record exists. The year comes from the designer's filename only; the CPANET watermark identifies the reposting body, not the date or rights holder. The photographer 周顺斌 is named in the filename but no CPANET page or archive record was found. A single frame cannot establish the junction's full extent. Lead only."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.renmin_north_1984_photo
+  source: designer_2026_11_30_renmin_north_1984_photo
+  locator: "Whole frame, local copy data/Shenzhenxu/designer_2026-11-30/photos/1984深圳墟人民北路口望北有蛇餐馆.jpg; vertical sign at centre"
+  quote: "蛇餐馆"
+  summary: "The 1984 view north up 人民北路 from the junction shows the same watchtower and curved-corner restaurant (sign 蛇餐馆) as the 1983 frame, with a crowded street about 7–9 m wide between 2–3 storey buildings."
+  date: {value: "1984", precision: year}
+  geography: "人民北路 at the 解放路 junction, looking north, 深圳墟"
+  notes: "Width is a visual estimate from the frame, not a measurement. The date comes from the designer's filename; the photographer and publisher are unknown and the file carries no watermark or archive stamp, so both date and attribution are unverified. The frame shows the same corner buildings as claim atlas.shenzhenxu.renmin_junction_1983_photo, which supports the two being near-contemporary views of one place, not the dates. Lead only."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo
+  source: designer_2026_11_30_jiefang_west_mouth_photo
+  locator: "Whole frame, local copy data/Shenzhenxu/designer_2026-11-30/photos/1980‘s深圳墟解放路西入口向东眺望.jpeg; banner at left reading 华城旅游商业城动工典礼"
+  quote: "华城旅游商业城动工典礼"
+  summary: "The view east into 解放路 from its west entrance, taken at the 华城旅游商业城 groundbreaking, shows a 2-storey arcaded corner block at the mouth of 解放路, 2-storey arcaded rows along its north side, a 4-storey 深圳书店/新华书店 block on the south side, and a watchtower behind the south side. It predates October 1990."
+  date: {precision: approx}
+  geography: "West entrance of 解放路, looking east, 深圳墟"
+  notes: "The upper bound is the first McDonald's opening of 1990-10-08: the frame shows the 解放路 west mouth before 西华宫 and 光华楼 carried the McDonald's, so it is earlier than October 1990. The groundbreaking date of 华城旅游商业城 is not established, so the date range stays open; ‘1980's’ is only the designer's filename. A Baidu Baike watermark sits over the crowd. Lead only."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.deck_ai_generated_images
+  source: designer_2026_11_30_shenzhenxu_deck
+  locator: "Slides 15–18; deck/media/image12.png, image13.png, image16.png and image17.png; watermark in the lower right of each file"
+  quote: "豆包AI生成"
+  summary: "The deck's image12.png, image13.png, image16.png and image17.png carry the watermark 豆包AI生成; the slide captions present them as 1898, 1984 and 1990 photographs, so they are AI-generated and are not evidence of those dates."
+  notes: "Watermark read on the opened files. Slide 16 captions image13 as 1898年从南侧走近深圳墟, slides 17–18 caption image16 as 1984年从南侧俯瞰深圳墟, and slide 18 captions image17 as 1990年从南侧俯瞰深圳墟 (麦丹劳所在的西华宫仿古建筑群已经建成). Slide 15 carries image12 with no caption. The photos folder also holds three files labelled ai清晰化 / ai处理; enhancement can add or move detail, so those are not safe for measurement either. This finding voids any reading of road width or building stock taken from the deck's ‘1984 aerial’."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.renmin_north_1981_width_40m
+  source: thepaper_2019_renmin_road
+  locator: "Paragraph quoting 《深圳市志》, beginning 据《深圳市志》记载，人民北路于1981年建成"
+  quote: "据《深圳市志》记载，人民北路于1981年建成，1983年人民南路建成，两段路以深南大道为界，人民路得以全线通车，自笋岗东路至深圳火车站，南北走向，长2340米，宽40米。"
+  summary: "According to 《深圳市志》, 人民北路 was completed in 1981, 人民南路 in 1983; the road runs 2,340 m from 笋岗东路 to Shenzhen railway station and is 40 m wide."
+  geography: "人民路/人民北路 corridor, Shenzhen"
+  reference_period: "1981–1983"
+  notes: "Second-hand: the gazetteer entry was not opened. The 40 m is a corridor figure for the whole 2,340 m road, with no station-by-station or as-built breakdown. The same article quotes the works as an 扩建 of the existing 1 km 人民路, not a new alignment. This claim is the written half of conflict.atlas.shenzhenxu.renmin_north_width_1981_1984."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash

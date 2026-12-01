@@ -1,0 +1,22 @@
+id: conflict.atlas.shenzhenxu.renmin_north_width_1981_1984
+subject: "Width of 人民北路 at the old-market junction, 1981–1984"
+claims:
+  - atlas.shenzhenxu.renmin_north_1981_width_40m
+  - atlas.shenzhenxu.renmin_junction_1983_photo
+  - atlas.shenzhenxu.renmin_north_1984_photo
+diagnosis: >-
+  《深圳市志》 as quoted by 澎湃 2019 puts 人民北路's completion in 1981 as an 扩建 of the existing
+  人民路, with a 40 m width over the whole 2,340 m corridor. The two photo readings show a street
+  of roughly 7–10 m and 7–9 m at the 解放路 junction in 1983 and 1984. They disagree about the
+  as-built width at the market, but they are not necessarily about the same figure: the gazetteer
+  number is a corridor width with no station-by-station breakdown, and the photo widths are visual
+  estimates from single undated frames that have not been measured or georeferenced. The gazetteer
+  entry itself was not opened, so its figure is second-hand. An unverified hypothesis: the 1981
+  widening did not reach the old-market stretch before the 1990s, which would reconcile the two
+  records; no source states this, and it must not be used as fact.
+resolution:
+  design_note: >-
+    No resolution. Keep both records. Do not use the 40 m corridor figure, or the photo width
+    estimates, as an as-built width at the market until the 深圳市志 entry is read and a dated plan
+    or archive print of the junction is measured. Do not average the figures.
+status: open

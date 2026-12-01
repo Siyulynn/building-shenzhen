@@ -1,0 +1,18 @@
+id: designer_2026_11_30_shenzhenxu_deck
+title: "20261130深圳墟资料汇总（设计资料汇编幻灯片，40页）"
+issuer: "Reviewing urban designer (name not recorded); received by WeChat on 2026-11-30"
+doc_date: "2026-11-30"
+retrieved: "2026-11-30"
+local_copy: { path: "data/Shenzhenxu/designer_2026-11-30/originals/20261130深圳墟资料汇总.pptx", sha256: "eee2d322c33043368f921c6a24aec6d350ea7a49d8109fe4af56a93b53899ea6" }
+tier: E
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  A compilation assembled by the reviewing urban designer from maps, book excerpts, newspaper
+  pages and photographs, sent to the project by WeChat. The date is the filename date and the
+  receipt date; the deck itself carries no publication data. It is a design note, not a source in
+  its own right: its captions, filenames and redrawn overlays are assertions to be traced to the
+  originals. Four of its images carry a 豆包AI生成 watermark (claim
+  atlas.shenzhenxu.deck_ai_generated_images). The deck is 40 slides (deck/slides.json); the
+  original .pptx is 170,542,364 bytes; size and SHA-256 are recorded in the intake manifest.
