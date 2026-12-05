@@ -46,7 +46,7 @@ In January 1984 the atlas draws 深南路 as two wide pieces with a 1,028 m hole
    - **Geometry.** There is no period centreline. Use the modern OSM centreline of 深南中路/深南东路 as a template,
      in the designer's subtractive sense: a later map traced, with everything newer removed.
      - Join it smoothly to the KH-9 pick's east end, and shift it into the KH-9 frame by the local offset measured
-       at the railway and the old-town crossroads (about 10 m).
+       at the railway and the old-town crossroads: (−14, +8) m, about 16 m (see "Frame shift" below).
      - The record carries `basis: interpreted`. Its note says that the template is modern and that the period
        evidence supports the existence of the reach and of the unbuilt crossings, not its line.
      - Claims: `phase1.shennan.photo.caiwuwei.1981`, `phase1.map.1984.caiwuwei_grade_separation_unbuilt`,

@@ -53,13 +53,18 @@ const ids = new Set([...Object.values(atlas.epochs).flatMap(e => e.claims),
    ...shennan.views.map(view=>view.claim),...shennan.roads.flatMap(road=>road.claims),
   ...[...municipal.lines,...municipal.areas,...municipal.reservoirs].flatMap(f=>f.claims),
   ...sites.flatMap(s => s.claims.map(c => c.id))]);
+// The reviewing designer's material is reference only (author decision, 2026-12-05): the shipped index names it with
+// a generic credit and carries no deck title, URL, slide numbers or file names. The full records stay in data/evidence.
+const DESIGNER_CREDIT = "Urban designer's reconstruction and photo notes (reference only) · 城市设计师复原资料与照片说明（仅供参考）";
 const citations = {};
 for (const id of ids) {
   const record = claims.get(id);
   if (!record) throw Error('Missing claim in research or atlas checkout: ' + id);
   const {c:claim,evidence}=record;
   const source = claim.source ? parse(await readFile(join(evidence,'sources', claim.source + '.yaml'), 'utf8')) : null;
-  citations[id] = {status:claim.status, source:source?.title, url:source?.url, locator:claim.locator};
+  citations[id] = source?.id?.startsWith('designer_')
+    ? {status:claim.status, source:DESIGNER_CREDIT}
+    : {status:claim.status, source:source?.title, url:source?.url, locator:claim.locator};
 }
 for (const [key, layout] of Object.entries(atlas.layouts)) {
   if (!sites.find(s => s.id === layout.anchor)?.cell) throw Error('Missing site anchor: ' + key);
@@ -68,5 +73,8 @@ await mkdir(out, {recursive:true});
 for (const file of citationsOnly ? [] : ['meta.json','sites.json','landsat1979.png','landsat1984.png','kh9_1980.json','kh9_1980_slice.png', ...Object.keys(layers)]) {
   await copyFile(join(grid,file),join(out,file));
 }
+// Guard: nothing in the shipped index may point into the designer's reference-only folder or name its source records.
+const leak = JSON.stringify(citations).match(/designer_20\d\d|Shenzhenxu[\\/]designer|deck[\\/]media/);
+if (leak) throw Error('Reference-only designer material in the shipped citation index: ' + leak[0]);
 await writeFile(join(out,'citations.json'), JSON.stringify(citations));
 console.log('Prepared', meta.width, '×', meta.height, 'cells and', ids.size, 'cited records.');

@@ -117,6 +117,9 @@ The intake is in [the material note](../research/shenzhenxu-designer-material-20
   - Our KH-9 解放路 is a median 8 m from the band. It is about 20 m from the chain 西和街–谷行街–东新街, so the cut
     was a new line through the blocks, not a widening of the old streets.
 
+**Counts.** The 1980 model has 108 segments. The data file keeps 78 traced streets: it drops the 30 segments that
+belong to 解放路 (the band) and 人民北路 (the KH-9 trace), which stay road ribbons. The 1948 network has 81 segments.
+
 **Rules.**
 1. **Data, not code.** `apps/snapshot-3d/shenzhenxu-streets.json` holds the traced streets, gates, watchtowers
    and open spaces in atlas world metres (x = E − 164450, z = 2533850 − N).
@@ -167,6 +170,8 @@ The intake is in [the material note](../research/shenzhenxu-designer-material-20
   - The gate was lowered by 0.1 point on 2026-12-04, by the author's decision, after 解放路 was corrected west of
     the crossroads (below). The corrected road runs along the envelope's south-west edge, and its corridor costs
     about 0.3 points (64.82% → 64.51%). No layout parameter was tuned to make up the difference.
+  - On 2026-12-05 the row-grain merge (below), a performance fix, moved coverage to 64.67%, back above the 1.5×
+    aim. The gate stays at 64.5%.
 
 **Correction, 2026-12-04: 解放路 west of the crossroads.**
 - **The problem.** West of the crossroads, the KH-9 candidate `town-cross-east-west` followed a block break
@@ -180,6 +185,11 @@ The intake is in [the material note](../research/shenzhenxu-designer-material-20
 - **How the change was applied.** `core-basin-gis.json` was patched for these two alignments with the exporter's
   pixel transform (E = 198800 + 2·col, N = 2497400 − 2·row). The external exporter was not re-run: its current
   output differs from the checked-in copy in unrelated layers.
+- **Row grain.** The re-pick raised the distinct main-street bearings from 5 to 8, and each distinct bearing costs a
+  full scan of the settlement: the basin plan went from 4.6 s to about 7 s.
+  - Bearings within `grainMerge` (3°) now share one grid, at their length-weighted mean. That leaves 6 grids and a
+    plan time of about 5.1 s.
+  - Rows still face their nearest main street to within 3°, and the south-facing rule (±15°) is unchanged.
 - **Independent check.** Gemini Web traced the road blind on the same KH-9 crop, and its centreline lies within
   2–5 m of the re-pick. Following its reading, the curve into the crossroads was softened. Gemini could not see the
   stretch under the trees west of x 38500; it stays interpreted, toward 西门.

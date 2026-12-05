@@ -16,12 +16,14 @@ export interface XuLayoutCfg {
   crossLane: number; lane: Range; southTol: number; courtyardShare: number;
   frontDepth: Range; frontBay: Range; arcadeDepth: Range; crossroadsArcadeDepth: number; crossroadsRadius: number;
   mainFloors: Range; streetFloors: Range; rowFloors: Range; setback: number; backLane: number;
+  /** Main-street bearings within this many degrees share one row grid. */
+  grainMerge: number;
 }
 export const XU_DEFAULTS: XuLayoutCfg = {
   bay: 4, rowBays: [3,10], rowDepth: [10,12], rowGap: [1,2], crossLaneEvery: [5,7],
   crossLane: 2, lane: [1.2,1.5], southTol: 15, courtyardShare: .10,
   frontDepth: [17,18], frontBay: [3.6,4.8], arcadeDepth: [2.5,3.5], crossroadsArcadeDepth:4, crossroadsRadius:30,
-  mainFloors: [2,3], streetFloors: [1,2], rowFloors: [1,2], setback: .5, backLane: 1.2,
+  mainFloors: [2,3], streetFloors: [1,2], rowFloors: [1,2], setback: .5, backLane: 1.2, grainMerge: 3,
 };
 
 type Role = NonNullable<Building['role']>;
@@ -237,9 +239,20 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
     }
   }
 
-  // The nearest backbone run governs a patch. Multiple runs of the same bearing share a grid.
-  const guides=segments.some(s=>s.street.cls==='main')?segments.filter(s=>s.street.cls==='main'):segments;
-  const grains=[...new Set(guides.map(s=>Number(s.grain.toFixed(10))))];
+  // The nearest backbone run governs a patch. Runs whose bearings lie within `grainMerge` degrees share one grid
+  // (their length-weighted mean bearing): each distinct grain costs a full scan of the settlement.
+  const guides=(segments.some(s=>s.street.cls==='main')?segments.filter(s=>s.street.cls==='main'):segments)
+    .map(s=>({...s}));
+  const tol=cfg.grainMerge*Math.PI/180, order=[...guides].sort((p,q)=>p.grain-q.grain);
+  for(let i=0;i<order.length;){
+    let j=i+1;
+    while(j<order.length&&order[j]!.grain-order[j-1]!.grain<=tol+1e-12&&order[j]!.grain-order[i]!.grain<=2*tol+1e-12)j++;
+    const group=order.slice(i,j), weight=group.reduce((t,s)=>t+s.length,0);
+    const mean=Number((group.reduce((t,s)=>t+s.grain*s.length,0)/Math.max(weight,1e-9)).toFixed(10));
+    for(const s of group)s.grain=mean;
+    i=j;
+  }
+  const grains=[...new Set(guides.map(s=>s.grain))];
   if(!grains.length) grains.push(0);
   for(const a of grains) {
     const c=Math.cos(a), s=Math.sin(a), origin={x:0,z:0,a,w:0,d:0};

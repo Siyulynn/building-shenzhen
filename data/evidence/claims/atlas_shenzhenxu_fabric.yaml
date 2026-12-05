@@ -142,7 +142,7 @@
 
 - id: atlas.shenzhenxu.street_network_1948_trace
   source: phase1_shenzhenxu_1948_newsletter_map
-  locator: "Last page of 《深圳通讯》第七期, map titled 寶安縣深圳墟圖; market core from 西和街 and 谷行街 to the east-gate approaches; designer deck scan image11.png"
+  locator: "Last page of 《深圳通讯》第七期, map titled 寶安縣深圳墟圖; market core from 西和街 and 谷行街 to the east-gate approaches; traced from the scan reproduced in a reference-only design compilation"
   quote: "寶安縣深圳墟圖"
   summary: "The 1948 map depicts a connected network of streets, cross passages and gates in the market. Its drawn openings support an interpreted centreline trace."
   geography: "深圳墟 (Dongmen old town), Luohu"

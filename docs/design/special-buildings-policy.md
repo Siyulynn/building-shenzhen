@@ -174,8 +174,8 @@ count. Map labels and text are listed separately. AI images are excluded.
 
 | Tier | Buildings | Evidence and status |
 |---|---|---|
-| Landmark | 深圳戏院 | Existence 1960 on; form from the 1984 entrance view and the designer's reading |
-| Landmark | The 人民北路 corner restaurant and the two watchtowers | 1983 and 1984 frames from one viewpoint; the dates are leads, so the record stays `lead` and is flagged |
+| Landmark | 深圳戏院 | Existence 1960 on (`sourced`); form from one dated (1984) entrance photo plus its map position on the 1982 and 1984 maps, which meets §1's "one dated photo plus a plan or map position". Kit-first (§5.4) until a second viewpoint exists |
+| Named building now, landmark once the evidence clears | The 人民北路 corner restaurant and the two watchtowers | 1983 and 1984 frames from one viewpoint, dated only by file names (`lead`). Under §1 this is one viewpoint and no `sourced` date, so they start as kit models (a reusable watchtower kit) flagged `lead`. They are promoted when a second viewpoint or a sourced date is found |
 | Named building | 新安酒家, 博雅 (1984 map, south of 解放路), and the 1982-map civic buildings in 东门 | Kit models |
 | Named building, gated | The 解放路 west-mouth bookshop block | Only once a claim dates it before the cutoff |
 | Not a building | The seven gates and three watchtowers from the designer's reconstruction | Recorded positions (`shenzhenxu-streets.json`), not photo evidence. Each tower is a landmark only where a photo shows it |

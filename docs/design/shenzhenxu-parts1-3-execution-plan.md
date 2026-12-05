@@ -1,7 +1,9 @@
 # Execution Plan: Shenzhenxu Fabric, Roads & Plate Grain (Parts 1–3)
 
 **Date:** 2026-11-27  
-**Status:** Ready to execute (saved for review; no working agents spawned yet)  
+**Status (2026-12-05):** Parts 1 and 3 are done, and so is Part 1b (the traced street network, added after the
+designer's 2026-11-30 material). Part 2 has not started. The branch `research/gtashenzhen-review` merges with these
+done. The 深圳墟 landmarks (深圳戏院 and the 炮楼 first) follow on a new branch, per `special-buildings-policy.md`.  
 **Source spec:** [`docs/design/shenzhenxu-fabric-and-3d-plan.md`](shenzhenxu-fabric-and-3d-plan.md)  
 **Supporting docs:** [`gtashenzhen-and-map-granularity-review.md`](gtashenzhen-and-map-granularity-review.md), [`3d-modelling-protocol.md`](3d-modelling-protocol.md), [`docs/research/evidence-protocol.md`](../research/evidence-protocol.md)
 
