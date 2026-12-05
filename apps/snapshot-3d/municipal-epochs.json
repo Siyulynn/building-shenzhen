@@ -60,10 +60,72 @@
           "omitCore": ["shangbu-east-west-corridor", "west-hill-terrace/1", "caiwuwei-north-worksite/1", "east-worksite-terraces/1"],
           "omitMunicipal": ["shangbu-clearance-west"],
           "cover": {"shangbu-clearing-west/1": "field", "shangbu-clearing-east/1": "field", "shangbu-clearing-middle-edge/1": "field"}},
-        "visit": {"status": "sourced-stage", "claims": ["phase1.shennan.photos.widening.1982","atlas.photo.huafu_section.caption_1982","atlas.photo.dachong_section.caption_1983","phase1.shennan.east_reach_1983"], "note": {"en": "The separate Shennan reaches read as paved arteries with worked verges. Use the September traces as proxies and skirt the retained Hubei pond on dry ground. The local bend, pavement widths and shoulder details are illustrative. The railway gap remains open.", "zh": "以铺装干道和施工路肩表现分段深南路。沿用九月描线作示意中心线，局部绕开保留的湖贝水塘。绕行线、路宽及路肩细部均为示意；铁路处仍保留间断。"},
-          "roadProfiles":{"shangbu-east-west-corridor":{"width":33,"class":"arterial","carriageway":23},"market-south-road":{"width":33,"class":"arterial","carriageway":23}},
-          "roadAlignments":{"market-south-road":[[202970,2496042],[203082,2496056],[203214,2496096],[203336,2496120],[203466,2496150],[203584,2496166],[203695,2496165],[203799,2496157],[203892,2496158],[203970,2496191],[204067,2496230],[204176,2496270],[204440,2496312],[204708,2496352],[204992,2496400],[205336,2496450],[205475,2496474],[205600,2496500]]},
-          "zones":[{"rect":[199940,2495824,200000,2495851],"surface":"graded_ground"},{"rect":[200250,2495888,200408,2495908],"surface":"worksite"}]}
+         "baseline": {"status":"review","road":{"name":{"en":"Shennan Road (Shangbu–Caiwuwei)","zh":"深南路（上步—蔡屋围段）"}},"note":{"en":"The 1980 account describes a 2.1 km first paved section. The KH-9 corridor extends roughly 1 km beyond that length within the core, and the western municipal works strip adds another 5.6 km. Both traces retain their existing treatment pending base-map review.","zh":"1980 年记载的首段铺装道路长 2.1 公里。核心区 KH-9 廊道比该长度多约 1 公里；核心区以西的市域施工带另长 5.6 公里。两条描线均沿用既有表现，待底图复核。"}},
+         "visit": {"status": "sourced-stage", "claims": ["phase1.shennan.photos.widening.1982","atlas.photo.huafu_section.caption_1982","atlas.photo.dachong_section.caption_1983","phase1.shennan.widening_design"], "note": {"en": "Retain the September trace as an illustrative January arterial, 33 m wide with a 23 m carriageway. The 50 m figure describes the 1982 widening design; it does not measure a January carriageway. The same over-extent flagged on the September trace and western works strip remains for base-map review.", "zh": "沿用九月描线示意一月干道，路幅 33 米、车行道 23 米。50 米指 1982 年拓宽设计，并非一月实测车行道宽度。九月底图廊道及其西侧施工带的超长范围留待底图复核。"},
+           "road":{"name":{"en":"Shennan Road (Shangbu–Caiwuwei)","zh":"深南路（上步—蔡屋围段）"},"profile":{"width":33,"class":"arterial","carriageway":23}},
+           "zones":[{"rect":[199940,2495824,200000,2495851],"surface":"graded_ground"},{"rect":[200250,2495888,200408,2495908],"surface":"worksite"}]}
+      }
+    },
+    {
+      "id":"shennan-caiwuwei-rail","name":{"en":"Shennan Road · Caiwuwei to the railway","zh":"深南路 · 蔡屋围至铁路段"},
+      "claims":["phase1.shennan.photo.caiwuwei.1981","phase1.map.1984.caiwuwei_grade_separation_unbuilt","phase1.shennan.east_reach_1983"],
+      "states":{
+        "visit":{
+          "status":"sourced-delta",
+          "note":{"en":"The centreline uses a modern street template shifted to match the local KH-9 frame. Period evidence supports the Caiwuwei reach and unfinished crossings, not this line. Beyond the west bank of the lower Buji, only dry works are shown; they narrow to the small patch of ground between the retained pond and the main railway. No surface crosses water or either rail bed.","zh":"中心线以现代道路为几何模板，并按本地 KH-9 坐标校正。史料支持蔡屋围段和未建成的交叉设施，但不能确定此线位。布吉河下游西岸以东仅示意干地施工，在保留水塘与铁路主线之间缩至狭小地带。水面及两处铁路路基均无道路表面跨越。"},
+          "road":{
+            "profile":{"width":33,"class":"arterial","carriageway":23,
+              "parts":[{"from":0,"to":22},{"from":23,"to":31},{"from":32,"to":41,"profile":{"width":30,"class":"works"}},{"from":42,"to":43,"profile":{"width":4,"class":"works"}}]},
+            "alignment":{"basis":"interpreted","points":[
+              [201944,2495986],[201950,2495987.15],[201970,2495989.79],[201990,2495990.81],[202010,2495990.48],
+              [202030,2495989.06],[202050,2495986.79],[202070,2495983.98],[202090,2495980.87],[202110,2495977.53],
+              [202130,2495974.32],[202150,2495971.55],[202170,2495969.48],[202190,2495968.42],[202210,2495966.92],
+              [202230,2495967.11],[202250,2495971.61],[202270,2495977.55],[202290,2495983.48],[202310,2495987.43],
+              [202330,2495991.27],[202350,2495995.12],[202361.5,2495997.23],
+              [202380.7,2496000.5],[202390,2496002.06],[202410,2496005.42],[202430,2496008.46],[202450,2496011.47],
+              [202470,2496014.47],[202490,2496017.48],[202510,2496020.54],[202522,2496022.37],
+              [202579.8,2496031.17],[202590,2496032.74],[202610,2496035.7],[202630,2496038.63],[202650,2496041.69],
+              [202670,2496045.05],[202690,2496048.09],[202710,2496051.14],[202730,2496054.26],[202738.4,2496055.57],
+              [202779.2,2496061.92],[202779.46,2496061.96]
+            ]}
+          }
+        }
+      }
+    },
+    {
+      "id":"shennan-east-rail-approach","name":{"en":"Shennan East Road · railway approach","zh":"深南东路 · 铁路边引道"},
+      "claims":["phase1.shennan.east_reach_1983","phase1.map.1984.caiwuwei_grade_separation_unbuilt"],
+      "states":{
+        "visit":{
+          "status":"sourced-stage",
+          "note":{"en":"The documented railway-to-Yanhe reach starts at the railway, without crossing it. This short piece runs from the railway edge to the start of the existing illustrative east alignment, using the same modern template as the Caiwuwei reach on dry ground. It is kept separate so the existing east alignment and its frontage keep their own chainage.","zh":"有据的铁路至沿河路段从铁路边起，未跨过铁路。此短段由铁路边接至既有东段示意线位起点，采用与蔡屋围段相同的现代几何模板，仅在干地。单独成段，使既有东段线位及其沿街地块的里程不变。"},
+          "road":{"name":{"en":"Shennan East Road (railway to Yanhe Road, completed December 1983)","zh":"深南东路（铁路—沿河路段，1983 年 12 月完工）"},
+            "profile":{"width":33,"class":"arterial","carriageway":23,"parts":[{"from":0,"to":9}]},
+            "alignment":{"basis":"interpreted","points":[
+              [202793.2,2496064.1],[202810,2496066.26],[202830,2496066.09],[202850,2496063.35],[202870,2496058.87],
+              [202890,2496053.49],[202910,2496048.14],[202930,2496043.76],[202950,2496041.37],[202970,2496042]
+            ]}
+          }
+        }
+      }
+    },
+    {
+      "id":"market-south-road","name":{"en":"Bright corridor south and east of the market","zh":"墟南及墟东亮色通道"},"claims":[],
+      "states":{
+        "opening":{"status":"review","road":{},"note":{"en":"Carry back the September KH-9 bright corridor as undated context. No dated identification is assigned here; review this carry-back with the next base map.","zh":"将九月 KH-9 亮色通道作为未定年的背景沿用。不在此为其定名定年，留待下次底图复核。"}},
+        "baseline":{"status":"review","road":{},"note":{"en":"Bright corridor on the September KH-9 image; its historical road name and opening are not established at this date.","zh":"九月 KH-9 影像可见亮色通道；此时的历史路名及启用时间未能确定。"}},
+        "visit":{
+          "status":"sourced-stage","claims":["phase1.shennan.east_reach_1983","phase1.map.1984.caiwuwei_grade_separation_unbuilt"],
+          "note":{"en":"The documented railway-to-Yanhe reach starts at the railway, without crossing it; its first stretch from the railway edge is the separate railway approach. The 33 m corridor and 23 m carriageway are illustrative; the reported 50 m is the road reserve.","zh":"有据的铁路至沿河路段从铁路边起，未跨过铁路；自铁路边起的首段为单独的铁路边引道。33 米路幅与 23 米车行道为示意，文献中的 50 米是道路用地范围。"},
+          "road":{"name":{"en":"Shennan East Road (railway to Yanhe Road, completed December 1983)","zh":"深南东路（铁路—沿河路段，1983 年 12 月完工）"},
+            "profile":{"width":33,"class":"arterial","carriageway":23},
+            "alignment":{"basis":"interpreted","points":[
+              [202970,2496042],[203082,2496056],[203214,2496096],[203336,2496120],[203466,2496150],[203584,2496166],
+              [203695,2496165],[203799,2496157],[203892,2496158],[203970,2496191],[204067,2496230],[204176,2496270],
+              [204440,2496312],[204708,2496352],[204992,2496400],[205336,2496450],[205475,2496474],[205600,2496500]
+            ]}
+          }
+        }
       }
     },
     {

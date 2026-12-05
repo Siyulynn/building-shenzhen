@@ -65,7 +65,11 @@ export interface Bridge {id: string; carries: string; over: string; at: P; deck:
 export interface Gap {id: string; road: string; at: P; r: number}
 
 export interface RiverCfg {width: number; downstream: 'start' | 'end'}
-export interface RoadCfg {width: number; class: string; carriageway?: number}
+export interface RoadProfile {width: number; class: string; carriageway?: number}
+export interface RoadCfg extends RoadProfile {
+  /** Inclusive centreline vertex ranges carrying a surface; intervening spans stay open. */
+  parts?: {from: number; to: number; profile?: RoadProfile}[];
+}
 export interface RailCfg {bed: number; tracks: number[]; clip?: string}
 export interface BridgeCfg {carries: string; over: string; deck_width: number; clearance_m: number; pier_spacing_m: number}
 export type CrossingEstimate = {type: 'level' | 'span'; reason: string};
@@ -73,6 +77,17 @@ export interface NetCfg {
   roads: Record<string, RoadCfg>; rail: Record<string, RailCfg | number>;
   rivers: Record<string, RiverCfg | number>; bridges: Record<string, BridgeCfg>;
   estimatedCrossings?: Record<string, CrossingEstimate>;
+}
+
+export function roadSurfaces(points:P[],road:RoadCfg):{points:P[];profile:RoadProfile}[]{
+  if(!road.parts)return [{points,profile:road}];
+  let last=-1;
+  return road.parts.map(({from,to,profile=road})=>{
+    if(!Number.isInteger(from)||!Number.isInteger(to)||from<last||to<=from||to>=points.length||from<0)
+      throw Error('Invalid road surface range');
+    last=to;
+    return {points:points.slice(from,to+1),profile};
+  });
 }
 
 const LIFT: Record<string, number> = {main: 0.45, minor: 0.4, street: 0.38, lane: 0.34, works: 0.28, arterial:0.28, carriageway: 0.5};
@@ -218,38 +233,41 @@ export function network(b: Basin, l: Lattice, cfg: NetCfg, rs: River[]): Network
     });
     return {ys, skirt};
   };
-  for (const [id, rc] of Object.entries(cfg.roads)) {
+  for (const [id, road] of Object.entries(cfg.roads)) {
     const line = b.lines.get(id);
     if (!line) throw Error('Road not in base map: ' + id);
     const mine = gaps.filter(g => g.road === id);
-    const pts = densify(line.points, 8);
-    const {ys, skirt} = lineProfile(id, pts, LIFT[rc.class] ?? 0.4, 3);
-    for (const est of levelByRoad.get(id) ?? []) {
-      const rail = densify(b.lines.get(est.rail)!.points,8), s = chainage(rail);
-      const heights = lineProfile(est.rail,rail,.6,6).ys, at = nearest(rail,...est.at).s;
-      const y = interpolate(s,heights,at)+.17;
-      const rd = chainage(pts), center = nearest(pts,...est.at).s, r = half(est.rail)+2;
-      pts.forEach((_,i) => {
-        const u = Math.max(0,Math.min(1,(Math.abs(rd[i]!-center)-r)/23)), w = u*u*(3-2*u);
-        if (skirt[i]) ys[i]=y*(1-w)+ys[i]!*w;
-      });
-    }
-    const masked = pts.map(([x, z]) => rc.class === 'street' || rc.class === 'lane'
-      ? b.masks.filter(m => m.clears.includes('streets') && contains(m.poly, x, z)).map(m => m.id) : []);
-    const keep = pts.map(([x, z]) => mine.every(g => Math.hypot(x - g.at[0], z - g.at[1]) > g.r));
-    for (const run of indexRuns(keep)) ribbons.push(slice({id, cls: rc.class, points: pts, ys, half: rc.width / 2, skirt, masked}, run));
-    if (rc.carriageway) {
-      const cy = ys.map(y => y + LIFT.carriageway! - LIFT.works!);
-      for (const run of indexRuns(keep)) ribbons.push(slice({id: id + '/carriageway', cls: rc.class==='arterial'?'pavement':'carriageway', points: pts, ys: cy,
-        half: rc.carriageway / 2, skirt: skirt.map(() => false), masked}, run));
-      if(rc.class==='arterial')for(const side of [-1,1]){
-        const edge=offset(pts,side*(rc.carriageway/2+.85));
-        const kerb=edge.map(([x,z],i)=>Math.max(l.at(x,z)+.15,ys[i]!+.20));
-        for(const run of indexRuns(keep))ribbons.push(slice({id:`${id}/edge/${side}`,cls:'paved-edge',
-          points:edge,ys:kerb,half:.43,skirt:skirt.map(()=>false),masked},run));
+    for(const {points,profile:rc} of roadSurfaces(line.points,road)){
+      const pts = densify(points, 8);
+      const {ys, skirt} = lineProfile(id, pts, LIFT[rc.class] ?? 0.4, 3);
+      for (const est of levelByRoad.get(id) ?? []) {
+        const rail = densify(b.lines.get(est.rail)!.points,8), s = chainage(rail);
+        const heights = lineProfile(est.rail,rail,.6,6).ys, at = nearest(rail,...est.at).s;
+        const y = interpolate(s,heights,at)+.17;
+        const rd = chainage(pts), center = nearest(pts,...est.at).s, r = half(est.rail)+2;
+        pts.forEach((_,i) => {
+          const u = Math.max(0,Math.min(1,(Math.abs(rd[i]!-center)-r)/23)), w = u*u*(3-2*u);
+          if (skirt[i]) ys[i]=y*(1-w)+ys[i]!*w;
+        });
       }
+      const masked = pts.map(([x, z]) => rc.class === 'street' || rc.class === 'lane'
+        ? b.masks.filter(m => m.clears.includes('streets') && contains(m.poly, x, z)).map(m => m.id) : []);
+      const keep = pts.map(([x, z]) => mine.every(g => Math.hypot(x - g.at[0], z - g.at[1]) > g.r));
+      const runs=indexRuns(keep);
+      for (const run of runs) ribbons.push(slice({id, cls: rc.class, points: pts, ys, half: rc.width / 2, skirt, masked}, run));
+      if (rc.carriageway) {
+        const cy = ys.map(y => y + LIFT.carriageway! - LIFT.works!);
+        for (const run of runs) ribbons.push(slice({id: id + '/carriageway', cls: rc.class==='arterial'?'pavement':'carriageway', points: pts, ys: cy,
+          half: rc.carriageway / 2, skirt: skirt.map(() => false), masked}, run));
+        if(rc.class==='arterial')for(const side of [-1,1]){
+          const edge=offset(pts,side*(rc.carriageway/2+.85));
+          const kerb=edge.map(([x,z],i)=>Math.max(l.at(x,z)+.15,ys[i]!+.20));
+          for(const run of runs)ribbons.push(slice({id:`${id}/edge/${side}`,cls:'paved-edge',
+            points:edge,ys:kerb,half:.43,skirt:skirt.map(()=>false),masked},run));
+        }
+      }
+      corridors.add(points, rc.width / 2, 'road:' + id);
     }
-    corridors.add(line.points, rc.width / 2, 'road:' + id);
   }
   const main = b.lines.get('rail-main')!.points;
   const clearance = typeof cfg.rail.track_clearance_m === 'number' ? cfg.rail.track_clearance_m : 4.2;

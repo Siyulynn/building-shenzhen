@@ -24,6 +24,8 @@ import {comparisonDate,comparisonShortcut,dateLabels} from './comparison';
 import {isStreetId,streetClaims,streetEntries,streetLayout,streetStudies,type StreetId} from './street-studies';
 import {applyStageB,previewGround,shennanViews,stageBRegister} from './stage-b';
 import {layoutBuildingLabels} from './building-labels';
+import {chainage} from './procgen/geom';
+import {pointAt} from './procgen/network';
 import basinMap from '../core-basin-gis.json';
 import basinCfg from '../basin-gen.json';
 import './style.css';
@@ -198,8 +200,8 @@ async function start(){
     }
     syncVignette();
     if(regional&&!municipalScene){
-      const {classes}=municipalInput!, {doc,map,models,districts,januaryDesign}=getEpoch();
-      const p=planMunicipal(doc!,map,(x,z)=>dryAt(g,classes,x,z),models.map(m=>m.clear),
+       const {classes}=municipalInput!, {doc,map,cfg,models,districts,januaryDesign}=getEpoch();
+       const p=planMunicipal(doc!,map,cfg.roads,(x,z)=>dryAt(g,classes,x,z),models.map(m=>m.clear),
         [...districtTints(districts),...modelTints(models)],districts,januaryDesign);
       reviewRoutes=p.routes.filter(r=>r.style==='review');
       municipalScene=buildMunicipal(g,p,tileCutouts);scene.add(municipalScene.group);
@@ -711,6 +713,22 @@ async function start(){
       return;
     }
     if(focus!=='city'){
+      if((basinOn()||municipalOn())&&!vignette){
+        const alignments=getEpoch().map.layers.alignments!;
+        for(const {id,name,state} of epochEntries(date)){
+          if(!state.road?.name&&!state.road?.alignment)continue;
+          const geometry=alignments.find(f=>f.id===id)?.geometry;
+          if(geometry?.type!=='LineString')continue;
+          const points=geometry.coordinates.map(toWorld);
+          const [x,z]=pointAt(points,chainage(points).at(-1)!/2);
+          const button=addButton(host,`${name.en} · ${name.zh}`,()=>{
+            el<HTMLDetailsElement>('citations').open=true;
+            el('evidence-'+id).scrollIntoView({block:'nearest'});
+          });
+          button.className='landmark-pin';button.dataset.road=id;
+          pinDefs.push({button,target:new T.Vector3(x,ground(g,x,z)+2,z),dx:0,dy:0});
+        }
+      }
       if(municipalOn()&&!vignette&&date==='visit'){
         const labels:Record<string,string>={
           guoshang:'Guoshang · 国商（示意）','electronics-building':'Electronics Bldg · 电子大厦（示意）',
@@ -911,11 +929,12 @@ async function start(){
       }
       paint();return;
     }
+    const entries=epochEntries(date);
     if(built&&date!=='baseline'){
       const {context,dates}=epochRegister, selected=dates[date];
       e.append(elem('p',`Cutoff · 截止日期：${selected.cutoff}`),elem('p',context.note.en),elem('p',context.note.zh));
       appendClaims(e,[...selected.claims,...context.claims]);
-      for(const {name,state,claims} of epochEntries(date)){
+       for(const {name,state,claims} of entries.filter(entry=>!entry.state.road)){
         const section=elem('section','');
         section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
           elem('p',state.note.en),elem('p',state.note.zh));
@@ -927,6 +946,14 @@ async function start(){
           if(focus!==target)selectFocus(target);
           frame(p.at,p.span);
         });
+    }
+    if(built)for(const {id,name,state,claims} of entries.filter(entry=>entry.state.road)){
+      const section=elem('section','');section.id='evidence-'+id;
+      section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
+        elem('p',state.note.en),elem('p',state.note.zh));
+      const observation=coreMap.layers.alignments!.find(f=>f.id===id);
+      if(observation)section.append(elem('p',`KH-9 observation · 影像判读：${observation.name_en} · ${observation.name_zh}`));
+      appendClaims(section,claims);e.append(section);
     }
     if(municipalOn()){
       const {doc,stageBSites,stageBRoads}=getEpoch();

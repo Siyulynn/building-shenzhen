@@ -62,7 +62,7 @@ describe('municipal bookends',()=>{
   it('feeds the same edits into LOD0 and LOD1 and never turns the review bands into track',()=>{
     const g=grid(),a=deriveEpoch('opening',core,cfg,doc);
     const plan=planBasin(g,a.map,a.cfg);
-    const lod0=planMunicipal(a.doc!,a.map,()=>true,[],[],a.districts);
+    const lod0=planMunicipal(a.doc!,a.map,a.cfg.roads,()=>true,[],[],a.districts);
     expect(()=>validateMunicipal(a.doc!,new Uint8Array(n),g,a.map)).not.toThrow();
     expect(lod0.routes.filter(r=>r.style==='review').map(r=>r.id)).toEqual(['kcr-buji-pinghu','kcr-north-continuation']);
     expect(lod0.routes.some(r=>r.id.startsWith('shangbu-clearance')||r.id==='shangbu-east-west-corridor')).toBe(false);
@@ -156,11 +156,11 @@ describe('municipal bookends',()=>{
   it('shows selective district growth in overview and packed tiles without writing back to September',()=>{
     const g=grid(), water=new Uint8Array(n), epoch=deriveEpoch('visit',core,cfg,doc);
     expect(epoch.map.layers.cover).toEqual(core.layers.cover);
-    expect(epoch.map.layers.alignments!.filter(f=>f.id!=='market-south-road'))
+    expect(epoch.map.layers.alignments!.filter(f=>!['market-south-road','shennan-caiwuwei-rail','shennan-east-rail-approach'].includes(f.id)))
       .toEqual(core.layers.alignments!.filter(f=>f.id!=='market-south-road'));
     expect(epoch.doc!.features).toEqual(doc.features);
     const reserved=epoch.models.map(m=>m.clear), groundTints=districtTints(epoch.districts);
-    const overview=planMunicipal(epoch.doc!,epoch.map,()=>true,reserved,groundTints,epoch.districts);
+    const overview=planMunicipal(epoch.doc!,epoch.map,epoch.cfg.roads,()=>true,reserved,groundTints,epoch.districts);
     const builder=tileBuilder(), packed=new Map<string,ReturnType<typeof builder>['result']>();
     builder({init:{grid:g,water,map:epoch.map,cfg:epoch.cfg,doc:epoch.doc!,reviewRoutes:[],track:false,
       districts:epoch.districts,reserved,groundTints}});

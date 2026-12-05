@@ -1,9 +1,10 @@
 import register from '../municipal-epochs.json';
-import {toWorld,type Cover,type GroundTint,type RawMap} from './procgen/gis';
+import {toWorld,type Cover,type GroundTint,type RawFeature,type RawMap} from './procgen/gis';
 import type {P} from './procgen/geom';
 import type {MunicipalMap} from './procgen/municipal-lod0';
 import type {GenCfg} from './procgen/plan';
 import type {District} from './procgen/districts';
+import type {RoadCfg} from './procgen/network';
 
 export type BuiltDate='baseline'|'opening'|'visit';
 type Names={en:string;zh:string};
@@ -18,10 +19,9 @@ export type Delta={
   status:'continuity'|'review'|'sourced-delta'|'sourced-stage'|'unplaced'|'proxy';
   note:Names;claims?:string[];omitCore?:string[];omitMunicipal?:string[];
   cover?:Record<string,Cover>;model?:Model;zones?:Omit<District,'id'>[];
-  roadProfiles?:GenCfg['roads'];
-  roadAlignments?:Record<string,P[]>;
+  road?:{name?:Names;profile?:RoadCfg;alignment?:{basis:'interpreted';points:P[]}};
 };
-type Feature={id:string;name:Names;claims:string[];states:Partial<Record<Exclude<BuiltDate,'baseline'>,Delta>>};
+type Feature={id:string;name:Names;claims:string[];states:Partial<Record<BuiltDate,Delta>>};
 export const epochRegister={...register,features:register.features as Feature[]};
 export const deltaLabels:Record<Delta['status'],string>={
   continuity:'Continuity assumption · 延续假设',review:'Alignment under review · 线位待核',
@@ -31,9 +31,9 @@ export const deltaLabels:Record<Delta['status'],string>={
   unplaced:'Documented, not plotted · 有据未落图',
 };
 export function epochEntries(date:BuiltDate){
-  return date==='baseline'?[]:epochRegister.features.flatMap(({id,name,states,claims})=>{
+  return epochRegister.features.flatMap(({id,name,states,claims})=>{
     const state=states[date];
-    return state?[{id,name,state,claims:[...new Set([...claims,...state.claims??[]])]}]:[];
+    return state?[{id,name:state.road?.name??name,state,claims:[...new Set([...claims,...state.claims??[]])]}]:[];
   });
 }
 
@@ -44,25 +44,35 @@ export function deriveEpoch(date:BuiltDate,map:RawMap,cfg:GenCfg,doc?:MunicipalM
   const omit=new Set(entries.flatMap(e=>e.state.omitCore??[]));
   const omitMunicipal=new Set(entries.flatMap(e=>e.state.omitMunicipal??[]));
   const cover=Object.assign({},...entries.map(e=>e.state.cover??{})) as Record<string,Cover>;
-  const profiles=Object.assign({},...entries.map(e=>e.state.roadProfiles??{})) as GenCfg['roads'];
-  const roadAlignments=Object.assign({},...entries.map(e=>e.state.roadAlignments??{})) as Record<string,P[]>;
+  const profiles:GenCfg['roads']={};
+  const roadAlignments=new Map<string,RawFeature>();
   const ids=new Set(Object.values(map.layers).flat().map(f=>f.id));
   for(const id of omit)if(!ids.has(id))throw Error('Unknown core delta: '+id);
   for(const id of Object.keys(cover))if(omit.has(id)||!map.layers.cover!.some(f=>f.id===id))
     throw Error('Invalid cover delta: '+id);
-  for(const id of Object.keys(profiles))if(omit.has(id)||!Object.hasOwn(cfg.roads,id))
-    throw Error('Invalid road profile delta: '+id);
-  for(const [id,points] of Object.entries(roadAlignments))if(!profiles[id]||points.length<2||
-    points.some(([x,y])=>x<map.bounds[0]!||x>map.bounds[2]!||y<map.bounds[1]!||y>map.bounds[3]!))
-    throw Error('Invalid render alignment: '+id);
+  for(const {id,name,state,claims} of entries){
+    const road=state.road;
+    if(!road?.profile&&!road?.alignment)continue;
+    const existing=map.layers.alignments!.find(f=>f.id===id);
+    if(omit.has(id)||!road.profile||(!road.alignment&&!Object.hasOwn(cfg.roads,id)))
+      throw Error('Invalid road profile delta: '+id);
+    profiles[id]=road.profile;
+    if(!road.alignment)continue;
+    const {basis,points}=road.alignment;
+    if((ids.has(id)&&existing?.kind!=='road')||points.length<2||!claims.length||
+      points.some(([x,y])=>!(x>=map.bounds[0]!&&x<=map.bounds[2]!&&y>=map.bounds[1]!&&y<=map.bounds[3]!)))
+      throw Error('Invalid render alignment: '+id);
+    roadAlignments.set(id,{id,kind:'road',basis,name_en:name.en,name_zh:name.zh,
+      note:state.note.en,noteZh:state.note.zh,claims,links:existing?.links??[],
+      geometry:{type:'LineString',coordinates:points}});
+  }
   if(doc)for(const id of omitMunicipal)if(!doc.features.some(f=>f.id===id))throw Error('Unknown municipal delta: '+id);
   const layers={...map.layers};
   layers.cover=map.layers.cover!.map(f=>omit.has(f.id)||cover[f.id]?
     {...f,kind:cover[f.id]??'unknown',basis:'epoch_interpretation'}:f);
-  layers.alignments=map.layers.alignments!.filter(f=>!omit.has(f.id)).map(f=>{
-    const line=roadAlignments[f.id];
-    return line?{...f,basis:'epoch_interpretation',geometry:{type:'LineString',coordinates:line}}:f;
-  });
+  layers.alignments=map.layers.alignments!.filter(f=>!omit.has(f.id))
+    .map(f=>roadAlignments.get(f.id)??f)
+    .concat([...roadAlignments.values()].filter(f=>!ids.has(f.id)));
   layers.crossings=map.layers.crossings!.filter(f=>!omit.has(f.id)&&!f.links.some(id=>omit.has(id)));
   const crossings=new Set(layers.crossings.map(f=>f.id));
   const without=<T>(rows:Record<string,T>,test:(id:string)=>boolean)=>

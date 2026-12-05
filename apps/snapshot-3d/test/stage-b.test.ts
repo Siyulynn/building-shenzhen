@@ -81,7 +81,7 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   const reserved=models.map(m=>m.clear);
   const localTints=[...districtTints(districts),...modelTints(models)];
   const groundTints=[...previewGround(overlay),...localTints];
-  const view=planMunicipal(overlay!,map,dry,reserved,localTints,districts,staged.januaryDesign);
+  const view=planMunicipal(overlay!,map,cfg.roads,dry,reserved,localTints,districts,staged.januaryDesign);
   expect(staged.map).toBe(january.map);
   expect(overlay!.water_comparator).toBe(doc.water_comparator);
   expect(overlay!.features.slice(0,january.doc!.features.length)).toEqual(january.doc!.features);
@@ -124,7 +124,7 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   // The works cell east of the avenue keeps its graded surface.
   const worksCell=toWorld([164400+390.5*100,2533900-380.5*100]);
   expect(view.designAt(...worksCell)?.surface).toBe('graded_ground');
-  expect(planMunicipal(doc,older.map,dry).designAt(...models.find(m=>m.id==='guomao')!.at)).toBeUndefined();
+  expect(planMunicipal(doc,older.map,older.cfg.roads,dry).designAt(...models.find(m=>m.id==='guomao')!.at)).toBeUndefined();
   expect(view.cover.some(a=>a.protectFields)).toBe(true);
   expect(densify(avenue.points,5).every(([x,z])=>view.dryCoverAt(x,z))).toBe(true);
   const roadRoute=(id:string)=>view.routes.find(r=>r.id===`m84.road.${id}/1`)!.points;

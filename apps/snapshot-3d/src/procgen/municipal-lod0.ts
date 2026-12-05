@@ -4,7 +4,7 @@ import {chainage, contains, densify, normals, poly, type P} from './geom';
 import {corners} from './fabric';
 import {loadBasin, toWorld, type GroundTint, type RawMap} from './gis';
 import {designTones,relief,coverTone} from './mesh';
-import {Corridors,pointAt} from './network';
+import {Corridors,pointAt,roadSurfaces,type NetCfg} from './network';
 import {coreDry,districtCoverBlocked,districtFabric,districtHits,districtRoofHeight,type District} from './districts';
 import {overlaps,type TileCutouts} from './tiles';
 import {januaryGroundAt,retainedField} from './january-ground';
@@ -104,7 +104,7 @@ export interface MunicipalPlan {
   designAt:(x:number,z:number)=>ReturnType<typeof januaryGroundAt>;
 }
 
-export function planMunicipal(map:MunicipalMap,core:RawMap,canBuild:(x:number,z:number)=>boolean,
+export function planMunicipal(map:MunicipalMap,core:RawMap,roads:NetCfg['roads'],canBuild:(x:number,z:number)=>boolean,
   reserved:readonly (readonly number[])[]=[],groundTints:GroundTint[]=[],districts:District[]=[],januaryDesign=false):MunicipalPlan{
   const b=loadBasin(core,[]);
   const cover=b.cover.filter(a=>['settlement','field','upland_cover','worksite','pond_complex'].includes(a.kind));
@@ -122,13 +122,22 @@ export function planMunicipal(map:MunicipalMap,core:RawMap,canBuild:(x:number,z:
   const routes:Route[]=[];
   // Mesh widths are screen-legibility exaggerations at city scale, not historical widths.
   const widths={rail:108,road:130,works:115,river:112};
-  const hasShennan=map.features.some(f=>f.roadProfile);
   for(const l of b.lines.values()){
-    if(!(hasShennan&&l.id==='market-south-road')&&!['rail-main','shangbu-east-west-corridor','shangbu-southern-link','town-west-approach','south-transverse-road',
-         'river-main-west','river-main-east','buji-lower'].includes(l.id))continue;
-    const kind=l.kind==='water'?'river':!hasShennan&&l.id==='shangbu-east-west-corridor'?'works':l.kind==='rail'?'rail':'road';
-    const shennan=hasShennan&&(l.id==='market-south-road'||l.id==='shangbu-east-west-corridor');
-    routes.push({id:l.id,points:l.points,kind,style:'base',width:shennan?58:widths[kind]});
+    const road=roads[l.id];
+    if(!road?.parts&&!['rail-main','shangbu-east-west-corridor','market-south-road','shangbu-southern-link','town-west-approach','south-transverse-road',
+          'river-main-west','river-main-east','buji-lower'].includes(l.id))continue;
+    if(road){
+      for(const {points,profile} of roadSurfaces(l.points,road)){
+        const kind=profile.class==='works'?'works':'road';
+        // Use the authored widths at interrupted approaches so broad overview
+        // strokes cannot extend past the banks or rail beds.
+        const width=road.parts?profile.width:profile.class==='arterial'?58:widths[kind];
+        routes.push({id:l.id,points,kind,style:'base',width});
+      }
+    }else{
+      const kind=l.kind==='water'?'river':l.kind==='rail'?'rail':'road';
+      routes.push({id:l.id,points:l.points,kind,style:'base',width:widths[kind]});
+    }
   }
   for(const f of map.features)if(f.geometry.type==='LineString'){
     const style=f.render_status==='review_required'?'review':f.basis==='estimated'?'estimate':'base';

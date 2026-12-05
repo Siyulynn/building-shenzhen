@@ -4,7 +4,7 @@ import {contains, grownHull, nearest, poly, type P, type Poly} from './geom';
 type Geometry = {type: 'Point'; coordinates: number[]} | {type: 'LineString'; coordinates: number[][]}
   | {type: 'Polygon'; coordinates: number[][][]};
 export interface RawFeature {
-  id: string; kind: string; basis: string; name_en: string; name_zh: string; note: string;
+  id: string; kind: string; basis: string; name_en: string; name_zh: string; note: string; noteZh?: string;
   claims: string[]; links: string[]; geometry: Geometry;
 }
 export interface RawMap {
