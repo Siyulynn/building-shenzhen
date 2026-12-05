@@ -7,6 +7,7 @@ import {inTint} from './gis';
 import type {Box, Ribbon} from './network';
 import type {BasinRenderPlan} from './plan';
 import type {januaryGroundAt} from './january-ground';
+import {isTracedXuLane} from './xu-streets';
 
 export interface BuildOpts {
   /** Mask ids whose areas are left empty for detailed models. */
@@ -227,6 +228,31 @@ function waterGeometry(p: BasinRenderPlan) {
   for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
   g.setAttribute('normal', new T.BufferAttribute(normal, 3));
   return g;
+}
+
+function xuPavingGeometry(lanes: BasinRenderPlan['xuLanes'], at: BasinRenderPlan['lattice']['at']) {
+  const positions: number[] = [], index: number[] = [];
+  for (const {ring} of lanes) {
+    const [a, b, c, d] = ring as [P, P, P, P];
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
+    const base = positions.length / 3;
+    for (let i = 0; i <= count; i++) {
+      for (const [start, end] of [[a, b], [d, c]] as const) {
+        const x = start[0] + (end[0] - start[0]) * i / count;
+        const z = start[1] + (end[1] - start[1]) * i / count;
+        positions.push(x, at(x, z) + .15, z);
+      }
+      if (i) {
+        const v = base + 2 * (i - 1);
+        index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function unitBox() {
@@ -466,6 +492,15 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
   const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...p.net.ribbons, ...p.banks, ...p.dykes], clear, civilColour, true)),
     keepM(new T.MeshLambertMaterial({vertexColors: true})));
   civil.name = 'basin-civil'; civil.receiveShadow = true; civil.castShadow = true; add(civil);
+
+  const traced = p.xuLanes.filter(lane => isTracedXuLane(lane.id));
+  if (traced.length) {
+    const paving = new T.Mesh(keepG(xuPavingGeometry(traced, p.lattice.at)),
+      keepM(new T.MeshLambertMaterial({color: '#9b927e'})));
+    paving.name = 'basin-xu-paving';
+    paving.receiveShadow = true;
+    add(paving);
+  }
 
   const trackTex = o.textures?.track;
   const tracks = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, p.net.tracks, clear, () => new T.Color(trackTex ? '#ffffff' : '#5d5650'), false)),

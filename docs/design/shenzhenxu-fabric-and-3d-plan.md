@@ -94,6 +94,84 @@ The goal is one area the designer can judge before the pattern spreads.
    - The draw-call budget in protocol §3 still holds. LOD2 is at most 150.
 9. **Review.** Publish the atlas build and send the designer matched views: an aerial view, the crossroads at street level, and a side-by-side with the 1997 plate's density, shown only in the private review build.
 
+### Part 1b: The traced street network (after the designer's 2026-11-30 material)
+
+The designer's verdict on Part 1 was 「地图路网似乎不准也不细」: the density is right, but the street network is
+inaccurate and too coarse. Inside the old town the atlas has only the two KH-9 streets and generated east–west rows.
+The intake is in [the material note](../research/shenzhenxu-designer-material-2026-11-30.md).
+
+**The georeference** (reference work, outside Git, in `data/Shenzhenxu/designer_2026-11-30/vector/`):
+- **Satellite base.** Slide 36's satellite base is fitted to OSM centrelines by a similarity transform.
+  - It uses the designer's own bands for 人民南路, 深南东路 and 解放路. The residual is 1.2–1.7 m RMS, and a
+    leave-one-road-out test moves the result by at most 2.4 m.
+  - The 人民北路 arrow is schematic, so it serves only as a check.
+- **The 1948 map** (`phase1_shenzhenxu_1948_newsletter_map`) is tied to the satellite base exactly. The tie runs
+  through the 40 block shapes the designer placed on both slides 14 and 36.
+- **Independent checks.** Published sources place the gates at modern junctions:
+  - 西门 at 新园路 × 解放路 lands 1.9 m from the designer's gate;
+  - the new 东门 lands 24.5 m from it, and the old 东门 31.9 m.
+  - Our KH-9 crossroads is 17 m from the old 东门 and its watchtowers.
+- **The network.** The network is traced from the 1948 map. The gaps between the designer's blocks corroborate it.
+  - It has 81 segments and 3.7 km of streets in 1948.
+  - The 1980 model is the 1948 network with 解放路 cut along the designer's band and 人民北路 on its KH-9 trace.
+  - Our KH-9 解放路 is a median 8 m from the band. It is about 20 m from the chain 西和街–谷行街–东新街, so the cut
+    was a new line through the blocks, not a widening of the old streets.
+
+**Rules.**
+1. **Data, not code.** `apps/snapshot-3d/shenzhenxu-streets.json` holds the traced streets, gates, watchtowers
+   and open spaces in atlas world metres (x = E − 164450, z = 2533850 − N).
+   - Every record carries `status: "lead"` and claim IDs.
+   - Names are bilingual `{zh, en}` or absent.
+   - 解放路 and 人民北路 are not in this file; they stay the KH-9 road ribbons with their existing status.
+   - Schema, per street: `{id, name?, cls: "street" | "lane", half, points, source: "map" | "gap" | "both", claims}`.
+   - Per gate or watchtower: `{id, kind, name?, x, z, claims}`. Per open space: `{id, name?, ring, claims}`.
+2. **Widths come from the class, not the geometry.** Clearances measured against the designer's hand-drawn blocks
+   are not carriageway widths: half of all segments have a median under 1.5 m.
+   - The 1949 memory map gives 2–5 m for most streets (designer slide 13, from 袁锦铭's April 1992 map).
+   - Named streets, and streets the 1948 map draws as wide double lines, are `street`, 4 m wide (`half: 2`).
+   - Other passages are `lane`, 2.5 m wide (`half: 1.25`), and alleys are 1.6 m (`half: 0.8`).
+   - 上大街's two conflicting lengths stay a conflict. Neither sets a width beyond its narrowest 2–3 m.
+3. **No arcades on traced streets.** The 1979 arcade claim (`atlas.shenzhenxu.main_streets_1979_arcaded`) covers
+   the main streets. The old streets, such as 上大街, were residential lanes into the late 1970s.
+   - Traced streets are never `main`, so they get plain 1–2 storey frontage.
+   - `main` stays 解放路 and 人民北路.
+4. **One network for every atlas date (1979, September 1980, January 1984).** No source dates a change to the old
+   lanes between 1979 and 1984.
+5. **Clipping.** The data file keeps the full traced geometry.
+   - At load time, `basinXuLayout` drops the parts of traced streets that fall inside the KH-9 road ribbons
+     (half width + setback).
+   - It passes the rest as `added` streets.
+   - Outside the `shenzhenxu-fabric` envelope, streets do nothing.
+6. **The layout.** Traced streets reserve their corridor. `street` segments get frontage. Interior rows take their
+   grain from the `main` streets only, so the south-facing rule is unchanged.
+   - **Setback.** The 1949 widths are wall to wall, so buildings stand at the traced corridor's edge. Traced streets
+     use their own setback, `traced_setback_m` (0.3 m), not the 2.5 m `street_setback_m` of the KH-9 roads.
+     - The first integration inherited the 2.5 m setback. That turned a 2.5 m lane into a 7.5 m strip with no
+       buildings, and cut September 1980 coverage from 70.98% to 58.31%.
+   - **Lane frontage.** If coverage is still under target after the setback fix, the old blocks between traced
+     streets fill with shallow row houses that face their nearest traced street or lane.
+     - Rows are 8–12 m deep, 1–2 storeys, with role `row`. They have no arcade.
+     - Rows on north–south lanes are not interior rows, so the south-facing share is measured on the generated
+       grid only.
+   - Traced streets render as paved ground, like `xuLanes`, with ids `<area>/xu/traced/<street id>/<segment>`.
+7. **Gates and watchtowers** are records in this pass. Markers in the evidence drawer list them. The watchtower
+   kit and the camera-matched close-ups come next (§1 of the material note).
+8. **The evidence drawer** lists traced streets as `lead`, citing the 1948 map and the designer's deck, and it
+   keeps generated rows as `inferred`.
+
+**Tests.**
+- No building overlaps a traced street corridor.
+- Every traced street has claims, a class from rule 2 and points inside the atlas window.
+- Shenzhenxu coverage stays at least 64.6% in September 1980; the 1.5× target is unchanged.
+- The south-facing share stays at least 85%.
+- Determinism holds, and the draw-call budget still holds.
+
+**Not in this pass.**
+- The west strip beyond our envelope, from 西门 to 公园河, 教堂 and 关帝庙. It needs a KH-9 check before the
+  envelope moves.
+- The north-east growth over the 1948 fields: it keeps the generated rows.
+- Any change to 人民北路's width (the conflict stays open).
+
 ### Part 2: Roads and other villages (atlas only)
 
 1. Build junction polygons where alignments meet, with kerb and footway cross-sections.

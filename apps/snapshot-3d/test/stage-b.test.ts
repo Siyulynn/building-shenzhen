@@ -253,4 +253,6 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   }
   for(const id of ['b1984.shenzhen_theatre','b1984.boya','b1984.xinan_restaurant','b1984.library_hongli'])
     expect(staged.stageBSites.find(s=>s.id===id)?.plotted,id).toBe(true);
-});
+  // Plans the whole January basin and builds both tile levels: about 30 s alone on the reference machine since the
+  // traced Shenzhenxu lane frontage (Part 1b), so it gets its own limit instead of the suite's 30 s.
+},120_000);

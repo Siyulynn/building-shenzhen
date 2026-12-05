@@ -8,12 +8,13 @@ import {carve, lattice, type Lattice, type HeightProxy} from './ground';
 import {network, ponds as pondLevels, rivers, type NetCfg, type Network, type Ribbon} from './network';
 import {grove, plots, settlement, worksite, type SettlementOpts, type Building, type Env, type Piece, type Tree} from './fabric';
 import {xuLayout, XU_DEFAULTS, type XuStreet} from './xu-layout';
+import {tracedXuLayout} from './xu-streets';
 
 export interface GenCfg extends NetCfg {
   seed: string; lattice_m: number; smooth_radius_cells: number; edge_blend_m: number;
   settlement: {
     default: SettlementOpts['mix']; mix: Record<string, SettlementOpts['mix']>; parcel_m: number; lane_m: number; street_setback_m: number;
-    shenzhenxu?: {area: string; streets: Record<string, Pick<XuStreet, 'cls' | 'arcade'>>};
+    shenzhenxu?: {area: string; traced_setback_m: number; streets: Record<string, Pick<XuStreet, 'cls' | 'arcade'>>};
   };
   rivers: NetCfg['rivers'] & {dyke_m?: number; dyke_height_m?: number; bank_setback_m?: number};
   reservoir?: {site: string; cell: [number, number]; search_cells: [number, number, number, number]};
@@ -30,12 +31,18 @@ export interface BasinPlan {
 export type BasinRenderPlan=Omit<BasinPlan,'net'>&{net:Pick<Network,'ribbons'|'tracks'|'rivers'|'bridges'>};
 
 export function basinXuLayout(a:Area,b:Basin,cfg:GenCfg,env:Env,added:readonly XuStreet[]=[]){
-  const streets=Object.entries(cfg.settlement.shenzhenxu?.streets??{}).map(([id,style])=>{
+  const xu=cfg.settlement.shenzhenxu;
+  const streets=Object.entries(xu?.streets??{}).map(([id,style])=>{
     const line=b.lines.get(id),road=cfg.roads[id];
     if(!line||!road)throw Error('Shenzhenxu street requires a traced road ribbon: '+id);
     return {...style,id,points:line.points,half:road.width/2};
   });
-  return xuLayout(a,[...streets,...added],{...XU_DEFAULTS,setback:cfg.settlement.street_setback_m},env,cfg.seed);
+  const setback=cfg.settlement.street_setback_m;
+  const traced=xu?.area===a.parent ? tracedXuLayout(a,Object.entries(cfg.roads).map(([id,road])=>({
+    points:b.lines.get(id)!.points,half:road.width/2,
+  })),setback,xu.traced_setback_m) : {streets:[],lanes:[]};
+  const layout=xuLayout(a,[...streets,...traced.streets,...added],{...XU_DEFAULTS,setback},env,cfg.seed);
+  return {...layout,lanes:[...layout.lanes,...traced.lanes]};
 }
 
 /** Shared land/water grade for procedural batches and authored patches. */

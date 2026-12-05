@@ -1,7 +1,8 @@
 import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {parse} from 'yaml';
-import {fillXuCounts, xuArea, xuDrawer, xuFabricCounts} from '../src/procgen/xu-drawer';
+import {fillXuCounts, xuArea, xuDrawer, xuFabricCounts, xuTracedEvidence} from '../src/procgen/xu-drawer';
+import {xuStreetRegister} from '../src/procgen/xu-streets';
 
 // Every claim id in data/evidence/claims, so the drawer can be checked against the store it cites.
 const claimsDir = new URL('../../../data/evidence/claims/', import.meta.url);
@@ -43,6 +44,25 @@ describe('Shenzhenxu fabric drawer entry', () => {
     expect(xuDrawer!.note.zh).toMatch(/并非实测轮廓/);
   });
 
+  it('lists the network and the designer markers separately from inferred fabric', () => {
+    const [streets, gates, towers] = xuTracedEvidence.groups;
+    expect(xuTracedEvidence.statusLabel).toEqual({en: 'Lead', zh: '线索'});
+    expect(streets!.records).toEqual(xuStreetRegister.streets);
+    expect(gates!.records).toHaveLength(7);
+    expect(towers!.records).toHaveLength(3);
+    const records = [...xuTracedEvidence.groups.flatMap(group => [...group.records]), ...xuStreetRegister.openSpaces];
+    expect(new Set(records.map(record => record.id)).size).toBe(records.length);
+    for (const record of records) {
+      expect(record.status, record.id).toBe('lead');
+      expect(record.claims.length, record.id).toBeGreaterThan(0);
+      for (const id of record.claims) expect(claimIds.has(id), id).toBe(true);
+      if (record.name) {
+        expect(record.name.zh).not.toBe('');
+        expect(record.name.en).not.toBe('');
+      }
+    }
+  });
+
   it('counts only the plan buildings inside the Shenzhenxu blocks and fills both sentences', () => {
     const plan = {
       basin: {cover: [
@@ -59,7 +79,7 @@ describe('Shenzhenxu fabric drawer entry', () => {
         {parent: 'town-north-fabric', role: 'row'},
         {parent: 'shenzhenxu-fabric'},
       ],
-      xuLanes: [{}, {}, {}],
+      xuLanes: [{}, {}, {id:'shenzhenxu-fabric/xu/traced/west-gate:0:0:1/1/back'}, {id:'shenzhenxu-fabric/xu/traced/west-gate/0'}],
     };
     const counts = xuFabricCounts(plan);
     expect(counts).toMatchObject({buildings: 5, frontage_main: 1, frontage_street: 1, row: 2, courtyard: 1, lanes: 3});

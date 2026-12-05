@@ -11,6 +11,8 @@ import {buildingParts, buildScene, XU_REPLACED, xuReplacesBuilding} from '../src
 import {crossroads,xuReplacement} from '../src/procgen/xu-frame';
 import {Corridors} from '../src/procgen/network';
 import {planBasin, type BasinPlan, type GenCfg} from '../src/procgen/plan';
+import {isXuLaneFrontage} from '../src/procgen/xu-layout';
+import {isTracedXuLane,tracedXuLayout,xuStreetRegister} from '../src/procgen/xu-streets';
 import gen from '../basin-gen.json';
 import map from '../core-basin-gis.json';
 import {footprintCoverage} from './coverage';
@@ -54,6 +56,29 @@ function overlaps(p: P[], q: P[]) {
   return true;
 }
 
+it('keeps every traced axis in the atlas window with a class-default width and both map claims', () => {
+  expect(xuStreetRegister.streets.length).toBeGreaterThan(0);
+  for (const street of xuStreetRegister.streets) {
+    expect(['map', 'gap', 'both'], street.id).toContain(street.source);
+    expect(street.claims, street.id).toEqual(expect.arrayContaining([
+      'atlas.shenzhenxu.street_network_1948_trace', 'atlas.shenzhenxu.designer_georeferenced_reconstruction',
+    ]));
+    expect(['street', 'lane'], street.id).toContain(street.cls);
+    expect(street.cls === 'street' ? [2] : [1.25, .8], street.id).toContain(street.half);
+    if (street.name) {
+      expect(street.cls, street.id).toBe('street');
+      expect(['解放路', '人民北路']).not.toContain(street.name.zh);
+    }
+    expect(street.points.length, street.id).toBeGreaterThanOrEqual(2);
+    for (const [x, z] of street.points) {
+      expect(x, street.id).toBeGreaterThanOrEqual(38150);
+      expect(x, street.id).toBeLessThanOrEqual(39250);
+      expect(z, street.id).toBeGreaterThanOrEqual(37150);
+      expect(z, street.id).toBeLessThanOrEqual(37900);
+    }
+  }
+});
+
 describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synthetic grid'})`, () => {
   let g: Grid, plan: BasinPlan, town: Building[];
   beforeAll(() => {
@@ -80,7 +105,7 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
   });
 
   it('faces its interior rows south and reserves arcades and two-to-three storeys for main frontages', () => {
-    const interior = town.filter(b => b.role === 'row' || b.role === 'courtyard');
+    const interior = town.filter(b => (b.role === 'row' || b.role === 'courtyard') && !isXuLaneFrontage(b.key));
     const south = interior.filter(b => Math.cos(b.a) >= Math.cos(Math.PI / 12) - 1e-10).length / interior.length;
     const counts = {frontage_main: 0, frontage_street: 0, row: 0, courtyard: 0};
     for (const b of town) {
@@ -97,6 +122,19 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
     expect(counts.frontage_street).toBeGreaterThan(0);
   });
 
+  it('fits shallow plain row-house frontage beside the traced streets', () => {
+    const frontage=town.filter(b=>isXuLaneFrontage(b.key));
+    expect(frontage.length).toBeGreaterThan(0);
+    for(const row of frontage){
+      expect(row.role,row.key).toBe('row');
+      expect(row.d,row.key).toBeGreaterThanOrEqual(8);
+      expect(row.d,row.key).toBeLessThanOrEqual(12);
+      expect(row.floors,row.key).toBeGreaterThanOrEqual(1);
+      expect(row.floors,row.key).toBeLessThanOrEqual(2);
+      expect(row.arcade,row.key).toBeUndefined();
+    }
+  });
+
   it('keeps all town footprints out of road buffers, meshed street ribbons and kernel lanes', () => {
     const roads = new Corridors(), setback = cfg.settlement.street_setback_m;
     for (const [id, road] of Object.entries(cfg.roads)) roads.add(plan.basin.lines.get(id)!.points, road.width / 2 + setback, id);
@@ -107,7 +145,16 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
       });
       return sides.slice(1).map(([a, b], i) => [sides[i]![0], sides[i]![1], b, a]);
     });
-    expect(plan.xuLanes.length).toBeGreaterThan(0);
+    const traced = plan.xuLanes.filter(lane => isTracedXuLane(lane.id));
+    expect(traced.length).toBeGreaterThan(0);
+    expect(new Set(traced.map(lane => lane.id)).size).toBe(traced.length);
+    const tracedCorridors = new Corridors();
+    const kh9 = Object.entries(cfg.roads).map(([id, road])=>({points:plan.basin.lines.get(id)!.points,half:road.width/2}));
+    for (const part of plan.basin.cover.filter(a => a.parent === townId)) {
+      const {streets,lanes}=tracedXuLayout(part,kh9,setback,cfg.settlement.shenzhenxu!.traced_setback_m);
+      expect(traced.filter(lane=>lane.id.startsWith(part.id+'/xu/'))).toEqual(lanes);
+      for (const street of streets) tracedCorridors.add(street.points,street.half+street.setback!,street.id);
+    }
     const ribbons = ribbonQuads.map(ring => ({ring, box: bbox(ring)}));
     const lanes = plan.xuLanes.map(lane => ({...lane, box: bbox(lane.ring)}));
     for (const b of town) {
@@ -116,9 +163,16 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
       const hits = ({ring: other, box: [l, t, r, s]}: (typeof ribbons)[number]) =>
         x0 < r && x1 > l && z0 < s && z1 > t && overlaps(other, ring);
       expect(roads.hitsFootprint(b.x, b.z, b.w, b.d, b.a), b.key).toBe(false);
+      expect(tracedCorridors.hitsFootprint(b.x, b.z, b.w, b.d, b.a), b.key).toBe(false);
       expect(ribbons.some(hits), b.key).toBe(false);
       expect(lanes.find(hits)?.id, b.key).toBeUndefined();
     }
+  });
+
+  it('repeats the traced pavement and lane-frontage placement for the same seed', () => {
+    const repeat = planBasin(g, raw, cfg, relief);
+    expect(repeat.xuLanes).toEqual(plan.xuLanes);
+    expect(repeat.buildings.filter(b => b.parent.startsWith(townId))).toEqual(town);
   });
 
   it('keeps every other settlement byte-identical to the legacy generator with the same detail masks', () => {
@@ -169,6 +223,7 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
       try {
         const visible = scene.group.children.length;
         const shadow = scene.group.children.filter(c => c.castShadow).length;
+        expect(scene.group.children.filter(c=>c.name==='basin-xu-paving')).toHaveLength(1);
         console.info({clear: [...clear], visible, shadow});
         expect(visible + shadow).toBeLessThanOrEqual(120);
       } finally {

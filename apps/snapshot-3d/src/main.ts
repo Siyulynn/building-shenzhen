@@ -19,7 +19,7 @@ import {neighbourhood,pilotSelection,tileKey,tileOf,TileCutouts} from './procgen
 import {buildShenzhenxu,crossroads,postcardViewport,shenzhenxu,shenzhenxuState} from './shenzhenxu';
 import {deltaLabels,deriveEpoch,epochEntries,epochRegister,modelTints,type BuiltDate,type EpochModel} from './epochs';
 import {districtTints} from './procgen/districts';
-import {fillXuCounts,xuDrawer,xuFabricCounts} from './procgen/xu-drawer';
+import {fillXuCounts,xuDrawer,xuFabricCounts,xuTracedEvidence} from './procgen/xu-drawer';
 import {comparisonDate,comparisonShortcut,dateLabels} from './comparison';
 import {isStreetId,streetClaims,streetEntries,streetLayout,streetStudies,type StreetId} from './street-studies';
 import {applyStageB,previewGround,shennanViews,stageBRegister} from './stage-b';
@@ -869,6 +869,24 @@ async function start(){
       }
       appendClaims(section,drawer.claims);
       host.append(section);
+
+      const evidence=elem('section','');evidence.id='evidence-xu-traced';
+      const {note,statusLabel,groups}=xuTracedEvidence;
+      evidence.append(elem('strong','Shenzhenxu traced network · 深圳墟描绘路网'),
+        elem('p',`${statusLabel.en} · ${statusLabel.zh} (lead)`),elem('p',note.en),zh(note.zh));
+      for(const {title,records} of groups){
+        const list=elem('details','');
+        list.append(elem('summary',`${title.en} · ${title.zh} (${records.length})`));
+        for(const record of records){
+          const entry=elem('details','');
+          const name=record.name?`${record.name.en} · ${record.name.zh}`:'Unnamed passage · 无名巷道';
+          entry.append(elem('summary',`${name} — ${record.id} [${record.status}]`));
+          appendClaims(entry,record.claims);
+          list.append(entry);
+        }
+        evidence.append(list);
+      }
+      host.append(evidence);
     };
     if(street){
       if(date==='visit')for(const {id,name,state,claims} of streetClaims(street)){

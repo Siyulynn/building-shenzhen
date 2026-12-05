@@ -14,6 +14,8 @@ const atlas = await read(join(here, 'atlas.json'));
 const observations = await read(join(here, 'kh9-observations.json'));
 const municipal = await read(join(here, 'basemap/municipal-picks.json'));
 const shenzhenxu = await read(join(here, 'shenzhenxu-lod2.json'));
+const xuStreets = await read(join(here, 'shenzhenxu-streets.json'));
+const xuDrawer = (await read(join(here, 'basin-gen.json'))).settlement.shenzhenxu?.drawer;
 const bookends = await read(join(here, 'municipal-epochs.json'));
 const stageB = await read(join(here, 'stage-b.json'));
 const shennan = await read(join(here, 'shennan-review.json'));
@@ -25,10 +27,14 @@ const layers = {'grid.bin':6, 'water1979.bin':1, 'change_79_84.bin':1};
 for (const [file, stride] of Object.entries(layers)) {
   if ((await readFile(join(grid, file))).length !== n * stride) throw Error('Invalid layer size: ' + file);
 }
-const inventories = [...new Set([join(source,'data/evidence'),join(here,'../Shenzhen-step3/data/evidence')])];
+const inventories = [...new Set([join(source,'data/evidence'),join(here,'../../data/evidence'),join(here,'../Shenzhen-step3/data/evidence')])];
 const claims = new Map();
 for(const evidence of inventories) {
-  for (const file of await readdir(join(evidence,'claims'))) {
+  const files = await readdir(join(evidence,'claims')).catch(error => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  for (const file of files) {
     if (!file.endsWith('.yaml')) continue;
     for (const c of parse(await readFile(join(evidence, 'claims', file),'utf8'))) {
       if(!claims.has(c.id)) claims.set(c.id,{c,evidence});
@@ -38,7 +44,9 @@ for(const evidence of inventories) {
 const ids = new Set([...Object.values(atlas.epochs).flatMap(e => e.claims),
   ...Object.values(atlas.layouts).flatMap(l => l.claims),
   ...observations.places.flatMap(p => p.claims),
-  ...shenzhenxu.claims,
+   ...shenzhenxu.claims,
+   ...(xuDrawer?.claims ?? []),
+   ...[...xuStreets.streets,...xuStreets.markers,...xuStreets.openSpaces].flatMap(record=>record.claims),
   ...bookends.context.claims,...Object.values(bookends.dates).flatMap(e=>e.claims),
    ...bookends.features.flatMap(f=>[...f.claims,...Object.values(f.states).flatMap(s=>s.claims??[])]),
    ...stageB.context,...[...stageB.sites,...stageB.roads,...stageB.extent].flatMap(f=>f.claims),

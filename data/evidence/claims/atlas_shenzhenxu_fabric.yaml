@@ -139,3 +139,34 @@
   notes: "Second-hand: the gazetteer entry was not opened. The 40 m is a corridor figure for the whole 2,340 m road, with no station-by-station or as-built breakdown. The same article quotes the works as an 扩建 of the existing 1 km 人民路, not a new alignment. This claim is the written half of conflict.atlas.shenzhenxu.renmin_north_width_1981_1984."
   status: sourced
   extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.street_network_1948_trace
+  source: phase1_shenzhenxu_1948_newsletter_map
+  locator: "Last page of 《深圳通讯》第七期, map titled 寶安縣深圳墟圖; market core from 西和街 and 谷行街 to the east-gate approaches; designer deck scan image11.png"
+  quote: "寶安縣深圳墟圖"
+  summary: "The 1948 map depicts a connected network of streets, cross passages and gates in the market. Its drawn openings support an interpreted centreline trace."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "1948 map"
+  notes: "Quote is the map title, read right to left. The traced centreline positions and their modelled 1980 survivals are interpretations, not surveyed carriageways or widths."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.designer_georeferenced_reconstruction
+  source: designer_2026_11_30_shenzhenxu_deck
+  locator: "Slides 14 and 36: matched block outlines over the 1948 map and the modern satellite base; slide 14's gate and watchtower symbols and legend"
+  quote: "老北门"
+  summary: "The designer overlays reconstructed blocks, gate markers and watchtowers on the historical and modern bases. The matched outlines support an atlas georeference for the reconstruction."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  notes: "Quote is one visible symbol label on slide 14. The registration is derived from the matched overlays. The markers are recorded interpretations and do not establish which structures survived in any atlas year."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.east_gate_junction_leads
+  source: phase1_shenzhenxu_dongmen_origin_article
+  locator: "Section beginning 在考释“东门”在哪里之前 and paragraph beginning 黄伟文老师的观点是; modern junctions for the two east-gate locations"
+  quote: "今十字街是最早的（清代）东门位置所在，即“老东门”"
+  summary: "The essay places the old east gate at 十字街 (人民北路 × 解放路) and the later east gate at 解放路 × 东门中路."
+  geography: "East-gate approaches, 深圳墟 (Dongmen old town), Luohu"
+  notes: "Reuses the reading in phase1.shenzhenxu.four_gates_positions and phase1.shenzhenxu.old_east_gate_at_crossroads as a comparison for the designer markers. These are modern junction leads, not measured historic structure locations. This source differs from the west- and south-gate junction leads in the external research notes; neither placement is adopted here."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol

@@ -8,6 +8,8 @@ type Range = readonly [number, number];
 export interface XuStreet {
   id: string; cls: 'main' | 'street' | 'lane'; points: P[]; half: number;
   arcade?: 'continuous' | 'fragments' | 'none';
+  setback?: number;
+  traced?: true;
 }
 export interface XuLayoutCfg {
   bay: number; rowBays: Range; rowDepth: Range; rowGap: Range; crossLaneEvery: Range;
@@ -101,13 +103,16 @@ function straightRuns(points: P[]) {
   return run.slice(1).map((end,i)=>({start:run[i]!, end}));
 }
 
+export const isXuLaneFrontage = (key: string) => key.includes('/xu/lane-frontage/');
+
 export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env: Env, seed: string) {
   const random=(...parts:(number|string)[])=>rng(seed,area.id,...parts);
   const buildings: XuBuilding[]=[], lanes:{id:string;ring:P[]}[]=[];
   const counts: Record<Role,number>={frontage_main:0, frontage_street:0, row:0, courtyard:0};
-  let builtFootprintM2=0, south=0;
+  let builtFootprintM2=0, gridRows=0, south=0;
   const occupied=new Plots(), buffers=new Corridors();
-  for(const s of streets) buffers.add(s.points,s.half+cfg.setback,s.id);
+  const streetEdge=(s:XuStreet)=>s.half+(s.setback??cfg.setback);
+  for(const s of streets) buffers.add(s.points,streetEdge(s),s.id);
   // Zero-radius boundary segments also catch a hole entirely enclosed by one bay.
   for(const edge of area.poly.rings) buffers.add([...edge,edge[0]!],0,'boundary');
   const inside=areaTest(area.poly);
@@ -134,7 +139,10 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
       masks:[...new Set(probes.flatMap(p=>env.masks(...p,'buildings')))]});
     counts[role]++;
     builtFootprintM2+=q.w*q.d;
-    if(!front && Math.abs(q.a)<=cfg.southTol*Math.PI/180+1e-10) south++;
+    if(!front && !key.startsWith('lane-frontage/')) {
+      gridRows++;
+      if(Math.abs(q.a)<=cfg.southTol*Math.PI/180+1e-10) south++;
+    }
     occupied.add(q);
     return buildings[buildings.length-1]!;
   }
@@ -173,7 +181,7 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
         arcaded=k===0?r()>.5:!arcaded;
         runEnd+=integer(random(band,'fragment',k),[3,8]);
       }
-      const key=`${band}/${k}`, q=shifted(origin,.00001+(k+.5)*w,side*(street.half+cfg.setback+.00001+d/2),w,d);
+      const key=`${band}/${k}`, q=shifted(origin,.00001+(k+.5)*w,side*(streetEdge(street)+.00001+d/2),w,d);
       if(side===1) q.a+=Math.PI;
       if(!clear(q)) continue;
       const {hi,lo}=relief(q);
@@ -190,6 +198,42 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
       const rear=shifted(q,0,-(d+cfg.backLane)/2,w,cfg.backLane);
       if(clear(rear)) lanes.push({id:`${area.id}/xu/${key}/back`,ring:ring(rear)});
       occupied.add(rear); // Keep the setback even if the lane terminates at a boundary or crossing.
+    }
+  }
+
+  // Shallow wall-to-wall frontage fills pockets the deep shop bays leave behind.
+  // Short lane-frontage houses use the street bearing; the interior grid below does not.
+  const tracedRuns=streets.filter(street=>street.traced).flatMap(street=>
+    straightRuns(street.points).map(({start,end},i)=>({
+      street,start,end,i,length:Math.hypot(end[0]-start[0],end[1]-start[1]),
+      a:Math.atan2(end[1]-start[1],end[0]-start[0]),
+    })));
+  for(const {street,start,end,i,length,a} of [...tracedRuns].sort((p,q)=>q.length-p.length)) {
+    for(const side of [-1,1]) {
+      const band=`lane-frontage/${street.id}:${i}:${side}`, r=random(band);
+      const preferred=uniform(r,cfg.frontBay), minimum=cfg.frontBay[0];
+      const origin={x:start[0],z:start[1],a,w:0,d:0};
+      for(let u=.001;u+minimum<=length;){
+        let builtWidth=0;
+        for(const w of [Math.min(preferred,length-u),minimum]){
+          const edge=shifted(origin,u+w/2,side*streetEdge(street),w,0);
+          const own=segDist(edge.x,edge.z,start,end);
+          if(tracedRuns.some(run=>run.street!==street && segDist(edge.x,edge.z,run.start,run.end)<own-1e-6)) continue;
+          for(let d=12;d>=8;d-=.5){
+            const q=shifted(origin,u+w/2,side*(streetEdge(street)+.00001+d/2),w,d);
+            if(side===1) q.a+=Math.PI;
+            if(!clear(q)) continue;
+            const {hi,lo}=relief(q);
+            if(hi-lo>4) continue;
+            const key=`${band}/${u.toFixed(4)}`;
+            build(q,key,'row',integer(random(key),cfg.rowFloors)).wells=1;
+            builtWidth=w;
+            break;
+          }
+          if(builtWidth) break;
+        }
+        u+=builtWidth?builtWidth+.00001:.25;
+      }
     }
   }
 
@@ -302,5 +346,5 @@ export function xuLayout(area: Area, streets: XuStreet[], cfg: XuLayoutCfg, env:
       lane(shifted(house,side*(house.w+width)/2,0,width,house.d),`${key}/edge${side}/tooth`);
     }
   }
-  return {buildings,lanes,stats:{counts,builtFootprintM2,southShare:south/Math.max(1,counts.row+counts.courtyard)}};
+  return {buildings,lanes,stats:{counts,builtFootprintM2,southShare:south/Math.max(1,gridRows)}};
 }
