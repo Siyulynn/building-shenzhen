@@ -171,7 +171,9 @@ def routes_for(phase):
     if phase == "opening":
         return
     jan = plan["routes"]["january"]
-    align = epochs["shangbu-east-west-corridor"]["visit"]["roadAlignments"]
+    # January render alignments live on each road's own epoch record (municipal-epochs.json, `road.alignment`).
+    align = {fid: st["visit"]["road"]["alignment"]["points"] for fid, st in epochs.items()
+             if st.get("visit", {}).get("road", {}).get("alignment")}
     for key in jan.get("avenue_dated", []):
         geom = LineString(map(to_grid, align[key])) if key in align else alignments[key]
         yield key, "avenue", "dated", geom
