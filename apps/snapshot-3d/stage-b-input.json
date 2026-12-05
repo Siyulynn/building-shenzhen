@@ -42,7 +42,7 @@
   "detailRoads": [
     ["caiwuwei", "jiefang-caiwuwei", "解放路蔡屋围段（示意）", "Jiefang Road at Caiwuwei", [[0, 437], [103, 375], [212, 313], [300, 263], [410, 220], [514, 178], [634, 139], [738, 103], [799, 86]], "phase1.map.1984.caiwuwei_other_labels"],
     ["caiwuwei", "heping", "和平路北段（示意）", "Heping Road north", [[687, 121], [705, 225], [722, 355], [746, 503], [778, 674]], "phase1.map.1984.caiwuwei_other_labels"],
-    ["dongmen", "jiefang-bend", "解放路东门段（示意）", "Jiefang Road at Dongmen", [[0, 310], [72, 290], [172, 239], [269, 204], [365, 184], [447, 198], [532, 210], [609, 201], [616, 158], [605, 90], [609, 53], [630, 0]], "phase1.map.1984.dongmen_frontage"],
+    ["dongmen", "jiefang-bend", "解放路东门段（示意）", "Jiefang Road at Dongmen", [[172, 239], [269, 204], [365, 184], [447, 198], [532, 210], [609, 201], [616, 158], [605, 90], [609, 53], [630, 0]], "phase1.map.1984.dongmen_frontage"],
     ["dongmen", "market-lane", "东门南侧市场街巷（示意）", "South Dongmen market lane", [[0, 330], [100, 327], [240, 330], [348, 327], [370, 224], [386, 140], [395, 80]], "phase1.map.1984.dongmen_other_labels"]
   ],
   "roads": [

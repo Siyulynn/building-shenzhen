@@ -251,8 +251,13 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
       expect(matrices?.some((x,i)=>i%16===12&&Math.abs(x-wall.x)<.01&&Math.abs(matrices[i+2]!-wall.z)<.01),b.key).toBe(true);
     }
   }
-  for(const id of ['b1984.shenzhen_theatre','b1984.boya','b1984.xinan_restaurant','b1984.library_hongli'])
+  for(const id of ['b1984.shenzhen_theatre','b1984.xinan_restaurant','b1984.library_hongli'])
     expect(staged.stageBSites.find(s=>s.id===id)?.plotted,id).toBe(true);
+  // 博雅 belongs south of 解放路, opposite the theatre (phase1.map.1984.dongmen_frontage). Since 解放路 was re-picked on
+  // KH-9 (2026-12-04), that frontage strip is too narrow for a site yard under the flat 18 m road exclusion. The
+  // author chose to leave it unplaced until special buildings get sub-cell placement, rather than plot it on the
+  // wrong side of the road.
+  expect(staged.stageBSites.find(s=>s.id==='b1984.boya'),'b1984.boya').toMatchObject({plotted:false,withheld:'conflict'});
   // Plans the whole January basin and builds both tile levels: about 30 s alone on the reference machine since the
   // traced Shenzhenxu lane frontage (Part 1b), so it gets its own limit instead of the suite's 30 s.
 },120_000);

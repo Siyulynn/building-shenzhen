@@ -129,6 +129,65 @@ Nine claims in `data/evidence/claims/atlas_shenzhenxu_fabric.yaml`:
 One conflict: `conflict.atlas.shenzhenxu.renmin_north_width_1981_1984`, open. `evidence:validate` passes (709
 claims, 244 sources).
 
+## 5a. Second round of comments (2026-12-04)
+
+Relayed by the author. The comments are about the whole atlas, not only 深圳墟:
+
+> 路网不够细是最大的问题，深南路在模型里都是没通的，只到了蔡屋围一块，可以考虑拿后来更详细的地图做底稿然后做减法，减去那些新的部分。
+>
+> 特别的建筑，可以说地标，像是深圳戏院这些，包括90年代平整后的麦当劳，最好都建模出来，一眼就能认得。其他的摆着二层小骑楼看着就都差不多。
+>
+> 希望呈现1979年已经存在的深圳的重要性，而不是重复1979深圳只是个渔村的神话，深圳墟由于铁路和口岸的位置而得以兴起，代替了南头成为宝安治所，30年代时还开了很多赌场，那么铁路与口岸的位置，既存的设施与格局，这都是未来深圳特区建立的条件。
+
+**1. The street network is the biggest gap. 深南路 does not go through, stopping around 蔡屋围.**
+- *深圳墟:* addressed by Part 1b (the traced network) and the 2026-12-04 解放路 correction, in
+  [the fabric plan](../design/shenzhenxu-fabric-and-3d-plan.md).
+- *深南路:* an AI audit, still to be checked, found a hole of about 1,028 m in the January 1984 view, from 蔡屋围's
+  east edge across the 布吉河 to the railway.
+  - Part of that break is backed by evidence. The Caiwuwei grade separation was unbuilt
+    (`phase1.map.1984.caiwuwei_grade_separation_unbuilt`), and the December 1983 east reach starts at the railway
+    bridge (`phase1.shennan.east_reach_1983`).
+  - About 845 m of the hole is untraced KH-9 ground, not evidence.
+  - The audit also flags:
+    - the east reach drawn 33 m wide against the 50 m in the claims;
+    - a works strip west of 上步 longer than the documented 2.1 km 1980 section;
+    - an east road drawn in 1979 and 1980 that cites no claim;
+    - no "深南路" label on either drawn piece.
+- *The designer's method,* tracing a later detailed map and subtracting what is newer, fits the evidence rules if
+  every kept feature has a period witness: the 1980 KH-9 frame, or the 1977 1:5,000 street map for topology. A
+  modern map can serve as a geometry template, not as evidence. This is proposed for Part 2.
+
+**2. Landmarks should be modelled so they are recognisable at a glance,** such as 深圳戏院 and the McDonald's of the
+1990s.
+- Generic two-storey arcaded rows all look alike.
+- McDonald's opened in 1990 (`atlas.shenzhenxu.first_mcdonalds_1990`), outside the atlas dates (1979,
+  September 1980, January 1984). It is in scope only if a 1990s date is added.
+- **Open design question, raised by the author:** how to place special buildings in the 100 m grid.
+  - One cell can hold several landmarks.
+  - A playable 3D view may need manual, sub-cell placement.
+  - Today Stage B places dated sites by a radius search with an 18 m exclusion around every KH-9 road. That
+    already fails at the 解放路 west mouth, where 博雅 no longer fits after the correction.
+
+**3. Show the importance Shenzhen already had in 1979, not the fishing-village myth.**
+- The designer's argument: 深圳墟 rose because of the railway and the border crossing. It replaced 南头 as the seat
+  of 宝安县, and had many casinos in the 1930s. The railway, the crossing, and the existing facilities and layout
+  were preconditions of the SEZ.
+- An AI source search returned leads, none of them evidence yet:
+  - a late-1979 provincial report of 深圳镇 at "3万余人";
+  - county statistics of 24,887 people in 1977;
+  - 240 shops in 1917 and about 3,000 residents and 230 shops in 1929;
+  - the county seat moving in December 1953;
+  - 罗湖口岸 opening on 1 July 1950;
+  - the 三趟快车 from 1962;
+  - 东深供水 from 1965;
+  - three casino complexes in 1930–36.
+- Two corrections to the argument came out of the same search:
+  - there was no seaport, so the precondition is the **border crossing**, not a harbour;
+  - 深圳墟 was already the county's leading market before 1911, so the railway created its border-entrepôt role,
+    not the town.
+- `pillars.md` describes 1979 as "fields, fishing villages and a small market town". The material supports a
+  stronger opening, but changing the pitch is the author's decision.
+
 ## 6. Still to obtain
 
 - The original, non-AI black-and-white prints behind the deck's AI images, especially the "1984 view from the

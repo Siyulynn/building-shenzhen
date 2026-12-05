@@ -162,7 +162,35 @@ The intake is in [the material note](../research/shenzhenxu-designer-material-20
 **Tests.**
 - No building overlaps a traced street corridor.
 - Every traced street has claims, a class from rule 2 and points inside the atlas window.
-- Shenzhenxu coverage stays at least 64.6% in September 1980; the 1.5× target is unchanged.
+- Shenzhenxu coverage stays at least 64.5% in September 1980.
+  - 1.5× the neighbours (64.6%) stays the design aim.
+  - The gate was lowered by 0.1 point on 2026-12-04, by the author's decision, after 解放路 was corrected west of
+    the crossroads (below). The corrected road runs along the envelope's south-west edge, and its corridor costs
+    about 0.3 points (64.82% → 64.51%). No layout parameter was tuned to make up the difference.
+
+**Correction, 2026-12-04: 解放路 west of the crossroads.**
+- **The problem.** West of the crossroads, the KH-9 candidate `town-cross-east-west` followed a block break
+  north-west toward 老北门. The KH-9 image shows no road there. It does show a smooth road band from about x 38520
+  to the crossroads, on the line of the designer's 解放路 and of the published gate placements.
+- **The re-pick.** That stretch is re-picked on the visible band in `basemap/basin-picks.json`.
+  - Between x 38500 and 38600 the trace now runs a median 1.3 m from the designer's band, against 23 m before.
+  - West of x 38510 the road runs under trees toward 西门. That stretch, and its junction with `town-west-approach`,
+    are interpreted.
+  - `town-west-link` now meets the trace at a shared vertex.
+- **How the change was applied.** `core-basin-gis.json` was patched for these two alignments with the exporter's
+  pixel transform (E = 198800 + 2·col, N = 2497400 − 2·row). The external exporter was not re-run: its current
+  output differs from the checked-in copy in unrelated layers.
+- **Independent check.** Gemini Web traced the road blind on the same KH-9 crop, and its centreline lies within
+  2–5 m of the re-pick. Following its reading, the curve into the crossroads was softened. Gemini could not see the
+  stretch under the trees west of x 38500; it stays interpreted, toward 西门.
+- **Effects on January 1984 (Stage B).**
+  - **A second 解放路 removed.** The 1984 traffic map's schematic `m84.road.jiefang-bend` drew a second 解放路
+    about 20 m south of the real one. Its west stub is trimmed in `stage-b-input.json`, so it now starts where it
+    leaves the 解放路 corridor.
+  - **深圳戏院** now sits north of the road, as the map has it.
+  - **博雅 is left unplaced**, by the author's decision. It belongs south of 解放路, opposite the theatre
+    (`phase1.map.1984.dongmen_frontage`), but the strip between 解放路 and the road south of it cannot take a site
+    yard under the flat 18 m road exclusion. It returns when special buildings get sub-cell placement.
 - The south-facing share stays at least 85%.
 - Determinism holds, and the draw-call budget still holds.
 
