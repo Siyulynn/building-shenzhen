@@ -232,13 +232,13 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
         return !inWindow(plan.basin,x,z,2)||!!plan.net.corridors.hit(x,z,setback)||!!plan.net.water.hit(x,z)||
           surface==='graded_ground'||surface==='transport_land'||surface==='civic_park';
       },
-      blockedFootprint:q=>!fabricFits(cuts,q.x,q.z,q.w,q.d,q.a)||inserts.some(b=>footprintsOverlap(q,b)),
+       blockedFootprint:q=>!fabricFits(cuts,q.x,q.z,q.w+1.2,q.d+1.2,q.a)||inserts.some(b=>footprintsOverlap(q,b)),
     },additions.map(road=>({id:road.id,points:road.points,half:road.half,
       cls:roads.includes(road)&&road.cls!=='preview-works'?'street':'lane'}))).buildings;
   });
   const coreBuildings=[...plan.buildings.filter(b=>!xuIds.has(b.parent)&&ordinaryBuilding(b)),...xuBuildings,...overlays.flatMap((a,i)=>
       a.buildings.filter(b=>fitsBuilding(b)&&(districts[i]!.infill||fitsInfill(b)))),
-      ...frontageBuildings];
+       ...frontageBuildings.filter(fitsBuilding)];
   const buildings=bucket(coreBuildings);
   const trees=bucket([...plan.trees.filter(ordinaryTree),...layeredTrees.filter(({x,z,r})=>
       fitsInfill({x,z,w:2*r,d:2*r,a:0})&&fits(x,z,2*r,2*r)),...frontage.flatMap(layout=>layout.trees)]),

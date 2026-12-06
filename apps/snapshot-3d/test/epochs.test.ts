@@ -54,7 +54,7 @@ describe('municipal bookends',()=>{
     expect(base.cfg.estimatedCrossings).toHaveProperty('west-approach-west-rail');
     expect(a.map.layers.area_picks).toBe(core.layers.area_picks);
     expect(a.map.date).toBe(epochRegister.baseline);
-    expect(a.models).toEqual([]);
+    expect(a.models.every(m=>!!m.landmark)).toBe(true);
     expect(a.districts.map(z=>z.id)).toEqual(['opening-kh9-edge-review/0']);
     expect(base.districts).toEqual([]);
   });
@@ -76,10 +76,10 @@ describe('municipal bookends',()=>{
   it('places only opted-in January patches and replaces whole overlapping instances',()=>{
     const b=deriveEpoch('visit',core,cfg,doc), g=grid();
     const basin=planBasin(g,b.map,b.cfg);
-    expect(b.models.map(p=>p.id)).toEqual(['electronics-building','municipal-government','guomao','guoshang']);
+    expect(b.models.filter(p=>!p.landmark).map(p=>p.id)).toEqual(['electronics-building','municipal-government','guomao','guoshang']);
     expect(epochEntries('visit').find(f=>f.id==='friendship-store')?.state.status).toBe('unplaced');
     expect(b.doc!.water_comparator).toBe(doc.water_comparator);
-    for(const {id,at:[x,z],clear:[l,t,r,d],parts} of b.models){
+    for(const {id,at:[x,z],clear:[l,t,r,d],parts} of b.models.filter(p=>!p.landmark)){
       expect(pilotTile(tileOf(x,z))).toBe(true);
       expect(tileOf(l,t)).toEqual(tileOf(r,d));
       expect(tileOf(x,z)).toEqual(tileOf(l,t));

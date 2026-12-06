@@ -3,7 +3,7 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {decode,ground,utm,type Meta} from './grid';
 import {buildTerrain,terrainTexture} from './terrain';
-import {assemble,epochs,focuses,layouts,models,origin,type Site} from './assembly';
+import {assemble,epochs,focuses,layouts,models,origin,type Placement,type Site} from './assembly';
 import {bytes,json} from './io';
 import {coreCells, cropUv, type Kh9Meta} from './core';
 import {makeObservationOverlay, observations, observationColors, photoToWorld, placementLabels, type PhotoPlace} from './kh9-observations';
@@ -15,9 +15,11 @@ import {readRelief, type ReliefPatch} from './procgen/ground';
 import {toWorld,type RawMap} from './procgen/gis';
 import {buildMunicipal, dryAt, municipalTexture, overviewHeight, planMunicipal, validateMunicipal, type MunicipalMap, type MunicipalPlan} from './procgen/municipal-lod0';
 import {createStreamer} from './procgen/streamer';
+import {fabricFits} from './procgen/tile-source';
 import {neighbourhood,pilotSelection,tileKey,tileOf,TileCutouts} from './procgen/tiles';
 import {buildShenzhenxu,crossroads,postcardViewport,shenzhenxu,shenzhenxuState} from './shenzhenxu';
 import {deltaLabels,deriveEpoch,epochEntries,epochRegister,modelTints,type BuiltDate,type EpochModel} from './epochs';
+import {landmarkEvidence} from './landmark-evidence';
 import {districtTints} from './procgen/districts';
 import {fillXuCounts,xuDrawer,xuFabricCounts,xuTracedEvidence} from './procgen/xu-drawer';
 import {comparisonDate,comparisonShortcut,dateLabels} from './comparison';
@@ -46,11 +48,6 @@ async function start(){
   ]);
   const g=decode(meta,raw,water,change),sites=sitesData.sites,cell=g.meta.cell_m;
   const coreMap=basinMap as unknown as RawMap, junction=crossroads(coreMap);
-  const xuReplacements={
-    baseline:xuReplacement(junction,'baseline'),
-    opening:xuReplacement(junction,'opening'),
-    visit:xuReplacement(junction,'visit'),
-  };
   const cfg=basinCfg as unknown as GenCfg, relief=reliefInput?.relief;
   const municipalInput=await Promise.all([json<MunicipalMap>('municipal-gis.json'),bytes('municipal-water.bin')])
     .then(([doc,bin])=>{
@@ -126,6 +123,7 @@ async function start(){
     return localGrades.get(which)!.at;
   }
   const getPlan=()=>plan??=planBasin(g,coreMap,cfg,relief);
+  const landmarkClears=()=>getEpoch().models.filter(m=>m.landmark).map(m=>m.clear);
   function getStreet(id:StreetId){
     if(!layoutsByStreet.has(id)){
       const {models,districts}=getEpoch('visit');
@@ -147,7 +145,7 @@ async function start(){
   }
   function syncVignette(){
     if(vignette?.id==='shenzhenxu'&&!hero){
-      hero=buildShenzhenxu(junction,localGrade(),date,canStream()||!clearToggle.checked);
+      hero=buildShenzhenxu(junction,localGrade(),date,canStream()||!clearToggle.checked,landmarkClears());
       scene.add(hero.group);
     }
     const id=selectedStreet();
@@ -158,31 +156,40 @@ async function start(){
     }
   }
   function stageModels(patches:EpochModel[]){
-    const group=new T.Group(),at=patches.length?localGrade():undefined;
+    const group=new T.Group(),grade=localGrade();
     group.name='authored-epoch-models';
-    for(const {id,at:[x,z],parts,coarse:[w,d,h],overviewKit} of patches){
-      const fine=models(g,parts.map((p,i)=>({key:id+'/'+i,kind:p.kit,x:x+p.offset[0],z:z+p.offset[1],yaw:p.yaw*Math.PI/180})),at,true);
-      fine.name=id;
-      const mats=new Set<T.Material>();
-      for(const child of fine.children)if(child instanceof T.Mesh)mats.add(child.material as T.Material);
-      mats.forEach(m=>tileCutouts.apply(m,false,true));
-      let proxy:T.Object3D;
-      if(overviewKit){
-        proxy=models(g,[{key:id,kind:overviewKit,x,z,yaw:0}],(px,pz)=>overviewHeight(g,px,pz),true);
+    const byTile=new Map<string,{fine:Placement[];coarse:Placement[]}>();
+    function addPair(name:string,tile:string,detail:Placement[],overview:Placement[],fallback?:T.Mesh){
+      const fine=models(g,detail,grade,true);
+      const proxy=fallback??models(g,overview,(x,z)=>overviewHeight(g,x,z),true);
+      fine.name=name;proxy.name=name+'-overview';
+      for(const [obj,detailed] of [[fine,true],[proxy,false]] as const){
         const materials=new Set<T.Material>();
-        proxy.traverse(child=>{if(child instanceof T.Mesh)materials.add(child.material as T.Material);});
-        materials.forEach(m=>tileCutouts.apply(m));
+        obj.traverse(child=>{if(child instanceof T.Mesh)materials.add(child.material as T.Material);});
+        materials.forEach(m=>tileCutouts.apply(m,false,detailed));
+      }
+      group.add(proxy,fine);
+      stagePairs.push({fine,proxy,tile});
+    }
+    for(const {id,at:[x,z],parts,coarse:[w,d,h],overviewKit,landmark} of patches){
+      const tile=tileKey(tileOf(x,z));
+      const detail=parts.map((p,i)=>({key:id+'/'+i,kind:p.kit,x:x+p.offset[0],z:z+p.offset[1],yaw:p.yaw*Math.PI/180}));
+      const overview=overviewKit?[{key:id,kind:overviewKit,x,z,yaw:landmark?detail[0]!.yaw:0}]:[];
+      if(landmark&&overviewKit){
+        // Batch the theatre and the repeated watchtower parts with the same tile transition.
+        const batch=byTile.get(tile)??{fine:[],coarse:[]};
+        batch.fine.push(...detail);batch.coarse.push(...overview);byTile.set(tile,batch);
+      }else if(overviewKit){
+        addPair(id,tile,detail,overview);
       }else{
         const top=overviewHeight(g,x,z),lo=Math.min(top,...[-1,1].flatMap(a=>[-1,1].map(b=>overviewHeight(g,x+a*w/2,z+b*d/2))))-1;
         const mat=new T.MeshLambertMaterial({color:'#b3a38f'});
         const box=new T.Mesh(new T.BoxGeometry(w,top+h-lo,d),mat);
-        box.position.set(x,(lo+top+h)/2,z);proxy=box;
-        tileCutouts.apply(mat);
+        box.position.set(x,(lo+top+h)/2,z);
+        addPair(id,tile,detail,overview,box);
       }
-      proxy.name=id+'-overview';
-      group.add(proxy,fine);
-      stagePairs.push({fine,proxy,tile:tileKey(tileOf(x,z))});
     }
+    for(const [tile,batch] of byTile)addPair('landmarks:'+tile,tile,batch.fine,batch.coarse);
     return group;
   }
   const stagePairs:{fine:T.Group;proxy:T.Object3D;tile:string}[]=[];
@@ -206,13 +213,15 @@ async function start(){
       reviewRoutes=p.routes.filter(r=>r.style==='review');
       municipalScene=buildMunicipal(g,p,tileCutouts);scene.add(municipalScene.group);
       if(!textures.has('municipal:'+date))textures.set('municipal:'+date,municipalTexture(g,classes,p));
-      stageScene=stageModels(models);scene.add(stageScene);
+    }
+    if((regional||on)&&!stageScene){
+      stageScene=stageModels(getEpoch().models);scene.add(stageScene);
     }
     if(regional&&fineMat.map!==textures.get('municipal:'+date)){
       fineMat.map=textures.get('municipal:'+date)!;fineMat.needsUpdate=true;
     }
     if(municipalScene){municipalScene.group.visible=regional;municipalScene.estimates(estimates.checked);}
-    if(stageScene)stageScene.visible=regional;
+    if(stageScene)stageScene.visible=regional||on;
     const tex=textures.get(regional?'municipal:'+date:isPhotoLayer(layerSelect.value)?'base':layerSelect.value);
     if(tex&&tex!==terrainMat.map){terrainMat.map=tex;terrainMat.needsUpdate=true;}
     if(layerSelect.value==='base'){
@@ -253,7 +262,10 @@ async function start(){
     scene.fog=on?new T.Fog('#e6e9de',8000,18000):null;
     if(on&&!regional){
       basinTextures??=facadeTextures();
-      basinScene=buildScene(getPlan(),{clear:new Set(clear),textures:basinTextures,xuReplacement:xuReplacements[date]});
+      const core=getPlan(),reserved=landmarkClears();
+      const buildings=core.buildings.filter(b=>fabricFits(reserved,b.x,b.z,b.w+1.2,b.d+1.2,b.a));
+      basinScene=buildScene({...core,buildings},{clear:new Set(clear),textures:basinTextures,
+        xuReplacement:xuReplacement(junction,date,reserved)});
       const instancedMaterials=new Set<T.Material>();
       basinScene.group.traverse(o=>{if(o instanceof T.InstancedMesh)instancedMaterials.add(o.material as T.Material);});
       instancedMaterials.forEach(m=>tileCutouts.apply(m,true,true));
@@ -336,7 +348,7 @@ async function start(){
       streamer=createStreamer({init:{grid:g,map,cfg,patch:reliefInput?.patch,doc:doc!,
         water:municipalInput!.classes,reviewRoutes,track:!!basinTextures.track,reserved:models.map(m=>m.clear),
         groundTints:[...previewGround(doc),...districtTints(districts),...modelTints(models)],districts,januaryDesign,anchorAccess,
-        xuReplacement:xuReplacements[date]},
+         xuReplacement:xuReplacement(junction,date,landmarkClears())},
         textures:basinTextures,material:fineMat,cutouts:tileCutouts,onFrame:paint});
       scene.add(streamer.group);
       streamInitMs=performance.now()-start;
@@ -350,7 +362,7 @@ async function start(){
     const active=streamer?.ready()??[];
     const amounts=new Map(active.map(t=>[tileKey(t.tile),t.detail]));
     for(const {fine,proxy,tile} of stagePairs){
-      const amount=amounts.get(tile)??0;fine.visible=amount>0;proxy.visible=amount<1;
+      const amount=regional?(amounts.get(tile)??0):1;fine.visible=amount>0;proxy.visible=amount<1;
       fine.traverse(o=>{if(o instanceof T.InstancedMesh)o.castShadow=amount>=1;});
     }
     // Reveal the infill and hide overlapping fabric in the same frame, after
@@ -867,6 +879,16 @@ async function start(){
         a.title=`${id} [${c?.status??'not packaged'}] ${c?.locator??''}`;const p=elem('p','');p.append(a);host.append(p);
       }
     };
+    if(built&&!street)for(const entry of epochEntries(date)){
+      const {id,name,state,landmark}=entry;
+      if(!landmark)continue;
+      const evidence=landmarkEvidence(landmark,entry.claims);
+      const section=elem('section','');section.id='evidence-'+id;
+      section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
+        elem('p',state.note.en),Object.assign(elem('p',state.note.zh),{className:'zh'}),
+        ...evidence.lines.map(line=>elem('p',line)));
+      appendClaims(section,evidence.claims);e.append(section);
+    }
     // The generated Shenzhenxu fabric. Its text, status, claims and design rule come from
     // basin-gen.json; the role counts come from the plan on screen.
     const appendXuFabric=(host:HTMLElement,withCounts:boolean)=>{
@@ -934,7 +956,7 @@ async function start(){
       const {context,dates}=epochRegister, selected=dates[date];
       e.append(elem('p',`Cutoff · 截止日期：${selected.cutoff}`),elem('p',context.note.en),elem('p',context.note.zh));
       appendClaims(e,[...selected.claims,...context.claims]);
-       for(const {name,state,claims} of entries.filter(entry=>!entry.state.road)){
+        for(const {name,state,claims} of entries.filter(entry=>!entry.state.road&&!entry.landmark)){
         const section=elem('section','');
         section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
           elem('p',state.note.en),elem('p',state.note.zh));

@@ -1,12 +1,11 @@
 // The Shenzhenxu crossroads frame: signed chainage along the two traced streets. No three.js, so the
 // headless basin plan (plan.ts) can derive the detail mask from it.
 import layout from '../../shenzhenxu-lod2.json';
-import {bbox,chainage,type Footprint,type P} from './geom';
+import {bbox,chainage,footprintsOverlap,type Footprint,type P} from './geom';
 import {toWorld,type RawMap} from './gis';
 import {pointAt} from './network';
-import type {BuiltDate} from '../epochs';
+import type {BuiltDate,Rect} from '../epochs';
 
-type Rect=[number,number,number,number];
 type FrontageRow={
   id:string; axis?:'jiefang'|'renmin'; side:number; start:number; front:number; depth:number;
   bays:number[]; heights:number[]; uncertain?:boolean;
@@ -57,16 +56,18 @@ export function crossroads(map:RawMap){
   return {at,world,patch:bounds(layout.patch),clear:bounds(layout.clear),baselineClear:bounds(layout.baselineClear)};
 }
 
-/** Replacement strips follow individual bays around bends and leave the blocks behind them intact. */
-export function xuReplacement(xr:ReturnType<typeof crossroads>,date:BuiltDate):Footprint[]{
-  if(date==='baseline'){
-    const [l,t,r,b]=xr.baselineClear;
-    return [{x:(l+r)/2,z:(t+b)/2,w:r-l,d:b-t,a:0}];
-  }
+const rectangle=([l,t,r,b]:Rect):Footprint=>({x:(l+r)/2,z:(t+b)/2,w:r-l,d:b-t,a:0});
+
+/** One envelope per authored bay, shared by the close-up mesh and the replacement mask. */
+export function xuBays(xr:ReturnType<typeof crossroads>,date:BuiltDate,reserved:readonly Rect[]=[]){
+  const cuts=reserved.map(rectangle);
+  let index=0;
   return xuRows(date).flatMap(row=>{
     const v=row.front*row.side;
     let start=row.start;
     return row.bays.flatMap((width,i)=>{
+      const bayIndex=index++;
+      const u0=start;
       const u=start+width/2;
       start+=width;
       const a=xuBayAngle(xr.world,row,u,v);
@@ -85,8 +86,15 @@ export function xuReplacement(xr:ReturnType<typeof crossroads>,date:BuiltDate):F
         return Math.abs((x-bay.x)*Math.cos(a)+(z-bay.z)*Math.sin(a));
       }));
       bay.w+=2*shear;
-      return row.style==='gallery'&&i>=row.bays.length-2?
+      const footprints=row.style==='gallery'&&i>=row.bays.length-2?
         [bay,at(u,v-row.side*.65,width+.6,1.65)]:[bay];
+      if(cuts.some(cut=>footprints.some(f=>footprintsOverlap(cut,f))))return [];
+      return [{row,i,u0,u,v,width,a,footprints,bayIndex}];
     });
   });
+}
+
+/** Replacement strips follow surviving bays around bends and leave the blocks behind them intact. */
+export function xuReplacement(xr:ReturnType<typeof crossroads>,date:BuiltDate,reserved:readonly Rect[]=[]):Footprint[]{
+  return date==='baseline'?[rectangle(xr.baselineClear)]:xuBays(xr,date,reserved).flatMap(bay=>bay.footprints);
 }

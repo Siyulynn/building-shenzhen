@@ -72,7 +72,9 @@ for row in rows:
         section, x, y, claim = detail_anchors[key]
         at = from_detail(source["details"][section], [x, y])
         claims.append(claim)
-    if key in authored:
+    if key in source["referenceSites"]:
+        mode, note = "reference", source["referenceSites"][key]
+    elif key in authored:
         mode, note = "existing", names("沿用已制作地标或工地", "Covered by the existing landmark or works study")
     elif at is None:
         mode, note = "reference", names("尚无可用位置", "No usable location yet")
@@ -85,7 +87,7 @@ for row in rows:
     elif key == "shanghai_hotel":
         mode, note = "inferred", names("名录载1983年始建；一月工程阶段及开业时间待核",
                                       "The register gives a 1983 build year; January stage and opening are unconfirmed")
-    elif key.startswith("m82_") or key == "boya":
+    elif key.startswith("m82_"):
         mode, note = "inferred", names("地图地名示意；一月建筑形态和使用状态待核", "Map-label proxy; January fabric and use not established")
     else:
         if date[:4] > source["cutoff"][:4]:
@@ -101,9 +103,6 @@ for row in rows:
         mode, note = "reference", names("地图位置与水体冲突，暂不移动或填塘", "Schematic point conflicts with water; do not relocate or fill the pond")
     if key == "m82_sungang_station":
         mode, note = "reference", names("既有笋岗货场地点；股道与站房未确定", "Known freight-yard locality; track and shed layout unresolved")
-    if key == "boya":
-        # The register shares one frontage point. Offset the two illustrative shop masses within that frontage.
-        at[0] -= 24
     sites.append(dict(id=row["id"], name=row["name"], kind=row["kind"], at=at,
                       mode=mode, note=note, claims=claims, existing=authored.get(key)))
 

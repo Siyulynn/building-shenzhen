@@ -32,6 +32,91 @@ export function kit(kind:string):Piece[] {
     case 'market':
       for(const x of [-6,6]) for(const z of [-4,4]) part('#826c50',x,1.65,z,0.3,3.4,0.3);
       part('#9e8771',0,3.3,0,15,1.3,11,'roof');part(earth,0,0.9,0,12,1,3);break;
+    case 'shenzhen-theatre': case 'shenzhen-theatre-overview': {
+      // Local +Z faces Jiefang Road. The entrance study ends at the front block;
+      // the deeper auditorium, roof and rear elevations are design values.
+      const overview=kind==='shenzhen-theatre-overview';
+      const plaster='#bdb29c', trim='#c9bfa9', masonry='#968b77', recess='#4b4940';
+      part(masonry,0,-.65,0,27,2.8,32);
+      part(plaster,0,5.3,10,27,10.6,12);
+      part('#a99d88',0,3.9,-5.6,23,7.8,21.6);
+      part('#776253',0,7.8,-5.6,23.6,2.4,22.5,'roof');
+      part(trim,0,10.65,10,27.8,.55,12.5);
+      part(trim,0,.6,16.24,22,1.2,1.12);
+      if(overview)break;
+      for(let n=0;n<6;n++)part(masonry,0,.1+n*.09,17.72-n*.2,22,.2+n*.18,.22);
+      part(trim,0,4.67,16.23,23,.36,.56);
+      part('#a89a7d',0,8.72,16.14,11,.7,.27); // Unlettered signboard.
+      for(const x of [-11,-6.6,-2.2,2.2,6.6,11]){
+        part(trim,x,4.76,16.17,.48,7.52,.52);
+        part(trim,x,8.55,16.18,.72,.28,.62);
+      }
+      for(const x of [-8.8,-4.4,0,4.4,8.8]){
+        part(recess,x,2.66,16.04,2.65,2.72,.16);
+        part(recess,x,6.66,16.04,1.75,1.93,.14);
+        part(masonry,x,5.65,16.16,2.02,.12,.28);
+        part('#807667',x,6.66,16.16,.13,1.93,.12);
+      }
+      for(const side of [-1,1])for(const z of [-13,-9,-5,-1])
+        part(recess,side*11.52,5.9,z,.14,.85,.72);
+      break;
+    }
+    case 'xinan-restaurant': case 'xinan-restaurant-overview':
+    case 'boya-gallery': case 'boya-gallery-overview': {
+      // A two- or three-storey south-frontage shophouse in the same muted
+      // plaster, timber and masonry palette as the crossroads fabric.
+      const restaurant=kind.startsWith('xinan'),overview=kind.endsWith('-overview');
+      const w=restaurant?13.4:12.4,h=restaurant?6.55:9.2;
+      const plaster=restaurant?'#baa185':'#bcb4a2', trim=restaurant?'#a79072':'#c5bba5';
+      const masonry='#938675', frame='#766d5e', recess='#4f4c42';
+      part(masonry,0,-.65,-.25,w,2.5,12.3);
+      part(plaster,0,(h+3)/2,-.2,w,h-3,12);
+      part(plaster,0,1.5,-1.2,w,3,10);
+      part(trim,0,h+.29,-.2,w+.36,.58,12.3);
+      part(trim,0,3.02,5.74,w+.18,.27,.63);
+      if(restaurant)part('#806456',0,h+.58,-.2,w+.52,.55,12.45,'roof');
+      else part(masonry,0,h+.09,-.2,w-.56,.19,11.31);
+      if(overview)break;
+      for(const x of [-1,1])part(plaster,x*(w/2-.37),1.5,5.3,.67,3,1.14);
+      for(const x of [-.29,0,.29]){
+        part(frame,x*w,1.47,3.87,2.97,2.56,.15);
+        part(recess,x*w,1.61,3.96,2.5,2.24,.08);
+        part(trim,x*w,4.84,5.91,2.49,1.83,.18);
+        part(recess,x*w,4.86,6,2.22,1.62,.08);
+        part(frame,x*w,4.86,6.07,.095,1.62,.07);
+        if(!restaurant){
+          part(recess,x*w,7.52,5.9,2.08,1.5,.19);
+          part(frame,x*w,7.52,6.02,.095,1.5,.08);
+        }
+      }
+      part(restaurant?'#897054':'#7d8375',0,2.68,5.39,w*.8,.47,.23);
+      break;
+    }
+    case 'watchtower': case 'watchtower-overview': {
+      // Shared named-building kit with a capped parapet and narrow openings.
+      const overview=kind==='watchtower-overview';
+      const plaster='#aaa18f', brick='#897c6b', cap='#b8ae98', recess='#4d483c';
+      part(brick,0,-.65,0,5.75,2.5,5.75);
+      part(plaster,0,5.85,0,5.45,11.7,5.45);
+      part(brick,0,11.92,0,5.9,.44,5.9);
+      for(const side of [-1,1]){
+        part(cap,0,12.48,side*2.67,5.87,.76,.45);
+        part(cap,side*2.67,12.48,0,.45,.76,4.9);
+        if(overview)continue;
+        for(const y of [4.15,7.12,10.12]){
+          part(recess,0,y,side*2.735,y<7?.43:.67,.72,.10);
+          part(recess,side*2.735,y,.68,.10,.68,.42);
+        }
+        part(brick,0,8.65,side*2.751,5.5,.1,.12);
+        part(brick,side*2.751,8.65,0,.12,.1,5.5);
+        for(const x of [-1.56,1.56]){
+          part(recess,x,12.5,side*2.9,.15,.38,.05);
+          part(recess,side*2.9,12.5,x,.05,.38,.15);
+        }
+      }
+      if(!overview)part(recess,0,1.27,2.74,.92,1.9,.13);
+      break;
+    }
     case 'electronics-proxy': {
       const w=53,d=23,h=36,n=9;
       shell(w,h,d,'#d3cfbe');

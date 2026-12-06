@@ -135,6 +135,49 @@ Pre-1979 landmarks are part of the start state.
 5. **Uncertainty is visible.** The evidence drawer shows a landmark's tier, its sources and its position error.
 6. **No year branches.** Dates of existence and change come from content that cites claims (hard rule 3).
 
+## 6a. Atlas implementation (spec, 2026-12-05)
+
+The atlas already places authored models through the epoch register (`apps/snapshot-3d/municipal-epochs.json`).
+A feature's date state can carry a `model`:
+- `at`, a UTM point;
+- a `clear` rectangle that the generated fabric and Stage B yield to;
+- `parts`: kits from `src/parts.ts`, each with an offset and a yaw;
+- `coarse` dimensions for the overview.
+
+电子大厦, the government block and 国贸 use it. Landmarks use the same record, with these rules.
+
+1. **One feature per building.** The id is `landmark.<name>`, bilingual, with claims.
+   - It has one state per atlas date on which the building is shown: `opening`, `baseline`, `visit`. Each state
+     carries the `model` and the claims for that date.
+   - A date without a state means the building is not shown on that date. No code branches on a year.
+2. **A `landmark` block on the feature,** new:
+   - `tier`: `landmark` or `named` (§1);
+   - `form_from`: the photos or readings the form comes from, with their claims and dates (§5.1);
+   - `position_basis`: `map`, `photo`, `kh9` or `reconstruction`;
+   - `position_error_m`.
+
+   The evidence drawer shows all four.
+3. **The footprint is the kit's own dimensions** in metres, placed exactly at `at` with its yaw. There is no
+   search.
+   - `clear` is the footprint plus a margin.
+   - The 25 m sub-cell reservation (§2) is the game's future integration. The atlas changes no `sim-core` state.
+4. **The kit lives in `src/parts.ts`.** It is built kit-first (§5.4) from the style kit's materials and colours.
+   - It draws in the core tiles, in the overview (with `coarse` or an `overviewKit`) and in the 深圳墟 crossroads
+     close-up, where landmarks inside the patch must show.
+   - Signage is generic unless the author signs off (§4.5).
+5. **No double drawing.** When a landmark has a Stage B site (for example `b1984.shenzhen_theatre`), that site
+   becomes `reference`, so the building is drawn once.
+6. **First batch.**
+   - **深圳戏院:** tier `landmark`, shown on all three dates.
+     - Existence 1960 onward (`site.shenzhen_theatre.exists_1979`).
+     - Form from the 1984 entrance photo (`phase1.photo.1984.shenzhen_theatre_boya`) and the 1984 traffic map's
+       placement on the north side of 解放路, opposite 博雅 and 新安酒家.
+   - **The watchtowers (炮楼):** tier `named` (§6). They use a reusable watchtower kit and are flagged `lead`.
+     - The 1948 map draws no tower symbol; the 炮楼 labels on the designer's slide are added text. The 1949 memory
+       redraw (袁锦铭, 1992; unscaled) labels two by the junction and one to the south-west.
+     - The designer's reconstruction places three.
+     - The 1983 and 1984 photos show two behind the north-west corner of the 人民北路 × 解放路 crossroads.
+
 ## 6. Photo evidence for 1979–1984
 
 This inventory was compiled by an AI pass over the claim register on 2026-12-05 and spot-checked: ten claim IDs

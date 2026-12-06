@@ -19,7 +19,7 @@ import {planBasin,type GenCfg} from '../src/procgen/plan';
 import {joinRoadApproaches} from '../src/procgen/road-approaches';
 import {tileBuilder,type TileResult} from '../src/procgen/tile-build';
 import {tileOf} from '../src/procgen/tiles';
-import {createTileSource,pilotNetwork} from '../src/procgen/tile-source';
+import {createTileSource,fabricFits,pilotNetwork} from '../src/procgen/tile-source';
 import {footprintCoverage} from './coverage';
 
 const asset=(name:string)=>new URL(`../public/grid/${name}`,import.meta.url);
@@ -170,6 +170,8 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   try{
     const shops=local.coreBuildings.filter(b=>b.parent===town.id);
     expect(footprintCoverage(local.coreBuildings,town.poly).coverage).toBeGreaterThan(.55);
+    const landmarkClears=models.filter(m=>m.landmark).map(m=>m.clear);
+    expect(local.coreBuildings.every(b=>fabricFits(landmarkClears,b.x,b.z,b.w+1.2,b.d+1.2,b.a))).toBe(true);
     const streets=new Corridors();
     for(const road of pilotNetwork(g,original,overlay!).estimated.filter(r=>r.cls.startsWith('preview-')))
       streets.add(road.points,road.half,road.id);
@@ -257,13 +259,13 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
       expect(matrices?.some((x,i)=>i%16===12&&Math.abs(x-wall.x)<.01&&Math.abs(matrices[i+2]!-wall.z)<.01),b.key).toBe(true);
     }
   }
-  for(const id of ['b1984.shenzhen_theatre','b1984.xinan_restaurant','b1984.library_hongli'])
-    expect(staged.stageBSites.find(s=>s.id===id)?.plotted,id).toBe(true);
-  // 博雅 belongs south of 解放路, opposite the theatre (phase1.map.1984.dongmen_frontage). Since 解放路 was re-picked on
-  // KH-9 (2026-12-04), that frontage strip is too narrow for a site yard under the flat 18 m road exclusion. The
-  // author chose to leave it unplaced until special buildings get sub-cell placement, rather than plot it on the
-  // wrong side of the road.
-  expect(staged.stageBSites.find(s=>s.id==='b1984.boya'),'b1984.boya').toMatchObject({plotted:false,withheld:'conflict'});
+  for(const [site,model] of [['shenzhen_theatre','shenzhen-theatre'],['xinan_restaurant','xinan-restaurant'],['boya','boya']]){
+    const id='b1984.'+site;
+    expect(staged.stageBSites.find(s=>s.id===id),id).toMatchObject({mode:'reference',plotted:false});
+    expect(districts.some(d=>d.id===id),id).toBe(false);
+    expect(models.some(m=>m.id==='landmark.'+model),model).toBe(true);
+  }
+  expect(staged.stageBSites.find(s=>s.id==='b1984.library_hongli')?.plotted).toBe(true);
   // Plans the whole January basin and builds both tile levels: about 30 s alone on the reference machine since the
   // traced Shenzhenxu lane frontage (Part 1b), so it gets its own limit instead of the suite's 30 s.
 },120_000);

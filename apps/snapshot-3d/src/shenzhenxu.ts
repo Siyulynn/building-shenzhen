@@ -1,14 +1,13 @@
 import * as T from 'three';
 import layout from '../shenzhenxu-lod2.json';
 import type {P} from './procgen/geom';
-import {epochEntries,type BuiltDate} from './epochs';
+import {epochEntries,type BuiltDate,type Rect} from './epochs';
 
 export const shenzhenxu=layout;
-type Rect=[number,number,number,number];
 type Height=(x:number,z:number)=>number;
 
 // The crossroads frame lives in procgen/xu-frame.ts (no three.js) so plan.ts can use it headless.
-import {crossroads,xuBayAngle,xuRows,xuRowUV} from './procgen/xu-frame';
+import {crossroads,xuBays,xuRows,xuRowUV} from './procgen/xu-frame';
 export {crossroads};
 type Crossroads=ReturnType<typeof crossroads>;
 
@@ -75,7 +74,7 @@ export function shenzhenxuState(date:BuiltDate):{status:string;rows:ReturnType<t
   return {...layout.bookends[date],rows:xuRows(date),claims:entry.claims,note:entry.state.note};
 }
 
-export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='baseline', sharedStreets=false){
+export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='baseline', sharedStreets=false,reserved:readonly Rect[]=[]){
   const state=shenzhenxuState(date);
   const group=new T.Group(), world=xr.world;
   const photoStudy=date==='baseline';
@@ -117,93 +116,89 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
   // A shaded, recessed ground floor, projecting upper storey, and pitched
   // roof per bay. Continuous cornices share the street perspective without
   // forcing identical repeated shopfronts.
-  let bay=0;
-  for(const row of state.rows){
+  const bays=xuBays(xr,date,reserved);
+  for(const {row,i,u0,u,v,width,a,bayIndex:bay} of bays){
     // Row-local X runs along its street, and signed Z picks the side of that street.
     const uv=(along:number,across:number)=>xuRowUV(row,along,across);
     const rowGround=(a:number,b:number)=>groundAt(...uv(a,b));
-    let u0=row.start;
-    for(const [i,width] of row.bays.entries()){
-      const u=u0+width/2, s=row.side, depth=row.depth,h=row.heights[i]!;
-      const v=row.front*s, wear=bay%plasters.length, plaster=plasters[wear]!, brick=masonry[wear]!;
-      const yaw=-xuBayAngle(world,row,u,v);
-      const rowPiece=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,shape:Shape='solid')=>{
-        const [ru,rv]=uv(a,b);
-        piece(ru,y,rv,w,h,d,c,shape,yaw);
-      };
-      const box=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,trim=false)=>
-        rowPiece(a,y+h/2,b,w,h,d,c,trim?'trim':'solid');
-      const last=i===row.bays.length-1;
-      const cornerAtEnd=row.cornerAt==='end';
-      const corner=row.style==='corner'&&(cornerAtEnd?last:i===0);
-      const gallery=row.style==='gallery'&&i>=row.bays.length-2;
-      const plain=row.style==='plain';
-      const slab=photoStudy?3.15+(i%3)*.09:3.2, inset=row.arcadeDepth??.26;
-      const floor=surface(...uv(u,v))+.13, rear=v+s*depth, insetFace=v+s*inset;
-      const body=depth-inset;
-      const bayWidth=photoStudy?width-.07:width;
-      const low=Math.min(floor-1.65,...[u0,u0+width].flatMap(x=>[v,rear].map(z=>rowGround(x,z)-.35)));
-      box(u,low,v+s*depth*.5,bayWidth,floor-low,depth,stone);
-      box(u,floor,v+s*depth*.5,bayWidth,.16,depth+.32,stone);
-      box(u,floor,insetFace+s*(body-.65)*.5,bayWidth,slab,body-.65,brick);
-      box(u,floor+slab,v+s*depth*.5,bayWidth,h-slab,depth,plaster);
-      box(u,floor+slab-.12,v+s*.08,bayWidth,.27,.42,stone);
-      box(u,floor+h-.29,v+s*.01,bayWidth,.18,.36,plaster);
-      box(u,floor+slab+.02,v+s*depth-.1,bayWidth,h-slab-.02,.24,brick);
-      // One pier per shared bay boundary, plus the end pier on each free return.
-      for(const uCol of plain?[]:[u0+(photoStudy||i===0?.2:0)]){
-        box(uCol,floor,v+s*.16,.43,slab+.05,.49,plaster);
-        box(uCol,floor-.02,v+s*.15,.55,.4,.61,stone,true);
-        box(uCol,floor+slab-.23,v+s*.16,.52,.23,.55,plaster,true);
+    const s=row.side, depth=row.depth,h=row.heights[i]!;
+    const wear=bay%plasters.length, plaster=plasters[wear]!, brick=masonry[wear]!;
+    const yaw=-a;
+    const rowPiece=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,shape:Shape='solid')=>{
+      const [ru,rv]=uv(a,b);
+      piece(ru,y,rv,w,h,d,c,shape,yaw);
+    };
+    const box=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,trim=false)=>
+      rowPiece(a,y+h/2,b,w,h,d,c,trim?'trim':'solid');
+    const last=i===row.bays.length-1;
+    const cornerAtEnd=row.cornerAt==='end';
+    const corner=row.style==='corner'&&(cornerAtEnd?last:i===0);
+    const gallery=row.style==='gallery'&&i>=row.bays.length-2;
+    const plain=row.style==='plain';
+    const slab=photoStudy?3.15+(i%3)*.09:3.2, inset=row.arcadeDepth??.26;
+    const floor=surface(...uv(u,v))+.13, rear=v+s*depth, insetFace=v+s*inset;
+    const body=depth-inset;
+    const bayWidth=photoStudy?width-.07:width;
+    const low=Math.min(floor-1.65,...[u0,u0+width].flatMap(x=>[v,rear].map(z=>rowGround(x,z)-.35)));
+    box(u,low,v+s*depth*.5,bayWidth,floor-low,depth,stone);
+    box(u,floor,v+s*depth*.5,bayWidth,.16,depth+.32,stone);
+    box(u,floor,insetFace+s*(body-.65)*.5,bayWidth,slab,body-.65,brick);
+    box(u,floor+slab,v+s*depth*.5,bayWidth,h-slab,depth,plaster);
+    box(u,floor+slab-.12,v+s*.08,bayWidth,.27,.42,stone);
+    box(u,floor+h-.29,v+s*.01,bayWidth,.18,.36,plaster);
+    box(u,floor+slab+.02,v+s*depth-.1,bayWidth,h-slab-.02,.24,brick);
+    // One pier per shared bay boundary, plus the end pier on each free return.
+    for(const uCol of plain?[]:[u0+(photoStudy||i===0?.2:0)]){
+      box(uCol,floor,v+s*.16,.43,slab+.05,.49,plaster);
+      box(uCol,floor-.02,v+s*.15,.55,.4,.61,stone,true);
+      box(uCol,floor+slab-.23,v+s*.16,.52,.23,.55,plaster,true);
+    }
+    if(!plain&&last)box(u0+width-.2,floor,v+s*.16,.43,slab+.05,.49,plaster);
+    // At the crossroads return show a masonry gable with a taller, narrow
+    // opening and quoins, instead of treating the corner as a generic bay.
+    if(corner){
+      const end=cornerAtEnd?u0+width:u0, inward=cornerAtEnd?-1:1;
+      box(end+inward*.08,floor,v+s*depth/2,.24,h-.2,depth,brick);
+      box(end-inward*.06,floor+.05,v+s*depth/2,.052,2.92,depth-.12,0xa89e88);
+      box(end-inward*.06,floor+3.98,v+s*4.6,.15,1.9,1.45,dark,true);
+      box(end-inward*.12,floor+4.12,v+s*4.6,.06,1.6,.24,timber,true);
+      box(end-inward*.11,floor+.45,v+s*1.02,.18,2.25,1.44,dark,true);
+      for(let n=0;n<Math.round(h/.63);n++)box(end-inward*.065,floor+.48+n*.53,v+s*(n%2?.75:.62),.10,.14,.6,plaster,true);
+    }
+    // Shop openings and shutters are unnamed. Frontage glazing sits in
+    // front of the recessed masonry, never painted onto the arcade piers.
+    box(u+.24,floor+.19,insetFace-s*(plain?.03:.29),width*.67,2.38,.12,bay%3===0?timber:dark,true);
+    box(u-.46,floor+.21,insetFace-s*.36,.10,2.37,.12,beam,true);
+    box(u+.72,floor+.21,insetFace-s*.36,.07,2.37,.12,beam,true);
+    if(bay%4===1)box(u,floor+2.72,insetFace-s*.39,width*.53,.31,.13,0x957a56,true);
+    const upperStoreys=!photoStudy&&h>=9?2:1, storeyHeight=(h-slab)/upperStoreys;
+    for(let level=0;level<upperStoreys;level++)for(const f of [-.22,.22]){
+      const a=u+width*f, wy=floor+slab+storeyHeight*level+(storeyHeight-1.55)*.52;
+      box(a,wy,v-s*.055,width*(gallery?.29:.22),1.55,.14,dark,true);
+      box(a,wy-.05,v-s*.15,width*.28,.12,.15,stone,true);
+      if(bay%4!==0||gallery){
+        for(const t of [-.26,0,.26])box(a+t,wy+.08,v-s*.17,.09,1.4,.12,timber,true);
+        box(a,wy+.66,v-s*.18,width*.23,.09,.11,beam,true);
       }
-      if(!plain&&last)box(u0+width-.2,floor,v+s*.16,.43,slab+.05,.49,plaster);
-      // At the crossroads return show a masonry gable with a taller, narrow
-      // opening and quoins, instead of treating the corner as a generic bay.
-      if(corner){
-        const end=cornerAtEnd?u0+width:u0, inward=cornerAtEnd?-1:1;
-        box(end+inward*.08,floor,v+s*depth/2,.24,h-.2,depth,brick);
-        box(end-inward*.06,floor+.05,v+s*depth/2,.052,2.92,depth-.12,0xa89e88);
-        box(end-inward*.06,floor+3.98,v+s*4.6,.15,1.9,1.45,dark,true);
-        box(end-inward*.12,floor+4.12,v+s*4.6,.06,1.6,.24,timber,true);
-        box(end-inward*.11,floor+.45,v+s*1.02,.18,2.25,1.44,dark,true);
-        for(let n=0;n<Math.round(h/.63);n++)box(end-inward*.065,floor+.48+n*.53,v+s*(n%2?.75:.62),.10,.14,.6,plaster,true);
-      }
-      // Shop openings and shutters are unnamed. Frontage glazing sits in
-      // front of the recessed masonry, never painted onto the arcade piers.
-      box(u+.24,floor+.19,insetFace-s*(plain?.03:.29),width*.67,2.38,.12,bay%3===0?timber:dark,true);
-      box(u-.46,floor+.21,insetFace-s*.36,.10,2.37,.12,beam,true);
-      box(u+.72,floor+.21,insetFace-s*.36,.07,2.37,.12,beam,true);
-      if(bay%4===1)box(u,floor+2.72,insetFace-s*.39,width*.53,.31,.13,0x957a56,true);
-      const upperStoreys=!photoStudy&&h>=9?2:1, storeyHeight=(h-slab)/upperStoreys;
-      for(let level=0;level<upperStoreys;level++)for(const f of [-.22,.22]){
-        const a=u+width*f, wy=floor+slab+storeyHeight*level+(storeyHeight-1.55)*.52;
-        box(a,wy,v-s*.055,width*(gallery?.29:.22),1.55,.14,dark,true);
-        box(a,wy-.05,v-s*.15,width*.28,.12,.15,stone,true);
-        if(bay%4!==0||gallery){
-          for(const t of [-.26,0,.26])box(a+t,wy+.08,v-s*.17,.09,1.4,.12,timber,true);
-          box(a,wy+.66,v-s*.18,width*.23,.09,.11,beam,true);
-        }
-      }
-      if(gallery){
-        box(u,floor+slab-.06,v-s*.5,bayWidth,.23,1.08,0x88765d);
-        for(let k=1;k<=8;k++)box(u0+width*k/9,floor+slab+.16,v-s*.98,.07,1.43,.07,timber,true);
-        box(u,floor+slab+.96,v-s*.98,bayWidth,.09,.13,timber,true);
-      }
-      if((gallery||photoStudy&&bay%8===2)&&!corner){
-        box(u,floor+2.74,v-s*.7,bayWidth,.10,1.45,bay%2===0?0x7f6b51:0x938264);
-      }
-      const rise=.95+depth*.08, clay=tiles[bay%tiles.length]!;
-      rowPiece(u,floor+h,v+s*depth/2,width+.29,rise,depth+.74,clay,'roof');
-      box(u,floor+h+rise-.045,v+s*depth/2,width+.35,.115,.18,0x78604d,true);
-      box(u,floor+h-.07,v-s*.3,width+.35,.13,.16,0x766153,true);
-      box(u,floor+h-.07,rear+s*.28,width+.28,.13,.16,clay,true);
-      // Narrow cap shadows and weathered masonry accents; no image pixels.
-      for(let k=1;k<=5;k++){
-        const n=(k*17+bay*11)%23,a=u0+.42+(width-.84)*n/23;
-        const y=floor+slab+.19+(h-slab-1.05)*((k*11+bay*7)%29)/29;
-        box(a,y,v-s*.008,.07+((n+k)%4)*.043,.14+(n%4)*.11,.025,brick,true);
-      }
-      bay++;u0+=width;
+    }
+    if(gallery){
+      box(u,floor+slab-.06,v-s*.5,bayWidth,.23,1.08,0x88765d);
+      for(let k=1;k<=8;k++)box(u0+width*k/9,floor+slab+.16,v-s*.98,.07,1.43,.07,timber,true);
+      box(u,floor+slab+.96,v-s*.98,bayWidth,.09,.13,timber,true);
+    }
+    if((gallery||photoStudy&&bay%8===2)&&!corner){
+      box(u,floor+2.74,v-s*.7,bayWidth,.10,1.45,bay%2===0?0x7f6b51:0x938264);
+    }
+    const rise=.95+depth*.08, clay=tiles[bay%tiles.length]!;
+    rowPiece(u,floor+h,v+s*depth/2,width+.29,rise,depth+.74,clay,'roof');
+    box(u,floor+h+rise-.045,v+s*depth/2,width+.35,.115,.18,0x78604d,true);
+    box(u,floor+h-.07,v-s*.3,width+.35,.13,.16,0x766153,true);
+    box(u,floor+h-.07,rear+s*.28,width+.28,.13,.16,clay,true);
+    // Narrow cap shadows and weathered masonry accents; no image pixels.
+    for(let k=1;k<=5;k++){
+      const n=(k*17+bay*11)%23,a=u0+.42+(width-.84)*n/23;
+      const y=floor+slab+.19+(h-slab-1.05)*((k*11+bay*7)%29)/29;
+      box(a,y,v-s*.008,.07+((n+k)%4)*.043,.14+(n%4)*.11,.025,brick,true);
     }
   }
 
@@ -320,11 +315,11 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
     triangles+=((geos[shape].index?.count??geos[shape].getAttribute('position').count)/3)*parts.length;
   }
   const camera=():StreetView=>{
-    const pose=layout.streetCamera;
+    const pose=photoStudy?layout.streetCamera:layout.bookendStreetCamera;
     const toCamera=([u,v,h]:number[])=>point(u!,surface(u!,v!)+h!,v!).add(group.position);
     return {eye:toCamera(pose.eye),look:toCamera(pose.look),fov:pose.fov};
   };
-  return {group,camera,bays:bay,triangles,dispose:()=>{
+  return {group,camera,bays:bays.length,triangles,dispose:()=>{
     for(const child of group.children)if(child instanceof T.InstancedMesh)child.dispose();
     Object.values(geos).forEach(g=>g.dispose());
     street.dispose();pavement.material.dispose();matte.dispose();renderPlaster.dispose();group.clear();

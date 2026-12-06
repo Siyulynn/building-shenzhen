@@ -1,5 +1,10 @@
 {
   "cutoff": "1984-01-24",
+  "referenceSites": {
+    "shenzhen_theatre": {"en":"The epoch landmark supplies the theatre model; this map entry is reference only.","zh":"戏院楼体由时点地标模型表现；此处地图条目仅供参考。"},
+    "xinan_restaurant": {"en":"The epoch landmark supplies the restaurant model; this map entry is reference only.","zh":"酒家楼体由时点地标模型表现；此处地图条目仅供参考。"},
+    "boya": {"en":"The epoch landmark supplies the gallery model; this map entry is reference only.","zh":"画廊楼体由时点地标模型表现；此处地图条目仅供参考。"}
+  },
   "controls": [
     ["Luohu rail bridge", 524, 533, 203010, 2494318],
     ["Old west approach at the railway", 493, 328, 202758, 2496316],

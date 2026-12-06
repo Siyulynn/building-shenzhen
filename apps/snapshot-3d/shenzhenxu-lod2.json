@@ -13,6 +13,7 @@
   ],
   "referenceFrame": [864, 587],
   "streetCamera": {"eye": [-12.5, 2.35, 1.68], "look": [35, -5.6, 0.77], "fov": 43},
+  "bookendStreetCamera": {"eye": [1.2, 19, 1.68], "look": [-4, -35, 5.4], "fov": 50},
   "patch": [-29, -122, 91, 77],
   "clear": [-29, -111, 91, 68],
   "baselinePatch": [-29, -30, 91, 29],

@@ -15,32 +15,71 @@ type Model={
   surface?:GroundTint['kind'];
   parts:{kit:string;offset:P;yaw:number}[];
 };
+export type Landmark={
+  tier:'landmark'|'named';
+  form_from:Names&{claims:string[];dates:string[]};
+  position_basis:'map'|'photo'|'kh9'|'reconstruction';
+  position_error_m:number;
+};
 export type Delta={
-  status:'continuity'|'review'|'sourced-delta'|'sourced-stage'|'unplaced'|'proxy';
+  status:'continuity'|'review'|'sourced-delta'|'sourced-stage'|'unplaced'|'proxy'|'lead';
   note:Names;claims?:string[];omitCore?:string[];omitMunicipal?:string[];
   cover?:Record<string,Cover>;model?:Model;zones?:Omit<District,'id'>[];
   road?:{name?:Names;profile?:RoadCfg;alignment?:{basis:'interpreted';points:P[]}};
 };
-type Feature={id:string;name:Names;claims:string[];states:Partial<Record<BuiltDate,Delta>>};
+type Feature={id:string;name:Names;claims:string[];states:Partial<Record<BuiltDate,Delta>>;landmark?:Landmark};
+export function validateLandmarks(features:readonly Feature[]){
+  const hasClaims=(ids:unknown):ids is string[]=>Array.isArray(ids)&&ids.length>0&&
+    ids.every(id=>typeof id==='string'&&id.trim().length>0);
+  for(const {id,landmark,claims,states} of features){
+    if(!landmark&&!id.startsWith('landmark.'))continue;
+    if(!landmark||!id.startsWith('landmark.')||!['landmark','named'].includes(landmark.tier)||
+      !['map','photo','kh9','reconstruction'].includes(landmark.position_basis)||
+      !Number.isFinite(landmark.position_error_m)||landmark.position_error_m<=0)
+      throw Error('Invalid landmark metadata: '+id);
+    const form=landmark.form_from;
+    if(!form?.en?.trim()||!form?.zh?.trim()||!form.dates?.length||
+      !form.dates.every(d=>/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(d)))
+      throw Error('Missing or invalid landmark form reference: '+id);
+    if(!hasClaims(claims)||!hasClaims(form.claims))
+      throw Error('Missing landmark claims: '+id);
+    const entries=Object.entries(states);
+    if(!entries.length||entries.some(([date,state])=>
+      !['opening','baseline','visit'].includes(date)||!state.model?.parts.length||!hasClaims(state.claims)))
+      throw Error('Invalid landmark date state or missing state claims: '+id);
+  }
+}
 export const epochRegister={...register,features:register.features as Feature[]};
+validateLandmarks(epochRegister.features);
 export const deltaLabels:Record<Delta['status'],string>={
   continuity:'Continuity assumption · 延续假设',review:'Alignment under review · 线位待核',
   'sourced-delta':'Sourced change, interpreted geometry · 文献支持变化，几何为判读',
   'sourced-stage':'Documented stage, illustrative geometry · 有据阶段，几何为示意',
   proxy:'District or junction proxy, not a surveyed parcel · 片区或路口示意，并非实测地块',
   unplaced:'Documented, not plotted · 有据未落图',
+  lead:'Lead, provisional reconstruction · 待核线索，暂拟复原',
 };
 export function epochEntries(date:BuiltDate){
-  return epochRegister.features.flatMap(({id,name,states,claims})=>{
+  return epochRegister.features.flatMap(({id,name,states,claims,landmark})=>{
     const state=states[date];
-    return state?[{id,name:state.road?.name??name,state,claims:[...new Set([...claims,...state.claims??[]])]}]:[];
+    return state?[{id,name:state.road?.name??name,state,landmark,claims:[...new Set([...claims,...state.claims??[]])]}]:[];
   });
 }
 
 export function deriveEpoch(date:BuiltDate,map:RawMap,cfg:GenCfg,doc?:MunicipalMap){
   if(map.date!==epochRegister.baseline||doc&&doc.date!==map.date)throw Error('Epoch register requires the September baseline');
   const entries=epochEntries(date);
-  if(date==='baseline')return {map,cfg,doc,models:[],districts:[] as District[]};
+  const models=entries.flatMap(({id,name,state,claims,landmark})=>{
+    const m=state.model;
+    if(!m)return [];
+    const [w,s,e,n]=m.clear,[l,t]=toWorld([w,n]),[r,b]=toWorld([e,s]);
+    const at=toWorld(m.at);
+    const [west,south,east,north]=map.bounds as Rect;
+    if(!(w<e&&s<n&&w>=west&&s>=south&&e<=east&&n<=north&&at[0]>l&&at[0]<r&&at[1]>t&&at[1]<b))
+      throw Error('Invalid authored patch: '+id);
+    return [{...m,id,name,claims,landmark,at,clear:[l,t,r,b] as Rect}];
+  });
+  if(date==='baseline')return {map,cfg,doc,models,districts:[] as District[]};
   const omit=new Set(entries.flatMap(e=>e.state.omitCore??[]));
   const omitMunicipal=new Set(entries.flatMap(e=>e.state.omitMunicipal??[]));
   const cover=Object.assign({},...entries.map(e=>e.state.cover??{})) as Record<string,Cover>;
@@ -78,16 +117,6 @@ export function deriveEpoch(date:BuiltDate,map:RawMap,cfg:GenCfg,doc?:MunicipalM
   const crossings=new Set(layers.crossings.map(f=>f.id));
   const without=<T>(rows:Record<string,T>,test:(id:string)=>boolean)=>
     Object.fromEntries(Object.entries(rows).filter(([id])=>test(id)));
-  const models=entries.flatMap(({id,name,state,claims})=>{
-    const m=state.model;
-    if(!m)return [];
-    const [w,s,e,n]=m.clear,[l,t]=toWorld([w,n]),[r,b]=toWorld([e,s]);
-    const at=toWorld(m.at);
-    const [west,south,east,north]=map.bounds as Rect;
-    if(!(w<e&&s<n&&w>=west&&s>=south&&e<=east&&n<=north&&at[0]>l&&at[0]<r&&at[1]>t&&at[1]<b))
-      throw Error('Invalid authored patch: '+id);
-    return [{...m,id,name,claims,at,clear:[l,t,r,b] as Rect}];
-  });
   const districts=entries.flatMap(({id,state})=>(state.zones??[]).map((z,i):District|undefined=>{
     const [w,s,e,n]=z.rect,[l,t]=toWorld([w,n]),[r,b]=toWorld([e,s]);
     if(!(w<e&&s<n)||z.mix&&!Object.values(z.mix).some(weight=>weight>0)||

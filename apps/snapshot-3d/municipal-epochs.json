@@ -20,6 +20,132 @@
   },
   "features": [
     {
+      "id": "landmark.shenzhen-theatre", "name": {"en": "Shenzhen Theatre", "zh": "深圳戏院"},
+      "claims": ["site.shenzhen_theatre.exists_1979", "phase1.photo.1984.shenzhen_theatre_boya", "phase1.map.1984.dongmen_frontage"],
+      "landmark": {
+        "tier": "landmark",
+        "form_from": {
+          "en": "The year-only 1984 street view is captioned from the theatre entrance and helps identify its frontage. The entrance block and auditorium are illustrative; the photo does not establish their dimensions.",
+          "zh": "仅能定年至 1984 年的街景题注注明拍摄于戏院门口，有助于辨认沿街关系。入口楼体及礼堂为示意；照片不能确定其尺寸。",
+          "claims": ["phase1.photo.1984.shenzhen_theatre_boya"], "dates": ["1984"]
+        },
+        "position_basis": "map", "position_error_m": 100
+      },
+      "states": {
+        "opening": {"status": "continuity", "claims": ["site.shenzhen_theatre.exists_1979"],
+          "note": {"en": "The theatre already existed. The later map places it on the north side of Jiefang Road; the model faces the corrected KH-9 road at its west end. Plot and dimensions are interpretive.", "zh": "戏院已存在。后期地图将其标于解放路北侧；模型朝向 KH-9 校正后的解放路西端。地块及尺寸为判读示意。"},
+          "model": {"at": [202952,2496382], "clear": [202930,2496359,202974,2496406], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [28,36,11], "overviewKit": "shenzhen-theatre-overview"}},
+        "baseline": {"status": "continuity", "claims": ["site.shenzhen_theatre.exists_1979"],
+          "note": {"en": "Retain the theatre facing the corrected KH-9 alignment. The later map indicates the frontage, not a measured plot or a September facade.", "zh": "保留朝向 KH-9 校正线位的戏院。后期地图指示沿街关系，并不提供实测地块或九月立面。"},
+          "model": {"at": [202952,2496382], "clear": [202930,2496359,202974,2496406], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [28,36,11], "overviewKit": "shenzhen-theatre-overview"}},
+        "visit": {"status": "sourced-stage", "claims": ["site.shenzhen_theatre.exists_1979", "phase1.map.1984.dongmen_frontage"],
+          "note": {"en": "The 1984 map places the theatre opposite Boya and the Xin’an Restaurant. Neither the map nor the entrance photo fixes January dimensions or a measured parcel.", "zh": "1984 年地图将戏院标于博雅及新安酒家对面。地图及入口照片均不能确定一月尺寸或实测地块。"},
+          "model": {"at": [202952,2496382], "clear": [202930,2496359,202974,2496406], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [28,36,11], "overviewKit": "shenzhen-theatre-overview"}}
+      }
+    },
+    {
+      "id": "landmark.watchtower-crossroads-near", "name": {"en": "Crossroads watchtower (near)", "zh": "十字街口炮楼（近侧）"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {"en": "Two junction photo leads inform a shared watchtower kit. The photo dates are from filenames; dimensions are illustrative.", "zh": "两张路口照片线索作为通用炮楼组件参考。照片年代来自文件名，尺寸为示意。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 25
+      },
+      "states": {
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "Earlier survival is assumed. Moved 2 m east and 5 m north from the reconstruction marker to clear the KH-9 Jiefang Road ribbon.", "zh": "早期存续属假设。相对复原标记东移 2 米、北移 5 米，以避开 KH-9 解放路路带。"},
+          "model": {"at": [203170,2496391], "clear": [203166,2496387,203174,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "The tower has not been identified in the September image. Moved 2 m east and 5 m north from the reconstruction marker to clear the KH-9 Jiefang Road ribbon.", "zh": "尚未在九月影像中辨认炮楼。相对复原标记东移 2 米、北移 5 米，以避开 KH-9 解放路路带。"},
+          "model": {"at": [203170,2496391], "clear": [203166,2496387,203174,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"],
+          "note": {"en": "The junction photos do not establish the January form or plot. Moved 2 m east and 5 m north from the reconstruction marker to clear the KH-9 Jiefang Road ribbon.", "zh": "路口照片不能确定一月形制或地块。相对复原标记东移 2 米、北移 5 米，以避开 KH-9 解放路路带。"},
+          "model": {"at": [203170,2496391], "clear": [203166,2496387,203174,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}}
+      }
+    },
+    {
+      "id": "landmark.watchtower-crossroads-far", "name": {"en": "Crossroads watchtower (far)", "zh": "十字街口炮楼（远侧）"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {"en": "Two junction photo leads inform a shared watchtower kit. Individual dimensions and survival dates are unconfirmed.", "zh": "两张路口照片线索作为通用炮楼组件参考。单座尺寸及存续年代待核。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 25
+      },
+      "states": {
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "Earlier survival is assumed. Retain the reconstruction marker without a road-clearance move.", "zh": "早期存续属假设。沿用复原标记，无需为避开道路而移位。"},
+          "model": {"at": [203173,2496403], "clear": [203169,2496399,203177,2496407], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "The tower has not been identified in the September image. Retain the reconstruction marker.", "zh": "尚未在九月影像中辨认炮楼。沿用复原标记。"},
+          "model": {"at": [203173,2496403], "clear": [203169,2496399,203177,2496407], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"],
+          "note": {"en": "Keep the reconstruction marker for the second junction tower. The two photo leads do not fix January survival or the exact parcel.", "zh": "第二座路口炮楼沿用复原标记。两张照片线索不能确定一月存续或确切地块。"},
+          "model": {"at": [203173,2496403], "clear": [203169,2496399,203177,2496407], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}}
+      }
+    },
+    {
+      "id": "landmark.watchtower-west", "name": {"en": "West market watchtower", "zh": "墟西炮楼"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {"en": "The junction photo leads guide the kit by analogy. An undated west-entrance frame suggests a tower on this side of the street, without establishing the placement or a matching form.", "zh": "路口照片线索仅作同类组件参考。未定年的西入口照片提示街道这一侧有炮楼，但无法确定点位或与此造型相符。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 50
+      },
+      "states": {
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "Provisional tower south of Jiefang Road at the reconstruction marker; opening-date survival is unconfirmed.", "zh": "按复原标记暂拟置于解放路南侧；开局时点是否仍存待核。"},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "Provisional tower at the reconstruction marker, not identified in the September image.", "zh": "按复原标记暂拟设置，尚未在九月影像中辨认。"},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"],
+          "note": {"en": "Retain the reconstruction marker. The undated west-entrance frame does not fix the January placement or survival.", "zh": "沿用复原标记。未定年的西入口照片不能确定一月位置或存续状态。"},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}}
+      }
+    },
+    {
+      "id": "landmark.xinan-restaurant", "name": {"en": "Xin’an Restaurant", "zh": "新安酒家"},
+      "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {
+          "en": "The year-only 1984 theatre-entrance view identifies the restaurant beside Boya. The shophouse form, dimensions and signboard are illustrative; no pre-renovation facade is established.",
+          "zh": "仅能定年至 1984 年的戏院门口街景辨认出博雅旁的酒家。街屋形制、尺寸及招牌均为示意；翻修前立面尚无依据。",
+          "claims": ["phase1.photo.1984.shenzhen_theatre_boya", "phase1.xinan.early_operation_and_rebuild"], "dates": ["1984"]
+        },
+        "position_basis": "map", "position_error_m": 50
+      },
+      "states": {
+        "opening": {"status": "continuity", "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage"],
+          "note": {"en": "The retrospective reports opening at Spring Festival 1961. Carry the restaurant back to the later map’s south frontage opposite the theatre, with an illustrative earlier street face.", "zh": "回顾资料载酒家于 1961 年春节开业。按后期地图将其回推至戏院对面的解放路南侧，早期沿街立面为示意。"},
+          "model": {"at": [202980,2496347], "clear": [202970,2496337,202990,2496357], "parts": [{"kit":"xinan-restaurant","offset":[0,0],"yaw":203}], "coarse": [14,13,7.5], "overviewKit": "xinan-restaurant-overview"}},
+        "baseline": {"status": "continuity", "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage"],
+          "note": {"en": "Retain the site between its reported 1961 opening and 1983 reopening. Its September operating status and appearance are not established.", "zh": "在所载 1961 年开业至 1983 年重新开业之间保留此地点；九月的营业状态和外观待核。"},
+          "model": {"at": [202980,2496347], "clear": [202970,2496337,202990,2496357], "parts": [{"kit":"xinan-restaurant","offset":[0,0],"yaw":203}], "coarse": [14,13,7.5], "overviewKit": "xinan-restaurant-overview"}},
+        "visit": {"status": "sourced-stage", "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+          "note": {"en": "The restaurant reportedly reopened after renovation in 1983. Show it beside Boya on the south side of Jiefang Road, opposite the theatre; the later map does not locate a measured parcel.", "zh": "据载酒家于 1983 年翻修后重新开业。示意置于解放路南侧、戏院对面、博雅旁；后期地图不提供实测地块。"},
+          "model": {"at": [202980,2496347], "clear": [202970,2496337,202990,2496357], "parts": [{"kit":"xinan-restaurant","offset":[0,0],"yaw":203}], "coarse": [14,13,7.5], "overviewKit": "xinan-restaurant-overview"}}
+      }
+    },
+    {
+      "id": "landmark.boya", "name": {"en": "Boya Gallery", "zh": "博雅"},
+      "claims": ["phase1.boya.dongmen_history", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {
+          "en": "The caption of the year-only 1984 entrance view identifies Boya in the centre, beside the restaurant. The shophouse form, dimensions and signboard are illustrative.",
+          "zh": "仅能定年至 1984 年的戏院门口街景题注指出博雅位于画面中央、在酒家旁。街屋形制、尺寸及招牌均为示意。",
+          "claims": ["phase1.photo.1984.shenzhen_theatre_boya"], "dates": ["1984"]
+        },
+        "position_basis": "map", "position_error_m": 50
+      },
+      "states": {
+        "visit": {"status": "sourced-stage", "claims": ["phase1.boya.dongmen_history", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+          "note": {"en": "Boya was founded at Dongmen in 1980, with no month given. Show it only in the January study at the frontage indicated by the later 1984 sources; the exact January parcel is unconfirmed.", "zh": "博雅于 1980 年创立，首址在东门，月份不详。仅在一月场景按 1984 年后期资料所示沿街关系表现；一月确切地块待核。"},
+          "model": {"at": [202960,2496341], "clear": [202950,2496331,202970,2496351], "parts": [{"kit":"boya-gallery","offset":[0,0],"yaw":203}], "coarse": [13,13,10], "overviewKit": "boya-gallery-overview"}}
+      }
+    },
+    {
       "id": "shenzhenxu-crossroads", "name": {"en": "Shenzhenxu crossroads", "zh": "深圳墟十字街口"},
       "claims": ["site.shenzhen_market_town.exists_1979", "phase1.map.dongmen.crossroads_early_reform", "phase1.map.kh9_1977", "atlas.shenzhenxu.street_skeleton_pre_1979", "atlas.shenzhenxu.arcaded_shophouses_pre_1979"],
       "states": {
