@@ -3,7 +3,12 @@
 **Date:** 2026-11-27  
 **Status (2026-12-05):** Parts 1 and 3 are done, and so is Part 1b (the traced street network, added after the
 designer's 2026-11-30 material). Part 2 has not started. The branch `research/gtashenzhen-review` merges with these
-done. The 深圳墟 landmarks (深圳戏院 and the 炮楼 first) follow on a new branch, per `special-buildings-policy.md`.  
+done. The 深圳墟 landmarks (深圳戏院 and the 炮楼 first) follow on a new branch, per `special-buildings-policy.md`.
+**First item after the merge, from the author's browser review (2026-12-05):** the January old-town road layering.
+Inside 深圳墟, four sources are drawn in four styles: the traced 1948 network, the KH-9 main streets, three KH-9
+row-orientation picks, and the 1984 traffic-map traces (`m84.road.jiefang-bend`, `market-lane`, `renmin-south`,
+104 m RMS). The last are misplaced duplicates that clear buildings. Decided: clip them wherever the traced network
+exists. Still open: styling by class rather than by source, and whether the row-orientation picks render as roads.  
 **Source spec:** [`docs/design/shenzhenxu-fabric-and-3d-plan.md`](shenzhenxu-fabric-and-3d-plan.md)  
 **Supporting docs:** [`gtashenzhen-and-map-granularity-review.md`](gtashenzhen-and-map-granularity-review.md), [`3d-modelling-protocol.md`](3d-modelling-protocol.md), [`docs/research/evidence-protocol.md`](../research/evidence-protocol.md)
 

@@ -27,13 +27,13 @@ const planned=(epoch:ReturnType<typeof deriveEpoch>)=>
   planMunicipal(epoch.doc!,epoch.map,epoch.cfg.roads,(x,z)=>dryAt(grid,water,x,z));
 
 describe('Shennan Road atlas reaches',()=>{
-  it('joins the January centreline from the west edge to the Huangbeiling approach, with only water and railway gaps',()=>{
+  it('joins the January centreline from the west edge to the Huangbeiling approach: rail gaps, provisional water crossings',()=>{
     const base=basinGround(grid,january.map,january.cfg);
     const net=basinNetwork(base,january.cfg);
     const parts=roadSurfaces(line(middle),january.cfg.roads[middle]!);
-    expect(parts.map(p=>p.profile.class)).toEqual(['arterial','arterial','works','works']);
-    expect(parts.slice(0,2).map(p=>[p.profile.width,p.profile.carriageway])).toEqual([[33,23],[33,23]]);
-    expect(parts.slice(2).every(p=>p.profile.carriageway===undefined)).toBe(true);
+    // The 1984 map draws this reach as a broken (unfinished) band: works throughout, no carriageway.
+    expect(parts.map(p=>p.profile.class)).toEqual(['works','works','works','works']);
+    expect(parts.every(p=>p.profile.carriageway===undefined)).toBe(true);
     const chain=[line(west),...parts.map(p=>p.points),line(approach)];
     expect(chain[0]![0]![0]).toBe(basin.window[0]);
     expect(chain[0]!.at(-1)).toEqual(chain[1]![0]);
@@ -49,7 +49,17 @@ describe('Shennan Road atlas reaches',()=>{
       ([x,z]:P)=>contains(pond,x,z),
       rail('rail-main',gen.rail['rail-main'].bed),
     ];
+    // Water (barriers 1 and 2) is crossed by exactly one provisional deck from one works piece to the next.
+    for(const [i,over] of [[1,'buji-lower'],[2,'rail-central-pond']] as const){
+      const decks=net.bridges.filter(b=>b.carries===middle&&b.over===over);
+      expect(decks,over).toHaveLength(1);
+      const [a,z]=[chain[i+1]!.at(-1)!,chain[i+2]![0]!];
+      expect(decks[0]!.span).toBeCloseTo(Math.hypot(z[0]-a[0],z[1]-a[1]),6);
+      expect(decks[0]!.name[1]).toBe('临时跨越（形式未明）');
+    }
+    // Rail beds (barriers 0 and 3) stay open gaps.
     for(const [i,inside] of barriers.entries()){
+      if(i===1||i===2)continue;
       const gap=[chain[i+1]!.at(-1)!,chain[i+2]![0]!] as P[];
       const probes=densify(gap,0.1), step=length(gap)/(probes.length-1);
       const first=probes.findIndex(inside), last=probes.length-1-[...probes].reverse().findIndex(inside);
@@ -63,14 +73,15 @@ describe('Shennan Road atlas reaches',()=>{
     const coreSurfaces=net.ribbons.filter(r=>[west,middle,approach,east].includes(r.id));
     const citySurfaces=planned(january).routes.filter(r=>[west,middle,approach,east].includes(r.id));
     expect(coreSurfaces.filter(r=>r.id===middle)).toHaveLength(4);
-    expect(citySurfaces.filter(r=>r.id===middle).map(r=>r.kind)).toEqual(['road','road','works','works']);
+    expect(citySurfaces.filter(r=>r.id===middle).map(r=>r.kind)).toEqual(['works','works','works','works']);
     expect(citySurfaces.filter(r=>r.id===approach).map(r=>[r.kind,r.width])).toEqual([['road',33]]);
     for(const surface of [...coreSurfaces,...citySurfaces]){
       const half='half' in surface?surface.half:surface.width/2;
       const footprint=[surface.points,offset(surface.points,-half),offset(surface.points,half)];
       for(const edge of footprint)expect(densify(edge,1).some(p=>barriers.some(inside=>inside(p))),surface.id).toBe(false);
     }
-    expect(net.bridges.every(b=>![west,middle,approach,east].includes(b.carries))).toBe(true);
+    expect(net.bridges.filter(b=>[west,middle,approach,east].includes(b.carries)).map(b=>b.over).sort())
+      .toEqual(['buji-lower','rail-central-pond']);
   });
 
   it('stops the September reach in Caiwuwei and keeps the undated east corridor unnamed in both early views',()=>{

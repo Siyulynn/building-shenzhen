@@ -72,10 +72,11 @@
       "states":{
         "visit":{
           "status":"sourced-delta",
-          "note":{"en":"The centreline uses a modern street template shifted to match the local KH-9 frame. Period evidence supports the Caiwuwei reach and unfinished crossings, not this line. Beyond the west bank of the lower Buji, only dry works are shown; they narrow to the small patch of ground between the retained pond and the main railway. No surface crosses water or either rail bed.","zh":"中心线以现代道路为几何模板，并按本地 KH-9 坐标校正。史料支持蔡屋围段和未建成的交叉设施，但不能确定此线位。布吉河下游西岸以东仅示意干地施工，在保留水塘与铁路主线之间缩至狭小地带。水面及两处铁路路基均无道路表面跨越。"},
+          "note":{"en":"The centreline uses a modern street template shifted to match the local KH-9 frame. Period evidence supports the reach, not this line. The 1984 traffic map draws the stretch west of the railway as a broken band and marks the railway crossing 立体交叉（未建成）, so the reach is shown as unfinished works that stop at both rail beds. The map draws the road continuous over the drainage channels, so the lower Buji and the retained pond get provisional crossings whose form (bridge, culvert or causeway) is unknown.","zh":"中心线以现代道路为几何模板，并按本地 KH-9 坐标校正。史料支持此段存在，但不能确定此线位。1984 年交通图将铁路以西一段绘为断续路带，并在铁路处标注「立体交叉（未建成）」，故此段以未完工的施工带表示，止于两处铁路路基。该图在排水河道处将道路绘为连续，故布吉河下游与保留水塘处示意临时跨越，形式（桥、涵或堤）未明。"},
           "road":{
-            "profile":{"width":33,"class":"arterial","carriageway":23,
-              "parts":[{"from":0,"to":22},{"from":23,"to":31},{"from":32,"to":41,"profile":{"width":30,"class":"works"}},{"from":42,"to":43,"profile":{"width":4,"class":"works"}}]},
+            "profile":{"width":30,"class":"works",
+              "parts":[{"from":0,"to":22},{"from":23,"to":31},{"from":32,"to":41},{"from":42,"to":43,"profile":{"width":4,"class":"works"}}],
+              "spans":[{"from":31,"to":32,"over":"buji-lower","width":30},{"from":41,"to":42,"over":"rail-central-pond","width":8}]},
             "alignment":{"basis":"interpreted","points":[
               [201944,2495986],[201950,2495987.15],[201970,2495989.79],[201990,2495990.81],[202010,2495990.48],
               [202030,2495989.06],[202050,2495986.79],[202070,2495983.98],[202090,2495980.87],[202110,2495977.53],

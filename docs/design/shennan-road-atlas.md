@@ -31,16 +31,21 @@ In January 1984 the atlas draws 深南路 as two wide pieces with a 1,028 m hole
 1. **January 1984: the 蔡屋围–railway reach.** Add one alignment, `shennan-caiwuwei-rail`
    (深南路 · 蔡屋围至铁路段 / Shennan Road · Caiwuwei to the railway), drawn only in January 1984.
    - It runs from the east end of `shangbu-east-west-corridor` to the west edge of the railway reserve.
-   - From that east end to the west bank of the lower 布吉河 it is a road, of the same class and profile as the
-     January west piece. The 1981 蔡屋围 photograph shows the road in use there (`phase1.shennan.photo.caiwuwei.1981`).
-   - From the 布吉河 to the railway it is a graded `works` corridor with no carriageway and no bridge, because both
-     crossings were unbuilt.
-   - **No surface over water.** The corridor stops at the bank of every water body it meets (the 布吉河 and the
-     retained `rail-central-pond`) and resumes on the far bank. It also breaks at every rail bed (the interpreted
-     `rail-west-corridor` and the main line). These are the "railway and drainage crossings" the 1984 map marks as
-     unbuilt.
-     - A dashed guide line across these gaps is optional, for the evidence drawer or the overlay only, and never a
-       surface.
+   - **Revised 2026-12-05, after the author's review in a browser.** The first version kept every water body open,
+     on the reading that the 1984 map's "railway and drainage crossings" were all unbuilt. That overread the claim:
+     its own note limits it to "a negative check against drawing a finished interchange". The map detail
+     (`detail_3.jpg`) shows three things.
+     - The label 立体交叉（未建成） sits at the railway crossing.
+     - The road is drawn as a broken band west of the railway, which most likely means unfinished.
+     - The road is drawn continuous over the drainage channels.
+   - **So the whole reach is unfinished `works`.** It is a graded corridor with no carriageway, and it stops at both
+     rail beds: the interpreted `rail-west-corridor` and the main line.
+   - **Provisional crossings over water** (`spans` in the road profile). Over the lower 布吉河 and the retained
+     `rail-central-pond`, a low deck joins the bank vertices.
+     - Its form (bridge, culvert or causeway) is unknown, so it carries no clearance claim.
+     - Its name in the data is 临时跨越（形式未明）/ "Provisional crossing (form unknown)".
+   - The 1981 蔡屋围 photograph (`phase1.shennan.photo.caiwuwei.1981`) shows the road in use at 蔡屋围 itself, which is
+     the west piece. It does not date this reach.
    - **Frame shift.** Use the measured KH-9 offset from the OSM frame, about (−14, +8) m in atlas metres after the
      −50 m OSM correction, measured at the old-town crossroads and the railway.
    - **Geometry.** There is no period centreline. Use the modern OSM centreline of 深南中路/深南东路 as a template,
@@ -62,8 +67,8 @@ In January 1984 the atlas draws 深南路 as two wide pieces with a 1,028 m hole
 3. **The railway gap stays.**
    - Between the two edges of the railway reserve there is no road surface and no bridge in January 1984.
    - The modelled main-line bed stands in for the reserve.
-   - The gap at the main line is no wider than the bed plus 10 m on each side. The same limit applies at each other
-     allowed gap in rule 1.
+   - The gap at the main line is no wider than the bed plus 10 m on each side. The same limit applies at the
+     `rail-west-corridor` gap. Water is crossed by the provisional decks in rule 1, not left open.
 4. **Names.** In September 1980 and January 1984, the UI names the pieces as reaches of 深南路, bilingual, each with
    its claims:
    - the west piece: 深南路（上步—蔡屋围段）/ Shennan Road (Shangbu–Caiwuwei), in 1980 and 1984;
@@ -99,7 +104,9 @@ In January 1984 the atlas draws 深南路 as two wide pieces with a 1,028 m hole
 - **Continuity.** In January 1984 the 深南路 pieces form one chain from the west edge of the core window to
   `m84.road.shennan-huangbeiling`.
   - It is tested along the interpreted centreline.
-  - Its only gaps are the allowed ones in rules 1 and 3: water bodies and rail beds, each within its limit.
+  - Its only gaps are the two rail beds (rules 1 and 3), each within its limit.
+  - The 布吉河 and the pond are each crossed by exactly one provisional deck, whose ends meet the adjacent works
+    pieces.
 - **Not before its time.** In September 1980 the chain still ends inside 蔡屋围, and there is no
   `shennan-caiwuwei-rail`.
 - **Names.** Every piece named 深南路 cites at least one claim, and the east piece is not named 深南路 before

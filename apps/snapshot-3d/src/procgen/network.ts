@@ -69,6 +69,8 @@ export interface RoadProfile {width: number; class: string; carriageway?: number
 export interface RoadCfg extends RoadProfile {
   /** Inclusive centreline vertex ranges carrying a surface; intervening spans stay open. */
   parts?: {from: number; to: number; profile?: RoadProfile}[];
+  /** Provisional crossings over water between two bank vertices of the centreline (form unknown): a low deck. */
+  spans?: {from: number; to: number; over: string; width: number}[];
 }
 export interface RailCfg {bed: number; tracks: number[]; clip?: string}
 export interface BridgeCfg {carries: string; over: string; deck_width: number; clearance_m: number; pier_spacing_m: number}
@@ -222,6 +224,23 @@ export function network(b: Basin, l: Lattice, cfg: NetCfg, rs: River[]): Network
     bridges.push({id, carries: bc.carries, over: bc.over, at: spot.at, deck, clearance: bc.clearance_m, span, name: [spot.raw.name_en, spot.raw.name_zh],
       basis: cfg.estimatedCrossings?.[id]?'estimated':spot.basis,
       boxes: bridgeBoxes(at(s0 - span / 2), at(s0 + span / 2), deck, level, bc, isRail)});
+  }
+  // Provisional crossings: a low deck between two bank vertices. The form is unknown, so the deck sits just above
+  // the banks (or the river level), with no clearance claim; it stands in for a bridge, culvert or causeway.
+  for (const [id, road] of Object.entries(cfg.roads)) for (const sp of road.spans ?? []) {
+    const line = b.lines.get(id);
+    if (!line || !Number.isInteger(sp.from) || !Number.isInteger(sp.to) || sp.to <= sp.from || sp.to >= line.points.length)
+      throw Error('Invalid provisional crossing: ' + id);
+    const a = line.points[sp.from]!, z = line.points[sp.to]!, mid: P = [(a[0] + z[0]) / 2, (a[1] + z[1]) / 2];
+    const river = riverById.get(sp.over);
+    if (!river && !b.cover.some(c => c.id === sp.over || c.parent === sp.over)) throw Error('Unknown crossing water: ' + sp.over);
+    const abut = Math.max(l.at(...a), l.at(...z)) + (LIFT.works ?? .28);
+    const level = river ? levelAt(river, ...mid) : abut - 1.5;
+    const deck = Math.max(abut, level + .8);
+    const bc: BridgeCfg = {carries: id, over: sp.over, deck_width: sp.width, clearance_m: deck - level, pier_spacing_m: 12};
+    bridges.push({id: `${id}/crossing/${sp.over}`, carries: id, over: sp.over, at: mid, deck, clearance: deck - level,
+      span: Math.hypot(z[0] - a[0], z[1] - a[1]), name: ['Provisional crossing (form unknown)', '临时跨越（形式未明）'],
+      basis: 'interpreted', boxes: bridgeBoxes(a, z, deck, level, bc, false)});
   }
   const lineProfile = (id: string, pts: P[], lift: number, radius: number) => {
     let ys = profile(l, pts, lift, radius);
