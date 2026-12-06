@@ -99,7 +99,7 @@
         "visit":{
           "status":"sourced-stage",
           "note":{"en":"The documented railway-to-Yanhe reach starts at the railway, without crossing it. This short piece runs from the railway edge to the start of the existing illustrative east alignment, using the same modern template as the Caiwuwei reach on dry ground. It is kept separate so the existing east alignment and its frontage keep their own chainage.","zh":"有据的铁路至沿河路段从铁路边起，未跨过铁路。此短段由铁路边接至既有东段示意线位起点，采用与蔡屋围段相同的现代几何模板，仅在干地。单独成段，使既有东段线位及其沿街地块的里程不变。"},
-          "road":{"name":{"en":"Shennan East Road (railway to Yanhe Road, completed December 1983)","zh":"深南东路（铁路—沿河路段，1983 年 12 月完工）"},
+          "road":{
             "profile":{"width":33,"class":"arterial","carriageway":23,"parts":[{"from":0,"to":9}]},
             "alignment":{"basis":"interpreted","points":[
               [202793.2,2496064.1],[202810,2496066.26],[202830,2496066.09],[202850,2496063.35],[202870,2496058.87],

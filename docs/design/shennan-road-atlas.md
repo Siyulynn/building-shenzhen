@@ -84,6 +84,12 @@ In January 1984 the atlas draws 深南路 as two wide pieces with a 1,028 m hole
        strip. That over-extent is flagged for the next base-map review, not changed here.
    - *1979:* the KH-9 east corridor, carried back as undated context, keeps its current treatment; this is flagged
      for the next base-map review.
+6a. **New roads do not rotate old fabric.** Roads that exist only in a later date's data (`epochAdded`) cut
+   through existing settlements but do not set their row grain, which comes from base-map roads only.
+   - Found in the second Gemini review (2026-12-05). The January reaches had turned all of `rail-market-edge`
+     from −7° to +15°, and its January plan fell from 512 buildings to 391. With the rule it is 472; the loss is now
+     only in the road's own corridor.
+   - The railway approach shows its own short name, so January no longer shows two identical 深南东路 labels.
 7. **Content is data.** All of this lives in the atlas data files (`basin-gen.json`, `municipal-epochs.json`,
    `shennan-review.json` or `stage-b-input.json`, whichever already owns the January alignments). No code branches
    on a date.

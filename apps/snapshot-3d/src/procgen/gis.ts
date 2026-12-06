@@ -5,6 +5,8 @@ type Geometry = {type: 'Point'; coordinates: number[]} | {type: 'LineString'; co
   | {type: 'Polygon'; coordinates: number[][][]};
 export interface RawFeature {
   id: string; kind: string; basis: string; name_en: string; name_zh: string; note: string; noteZh?: string;
+  /** A road that exists only in a later date's data, not in the base map. It cuts settlements but does not set their grain. */
+  epochAdded?: true;
   claims: string[]; links: string[]; geometry: Geometry;
 }
 export interface RawMap {

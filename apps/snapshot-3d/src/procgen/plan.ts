@@ -109,7 +109,9 @@ export function planBasin(g: Grid, raw: RawMap, cfg: GenCfg, relief?: HeightProx
   const buildings: Building[] = [], trees: Tree[] = [], pieces: Piece[] = [];
   const xuLanes: BasinPlan['xuLanes'] = [];
   const xu = cfg.settlement.shenzhenxu;
-  const roadLines = Object.keys(cfg.roads).map(id => b.lines.get(id)!.points);
+  // Settlements take their grain from base-map roads only: a road added for a later date cuts through existing fabric
+// but does not rotate it (the January 深南路 reaches had turned all of rail-market-edge from -7° to +15°).
+const roadLines = Object.keys(cfg.roads).filter(id => !b.lines.get(id)!.raw.epochAdded).map(id => b.lines.get(id)!.points);
   const streetAngle = (ring: P[]): number | undefined => {
     const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
     let bestD = 160, ang: number | undefined;

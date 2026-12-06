@@ -7,7 +7,7 @@ import {decode,type Meta} from '../src/grid';
 import {loadBasin,toWorld,type RawMap} from '../src/procgen/gis';
 import {contains,densify,length,nearest,offset,type P} from '../src/procgen/geom';
 import {roadSurfaces} from '../src/procgen/network';
-import {basinGround,basinNetwork,type GenCfg} from '../src/procgen/plan';
+import {basinGround,basinNetwork,planBasin,type GenCfg} from '../src/procgen/plan';
 import {dryAt,planMunicipal,type MunicipalMap} from '../src/procgen/municipal-lod0';
 import {readRelief,type ReliefPatch} from '../src/procgen/ground';
 import {applyStageB} from '../src/stage-b';
@@ -95,6 +95,21 @@ describe('Shennan Road atlas reaches',()=>{
     expect(basin.lines.get(middle)!.raw.basis).toBe('interpreted');
     expect(basin.lines.get(east)!.raw.claims).toContain('phase1.shennan.east_reach_1983');
   });
+
+  it('cuts through existing settlements without rotating them',()=>{
+    // The January reaches are epoch-added roads: rail-market-edge keeps its September grain (it had turned -7° -> +15°).
+    const september=deriveEpoch('baseline',core,cfg,doc);
+    const grain=(epoch:ReturnType<typeof deriveEpoch>)=>{
+      const counts=new Map<number,number>();
+      for(const b of planBasin(grid,epoch.map,epoch.cfg).buildings)if(b.parent.startsWith('rail-market-edge')){
+        const a=Math.round(((b.a*180/Math.PI)%90+90)%90);
+        counts.set(a,(counts.get(a)??0)+1);
+      }
+      return [...counts].sort((p,q)=>q[1]-p[1])[0]![0];
+    };
+    expect(january.map.layers.alignments!.find(f=>f.id===middle)?.epochAdded).toBe(true);
+    expect(grain(january)).toBe(grain(september));
+  },120_000);
 
   it('draws the east reach at city scale independently of Stage B and joins the Stage B eastern approach',()=>{
     const staged=applyStageB(january,grid,water,readRelief(json<ReliefPatch>('core-relief.json')));

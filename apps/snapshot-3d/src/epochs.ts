@@ -64,6 +64,7 @@ export function deriveEpoch(date:BuiltDate,map:RawMap,cfg:GenCfg,doc?:MunicipalM
       throw Error('Invalid render alignment: '+id);
     roadAlignments.set(id,{id,kind:'road',basis,name_en:name.en,name_zh:name.zh,
       note:state.note.en,noteZh:state.note.zh,claims,links:existing?.links??[],
+      ...(ids.has(id)?{}:{epochAdded:true as const}),
       geometry:{type:'LineString',coordinates:points}});
   }
   if(doc)for(const id of omitMunicipal)if(!doc.features.some(f=>f.id===id))throw Error('Unknown municipal delta: '+id);
