@@ -10,7 +10,7 @@ import {applyStageB,previewGround,stageBRegister} from '../src/stage-b';
 import {districtTints,yardProbes} from '../src/procgen/districts';
 import {loadBasin,toWorld,type RawMap} from '../src/procgen/gis';
 import {corners} from '../src/procgen/fabric';
-import {densify,nearest,type P} from '../src/procgen/geom';
+import {contains,densify,nearest,type P} from '../src/procgen/geom';
 import {Corridors,openKerbAtJunctions,type Ribbon} from '../src/procgen/network';
 import {readRelief,type ReliefPatch} from '../src/procgen/ground';
 import {buildingParts} from '../src/procgen/mesh';
@@ -86,7 +86,13 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   expect(overlay!.water_comparator).toBe(doc.water_comparator);
   expect(overlay!.features.slice(0,january.doc!.features.length)).toEqual(january.doc!.features);
   const corridors=new Set([...stageBRegister.roads.map(r=>r.id),...review.roads.map(r=>`m84.road.${r.id}`)]);
-  expect(staged.stageBRoads).toBe(corridors.size);
+  // Spring-1984 map traces are clipped out of 深圳墟's fabric envelope, where the traced network is drawn instead;
+  // m84.road.market-lane lay wholly inside it, so one fewer road survives.
+  expect(staged.stageBRoads).toBe(corridors.size-1);
+  const xuEnvelope=loadBasin(map,[]).cover.filter(a=>a.parent==='shenzhenxu-fabric');
+  for(const f of overlay!.features)if(f.id.startsWith('m84.road.')&&f.geometry.type==='LineString')
+    for(const p of f.geometry.coordinates.map(toWorld))
+      expect(xuEnvelope.some(a=>contains(a.poly,p[0]!,p[1]!)),f.id).toBe(false);
   const older=deriveEpoch('baseline',raw as unknown as RawMap,gen as unknown as GenCfg,doc);
   expect(older.cfg.roads['market-south-road']?.carriageway).toBeUndefined();
   expect(older.districts.some(d=>d.frontage)).toBe(false);
