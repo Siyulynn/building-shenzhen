@@ -117,11 +117,11 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
   // roof per bay. Continuous cornices share the street perspective without
   // forcing identical repeated shopfronts.
   const bays=xuBays(xr,date,reserved);
-  for(const {row,i,u0,u,v,width,a,bayIndex:bay} of bays){
+  for(const {row,i,u0,u,v,width,a,depth,height:h,bayIndex:bay} of bays){
     // Row-local X runs along its street, and signed Z picks the side of that street.
     const uv=(along:number,across:number)=>xuRowUV(row,along,across);
     const rowGround=(a:number,b:number)=>groundAt(...uv(a,b));
-    const s=row.side, depth=row.depth,h=row.heights[i]!;
+    const s=row.side;
     const wear=bay%plasters.length, plaster=plasters[wear]!, brick=masonry[wear]!;
     const yaw=-a;
     const rowPiece=(a:number,y:number,b:number,w:number,h:number,d:number,c:number,shape:Shape='solid')=>{

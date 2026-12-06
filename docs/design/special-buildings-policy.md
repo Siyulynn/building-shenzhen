@@ -122,8 +122,8 @@ Pre-1979 landmarks are part of the start state.
      dated map label, or a photo.
    - **Form** may come from a photo up to a few years later, if no claim records an alteration in between. The
      record carries a `form_from` note naming the photo and its date.
-     - For example, 深圳戏院 has existed since 1960 (`site.shenzhen_theatre.exists_1979`), and its form comes from
-       the year-only 1984 entrance view.
+     - For example, 深圳戏院 has existed since 1960 (`site.shenzhen_theatre.exists_1979`). A published 1970s corner
+       view shows the porch and pilasters; the year-only 1984 entrance view helps identify the frontage.
      - Strict photo windows would leave almost nothing (§6).
    - AI-generated or AI-enhanced images never count.
 2. **Budget.** For the 深圳墟 pilot, at most about 10 landmarks plus the named buildings, all inside the atlas
@@ -170,11 +170,13 @@ A feature's date state can carry a `model`:
 6. **First batch.**
    - **深圳戏院:** tier `landmark`, shown on all three dates.
      - Existence 1960 onward (`site.shenzhen_theatre.exists_1979`).
-     - Form from the 1984 entrance photo (`phase1.photo.1984.shenzhen_theatre_boya`) and the 1984 traffic map's
-       placement on the north side of 解放路, opposite 博雅 and 新安酒家.
+      - The corner view credited to 何煌友 shows the porch and upper façade (`atlas.shenzhenxu.theatre_1970s_he_huangyou_photo`).
+        The 1984 entrance view and traffic map place it on the north side of 解放路, opposite 博雅 and 新安酒家
+        (`phase1.photo.1984.shenzhen_theatre_boya`, `phase1.map.1984.dongmen_frontage`).
    - **The watchtowers (炮楼):** tier `named` (§6). They use a reusable watchtower kit and are flagged `lead`.
      - The 1948 map draws no tower symbol; the 炮楼 labels on the designer's slide are added text. The 1949 memory
-       redraw (袁锦铭, 1992; unscaled) labels two by the junction and one to the south-west.
+        redraw (袁锦铭, 1992; unscaled) labels two by the junction and one to the south-west
+        (`atlas.shenzhenxu.watchtowers_1949_memory_redraw`, `lead`).
      - The designer's reconstruction places three.
      - The 1983 and 1984 photos show two behind the north-west corner of the 人民北路 × 解放路 crossroads.
 
@@ -217,7 +219,7 @@ count. Map labels and text are listed separately. AI images are excluded.
 
 | Tier | Buildings | Evidence and status |
 |---|---|---|
-| Landmark | 深圳戏院 | Existence 1960 on (`sourced`); form from one dated (1984) entrance photo plus its map position on the 1982 and 1984 maps, which meets §1's "one dated photo plus a plan or map position". Kit-first (§5.4) until a second viewpoint exists |
+| Landmark | 深圳戏院 | Existence 1960 on (`sourced`); the 1970s corner photograph informs the façade, and the 1984 map and entrance view place it on 解放路 (§6a). The hall and roof dimensions remain interpretive. |
 | Named building now, landmark once the evidence clears | The 人民北路 corner restaurant and the two watchtowers | 1983 and 1984 frames from one viewpoint, dated only by file names (`lead`). Under §1 this is one viewpoint and no `sourced` date, so they start as kit models (a reusable watchtower kit) flagged `lead`. They are promoted when a second viewpoint or a sourced date is found |
 | Named building | 新安酒家, 博雅 (1984 map, south of 解放路), and the 1982-map civic buildings in 东门 | Kit models |
 | Named building, gated | The 解放路 west-mouth bookshop block | Only once a claim dates it before the cutoff |

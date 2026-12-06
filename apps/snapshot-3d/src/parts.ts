@@ -1,6 +1,65 @@
 // Local dimensions are art parameters in metres. Origin is the centre of the ground contact.
 type Form='box'|'roof'|'tree';
-export interface Piece {form:Form; color:string; x:number;y:number;z:number;w:number;h:number;d:number; tilt:number; ground?:'base'|'tangent'|'footing'}
+export interface Piece {form:Form; color:string; x:number;y:number;z:number;w:number;h:number;d:number; tilt:number; yaw?:number; ground?:'base'|'tangent'|'footing'}
+
+type TowerProfile={side:number;storeys:number;height:number;top:'plain'|'box-panel'|'slot-band'};
+const watchtowerProfiles:Record<string,TowerProfile>={
+  watchtower:{side:6.4,storeys:5,height:15.1,top:'plain'},
+  'watchtower-box-panel':{side:7,storeys:6,height:21.7,top:'box-panel'},
+  'watchtower-slot-band':{side:6.8,storeys:6,height:19.8,top:'slot-band'},
+};
+
+function watchtower(box:(c:string,x:number,y:number,z:number,w:number,h:number,d:number)=>void,
+                    {side,storeys,height,top}:TowerProfile,overview:boolean){
+  const render='#b9b6ae', weather='#9d9a92', streak='#6f6c66', opening='#2f3233', cap='#a7a49c';
+  const panel=top==='box-panel',slots=top==='slot-band';
+  const half=side/2, inset=.27, core=side-2*inset;
+  const parapetTop=height-(top==='plain'?.45:0), deck=parapetTop-1;
+  const wallTop=deck-(slots?.46:0);
+  box(weather,0,-.65,0,side+.2,2.5,side+.2);
+  box(render,0,wallTop/2,0,overview?side:core,wallTop,overview?side:core);
+  for(const [i,[nx,nz]] of ([[0,1],[1,0],[0,-1],[-1,0]] as const).entries()){
+    const face=(c:string,u:number,y:number,v:number,w:number,h:number,d:number)=>{
+      box(c,nz*u+nx*v,y,-nx*u+nz*v,nx?d:w,h,nx?w:d);
+    };
+    const width=i%2===0?side:core, edge=width/2;
+    if(!overview){
+      const pair=panel?1.6:1.42, window=panel?1:.84;
+      // The wall strips meet around deliberate openings; the dark back is
+      // inside the wall plane, casting no fake projecting frame.
+      const pairEdge=pair+window/2;
+      for(const sign of [-1,1])face(render,sign*(edge+pairEdge)/2,wallTop/2,half-inset/2,edge-pairEdge,wallTop,inset);
+      face(render,0,wallTop/2,half-inset/2,2*pair-window,wallTop,inset);
+      const pitch=wallTop/storeys;
+      face(render,0,(pitch-window)/4,half-inset/2,width,(pitch-window)/2,inset);
+      for(let floor=0;floor<storeys;floor++){
+        const y=(floor+.5)*pitch, gap=(floor===storeys-1?.5:1)*(pitch-window);
+        face(render,0,y+window/2+gap/2,half-inset/2,width,gap,inset);
+        for(const u of [-pair,pair])face(opening,u,y,half-inset+.015,window,window,.04);
+      }
+      for(const [u,y,w,h] of [[-2.55,wallTop*.48,.21,wallTop*.64],[2.54,wallTop*.81,.16,wallTop*.31],
+        [-.36,wallTop*.27,.09,wallTop*.39]] as const){
+        face(weather,u,y,half+.008,w,h,.019);
+      }
+      if(slots&&i===2)for(const u of [-2,1.92])face(streak,u,wallTop*.49,half+.025,.12,wallTop*.77,.05);
+    }
+    if(slots){
+      face(opening,0,deck-.23,half-.14,width,.46,.16);
+      for(const u of [-.42,-.22,0,.24,.43])face(weather,u*width,deck-.23,half-.02,.52,.46,.16);
+    }
+    face(weather,0,deck+.39,half-.17,i%2===0?side+.14:side-.47,.82,.48);
+    face(cap,0,parapetTop-.1,half-.17,i%2===0?side+.31:side-.53,.2,.56);
+  }
+  box(weather,0,deck-.08,0,side-.08,.22,side-.08);
+  if(top==='plain')box(cap,0,parapetTop+.11,half-.13,2.66,.68,.56);
+  if(panel){
+    for(const x of [-1,1])for(const z of [-1,1])
+      box(weather,x*(half-.17),height-2.18,z*(half-.17),1.1,3.45,1.1);
+    box(streak,0,height-2.31,half+.28,2.5,.17,.6);
+    box(weather,0,height-1.5,half+.29,2.5,1.5,.6);
+  }
+}
+
 export function kit(kind:string):Piece[] {
   const p:Piece[]=[];
   function part(color:string,x:number,y:number,z:number,w:number,h:number,d:number,form:Form='box',tilt=0){
@@ -33,32 +92,54 @@ export function kit(kind:string):Piece[] {
       for(const x of [-6,6]) for(const z of [-4,4]) part('#826c50',x,1.65,z,0.3,3.4,0.3);
       part('#9e8771',0,3.3,0,15,1.3,11,'roof');part(earth,0,0.9,0,12,1,3);break;
     case 'shenzhen-theatre': case 'shenzhen-theatre-overview': {
-      // Local +Z faces Jiefang Road. The entrance study ends at the front block;
-      // the deeper auditorium, roof and rear elevations are design values.
+      // Local +Z faces Jiefang Road. Retain the street end and extend the
+      // candidate auditorium behind it, with the roof ridge along its length.
       const overview=kind==='shenzhen-theatre-overview';
-      const plaster='#bdb29c', trim='#c9bfa9', masonry='#968b77', recess='#4b4940';
-      part(masonry,0,-.65,0,27,2.8,32);
-      part(plaster,0,5.3,10,27,10.6,12);
-      part('#a99d88',0,3.9,-5.6,23,7.8,21.6);
-      part('#776253',0,7.8,-5.6,23.6,2.4,22.5,'roof');
-      part(trim,0,10.65,10,27.8,.55,12.5);
-      part(trim,0,.6,16.24,22,1.2,1.12);
-      if(overview)break;
-      for(let n=0;n<6;n++)part(masonry,0,.1+n*.09,17.72-n*.2,22,.2+n*.18,.22);
-      part(trim,0,4.67,16.23,23,.36,.56);
-      part('#a89a7d',0,8.72,16.14,11,.7,.27); // Unlettered signboard.
-      for(const x of [-11,-6.6,-2.2,2.2,6.6,11]){
-        part(trim,x,4.76,16.17,.48,7.52,.52);
-        part(trim,x,8.55,16.18,.72,.28,.62);
+      const plaster='#d8d4c8', hall='#cfcabd', piers='#c4bfb2', recess='#3e4446';
+      const stair='#b9b4a8', porch=1.44;
+      part(stair,0,-.65,11.5,30,2.6,9);
+      part(stair,0,-.65,-10,26,2.6,34);
+      p[p.length-1]!.ground='footing';
+      part(hall,0,6.5,-10,26,13,34);
+      part('#8f8c86',0,13,-10,34.6,4,26.6,'roof');
+      p[p.length-1]!.yaw=Math.PI/2;
+      part('#b8b4a9',0,13,7.02,26,.27,.18);
+      part(hall,0,3.08,9.5,30,6.16,5);
+      part(plaster,0,9.15,11.25,30,6.4,8.5);
+      part(plaster,0,12.52,11.45,30.7,.44,9.8);
+      part(piers,0,12.21,11.45,30.25,.17,9.4);
+      part(piers,0,13.13,15.18,11.4,.78,.24); // Unlettered name board.
+      part(stair,0,porch/2,14.2,29.1,porch,4.2);
+      part('#a8a294',0,5.9,14.18,30.15,.22,4.25);
+      part(piers,0,6.21,14.21,30.38,.42,4.44);
+      for(const x of [-12.6,-7.56,-2.52,2.52,7.56,12.6]){
+        part(piers,x,porch+2.25,15.18,.9,4.5,.9);
       }
-      for(const x of [-8.8,-4.4,0,4.4,8.8]){
-        part(recess,x,2.66,16.04,2.65,2.72,.16);
-        part(recess,x,6.66,16.04,1.75,1.93,.14);
-        part(masonry,x,5.65,16.16,2.02,.12,.28);
-        part('#807667',x,6.66,16.16,.13,1.93,.12);
+      if(overview){
+        part(stair,0,.42,17.48,27.4,.84,2.42);
+        break;
       }
-      for(const side of [-1,1])for(const z of [-13,-9,-5,-1])
-        part(recess,side*11.52,5.9,z,.14,.85,.72);
+      for(let i=0;i<9;i++){
+        const top=porch*(i+1)/9, front=18.73-i*.27, back=16.3;
+        part(stair,0,(top-.6)/2,(front+back)/2,27.4,top+.6,front-back);
+      }
+      for(let i=0;i<=7;i++)part(plaster,(i-3.5)*4.04,9.22,15.67,.73,6.08,.45);
+      for(let i=-3;i<=3;i++)for(const y of [7.8,10.61]){
+        const x=i*4.04;
+        part(recess,x,y,15.55,1.28,1.73,.14);
+        part('#8e918b',x,y,15.65,.08,1.73,.07);
+        part(stair,x,y-.93,15.64,1.56,.14,.42);
+      }
+      for(const x of [-10.08,-5.04,0,5.04,10.08]){
+        part(recess,x,3.22,12.06,3.45,3.52,.14);
+        part('#888980',x,3.22,12.16,.14,3.52,.11);
+      }
+      for(const side of [-1,1]){
+        for(const z of [8.03,11.65,15])part(plaster,side*15.03,9.22,z,.4,6.08,.68);
+        for(const z of [9.84,13.32])for(const y of [7.8,10.61])
+          part(recess,side*15.04,y,z,.14,1.73,1.28);
+        for(const z of [-21,-15,-9,-3])part(recess,side*13.03,9.46,z,.13,.74,.65);
+      }
       break;
     }
     case 'xinan-restaurant': case 'xinan-restaurant-overview':
@@ -92,29 +173,11 @@ export function kit(kind:string):Piece[] {
       part(restaurant?'#897054':'#7d8375',0,2.68,5.39,w*.8,.47,.23);
       break;
     }
-    case 'watchtower': case 'watchtower-overview': {
-      // Shared named-building kit with a capped parapet and narrow openings.
-      const overview=kind==='watchtower-overview';
-      const plaster='#aaa18f', brick='#897c6b', cap='#b8ae98', recess='#4d483c';
-      part(brick,0,-.65,0,5.75,2.5,5.75);
-      part(plaster,0,5.85,0,5.45,11.7,5.45);
-      part(brick,0,11.92,0,5.9,.44,5.9);
-      for(const side of [-1,1]){
-        part(cap,0,12.48,side*2.67,5.87,.76,.45);
-        part(cap,side*2.67,12.48,0,.45,.76,4.9);
-        if(overview)continue;
-        for(const y of [4.15,7.12,10.12]){
-          part(recess,0,y,side*2.735,y<7?.43:.67,.72,.10);
-          part(recess,side*2.735,y,.68,.10,.68,.42);
-        }
-        part(brick,0,8.65,side*2.751,5.5,.1,.12);
-        part(brick,side*2.751,8.65,0,.12,.1,5.5);
-        for(const x of [-1.56,1.56]){
-          part(recess,x,12.5,side*2.9,.15,.38,.05);
-          part(recess,side*2.9,12.5,x,.05,.38,.15);
-        }
-      }
-      if(!overview)part(recess,0,1.27,2.74,.92,1.9,.13);
+    case 'watchtower': case 'watchtower-overview':
+    case 'watchtower-box-panel': case 'watchtower-box-panel-overview':
+    case 'watchtower-slot-band': case 'watchtower-slot-band-overview': {
+      const profile=watchtowerProfiles[kind.replace(/-overview$/,'')]!;
+      watchtower(part,profile,kind.endsWith('-overview'));
       break;
     }
     case 'electronics-proxy': {

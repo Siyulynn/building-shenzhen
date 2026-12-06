@@ -39,7 +39,7 @@ export function validateLandmarks(features:readonly Feature[]){
       throw Error('Invalid landmark metadata: '+id);
     const form=landmark.form_from;
     if(!form?.en?.trim()||!form?.zh?.trim()||!form.dates?.length||
-      !form.dates.every(d=>/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(d)))
+      !form.dates.every(d=>/^(?:\d{4}(?:-\d{2}(?:-\d{2})?)?|\d{3}0s)$/.test(d)))
       throw Error('Missing or invalid landmark form reference: '+id);
     if(!hasClaims(claims)||!hasClaims(form.claims))
       throw Error('Missing landmark claims: '+id);

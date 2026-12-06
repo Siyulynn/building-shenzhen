@@ -25,82 +25,82 @@
       "landmark": {
         "tier": "landmark",
         "form_from": {
-          "en": "The year-only 1984 street view is captioned from the theatre entrance and helps identify its frontage. The entrance block and auditorium are illustrative; the photo does not establish their dimensions.",
-          "zh": "仅能定年至 1984 年的街景题注注明拍摄于戏院门口，有助于辨认沿街关系。入口楼体及礼堂为示意；照片不能确定其尺寸。",
-          "claims": ["phase1.photo.1984.shenzhen_theatre_boya"], "dates": ["1984"]
+          "en": "He Huangyou’s published 1970s corner view shows the porch and pilasters; the exact 1976 attribution remains a lead. The year-only 1984 street view helps place the entrance. The bay dimensions and rear hall are visual estimates.",
+          "zh": "展讯刊载的何煌友 1970 年代街角照可见门廊和壁柱；具体为 1976 年仍属线索。仅能定年至 1984 年的街景有助于辨认入口位置。开间尺寸及后方礼堂为目测估计。",
+          "claims": ["atlas.shenzhenxu.theatre_1970s_he_huangyou_photo", "phase1.photo.1984.shenzhen_theatre_boya"], "dates": ["1970s","1984"]
         },
-        "position_basis": "map", "position_error_m": 100
+        "position_basis": "map", "position_error_m": 50
       },
       "states": {
         "opening": {"status": "continuity", "claims": ["site.shenzhen_theatre.exists_1979"],
           "note": {"en": "The theatre already existed. The later map places it on the north side of Jiefang Road; the model faces the corrected KH-9 road at its west end. Plot and dimensions are interpretive.", "zh": "戏院已存在。后期地图将其标于解放路北侧；模型朝向 KH-9 校正后的解放路西端。地块及尺寸为判读示意。"},
-          "model": {"at": [202952,2496382], "clear": [202930,2496359,202974,2496406], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [28,36,11], "overviewKit": "shenzhen-theatre-overview"}},
+          "model": {"at": [202952,2496382], "clear": [202928,2496358,202974,2496414], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [31,47,17], "overviewKit": "shenzhen-theatre-overview"}},
         "baseline": {"status": "continuity", "claims": ["site.shenzhen_theatre.exists_1979"],
           "note": {"en": "Retain the theatre facing the corrected KH-9 alignment. The later map indicates the frontage, not a measured plot or a September facade.", "zh": "保留朝向 KH-9 校正线位的戏院。后期地图指示沿街关系，并不提供实测地块或九月立面。"},
-          "model": {"at": [202952,2496382], "clear": [202930,2496359,202974,2496406], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [28,36,11], "overviewKit": "shenzhen-theatre-overview"}},
+          "model": {"at": [202952,2496382], "clear": [202928,2496358,202974,2496414], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [31,47,17], "overviewKit": "shenzhen-theatre-overview"}},
         "visit": {"status": "sourced-stage", "claims": ["site.shenzhen_theatre.exists_1979", "phase1.map.1984.dongmen_frontage"],
           "note": {"en": "The 1984 map places the theatre opposite Boya and the Xin’an Restaurant. Neither the map nor the entrance photo fixes January dimensions or a measured parcel.", "zh": "1984 年地图将戏院标于博雅及新安酒家对面。地图及入口照片均不能确定一月尺寸或实测地块。"},
-          "model": {"at": [202952,2496382], "clear": [202930,2496359,202974,2496406], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [28,36,11], "overviewKit": "shenzhen-theatre-overview"}}
+          "model": {"at": [202952,2496382], "clear": [202928,2496358,202974,2496414], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [31,47,17], "overviewKit": "shenzhen-theatre-overview"}}
       }
     },
     {
-      "id": "landmark.watchtower-crossroads-near", "name": {"en": "Crossroads watchtower (near)", "zh": "十字街口炮楼（近侧）"},
-      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+      "id": "landmark.watchtower-crossroads-near", "name": {"en": "Crossroads watchtower A (shorter)", "zh": "十字街口 A 炮楼（较矮）"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
       "landmark": {
         "tier": "named",
-        "form_from": {"en": "Two junction photo leads inform a shared watchtower kit. The photo dates are from filenames; dimensions are illustrative.", "zh": "两张路口照片线索作为通用炮楼组件参考。照片年代来自文件名，尺寸为示意。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "form_from": {"en": "The shorter tower in the junction view guides the raised parapet and narrow windows. Filename dates and the concealed base leave the dimensions approximate.", "zh": "路口照片中较矮的一座为抬高的女儿墙和窄窗提供参考。照片年代来自文件名，塔基被遮挡，尺寸仅为估计。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
         "position_basis": "reconstruction", "position_error_m": 25
       },
       "states": {
-        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
-          "note": {"en": "Earlier survival is assumed. Moved 2 m east and 5 m north from the reconstruction marker to clear the KH-9 Jiefang Road ribbon.", "zh": "早期存续属假设。相对复原标记东移 2 米、北移 5 米，以避开 KH-9 解放路路带。"},
-          "model": {"at": [203170,2496391], "clear": [203166,2496387,203174,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+          "note": {"en": "Earlier survival is assumed. Set 1 m east and 5 m north of the reconstruction marker to fit the footprint between the KH-9 Jiefang Road ribbon and a traced lane.", "zh": "早期存续属假设。相对复原标记东移 1 米、北移 5 米，使塔身避开 KH-9 解放路路带和描绘街巷。"},
+          "model": {"at": [203169,2496391], "clear": [203165,2496387,203173,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6.8,6.8,15.1], "overviewKit": "watchtower-overview"}},
         "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
-          "note": {"en": "The tower has not been identified in the September image. Moved 2 m east and 5 m north from the reconstruction marker to clear the KH-9 Jiefang Road ribbon.", "zh": "尚未在九月影像中辨认炮楼。相对复原标记东移 2 米、北移 5 米，以避开 KH-9 解放路路带。"},
-          "model": {"at": [203170,2496391], "clear": [203166,2496387,203174,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+          "note": {"en": "The tower has not been identified in the September image. The footprint is set 1 m east and 5 m north of the reconstruction marker to clear the road and traced lane.", "zh": "尚未在九月影像中辨认炮楼。相对复原标记东移 1 米、北移 5 米，以避开道路及描绘街巷。"},
+          "model": {"at": [203169,2496391], "clear": [203165,2496387,203173,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6.8,6.8,15.1], "overviewKit": "watchtower-overview"}},
         "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"],
-          "note": {"en": "The junction photos do not establish the January form or plot. Moved 2 m east and 5 m north from the reconstruction marker to clear the KH-9 Jiefang Road ribbon.", "zh": "路口照片不能确定一月形制或地块。相对复原标记东移 2 米、北移 5 米，以避开 KH-9 解放路路带。"},
-          "model": {"at": [203170,2496391], "clear": [203166,2496387,203174,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}}
+          "note": {"en": "The junction photos do not fix the January form or plot. The shorter model sits 1 m east and 5 m north of the reconstruction marker to clear the road and traced lane.", "zh": "路口照片不能确定一月形制或地块。较矮的模型相对复原标记东移 1 米、北移 5 米，以避开道路及描绘街巷。"},
+          "model": {"at": [203169,2496391], "clear": [203165,2496387,203173,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6.8,6.8,15.1], "overviewKit": "watchtower-overview"}}
       }
     },
     {
-      "id": "landmark.watchtower-crossroads-far", "name": {"en": "Crossroads watchtower (far)", "zh": "十字街口炮楼（远侧）"},
-      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+      "id": "landmark.watchtower-crossroads-far", "name": {"en": "Crossroads watchtower B (taller)", "zh": "十字街口 B 炮楼（较高）"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
       "landmark": {
         "tier": "named",
-        "form_from": {"en": "Two junction photo leads inform a shared watchtower kit. Individual dimensions and survival dates are unconfirmed.", "zh": "两张路口照片线索作为通用炮楼组件参考。单座尺寸及存续年代待核。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "form_from": {"en": "The taller tower’s photo leads show paired openings and a high projecting panel on the south face, with shallow projecting corners. Height and survival dates are approximate.", "zh": "较高一座的照片线索可见成对开口、南面上部凸出的方形板和微凸的塔角。高度和存续年代仅为估计。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
         "position_basis": "reconstruction", "position_error_m": 25
       },
       "states": {
-        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
-          "note": {"en": "Earlier survival is assumed. Retain the reconstruction marker without a road-clearance move.", "zh": "早期存续属假设。沿用复原标记，无需为避开道路而移位。"},
-          "model": {"at": [203173,2496403], "clear": [203169,2496399,203177,2496407], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+          "note": {"en": "Earlier survival is assumed. Set 1 m east of the reconstruction marker so the taller tower is the one closer to Renmin North Road.", "zh": "早期存续属假设。相对复原标记东移 1 米，使较高的一座更靠近人民北路。"},
+          "model": {"at": [203174,2496403], "clear": [203169,2496398,203179,2496408], "parts": [{"kit":"watchtower-box-panel","offset":[0,0],"yaw":0}], "coarse": [8,8,21.7], "overviewKit": "watchtower-box-panel-overview"}},
         "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
-          "note": {"en": "The tower has not been identified in the September image. Retain the reconstruction marker.", "zh": "尚未在九月影像中辨认炮楼。沿用复原标记。"},
-          "model": {"at": [203173,2496403], "clear": [203169,2496399,203177,2496407], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+          "note": {"en": "The tower has not been identified in the September image. Show the taller tower 1 m east of the reconstruction marker, closer to Renmin North Road.", "zh": "尚未在九月影像中辨认炮楼。较高的一座相对复原标记东移 1 米，更靠近人民北路。"},
+          "model": {"at": [203174,2496403], "clear": [203169,2496398,203179,2496408], "parts": [{"kit":"watchtower-box-panel","offset":[0,0],"yaw":0}], "coarse": [8,8,21.7], "overviewKit": "watchtower-box-panel-overview"}},
         "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"],
-          "note": {"en": "Keep the reconstruction marker for the second junction tower. The two photo leads do not fix January survival or the exact parcel.", "zh": "第二座路口炮楼沿用复原标记。两张照片线索不能确定一月存续或确切地块。"},
-          "model": {"at": [203173,2496403], "clear": [203169,2496399,203177,2496407], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}}
+          "note": {"en": "The taller tower is set 1 m east of the reconstruction marker, closer to Renmin North Road. The photos do not fix January survival or the exact parcel.", "zh": "较高的一座相对复原标记东移 1 米，更靠近人民北路。照片不能确定一月存续或确切地块。"},
+          "model": {"at": [203174,2496403], "clear": [203169,2496398,203179,2496408], "parts": [{"kit":"watchtower-box-panel","offset":[0,0],"yaw":0}], "coarse": [8,8,21.7], "overviewKit": "watchtower-box-panel-overview"}}
       }
     },
     {
-      "id": "landmark.watchtower-west", "name": {"en": "West market watchtower", "zh": "墟西炮楼"},
-      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"],
+      "id": "landmark.watchtower-west", "name": {"en": "West market watchtower C", "zh": "墟西 C 炮楼"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
       "landmark": {
         "tier": "named",
-        "form_from": {"en": "The junction photo leads guide the kit by analogy. An undated west-entrance frame suggests a tower on this side of the street, without establishing the placement or a matching form.", "zh": "路口照片线索仅作同类组件参考。未定年的西入口照片提示街道这一侧有炮楼，但无法确定点位或与此造型相符。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"], "dates": ["1983","1984"]},
-        "position_basis": "reconstruction", "position_error_m": 50
+        "form_from": {"en": "The undated west-entrance view shows a broken slot band and dark vertical marks. The junction photos guide the shared shaft form by analogy; the base and distance from the road are unresolved.", "zh": "未定年的西入口照片可见断续的顶部狭缝和竖向深色痕迹。塔身参考路口照片作同类推定；塔基和距道路的距离待核。", "claims": ["atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo", "atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 60
       },
       "states": {
-        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
           "note": {"en": "Provisional tower south of Jiefang Road at the reconstruction marker; opening-date survival is unconfirmed.", "zh": "按复原标记暂拟置于解放路南侧；开局时点是否仍存待核。"},
-          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower-slot-band","offset":[0,0],"yaw":0}], "coarse": [7.2,7.2,19.8], "overviewKit": "watchtower-slot-band-overview"}},
         "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
           "note": {"en": "Provisional tower at the reconstruction marker, not identified in the September image.", "zh": "按复原标记暂拟设置，尚未在九月影像中辨认。"},
-          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower-slot-band","offset":[0,0],"yaw":0}], "coarse": [7.2,7.2,19.8], "overviewKit": "watchtower-slot-band-overview"}},
         "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"],
           "note": {"en": "Retain the reconstruction marker. The undated west-entrance frame does not fix the January placement or survival.", "zh": "沿用复原标记。未定年的西入口照片不能确定一月位置或存续状态。"},
-          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6,6,13], "overviewKit": "watchtower-overview"}}
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower-slot-band","offset":[0,0],"yaw":0}], "coarse": [7.2,7.2,19.8], "overviewKit": "watchtower-slot-band-overview"}}
       }
     },
     {

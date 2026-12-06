@@ -7,10 +7,11 @@ import {models} from '../src/assembly';
 import {deriveEpoch,epochEntries,epochRegister,validateLandmarks} from '../src/epochs';
 import {decode,type Meta} from '../src/grid';
 import {landmarkEvidence} from '../src/landmark-evidence';
+import {kit} from '../src/parts';
 import {buildShenzhenxu,crossroads} from '../src/shenzhenxu';
 import {coreDry} from '../src/procgen/districts';
 import {corners} from '../src/procgen/fabric';
-import {bbox,footprintsOverlap,nearest} from '../src/procgen/geom';
+import {footprintsOverlap,nearest} from '../src/procgen/geom';
 import {loadBasin,type RawMap} from '../src/procgen/gis';
 import {readRelief,type ReliefPatch} from '../src/procgen/ground';
 import {dryAt,type MunicipalMap} from '../src/procgen/municipal-lod0';
@@ -62,19 +63,20 @@ it.each(dates)('shows the dated landmark placements at %s, clear of streets and 
   }
   for(const r of net.ribbons)civil.add(r.points,r.half,r.id);
   for(const [index,m] of landmarks.entries()){
-    const [x,z]=m.at,[w,d,h]=m.coarse;
-    const {kit,yaw}=m.parts[0]!;
-    const a=-yaw*Math.PI/180;
-    const outline=corners(x,z,a,w,d);
-    expect(civil.hitsFootprint(x,z,w,d,a),m.id).toBe(false);
-    expect(traced.hitsFootprint(x,z,w,d,a),m.id).toBe(false);
-    expect(net.water.hitsFootprint(x,z,w,d,a),m.id).toBe(false);
-    expect([...outline,m.at].every(([px,pz])=>coreDry(base.b,px,pz)&&dryAt(g,water,px,pz)),m.id).toBe(true);
-    const [l,t,r,b]=m.clear,[x0,z0,x1,z1]=bbox(outline);
-    expect(l<x0&&t<z0&&r>x1&&b>z1,m.id).toBe(true);
+    const [x,z]=m.at,h=m.coarse[2],yaw=m.parts[0]!.yaw*Math.PI/180;
+    const c=Math.cos(yaw),s=Math.sin(yaw),[l,t,r,b]=m.clear;
     expect(landmarks.slice(index+1).some(other=>overlaps(m.clear,other.clear)),m.id).toBe(false);
-    for(const kind of [kit,m.overviewKit!]){
-      const group=models(g,[{key:m.id,kind,x,z,yaw:-a}],base.l.at,true);
+    for(const kind of [m.parts[0]!.kit,m.overviewKit!]){
+      // Real piece footprints, including overhangs: the theatre extends much
+      // farther behind the pin than in front of it.
+      for(const p of kit(kind)){
+        const px=x+c*p.x+s*p.z,pz=z-s*p.x+c*p.z,a=-yaw-(p.yaw??0);
+        for(const network of [civil,traced,net.water])
+          expect(network.hitsFootprint(px,pz,p.w,p.d,a),m.id).toBe(false);
+        const outline=corners(px,pz,a,p.w,p.d);
+        expect([...outline,[px,pz] as const].every(([u,v])=>coreDry(base.b,u,v)&&dryAt(g,water,u,v)),m.id).toBe(true);
+      }
+      const group=models(g,[{key:m.id,kind,x,z,yaw}],base.l.at,true);
       const bounds=new T.Box3().setFromObject(group);
       expect(bounds.min.x>l&&bounds.min.z>t&&bounds.max.x<r&&bounds.max.z<b,m.id).toBe(true);
       expect(bounds.max.y).toBeGreaterThan(base.l.at(x,z)+h-1);
@@ -84,6 +86,14 @@ it.each(dates)('shows the dated landmark placements at %s, clear of streets and 
   }
   expect(epochEntries(date).filter(e=>e.id.startsWith('landmark.watchtower-')).every(e=>e.state.status==='lead')).toBe(true);
 },120_000);
+
+it('keeps the taller six-storey tower nearer Renmin North Road than tower A',()=>{
+  const line=loadBasin(map,[]).lines.get('town-cross-north-south')!.points;
+  const {models}=deriveEpoch('visit',map,cfg);
+  const a=models.find(m=>m.id===ids[1])!,b=models.find(m=>m.id===ids[2])!;
+  expect(nearest(line,...b.at).d).toBeLessThan(nearest(line,...a.at).d);
+  expect(b.coarse[2]-a.coarse[2]).toBeGreaterThan(5);
+});
 
 it('places the south-frontage pair together directly across Jiefang Road from the theatre',()=>{
   const line=loadBasin(map,[]).lines.get('town-cross-east-west')!.points;
@@ -116,7 +126,8 @@ it('publishes tier, form dates and claims, position basis and estimated error fo
 });
 
 it.each(dates)('reserves landmark space in the %s crossroads bays and their replacement masks',date=>{
-  const reserved=deriveEpoch(date,map,cfg).models.filter(m=>m.landmark).map(m=>m.clear);
+  const landmarks=deriveEpoch(date,map,cfg).models.filter(m=>m.landmark);
+  const reserved=landmarks.map(m=>m.clear);
   const clear=reserved.map(([l,t,r,b])=>({x:(l+r)/2,z:(t+b)/2,w:r-l,d:b-t,a:0}));
   const source=xuBays(junction,date),bays=xuBays(junction,date,reserved);
   const detail=buildShenzhenxu(junction,()=>8,date,true,reserved);
@@ -126,12 +137,15 @@ it.each(dates)('reserves landmark space in the %s crossroads bays and their repl
     expect(bays.every(b=>b.footprints.every(f=>clear.every(r=>!footprintsOverlap(f,r))))).toBe(true);
     if(date!=='baseline'){
       expect(bays.length).toBeLessThan(source.length);
+      const northwestCorner=bays.find(b=>b.row.id==='north-west'&&b.i===b.row.bays.length-1);
+      expect(northwestCorner).toBeDefined();
+      expect(northwestCorner!.depth).toBeLessThan(northwestCorner!.row.depth);
       expect(xuReplacement(junction,date,reserved)).toEqual(bays.flatMap(b=>b.footprints));
       const {eye,look,fov}=detail.camera();
       const camera=new T.PerspectiveCamera(fov,864/587,.12,1800);
       camera.position.copy(eye);camera.lookAt(look);camera.updateMatrixWorld();
-      for(const p of clear.slice(1,3)){
-        const point=new T.Vector3(p.x,20,p.z).project(camera);
+      for(const m of landmarks.slice(1,3)){
+        const point=new T.Vector3(m.at[0],8+m.coarse[2],m.at[1]).project(camera);
         expect(Math.abs(point.x)).toBeLessThan(1);
         expect(Math.abs(point.y)).toBeLessThan(1);
       }

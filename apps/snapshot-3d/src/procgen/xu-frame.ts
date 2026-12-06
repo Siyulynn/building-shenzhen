@@ -12,7 +12,7 @@ type FrontageRow={
 }&(
   {style:'plain'; arcadeDepth?:never; cornerAt?:never}|
   {style:'arcade'|'gallery'; arcadeDepth:number; cornerAt?:never}|
-  {style:'corner'; arcadeDepth:number; cornerAt?:'start'|'end'}
+  {style:'corner'; arcadeDepth:number; cornerAt?:'start'|'end';reservedCorner?:{centre:number;width:number;depth:number;height:number}}
 );
 
 export function xuRows(date:BuiltDate):FrontageRow[]{
@@ -65,11 +65,7 @@ export function xuBays(xr:ReturnType<typeof crossroads>,date:BuiltDate,reserved:
   return xuRows(date).flatMap(row=>{
     const v=row.front*row.side;
     let start=row.start;
-    return row.bays.flatMap((width,i)=>{
-      const bayIndex=index++;
-      const u0=start;
-      const u=start+width/2;
-      start+=width;
+    const envelope=(u:number,width:number,depth:number,i:number)=>{
       const a=xuBayAngle(xr.world,row,u,v);
       const at=(along:number,across:number,w:number,d:number)=>{
         const [x,z]=xr.world(...xuRowUV(row,along,across));
@@ -77,8 +73,8 @@ export function xuBays(xr:ReturnType<typeof crossroads>,date:BuiltDate,reserved:
       };
       // Include the roof eaves, end returns and projecting gallery. The
       // foundation and the recessed wall are inside this envelope.
-      const rear=v+row.side*row.depth;
-      const bay=at(u,(v+rear)/2,width+.75,row.depth+1.3);
+      const rear=v+row.side*depth;
+      const bay=at(u,(v+rear)/2,width+.75,depth+1.3);
       // The two traced axes aren't perpendicular. In the authored frame the
       // front and back details can shift along the bay relative to the roof.
       const shear=Math.max(...[v,rear].map(across=>{
@@ -88,8 +84,23 @@ export function xuBays(xr:ReturnType<typeof crossroads>,date:BuiltDate,reserved:
       bay.w+=2*shear;
       const footprints=row.style==='gallery'&&i>=row.bays.length-2?
         [bay,at(u,v-row.side*.65,width+.6,1.65)]:[bay];
-      if(cuts.some(cut=>footprints.some(f=>footprintsOverlap(cut,f))))return [];
-      return [{row,i,u0,u,v,width,a,footprints,bayIndex}];
+      return {a,footprints};
+    };
+    const fits=(footprints:Footprint[])=>!cuts.some(cut=>footprints.some(f=>footprintsOverlap(cut,f)));
+    return row.bays.flatMap((width,i)=>{
+      const bayIndex=index++,u0=start,u=start+width/2;
+      start+=width;
+      const full=envelope(u,width,row.depth,i);
+      const info={row,i,u0,u,v,width,depth:row.depth,height:row.heights[i]!,bayIndex};
+      if(fits(full.footprints))return [{...info,...full}];
+      // Keep the street-facing corner where its full-depth return would
+      // intersect a landmark. Both the mesh and mask use this smaller bay.
+      const end=row.style==='corner'&&row.cornerAt==='end'?row.bays.length-1:0;
+      const corner=row.style==='corner'&&i===end?row.reservedCorner:undefined;
+      if(!corner)return [];
+      const shallow=envelope(corner.centre,corner.width,corner.depth,i);
+      return fits(shallow.footprints)?[{...info,...shallow,u0:corner.centre-corner.width/2,u:corner.centre,
+        width:corner.width,depth:corner.depth,height:corner.height}]:[];
     });
   });
 }

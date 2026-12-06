@@ -161,6 +161,28 @@
   status: lead
   extracted_by: ai:gpt-6.2-sol
 
+- id: atlas.shenzhenxu.watchtowers_1949_memory_redraw
+  source: designer_2026_11_30_shenzhenxu_deck
+  locator: "Slide 13 (slide13.png), black ink inside two hatched blocks just west of the junction and inside the small southwestern hatched block below 上大街"
+  quote: "炮楼"
+  summary: "The memory redraw marks two watchtowers beside the market junction and a third farther southwest. Its caption credits an April 1992 sketch by 袁锦铭 and oral recollections for the pre-liberation 1949 town plan."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "1949, recalled later"
+  notes: "Label transcribed from the black map ink. The redraw is unscaled and retrospective: it does not survey parcels, match a particular tower to a photo, or date its survival. The 1948 newsletter scan does not draw these tower symbols."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.theatre_1970s_he_huangyou_photo
+  source: sina_2017_shenzhen_city_image_exhibition
+  locator: "Historical exhibition photographs, caption below image r2BX-fypyuve0575948.jpg"
+  quote: "深圳戏院（20世纪70年代），何煌友摄。"
+  summary: "The published caption credits 何煌友 and dates the crowd and theatre entrance photograph to the 1970s. The oblique view shows the flat porch fascia and vertical pilasters spanning two window tiers."
+  geography: "深圳戏院, Luohu"
+  reference_period: "1970s"
+  notes: "The caption and image were checked against the supplied reference crop. A separate 1976 attribution is a lead; the exhibition caption does not give that year. Photo used as form reference only."
+  status: sourced
+  extracted_by: ai:gpt-6.2-sol
+
 - id: atlas.shenzhenxu.east_gate_junction_leads
   source: phase1_shenzhenxu_dongmen_origin_article
   locator: "Section beginning 在考释“东门”在哪里之前 and paragraph beginning 黄伟文老师的观点是; modern junctions for the two east-gate locations"
