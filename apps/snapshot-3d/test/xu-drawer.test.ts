@@ -26,10 +26,11 @@ describe('Shenzhenxu fabric drawer entry', () => {
     }
   });
 
-  it('cites the three fabric claims and holds the design rule apart from history', () => {
+  it('cites the fabric and main-street claims and holds the design rule apart from history', () => {
     expect(xuDrawer!.claims).toEqual([
       'atlas.shenzhenxu.street_skeleton_pre_1979',
       'atlas.shenzhenxu.arcaded_shophouses_pre_1979',
+      'atlas.shenzhenxu.main_streets_1979_arcaded',
       'atlas.shenzhenxu.three_bay_row_unit',
     ]);
     for (const id of xuDrawer!.claims) expect(claimIds.has(id), id).toBe(true);

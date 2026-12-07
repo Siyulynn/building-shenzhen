@@ -16,6 +16,7 @@ import {toWorld,type RawMap} from './procgen/gis';
 import {buildMunicipal, dryAt, municipalTexture, overviewHeight, planMunicipal, validateMunicipal, type MunicipalMap, type MunicipalPlan} from './procgen/municipal-lod0';
 import {createStreamer} from './procgen/streamer';
 import {fabricFits} from './procgen/tile-source';
+import {roadPalette,roadTiers} from './procgen/road-display';
 import {neighbourhood,pilotSelection,tileKey,tileOf,TileCutouts} from './procgen/tiles';
 import {buildShenzhenxu,crossroads,postcardViewport,shenzhenxu,shenzhenxuState} from './shenzhenxu';
 import {deltaLabels,deriveEpoch,epochEntries,epochRegister,modelTints,type BuiltDate,type EpochModel} from './epochs';
@@ -225,11 +226,12 @@ async function start(){
     const tex=textures.get(regional?'municipal:'+date:isPhotoLayer(layerSelect.value)?'base':layerSelect.value);
     if(tex&&tex!==terrainMat.map){terrainMat.map=tex;terrainMat.needsUpdate=true;}
     if(layerSelect.value==='base'){
+      const roadKey:LegendItem[]=roadTiers.map(tier=>[roadPalette[tier].color,roadPalette[tier].label,'line']);
       const items:LegendItem[]=regional?[
         ['#79a5a8','Oct 1979 water · 1979 年 10 月水体'],['#92aeb6','Modern water fallback · 现代水体参考'],
-        ['#b49d7f','Mapped road · 底图道路','line'],['#746756','Mapped rail · 底图铁路','line'],
+        ...roadKey,['#746756','Mapped rail · 底图铁路','line'],
         ...(estimates.checked?[
-          ['#bd9067','Estimated route · 估计线路','dash'],['#b67d4e','Rail search band, not track · 铁路待核带，并非轨道','band'],
+          [roadPalette.street.color,'Estimated route · 估计线路','dash'],['#b67d4e','Rail search band, not track · 铁路待核带，并非轨道','band'],
         ] as LegendItem[]:[]),
         ...(date==='visit'?[
           ['#b3845e','Illustrative works ground · 施工地面示意'],
@@ -239,13 +241,15 @@ async function start(){
            ['#c4b08c','January design: built blocks · 一月设计：建成街区'],
            ['#ad7654','January design: graded works · 一月设计：平整工地'],
            ['#828d59','January design: civic grounds · 一月设计：机关绿地'],
-          ...(estimates.checked?[['#8c644f','May map street trace · 五月地图道路描线','dash'] as LegendItem]:[]),
+          ...(estimates.checked?[[roadPalette.street.color,'May map street trace · 五月地图道路描线','dash'] as LegendItem]:[]),
         ] as LegendItem[]:[]),
-      ]:[['#77a8ad','Water · 水'],['#92a889','Relief · 地形']];
-       setLegend('Relief & built scene · 地形与建成场景',regional?
-         getEpoch().januaryDesign?'The 100 m design map guides January land cover. Grades, building layouts and parcel edges are illustrative. 百米设计图指导一月地表。标高、建筑布局和地块边界为示意。':
-           'Shared modern relief and water references. Building layouts are illustrative. 各时点共用现代地形及水体参考，建筑布局均为示意。':
-        '2011–15 surface relief at 100 m; modern water. 2011–15 年地表高程（100 米）与现代水体。',items);
+      ]:[['#77a8ad','Water · 水'],['#92a889','Relief · 地形'],...(on?roadKey:[])];
+      const baseNote=regional?
+        getEpoch().januaryDesign?'The 100 m design map guides January land cover. Grades, building layouts and parcel edges are illustrative. 百米设计图指导一月地表。标高、建筑布局和地块边界为示意。':
+          'Shared modern relief and water references. Building layouts are illustrative. 各时点共用现代地形及水体参考，建筑布局均为示意。':
+        '2011–15 surface relief at 100 m; modern water. 2011–15 年地表高程（100 米）与现代水体。';
+      setLegend('Relief & built scene · 地形与建成场景',baseNote+(regional||on?
+        ' Road colours show map hierarchy, not paving. 道路颜色表示图示等级，不代表铺装。':''),items);
       el('layer-note').textContent=regional?
         'Modern relief and shared water references; not a historical grade or shoreline. 现代地形和共用水体参考，不代表历史标高或岸线。':'Modern relief and water. 现代地形及水体。';
     }
@@ -842,7 +846,7 @@ async function start(){
        ['A short frontage study anchored to two September street traces. R01 informs the corner and arcades but has no confirmed capture date. No shop identities or historic grades are assigned.','以九月影像的两条街道描绘为定位依据。转角和骑楼构图参考 R01，但拍摄日期未确认。不标定商铺身份或历史标高。']
        :layerSelect.value!=='base'?['The built snapshot is hidden while you inspect the dated surface. Select relief to return to the selected built date.','查看此定年地表图层时隐藏三维场景。切回地形底图可返回所选建成时点。']
        :built&&date!=='baseline'?[epochRegister.dates[date].note.en,epochRegister.dates[date].note.zh]
-       :municipalOn()?['Zoom in along the west or north pilot corridor, or choose a pilot camera below. Elsewhere the atlas stays in the municipal overview. Building shapes are illustrative; warmer ribbons mark estimated routes and wide dashed bands mark unresolved rail.','沿西部或北部试点走廊放大，或选择下方试点视角。其他地区保留市域远景。建筑为示意模型；暖色带为估计线路，宽虚线带为待核铁路。']
+        :municipalOn()?['Zoom in along the west or north pilot corridor, or choose a pilot camera below. Elsewhere the atlas stays in the municipal overview. Building shapes are illustrative. Estimated routes are dashed in the overview; wide dashed bands mark unresolved rail.','沿西部或北部试点走廊放大，或选择下方试点视角。其他地区保留市域远景。建筑为示意模型。估计线路在远景中以虚线表示，宽虚线带为待核铁路。']
       :focus==='city'?['The grid covers the municipality. The 1979 and January 1984 models are still limited to six illustrative study locations.','地形覆盖全市。1979 年初及 1984 年 1 月模型仍仅覆盖六处示意组景。']
        :date==='baseline'?['Procedural September 1980 baseline from Shangbu to the eastern uplands. Cover envelopes, alignments and crossings come from the KH-9 base map; every building, plot, tree, width and bridge structure is illustrative.','上步至东部丘陵的 1980 年 9 月程序化基准。地类范围、线位与交叉取自 KH-9 底图；建筑、田块、树木、宽度及桥梁结构均为示意。']
       :focus==='core'?['Read Shenzhenxu, Luohu/Guomao and Yumin in the same view. The optional sketch traces features on the September 1980 image, not the selected built snapshot.','同一视图查看深圳墟、罗湖国贸与渔民村。可选草图依据 1980 年 9 月影像，不代表当前建成时点。']:focuses[focus]!.notes;
@@ -1010,7 +1014,7 @@ async function start(){
         e.append(review);
       }
       if(basinOn())appendXuFabric(e,date==='baseline');
-      e.append(elem('p','Modern terrain and the October 1979 water comparator are shared across dates. Estimated routes are dashed from afar and warm-toned up close. Wide dashes are review bands, not track. 各时点共用现代地形和 1979 年 10 月水体对照。估计线路远看为虚线，近看为暖色。宽虚线带并非实际轨道。'));
+      e.append(elem('p','Modern terrain and the October 1979 water comparator are shared across dates. Estimated routes are dashed from afar; road colours show the same tiers at both scales. Wide dashes are review bands, not track. 各时点共用现代地形和 1979 年 10 月水体对照。估计线路远看为虚线；远近视图采用同一套道路分级颜色。宽虚线带并非实际轨道。'));
       e.append(elem('p','At close range a thin estuary guide stays visible where modern terrain hides the illustrative water profile. It is not a bank survey or tide level. 近景中，细线指示被现代地形遮挡的河口示意水面；不代表实测河岸或潮位。'));
       const pockets=doc.features.filter(f=>f.reasonZh&&f.geometry.type==='Polygon');
       for(const f of pockets){

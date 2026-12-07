@@ -1,10 +1,11 @@
 import {readFileSync,existsSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
-import {Mesh} from 'three';
+import {Color,InstancedMesh,Mesh} from 'three';
 import {decode,type Meta} from '../src/grid';
 import {buildMunicipal,dryAt,municipalTexture,overviewHeight,planMunicipal,validateMunicipal,waterLook,
   type MunicipalMap} from '../src/procgen/municipal-lod0';
 import type {RawMap} from '../src/procgen/gis';
+import {roadPalette} from '../src/procgen/road-display';
 import coreData from '../core-basin-gis.json';
 import gen from '../basin-gen.json';
 const core=coreData as unknown as RawMap;
@@ -67,7 +68,13 @@ describe('municipal overview',()=>{
     expect(plan.roofs.length).toBeLessThan(1000);
     expect(planMunicipal(map,core,gen.roads,()=>false).roofs).toEqual([]);
     const scene=buildMunicipal(g,plan);
-    expect(scene.group.children).toHaveLength(5);
+     const main=scene.group.getObjectByName('municipal-base-main') as Mesh;
+     const street=scene.group.getObjectByName('municipal-base-street') as Mesh;
+     const ink=(mesh:Mesh)=>new Color().fromBufferAttribute(mesh.geometry.getAttribute('color'),0).getHexString();
+     expect('#'+ink(main)).toBe(roadPalette.main.color);
+     expect('#'+ink(street)).toBe(roadPalette.street.color);
+     expect(main.renderOrder).toBeGreaterThan(street.renderOrder);
+     expect(scene.group.children.filter(o=>o instanceof InstancedMesh)).toHaveLength(2);
     expect(scene.group.children.every(o=>!o.castShadow)).toBe(true);
     scene.estimates(false);
     expect(scene.group.getObjectByName('municipal-base')?.visible).toBe(true);

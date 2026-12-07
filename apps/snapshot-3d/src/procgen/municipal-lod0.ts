@@ -3,8 +3,9 @@ import type {Grid} from '../grid';
 import {chainage, contains, densify, normals, poly, type P} from './geom';
 import {corners} from './fabric';
 import {loadBasin, toWorld, type GroundTint, type RawMap} from './gis';
-import {designTones,relief,coverTone} from './mesh';
+import {designTones,relief,coverTone,styleRoadMesh} from './mesh';
 import {Corridors,pointAt,roadSurfaces,type NetCfg} from './network';
+import {roadPalette,roadTier,roadTiers,type RoadTier} from './road-display';
 import {coreDry,districtCoverBlocked,districtFabric,districtHits,districtRoofHeight,type District} from './districts';
 import {overlaps,type TileCutouts} from './tiles';
 import {januaryGroundAt,retainedField} from './january-ground';
@@ -94,7 +95,11 @@ export function overviewHeight(g:Grid,x:number,z:number){
 
 type RenderKind='road'|'rail'|'river'|'works';
 type RenderStyle='base'|'estimate'|'review';
-interface Route {id:string; points:P[]; kind:RenderKind; style:RenderStyle; width:number}
+interface Route {id:string; points:P[]; kind:RenderKind; style:RenderStyle; width:number; display?:RoadTier}
+
+export function regionalRoadTier(profile:MunicipalFeature['roadProfile'],kind:RenderKind){
+  return kind==='road'||kind==='works'?roadTier({class:profile??(kind==='works'?'works':'main')}):undefined;
+}
 interface Cluster {x:number;z:number;size:number;height:number;depth?:number;district?:string;angle?:number}
 interface Cover {kind:string; poly:ReturnType<typeof poly>; dryOnly?:boolean; protectFields?:boolean}
 export interface MunicipalPlan {
@@ -132,17 +137,17 @@ export function planMunicipal(map:MunicipalMap,core:RawMap,roads:NetCfg['roads']
         // Use the authored widths at interrupted approaches so broad overview
         // strokes cannot extend past the banks or rail beds.
         const width=road.parts?profile.width:profile.class==='arterial'?58:widths[kind];
-        routes.push({id:l.id,points,kind,style:'base',width});
+        routes.push({id:l.id,points,kind,style:'base',width,display:roadTier(profile)});
       }
     }else{
       const kind=l.kind==='water'?'river':l.kind==='rail'?'rail':'road';
-      routes.push({id:l.id,points:l.points,kind,style:'base',width:widths[kind]});
+      routes.push({id:l.id,points:l.points,kind,style:'base',width:widths[kind],display:regionalRoadTier(undefined,kind)});
     }
   }
   for(const f of map.features)if(f.geometry.type==='LineString'){
     const style=f.render_status==='review_required'?'review':f.basis==='estimated'?'estimate':'base';
     const kind=f.id==='shangbu-clearance-west'?'works':f.kind as RenderKind;
-    routes.push({id:f.id,points:f.geometry.coordinates.map(toWorld),kind,style,
+    routes.push({id:f.id,points:f.geometry.coordinates.map(toWorld),kind,style,display:regionalRoadTier(f.roadProfile,kind),
         width:style==='review'?2*f.searchHalfWidthM!:f.roadProfile==='arterial'?48:f.roadProfile==='service'?14:
           f.id.startsWith('m84.road.')?26:widths[kind]});
   }
@@ -239,17 +244,19 @@ export function municipalTexture(g:Grid,water:Uint8Array,plan:MunicipalPlan){
   return texture;
 }
 
-const inks:Record<RenderKind,number>={rail:0x4c5051,road:0x8c644f,works:0xb89462,river:0x689b9e};
+const inks={rail:0x4c5051,river:0x689b9e};
 export function routeMesh(g:Grid,list:Route[],style:RenderStyle,at=(x:number,z:number)=>overviewHeight(g,x,z),lift=4){
-  const pos:number[]=[], indices:number[]=[], colors:number[]=[];
+  const pos:number[]=[], indices:number[]=[], colors:number[]=[],uv:number[]=[];
   const push=(route:Route,pts:P[])=>{
     const n=normals(pts),base=pos.length/3,half=route.width/2;
-    const color=new T.Color(style==='review'?0xb67d4e:inks[route.kind]);
+    const color=new T.Color(style==='review'?0xb67d4e:
+      route.kind==='rail'||route.kind==='river'?inks[route.kind]:roadPalette[route.display??(route.kind==='works'?'works':'main')].color);
     for(let i=0;i<pts.length;i++){
       const [x,z]=pts[i]!,[nx,nz]=n[i]!;
       for(const s of [-1,1]){
         const px=x+nx*half*s,pz=z+nz*half*s;
-       pos.push(px,at(px,pz)+lift,pz);
+        pos.push(px,at(px,pz)+lift,pz);
+        uv.push((s+1)/2,0);
         colors.push(color.r,color.g,color.b);
       }
       if(i){const a=base+2*(i-1);indices.push(a,a+2,a+1,a+1,a+2,a+3);}
@@ -278,6 +285,7 @@ export function routeMesh(g:Grid,list:Route[],style:RenderStyle,at=(x:number,z:n
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));
   geom.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geom.setIndex(indices);
   const mesh=new T.Mesh(geom,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,
     transparent:style==='review',opacity:style==='review'?.46:1,depthWrite:style!=='review',
@@ -288,11 +296,21 @@ export function routeMesh(g:Grid,list:Route[],style:RenderStyle,at=(x:number,z:n
 
 export function buildMunicipal(g:Grid,plan:MunicipalPlan,cut?:TileCutouts){
   const group=new T.Group();group.name='municipal-lod0';
-  const base=routeMesh(g,plan.routes,'base'), est=routeMesh(g,plan.routes,'estimate'), review=routeMesh(g,plan.routes,'review');
-  group.add(base,est,review);
+  const review=routeMesh(g,plan.routes,'review'), estimates:T.Mesh[]=[review];
+  group.add(review);cut?.apply(review.material);
+  for(const style of ['base','estimate'] as const){
+    const rows=plan.routes.filter(r=>r.style===style);
+    for(const tier of [undefined,...roadTiers]){
+      const matches=rows.filter(r=>r.display===tier);
+      if(!matches.length)continue;
+      const mesh=routeMesh(g,matches,style);
+      if(tier){styleRoadMesh(mesh,tier);mesh.name+=`-${tier}`;}
+      if(style==='estimate')estimates.push(mesh);
+      cut?.apply(mesh.material);group.add(mesh);
+    }
+  }
   const walls=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:'#c5ad8a'}),plan.roofs.length);
   const roofs=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:'#857660'}),plan.roofs.length);
-  cut?.apply(base.material);cut?.apply(est.material);cut?.apply(review.material);
   cut?.apply(walls.material,true);cut?.apply(roofs.material,true);
   const obj=new T.Object3D();
   plan.roofs.forEach(({x,z,size,height,depth=size,angle=0},i)=>{
@@ -303,5 +321,5 @@ export function buildMunicipal(g:Grid,plan:MunicipalPlan,cut?:TileCutouts){
     obj.position.y=hi+height+1;obj.scale.set(size+2,2,depth+2);obj.updateMatrix();roofs.setMatrixAt(i,obj.matrix);
   });
   group.add(walls,roofs);
-  return {group, estimates:(on:boolean)=>{est.visible=on;review.visible=on;}};
+  return {group, estimates:(on:boolean)=>{for(const mesh of estimates)mesh.visible=on;}};
 }

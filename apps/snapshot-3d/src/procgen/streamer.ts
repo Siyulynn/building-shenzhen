@@ -1,7 +1,7 @@
 import * as T from 'three';
 import BasinWorker from './basin.worker?worker&inline';
 import {tileBuilder,type PackedMesh,type TileInit,type TileReply,type TileRequest,type TileResult} from './tile-build';
-import {fabricResources,XU_REPLACED,type BuildOpts} from './mesh';
+import {fabricResources,mainRoadEdges,XU_REPLACED,type BuildOpts} from './mesh';
 import type {Arch} from './fabric';
 import {MAX_TILES,overlaps,tileKey,tileRect,type Tile,type TileBlend,type TileCutouts} from './tiles';
 
@@ -112,11 +112,12 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
       if(!mat){
         mat=loader.parse(m.material!);
         if(mat instanceof T.MeshLambertMaterial&&(m.name==='pilot-estimated-track'||m.name==='basin-tracks'))mat.map=textures?.track??null;
+        if(mat.userData.mainRoadEdge)mainRoadEdges(mat);
         if(!m.line)cutouts.apply(mat,false,true);
         materials.set(m.name,mat);
       }
       o=m.line?new T.LineSegments(geo,mat):new T.Mesh(geo,mat);
-      if(m.line)o.renderOrder=9;
+      o.renderOrder=m.renderOrder??0;
     }
     o.name=m.name;o.receiveShadow=m.receives;
     return o;

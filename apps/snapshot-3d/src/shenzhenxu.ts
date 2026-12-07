@@ -1,6 +1,10 @@
 import * as T from 'three';
+import gen from '../basin-gen.json';
 import layout from '../shenzhenxu-lod2.json';
 import type {P} from './procgen/geom';
+import {mainRoadEdges} from './procgen/mesh';
+import type {RoadProfile} from './procgen/network';
+import {roadPalette,roadTier,type RoadTier} from './procgen/road-display';
 import {epochEntries,type BuiltDate,type Rect} from './epochs';
 
 export const shenzhenxu=layout;
@@ -204,14 +208,15 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
 
   // All street geometry uses the same two trace axes, including the transverse
   // street in front of the camera. Subdivide on the junction to leave no cracks.
-  const roadPositions:number[]=[],roadColours:number[]=[];
+  const roadPositions:number[]=[],roadColours:number[]=[],roadUV:number[]=[];
   const shade=new T.Color();
-  function quad(u0:number,v0:number,u1:number,v1:number,offset:number,col:number){
+  function quad(u0:number,v0:number,u1:number,v1:number,offset:number,col:number|string,across?:(u:number,v:number)=>number){
     for(const [u,v] of [[u0,v0],[u0,v1],[u1,v0],[u1,v0],[u0,v1],[u1,v1]] as P[]){
       const p=point(u,surface(u,v)+offset,v);
       roadPositions.push(p.x,p.y,p.z);
-      shade.setHex(col).multiplyScalar(.965+.065*(.5+.5*Math.sin(u*8.4+v*14.9)));
+      shade.set(col).multiplyScalar(.965+.065*(.5+.5*Math.sin(u*8.4+v*14.9)));
       roadColours.push(shade.r,shade.g,shade.b);
+      roadUV.push(across?.(u,v)??.5,0);
     }
   }
   const [a,b,c,d]=patch, half=3.65;
@@ -219,15 +224,24 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
     const n=Math.ceil((b-a)/3);
     return Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
   };
-  function grid(a:number,b:number,c:number,d:number,offset:number,ink:number){
+  function grid(a:number,b:number,c:number,d:number,offset:number,ink:number|string,across?:(u:number,v:number)=>number){
     const us=axis(a,c),vs=axis(b,d);
-    for(let i=1;i<us.length;i++)for(let j=1;j<vs.length;j++)quad(us[i-1]!,vs[j-1]!,us[i]!,vs[j]!,offset,ink);
+    for(let i=1;i<us.length;i++)for(let j=1;j<vs.length;j++)quad(us[i-1]!,vs[j-1]!,us[i]!,vs[j]!,offset,ink,across);
   }
   // In the atlas, keep the exact streamed civil ribbons through the patch.
   // No second road surface, cut edge or competing grade at the join.
   if(!sharedStreets){
-    for(const [l,r] of [[a,-half],[-half,0],[0,half],[half,c]] as const)grid(l,-half,r,half,0,0x9b9078);
-    grid(-half,b,half,-half,0,0xa89b82);grid(-half,half,half,d,0,0xa79a80);
+    const profiles=gen.roads as Record<string,RoadProfile>;
+    const [east,south]=layout.alignments.map(id=>roadTier(profiles[id]!)) as [RoadTier,RoadTier];
+    const junction=roadPalette[east].order>=roadPalette[south].order?east:south;
+    const across=(v:number)=>(v+half)/(2*half);
+    for(const [l,r] of [[a,-half],[-half,0],[0,half],[half,c]] as const){
+      const approach=l<-half||r>half;
+      grid(l,-half,r,half,0,roadPalette[approach?east:junction].color,approach&&east==='main'?(_u,v)=>across(v):undefined);
+    }
+    const southEdge=south==='main'?(u:number)=>across(u):undefined;
+    grid(-half,b,half,-half,0,roadPalette[south].color,southEdge);
+    grid(-half,half,half,d,0,roadPalette[south].color,southEdge);
   }
   for(const k of [-1,1]){
     for(const [left,right] of [[a,-half-1.65],[half+1.65,c]] as const){
@@ -247,8 +261,10 @@ export function buildShenzhenxu(xr:Crossroads, ground:Height, date:BuiltDate='ba
   const street=new T.BufferGeometry();
   street.setAttribute('position',new T.Float32BufferAttribute(roadPositions,3));
   street.setAttribute('color',new T.Float32BufferAttribute(roadColours,3));
+  street.setAttribute('uv',new T.Float32BufferAttribute(roadUV,2));
   street.computeVertexNormals();
   const pavement=new T.Mesh(street,patina(new T.MeshLambertMaterial({vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),.32));
+  if(!sharedStreets)mainRoadEdges(pavement.material);
   pavement.name='crossroads-paving';pavement.receiveShadow=true;
   pavement.userData={group:'street',role:'road'};group.add(pavement);
 

@@ -35,6 +35,7 @@
         "claims": [
           "atlas.shenzhenxu.street_skeleton_pre_1979",
           "atlas.shenzhenxu.arcaded_shophouses_pre_1979",
+          "atlas.shenzhenxu.main_streets_1979_arcaded",
           "atlas.shenzhenxu.three_bay_row_unit"
         ],
         "note": {
@@ -77,9 +78,9 @@
     "shangbu-southern-link": {"width": 7, "class": "minor"},
     "shangbu-north-link": {"width": 6, "class": "minor"},
     "hubei-north-link": {"width": 6, "class": "minor"},
-    "town-cross-east-west": {"width": 7, "class": "street"},
-    "town-cross-north-south": {"width": 7, "class": "street"},
-    "town-north-frontage": {"width": 5, "class": "street"},
+    "town-cross-east-west": {"width": 7, "class": "street", "display": "main"},
+    "town-cross-north-south": {"width": 7, "class": "street", "display": "main"},
+    "town-north-frontage": {"width": 5, "class": "street", "display": "lane"},
     "town-south-frontage": {"width": 5, "class": "street"},
     "town-west-link": {"width": 5, "class": "street"},
     "west-riverbank-lane": {"width": 4, "class": "lane"},

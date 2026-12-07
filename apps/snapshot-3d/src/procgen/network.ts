@@ -2,9 +2,10 @@
 import {bbox, chainage, contains, densify, nearest, offset, segDist, segmentMeeting, type P, type Poly} from './geom';
 import type {Basin} from './gis';
 import type {Lattice} from './ground';
+import {roadTier,type RoadTier} from './road-display';
 
 /** A level, axis-aligned-in-its-own-frame box: centre (x, z), bottom y0, top y1, yaw `a` from +x toward +z. */
-export interface Box {x: number; z: number; y0: number; y1: number; w: number; d: number; a: number; c: number}
+export interface Box {x: number; z: number; y0: number; y1: number; w: number; d: number; a: number; c: number; display?:RoadTier}
 
 /** Segment buckets for "is this point within r of any line of this class" queries. */
 export class Corridors {
@@ -56,6 +57,7 @@ export class Corridors {
 export interface River {id: string; points: P[]; s: number[]; level: number[]; half: number; widths: number[]; downstream: 'start' | 'end'}
 export interface Ribbon {
   id: string; cls: string; points: P[]; ys: number[]; half: number;
+  display?:RoadTier;
   /** false where the ribbon spans water (bridge decks) and needs no embankment skirt. */
   skirt: boolean[];
   /** Mask ids that clear this vertex (streets only). */
@@ -65,7 +67,7 @@ export interface Bridge {id: string; carries: string; over: string; at: P; deck:
 export interface Gap {id: string; road: string; at: P; r: number}
 
 export interface RiverCfg {width: number; downstream: 'start' | 'end'}
-export interface RoadProfile {width: number; class: string; carriageway?: number}
+export interface RoadProfile {width: number; class: string; carriageway?: number; display?:RoadTier}
 export interface RoadCfg extends RoadProfile {
   /** Inclusive centreline vertex ranges carrying a surface; intervening spans stay open. */
   parts?: {from: number; to: number; profile?: RoadProfile}[];
@@ -221,9 +223,10 @@ export function network(b: Basin, l: Lattice, cfg: NetCfg, rs: River[]): Network
     const deck = Math.max(level + bc.clearance_m, abut);
     (overrides.get(bc.carries) ?? overrides.set(bc.carries, []).get(bc.carries)!)
       .push({s0, half: span / 2, deck, grade: isRail ? 0.012 : 0.04});
+    const road=cfg.roads[bc.carries];
     bridges.push({id, carries: bc.carries, over: bc.over, at: spot.at, deck, clearance: bc.clearance_m, span, name: [spot.raw.name_en, spot.raw.name_zh],
       basis: cfg.estimatedCrossings?.[id]?'estimated':spot.basis,
-      boxes: bridgeBoxes(at(s0 - span / 2), at(s0 + span / 2), deck, level, bc, isRail)});
+      boxes: bridgeBoxes(at(s0 - span / 2), at(s0 + span / 2), deck, level, bc, isRail,road&&roadTier(road))});
   }
   // Provisional crossings: a low deck between two bank vertices. The form is unknown, so the deck sits just above
   // the banks (or the river level), with no clearance claim; it stands in for a bridge, culvert or causeway.
@@ -240,7 +243,7 @@ export function network(b: Basin, l: Lattice, cfg: NetCfg, rs: River[]): Network
     const bc: BridgeCfg = {carries: id, over: sp.over, deck_width: sp.width, clearance_m: deck - level, pier_spacing_m: 12};
     bridges.push({id: `${id}/crossing/${sp.over}`, carries: id, over: sp.over, at: mid, deck, clearance: deck - level,
       span: Math.hypot(z[0] - a[0], z[1] - a[1]), name: ['Provisional crossing (form unknown)', '临时跨越（形式未明）'],
-      basis: 'interpreted', boxes: bridgeBoxes(a, z, deck, level, bc, false)});
+      basis: 'interpreted', boxes: bridgeBoxes(a, z, deck, level, bc, false,roadTier(road))});
   }
   const lineProfile = (id: string, pts: P[], lift: number, radius: number) => {
     let ys = profile(l, pts, lift, radius);
@@ -273,15 +276,16 @@ export function network(b: Basin, l: Lattice, cfg: NetCfg, rs: River[]): Network
         ? b.masks.filter(m => m.clears.includes('streets') && contains(m.poly, x, z)).map(m => m.id) : []);
       const keep = pts.map(([x, z]) => mine.every(g => Math.hypot(x - g.at[0], z - g.at[1]) > g.r));
       const runs=indexRuns(keep);
-      for (const run of runs) ribbons.push(slice({id, cls: rc.class, points: pts, ys, half: rc.width / 2, skirt, masked}, run));
+      const display=roadTier(rc);
+      for (const run of runs) ribbons.push(slice({id, cls: rc.class, display, points: pts, ys, half: rc.width / 2, skirt, masked}, run));
       if (rc.carriageway) {
         const cy = ys.map(y => y + LIFT.carriageway! - LIFT.works!);
-        for (const run of runs) ribbons.push(slice({id: id + '/carriageway', cls: rc.class==='arterial'?'pavement':'carriageway', points: pts, ys: cy,
+        for (const run of runs) ribbons.push(slice({id: id + '/carriageway', cls: rc.class==='arterial'?'pavement':'carriageway', display, points: pts, ys: cy,
           half: rc.carriageway / 2, skirt: skirt.map(() => false), masked}, run));
         if(rc.class==='arterial')for(const side of [-1,1]){
           const edge=offset(pts,side*(rc.carriageway/2+.85));
           const kerb=edge.map(([x,z],i)=>Math.max(l.at(x,z)+.15,ys[i]!+.20));
-          for(const run of runs)ribbons.push(slice({id:`${id}/edge/${side}`,cls:'paved-edge',
+          for(const run of runs)ribbons.push(slice({id:`${id}/edge/${side}`,cls:'paved-edge',display,
             points:edge,ys:kerb,half:.43,skirt:skirt.map(()=>false),masked},run));
         }
       }
@@ -381,13 +385,14 @@ function slice(r: Ribbon, [a, b]: [number, number]): Ribbon {
 }
 
 // Generic girder span: deck slab, edge girders, parapets, piers on the bed, abutments. Not a survey of either bridge.
-function bridgeBoxes(a: P, b: P, deck: number, level: number, c: BridgeCfg, rail: boolean): Box[] {
+function bridgeBoxes(a: P, b: P, deck: number, level: number, c: BridgeCfg, rail: boolean,display?:RoadTier): Box[] {
   const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, ux = Math.cos(ang), uz = Math.sin(ang);
   const out: Box[] = [];
   const at = (along: number, across: number): [number, number] => [cx + ux * along - uz * across, cz + uz * along + ux * across];
   const w = c.deck_width;
-  out.push({x: cx, z: cz, y0: deck - 1.1, y1: deck - 0.04, w: len + 2, d: w, a: ang, c: 0x9a978c});
+  out.push({x: cx, z: cz, y0: deck - 1.1, y1: deck - 0.04, w: len + 2, d: w, a: ang, c: 0x9a978c,
+    ...(display?{display}:{})});
   for (const side of [-1, 1]) {
     const [x, z] = at(0, side * (w / 2 + 0.3));
     out.push({x, z, y0: deck - 1.6, y1: deck + (rail ? 0.5 : 0.9), w: len + 2, d: 0.6, a: ang, c: rail ? 0x5d6664 : 0xb9b4a4});

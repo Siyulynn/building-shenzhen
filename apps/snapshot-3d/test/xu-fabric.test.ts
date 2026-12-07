@@ -1,4 +1,5 @@
 import {existsSync, readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {beforeAll, describe, expect, it} from 'vitest';
 import {InstancedMesh,Matrix4} from 'three';
 import {buildShenzhenxu} from '../src/shenzhenxu';
@@ -12,7 +13,8 @@ import {crossroads,xuReplacement} from '../src/procgen/xu-frame';
 import {Corridors} from '../src/procgen/network';
 import {planBasin, type BasinPlan, type GenCfg} from '../src/procgen/plan';
 import {isXuLaneFrontage} from '../src/procgen/xu-layout';
-import {isTracedXuLane,tracedXuLayout,xuStreetRegister} from '../src/procgen/xu-streets';
+import {isTracedXuLane,tracedXuLayout,xuLaneTier,xuStreetRegister} from '../src/procgen/xu-streets';
+import {roadTier,roadTiers} from '../src/procgen/road-display';
 import gen from '../basin-gen.json';
 import map from '../core-basin-gis.json';
 import {footprintCoverage} from './coverage';
@@ -171,10 +173,33 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
     }
   });
 
-  it('repeats the traced pavement and lane-frontage placement for the same seed', () => {
-    const repeat = planBasin(g, raw, cfg, relief);
-    expect(repeat.xuLanes).toEqual(plan.xuLanes);
-    expect(repeat.buildings.filter(b => b.parent.startsWith(townId))).toEqual(town);
+  it('preserves the building, lane and ribbon geometry plans without the display overrides', () => {
+    const roads=Object.fromEntries(Object.entries(cfg.roads).map(([id,{display,...profile}])=>[id,profile]));
+    const repeat=planBasin(g,raw,{...cfg,roads},relief);
+    const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+    expect(hash(repeat.xuLanes)).toBe(hash(plan.xuLanes));
+    expect(hash(repeat.buildings)).toBe(hash(plan.buildings));
+    const geometry=(p:BasinPlan)=>p.net.ribbons.map(({display,...r})=>r);
+    expect(hash(geometry(repeat))).toBe(hash(geometry(plan)));
+    expect(repeat.net.ribbons.find(r=>r.id==='town-cross-east-west')?.display).toBe('street');
+  });
+
+  it('resolves every core ribbon and planned Shenzhenxu lane to its display role',()=>{
+    for(const r of plan.net.ribbons){
+      if(r.cls==='ballast')continue;
+      expect(roadTiers,r.id).toContain(r.display);
+    }
+    for(const [id,tier] of [['town-cross-east-west','main'],['town-cross-north-south','main'],
+      ['town-north-frontage','lane'],['town-south-frontage','street'],['town-west-link','street']] as const){
+      expect(roadTier(cfg.roads[id]!)).toBe(tier);
+      expect(plan.net.ribbons.find(r=>r.id===id)?.display).toBe(tier);
+    }
+    const traced=new Map(xuStreetRegister.streets.map(s=>[s.id,s.cls]));
+    for(const {id} of plan.xuLanes){
+      const expected=isTracedXuLane(id)?traced.get(id.split('/').at(-2)!):'lane';
+      expect(xuLaneTier(id),id).toBe(expected);
+    }
+    expect(new Set(plan.xuLanes.filter(l=>isTracedXuLane(l.id)).map(l=>xuLaneTier(l.id)))).toEqual(new Set(['street','lane']));
   });
 
   it('keeps every other settlement byte-identical to the legacy generator with the same detail masks', () => {
@@ -225,7 +250,8 @@ describe(`September 1980 Shenzhenxu fabric (${prepared ? 'prepared grid' : 'synt
       try {
         const visible = scene.group.children.length;
         const shadow = scene.group.children.filter(c => c.castShadow).length;
-        expect(scene.group.children.filter(c=>c.name==='basin-xu-paving')).toHaveLength(1);
+        expect(scene.group.children.filter(c=>c.name.startsWith('basin-xu-paving-')).map(c=>c.name))
+          .toEqual(['basin-xu-paving-street','basin-xu-paving-lane']);
         console.info({clear: [...clear], visible, shadow});
         expect(visible + shadow).toBeLessThanOrEqual(120);
       } finally {

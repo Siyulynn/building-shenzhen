@@ -4,8 +4,9 @@ import {terrainMesh} from '../terrain';
 import {bbox,chainage,densify,footprintsOverlap,offset,poly,principalAngle,type Footprint} from './geom';
 import {inTint,inWindow,masksAt,toWorld} from './gis';
 import {coreDry,districtCoverBlocked,districtFabric,type District} from './districts';
-import {buildScene,fabricResources,groundMesh,ribbonGeometry,type BuildOpts} from './mesh';
-import {dryAt,overviewHeight,routeMesh,type MunicipalMap,type MunicipalPlan} from './municipal-lod0';
+import {buildScene,fabricResources,groundMesh,ribbonGeometry,roadRibbonMeshes,type BuildOpts} from './mesh';
+import {dryAt,overviewHeight,regionalRoadTier,routeMesh,type MunicipalMap,type MunicipalPlan} from './municipal-lod0';
+import {roadPalette} from './road-display';
 import {Corridors,openKerbAtJunctions,type Ribbon} from './network';
 import {grove,settlement} from './fabric';
 import {basinXuLayout,type BasinPlan,type BasinRenderPlan,type GenCfg} from './plan';
@@ -53,8 +54,9 @@ export function pilotNetwork(g:Grid,p:Pick<BasinRenderPlan,'basin'|'net'>,doc:Mu
     // proxy cannot climb back uphill; it is not a surveyed water level.
     if(f.id==='shenzhen-river-estuary')
       for(let i=1;i<ys.length;i++)ys[i]=Math.min(ys[i-1]!,ys[i]!);
-    // Switched independently of the evidence and visually distinguished from mapped core routes.
-    const plan={id:f.id,cls,points:pts,ys,half,skirt:pts.map(()=>f.kind!=='river'),masked:pts.map(()=>[])};
+    // The estimates toggle is independent of the road's display tier.
+    const display=f.kind==='road'?regionalRoadTier(f.roadProfile,cls==='works'?'works':'road'):undefined;
+    const plan={id:f.id,cls,display,points:pts,ys,half,skirt:pts.map(()=>f.kind!=='river'),masked:pts.map(()=>[])};
     (f.basis==='estimated'?estimated:base).push(plan);
     corridors.add(pts,half+(f.roadProfile==='service'?2:5),f.id);
   }
@@ -124,17 +126,13 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
       road.points.length===r.points.length&&Math.hypot(r.points[0]![0]-road.points[0]![0],r.points[0]![1]-road.points[0]![1])<=road.half);
     return avenue?openKerbAtJunctions(r,avenue,junctionRoads):[r];
   });
-  const core=buildScene({...plan,net:{...plan.net,ribbons:[...ribbons,...frontage.flatMap(layout=>layout.access),...anchorAccess]}},
-    {clear,textures,sections:'static',deferGround:true,xuReplacement});
-  const tint=(cls:string)=>new T.Color(cls==='river'?'#5f8d8e':cls==='works'?'#bb9b73':'#9c896d');
-  const baseMesh=new T.Mesh(ribbonGeometry(at,network.base,noMask,tint,true),
+  const tint=(cls:string,r:Ribbon)=>new T.Color(r.display?roadPalette[r.display].color:cls==='river'?'#5f8d8e':'#9c896d');
+  const baseMesh=new T.Mesh(ribbonGeometry(at,network.base,noMask,tint,true,'underlay'),
     new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-  const roadInk:Record<string,string>={ballast:'#856c4c','preview-road':'#9b7758','preview-works':'#aa825d',
-    'preview-arterial':'#a29781','preview-local':'#a69b85','preview-service':'#9a917d'};
-  const estMesh=new T.Mesh(ribbonGeometry(at,network.estimated,noMask,c=>new T.Color(roadInk[c]??'#b1956c'),true),
+  const estMesh=new T.Mesh(ribbonGeometry(at,network.estimated,noMask,(cls,r)=>
+    new T.Color(r.display?roadPalette[r.display].color:cls==='ballast'?'#856c4c':'#b1956c'),true,'underlay'),
     new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-  // Keep the Shennan continuation in the same palette as the core avenue.
-  // District streets have narrow paved centres; service lanes and works stay compacted.
+  // Keep the existing paved centres and kerbs within their road's display tier.
   const pavement=network.estimated.flatMap(r=>{
     const avenue=r.cls==='preview-arterial';
     if(!avenue&&r.cls!=='preview-local')return [];
@@ -144,10 +142,6 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
       ...r,cls:'paved-edge',half:.43,points:offset(r.points,side*12.35),ys:r.ys.map(y=>y+.11),
     },r,junctionRoads))];
   });
-  const regionalPavement=new T.Mesh(ribbonGeometry(at,pavement,noMask,
-      cls=>new T.Color(cls==='paved-edge'?'#bdb099':'#706d62'),false),
-    new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
-  regionalPavement.name='pilot-preview-pavement';
   const rail=network.estimated.filter(r=>r.cls==='ballast').map(r=>({...r,half:1.35,ys:r.ys.map(y=>y+.16)}));
   const estTrack=new T.Mesh(ribbonGeometry(at,rail,noMask,()=>new T.Color(textures?.track?'#c9bba6':'#514837'),false),
     new T.MeshLambertMaterial({vertexColors:true,map:textures?.track??null,side:T.DoubleSide}));
@@ -160,13 +154,10 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
   const estuaryGuide=routeMesh(g,estuary,'base',at,.55);
   estuaryGuide.name='pilot-estuary-guide';
   baseMesh.name='pilot-base';estMesh.name='pilot-estimate';estTrack.name='pilot-estimated-track';
-  const estMeshes=[estMesh,estTrack,review,regionalPavement], regional=[baseMesh,estuaryGuide,...estMeshes];
-  const surfaces:Surface[]=[], outlines:T.LineSegments[]=[];
-  for(const obj of [...core.group.children,...regional]){
-    if(obj instanceof T.Mesh)surfaces.push({source:obj,tile:partitionSurface(obj.geometry,[maxX,maxZ]),
-      mode:estMeshes.some(m=>m===obj)?'estimated':'always'});
-    else if(obj instanceof T.LineSegments)outlines.push(obj);
-  }
+  const estRoads=roadRibbonMeshes('pilot-estimated-road',at,[...network.estimated,...pavement],noMask,T.DoubleSide);
+  const baseRoads=roadRibbonMeshes('pilot-road',at,network.base,noMask,T.DoubleSide);
+  const estMeshes=[estMesh,estTrack,review,...estRoads];
+  const regional=[baseMesh,estuaryGuide,...baseRoads,...estMeshes];
   const fits=(x:number,z:number,w:number,d:number,a=0)=>fabricFits(reserved,x,z,w,d,a);
   const ordinary=[...reserved,...districts.filter(d=>!d.trim&&!d.designZone).map(d=>d.rect)];
   const fieldCuts=[...reserved,...districts.filter(d=>!d.trim&&!d.protectFields&&!d.designSurface&&!d.designZone).map(d=>d.rect),
@@ -215,7 +206,7 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
   const xuIds=new Set(xuAreas.map(a=>a.id));
   const frontageBuildings=frontage.flatMap(layout=>layout.buildings);
   const frontagePieces=frontage.flatMap(layout=>layout.pieces);
-  const xuBuildings=xuAreas.flatMap(a=>{
+  const xuLayouts=xuAreas.map(a=>{
     const [l,t,r,b]=a.poly.box, nearby=[l-60,t-60,r+60,b+60];
     const cuts=ordinary.filter(rect=>overlaps(nearby,rect));
     const roads=previewStreets.filter(road=>overlaps(nearby,bbox(road.points)));
@@ -234,9 +225,18 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
       },
        blockedFootprint:q=>!fabricFits(cuts,q.x,q.z,q.w+1.2,q.d+1.2,q.a)||inserts.some(b=>footprintsOverlap(q,b)),
     },additions.map(road=>({id:road.id,points:road.points,half:road.half,
-      cls:roads.includes(road)&&road.cls!=='preview-works'?'street':'lane'}))).buildings;
+      cls:roads.includes(road)&&road.cls!=='preview-works'?'street':'lane'})));
   });
-  const coreBuildings=[...plan.buildings.filter(b=>!xuIds.has(b.parent)&&ordinaryBuilding(b)),...xuBuildings,...overlays.flatMap((a,i)=>
+  const xuLanes=[...plan.xuLanes.filter(l=>!xuIds.has(l.id.split('/xu/')[0]!)),...xuLayouts.flatMap(layout=>layout.lanes)];
+  const core=buildScene({...plan,xuLanes,net:{...plan.net,ribbons:[...ribbons,...frontage.flatMap(layout=>layout.access),...anchorAccess]}},
+    {clear,textures,sections:'static',deferGround:true,xuReplacement});
+  const surfaces:Surface[]=[], outlines:T.LineSegments[]=[];
+  for(const obj of [...core.group.children,...regional]){
+    if(obj instanceof T.Mesh)surfaces.push({source:obj,tile:partitionSurface(obj.geometry,[maxX,maxZ]),
+      mode:estMeshes.some(m=>m===obj)?'estimated':'always'});
+    else if(obj instanceof T.LineSegments)outlines.push(obj);
+  }
+  const coreBuildings=[...plan.buildings.filter(b=>!xuIds.has(b.parent)&&ordinaryBuilding(b)),...xuLayouts.flatMap(layout=>layout.buildings),...overlays.flatMap((a,i)=>
       a.buildings.filter(b=>fitsBuilding(b)&&(districts[i]!.infill||fitsInfill(b)))),
        ...frontageBuildings.filter(fitsBuilding)];
   const buildings=bucket(coreBuildings);
@@ -333,6 +333,7 @@ export function createTileSource({g,plan,cfg,doc,reviewRoutes,water,material,tex
       const geo=s.tile(tile);if(!geo)continue;
       const mesh=new T.Mesh(geo,s.source.material);
       mesh.name=s.source.name;mesh.receiveShadow=s.source.receiveShadow;mesh.castShadow=s.source.castShadow;
+      mesh.renderOrder=s.source.renderOrder;
       if(s.mode==='estimated')tileEst.push(mesh);
       owned.push(geo);part.group.add(mesh);
     }

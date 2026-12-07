@@ -13,7 +13,16 @@ export interface XuStreetRegister {
 }
 export const xuStreetRegister = raw as XuStreetRegister;
 // Rear passages of buildings facing a trace inherit its key prefix, but end in `/back`.
-export const isTracedXuLane = (id: string) => /\/xu\/traced\/[^/]+\/\d+$/.test(id);
+const tracedLaneId=/\/xu\/traced\/([^/]+)\/\d+$/;
+const tracedClasses=new Map(xuStreetRegister.streets.map(street=>[street.id,street.cls]));
+export const isTracedXuLane = (id: string) => tracedLaneId.test(id);
+export function xuLaneTier(id:string):'street'|'lane'{
+  const trace=tracedLaneId.exec(id)?.[1];
+  if(!trace)return 'lane';
+  const cls=tracedClasses.get(trace);
+  if(!cls)throw Error('Unknown Shenzhenxu trace: '+trace);
+  return cls;
+}
 
 type Edge = {a: P; b: P; half: number; box: ReturnType<typeof bbox>};
 type Interval = [number, number];

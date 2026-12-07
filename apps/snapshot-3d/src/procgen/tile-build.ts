@@ -18,7 +18,7 @@ type Attribute=[name:string,array:Float32Array,size:number];
 type Bounds=[x:number,y:number,z:number,radius:number];
 type Geometry={attrs:Attribute[];index?:Uint16Array|Uint32Array;bounds:Bounds};
 export type PackedMesh={
-  name:string;casts:boolean;receives:boolean;estimate:boolean;
+  name:string;casts:boolean;receives:boolean;estimate:boolean;renderOrder?:number;
   geometry?:Geometry;material?:T.MaterialJSON;line?:boolean;
   instances?:{matrices:Float32Array;colors:Float32Array;bounds:Bounds};
 };
@@ -51,7 +51,7 @@ function pack(obj:T.Mesh|T.LineSegments,estimate:boolean,transfer:Transferable[]
   const map=mat.map;if(map)mat.map=null;
   const material=name==='pilot-ground'?undefined:mat.toJSON();
   if(map)mat.map=map;
-  return {name,casts:obj.castShadow,receives:obj.receiveShadow,estimate,
+  return {name,casts:obj.castShadow,receives:obj.receiveShadow,estimate,renderOrder:obj.renderOrder,
     geometry:{attrs,index:index&&keep(index),bounds:bounds(g.boundingSphere!)},material,line};
 }
 

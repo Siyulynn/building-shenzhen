@@ -7,7 +7,8 @@ import {inTint} from './gis';
 import type {Box, Ribbon} from './network';
 import type {BasinRenderPlan} from './plan';
 import type {januaryGroundAt} from './january-ground';
-import {isTracedXuLane} from './xu-streets';
+import {xuLaneTier} from './xu-streets';
+import {roadPalette,roadTiers,type RoadTier} from './road-display';
 
 export interface BuildOpts {
   /** Mask ids whose areas are left empty for detailed models. */
@@ -38,8 +39,6 @@ export const designTones=new Map([
   ['avenue_verge',new T.Color('#b5a083')],
 ]);
 const RIBBON: Record<string, string> = {
-  main: '#b49d7f', minor: '#bba78a', street: '#b9a68c', lane: '#b3a587', works: '#c8a57a', carriageway: '#a8957b',
-  arterial:'#a29781',pavement:'#706d62','paved-edge':'#bdb099','compound-drive':'#b8ad97',
   ballast: '#8e8578', bank: '#90a06a', dyke: '#94a16d',
 };
 const WALL: Record<Arch, number[]> = {
@@ -141,11 +140,44 @@ export function groundMesh(p: BasinRenderPlan, rect?:readonly [number,number,num
   return m;
 }
 
+/** Restore the main-road shader after loading a streamed material. UV.x runs
+ * across the top in [0,1]; the tint never needs a second coplanar surface. */
+export function mainRoadEdges(mat:T.Material){
+  const edge=new T.Color(roadPalette.main.edge);
+  const before=mat.onBeforeCompile, key=mat.customProgramCacheKey();
+  mat.onBeforeCompile=(shader,renderer)=>{
+    before.call(mat,shader,renderer);
+    shader.uniforms.roadEdgeInk={value:edge};
+    shader.vertexShader='varying float roadAcross;\n'+shader.vertexShader.replace('#include <uv_vertex>',
+      '#include <uv_vertex>\nroadAcross = uv.x;');
+    shader.fragmentShader='varying float roadAcross;\nuniform vec3 roadEdgeInk;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float edgeDistance=min(roadAcross,1.0-roadAcross);
+        diffuseColor.rgb=mix(diffuseColor.rgb,roadEdgeInk,1.0-smoothstep(0.026,0.04,edgeDistance));`);
+  };
+  mat.customProgramCacheKey=()=>`${key}:main-road-edge`;
+}
+
+/** Lay out road tops before terrain, buildings and rail. At a road junction
+ * the later tier owns the pixel and writes its ordinary, unshifted depth;
+ * subsequent meshes still occlude it normally. */
+export function styleRoadMesh<TM extends T.Material>(mesh:T.Mesh<T.BufferGeometry,TM>,tier:RoadTier){
+  mesh.renderOrder=roadPalette[tier].order-10;
+  mesh.material.depthFunc=T.AlwaysDepth;
+  if(tier==='main'){
+    mesh.material.userData.mainRoadEdge=true;
+    mainRoadEdges(mesh.material);
+  }
+  return mesh;
+}
+
 /** Merge ribbons into one geometry: flat top plus optional embankment skirts down to the lattice. */
-export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], clear: ReadonlySet<string>, colour: (cls: string) => T.Color, skirts: boolean) {
+export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], clear: ReadonlySet<string>,
+  colour: (cls:string,ribbon:Ribbon)=>T.Color, skirts:boolean, layer:'all'|'road-tops'|'underlay'='all') {
   const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
   for (const r0 of list) for (const r of splitMasked(r0, clear)) {
-    const n = normals(r.points), c = colour(r.cls);
+    const n = normals(r.points), c = colour(r.cls,r);
+    const top=layer!=='underlay'||!r.display;
     let dist = 0;
     const base = pos.length / 3, stride = skirts ? 4 : 2;
     r.points.forEach(([x, z], i) => {
@@ -153,7 +185,8 @@ export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], 
       const [nx, nz] = n[i]!, y = r.ys[i]!, h = r.half;
       const lx = x + nx * h, lz = z + nz * h, rx = x - nx * h, rz = z - nz * h;
       pos.push(lx, y, lz, rx, y, rz);
-      uv.push(0, dist, 2 * h, dist);
+      if(layer==='road-tops'&&r.cls==='paved-edge')uv.push(.5,dist,.5,dist);
+      else uv.push(0,dist,layer==='road-tops'?1:2*h,dist);
       if (skirts) {
         const drop = r.skirt[i] ? Math.max(0, y - Math.min(at(lx, lz), at(rx, rz))) : 0;
         const k = Math.min(r.cls==='ballast'?14:22, Math.max(0.6, drop * 1.4));
@@ -164,7 +197,7 @@ export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], 
       for (let k = 0; k < stride; k++) col.push(c.r, c.g, c.b);
       if (!i) return;
       const a = base + (i - 1) * stride, b = base + i * stride;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+      if(top)idx.push(a, b, a + 1, a + 1, b, b + 1);
       if (skirts) idx.push(a + 2, b + 2, a, a, b + 2, b, a + 1, b + 1, a + 3, a + 3, b + 1, b + 3);
     });
   }
@@ -174,6 +207,20 @@ export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], 
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   return g;
+}
+
+export function roadRibbonMeshes(name:string,at:(x:number,z:number)=>number,list:Ribbon[],
+  clear:ReadonlySet<string>,side:T.Side=T.FrontSide) {
+  return roadTiers.flatMap(tier=>{
+    const rows=list.filter(r=>r.display===tier);
+    if(!rows.length)return [];
+    const ink=new T.Color(roadPalette[tier].color);
+    const geom=ribbonGeometry(at,rows,clear,()=>ink,false,'road-tops');
+    if(!geom.index!.count){geom.dispose();return [];}
+    const mesh=styleRoadMesh(new T.Mesh(geom,new T.MeshLambertMaterial({vertexColors:true,side})),tier);
+    mesh.name=`${name}-${tier}`;mesh.receiveShadow=true;
+    return [mesh];
+  });
 }
 function splitMasked(r: Ribbon, clear: ReadonlySet<string>): Ribbon[] {
   if (!clear.size || r.masked.every(m => !m.length)) return [r];
@@ -488,18 +535,21 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2})));
   water.name = 'basin-water'; water.receiveShadow = true; add(water);
 
-  const civilColour = (cls: string) => new T.Color(RIBBON[cls] ?? '#b0a088');
-  const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...p.net.ribbons, ...p.banks, ...p.dykes], clear, civilColour, true)),
+  const civilColour = (cls:string,r:Ribbon) => new T.Color(r.display?roadPalette[r.display].color:RIBBON[cls]??'#b0a088');
+  const ribbons=p.net.ribbons.map(r=>r.cls==='compound-drive'?{...r,display:'lane' as const}:r);
+  const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...ribbons, ...p.banks, ...p.dykes], clear, civilColour, true,'underlay')),
     keepM(new T.MeshLambertMaterial({vertexColors: true})));
   civil.name = 'basin-civil'; civil.receiveShadow = true; civil.castShadow = true; add(civil);
 
-  const traced = p.xuLanes.filter(lane => isTracedXuLane(lane.id));
-  if (traced.length) {
-    const paving = new T.Mesh(keepG(xuPavingGeometry(traced, p.lattice.at)),
-      keepM(new T.MeshLambertMaterial({color: '#9b927e'})));
-    paving.name = 'basin-xu-paving';
-    paving.receiveShadow = true;
-    add(paving);
+  for(const mesh of roadRibbonMeshes('basin-road',p.lattice.at,ribbons,clear)){
+    keepG(mesh.geometry);keepM(mesh.material);mesh.castShadow=true;add(mesh);
+  }
+  for(const tier of ['street','lane'] as const){
+    const lanes=p.xuLanes.filter(lane=>xuLaneTier(lane.id)===tier);
+    if(!lanes.length)continue;
+    const paving=styleRoadMesh(new T.Mesh(keepG(xuPavingGeometry(lanes,p.lattice.at)),
+      keepM(new T.MeshLambertMaterial({color:roadPalette[tier].color}))),tier);
+    paving.name=`basin-xu-paving-${tier}`;paving.receiveShadow=true;add(paving);
   }
 
   const trackTex = o.textures?.track;
@@ -523,7 +573,8 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
   if(o.sections!=='static'){
   const res=o.shared??own!;
   for (const pc of p.pieces) if (live(pc.masks, clear)) boxes.push(boxInst(pc));
-  for (const br of p.net.bridges) for (const bx of br.boxes) boxes.push(boxInst(bx));
+  for (const br of p.net.bridges) for (const bx of br.boxes)
+    boxes.push(boxInst(bx.display?{...bx,c:Number.parseInt(roadPalette[bx.display].color.slice(1),16)}:bx));
   const parts=buildingParts(buildings,boxes);
   roofCount=parts.roofs.length;
   const leaf: Record<Tree['kind'], number[]> = {
