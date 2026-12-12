@@ -2,12 +2,12 @@
  * The plausibility report (phase1-slice.md §5.9): one self-contained HTML page with inline SVG charts, the bands with
  * their [UNVERIFIED] tags, and the exit-criteria table. A failing band is shown as a finding, never hidden.
  */
-import { formatYM, type BandResult, type Checkpoint } from '@sz/sim-core';
+import { formatYM, type BandResult, type Checkpoint, type ExitChecks } from '@sz/sim-core';
 import type { Analysis } from './slice.js';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 const esc = (t: unknown) => String(t).replace(/[&<>"]/g, (c) => ESC[c]!);
-const num = (x: number | undefined) => x === undefined ? '–' : !Number.isFinite(x) ? (x > 0 ? '∞' : '−∞')
+const num = (x: number | undefined | null) => x == null ? '–' : !Number.isFinite(x) ? (x > 0 ? '∞' : '−∞')
   : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString('en-US') : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(3);
 
 interface Line { name: string; values: readonly number[]; color: string }
@@ -32,7 +32,7 @@ function chart(title: string, months: readonly string[], lines: Line[], w = 460,
 </svg>`;
 }
 
-const mark = (r: BandResult['result'] | boolean) => {
+const mark = (r: BandResult['result'] | boolean | ExitChecks['c2']['result']) => {
   const k = r === true ? 'pass' : r === false ? 'fail' : r;
   return `<span class="${k}">${esc(k.replace('_', ' '))}</span>`;
 };
@@ -79,21 +79,83 @@ function checkpointRows(cs: readonly Checkpoint[]): string {
     <td class="n">${num(c.energy.electricityKwhYear)}</td></tr>`).join('\n');
 }
 
+const annualDetail = (c: ExitChecks['c2']) => {
+  const { years, loan } = c;
+  const worst = loan.worst ? `; lowest paired difference ¥${num(loan.worst.difference)} in ${formatYM(loan.worst.date)}` : '';
+  return `Trade-offs: ${years.filter((y) => y.tradeoff).length}/${years.length} (${years.filter((y) => y.complete).length} complete). `
+    + `Briefing loan: ${loan.took ? 'taken' : 'not taken'}; project squeeze: ${loan.status}${worst}. `
+    + `Lower recurring balance in a repayment window: ${loan.worst ? loan.recurringSqueezed : 'not tested'}.`
+    + (loan.missingYears.length ? ` Incomplete paired years (zero-based): ${loan.missingYears.join(', ')}.` : '');
+};
+const prologueDetail = ({ turns, opening, firstContract: f }: ExitChecks['c4']) => {
+  const missed = turns.filter((t) => t.complete && !t.covered).map((t) => t.turn);
+  return `${turns.filter((t) => t.covered).length}/${turns.length} covered (${turns.filter((t) => t.complete).length} complete).`
+    + (missed.length ? ` Unmet turns: ${missed.join(', ')}.` : '')
+    + ` Opening map alternatives: ${opening.proven ? 'proven' : 'not proven'}; policy actions: ${opening.uptake.join(', ') || 'none'}. `
+    + `First contract: ${f.timing} (taught turn ${f.expectedTurn ?? 'unknown'}; raised ${f.raisedAt ?? 'unseen'}; `
+    + `actionable ${f.at ? `${f.at}, turn ${f.turn}` : 'not observed'}).`;
+};
+
+/** Compact console evidence; full matched-month pairs and card instances are in both files. */
+export function exitFindings({ c2, c4 }: ExitChecks): string {
+  return [
+    `C2 ${c2.result.toUpperCase()} · ${annualDetail(c2)}`,
+    ...c2.years.map((y) => `  ${formatYM(y.date)}: ${y.complete
+      ? `low ¥${num(y.minMoneyForProjects)} in ${formatYM(y.minMonth!)}; close ${y.close}, tight ${y.tight}, trade-off ${y.tradeoff}`
+      : 'incomplete'}`),
+    `C4 ${c4.result.toUpperCase()} · ${prologueDetail(c4)}`,
+    ...c4.turns.map((t) => `  turn ${t.turn}: ${!t.complete ? 'incomplete' : t.mapChoice ? 'opening map' :
+      t.cards.map((c) => `${c.card}@${c.at}`).join(', ') || 'no choice observed'}`),
+  ].join('\n');
+}
+
+function loanTable({ loan }: ExitChecks['c2']) {
+  const pairs = loan.years.flatMap((y) => y.months);
+  return `<h3>Briefing loan · 简报贷款</h3>
+<p>Same policy and seed, changing only the briefing answer to decline. The construction line remains available to both.
+Amounts in ¥; pairs show run / declined. Service is scheduled, recurring balance is revenue less obligations due.</p>
+<table><tr><th>Year end</th><th>Grace interest</th><th>Briefing repayments incl. interest</th><th>Line service</th>
+<th>Annual recurring balance</th><th>Repayment months</th><th>Recurring balance in those months</th><th>Lower project money</th></tr>
+${loan.years.map((y) => `<tr><td>${formatYM(y.date)}</td><td>${num(y.graceInterest)}</td><td>${num(y.repayment)}</td>
+<td>${num(y.lineService)} / ${num(y.lineServiceWithoutLoan)}</td><td>${num(y.balance)} / ${num(y.balanceWithoutLoan)}</td>
+<td>${y.months.length}</td><td>${y.months.length ? `${num(y.repaymentBalance)} / ${num(y.repaymentBalanceWithoutLoan)}` : '–'}</td>
+<td>${y.months.length ? `${y.months.filter((m) => m.difference < 0).length} of ${y.months.length}` : '–'}</td></tr>`).join('\n')}
+</table>
+${pairs.length ? `<details><summary>Post-grace money for projects · 宽限期后可用项目资金 (${pairs.length} months)</summary>
+<table><tr><th>Month</th><th>Taken</th><th>Declined</th><th>Taken − declined</th></tr>
+${pairs.map((m) => `<tr><td>${formatYM(m.date)}</td><td>${num(m.money)}</td><td>${num(m.moneyWithoutLoan)}</td><td>${num(m.difference)}</td></tr>`).join('\n')}
+</table></details>` : '<p>No paired repayment months.</p>'}`;
+}
+
+function decisionTable({ turns, opening }: ExitChecks['c4']) {
+  return `<h2>Prologue opportunities · 序章决策 (criterion 4)</h2>
+<p>Opening probe: same-seed cautious policy, varying one street. Quarter spend / remaining money for projects:
+${opening.alternatives.map((a) => `${esc(JSON.stringify(a.path))} ${a.completed ? 'completed' : 'unfinished'}: ¥${num(a.spend)} / ¥${num(a.moneyForProjects)}`).join('; ')}
+${esc(opening.error ?? '')}</p>
+<table><tr><th>Turn</th><th>Result</th><th>New choice</th><th>Raised</th><th>Actionable</th><th>Policy answer</th></tr>
+${turns.map((t) => {
+    const start = `<tr><td>${t.turn}</td><td>${t.complete ? mark(t.covered) : 'incomplete'}</td>`;
+    const map = t.mapChoice ? `${start}<td colspan="4">Opening map alternatives</td></tr>` : '';
+    return map + t.cards.map((c) => `${start}<td>${esc(c.card)}</td><td>${c.raisedAt}</td><td>${c.at}</td>
+<td>${c.answer ? `${esc(c.answer)} (${c.answeredAt})` : 'unanswered'}</td></tr>`).join('') ||
+      `${start}<td colspan="4">${t.complete ? 'No choice observed' : 'Not completed'}</td></tr>`;
+  }).join('\n')}
+</table>`;
+}
+
 export function reportHtml(a: Analysis, wallMs: number): string {
   const { checks: c, series: s, summary } = a;
   const m = s.months;
   const due = s.obligationsDue;
-  const criteria: [string, string, boolean | 'n/a', string][] = [
+  const criteria: [string, string, boolean | ExitChecks['c2']['result'], string][] = [
     ['1', 'Play all 21 quarters; the town grows plausibly · 玩完21个季度，城市增长合理', c.c1.reachedVisit && c.c1.growthBands.every((b) => b.result === 'pass'),
       `reached the visit: ${c.c1.reachedVisit} (${c.c1.quarters} quarters); growth bands passed ${c.c1.growthBands.filter((b) => b.result === 'pass').length} of ${c.c1.growthBands.length}. Response to choices is compared across the golden set.`],
-    ['2', 'A hard trade-off every year; a loan squeezes a later year · 每年的取舍；贷款挤压后续年份', c.c2.everyYear && (c.c2.loan.took ? c.c2.loan.squeezed : true),
-      `trade-off years ${c.c2.years.filter((y) => y.tradeoff).length} of ${c.c2.years.length}; loan ${c.c2.loan.took ? (c.c2.loan.squeezed ? 'taken, squeezes a later year' : 'taken, no squeeze found') : 'not taken by this policy'}`],
+    ['2', 'A hard trade-off every year; a loan squeezes a later year · 每年的取舍；贷款挤压后续年份', c.c2.result, annualDetail(c.c2)],
     ['3', 'Plausibility bands at 1980-Q2 and end-1983 · 1980年二季度与1983年末的合理性区间', c.c3.failed === 0,
       `${c.c3.passed} pass, ${c.c3.failed} fail, ${c.c3.other} cross-run or not checkable`],
-    ['4', 'No empty quarters in the prologue · 序章没有空季度', c.c4.everyTurn,
-      c.c4.turns.map((t) => `turn ${t.turn}: ${t.cards.join(', ') || 'none'}`).join('; ')],
+    ['4', 'No empty quarters in the prologue · 序章没有空季度', c.c4.result, prologueDetail(c.c4)],
     ['5', 'A headless run takes seconds; invariants pass · 无界面运行数秒；不变量成立', wallMs < 5000,
-      `this run and its no-loan counterfactual: ${wallMs.toFixed(0)} ms. Invariants: the property tests in npm test.`],
+      `run, no-loan counterfactual and paired opening: ${wallMs.toFixed(0)} ms. Invariants: the property tests in npm test.`],
   ];
   const v = summary.verdict;
   return `<!doctype html>
@@ -107,7 +169,7 @@ export function reportHtml(a: Analysis, wallMs: number): string {
   .muted, small, .note { color:var(--muted); } .note { font-size:12px; }
   table { border-collapse:collapse; width:100%; font-size:13px; } td, th { border-bottom:1px solid var(--line); padding:4px 6px; vertical-align:top; text-align:left; }
   td.n { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .pass { color:var(--pass); font-weight:600; } .fail { color:var(--fail); font-weight:600; } .cross_run, .not_checkable, .n\\/a { color:var(--other); font-weight:600; }
+  .pass { color:var(--pass); font-weight:600; } .fail { color:var(--fail); font-weight:600; } .cross_run, .not_checkable, .incomplete, .unexercised { color:var(--other); font-weight:600; }
   .unv { color:var(--other); font-weight:600; font-size:11px; }
   .charts { display:flex; flex-wrap:wrap; gap:8px; } svg { max-width:100%; height:auto; background:transparent; }
   svg .t { font-size:12px; fill:var(--fg); font-weight:600; } svg .yl { font-size:10px; fill:var(--muted); text-anchor:end; }
@@ -121,7 +183,7 @@ claims below <code>verified</code> are tagged [UNVERIFIED] (draft mode). All num
 
 <h2>Exit criteria · 退出标准</h2>
 <table><tr><th>#</th><th>Criterion</th><th>Result</th><th>Detail</th></tr>
-${criteria.map(([k, name, ok, d]) => `<tr><td>${k}</td><td>${esc(name)}</td><td>${mark(ok === 'n/a' ? 'not_checkable' : ok)}</td><td>${esc(d)}</td></tr>`).join('\n')}
+${criteria.map(([k, name, ok, d]) => `<tr><td>${k}</td><td>${esc(name)}</td><td>${mark(ok)}</td><td>${esc(d)}</td></tr>`).join('\n')}
 <tr><td>6</td><td>You want to play it again · 想再玩一次</td><td>${mark('not_checkable')}</td><td>Judged by playtests (§12), not tests.</td></tr>
 </table>
 
@@ -157,14 +219,13 @@ ${checkpointRows(summary.checkpoints)}
 </table></div>
 
 <h2>Trade-offs by year · 年度取舍 (criterion 2)</h2>
-<table><tr><th>Review</th><th>Score</th><th>Close</th><th>Deficit cards</th><th>Austerity months</th><th>Arrears created</th><th>Lowest money for projects</th><th>Trade-off</th></tr>
-${c.c2.years.map((y) => `<tr><td>${y.review} (${esc(formatYM(y.date))})</td><td class="n">${y.score.toFixed(2)} ${mark(y.pass)}</td><td>${y.close}</td>
-  <td class="n">${y.deficitCards}</td><td class="n">${y.austerityMonths}</td><td class="n">${y.arrearsCreated}</td><td class="n">${num(y.minMoneyForProjects)}</td><td>${mark(y.tradeoff)}</td></tr>`).join('\n')}
+<p>Both required: failed review or score below ${c.c2.passMark} + ${c.c2.margin}; and deficit, austerity, new arrears or monthly project money below ¥${num(c.c2.cheapest)}.</p>
+<table><tr><th>Review</th><th>Score</th><th>Close</th><th>Deficit cards</th><th>Austerity months</th><th>Arrears created</th><th>Lowest money for projects</th><th>Tight</th><th>Trade-off</th></tr>
+${c.c2.years.map((y) => `<tr><td>${y.review} (${formatYM(y.date)})</td><td class="n">${y.score?.toFixed(4) ?? '–'} ${y.pass === null ? '' : mark(y.pass)}</td><td>${y.close ?? '–'}</td>
+  <td class="n">${y.deficitCards}</td><td class="n">${y.austerityMonths}</td><td class="n">${y.arrearsCreated}</td><td class="n">${num(y.minMoneyForProjects)} ${y.minMonth === null ? '' : formatYM(y.minMonth)}</td><td>${y.tight ?? '–'}</td><td>${y.complete ? mark(y.tradeoff!) : 'incomplete'}</td></tr>`).join('\n')}
 </table>
-<h3>The loan · 贷款</h3>
-<table><tr><th>Year</th><th>Debt service</th><th>Recurring balance</th><th>Without the loan</th></tr>
-${c.c2.loan.years.map((y) => `<tr><td>${esc(m[y.year * 12]?.slice(0, 4) ?? y.year)}</td><td class="n">${num(y.debtService)}</td><td class="n">${num(y.balance)}</td><td class="n">${num(y.balanceWithoutLoan)}</td></tr>`).join('\n')}
-</table>
+${loanTable(c.c2)}
+${decisionTable(c.c4)}
 
 <h2>The visit's verdict · 视察时的评价</h2>
 ${v ? `<table>
