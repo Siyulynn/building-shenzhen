@@ -20,7 +20,7 @@ function reason(code: PilotRefusal, t: Text): string {
     crossing: t('Crossing without a junction. Turn at a road node or go around.', '交叉处没有路口。请在道路节点转向或绕行。'),
     overlap: t('Occupied space. Move clear of built and reserved sites.', '用地重叠。请避开已建和预留用地。'),
     excluded: t('Outside buildable land. Move the whole footprint onto open land.', '超出可建范围。请将全部占地移至可建空地。'),
-    no_access: t('No route to the gateway. Start at the gateway or a linked road.', '未接通接入点。请从接入点或相连道路起步。'),
+    no_access: t('No access. Clear and start at the gateway or a linked node.', '未接通。请清空后从接入点或相连节点起步。'),
     invalid_rotation: t('Invalid angle. Rotate the station by a quarter turn.', '角度无效。请将电站旋转 90°。'),
     unknown_edge: t('No road selected. Place beside a queued or built road.', '未选中道路。请移至已排队或已建道路旁。'),
     entrance_miss: t('Entrance misses the kerb. Rotate toward the road and move closer.', '入口未接到路缘。请转向道路并靠近。'),
@@ -51,7 +51,7 @@ function draft(s: Snapshot, t: Text): string {
     ? !s.points.length
       ? t('Click the gateway, then the target 400 m north. Nodes snap within 8 m.', '先点接入点，再点北侧 400 米处的目标。距节点 8 米内自动吸附。')
       : fixed
-        ? t('Click to extend, or move off the map to confirm the fixed points.', '点击延伸道路，或移出地图确认已定点。')
+        ? t('Enter confirms fixed points. Click to extend or move off the map to review.', '按 Enter 确认已定点。点击可延伸，移出地图可核对。')
         : t('Click again to fix the next point. Aim north for the example route.', '再次点击确定下一点。示例路线向北延伸。')
     : s.view.stations.length && !p
       ? t('Select a queued order to inspect it, or hover to plan another station.', '选择工单查看详情，或移动鼠标规划另一座电站。')
@@ -76,7 +76,8 @@ function draft(s: Snapshot, t: Text): string {
       <div><dt>${t('Work units', '工程量')}</dt><dd>${n(p.units)}</dd></div>
       <div><dt>${t('Crew / month', '每月施工量')}</dt><dd>${n(p.crewPerMonth)}</dd></div>
     </dl><p>${t(`${n(p.months)} mo at full crew, excluding waits`, `满员施工 ${n(p.months)} 个月，不含等待时间`)}</p>` : ''}
-    ${issue ? `<p class="pp-alert" role="alert">${reason(issue, t)}</p>` : ''}
+    ${issue ? `<p class="pp-alert" role="alert">${reason(issue, t)}</p>` :
+      p?.ok ? `<p class="pp-guide">${s.canCommit ? t('Ready to build', '可以下单') : t('Valid · click to fix', '可建 · 点击定位')}</p>` : ''}
     ${controls || s.canCommit ? `<div class="pp-actions">${controls}
       ${s.points.length || s.pinned ? button('clear', t('Clear', '清空')) : ''}
       ${s.canCommit ? button('commit', t('Confirm', '确认下单')) : ''}</div>` : ''}
