@@ -4,12 +4,13 @@
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
 import {
-  applyTurnAction, cellsOfRuns, expandPath, liveOrder, playableAreaOf, previewWorks, runsOfCells, templateZoneAction,
-  isFormable, landCoverAt, spatialViews, zoneFrontage,
+  cellsOfRuns, expandPath, liveOrder, playableAreaOf, runsOfCells, templateZoneAction,
+  isFormable, spatialViews, zoneFrontage,
   type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
-  type ValidationCode, type ValidationMeta,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
+import { attachFor, previewOrders, queueEstimate, removalImpact, type Placement, type RemovalImpact } from './placement.js';
+export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 import { actionLabel, clipZone, formatValidationError, num, previewZone, queuedZoneIds } from './views.js';
@@ -32,6 +33,7 @@ export interface Gesture { tool: Tool; from: XY; to: XY }
 export interface GesturePreview {
   area: number; cells: number; orders: number; bridges: number; units: number; budget: number; forexUsd: number;
   crewPerMonth: number; months: number; note?: L;
+  placements?: Placement[];
   pace?: { monthsSaved: number; extraYuan: number };   // R9 (§5.6): against the same orders at normal pace
   compensation: number;                       // R8a (§5.5): land compensation owed next month
   byClass: Partial<Record<string, number>>;   // service cells by land-cover class
@@ -43,7 +45,7 @@ export interface GesturePreview {
 export type Plan =
   | { kind: 'none' }
   | { kind: 'actions'; actions: PlayerAction[]; preview: GesturePreview }
-  | { kind: 'dequeue'; index: number; label: L }
+  | { kind: 'dequeue'; index: number; label: L; impact?: RemovalImpact }
   | { kind: 'refused'; what: L; detail?: string };
 
 const refused = (what: L, detail?: string): Plan => (detail === undefined ? { kind: 'refused', what } : { kind: 'refused', what, detail });
@@ -51,31 +53,6 @@ const idx = (s: GameState, [x, y]: XY) => y * s.grid.width + x;
 const onGrid = (s: GameState, [x, y]: XY) => x >= 0 && y >= 0 && x < s.grid.width && y < s.grid.height;
 const inRuns = (runs: CellRuns, x: number, y: number) => runs.some(([ry, x0, x1]) => ry === y && x >= x0 && x <= x1);
 
-/** The orders the queue alone creates: cached per queue, since previewWorks clones the state. */
-const BASE = new WeakMap<readonly PlayerAction[],
-  { state: GameState; n: number; error?: string; code?: ValidationCode; meta?: ValidationMeta }>();
-function previewOrders(x: Session, actions: readonly PlayerAction[]): { ok: true; orders: WorksEstimate[] }
-  | { ok: false; error: string; code?: ValidationCode; meta?: ValidationMeta } {
-  const works = x.slice.params.works;
-  if (!works) return { ok: false, error: 'no works params' };
-  const apply = (st: GameState, a: PlayerAction) => applyTurnAction(st, a, x.steps);
-  let base = BASE.get(x.queue);
-  if (!base || base.state !== x.state) {
-    const p = previewWorks(x.state, works, x.queue, apply, x.slice.tick.landcover, x.slice.startNetwork);
-    base = p.ok ? { state: x.state, n: p.orders.length } : { state: x.state, n: 0, error: p.error, code: p.code, meta: p.meta };
-    BASE.set(x.queue, base);
-  }
-  if (base.error !== undefined) return { ok: false, error: base.error, code: base.code, meta: base.meta };
-  const p = previewWorks(x.state, works, [...x.queue, ...actions], apply, x.slice.tick.landcover, x.slice.startNetwork);
-  return p.ok ? { ok: true, orders: p.orders.slice(base.n) } : p;
-}
-
-/**
- * What the queued orders commit (§11.2, R7): their budgets plus the land compensation they owe.
- * Compensation is a one-off obligation created when the order is applied; counting it here keeps the
- * budget chip honest before End quarter (R11.1).
- */
-const QUEUED = new WeakMap<readonly PlayerAction[], { state: GameState; budget: number }>();
 /**
  * R13: the immediate money the answered cards commit: a `cost` effect's obligation, a sweep's cash cost, and a
  * `commit_choice` that names a project template. Read live from `x.answers`, so it moves with the answers.
@@ -100,17 +77,8 @@ export function answeredCardCost(x: Session): number {
   return cost;
 }
 export function queuedBudget(x: Session): number {
-  const works = x.slice.params.works;
-  let queueCost = 0;
-  if (works && x.queue.length) {
-    const hit = QUEUED.get(x.queue);
-    if (hit && hit.state === x.state) queueCost = hit.budget;
-    else {
-      const p = previewWorks(x.state, works, x.queue, (st, a) => applyTurnAction(st, a, x.steps), x.slice.tick.landcover, x.slice.startNetwork);
-      queueCost = p.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
-      QUEUED.set(x.queue, { state: x.state, budget: queueCost });
-    }
-  }
+  const p = x.queue.length ? queueEstimate(x) : undefined;
+  const queueCost = p?.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
   // R13: answers are not the queue: they change without x.queue, so this part stays outside the WeakMap cache
   return queueCost + answeredCardCost(x);
 }
@@ -132,7 +100,9 @@ function summarize(orders: readonly WorksEstimate[], area: number, cells: number
 function tryActions(x: Session, actions: PlayerAction[], area: number, cells = 0, note?: L): Plan {
   const p = previewOrders(x, actions);
   if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta)) : refused(S.T.refused, p.error);
-  return { kind: 'actions', actions, preview: summarize(p.orders, area, cells, note) };
+  const preview = summarize(p.orders, area, cells, note);
+  if (p.placements.length) preview.placements = p.placements;
+  return { kind: 'actions', actions, preview };
 }
 
 /** The id the next queued create_zone will get (§11.1). */
@@ -160,15 +130,6 @@ export function zonePreflight(x: Session, runs: CellRuns): { total: number; form
   return { total: cells.length, formable: formable.length, excluded: cells.length - formable.length, roadAccess: reach.size };
 }
 
-/** Road cells now and this turn: the start network's, the built ones, live orders' paths and queued paths. */
-function roadCells(x: Session): Set<number> {
-  const s = x.state;
-  const out = new Set<number>([...x.slice.startNetwork.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...s.roads]);
-  for (const o of s.worksOrders) if (liveOrder(o) && o.path) for (const c of o.path) out.add(c.cell);
-  for (const a of x.queue) if (a.type === 'build_road') { try { for (const c of expandPath(s, a.path)) out.add(c); } catch { /* refused later */ } }
-  return out;
-}
-
 /** A road from A to B: across first, then down (§11.2). */
 export function roadWaypoints(a: XY, b: XY): [number, number][] {
   const pts: [number, number][] = [[a[0], a[1]]];
@@ -176,15 +137,6 @@ export function roadWaypoints(a: XY, b: XY): [number, number][] {
   if (corner[0] !== a[0]) pts.push(corner);
   if (b[1] !== corner[1]) pts.push([b[0], b[1]]);
   return pts;
-}
-
-/** The attach cell for a structure at c: the first road four-neighbour in cell-index order, else c itself (§11.2). */
-export function attachFor(x: Session, c: XY): { attach: [number, number]; road: boolean } {
-  const s = x.state, W = s.grid.width, i = idx(s, c), roads = roadCells(x);
-  const ns = [i - W, i - 1, i + 1, i + W].filter((n) => n >= 0 && n < W * s.grid.height
-    && (n % W === i % W || Math.floor(n / W) === Math.floor(i / W)));
-  const r = ns.find((n) => roads.has(n));
-  return r === undefined ? { attach: [c[0], c[1]], road: false } : { attach: [r % W, Math.floor(r / W)], road: true };
 }
 
 /** The zones a gesture can name: the state's and those queued this turn, with their runs. */
@@ -214,7 +166,8 @@ function queuedAt(x: Session, c: XY): number | undefined {
 function erasePlan(x: Session, c: XY): Plan {
   const s = x.state, i = idx(s, c);
   const k = queuedAt(x, c);
-  if (k !== undefined) return { kind: 'dequeue', index: k, label: actionLabel(s, x.slice, x.queue, k) };
+  if (k !== undefined) return { kind: 'dequeue', index: k, label: actionLabel(s, x.slice, x.queue, k),
+    ...(x.queue[k]?.type === 'build_road' ? { impact: removalImpact(x, k) } : {}) };
   const cell: CellRuns = [[c[1], c[0], c[0]]];
   const area = playableAreaOf(s, i);
   const w = s.cellWorks.find((q) => q.cell === i);
@@ -275,11 +228,11 @@ function planGestureAt(x: Session, o: ToolOptions, g: Gesture): Plan {
       return tryActions(x, [{ type: 'build_road', path, ...cls }], playableAreaOf(s, idx(s, g.from)));
     }
     case 'power': case 'station': case 'facility': {
-      const { attach, road } = attachFor(x, g.to);
+      const { attach } = attachFor(x, g.to);
       const a: PlayerAction = g.tool === 'facility'
         ? { type: 'place_structure', kind: 'facility', facility: o.facility, cell: [g.to[0], g.to[1]], attach }
         : { type: 'place_structure', kind: g.tool === 'station' ? 'power_station' : 'power_substation', cell: [g.to[0], g.to[1]], attach };
-      const plan = tryActions(x, [a], playableAreaOf(s, idx(s, g.to)), 1, road ? undefined : S.T.noAttachRoad);
+      const plan = tryActions(x, [a], playableAreaOf(s, idx(s, g.to)), 1);
       // R13 B3: the hover ghost's numbers: capacity, attachment and build months before the click
       if (plan.kind === 'actions' && s.grid) {
         const w = x.slice.params.works;
@@ -288,8 +241,8 @@ function planGestureAt(x: Session, o: ToolOptions, g: Gesture): Plan {
           const capacity: L = g.tool === 'facility'
             ? { zh: `${num(spec.capacity)} ${S.T.places.zh}`, en: `${num(spec.capacity)} ${S.T.places.en}` }
             : { zh: `${num(spec.capacity)} kW`, en: `${num(spec.capacity)} kW` };
-          const buildMonths = (spec as { build_months?: number }).build_months ?? Math.ceil(spec.units / Math.max(1, w?.crew_per_front ?? 1));
-          plan.preview.structure = { capacity, attach, attached: road, months: buildMonths };
+          plan.preview.structure = { capacity, attach, attached: plan.preview.placements?.[0]?.source === 'built',
+            months: plan.preview.months };
         }
       }
       return plan;
@@ -350,5 +303,7 @@ export function planGesture(x: Session, o: ToolOptions, g: Gesture): Plan {
   const p = previewOrders(x, actions);
   if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta)) : refused(S.T.refused, p.error);
   const n = plan.preview, paced = summarize(p.orders, n.area, n.cells, n.note);
-  return { kind: 'actions', actions, preview: { ...paced, pace: { monthsSaved: n.months - paced.months, extraYuan: paced.budget - n.budget } } };
+  if (p.placements.length) paced.placements = p.placements;
+  if (n.structure) paced.structure = { ...n.structure, months: paced.months };
+  return { kind: 'actions', actions, preview: { ...n, ...paced, pace: { monthsSaved: n.months - paced.months, extraYuan: paced.budget - n.budget } } };
 }

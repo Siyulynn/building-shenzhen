@@ -94,7 +94,7 @@ describe('R5: a quarter played with the map tools alone', () => {
     // a substation beside the new road's first cell: its attach is that queued road cell
     const r0 = (road.actions[0] as { path: [number, number][] }).path[0]!;
     const at: [number, number] = [r0[0], r0[1] - 1];
-    expect(attachFor(x, at).road).toBe(true);
+    expect(attachFor(x, at).source).not.toBe('missing');
     const power = ok(gesture(x, { tool: 'power', from: at, to: at }));
     x = applyPlan(x, power);
     expect(x.error).toBeUndefined();
