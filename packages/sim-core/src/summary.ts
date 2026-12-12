@@ -3,15 +3,14 @@
  * Pure: the CLI writes them, the golden test compares them, the UI may show them.
  */
 import {
-  checkBands, loanSqueeze, prologueDecisions, tradeoffYears, type BandRecord, type BandResult, type Claims, type LoanYear,
-  type TradeoffYear,
+  checkBands, loanSqueeze, tradeoffYears, type BandRecord, type BandResult, type Claims, type LoanResult, type TradeoffResult,
 } from './calibration.js';
 import type { EventContent } from './events.js';
 import { constructionFinance, isLive, moneyForProjects, obligationDue, type FiscalContent } from './fiscal.js';
 import { totalShedBeds } from './systems/common.js';
 import { commercialTargetM2, developableCells, inducedServiceJobs, shopOccupancy } from './growth.js';
 import type { SliceParams } from './params.js';
-import { stateAfter, type PlayRecord } from './play.js';
+import { stateAfter, type MeasuredPlay, type PlayRecord } from './play.js';
 import type { SaveContent } from './save.js';
 import type { GameState } from './state.js';
 import { realIllegalShare } from './systems/reviews.js';
@@ -264,15 +263,52 @@ export function runSummary(rec: PlayRecord, meta: { policy: string; seed: number
 export interface BandFiles { snapshot: readonly BandRecord[]; checkpoint: readonly BandRecord[] }
 export interface ExitChecks {
   c1: { reachedVisit: boolean; quarters: number; growthBands: BandResult[] };
-  c2: { years: TradeoffYear[]; everyYear: boolean; loan: { took: boolean; squeezed: boolean; years: LoanYear[] } };
+  c2: TradeoffResult & { loan: LoanResult; result: LoanResult['status'] };
   c3: { bands: BandResult[]; passed: number; failed: number; other: number };
-  c4: { turns: { turn: number; cards: string[] }[]; everyTurn: boolean };
+  c4: ReturnType<typeof prologueDecisions>;
   c5: { wallMs?: number };
 }
 
 /** The number of prologue turns: one past the last `prologue_turn` trigger in the events content. */
 export const prologueTurns = (events: EventContent) =>
   1 + Math.max(-1, ...events.map((d) => ('prologueTurn' in d.trigger ? d.trigger.prologueTurn : -1)));
+
+/** R9's opening survey is an acknowledgement. The CLI tests two actual street orders independently of uptake. */
+export interface OpeningProbe {
+  proven: boolean;
+  alternatives: { path: number[][]; completed: boolean; spend: number; moneyForProjects: number }[];
+  error?: string;
+}
+
+/** Criterion 4 measures new opportunities at the planning desk or a pause, not at the time a system raised a card. */
+export function prologueDecisions(rec: MeasuredPlay, events: EventContent, opening: OpeningProbe) {
+  const { start, monthsPerTurn } = rec.final.scenario;
+  const turns = Array.from({ length: prologueTurns(events) }, (_, turn) => {
+    const cards = rec.opportunities.filter((c) => c.turn === turn).map((c) => ({
+      id: c.id, card: c.card, raisedAt: formatYM(c.raisedAt), at: formatYM(c.at),
+      ...(c.answeredAt !== undefined ? { answer: c.answer, answeredAt: formatYM(c.answeredAt) } : {}),
+    }));
+    const complete = rec.quarterEnds.length > turn;
+    const mapChoice = turn === 0 && complete && opening.proven;
+    return { turn, complete, cards, mapChoice, covered: complete && (mapChoice || cards.length > 0) };
+  });
+  const uptake = rec.final.actionLog.flatMap(({ date, action }) => date < start + monthsPerTurn
+    && (action.type === 'create_zone' || action.type === 'build_road') ? [action.type] : []);
+  // Match the scripted instance, even if another Hong Kong offer was made in the same month.
+  const beat = events.find((d) => d.id === 'event.first_processing_contract')?.trigger;
+  const expectedTurn = beat && 'prologueTurn' in beat ? beat.prologueTurn : undefined;
+  const offer = rec.opportunities.find((c) => c.id === rec.firstContractId);
+  const raised = rec.cards.find((c) => c.id === rec.firstContractId);
+  const timing = expectedTurn === undefined || !turns[expectedTurn]?.complete ? 'incomplete'
+    : !offer ? 'not_presented' : offer.turn === expectedTurn ? 'on_time' : offer.turn > expectedTurn ? 'late' : 'early';
+  const firstContract = { expectedTurn, timing, id: rec.firstContractId,
+    ...(raised ? { raisedAt: formatYM(raised.raisedAt) } : {}),
+    ...(offer ? { at: formatYM(offer.at), turn: offer.turn } : {}) };
+  const complete = turns.length > 0 && turns.every((t) => t.complete);
+  const result: 'pass' | 'fail' | 'incomplete' = turns.some((t) => t.complete && !t.covered) ? 'fail' : complete ? 'pass' : 'incomplete';
+  return { turns, complete, result, everyTurn: result === 'pass',
+    opening: { ...opening, uptake }, firstContract };
+}
 
 /** The tradeoff margin of `check.tradeoff` in the checkpoint file (§5.9). */
 export function tradeoffMargin(checkpoint: readonly BandRecord[]): number {
@@ -285,24 +321,27 @@ export function tradeoffMargin(checkpoint: readonly BandRecord[]): number {
  * Criteria 1–5 on one run (§5.9). `withoutLoan` is the same policy's run with the loan declined (criterion 2's loan
  * check). Criterion 5's wall time is the caller's (sim-core has no clock); its invariants are the property tests.
  */
-export function exitChecks(rec: PlayRecord, withoutLoan: PlayRecord, files: BandFiles, claims: Claims, p: SliceParams,
-  events: EventContent): ExitChecks {
+export function exitChecks(rec: MeasuredPlay, withoutLoan: MeasuredPlay, files: BandFiles, claims: Claims, p: SliceParams,
+  tick: TickContent & { events: EventContent }, opening: OpeningProbe): ExitChecks {
   const f = rec.final;
   const start = f.scenario.start;
   const run = { at: (m: number) => stateAfter(rec, m), final: f, params: p };
   const growthBand = files.checkpoint.find((r) => r.kind === 'checkpoint')?.growth_band;
   const opts = { start, baseMonths: 12, ...(growthBand ? { growthBand } : {}) };
   const bands = [...checkBands(files.snapshot, claims, run, opts), ...checkBands(files.checkpoint, claims, run, opts)];
-  const years = tradeoffYears(f, rec.quarterEnds, rec.cards, p, tradeoffMargin(files.checkpoint));
-  const turns = prologueDecisions(rec.cards, start, prologueTurns(events));
+  const targets = tick.targets ?? [];
+  const pressure = tradeoffYears(rec, p, tradeoffMargin(files.checkpoint), targets);
+  const loan = loanSqueeze(rec, withoutLoan, targets);
+  const result = pressure.tradeoffStatus === 'fail' || loan.status === 'fail' ? 'fail'
+    : !pressure.complete ? 'incomplete' : loan.status;
   return {
     c1: { reachedVisit: f.ended?.reason === 'visit', quarters: rec.quarterEnds.length + (f.ended ? 1 : 0),
       growthBands: bands.filter((b) => b.kind === 'growth' || b.kind === 'upper_bound_and_growth'
         || (b.kind === 'design_band' && b.id.endsWith('residents_multiply'))) },
-    c2: { years, everyYear: years.length > 0 && years.every((y) => y.tradeoff), loan: loanSqueeze(f, withoutLoan.final) },
+    c2: { ...pressure, loan, result },
     c3: { bands, passed: bands.filter((b) => b.result === 'pass').length, failed: bands.filter((b) => b.result === 'fail').length,
       other: bands.filter((b) => b.result !== 'pass' && b.result !== 'fail').length },
-    c4: { turns, everyTurn: turns.every((t) => t.cards.length > 0) },
+    c4: prologueDecisions(rec, tick.events, opening),
     c5: {},
   };
 }

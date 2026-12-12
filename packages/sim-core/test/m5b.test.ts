@@ -96,7 +96,7 @@ describe('M5b: the prologue', () => {
     expect(events.find((d) => d.id === 'event.first_project')!.card!.options.map((o) => o.id)).toEqual(['noted']);
   });
 
-  it('every prologue quarter from turn 1 raises a card whose options lead to different states (no empty quarters)', () => {
+  it('the scripted cards raised from turn 1 have distinct effects when answered by monthly step', () => {
     for (const [turn, is, opts] of beats) {
       const m = declined.states.findIndex((s) => s.pendingCards.some(is));
       expect(m, `turn ${turn}`).toBeGreaterThanOrEqual(0);

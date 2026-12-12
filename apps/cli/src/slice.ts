@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { loadStore } from '@sz/evidence';
+import { openingProbe } from './opening.js';
 import {
   LOAN_CARD, Rng, compileSlice, formatYM, createInitialState, createTickSteps, exitChecks, playMeasured, policyNamed, runSummary,
   type BandFiles, type BandRecord, type Claims, type DecisionPolicy, type ExitChecks, type MeasuredPlay, type RunSummary,
@@ -62,7 +63,7 @@ export interface Analysis {
 export function analyse(slice: Slice, o: RunOptions, claims = loadClaims(), bands = loadBands()): { rec: MeasuredPlay; a: Analysis } {
   const rec = play(slice, o);
   const without = play(slice, o, declineLoan);
-  const checks = exitChecks(rec, without, bands, claims, slice.params, slice.tick.events);
+  const checks = exitChecks(rec, without, bands, claims, slice.params, slice.tick, openingProbe(slice, o.seed, play));
   const h = rec.final.history;
   const answers = new Map(rec.final.actionLog.flatMap((e) => (e.action.type === 'answer_card' ? [[e.action.instance, e.action.option]] : [])));
   const yuanPerUsd = slice.params.fiscal.forex.yuan_per_usd;
