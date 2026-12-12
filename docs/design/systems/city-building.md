@@ -77,6 +77,11 @@ width 12 m. The station is a convex 60 × 40 m rectangle with 5 m corner chamfer
 anchor. Rotate local entrance `[0,-20]` with the outline: three clockwise turns at `[39026,37200]`
 put it at `[39006,37200]`, on the east boundary. Draw its connector to the centreline.
 
+`pilotStationAnchor(edge, near, rotation)` suggests the nearest integer anchor along the selected
+straight side, clamped to its ends. It returns `null` for incompatible orientations, including
+diagonals: the entrance is midway along a flat wall, so a nonparallel road side would cut through
+the footprint. Use preview for round-end contact, land eligibility and other reservations.
+
 `packages/sim-core/src/pilot/contract.ts` owns the public records. UI treats `PilotSession` as opaque:
 
 ```ts
@@ -107,6 +112,11 @@ advancePilot(session: PilotSession, months = 1): PilotSession
   `allocateUtility` with the serviced load's legacy frontage and demand. Recompute delivery on outage
   and reconnection without advancing time.
 
+Internal `PilotGraph` holds mutable `nodes: PilotNode[]`, `edges: PilotEdge[]` and
+`stations: PilotStation[]`, monotone numeric next-free IDs `nextNode`, `nextEdge`, `nextStation`,
+and `gatewayOnline: boolean`. Connectivity is derived; cancellation checks rooting with queued
+edges included and the gateway assumed online.
+
 ### Player acceptance
 
 One controller owns tool, draft and selection; both views use one queue and inspector. In English and
@@ -127,3 +137,15 @@ duplicate/stale rejection without bills, cancellation and supply loss/recovery.
   provenance inspectable; reference geometry never silently becomes live stock.
 - **R18 — tools:** extend editing and placement through the same validation, preview, undo-before-commit
   and inspection paths. Require parity and replay tests per tool before widening the pilot.
+
+### R15 internal municipal queue hooks
+
+Only the controlled session supplies `WorksContent.vector`. All its orders are normal-pace vector
+roads or stations without raster `path` or `placement`. The pool needs only tick state and events.
+
+- `area(o: WorksOrder): number | undefined` locates the crew for materials and reporting.
+- `usable(o: WorksOrder): number` returns remaining reachable work at this turn, including the
+  station's monthly limit. The pool applies the one-front crew cap and affordability.
+- `progress(o: WorksOrder, units: number, pay: number): void` applies this turn's deltas to vector
+  assets after the order totals advance, instead of completing raster assets. Cumulative yuan are
+  `Math.round(o.budget * o.unitsDone / o.unitsTotal)`. The queue settles and adds maintenance once.

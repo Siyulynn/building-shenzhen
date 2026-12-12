@@ -41,3 +41,6 @@ export { crewPool } from './systems/projects.js';
 export * from './reach.js';
 export * from './mapPlan.js';
 export * from './designPlan.js';
+export * from './pilot/contract.js';
+export * from './pilot/session.js';
+export { pilotStationAnchor } from './pilot/geometry.js';
