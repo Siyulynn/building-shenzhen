@@ -26,10 +26,21 @@ npm ci
 npm run check          # typecheck, tests and evidence validation
 npm run slice          # run the headless slice
 npm run slice:ui       # playable map UI on :5174
-npm run design:maps    # regenerate the 1979 / 1984 zoning plates and grid
-npm run test:atlas     # atlas tests (needs `npm run prepareData -w @sz/snapshot-3d` once)
-npm run build:atlas    # build the atlas site
 ```
+
+**Optional atlas setup:** Git and `npm ci` do not supply the GIS products. Without them,
+use the [hosted atlas](https://siyulynn.github.io/building-shenzhen/) for viewing; `npm run check`
+works independently. With a prepared research checkout, run these in a fresh clone from the
+repo root (replace the example path; see [input list and overrides](apps/snapshot-3d/README.md#atlas-inputs)):
+
+```powershell
+npm run prepareData -w @sz/snapshot-3d -- "C:/Building Shenzhen"
+npm run test:atlas
+$env:VITE_PHOTO_REVIEW = '0'
+npm run build:atlas
+```
+
+`npm run design:maps` also needs the prepared municipal GIS and the pipeline Python environment.
 
 ## Evidence
 

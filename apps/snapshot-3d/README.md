@@ -19,16 +19,55 @@ This app is the consolidated Stage B atlas: it is the tracked copy of the 3D stu
 folded into it before this branch, so the source here is the superset. The maps generator moved to
 `pipeline/make-zoning-maps.py` because the game pipeline reads the grid it writes.
 
-From the project root, install the locked dependencies with `npm ci`. The prepared `apps/snapshot-3d/public/grid/` directory is not committed. To regenerate it, pass the Shenzhen research checkout containing the GIS products and the M2–M4 project and zoning claims.
+From the project root, use Node 22 LTS (22.12 or later) and npm. Start with a clean clone and a **separate**
+research checkout containing the [prepared inputs](#atlas-inputs). Replace the example path below.
+If you have only the clone, `npm ci` and `npm run check` still work; use the
+[hosted atlas](https://siyulynn.github.io/building-shenzhen/) to view it. Request the registered
+GIS products from the project maintainer before running the atlas tests or building locally.
 
 ```powershell
-npm run prepareData -w @sz/snapshot-3d -- "C:/Building Shenzhen"
-node apps/snapshot-3d/prepare-basin.mjs
-npm run dev -w @sz/snapshot-3d
+npm ci
 npm run check
-npm run build -w @sz/snapshot-3d
-node apps/snapshot-3d/portable.mjs
+npm run prepareData -w @sz/snapshot-3d -- "C:/Building Shenzhen"
+npm run test:atlas
+$env:VITE_PHOTO_REVIEW = '0'
+npm run build:atlas
 ```
+
+Run `npm run dev -w @sz/snapshot-3d` for local viewing. The public-mode flag hides the photo
+selector; Vite still copies `public/` and retains earlier `dist/` files. Use a clean checkout
+without private review material. A successful Vite build alone does not verify the runtime data.
+For an optional offline export after building, run `node apps/snapshot-3d/portable.mjs`.
+
+### Atlas inputs
+
+`prepareData` reads these two directories under the supplied research root (default: this
+repository root). The files are git-ignored. It uses the **packed** municipal package, not the
+raw georeferencing export. No Python or private imagery is required for this route.
+
+- `apps/map-spike/public/grid/` (`--grid`): `meta.json`, `sites.json`, `grid.bin`,
+  `water1979.bin`, `change_79_84.bin`, `landsat1979.png`, `landsat1984.png`,
+  `kh9_1980.json`, `kh9_1980_slice.png`.
+- `apps/snapshot-3d/public/grid/` (`--atlas-grid`): `municipal-gis.json`,
+  `municipal-water.bin`, `core-relief.json` from the matching Stage B handoff.
+
+Override either directory directly (relative to where you invoke npm). Quote `'--'` so
+PowerShell passes the flags through to npm. For example, with the older Stage B layout:
+
+```powershell
+npm run prepareData -w @sz/snapshot-3d '--' --grid "C:/Building Shenzhen/apps/map-spike/public/grid" --atlas-grid "C:/Building Shenzhen/build/3d-snapshots/jan84-stage-b/public/grid"
+```
+
+If given a single complete prepared `grid/` directory, point both flags at it. The command
+checks the inputs before writing to this clone's `apps/snapshot-3d/public/grid/`. It copies
+only the listed files and regenerates `citations.json` from the tracked evidence (the optional
+research root supplies missing claims). Keep the output local, not a link to the source.
+Use `npm run prepareData -w @sz/snapshot-3d '--' --citations-only` to refresh the index on
+an already prepared grid.
+
+### Editing
+
+`core-basin-gis.json` is tracked; refreshing it is not a setup step.
 
 The optional `npx tsx apps/snapshot-3d/plates.ts OUTPUT_DIR` renders matched PPM review plates from the same triangulated terrain, placement records and mesh instances. Its software lighting is independent of browser lighting.
 
