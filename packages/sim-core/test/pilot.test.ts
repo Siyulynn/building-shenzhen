@@ -1,7 +1,7 @@
-/** R15 player acceptance: only the same proposals, commands and inspector available to the UI. */
+/** R15 player acceptance and municipal accounting invariants. */
 import { describe, expect, it } from 'vitest';
 import {
-  advancePilot, commitPilot, controlPilot, createPilot, inspectPilot, pilotStationAnchor, previewPilot,
+  advancePilot, commitPilot, controlPilot, createPilot, inspectPilot, pilotStationAnchor, previewPilot, unspentCommitments,
   type PilotCommand, type PilotEdge, type PilotProposal, type PilotSession, type PilotStationProposal,
 } from '../src/index.js';
 import { slice } from './fixtures.js';
@@ -42,6 +42,13 @@ function totals(edges: readonly PilotEdge[]) {
 
 const supplying = { nameplateKw: 6000, connectedKw: 6000, deliveredKw: 1200 };
 
+function withStationForex(forex_usd: number) {
+  const works = slice.params.works!;
+  const power_station = { ...works.structures.power_station, forex_usd };
+  const params = { ...slice.params, works: { ...works, structures: { ...works.structures, power_station } } };
+  return createPilot({ ...slice, params, init: { ...slice.init, params } });
+}
+
 describe('R15 road to power', () => {
   it('snaps a freehand alternative, prices the whole line once and supplies from its second leg', () => {
     const s = createPilot(slice);
@@ -65,7 +72,7 @@ describe('R15 road to power', () => {
     });
     const first = advancePilot(plant.s);
     expect(totals(inspectPilot(first).edges).unitsDone).toBe(40);
-    expect(inspectPilot(advancePilot(first, 24)).power).toEqual(supplying);
+    expect(inspectPilot(advancePilot(first, 25)).power).toEqual(supplying);
   });
 
   it('distinguishes a disconnected corner, a folded-back road, a crossing and an explicit junction', () => {
@@ -142,6 +149,10 @@ describe('R15 road to power', () => {
       expect(waiting.queue.find(o => o.id === plantId))
         .toMatchObject({ dependency: roadId, waiting: 'access', unitsDone: 0, spent: 0 });
       current = advancePilot(command(current, { kind: 'resume', orderId: roadId }), 2);
+      const connected = inspectPilot(current);
+      expect(connected.queue.find(o => o.id === roadId)).toMatchObject({ stage: 'done', spent: 120000 });
+      expect(connected.queue.find(o => o.id === plantId)).toMatchObject({ unitsDone: 0, spent: 0 });
+      current = advancePilot(current);
       const started = inspectPilot(current);
       expect(started.queue.find(o => o.id === plantId)).toMatchObject({ unitsDone: 30, spent: 62500 });
       current = advancePilot(command(current, { kind: 'gateway', online: false }), 2);
@@ -157,17 +168,17 @@ describe('R15 road to power', () => {
       expect(inspectPilot(current).power).toEqual({ ...supplying, connectedKw: 0, deliveredKw: 0 });
       const recovered = inspectPilot(command(current, { kind: 'gateway', online: true }));
       expect(recovered).toMatchObject({ month: done.month, general: done.general, power: supplying });
-      return [waiting, started, stalled, done, recovered];
+      return [waiting, connected, started, stalled, done, recovered];
     }
     expect(play()).toEqual(play());
   });
 
-  it.each([1, 25])('splits after %i month(s) without rebilling, dropping work or doubling delivery', months => {
+  it.each([1, 26])('splits after %i month(s) without rebilling, dropping work or doubling delivery', months => {
     const { s, roadId } = queued();
     const current = advancePilot(s, months);
     const before = inspectPilot(current);
     const parent = before.edges[0]!;
-    const built = months === 25;
+    const built = months === 26;
     expect(parent).toMatchObject({ unitsTotal: 48, unitsDone: built ? 48 : 40, budget: 120000, spent: built ? 120000 : 100000 });
     const branch = place(current, spur(37327));
     const after = inspectPilot(branch.s);
@@ -181,10 +192,61 @@ describe('R15 road to power', () => {
     expect(after.general).toBe(before.general);
     expect(after.stations[0]).toMatchObject({ edgeId: children[1]!.id, along: 127, dependency: roadId });
     expect(after.power).toEqual(before.power);
-    const done = inspectPilot(advancePilot(branch.s, built ? 1 : 24));
+    const finished = advancePilot(branch.s, built ? 1 : 25);
+    const done = inspectPilot(finished);
     expect(done.power).toEqual(supplying);
     expect(done.general).toBe(3000000 - 120000 - 1500000 - 12000);
     expect(totals(done.edges)).toEqual({ unitsTotal: 53, unitsDone: 53, budget: 132000, spent: 132000 });
+    const maintenance = finished.state.fiscal.obligations.filter(o => o.kind === 'maintenance' && o.createdBy.startsWith('works.'));
+    expect(maintenance).toHaveLength(3);
+    for (const order of finished.state.worksOrders) {
+      expect(maintenance.filter(o => o.createdBy === `works.${order.id}`))
+        .toMatchObject([{ from: order.completed! + 1, perMonth: order.spent * 0.02 / 12 }]);
+    }
+  });
+
+  it('posts only earned work, releasing commitments without writing raster assets', () => {
+    const { s, roadId, plantId } = queued();
+    const opening = createPilot(slice).state;
+    expect(unspentCommitments(s.state)).toBe(1620000);
+    const connected = advancePilot(s, 2);
+    const started = advancePilot(connected);
+    const almost = advancePilot(started, 22);
+    const done = advancePilot(almost);
+    expect(inspectPilot(connected)).toMatchObject({ month: 2, edges: [{ built: true, connected: true }] });
+    expect(inspectPilot(almost)).toMatchObject({ month: 25, power: { deliveredKw: 0 } });
+    expect(inspectPilot(done)).toMatchObject({ month: 26, power: supplying });
+    for (const [session, stationSpend] of [[connected, 0], [started, 62500], [almost, 1437500], [done, 1500000]] as const) {
+      const { state } = session;
+      const paid = (id: number) => state.fiscal.ledger
+        .filter(l => l.type === 'project' && l.ref === `works.${id}`)
+        .reduce((sum, l) => sum - l.amount, 0);
+      expect(paid(roadId)).toBe(120000);
+      expect(paid(plantId)).toBe(stationSpend);
+      expect(unspentCommitments(state)).toBe(1500000 - stationSpend);
+      expect(state.fiscal.balances.general).toBe(2880000 - stationSpend);
+      expect(state.worksOrders).toHaveLength(2);
+      expect(state.worksOrders.every(o => !o.path && !o.placement)).toBe(true);
+      for (const key of ['roads', 'roadClass', 'structures', 'cellWorks', 'servicedLand'] as const) {
+        expect(state[key]).toEqual(opening[key]);
+      }
+    }
+  });
+
+  it.each(['finance', 'forex'] as const)('refuses insufficient %s without changing the graph, ledger or IDs', code => {
+    const start = code === 'finance' ? createPilot(slice) : withStationForex(inspectPilot(createPilot(slice)).forexUsd + 1);
+    const road = place(start, street);
+    const proposal = station(inspectPilot(road.s).edges[0]!.id);
+    // One reserved plant leaves insufficient uncommitted yuan for a second, disjoint site.
+    const s = code === 'finance' ? place(road.s, { ...proposal, anchor: [39026, 37300] }).s : road.s;
+    const before = structuredClone({ state: s.state, graph: s.graph, revision: s.revision });
+    const draft = previewPilot(s, proposal);
+    expect(draft).toMatchObject({ ok: false, code });
+    const result = commitPilot(s, proposal, draft.revision);
+    expect(result).toMatchObject({ ok: false, code });
+    for (const { state, graph, revision } of [s, result.session]) {
+      expect({ state, graph, revision }).toEqual(before);
+    }
   });
 
   it('cancels dependents first, retaining the built leg and sunk work but freeing the unfinished leg', () => {
@@ -201,6 +263,7 @@ describe('R15 road to power', () => {
     expect(v.stations).toHaveLength(0);
     expect(v.edges).toMatchObject([{ a: gateway, b: middle, built: true, connected: true, unitsDone: 24, spent: 60000 }]);
     expect(v.general).toBe(2900000);
+    expect(unspentCommitments(s.state)).toBe(0);
     const retry = place(s, { kind: 'road', points: [middle, street.points[1]] });
     expect(retry.id).toBeGreaterThan(plant.id);
     expect(inspectPilot(advancePilot(retry.s)).general).toBe(2840000);
@@ -208,10 +271,7 @@ describe('R15 road to power', () => {
 
   it('returns reserved forex only before station work starts', () => {
     // The default station has no import charge; exercise the same template with a nonzero reservation.
-    const works = slice.params.works!;
-    const power_station = { ...works.structures.power_station, forex_usd: 10000 };
-    const params = { ...slice.params, works: { ...works, structures: { ...works.structures, power_station } } };
-    const start = createPilot({ ...slice, params, init: { ...slice.init, params } });
+    const start = withStationForex(10000);
     const opening = inspectPilot(start).forexUsd;
     const road = place(start, street);
     const proposal = station(inspectPilot(road.s).edges[0]!.id);
@@ -220,7 +280,7 @@ describe('R15 road to power', () => {
     const released = command(first.s, { kind: 'cancel', orderId: first.id });
     expect(inspectPilot(released).forexUsd).toBe(opening);
     const retry = place(released, proposal);
-    const cancelled = command(advancePilot(retry.s, 2), { kind: 'cancel', orderId: retry.id });
+    const cancelled = command(advancePilot(retry.s, 3), { kind: 'cancel', orderId: retry.id });
     expect(inspectPilot(cancelled)).toMatchObject({ forexUsd: opening - 10000, general: 3000000 - 120000 - 62500, stations: [] });
   });
 });
