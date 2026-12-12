@@ -12,6 +12,7 @@ import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, queuedBudget, type Plan, type Tool, type ToolOptions } from './tools.js';
+import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
@@ -210,8 +211,9 @@ export function renderBottlenecks(v: View): string {
 /** The bottom-right stack: readiness, the queue, Briefing, Pending decisions, End quarter or Continue; errors as a toast. */
 export function renderStack(v: View): string {
   const { x, slice } = v, s = x.state, t = tx(v.lang);
+  const feedback = x.queue.length ? queueFeedback(x) : undefined;
   const queued = x.mode === 'turn' && x.queue.length ? x.queue.map((_, k) =>
-    `<div class="q"><span>${t(actionLabel(s, slice, x.queue, k))}</span><button data-act="dequeue" data-k="${k}" aria-label="${esc(pick(S.T.remove, v.lang))}">✕</button></div>`).join('') : '';
+    `<div class="q"><span>${k + 1}. ${t(actionLabel(s, slice, x.queue, k))}${connections(feedback?.get(k), v.lang)}</span><button data-act="dequeue" data-k="${k}" aria-label="${esc(pick(S.T.remove, v.lang))}">✕</button></div>`).join('') : '';
   // R13: the cards already answered this turn sit in the same list, each clearable before End quarter
   const answeredCards = cardStack(s, slice).filter((c) => x.answers[c.id] !== undefined);
   const answered = answeredCards.map((c) => {
@@ -219,7 +221,10 @@ export function renderStack(v: View): string {
     const chosen = optionLabel(s, slice, c.card, opt) ?? { zh: opt, en: opt };
     return `<div class="q"><span>${t(c.title)} · ${t(chosen)}${c.count > 1 ? ` ×${c.count}` : ''}</span><button data-act="clearAnswer" data-ids="${esc(c.ids.join(','))}" aria-label="${esc(pick(S.T.remove, v.lang))}">✕</button></div>`;
   }).join('');
-  const queue = queued || answered ? `<div class="queue"><div class="muted">${t(S.T.queue)}</div>${queued}${answered}</div>` : '';
+  const estimate = queued ? queueEstimate(x) : undefined;
+  const invalid = estimate && !estimate.ok && estimate.code === 'road_needs_connection'
+    ? `<div class="down">${t(S.PLACEMENT.invalid)}</div>` : '';
+  const queue = queued || answered ? `<div class="queue"><div class="muted">${t(S.T.queue)}</div>${invalid}${queued}${answered}</div>` : '';
   const cards = cardStack(s, slice).length, must = unanswered(x).length;
   const error = x.error ? `<div class="err" role="alert">${x.error.what === S.T.error ? '' : `${t(S.T.error)}${colon(v.lang)}`}${t(x.error.what)}${x.error.detail !== undefined ? `${colon(v.lang)}${diag(x.error.detail)}` : ''}</div>` : '';
   const committed = commitments(s, slice, queuedBudget(x));
@@ -402,13 +407,38 @@ export function renderFlyout(v: View): string {
   return `<h3>${t(S.TOOL[k]!)}</h3>${body}`;
 }
 
+function connection(p: Placement, lang: Lang): string {
+  const t = tx(lang), P = S.PLACEMENT;
+  const start = p.kind === 'road' ? `${t(P.start)} ${p.start} · ` : '';
+  const selected = p.kind === 'structure' && p.source !== 'missing' ? `${t(S.T.attachedRoad)} ${p.attach} · ` : '';
+  if (p.effective) return `${start}${selected}${t(P.built)}${selected && p.source === 'built' ? '' : ` ${p.effective}`}`;
+  if (p.access === 'frontage') return selected + t(P.frontage);
+  const target = p.alternative ?? p.attach;
+  if (p.order !== undefined) return `${start}${t(P.unfinished)} #${p.order} · ${target}${p.paused ? ` · ${t(S.T.resume)} #${p.order}` : ''}`;
+  if (p.source === 'queued' || p.alternative) return `${start}${t(P.queued)} ${target}${p.queueIndex === undefined ? '' : ` (${p.queueIndex + 1})`}`;
+  return `${start}${t(P.missing)}`;
+}
+
+function connections(list: Placement[] | undefined, lang: Lang): string {
+  return list?.map((p) => `<span class="connection ${p.effective ? 'muted' : 'down'}">${connection(p, lang)}</span>`).join('') ?? '';
+}
+
+/** Same plain-text warning for a map erasure and the queue's remove button. */
+export function removalWarning(x: Session, impact: RemovalImpact, lang: Lang): string {
+  const label = (k: number) => pick(actionLabel(x.state, x.slice, x.queue, k), lang);
+  const lost = [...impact.lost.map(label), ...(impact.lostLive ?? []).map((id) => `#${id}`)];
+  return [impact.invalid !== undefined ? `${label(impact.invalid)} · ${pick(S.PLACEMENT.invalid, lang)}` : '',
+    lost.length ? `${pick(S.PLACEMENT.lost, lang)} ${lost.join(' · ')}` : ''].filter(Boolean).join('\n');
+}
+
 /** The live preview next to the cursor while a tool is used. */
 export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>): string {
   const t = tx(v.lang), tr = row(v.lang);
   const pool = crewPool(v.x.state, v.slice.params);
   if (plan.kind === 'none') return '';
   if (plan.kind === 'refused') return `<div class="refused">${t(plan.what)}${plan.detail ? `<div class="muted">${diag(plan.detail)}</div>` : ''}</div>`;
-  if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}${colon(v.lang)}${t(plan.label)}</div>`;
+  if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}${colon(v.lang)}${t(plan.label)}</div>
+    ${plan.impact ? `<div class="down">${esc(removalWarning(v.x, plan.impact, v.lang))}</div>` : ''}`;
   const p = plan.preview;
   // R13 B3: the active zone type, and the pre-flight check before the mouse comes up
   const zoneAction = plan.actions.find((a) => a.type === 'create_zone');
@@ -417,18 +447,19 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     <table>${tr(S.T.cells, num(p.zone.total))}${tr(S.T.formableCount, num(p.zone.formable))}
       ${tr(S.T.excludedCount, num(p.zone.excluded))}${tr(S.T.accessCount, `${num(p.zone.roadAccess)} / ${num(p.zone.formable)}`)}</table>
     ${p.zone.roadAccess === 0 ? `<div class="down">${t(S.T.noAccessWarn)}</div>` : ''}</div>` : '';
-  const structure = p.structure ? `${tr(S.T.capacityCol, t(p.structure.capacity))}
-    ${tr(S.T.attachedRoad, `${p.structure.attach[0]},${p.structure.attach[1]} · ${t(p.structure.attached ? S.T.roadAccess : S.T.noRoadAccess)}`)}
-    ${tr(S.T.buildMonthsCol, `${num(p.structure.months)} ${t(S.T.month)}`)}` : '';
-  return `${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}${colon(v.lang)}${t(use)}</div>` : ''}<table>
+  const kind = plan.actions.find((a) => a.type === 'place_structure')?.kind;
+  const role = kind === 'power_station' ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
+  const structure = p.structure ? tr(role, t(p.structure.capacity)) : '';
+  const heading = p.placements ? `<b>${t(S.PLACEMENT.allowed)}</b>${p.structure ? ` · ${p.placements[0]!.start}` : ''}` : '';
+  return `${heading}${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${connections(p.placements, v.lang)}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}${colon(v.lang)}${t(use)}</div>` : ''}<table>
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
-    ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd ? ` + $${num(p.forexUsd)}` : ''}`)}
+    ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd || p.structure ? ` + $${num(p.forexUsd)}` : ''}`)}
     ${p.compensation ? tr(S.OBLIGATION.compensation!, yuan(p.compensation)) : ''}
     ${Object.keys(p.byClass).length > 0 ? tr(S.T.landCover, Object.entries(p.byClass).map(([k, n]) => `${t(S.LAND_COVER[k]!)} ${num(n!)}`).join(', ')) : ''}
     ${p.orders ? `${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(pool)}`)}${tr(S.T.months, num(p.months))}` : ''}
     ${structure}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
-    ${zone}
+    ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
     ${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
 }
 
@@ -553,8 +584,10 @@ function crewControls(v: View, w: WorkRow): string {
 function drawerBuilding(v: View): string {
   const t = tx(v.lang), { x, slice } = v;
   const teamLock = gateLock(x.state, slice, 'team.contract');
+  const feedback = liveFeedback(x);
   const works = worksView(x.state, slice, x.queue).map((w) => `<div class="card"><b>#${w.id}</b> ${t(w.kind)} · ${t(w.where)}
       ${w.priority === 'high' ? `<span class="tag">${t(S.T.highPriority)}</span>` : ''}
+      ${feedback.has(w.id) ? connections([feedback.get(w.id)!], v.lang) : ''}
       <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}</div>
       ${w.compensation ? `<div class="line">${t(S.T.compensation)}${colon(v.lang)}${yuan(w.compensation)}</div>` : ''}
       ${w.byClass ? `<div class="line">${t(S.T.landCover)}${colon(v.lang)}${Object.entries(w.byClass).map(([k, n]) => `${t(S.LAND_COVER[k] ?? { zh: k, en: k })} ${num(n!)}`).join(' · ')}</div>` : ''}
