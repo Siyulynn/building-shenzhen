@@ -175,6 +175,7 @@ export class PilotController {
         this.session = result.session;
         this.selected = result.orderId;
         this.clear();
+        this.tool = 'inspect';
         break;
       }
       case 'control': {
