@@ -99,7 +99,10 @@ advancePilot(session: PilotSession, months = 1): PilotSession
 - Snap road vertices to nodes within 8 m. `junctions` lists zero-based proposed vertex indices for
   splits: after quantisation each must lie exactly inside an existing segment, never a projected near
   miss. Only adjacent segments, shared nodes and these explicit splits authorise local join overlap;
-  never backtracking, coincident runs or other crossings. Require a connection into the gateway-rooted
+  each new outward ray must make at least 30° with every other outward ray at that join (check both
+  halves of a split). This bounds shared pavement to within `6 / sin(15°)` metres of the join and
+  rules out backtracking and coincident runs. Resolve prior conflicts across the whole proposal by
+  ascending order ID, then asset ID, before draft self-overlap. Require a connection into the gateway-rooted
   graph, allowing queued dependencies. Only built edges reachable from the online gateway confer access.
 - Use normal street and station works rates. One order gets at most one front's crew per month across
   all its pieces, station work also capped at `ceil(units / build_months)`. Preview months assume full
@@ -116,6 +119,11 @@ Internal `PilotGraph` holds mutable `nodes: PilotNode[]`, `edges: PilotEdge[]` a
 `stations: PilotStation[]`, monotone numeric next-free IDs `nextNode`, `nextEdge`, `nextStation`,
 and `gatewayOnline: boolean`. Connectivity is derived; cancellation checks rooting with queued
 edges included and the gateway assumed online.
+
+Internal `PilotSession` holds `state: GameState`, `graph: PilotGraph`, `scenario: PilotScenario`,
+`content: WorksContent` (fixed slice inputs) and `revision: number`. Clone state and graph for
+changes; elapsed months are the state date minus its start. Snapshot access at month start so a
+newly completed connection opens dependent work next month. Inspection reflects connectivity immediately.
 
 ### Player acceptance
 
