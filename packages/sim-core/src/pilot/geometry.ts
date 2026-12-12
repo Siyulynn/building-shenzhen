@@ -149,8 +149,16 @@ function reservations(view: View) {
       else index.set(key, [shape]);
     }
   }
-  for (const owner of [...view.edges, ...view.stations]) add(owner, slots(owner));
-  return (shape: Shape, conflict: (owner: Shape) => PilotRefusal | undefined): PilotRefusal | undefined => {
+  const owners = [...view.edges, ...view.stations].sort((a, b) => a.orderId - b.orderId || a.id - b.id);
+  const rank = new Map<Shape, number>();
+  owners.forEach((owner, i) => {
+    rank.set(owner, i);
+    add(owner, slots(owner));
+  });
+  // Keep the earliest conflicting reservation across all legs, independent of slot traversal.
+  let first = Infinity;
+  let code: PilotRefusal | undefined;
+  function reserve(shape: Shape, conflict: (owner: Shape) => PilotRefusal | undefined): PilotRefusal | undefined {
     const keys: number[] = [];
     const candidates = new Set<Shape>();
     for (const key of slots(shape)) {
@@ -159,12 +167,26 @@ function reservations(view: View) {
       for (const owner of index.get(key) ?? []) candidates.add(owner);
     }
     for (const owner of candidates) {
-      const code = conflict(owner);
-      if (code) return code;
+      const priority = rank.get(owner) ?? owners.length;
+      if (priority >= first) continue;
+      const reason = conflict(owner);
+      if (reason) {
+        first = priority;
+        code = reason;
+      }
     }
-    add(shape, keys);
-    return undefined;
-  };
+    if (!code) add(shape, keys);
+  }
+  return { reserve, refusal: () => code };
+}
+
+function localJoin(join: Pair, other: Pair, owner: Segment): boolean {
+  const ray = sub(other, join);
+  return [owner.a, owner.b].every(end => {
+    const v = sub(end, join);
+    // For acute angles require sin²(theta) >= sin²(30°); ignore the join itself.
+    return dot(ray, v) <= 0 || 4 * cross(ray, v) ** 2 >= norm2(ray) * norm2(v);
+  });
 }
 
 function roadCode(view: View, { points, junctions = [] }: PilotRoadProposal): PilotRefusal | undefined {
@@ -176,7 +198,7 @@ function roadCode(view: View, { points, junctions = [] }: PilotRoadProposal): Pi
   if (splits.size !== junctions.length || junctions.some(i => !Number.isInteger(i) || !points[i]
     || !view.edges.some(edge => interior(edge, points[i]!)))) return 'invalid_junction';
 
-  const reserve = reservations(view);
+  const { reserve, refusal } = reservations(view);
   let previous: Segment | undefined;
   for (let i = 1; i < points.length; i++) {
     const s = { a: points[i - 1]!, b: points[i]! };
@@ -186,20 +208,17 @@ function roadCode(view: View, { points, junctions = [] }: PilotRoadProposal): Pi
       const prior = 'id' in owner;
       const joins = (p: Pair, j: number) => same(p, owner.a) || same(p, owner.b)
         || (splits.has(j) && interior(owner, p));
-      const authorised = prior ? joins(s.a, i - 1) || joins(s.b, i) : owner === previous;
-      if (authorised) {
-        // Collinear continuation is fine; sharing any positive length is not.
-        if (side(owner, s.a) || side(owner, s.b)) return;
-        const v = sub(owner.b, owner.a);
-        const a = dot(sub(s.a, owner.a), v), b = dot(sub(s.b, owner.a), v);
-        if (Math.max(a, b) <= 0 || Math.min(a, b) >= norm2(v)) return;
-      }
+      const atStart = prior ? joins(s.a, i - 1) : owner === previous;
+      const atEnd = prior && joins(s.b, i);
+      if (atStart && localJoin(s.a, s.b, owner)) return;
+      if (atEnd && localJoin(s.b, s.a, owner)) return;
       if (!prior) return 'self_intersection';
-      return !authorised && intersects(s, owner) ? 'crossing' : 'overlap';
+      return !atStart && !atEnd && intersects(s, owner) ? 'crossing' : 'overlap';
     });
     if (code) return code;
     previous = s;
   }
+  return refusal();
 }
 
 function station(view: View, proposal: PilotStationProposal): { geometry: Geometry; code?: PilotRefusal } {
@@ -223,8 +242,9 @@ function station(view: View, proposal: PilotStationProposal): { geometry: Geomet
   geometry.dependency = edge.orderId;
   if (!inGrid(anchor)) return { geometry, code: 'excluded' };
   if (clearance(edge, entrance, radius) !== 0) return { geometry, code: 'entrance_miss' };
-  const code = reservations(view)(geometry, owner => hitsPolygon(owner, geometry.outline) ? 'overlap' : undefined);
-  return { geometry, code };
+  const { reserve, refusal } = reservations(view);
+  const code = reserve(geometry, owner => hitsPolygon(owner, geometry.outline) ? 'overlap' : undefined);
+  return { geometry, code: code ?? refusal() };
 }
 
 export function validateGeometry(view: View, proposal: PilotProposal): { geometry: Geometry; code?: PilotRefusal } {
