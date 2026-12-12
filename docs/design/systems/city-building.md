@@ -1,0 +1,89 @@
+# Phase 1.5: city building
+
+This spec owns spatial authority, selection and the build interaction from R15. It extends the
+[Phase 1 slice](phase1-slice.md) and [construction §13](buildings-and-construction.md#13-phase-1-subset).
+Those rules remain the regression baseline for cell actions. The milestones below are gates, not shipped features.
+
+## R15 first increment: coordinates and selection only
+
+`@sz/spatial` is pure and headless. It owns the following conversions and cell pick:
+
+- EPSG:32650, projected NW **corner** `[164400, 2533900]`, 931 columns × 686 rows.
+  Continuous plan `[u,v]` counts cells east and south from that corner; projected metres are
+  `[164400 + 100u, 2533900 − 100v]`. Integer cell `[x,y]` has plan centre `[x + 0.5, y + 0.5]`.
+- World `[x,z]` is east/south metres from the **first centre**: `100 × (plan − 0.5)` per axis;
+  inverse `world / 100 + 0.5`. Preserve fractional points through conversions; never centre a plan point twice.
+- Pick only finite `0 ≤ u < 931`, `0 ≤ v < 686`; otherwise return `null`, never clamp.
+  Floor both axes and return `{x, y, index: y * 931 + x}`. Playability is a separate check.
+- Use this in both real paths: Canvas pointer → plan → pick and snapshot Three.js ground query → world →
+  plan → pick, with the same conversions for positioning. Adapters own viewport, pan, zoom, pixel ratio,
+  camera, ray hits, elevation and drawing. No renderer imports in spatial or sim-core.
+
+**Accept:** round-trip fractional points; NW world `[-50,-50]` picks 0, `[0,0]` is its centre,
+`[50,50]` picks 932. Test last centre, all outside edges, exact east/south limits, NaN and infinities.
+Pick the same target through both adapters after camera changes. No new actions, balance, save or replay changes.
+
+## R15 next: one road and one power station
+
+Bound the pilot to a land connection from an existing road to a `power_station` and a serviced load.
+Exercise it in a controlled scenario until R16; keep unsavable orders out of normal saves.
+
+### Which representation decides?
+
+- **100 m strategic raster:** area, terrain eligibility, land cover, zoning, servicing, growth, stock,
+  demand and economic accounting stay here. Legacy road cells connect across sides only. Expose explicit
+  gateway nodes at selected built cell centres; only a gateway joins the two networks.
+- **25 m local allocations:** store only touched hectares, each with 4 × 4 slots in row-major order
+  (`floor(4u)`, `floor(4v)` globally). Side neighbours share frontage; corners do not. Index positive-area
+  intersections by owner ID. A shared slot is a candidate conflict, not proof of overlap. Count occupied
+  slots once for allocation, never mint extra serviced land, floor, people or capacity.
+- **Vector authority:** store road centreline vertices and closed structure outlines in integer world metres.
+  Quantise only at proposal creation (nearest metre, ties toward positive infinity). Road class sets physical
+  width; reserve the line buffered by half that width with round joins and ends. Screen stroke and hit slop
+  never set land take. Use the rotated footprint polygon, not its bounding box, for collision and eligibility.
+  These are design dimensions; coarse terrain, proxy locations and decorative roofs gain no survey precision.
+
+### Network, placement and bills
+
+- Nodes, edges, structures and orders have stable, never-reused IDs. Edges connect only by shared node ID.
+  Snap within the tool's stated metre tolerance by distance then ID. A crossing alone never connects:
+  require an explicit junction at grade or reject it; no grade separation, bridges or demolition in the pilot.
+- Split at an accepted interior junction in line order. Retire the parent, record parent ID and original
+  span on each child; remap attachments and apportion existing work and cost by length, remainder by ID.
+  Splitting cannot create a bill or interrupt an already built through route.
+- Rotate the station and its entrance together in clockwise quarter turns about the template anchor.
+  The entrance must touch the selected road boundary; store edge ID and along-edge position. Show the
+  connector. Neither proximity nor sharing a hectare attaches a station.
+- Check every touched hectare and exact shape against exclusions, built assets and earlier reservations
+  in action order, ties by ID. Reject zero length, self-intersection and interior overlap except at authorised
+  joins. Boundary contact is allowed. Preview and commit run the same headless validator; recheck stale
+  previews atomically. Refusal changes no IDs, reservations, cash, forex, work or RNG.
+- Price new centreline length once per order (sum segment lengths, round up to metres, prorate the
+  100 m rate, round up once per integer total). Use the station template once. No charges per touched slot,
+  display segment or split. Use [construction §13.2](buildings-and-construction.md#132-municipal-works-orders-r2)'s queue and ledger; cancellation releases unbuilt reservations and
+  unpaid commitments, preserving sunk costs. No duplicate raster order, maintenance or capacity credit.
+- Queued edges reserve space and can be named dependencies, never paths. Build from connected ends.
+  A station waits for its built route; disconnection stalls work or disables output without losing progress.
+  Restore the route to resume. Only completed, connected capacity enters component allocation once;
+  show actual supplied demand separately from nameplate capacity.
+
+### Player acceptance
+
+One controller owns tool, draft and selection; both views use one queue and inspector. In English and
+Simplified Chinese (place labels bilingual), test **Road → draw → snap → inspect → commit**, then
+**Special buildings → Power station → rotate → attach**. Highlight nodes, entrance and dependency;
+distinguish draft, queued, built and supplying by text and line style. Before confirmation show units,
+cost, forex, crew time and blockers. Every disabled or rejected action gives a reason and next valid step.
+Pause the road: locate the stalled station from the queue, resume, advance and inspect delivered kW.
+Headless fixtures must also prove corner isolation, crossing refusal, split conservation, rotated collisions,
+duplicate/stale rejection without bills, cancellation and supply loss/recovery.
+
+## Later gates
+
+- **R16 — persistence:** version records and input hashes; retain old cell saves without inventing geometry.
+  Round-trip a stalled order and split lineage; rebuild derived views and compare resumed and replayed ticks.
+- **R17 — live view:** switch Canvas strategic planning ↔ Three.js building mid-draft without losing selection,
+  time or orders. Test identical commands and results in either view. Keep the standalone atlas and its
+  provenance inspectable; reference geometry never silently becomes live stock.
+- **R18 — tools:** extend editing and placement through the same validation, preview, undo-before-commit
+  and inspection paths. Require parity and replay tests per tool before widening the pilot.

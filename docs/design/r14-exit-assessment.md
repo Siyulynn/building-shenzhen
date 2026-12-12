@@ -1,5 +1,9 @@
 # R14 · Phase 1 exit assessment
 
+**Decision · 2026-12-12.** The user approved [Phase 1.5](systems/city-building.md) now, with the annual trade-off, loan squeeze and prologue gaps still open. They found the game “pretty fun to try” and were “definitely intrested in trying different strategies”. That signals replay interest; it does not establish that they finished all 21 turns or that Phase 1 passed. Roads, placing special buildings such as the power station, and the UI were confusing. These are priorities for the R15 road-to-power pilot.
+
+## R14 baseline · original recommendation
+
 **Stay in Phase 1.** The 2D game reaches the visit and responds to choices. Annual budget and review pressure do not coincide, the prologue has a gap, and human replay interest is unknown. R14 measures these problems without changing gameplay, targets or saves. The [3D atlas](../../apps/snapshot-3d/README.md#atlas-inputs) remains a separate viewer: explicit preparation produced a 931 × 686 grid, 12 ignored input copies and 220 local citations. Reusing the output folder as both inputs refreshed only the citation index.
 
 ## Six checks

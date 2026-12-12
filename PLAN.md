@@ -65,11 +65,11 @@ What was changed from the review:
 |---|---|---|
 | Turn length | **Quarterly player turns** (120 for 1979–2009). Each turn is simulated as three monthly sub-steps, and crises can interrupt mid-quarter | Phase 1 playtests show quarters are too coarse for the fast early years |
 | Time span | 1979–2009 first; 2010–2019 as a later expansion | — |
-| Engine / stack | **TypeScript + web**: a headless sim core, React UI, Three.js renderer. Desktop build later via Electron or Tauri. Python for the GIS data pipeline | You'd rather work in a game-engine editor, or want more ready-made 3D (see §6.1) |
+| Engine / stack | **TypeScript + web**: a headless sim core, React UI, Canvas and Three.js renderers. Desktop build later via Electron or Tauri. Python for the GIS data pipeline | You'd rather work in a game-engine editor, or want more ready-made 3D (see §6.1) |
 | Map | Whole municipality (roughly 2,000 km²; sources give slightly different totals) on a **100 m grid** for land, zoning and rendering. Economics and pops run on **~60–120 named areas** (街道/片区), with villages as collective actors inside them. Only the 1980 SEZ (327.5 km²) is fully active at start; "outside the line" (关外) has less detail until it opens up | The map spike (§10, Phase 0) shows performance or data problems |
 | Population | **Located pop groups** (Victoria 3-style pops tied to named areas), never individuals. Each group has separate attributes: registration, usual residence and length of stay, household and employment. They are counted three ways: registered (户籍), resident (常住) and actually present (实际管理) | — |
 | Buildings | **Tiered.** Persistent building records, each with a stable ID and a history, for routes, landmarks, observed buildings and blocks under redevelopment (a few thousand). Everywhere else: floor-space stocks per block with a compact event log, from which the renderer generates buildings deterministically | Spike B shows the tracked tier needs to be larger, or the stock tier is too coarse for postcards |
-| Views | One 3D scene. **Map** mode has a flat paper-map look. **City** mode lets you fly over the whole municipality at any date. **A few walkable routes** are hand-checked against dated photos and plans, starting with Yumin Village. Area **postcards** sit in between. Unrestricted walking is a stretch goal. The people and vehicles you see are cosmetic and generated from sim data | The walk test shows each finished street takes too many hours to author |
+| Views | Switch between **Map** (2D Canvas planning) and **City** (active Three.js building). Long term, City lets you fly over the whole municipality at any date. **A few walkable routes** are hand-checked against dated photos and plans, starting with Yumin Village. Area **postcards** sit in between. Unrestricted walking is a stretch goal. The people and vehicles you see are cosmetic and generated from sim data | The walk test shows each finished street takes too many hours to author |
 | Leadership | A **Party Secretary and a Mayor**, sometimes one person holding both posts. They are fictional archetypes with perks and corruption risks, rotated by higher levels | — |
 | Scoreboards | **GDP and honorary-title reviews** (卫生城市, 文明城市 and others) as separate goals that pull against each other | — |
 | Finance | **One transaction ledger** behind four player views: recurring money available, money for projects, borrowing capacity, and import access in the early game. Obligations come from a statutory baseline that grows with population, plus your own decisions, not from a fixed lock | — |
@@ -652,7 +652,7 @@ A route is a short street or lane, hand-corrected against dated photographs and 
 **Recommended: TypeScript on the web.**
 - **Simulation core:** `sim-core`, a plain TypeScript package with no DOM. It runs in a Web Worker in the game and in Node in the CLI.
 - **UI:** React with a small state store.
-- **Rendering:** Three.js for the map mode, the city mode, the postcards and the walkable routes, all in one scene.
+- **Rendering:** Canvas for the planning map; Three.js for city building and later postcards and walkable routes.
 - **Data pipeline:** Python with the usual GIS libraries.
 - **Desktop and Steam builds:** a wrapper such as Electron or Tauri, later. Check the current options at that point.
 
@@ -750,12 +750,12 @@ The heavy part is rendering, not the simulation. The 3D spike is there to prove 
 
 The smaller economic model is mainly about **debuggability**. When 1995 GDP comes out a third too high, you and the agent need to be able to see which area and which sector caused it.
 
-### 6.5 Rendering: one scene, three scales
-- **Map mode:** an orthographic camera with a "paper planning map" look.
+### 6.5 Rendering: two views, three scales
+- **Map mode:** a high-level Canvas plan with a "paper planning map" look.
   - Land-use colours, hatching for informal areas, hand-drawn road styling and Chinese and English labels.
   - Data overlays: land value, density, share of registered residents, informality, pollution, service coverage, commute times.
   - The historical ghost overlay.
-The renderer works at three scales:
+The long-term Three.js view works at three scales:
 
 | Scale | What is reproduced | How it is built |
 |---|---|---|
@@ -791,7 +791,7 @@ docs/design/                   pillars.md, systems/*.md, content-style-guide.md,
 docs/research/                 evidence-protocol.md, verification-log-*.md, notes/; bibliography.yaml and timeline.yaml are generated views
 packages/sim-core/             deterministic simulation (TS, no DOM)
 packages/content/              YAML events, policies, archetypes, pop types, eras + JSON schemas + validator
-packages/render/               Three.js scene: map / city modes, postcards, routes, procedural buildings
+packages/render/               Canvas map, Three.js city, postcards, routes, procedural buildings
 apps/game/                     React UI shell; runs sim-core in a Web Worker
 apps/cli/                      headless runner, calibration reports, test bots
 pipeline/                      Python GIS: raw data → observations → compiled start saves
@@ -937,7 +937,7 @@ Research is a deliverable in its own right and runs alongside all the build phas
 
 ## 10. Roadmap
 
-There are no calendar promises here; each phase ends on **exit criteria**. Honestly, the full scope is a multi-year project for one person even with AI. AI speeds up the coding a lot, but not the design, research or playtesting. Phase 1 is the real test of whether the game is fun.
+There are no calendar promises here. **Exit criteria** guide phase decisions, with an explicit exception for Phase 1.5 below. Honestly, the full scope is a multi-year project for one person even with AI. AI speeds up the coding a lot, but not the design, research or playtesting. Phase 1 is the real test of whether the game is fun.
 
 ### Phase 0: Foundations and spikes
 - **Repo setup:** the repo, `CLAUDE.md`, the pillars document and the skeleton bibliography.
@@ -945,7 +945,7 @@ There are no calendar promises here; each phase ends on **exit criteria**. Hones
 - **Guardrails:** a lightweight YAML schema validator, and `evidence:compile --draft` (evidence protocol §9), which lets `lead` and `sourced` claims through with an `[UNVERIFIED]` tag.
 - **Specs:** the Phase 1 slice spec, written before any Phase 1 code. (The fiscal, buildings and leadership specs already exist.)
 - **Exit:**
-  - The stack decision is confirmed for the sim and the 2D map. The 3D side is confirmed by Spike B.
+  - The stack decision is confirmed for the sim and the 2D map. Spike B tests walkable routes and rendering scale.
   - Cell size and map extent are confirmed.
   - Nothing in Phase 0 builds 3D, archival tooling or a building serializer.
 
@@ -985,6 +985,17 @@ Phase 1 tests the game's core triangle: **growth vs fiscal survival vs politics 
   - The slice is checked against its own Luohu–Shekou targets, not whole-city totals.
   - The headless run takes seconds, and the invariant tests pass.
   - You want to play it again.
+
+### Phase 1.5: City building (current)
+
+The user approved starting now despite the [R14 baseline](docs/design/r14-exit-assessment.md). Replay interest supports another iteration. Phase 1 has not passed: keep testing annual trade-offs, later loan pressure and prologue choices.
+
+Switch freely between high-level planning on the 2D Canvas map and active city building in 3D with Three.js. Both views share one headless simulation, controller, order queue and inspector. The standalone atlas stays separate. See the [city-building spec](docs/design/systems/city-building.md).
+
+- **R15:** establish shared coordinates and selection first. Then pilot vector roads to a power station, making road connections, special-building placement and UI feedback clear.
+- **R16:** persist the new building state.
+- **R17:** add the live Three.js city view.
+- **R18:** add city-building tools to that view.
 
 ### Phase 2: The authority layer
 - **Content:**
@@ -1100,7 +1111,7 @@ Write `docs/design/sensitive-content.md` early. Agents will read it every time t
 | Historical inaccuracy or invented facts | `sources` and `verified` fields, the validator, and human verification of every anchor |
 | Calibration overfitting | Parameters only, never year branches. A tuning log. Bots that test sandbox divergence |
 | Code quality decays under AI | Lint-enforced boundaries, tests and golden runs, regular refactor passes, small commits |
-| 3D asset burden | Procedural buildings, a stylised low-poly look, few hand-made landmarks, 3D delayed to Phase 5 |
+| 3D asset burden | Procedural buildings, a stylised low-poly look, few hand-made landmarks, live building view in Phase 1.5; detailed streets in Phase 5 |
 | Thin data for the 1980s | Lower-detail data early on, interpolation between snapshots, and transparent "estimated" flags in the encyclopedia |
 | Sensitivity and distribution problems | Content packs, a sensitive-content guide, an early decision on how you publish |
 | Phase 1 is now bigger (budget, leaders, a review) | Build the simplest version of each new piece. The authority layer waits for Phase 2 and the informal economy for Phase 4 |
@@ -1133,7 +1144,7 @@ Write `docs/design/sensitive-content.md` early. Agents will read it every time t
    Add thin guardrails: a lightweight YAML schema validator, and `evidence:compile --draft`, which lets `lead` and `sourced` claims through with an `[UNVERIFIED]` tag.
 2. **Spike A (map):** download the elevation data and trace the 1979 coastline roughly. Render the 100 m grid in the browser, with the 8–12 named Luohu and Shekou areas.
 3. **The Phase 1 slice:** write `docs/design/systems/phase1-slice.md` together with the agent, then build the 21-quarter Luohu–Shekou slice (1979-Q1 to 1984-Q1) in 2D. It tests the triangle of obligations, loans and forex vs village illegal building vs the Secretary–Mayor pair and the early review.
-4. **Playtest Phase 1** until you want to replay it. Fix the design before adding scope.
+4. **Phase 1.5 (current):** build the shared foundations and road-to-power pilot while continuing Phase 1 playtests (§10).
 5. **Spike B (3D), time-boxed:** the Yumin walk and the tiered-building scale check (§10).
 6. **The full evidence tooling** (`evidence:intake`, `evidence:validate`, `evidence:status`, strict `evidence:compile`). Its first job is intake of the November 2026 verification log: register each source, store a hashed copy in `data/raw/sources/`, and turn each row into a claim record.
 7. **Verification sessions**, which can run alongside steps 3–6:

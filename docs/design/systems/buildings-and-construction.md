@@ -234,6 +234,8 @@ Pops are **not** assigned to individual buildings in the sim. The renderer sprea
 | Built-up area by year (1985–2009) | from GAIA, 30 m | dataset at `lead` (confirm the licence) [V17] |
 
 ## 13. Phase 1 subset
+For Phase 1.5, [city building](city-building.md) owns the hybrid spatial model and build interaction. The one-cell footprint, neighbour attachment, orthogonal road and 2D rules below remain the legacy baseline. The vector pilot uses the same works queue and ledger.
+
 - **Block stocks** for the 8–12 slice areas, plus a handful of tracked landmarks. No promotion yet.
 - **Builders:** village households, the city and Hong Kong investors.
 - **Pipeline:** the stages, including `stalled`, with add-floor events.

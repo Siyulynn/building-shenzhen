@@ -4,8 +4,11 @@ A historical city-builder set in Shenzhen, 1979–2009. The playable work is a d
 headless simulation with a map-first interface; the 3D atlas is a separate study of the same
 terrain and evidence.
 
-**Status:** Phase 1, the playable slice. The full plan is in [`PLAN.md`](PLAN.md) and the
-working rules are in [`AGENTS.md`](AGENTS.md).
+**Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md) is approved with
+[R14 gaps](docs/design/r14-exit-assessment.md) still open. R15 starts with shared coordinates
+and selection, then pilots roads and power. The goal is to switch freely between high-level
+2D Canvas planning and active 3D building in Three.js in the same game.
+See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
 
 ## The 3D atlas
 
