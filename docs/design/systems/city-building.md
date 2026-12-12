@@ -132,3 +132,15 @@ duplicate/stale rejection without bills, cancellation and supply loss/recovery.
   provenance inspectable; reference geometry never silently becomes live stock.
 - **R18 — tools:** extend editing and placement through the same validation, preview, undo-before-commit
   and inspection paths. Require parity and replay tests per tool before widening the pilot.
+
+### R15 internal municipal queue hooks
+
+Only the controlled session supplies `WorksContent.vector`. All its orders are normal-pace vector
+roads or stations without raster `path` or `placement`. The pool needs only tick state and events.
+
+- `area(o: WorksOrder): number | undefined` locates the crew for materials and reporting.
+- `usable(o: WorksOrder): number` returns remaining reachable work at this turn, including the
+  station's monthly limit. The pool applies the one-front crew cap and affordability.
+- `progress(o: WorksOrder, units: number, pay: number): void` applies this turn's deltas to vector
+  assets after the order totals advance, instead of completing raster assets. Cumulative yuan are
+  `Math.round(o.budget * o.unitsDone / o.unitsTotal)`. The queue settles and adds maintenance once.

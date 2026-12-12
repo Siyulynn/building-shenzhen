@@ -23,6 +23,11 @@ export interface WorksContent {
   params: SliceParams; works: WorksParams; network: StartNetwork; buildable?: { cells: Uint32Array };
   landcover?: LandCover;                  // R8a (§5.5): a cell's formation units and compensation, and which roads bridge
   freight?: FreightContent;               // R8d (§5.12): construction materials through the mainland gateways
+  vector?: {                              // R15 controlled session: every order uses vector assets
+    area(o: WorksOrder): number | undefined;
+    usable(o: WorksOrder): number;
+    progress(o: WorksOrder, units: number, pay: number): void;
+  };
 }
 
 const WORKS_ACTIONS: readonly string[] = ['commit_works', 'build_road', 'place_structure', 'cancel_works', 'set_works_paused',
@@ -585,11 +590,11 @@ export interface OrderMonth {
   affordable(o: WorksOrder, units: number): number;
 }
 
-/** The month's works pass: views computed once, at the start (§13.2). */
+/** The month's works pass: raster views computed once (§13.2); vector access checked at each turn. */
 export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
-  const views = spatialViews(s, wc.network);
-  const roads = new Set(views.roads.component.keys());
-  const W = wc.works;
+  const { works: W, vector } = wc;
+  const views = vector ? undefined : spatialViews(s, wc.network);
+  const roads = new Set(views?.roads.component.keys());
   const remainingPath = (o: WorksOrder) => {
     let before = 0;
     for (const [i, c] of o.path!.entries()) { if (before + c.units > o.unitsDone) return i; before += c.units; }
@@ -597,9 +602,10 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
   };
   /** Units of work the order can do this month: access, and a power station's own build pace. */
   const usableWork = (o: WorksOrder): number => {
+    if (vector) return vector.usable(o);
     const left = o.unitsTotal - o.unitsDone;
     if (o.kind === 'service') {
-      return s.cellWorks.reduce((n, w) => n + (w.order === o.id && w.stage !== 'serviced' && views.frontage.has(w.cell)
+      return s.cellWorks.reduce((n, w) => n + (w.order === o.id && w.stage !== 'serviced' && views!.frontage.has(w.cell)
         ? w.workTotal - w.workDone : 0), 0);
     }
     if (o.kind === 'road') {
@@ -615,37 +621,42 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       const beside = neighbours(pl.cell, s.grid.width, s.grid.height).find((n) => roads.has(n));
       if (beside !== undefined) pl.attach = beside;
     }
-    if (!roads.has(pl.attach) && !views.frontage.has(pl.cell)) return 0;
+    if (!roads.has(pl.attach) && !views!.frontage.has(pl.cell)) return 0;
     // R8c (§5.5): a power station is built at its own pace, over build_months, whatever the pool could give it
     const st = pl.kind === 'power_station' ? W.structures.power_station : undefined;
     return st ? Math.min(left, Math.ceil(st.units / st.build_months)) : left;
   };
+  const cost = (o: WorksOrder, units: number) =>
+    vector ? Math.round(o.budget * units / o.unitsTotal) : costTo(o, W, units);
   /** The most of `units` more units of work the city can pay for now. */
   const affordableWork = (o: WorksOrder, units: number): number => {
-    const rate = rateOf(o, W) * paceStep(o, W).money;
+    const rate = vector ? o.budget / o.unitsTotal : rateOf(o, W) * paceStep(o, W).money;
     if (rate === 0 || units <= 0) return Math.max(0, units);
     const f = projectFunds(s, wc.params), cash = f.debt + f.land + f.general, b = o.paceBase ?? { units: 0, spent: 0 };
     let u = Math.min(units, Math.max(0, Math.floor((cash + o.spent - b.spent) / rate) + b.units - o.unitsDone + 1));
-    while (u > 0 && costTo(o, W, o.unitsDone + u) - o.spent > cash) u--;
+    while (u > 0 && cost(o, o.unitsDone + u) - o.spent > cash) u--;
     return u;
   };
   return {
     // R9 (§5.6): the pool deals in crew units; an order's work is in units of work. At normal pace they are the same
     usable(o) { return crewFor(o, W, usableWork(o)); },
-    cap(o) { return orderCrewCap(s, o, W, views); },
+    cap(o) {
+      const cap = orderCrewCap(s, o, W, views);
+      return vector ? Math.min(cap, W.crew_per_front) : cap;
+    },
     affordable(o, crew) { return Math.min(crew, crewFor(o, W, affordableWork(o, Math.min(usableWork(o), workFor(o, W, crew))))); },
     work(o, crew, events) {
       if (crew <= 0) return 0;
-      const area = workArea(s, o);                       // R4 (phase1-slice §5.11): where this month's crew works
+      const area = workArea(s, o, vector);               // R4 (phase1-slice §5.11): where this month's crew works
       // never more work than the order can reach or the city can pay for, whatever crew it was given
       const units = affordableWork(o, Math.min(usableWork(o), workFor(o, W, crew)));
       let used = units;
-      if (o.kind === 'service') {
+      if (views && o.kind === 'service') {
         const left = advanceCellWorks(s, units, views.frontage, (w) => w.order === o.id);
         used = units - left;
       }
       const crewUsed = Math.min(crew, crewFor(o, W, used));   // R9: the crew this work took at the order's pace
-      const pay = costTo(o, W, o.unitsDone + used) - o.spent;
+      const pay = cost(o, o.unitsDone + used) - o.spent;
       if (pay > 0) {
         payProject(s, wc.params, pay, `works.${o.id}`);
         events.push({ step: 'construction', kind: 'project_paid', detail: { order: o.id, amount: pay } });
@@ -655,7 +666,9 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       const before = o.unitsDone;
       o.unitsDone += used;
       o.stage = 'working';
-      if (o.kind === 'road') {
+      if (vector) {
+        vector.progress(o, used, pay);
+      } else if (o.kind === 'road') {
         // each path cell joins the roads once its cumulative units are done
         // R8d (§5.12): an upgraded cell changes class only; a new cell of another class than street records it
         let acc = 0;
@@ -697,7 +710,8 @@ function feedFacility(s: GameState, w: WorksParams, o: WorksOrder, x: PlacedStru
  * The area an order's crew works in this month (phase1-slice §5.11): a service order's zone's area (or that of its
  * first unfinished cell if the zone is gone), the road cell being built, or the structure's cell.
  */
-export function workArea(s: GameState, o: WorksOrder): number | undefined {
+export function workArea(s: GameState, o: WorksOrder, vector?: WorksContent['vector']): number | undefined {
+  if (vector) return vector.area(o);
   const areaOf = (c: number) => s.areas.find((a) => a.access === 'playable' && inSorted(a.cells, c))?.id;
   if (o.kind === 'service') {
     const z = s.zones.find((x) => x.id === o.zone);
