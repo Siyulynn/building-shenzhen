@@ -8,6 +8,7 @@
     "build": "vite build --base ./ --target es2022"
   },
   "dependencies": {
+    "@sz/spatial": "*",
     "three": "0.174.0"
   },
   "devDependencies": {
