@@ -77,6 +77,11 @@ width 12 m. The station is a convex 60 × 40 m rectangle with 5 m corner chamfer
 anchor. Rotate local entrance `[0,-20]` with the outline: three clockwise turns at `[39026,37200]`
 put it at `[39006,37200]`, on the east boundary. Draw its connector to the centreline.
 
+`pilotStationAnchor(edge, near, rotation)` suggests the nearest integer anchor along the selected
+straight side, clamped to its ends. It returns `null` for incompatible orientations, including
+diagonals: the entrance is midway along a flat wall, so a nonparallel road side would cut through
+the footprint. Use preview for round-end contact, land eligibility and other reservations.
+
 `packages/sim-core/src/pilot/contract.ts` owns the public records. UI treats `PilotSession` as opaque:
 
 ```ts
