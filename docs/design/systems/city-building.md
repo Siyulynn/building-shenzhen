@@ -107,6 +107,11 @@ advancePilot(session: PilotSession, months = 1): PilotSession
   `allocateUtility` with the serviced load's legacy frontage and demand. Recompute delivery on outage
   and reconnection without advancing time.
 
+Internal `PilotGraph` holds mutable `nodes: PilotNode[]`, `edges: PilotEdge[]` and
+`stations: PilotStation[]`, monotone numeric next-free IDs `nextNode`, `nextEdge`, `nextStation`,
+and `gatewayOnline: boolean`. Connectivity is derived; cancellation checks rooting with queued
+edges included and the gateway assumed online.
+
 ### Player acceptance
 
 One controller owns tool, draft and selection; both views use one queue and inspector. In English and
