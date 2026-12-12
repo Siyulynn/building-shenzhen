@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {utmBoundsToWorld} from '@sz/spatial';
 import BasinWorker from './basin.worker?worker&inline';
 import {tileBuilder,type PackedMesh,type TileInit,type TileReply,type TileRequest,type TileResult} from './tile-build';
 import {fabricResources,mainRoadEdges,XU_REPLACED,type BuildOpts} from './mesh';
@@ -84,9 +85,7 @@ export function createStreamer({init,material,textures,cutouts,onFrame}:{
   let ready=false,failed=false,closed=false,busy=false,frame=0,configMs=0,workerMs=0,attachMs=0;
   let clear:string[]|undefined, revision=0, configured=-1;
   let prototype=false;
-  const [w,s,e,n]=init.map.bounds as [number,number,number,number];
-  const {origin_top_left:[left,top],cell_m}=init.grid.meta,west=left+cell_m/2,north=top-cell_m/2;
-  const core=[w-west,north-n,e-west,north-s];
+  const core=utmBoundsToWorld(init.map.bounds as [number,number,number,number],init.grid.meta);
   // All masked records and the joins of their clipped ribbons live in the
   // core. Allow a small overhang for widths and edge-centred pieces.
   const maskedCore=core.map((v,i)=>v+(i<2?-100:100));

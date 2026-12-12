@@ -1,5 +1,7 @@
 import design from '../../../../docs/spikes/scene-review/zoning/core-basin-proposals.json';
 import simulation from '../../../../docs/spikes/scene-review/zoning/core-basin-design-grid.json';
+import {planToWorld,SHENZHEN,worldToPlan} from '@sz/spatial';
+import {assertAtlasRegistration,pickGroundCell} from '../grid';
 import {poly,segDist,type Poly} from './geom';
 import {toWorld,type GroundTint} from './gis';
 import type {District} from './districts';
@@ -14,9 +16,14 @@ const surfaces:Readonly<Record<string,DesignSurface>>={
   civic_park:'civic_park',
   transport_yard:'transport_land',
 };
-const {cell_m:cell,origin_top_left:origin}=design.grid;
+assertAtlasRegistration({...SHENZHEN,...design.grid,origin_top_left:design.grid.origin_top_left as [number,number]});
+const cell=SHENZHEN.cell_m;
 const [left,top,right,bottom]=design.grid.box as [number,number,number,number];
-const [x0,z0]=toWorld(origin);
+const [minX,minZ]=planToWorld([left,top],cell),[maxX,maxZ]=planToWorld([right,bottom],cell);
+function designPick(x:number,z:number){
+  if(x<minX||x>=maxX||z<minZ||z>=maxZ)return null;
+  return pickGroundCell(x,z);
+}
 const january=design.visit;
 type PolygonDocument={type:string;coordinates:number[][][]|number[][][][]};
 const inherited=design.opening.zones.filter(area=>january.inherit.includes(area.id));
@@ -67,16 +74,15 @@ const resolved=simulation.phases.visit;
 const districtRuns=new Map([...resolved.zones,...resolved.context_areas].map(area=>[area.id,area.runs]));
 const buckets=new Map<number,{has:PreparedPolygon['has'];tag:DesignCell}[]>();
 const index=(col:number,row:number)=>(row-top)*(right-left)+col-left;
-const gridCol=(x:number)=>Math.floor((x-x0)/cell);
-const gridRow=(z:number)=>Math.floor((z-z0)/cell);
 
 // Buckets only accelerate exact polygon queries; a polygon may cut across any bucket.
 function add(parts:PreparedPolygon[],tag:DesignCell){
   for(const {geometry,has} of parts){
     const [l,t,r,b]=geometry.box;
+    const [u0,v0]=worldToPlan([l,t],cell),[u1,v1]=worldToPlan([r,b],cell);
     const entry={has,tag};
-    for(let row=Math.max(top,gridRow(t));row<=Math.min(bottom-1,gridRow(b));row++){
-      for(let col=Math.max(left,gridCol(l));col<=Math.min(right-1,gridCol(r));col++){
+    for(let row=Math.max(top,Math.floor(v0));row<=Math.min(bottom-1,Math.floor(v1));row++){
+      for(let col=Math.max(left,Math.floor(u0));col<=Math.min(right-1,Math.floor(u1));col++){
         const key=index(col,row);
         const entries=buckets.get(key);
         if(entries)entries.push(entry);
@@ -126,16 +132,17 @@ export const januaryFieldCuts:readonly GroundTint['rect'][]=cuts;
 
 /** Terrain callers retain their existing relief blend around this exact sample. */
 export function januaryGroundAt(x:number,z:number):DesignCell|undefined{
-  const col=gridCol(x),row=gridRow(z);
-  if(col<left||col>=right||row<top||row>=bottom)return;
-  const bucket=buckets.get(index(col,row));
+  const hit=designPick(x,z);
+  if(!hit)return;
+  const bucket=buckets.get(index(hit.x,hit.y));
   if(bucket)for(const {has,tag} of bucket)if(has(x,z))return tag;
 }
 
 /** Keep the existing one-cell search for infill building candidates near inherited ground. */
 export function januaryAdjacentZone(x:number,z:number,zoneId:string):boolean{
-  const col=gridCol(x),row=gridRow(z);
-  if(col<left||col>=right||row<top||row>=bottom)return false;
+  const hit=designPick(x,z);
+  if(!hit)return false;
+  const {x:col,y:row}=hit;
   const neighbours=[[col-1,row],[col+1,row],[col,row-1],[col,row+1]] as const;
   const runs=districtRuns.get(zoneId);
   return !!runs&&neighbours.some(([c,r])=>runs.some(([y,first,last])=>r===y&&c>=first!&&c<=last!));
@@ -177,7 +184,7 @@ export function januaryDesignDistricts(excludeRects:GroundTint['rect'][]):Distri
     const r0=Math.min(...runs.map(([row])=>row!));
     const c1=Math.max(...runs.map(([,,last])=>last!));
     const r1=Math.max(...runs.map(([row])=>row!));
-    const rect:GroundTint['rect']=[x0+c0*cell,z0+r0*cell,x0+(c1+1)*cell,z0+(r1+1)*cell];
+    const rect:GroundTint['rect']=[...planToWorld([c0,r0],cell),...planToWorld([c1+1,r1+1],cell)];
     out.push({
       ...preset,
       id:`design:${area.id}`,

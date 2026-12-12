@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {assemble,focuses,layouts,models,type Site} from '../src/assembly';
+import {assemble,focuses,layouts,models,origin,type Site} from '../src/assembly';
 import {kit} from '../src/parts';
 import {decode} from '../src/grid';
 import {InstancedMesh,Matrix4} from 'three';
@@ -7,6 +7,10 @@ const anchors=[...new Set(Object.values(layouts).map(l=>l.anchor))];
 const sites:Site[]=anchors.map((id,i)=>({id,name:{en:id,zh:id},cell:[i+3,i+3],claims:[]}));
 function view(id:string,date:'opening'|'visit'){return assemble(focuses[id]!.epochs[date],sites,100);}
 describe('illustrative physical assemblies',()=>{
+  it('applies metre offsets from the anchor centre exactly once',()=>{
+    const layout={anchor:sites[0]!.id,offset:[-25.5,13],claims:[],parts:[]};
+    expect(origin(layout,[{...sites[0]!,cell:[4,9]}],100)).toEqual([374.5,913]);
+  });
   it('resolves every part and preserves stable placements between snapshots',()=>{
     for(const id of Object.keys(focuses)){
       const a=view(id,'opening'),b=view(id,'visit');

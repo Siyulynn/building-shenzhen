@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {planToWorld} from '@sz/spatial';
 import {ground, type Grid, type Meta} from './grid';
 import trace from '../core-trace.json';
 
@@ -28,7 +29,7 @@ export function cropUv(meta:Meta, slice:Kh9Meta['slice'], width:number, height:n
 // Review-image pixel coordinates measure from a cell edge; scene zero is a cell centre.
 export function reviewToWorld(x:number, y:number, cell:number):Pair {
   const [left,top] = coreCells, px = trace.reviewWindow.pixelsPerCell;
-  return [(left+x/px-0.5)*cell, (top+y/px-0.5)*cell];
+  return planToWorld([left+x/px,top+y/px],cell);
 }
 
 export function buildCoreTrace(g:Grid) {

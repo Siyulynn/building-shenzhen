@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {cellCentrePlan,planToWorld} from '@sz/spatial';
 import {kit,type Piece} from './parts';
 import {ground,type Grid} from './grid';
 import data from '../atlas.json';
@@ -11,7 +12,8 @@ export interface Site {id:string;name:{en:string;zh:string};cell:[number,number]
 export function origin(l:Layout,sites:Site[],cell:number):[number,number] {
   const anchor=sites.find(s=>s.id===l.anchor)?.cell;
   if(!anchor)throw Error('Unplaced anchor: '+l.anchor);
-  return [anchor[0]*cell+l.offset[0]!,anchor[1]*cell+l.offset[1]!];
+  const [x,z]=planToWorld(cellCentrePlan(...anchor),cell);
+  return [x+l.offset[0]!,z+l.offset[1]!];
 }
 export interface Placement {key:string;kind:string;x:number;z:number;yaw:number}
 export function assemble(names:string[],sites:Site[],cell:number):Placement[]{

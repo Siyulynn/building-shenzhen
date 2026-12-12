@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {planToWorld} from '@sz/spatial';
 import data from '../kh9-observations.json';
 import {ground, type Grid} from './grid';
 
@@ -18,7 +19,8 @@ export const placementLabels: Record<string,[string,string]> = {
 export function photoToWorld(x:number, y:number, cell:number):[number,number]{
   const [left,top]=observations.image.cellBox;
   const m=observations.image.metresPerPixel;
-  return [(left!-.5)*cell+x*m,(top!-.5)*cell+y*m];
+  const [x0,z0]=planToWorld([left!,top!],cell);
+  return [x0+x*m,z0+y*m];
 }
 
 export function makeObservationOverlay(g:Grid){

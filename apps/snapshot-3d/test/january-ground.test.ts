@@ -5,7 +5,7 @@ import grid from '../../../docs/spikes/scene-review/zoning/core-basin-design-gri
 import {epochEntries} from '../src/epochs';
 import {bbox,contains,poly,segDist,segmentMeeting,type P,type Poly} from '../src/procgen/geom';
 import {toWorld} from '../src/procgen/gis';
-import {januaryGroundAt,retainedField,type DesignCell} from '../src/procgen/january-ground';
+import {januaryAdjacentZone,januaryGroundAt,retainedField,type DesignCell} from '../src/procgen/january-ground';
 
 type Document={type:string;coordinates:number[][][]|number[][][][]};
 const polygons=(doc:Document)=>(
@@ -56,6 +56,12 @@ function overlaps(a:Triangle,b:Triangle){
 }
 
 describe('January design ground',()=>{
+  it('keeps both endpoints of the Luohu housing run adjacent across the north cell edge',()=>{
+    // Row 384 includes columns 390–394. The cell immediately north is picked at its NW edge.
+    expect(januaryAdjacentZone(38950,38250,'luohu-housing')).toBe(true);
+    expect(januaryAdjacentZone(39449.75,38300,'luohu-housing')).toBe(true);
+    expect(januaryAdjacentZone(39450,38300,'luohu-housing')).toBe(false);
+  });
   it('matches a full polygon scan across the January window and on polygon edges',()=>{
     const surfaceByGround:Record<string,DesignCell['surface']>={inherited_urban:'settlement',
       built_1984:'settlement',graded_works:'graded_ground',civic_park:'civic_park',transport_yard:'transport_land'};

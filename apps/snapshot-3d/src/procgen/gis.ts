@@ -1,5 +1,6 @@
 // The September 1980 base map in atlas world metres, plus the masks and lookups every generator shares.
 import {contains, grownHull, nearest, poly, type P, type Poly} from './geom';
+import {SHENZHEN,utmBoundsToWorld,utmToWorld} from '@sz/spatial';
 
 type Geometry = {type: 'Point'; coordinates: number[]} | {type: 'LineString'; coordinates: number[][]}
   | {type: 'Polygon'; coordinates: number[][][]};
@@ -28,7 +29,7 @@ export type MaskDef = MaskOptions & ({from: string[]; radius_m?: number} | {rect
 export type Mask = MaskDef & {poly: Poly};
 
 /** UTM 50N metres → atlas world metres. The origin is the centre of grid cell (0, 0). */
-export const toWorld = ([e, n]: number[]): P => [e! - 164450, 2533850 - n!];
+export const toWorld = ([e, n]: readonly number[]): P => utmToWorld([e!,n!],SHENZHEN);
 
 export interface Basin {
   window: [number, number, number, number]; // world x0, z0, x1, z1
@@ -40,9 +41,8 @@ export interface Basin {
 const parentOf = (id: string) => id.replace(/\/\d+$/, '');
 
 export function loadBasin(map: RawMap, maskDefs: MaskDef[]): Basin {
-  if (map.format !== 'sz-core-basin-map-v1' || map.crs !== 'EPSG:32650') throw Error('Unexpected base map / 底图格式不符');
-  const [w, s, e, n] = map.bounds as [number, number, number, number];
-  const [x0, z1] = toWorld([w, s]), [x1, z0] = toWorld([e, n]);
+  if (map.format !== 'sz-core-basin-map-v1' || map.crs !== SHENZHEN.crs) throw Error('Unexpected base map / 底图格式不符');
+  const [x0,z0,x1,z1] = utmBoundsToWorld(map.bounds as Basin['window'],SHENZHEN);
   const area = (f: RawFeature): Area => {
     if (f.geometry.type !== 'Polygon') throw Error('Expected polygon: ' + f.id);
     return {id: f.id, parent: parentOf(f.id), kind: f.kind as Cover, basis: f.basis, raw: f,

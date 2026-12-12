@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-import {decode,ground,utm,type Meta} from './grid';
+import {cellCentrePlan,planToWorld,utmBoundsToWorld} from '@sz/spatial';
+import {assertAtlasRegistration,decode,ground,pickGroundCell,utm,type Meta} from './grid';
 import {buildTerrain,terrainTexture} from './terrain';
 import {assemble,epochs,focuses,layouts,models,origin,type Placement,type Site} from './assembly';
 import {bytes,json} from './io';
@@ -47,6 +48,7 @@ async function start(){
     json<{sites:Site[]}>('sites.json'),json<Record<string,Citation>>('citations.json'),
     json<ReliefPatch>('core-relief.json').then(patch=>({patch,relief:readRelief(patch)})).catch(()=>undefined)
   ]);
+  assertAtlasRegistration(meta);
   const g=decode(meta,raw,water,change),sites=sitesData.sites,cell=g.meta.cell_m;
   const coreMap=basinMap as unknown as RawMap, junction=crossroads(coreMap);
   const cfg=basinCfg as unknown as GenCfg, relief=reliefInput?.relief;
@@ -324,7 +326,7 @@ async function start(){
   }
   const label=(k:string)=>k==='core'?'Core basin · 核心区':focuses[k]!.name.join(' · ');
   // Frame the whole September 1980 base-map window (Shangbu to the eastern uplands), not the older core crop.
-  const [bx0,bz0,bx1,bz1]=(()=>{const [w,s,e,n]=basinMap.bounds as number[];return [w!-164450,2533850-n!,e!-164450,2533850-s!];})();
+  const [bx0,bz0,bx1,bz1]=utmBoundsToWorld(coreMap.bounds as [number,number,number,number],meta);
   const coreCentre:[number,number]=[(bx0+bx1)/2,(bz0+bz1)/2];
   const photoCentre=photoToWorld(observations.image.width/2,observations.image.height/2,cell);
   focusSelect.add(new Option(label('core'),'core'));
@@ -531,7 +533,7 @@ async function start(){
     const corridor=focus==='luohu' && !at;
     fitCoreWidth=focus==='core' && !at;
     fitCityWidth=city&&!at;
-    const [x,z]=at??(city?[(meta.width-1)*cell/2,(meta.height-1)*cell/2]:
+    const [x,z]=at??(city?planToWorld([meta.width/2,meta.height/2],cell):
       focus==='core'?(kh9.enabled.value?photoCentre:coreCentre):corridor?place('station'):focusAt(focus,f!.anchor));
     span=size??(city?64000:focus==='core'?(kh9.enabled.value?3500:3200):corridor?1850:f!.range);
     const y=ground(g,x,z);
@@ -779,7 +781,8 @@ async function start(){
   }
   function refreshTerrain(){
     const regional=canStream();
-    const p=regional||focus==='city'?undefined:(focus==='core'?coreCentre:place(focuses[focus]!.anchor)).map(v=>Math.round(v/cell)) as [number,number];
+    const hit=regional||focus==='city'?null:pickGroundCell(...(focus==='core'?coreCentre:place(focuses[focus]!.anchor)));
+    const p:[number,number]|undefined=hit?[hit.x,hit.y]:undefined;
     const b=basinOn()&&!regional?getPlan():undefined;
     const key=regional?'regional':focus+(b?':basin':'');
     if(key===terrainKey)return;
@@ -1020,9 +1023,8 @@ async function start(){
       for(const f of pockets){
         if(f.geometry.type!=='Polygon')continue;
         const entry=elem('section',''), coords=f.geometry.coordinates[0]!, count=coords.length;
-        const [west,north]=g.meta.origin_top_left;
-        const x=coords.reduce((s,v)=>s+v[0]!,0)/count-west-cell/2,z=north-cell/2-coords.reduce((s,v)=>s+v[1]!,0)/count;
-         if(f.urbanPreview||focus==='city')addButton(detail,f.name.join(' · '),()=>frame([x,z],f.urbanPreview?1500:2600));
+        const centre=toWorld([coords.reduce((s,v)=>s+v[0]!,0)/count,coords.reduce((s,v)=>s+v[1]!,0)/count]);
+        if(f.urbanPreview||focus==='city')addButton(detail,f.name.join(' · '),()=>frame(centre,f.urbanPreview?1500:2600));
         entry.append(elem('strong',f.name.join(' · ')),elem('p',f.reason),elem('p',f.reasonZh!));
         appendClaims(entry,f.claims);e.append(entry);
       }
@@ -1032,7 +1034,7 @@ async function start(){
           elem('p','Connected water pixels, not dam footprints or historical water levels. 水体连通像元，不代表坝体范围或历史水位。'));
         for(const r of doc.water_comparator.reservoirs){
           const [c,row]=r.cell;
-          addButton(entry,r.name.join(' · '),()=>frame([c*cell,row*cell],5000));
+          addButton(entry,r.name.join(' · '),()=>frame(planToWorld(cellCentrePlan(c,row),cell),5000));
           appendClaims(entry,r.claims);
         }
         e.append(entry);
