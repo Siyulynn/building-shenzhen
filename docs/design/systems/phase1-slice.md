@@ -63,7 +63,7 @@ The player plans a quarter on the map, previews its cost and crew time, then adv
 - **Turn flow:** briefing → cards → plan and build → govern → end turn. Interrupting cards pause the turn mid-quarter (PLAN §6.2).
 
 ### 2.1 The prologue: 1979-Q1 to 1980-Q2
-The prologue teaches the sim through history, with no text tutorial. Powers start small, and each quarter adds one beat: a card that asks for a decision, plus the system it switches on. The deadline is the zone (§7.1), so every beat also feeds **readiness**.
+The prologue teaches the sim through history, with no text tutorial. Powers start small. The table gives the intended teaching quarter of each beat. Since R9 the opening choice is on the map; the survey only reports. A card raised during a quarter may not be actionable until the next one (§5.9). The deadline is the zone (§7.1), so every beat also feeds **readiness**.
 
 **Kinds of beat:**
 - **Anchors** fire on their sourced dates.
@@ -1318,7 +1318,7 @@ A player who accepts no shortcut never trips: the risk stays 0.
 
 **M5b's tests:**
 - **The prologue** (§10):
-  - every prologue quarter raises a card for which two options give different states (no empty quarters);
+  - from turn 1, the scripted beats raise cards for which two options give different states; this tests the effects, not the quarter in which the player can choose (§5.9);
   - under `declineAll`, the forex quota still covers one power line before the SEZ fires (no soft-lock);
   - the `historicalPrologue` run passes the snapshot's bands;
   - the typhoon fires in 1979-Q3 whatever the draws (the guaranteed beat).
@@ -1467,10 +1467,17 @@ A policy's turn actions are legal by construction: zones are clipped with `zoneC
 | # | Criterion | The check |
 |---|---|---|
 | 1 | Play all 21 quarters; the town grows plausibly in response to choices | The run reaches the visit through `runQuarter`. The end-1983 growth bands. Across the golden set, the policies end with different residents and GDP |
-| 2 | A hard trade-off every year; a loan squeezes a later year | For each year after the lightweight review, the report shows two things: the review's result, and the ledger's tightest month (the lowest money for projects, and any deficit card, austerity or arrears). A year counts as one with a trade-off when it has both a review that failed or passed by less than `tradeoff_margin`, and a tight ledger. The margin is in the `check.tradeoff` record of `checkpoint_1983q4.yaml`, a design_note. The loan check reruns the policy with the loan declined, and compares debt service and money for projects in the years after the grace period |
+| 2 | A hard trade-off every year; a loan squeezes a later year | Every non-lightweight target must have a close review **and** a tight ledger in the same year. Separately, test post-grace project money against the same policy declining the briefing loan. Both are required |
 | 3 | The plausibility bands and growth multiples at the 1980-Q2 snapshot and at end-1983 | `checkBands` over `snapshot_1980q2.yaml` and `checkpoint_1983q4.yaml`, plus the design bands |
-| 4 | No empty quarters in the prologue | For each prologue turn, the cards raised in it with two or more options. That their options lead to different states is M5b's test |
+| 4 | No empty quarters in the prologue | For every completed prologue turn, show a new actionable choice: a multi-option card presented to the policy, or the separately tested R9 opening map alternatives. Report the first contract's timing against its intended turn independently |
 | 5 | A headless run takes seconds; the invariants pass | The run's wall time (the test requires under 5 s for 21 quarters). The property tests below |
+
+**R14 measurement contract (CLI analysis only).** Record `moneyForProjects` once per completed history month after reviews, including months inside a quarter. Keep dated scalars and decision observations outside game state, saves and golden summaries. The visit halts before closing a month; it contributes no sample. Console, JSON and HTML must distinguish unmet checks from missing evidence. A known miss still counts when coverage is partial; neither missing observations nor empty sets can establish a pass.
+
+- **Annual pressure.** Match reviews to the non-lightweight targets in `targets.yaml`. Use all 12 consecutive months through each review, showing the minimum and its earliest tied month. Close means failure (including veto) or `score < pass_mark + check.tradeoff.margin` (margin from `checkpoint_1983q4.yaml`). Tight means any deficit card raised, austerity month or arrears created in that window, or a minimum strictly below the cheapest project template budget. Report both predicates and their conjunction. Missing reviews or samples leave coverage incomplete.
+- **Loan pair.** Replay with fresh same-seed policy and RNG, changing only the briefing loan answer to decline. Construction credit remains available; subsequent decisions and growth can differ. Report annual scheduled project service by source (`origin` absent means briefing; exclude short loans), separating grace interest from briefing repayments. Show annual recurring balances (revenue less obligations due) for both runs. Compare by month, never by padding a shorter run. Within complete paired years, use only briefing repayment months starting at the first positive scheduled principal. Show both project headrooms, their signed difference (taken minus declined), the worst difference and month, and both recurring balances summed over the same eligible months. A lower headroom in any such month demonstrates the project squeeze. A lower recurring balance in a repayment window is a separate observation and cannot substitute. Without a briefing loan the test is unexercised; without full paired coverage it cannot pass.
+- **Prologue.** Cover turn 0 through the last scripted `prologue_turn`. Count each distinct instance with at least two options when first presented at planning or a mid-quarter pause. Keep its raise and presentation dates, turn and actual answer (if any) distinct. Merely pending at the end of a run does not count. Compare the scripted first processing contract's actual presentation with its content trigger; flag a late or missing offer even if a different choice covers that turn.
+- **Opening map probe.** Independently play two otherwise identical cautious openings with the run's seed, varying only the length of one street. Require legal, completed orders with distinct project spending and quarter-end money for projects. Report this opportunity separately from the measured policy's own zone/road actions. It covers only turn 0; never credit a one-option acknowledgement or assume that an available tool proves a meaningful choice in another turn.
 
 **M6a's tests:**
 - **Content:** `compileSlice` gives the same `init`, `tick` and hashes as the old fixtures, so every M2–M5 run is unchanged.

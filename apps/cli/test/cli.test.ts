@@ -5,8 +5,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { crossRunChecks, isBand } from '@sz/sim-core';
-import { reportHtml } from '../src/report.js';
+import { crossRunChecks, formatYM, isBand, moneyForProjects, parseYM } from '@sz/sim-core';
+import { exitFindings, reportHtml } from '../src/report.js';
 import {
   GOLDEN_POLICIES, ROOT, analyse, goldenPath, goldenSummary, goldenText, loadBands, loadClaims, loadSlice, runJson,
 } from '../src/slice.js';
@@ -30,7 +30,7 @@ describe('M6a: the golden runs', () => {
 describe('M6a: the CLI', () => {
   const claims = loadClaims(), bands = loadBands();
   const o = { policy: 'aggressive', seed: 1, quarters: slice.init.scenario.turns };
-  const first = analyse(slice, o, claims, bands).a;
+  const { rec, a: first } = analyse(slice, o, claims, bands);
   it('the same arguments give a byte-identical run.json', () => {
     expect(runJson(analyse(slice, o, claims, bands).a)).toBe(runJson(first));
   });
@@ -44,5 +44,42 @@ describe('M6a: the CLI', () => {
     const html = reportHtml(first, 123);
     for (const id of ids) expect(html).toContain(id);
     expect(html).toContain('[UNVERIFIED]');
+  });
+  it('samples every closed month through the visit and separates recurring pressure from project pressure', () => {
+    expect(rec.projectMoney.map((m) => m.date)).toEqual(rec.final.history.months);
+    expect(first.series.moneyForProjects).toHaveLength(60);
+    rec.quarterEnds.forEach((s, i) => expect(first.series.moneyForProjects[i * 3 + 2]).toBe(moneyForProjects(s, slice.params)));
+    const { c2, c4 } = first.checks;
+    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-08'), minMoneyForProjects: 850985 });
+    expect(c2.years[3]).toMatchObject({ pass: false, close: true, tight: false, tradeoff: false });
+    expect(c2.loan).toMatchObject({ status: 'fail', recurringSqueezed: true, worst: { difference: 788337 } });
+    expect(c4).toMatchObject({ everyTurn: true, firstContract: { timing: 'late', at: '1979-07', turn: 2 } });
+    expect(c4.turns[1]!.cards.map((c) => c.card)).toEqual(['fiscal.project_loan']);
+  });
+  it('reports the actual low and the repayment window even when all plausibility bands pass', () => {
+    const { a } = analyse(slice, { ...o, policy: 'historical_prologue' }, claims, bands);
+    const { c2 } = a.checks;
+    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: 91101, tight: true, close: false });
+    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 5612 });
+    const eligible = c2.loan.years.flatMap((y) => y.months);
+    expect(eligible).toHaveLength(32);
+    expect(formatYM(eligible[0]!.date)).toBe('1981-05');
+    expect(eligible.filter((m) => m.difference < 0)).toHaveLength(10);
+    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-01'), difference: -326510 });
+    expect(c2).toMatchObject({ result: 'fail', everyYear: false, loan: { squeezed: true } });
+    const html = reportHtml(a, 0);
+    for (const text of ['91,101', '1980-10', '-326,510', 'First contract: late']) expect(html).toContain(text);
+    expect(exitFindings(a.checks)).toContain('C2 FAIL');
+  });
+  it('does not promote a pending end-of-run card, an acknowledgement or missing years into evidence', () => {
+    const { a } = analyse(slice, { ...o, policy: 'cautious', quarters: 2 }, claims, bands);
+    const { c2, c4 } = a.checks;
+    expect(c2).toMatchObject({ result: 'incomplete', everyYear: false, loan: { status: 'unexercised' } });
+    expect(c4).toMatchObject({ result: 'fail', everyTurn: false, complete: false, opening: { uptake: ['create_zone'] },
+      firstContract: { timing: 'not_presented', raisedAt: '1979-04' } });
+    expect(c4.turns[0]).toMatchObject({ cards: [], mapChoice: true, covered: true });
+    expect(c4.turns[1]).toMatchObject({ cards: [], complete: true, covered: false });
+    expect(c4.turns[2]).toMatchObject({ complete: false, covered: false });
+    expect(reportHtml(a, 0)).toContain('Unmet turns: 1.');
   });
 });

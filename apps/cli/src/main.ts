@@ -6,7 +6,7 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { POLICY_NAMES, crossRunChecks, type RunSummary } from '@sz/sim-core';
-import { reportHtml } from './report.js';
+import { exitFindings, reportHtml } from './report.js';
 import { GOLDEN_POLICIES, ROOT, analyse, goldenPath, goldenSummary, goldenText, loadSlice, runJson } from './slice.js';
 
 function flag(args: string[], name: string, fallback?: string): string | undefined {
@@ -62,10 +62,10 @@ function run(args: string[]): void {
   writeFileSync(join(out, 'run.json'), runJson(a));
   writeFileSync(join(out, 'report.html'), reportHtml(a, ms));
   const c = a.checks;
-  console.log(`slice run: ${o.policy}, seed ${o.seed}, ${c.c1.quarters} quarters in ${ms.toFixed(0)} ms (with the no-loan rerun)`);
+  console.log(`slice run: ${o.policy}, seed ${o.seed}, ${c.c1.quarters} quarters in ${ms.toFixed(0)} ms (with the no-loan rerun and opening probe)`);
   console.log(`  ended: ${a.summary.ended ?? 'not ended'}; bands: ${c.c3.passed} pass, ${c.c3.failed} fail, ${c.c3.other} other`);
   for (const b of c.c3.bands.filter((x) => x.result === 'fail')) console.log(`  FAIL ${b.id}: ${b.value ?? ''} ${b.note ?? ''}`);
-  console.log(`  trade-off years ${c.c2.years.filter((y) => y.tradeoff).length}/${c.c2.years.length}; loan ${c.c2.loan.took ? (c.c2.loan.squeezed ? 'squeezes a later year' : 'no squeeze') : 'not taken'}; prologue decisions every turn: ${c.c4.everyTurn}`);
+  console.log(exitFindings(c));
   console.log(`  wrote ${join(out, 'run.json')} and report.html`);
 }
 

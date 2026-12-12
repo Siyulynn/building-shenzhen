@@ -2,9 +2,11 @@
  * Measures, plausibility bands and the exit-criteria checks (phase1-slice.md §5.9, §9). Pure: the caller reads the
  * band files and the claims; a claim's value is resolved here at check time and never copied into content.
  */
-import { DEFICIT_CARD, debtServiceAt, moneyForProjects } from './fiscal.js';
+import { DEFICIT_CARD, type Loan } from './fiscal.js';
 import type { SliceParams } from './params.js';
-import type { CardInstance, GameState } from './state.js';
+import type { MeasuredPlay } from './play.js';
+import type { GameState } from './state.js';
+import type { TargetContent } from './systems/reviews.js';
 import { formatYM, parseYM, type YM } from './ym.js';
 
 // ---- measures ----
@@ -206,57 +208,124 @@ export function checkBands(records: readonly BandRecord[], claims: Claims, run: 
 
 // ---- the exit-criteria helpers (§5.9's table) ----
 
-/** Criterion 4: per prologue turn, the cards raised in it with two or more options. */
-export function prologueDecisions(cards: readonly CardInstance[], start: YM, prologueTurns: number): { turn: number; cards: string[] }[] {
-  return Array.from({ length: prologueTurns }, (_, turn) => ({
-    turn,
-    cards: [...new Set(cards.filter((c) => Math.floor((c.raisedAt - start) / 3) === turn && c.options.length >= 2).map((c) => c.card))],
-  }));
-}
-
+type FiscalStatus = 'pass' | 'fail' | 'incomplete';
 export interface TradeoffYear {
-  review: number; date: YM; score: number; pass: boolean; close: boolean;
-  deficitCards: number; austerityMonths: number; arrearsCreated: number; minMoneyForProjects: number; tight: boolean; tradeoff: boolean;
+  review: number; target: string; date: YM; score: number | null; pass: boolean | null; close: boolean | null;
+  deficitCards: number; austerityMonths: number; arrearsCreated: number;
+  minMoneyForProjects: number | null; minMonth: YM | null; missingMonths: YM[];
+  tight: boolean | null; tradeoff: boolean | null; complete: boolean;
 }
-/**
- * Criterion 2 (§5.9): for each review after the lightweight one, its result and the ledger's tightest point over the
- * 12 months it closes. `quarterEnds[k]` is the state after turn k; `cards` every card the run raised.
- */
-export function tradeoffYears(final: GameState, quarterEnds: readonly GameState[], cards: readonly CardInstance[],
-  p: SliceParams, margin: number): TradeoffYear[] {
-  const cheapest = Math.min(...Object.values(p.projects).map((x) => x.budget ?? Infinity));
-  return final.reviews.held.filter((r) => !r.lightweight).map((r) => {
-    const from = r.date - 11, to = r.date;
-    const inYear = (t: YM) => t >= from && t <= to;
-    const h = final.history;
-    const austerityMonths = h.months.filter((t, i) => inYear(t) && h.austerity[i]! > 0).length;
-    const deficitCards = cards.filter((c) => c.card === DEFICIT_CARD && inYear(c.raisedAt)).length;
-    const arrearsCreated = final.fiscal.obligations.filter((o) => o.kind === 'arrears' && inYear(o.from)).length;
-    const ends = quarterEnds.filter((s) => inYear(s.date - 1));
-    const minMoneyForProjects = ends.length ? Math.min(...ends.map((s) => moneyForProjects(s, p))) : 0;
-    const close = !r.pass || r.score < p.review.pass_mark + margin;
-    const tight = deficitCards > 0 || austerityMonths > 0 || arrearsCreated > 0 || minMoneyForProjects < cheapest;
-    return { review: r.index, date: r.date, score: r.score, pass: r.pass, close, deficitCards, austerityMonths,
-      arrearsCreated, minMoneyForProjects, tight, tradeoff: close && tight };
-  });
+export interface TradeoffResult {
+  years: TradeoffYear[]; everyYear: boolean; complete: boolean; tradeoffStatus: FiscalStatus;
+  passMark: number; margin: number; cheapest: number | null;
 }
 
-export interface LoanYear { year: number; debtService: number; balance: number; balanceWithoutLoan: number }
-/**
- * Criterion 2's loan check (§5.9): per scenario year, the project loan's debt service, and the recurring balance
- * (revenue − obligations due) with the loan and in the same policy's run with the loan declined. It squeezes a later
- * year when some year with debt service has a lower balance than without the loan.
- */
-export function loanSqueeze(withLoan: GameState, withoutLoan: GameState): { took: boolean; years: LoanYear[]; squeezed: boolean } {
-  const took = withLoan.fiscal.projectLoan === 'taken';
-  const project = withLoan.fiscal.loans.filter((l) => l.kind === 'project');
-  const a = withLoan.history, b = withoutLoan.history;
-  const years: LoanYear[] = [];
-  for (let y = 0; y * 12 < a.months.length; y++) {
-    const months = a.months.slice(y * 12, y * 12 + 12);
-    const bal = (h: typeof a) => months.reduce((t, _, i) => t + (h.revenue[y * 12 + i] ?? 0) - (h.obligationsDue[y * 12 + i] ?? 0), 0);
-    const debtService = months.reduce((t, m) => t + project.reduce((x, l) => x + debtServiceAt(l, m), 0), 0);
-    years.push({ year: y, debtService, balance: bal(a), balanceWithoutLoan: bal(b) });
+/** Join on the month, rejecting duplicate observations as well as gaps. */
+function fiscalMonths(rec: MeasuredPlay) {
+  const h = rec.final.history;
+  const money = new Map<YM, number>();
+  for (const m of rec.projectMoney) money.set(m.date, money.has(m.date) ? NaN : m.money);
+  const months = new Map<YM, { money: number; balance: number; austerity: number }>();
+  h.months.forEach((date, i) => {
+    months.set(date, { money: months.has(date) ? NaN : money.get(date) ?? NaN,
+      balance: h.revenue[i]! - h.obligationsDue[i]!, austerity: h.austerity[i]! });
+  });
+  return months;
+}
+const yearDates = (start: YM, year: number) => Array.from({ length: 12 }, (_, i) => start + 12 * year + i);
+
+/** Criterion 2 (§5.9). A known miss survives missing data, but a pass needs both predicates and full coverage. */
+export function tradeoffYears(rec: MeasuredPlay, p: SliceParams, margin: number, targets: TargetContent): TradeoffResult {
+  const { final, cards } = rec, months = fiscalMonths(rec), passMark = p.review.pass_mark;
+  const budgets = Object.values(p.projects).map((x) => x.budget).filter((x): x is number => Number.isFinite(x));
+  const cheapest = budgets.length ? Math.min(...budgets) : null;
+  const years: TradeoffYear[] = [];
+  targets.forEach((target, review) => {
+    if (target.lightweight) return;
+    const dates = yearDates(final.scenario.start, review), date = dates[11]!;
+    const matches = final.reviews.held.filter((r) => r.index === review && r.date === date && !r.lightweight);
+    const r = matches.length === 1 ? matches[0] : undefined;
+    const close = r && Number.isFinite(r.score) ? !r.pass || r.score < passMark + margin : null;
+    const deficitCards = cards.filter((c) => c.card === DEFICIT_CARD && dates.includes(c.raisedAt)).length;
+    const arrearsCreated = final.fiscal.obligations.filter((o) => o.kind === 'arrears' && dates.includes(o.from)).length;
+    const austerityMonths = dates.filter((t) => (months.get(t)?.austerity ?? 0) > 0).length;
+    const missingMonths = dates.filter((t) => !Number.isFinite(months.get(t)?.money) || !Number.isFinite(months.get(t)?.austerity));
+    const minMonth = missingMonths.length ? null : dates.reduce((a, b) => months.get(a)!.money <= months.get(b)!.money ? a : b);
+    const minMoneyForProjects = minMonth === null ? null : months.get(minMonth)!.money;
+    const tight = deficitCards || austerityMonths || arrearsCreated ? true
+      : minMoneyForProjects === null || cheapest === null ? null : minMoneyForProjects < cheapest;
+    const complete = close !== null && !missingMonths.length && cheapest !== null && Number.isFinite(passMark + margin);
+    const tradeoff = close === false || tight === false ? false : complete ? true : null;
+    years.push({ review, target: target.id, date, score: r?.score ?? null, pass: r?.pass ?? null, close,
+      deficitCards, austerityMonths, arrearsCreated, minMoneyForProjects, minMonth, missingMonths, tight, tradeoff, complete });
+  });
+  const complete = years.length > 0 && years.every((y) => y.complete);
+  const status = years.some((y) => y.tradeoff === false) ? 'fail' : complete ? 'pass' : 'incomplete';
+  return { years, everyYear: status === 'pass', complete, tradeoffStatus: status, passMark, margin, cheapest };
+}
+
+export interface LoanMonth { date: YM; money: number; moneyWithoutLoan: number; difference: number }
+export interface LoanYear {
+  year: number; date: YM; graceInterest: number; repayment: number; lineService: number; lineServiceWithoutLoan: number;
+  balance: number; balanceWithoutLoan: number; months: LoanMonth[];
+  repaymentBalance: number; repaymentBalanceWithoutLoan: number; recurringSqueezed: boolean;
+}
+export interface LoanResult {
+  took: boolean; years: LoanYear[]; missingYears: number[]; complete: boolean; status: FiscalStatus | 'unexercised';
+  worst: LoanMonth | null; squeezed: boolean; recurringSqueezed: boolean;
+}
+
+/** Scheduled project payments only. An absent origin denotes the original briefing loan. */
+function projectService(loans: readonly Loan[], dates: YM[]) {
+  let graceInterest = 0, repayment = 0, lineService = 0;
+  const repaymentDates = new Set<YM>();
+  for (const loan of loans) {
+    if (loan.kind !== 'project') continue;
+    const first = loan.schedule.find((e) => e.principal > 0)?.date ?? Infinity;
+    for (const e of loan.schedule) {
+      if (!dates.includes(e.date)) continue;
+      if (loan.origin === 'line') lineService += e.principal + e.interest;
+      else if (e.date < first) graceInterest += e.interest;
+      else if (e.principal + e.interest > 0) {
+        repayment += e.principal + e.interest;
+        repaymentDates.add(e.date);
+      }
+    }
   }
-  return { took, years, squeezed: took && years.some((y) => y.debtService > 0 && y.balance < y.balanceWithoutLoan) };
+  return { graceInterest, repayment, lineService, repaymentDates };
+}
+
+/** Criterion 2 (§5.9). Compare only complete paired years. Recurring pressure is not a project-money squeeze. */
+export function loanSqueeze(rec: MeasuredPlay, without: MeasuredPlay, targets: TargetContent): LoanResult {
+  const a = fiscalMonths(rec), b = fiscalMonths(without);
+  const briefing = (l: Loan) => l.kind === 'project' && l.origin !== 'line';
+  const took = rec.final.fiscal.projectLoan === 'taken' && rec.final.fiscal.loans.some(briefing);
+  const declined = without.final.fiscal.projectLoan === 'declined' && !without.final.fiscal.loans.some(briefing);
+  const years: LoanYear[] = [], missingYears: number[] = [];
+  const valid = (run: typeof a, date: YM) => Number.isFinite(run.get(date)?.money) && Number.isFinite(run.get(date)?.balance);
+  const sum = (run: typeof a, dates: YM[]) => dates.reduce((total, date) => total + run.get(date)!.balance, 0);
+  for (let year = 0; year < targets.length; year++) {
+    const dates = yearDates(rec.final.scenario.start, year);
+    if (!dates.every((date) => valid(a, date) && valid(b, date))) {
+      missingYears.push(year);
+      continue;
+    }
+    const { graceInterest, repayment, lineService, repaymentDates } = projectService(rec.final.fiscal.loans, dates);
+    const lineServiceWithoutLoan = projectService(without.final.fiscal.loans, dates).lineService;
+    const eligible = dates.filter((date) => repaymentDates.has(date));
+    const months = eligible.map((date) => {
+      const money = a.get(date)!.money, moneyWithoutLoan = b.get(date)!.money;
+      return { date, money, moneyWithoutLoan, difference: money - moneyWithoutLoan };
+    });
+    const repaymentBalance = sum(a, eligible), repaymentBalanceWithoutLoan = sum(b, eligible);
+    years.push({ year, date: dates[11]!, graceInterest, repayment, lineService, lineServiceWithoutLoan,
+      balance: sum(a, dates), balanceWithoutLoan: sum(b, dates), months, repaymentBalance, repaymentBalanceWithoutLoan,
+      recurringSqueezed: repaymentBalance < repaymentBalanceWithoutLoan });
+  }
+  const worst = years.flatMap((y) => y.months).reduce<LoanMonth | null>((w, m) =>
+    !w || m.difference < w.difference ? m : w, null);
+  const complete = years.length > 0 && !missingYears.length && declined && worst !== null;
+  const status = !took ? 'unexercised' : !complete ? 'incomplete' : res(worst.difference < 0);
+  return { took, years, missingYears, complete, status, worst, squeezed: status === 'pass',
+    recurringSqueezed: years.some((y) => y.recurringSqueezed) };
 }

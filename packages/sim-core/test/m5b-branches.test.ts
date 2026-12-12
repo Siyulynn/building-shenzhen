@@ -46,7 +46,7 @@ function eventsWith(change: (r: Record<string, any>) => void, p: SliceParams = p
 }
 
 describe('M5b: quarterly turns through the whole slice', () => {
-  it('runQuarter runs 1979-Q1 to the visit; each prologue decision lands in its own quarter', () => {
+  it('runQuarter reaches the visit; the survey and interrupting beats land in their own quarters', () => {
     const rng = new Rng(1);
     let s = fresh();
     const answers: { card: string; turn: number; answeredAt: number }[] = [];

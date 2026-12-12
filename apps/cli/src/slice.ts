@@ -8,9 +8,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { loadStore } from '@sz/evidence';
+import { openingProbe } from './opening.js';
 import {
-  LOAN_CARD, Rng, compileSlice, formatYM, createInitialState, createTickSteps, exitChecks, playQuarters, policyNamed, runSummary,
-  type BandFiles, type BandRecord, type Claims, type DecisionPolicy, type ExitChecks, type PlayRecord, type RunSummary,
+  LOAN_CARD, Rng, compileSlice, formatYM, createInitialState, createTickSteps, exitChecks, playMeasured, policyNamed, runSummary,
+  type BandFiles, type BandRecord, type Claims, type DecisionPolicy, type ExitChecks, type MeasuredPlay, type RunSummary,
   type Slice,
 } from '@sz/sim-core';
 
@@ -35,10 +36,11 @@ export const loadBands = (): BandFiles => ({
 export interface RunOptions { policy: string; seed: number; quarters: number }
 
 /** Play one run. The policy is made fresh for the run, so a random policy starts from its seed. */
-export function play(slice: Slice, o: RunOptions, wrap: (p: DecisionPolicy) => DecisionPolicy = (p) => p): PlayRecord {
+export function play(slice: Slice, o: RunOptions, wrap: (p: DecisionPolicy) => DecisionPolicy = (p) => p): MeasuredPlay {
   const steps = createTickSteps(slice.params, slice.tick);
   const s0 = createInitialState(slice.init);
-  return playQuarters(s0, new Rng(o.seed), steps, wrap(policyNamed(o.policy, slice.params, o.seed, slice.tick)), o.quarters);
+  const policy = wrap(policyNamed(o.policy, slice.params, o.seed, slice.tick));
+  return playMeasured(s0, new Rng(o.seed), steps, policy, slice.params, o.quarters);
 }
 
 /** The same policy, but the project loan's card is always declined (criterion 2's counterfactual). */
@@ -53,15 +55,15 @@ export interface Analysis {
   checks: ExitChecks;
   series: { months: string[]; resident: number[]; present: number[]; migrants: number[]; firmJobs: number[]; gdp: number[];
     exportsUsd: number[]; revenue: number[]; obligationsDue: number[]; obligationsPaid: number[]; projectSpend: number[];
-    reserve: number[]; debtOutstanding: number[]; illegalShare: number[] };
+    moneyForProjects: number[]; reserve: number[]; debtOutstanding: number[]; illegalShare: number[] };
   cards: { id: string; card: string; raisedAt: string; options: string[]; answer?: string }[];
 }
 
 /** Run the policy, its no-loan counterfactual, and every check. Deterministic: no clock is read here. */
-export function analyse(slice: Slice, o: RunOptions, claims = loadClaims(), bands = loadBands()): { rec: PlayRecord; a: Analysis } {
+export function analyse(slice: Slice, o: RunOptions, claims = loadClaims(), bands = loadBands()): { rec: MeasuredPlay; a: Analysis } {
   const rec = play(slice, o);
   const without = play(slice, o, declineLoan);
-  const checks = exitChecks(rec, without, bands, claims, slice.params, slice.tick.events);
+  const checks = exitChecks(rec, without, bands, claims, slice.params, slice.tick, openingProbe(slice, o.seed, play));
   const h = rec.final.history;
   const answers = new Map(rec.final.actionLog.flatMap((e) => (e.action.type === 'answer_card' ? [[e.action.instance, e.action.option]] : [])));
   const yuanPerUsd = slice.params.fiscal.forex.yuan_per_usd;
@@ -76,6 +78,7 @@ export function analyse(slice: Slice, o: RunOptions, claims = loadClaims(), band
         resident: h.resident, present: h.present, migrants: h.migrants, firmJobs: h.firmJobs,
         gdp: h.gdp.map(Math.round), exportsUsd: h.exports.map((x) => Math.round(x / yuanPerUsd)),
         revenue: h.revenue, obligationsDue: h.obligationsDue, obligationsPaid: h.obligationsPaid, projectSpend: h.projectSpend,
+        moneyForProjects: rec.projectMoney.map((sample) => sample.money),
         reserve: h.reserve, debtOutstanding: h.debtOutstanding.map(Math.round), illegalShare: h.illegalShare,
       },
       cards: rec.cards.map((c) => ({ id: c.id, card: c.card, raisedAt: formatYM(c.raisedAt), options: [...c.options],
