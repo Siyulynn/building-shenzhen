@@ -1327,6 +1327,7 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
     const order = ['access', 'finance', 'capacity', 'mobilization', 'frozen', 'paused'];
     const parts = [...causes].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([k, n]) =>
       cat(S.WAITING[k] ?? raw(k), raw(` ${num(n)}`), ' '));
+    if (causes.has('access')) parts.push(S.T.bnRoadAccessHint);
     out.push({ id: 'stalled', rank: 2, label: S.T.bnStalled, value: raw(num(stalled)),
       detail: joinL(parts, ' · '), drawer: 'building' });
   }

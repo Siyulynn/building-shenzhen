@@ -140,7 +140,8 @@ export const TOOL: Readonly<Record<string, L>> = {
 /** What each tool does, shown in its flyout. */
 export const TOOL_HINT: Readonly<Record<string, L>> = {
   select: l('点击地块查看', 'Click a cell to inspect it'),
-  road: l('从现有道路拖出一条路（先横后竖）', 'Drag a road out from an existing one (across, then down)'),
+  road: l('拖画道路（先横后竖）。可接已建、在建或已排队的道路；连接处建成后才能开工。',
+    'Drag across, then vertically. You can extend even a queued or unfinished road. Crews wait until it reaches the new segment.'),
   zone: l('拖出一个矩形：划区并安排三通一平', 'Drag a rectangle: zone it and order its site formation'),
   service: l('点击区块安排三通一平；拖动只平整拖过的格', 'Click a zone to order its site formation; drag to form only the cells you drag over'),
   erase: l('点击撤销未开工的工程或本回合的指令', "Click to cancel unstarted work or this turn's orders"),
@@ -296,8 +297,8 @@ export const T = {
   month: l('月', 'month'), none: l('无', 'none'),
   temporaryAlignment: l('临时走线', 'Temporary alignment'),
   temporaryAlignments: l('临时走线', 'Temporary alignments'),
-  temporaryAlignmentHint: l('临时走线只用于显示和划区后的临路判断；它们不是已建成的市政道路。',
-    'The temporary alignments are display-only: a zone beside one gets frontage, but they are not built municipal roads.'),
+  temporaryAlignmentHint: l('临时道路走线可接新路，也能为相邻区块提供临路条件，但不计入新建市政道路。',
+    'Temporary road alignments give zones access and let you extend roads. They do not count as new roads.'),
   roadAccess: l('道路可达', 'Road access'),
   noRoadAccess: l('无道路连接', 'No road access'), language: l('语言', 'Language'),
   // R5 (§11.2)
@@ -460,6 +461,7 @@ export const T = {
   bnPowerSupply: l('供给', 'Supply'),
   bnPowerHint: l('打开经济面板，外购电力或建电厂', 'Open the Economy drawer to buy power or build a station'),
   bnStalled: l('工程停滞', 'Works stalled'),
+  bnRoadAccessHint: l('补上缺口，或等道路修到工地。', 'Add the missing link or wait for the road to reach the site.'),
   bnStalledHint: l('打开建设面板查看原因', 'Open the Building drawer to see why'),
   bnHousing: l('住房紧张', 'Housing squeeze'),
   bnHousingHint: l('打开人口面板查看住房与岗位', 'Open the Population drawer for housing and jobs'),
@@ -489,7 +491,8 @@ export const T = {
   formableCount: l('可平整', 'Formable'),
   excludedCount: l('划入但不可平整', 'In the zone, not formable'),
   accessCount: l('临路格数', 'Cells with road access'),
-  noAccessWarn: l('没有一格临路：三通一平会停滞，先修路！', 'No cell has road access: site formation will stall. Build a road first!'),
+  noAccessWarn: l('尚未通路。道路修到区块边缘后，三通一平才能开工。',
+    'No access yet. Site formation waits for a road to reach the zone edge.'),
   zoneTypeActive: l('划区用途', 'Zone type'),
   demandOk: l('正常', 'normal'),
   // R13 B3: the Economy drawer's sector, power and commercial diagnostics
@@ -609,7 +612,8 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   zone_no_cells_left: l('该区块已没有剩余待平整地块', 'That zone has no cells left for site formation'),
   zone_empty: l('划区至少需要一个可划地块', 'A zone needs at least one usable cell'),
   road_no_new: l('这次拖画没有新增道路', 'That drag adds no new road'),
-  road_needs_connection: l('新修道路必须与现有道路相连', 'A new road must connect to an existing road'),
+  road_needs_connection: l('每段新路至少一端须与已有或已排队的道路共边，不能只接对角。请先补上缺口。',
+    'Start or end each segment next to a road, including queued roads. Share an edge, not a corner. Fill any gap first.'),
   road_crosses_self: l('道路路径不能与自身交叉', 'The road path cannot cross itself'),
   station_own_pace: l('发电厂按固定工期施工，不能加急', 'A power station builds on its own schedule and cannot be rushed'),
   structure_needs_forex: l('外汇额度不足，无法开工建设', 'Not enough foreign-exchange quota to build this structure'),
