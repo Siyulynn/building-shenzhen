@@ -27,6 +27,8 @@ Two automated Chromium campaigns on gameplay `6d5c225` (seed 1, Low guidance, 14
 
 The replay before and after the bilingual feedback change (`bbfd758` → `ae877ae`) confirmed the distinction between queuing and construction. In a fresh opening, verify both endpoints by hover after panning. Try `(354,378) → (354,365)` alone, then queue `(374,379) → (349,379)` and retry the spur **in the same turn**. Check both queue entries. The isolated spur fails; the connected pair queues. In a separate recovery replay the blocked formation order resumed automatically once the built road reached the zone. The inspector showed **Formed, 48/48** for cell `(352,378)` — progress for one cell, not a count of sites.
 
+A third, cautious campaign on `ae877ae` verified both road entries in the January 1981 queue and restored them after saving and reloading. Cell `(352,378)` formed; power then limited the zone's firms. The 1980 review failed. At the January 1984 visit the town had 31,991 residents, ¥2,489,407 in reserve, no debt, a +¥183,876 grant-free balance and two other orders stalled for lack of road access. The build schedule changed, so this run cannot isolate the roads' effect.
+
 ## Before tuning
 
 Seed-1 diagnostic probes on `6d5c225` suggest four questions:
