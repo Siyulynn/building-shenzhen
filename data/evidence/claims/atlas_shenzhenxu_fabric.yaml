@@ -1,0 +1,194 @@
+# Fabric claims for the Shenzhenxu design pass: the pre-1979 street skeleton and
+# building stock, and the Bao'an row-house unit. Both sentences were read on the
+# published encyclopedia entries (links in the source records) and transcribed
+# verbatim. Tier D carriers; they describe a pattern, not extents. A person has
+# not checked them against a period map or the printed books.
+
+- id: atlas.shenzhenxu.street_skeleton_pre_1979
+  source: szbaike_2022_dongmen_old_town_plan
+  locator: "Opening paragraph, second sentence (the sentence after 罗湖东门旧城是深圳城市最早的商业中心…)"
+  quote: "清末民初至1979年前，形成以人民北路与解放路十字大街为骨架、人民北路为主干、组织多条横街的街道格局"
+  summary: "From the late Qing and Republican period to 1979 the old town's street pattern was a crossroads of 人民北路 and 解放路, with 人民北路 as the trunk and several cross streets running off it."
+  geography: "Dongmen old town (罗湖东门旧城), Luohu"
+  reference_period: "late Qing and Republican period to before 1979"
+  notes: "The sentence gives the hierarchy but no street names beyond 人民北路 and 解放路, no widths, no lengths and no count of cross streets. Use it to class the two named streets as main and to justify cross streets as a class; do not derive a street count or a geometry from it. The entry is a planning summary, not a survey."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.arcaded_shophouses_pre_1979
+  source: szbaike_2022_dongmen_old_town_plan
+  locator: "Opening paragraph, second sentence, final clause (after 街道格局)"
+  quote: "以两层为主、设骑楼、带有南洋风格的历史建筑"
+  summary: "Before 1979 the old town's historic buildings were mostly two storeys, had arcades (骑楼) and carried a Nanyang style."
+  geography: "Dongmen old town (罗湖东门旧城), Luohu"
+  reference_period: "late Qing and Republican period to before 1979"
+  notes: "“以两层为主” leaves a minority at other heights; the sentence does not say which streets carry arcades or how deep they are. It supports arcades on the old-town frontages as a class, not a per-bay rule and not the 3–4 m depth used in the atlas."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.three_bay_row_unit
+  source: szbaike_2023_bao_an_traditional_house
+  locator: "Feature 3, 单开间门厅主屋二水归堂式排屋, opening sentence"
+  quote: "无论是围合式还是开敞式建筑组群，都以三间一排的直排屋为组合单元，往往又扩展为四间、五间、六间、七间、八间乃至十几间一排的直排屋"
+  summary: "In Bao'an local traditional building, both enclosed and open groupings were composed of three-bay straight rows (三间一排), often extended to four, five, six, seven, eight or a dozen or more bays in one row."
+  geography: "Bao'an (本地) cultural area, including Shenzhen"
+  reference_period: "before 1980"
+  notes: "The chapter surveys villages across the Bao'an area, so this is not a Dongmen-specific measurement. It supports three bays as the unit and the extension to five or more; it does not give bay width, row length, storey height or orientation. The preceding clause dates the pattern to before 1980."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+# The designer's 2026-11-30 material and the web sources traced from it. The two
+# text claims below were read on the web pages and transcribed verbatim; the
+# three photograph readings and the AI-image finding were made on the local image
+# files by another model (ai:claude-opus-5-5) and stay leads. No item here has a
+# person's sign-off.
+
+- id: atlas.shenzhenxu.jiefang_cut_early_1950s
+  source: szbaike_2023_liao_honglei_shenzhenxu
+  locator: "《深圳墟何以称“东门”》, body paragraph beginning 新中国成立之初，深圳墟拆了西和街"
+  quote: "新中国成立之初，深圳墟拆了西和街、谷行街等几条小街，建成了横贯镇东西的解放路。"
+  summary: "At the founding of the PRC, 深圳墟 demolished 西和街, 谷行街 and several other small streets and built 解放路 running east–west across the town."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "early 1950s (新中国成立之初)"
+  notes: "The source gives no year; ‘新中国成立之初’ is the only date. The same event is described in 深圳特区报's interview with 梁柏合 as several streets being opened through and widened, and 梁柏合 says part of his 谷行街 shop was demolished. Do not put a year in content without a 1950s gazetteer or 宝安县志 entry."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.shangdajie_residential_to_late_1970s
+  source: szbaike_2023_liao_honglei_shenzhenxu
+  locator: "Photo caption above the passage (marked ▲), beginning 新中国成立之初，深圳墟上大街的店铺纷纷迁往新建成的解放路营业; the body sentences that follow add 人民路 and 成为城镇居民的住宅区"
+  quote: "新中国成立之初，深圳墟上大街的店铺纷纷迁往新建成的解放路营业，上大街失去了商业功能，却沉淀下岭南小镇深厚古朴的民俗文化：青砖黛瓦，石板街巷；山歌驳唱，悠然绕梁，一直延续至20世纪70年代末。"
+  summary: "With the 解放路 cut, 上大街's shops moved to the new 解放路 (the body text adds 人民路) and the street lost its commercial function, becoming a residential area; the old street's life is described as lasting into the late 1970s."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "early 1950s to late 1970s"
+  notes: "The late-1970s clause sits in the photo caption above the passage, where it closes a description of the old street's folk culture; it is not a dated land-use statement. The body sentences give the residential use without a date. The article is about commercial function, not demolition: it describes 上大街's narrow frontage and dates the Dongmen rebuild to 1996–1999, so the fabric survived the period. The article gives 上大街 as 5–6 m at its widest and under 3 m at its narrowest."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.main_streets_1979_arcaded
+  source: thepaper_2019_renmin_road
+  locator: "The section on 深圳墟 before the SEZ; paragraph quoting 民俗学者 廖虹雷, beginning 当年，深圳墟规模不大"
+  quote: "当年，深圳墟规模不大，路主要有两条，即人民路和解放路，都没铺水泥，是土路；街上房屋多是骑楼，2-3层，一楼为铺面，楼上住人；周围是农田，散布着简易的民房，当地村民多以务农为生，少数人捕鱼为业。"
+  summary: "In 廖虹雷's account of the old town before the SEZ, there were two main roads, 人民路 and 解放路, both unpaved dirt roads; most street houses were 2–3 storey arcades with shops below and dwellings above, surrounded by farmland."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "before 1980 (廖虹雷's recollection of the old town)"
+  notes: "The article does not date the sentence; it introduces 廖虹雷's account of the old town, and ‘around 1979’ is the atlas's framing, not the article's date. In this article 人民路 is the street now called 人民北路 (formerly 维新路); that identification comes from the research note, not from this sentence. The same article quotes 梁学爝 giving the first 人民路 as just over 1 km long and under 10 m wide; it gives no width for 解放路."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.first_mcdonalds_1990
+  source: sz_archive_2023_first_mainland_mcdonalds
+  locator: "Page line dating the opening (1990年10月8日，中国大陆第一家麦当劳开业现场); the body sentence beginning 麦当劳总部决定投资3000万港币 gives the site"
+  quote: "1990年10月8日，中国大陆第一家麦当劳开业现场"
+  summary: "The first McDonald's on the mainland opened on 1990-10-08 in 光华楼, 西华宫, 解放路, on the second floor, with 500 seats."
+  date: {value: "1990-10-08", precision: day}
+  reference_period: "1990"
+  notes: "The body sentence reads ‘麦当劳总部决定投资3000万港币，在深圳解放路西华宫光华楼开设中国大陆第一家麦当劳’. The article is a retrospective official-archive feature; the 1990 press report behind it was not opened. It also gives 20 registers on the second floor and 500 seats. Any photograph showing the McDonald's sign, 光华楼 or the 西华宫 frontage is therefore dated 1990-10 or later and cannot illustrate 1979–84."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.renmin_junction_1983_photo
+  source: designer_2026_11_30_renmin_junction_1983_photo
+  locator: "Whole frame, local copy data/Shenzhenxu/designer_2026-11-30/photos/1983年深圳墟解放路人民路口北望（周顺斌）.jpg; rooftop sign at upper right, read right to left"
+  quote: "家乡野味餐馆"
+  summary: "The 1983 view north from the 解放路/人民路 junction shows an open junction, a 2-storey corner block on the north-west corner with recessed shopfronts behind columns, two watchtowers (炮楼) behind it on the west side of 人民北路, a 3-storey curved-corner restaurant (sign 家乡野味餐馆) on the north-east corner, and 人民北路 continuing north as a narrow street about 7–10 m wide."
+  date: {value: "1983", precision: year}
+  geography: "解放路 × 人民路 junction, looking north up 人民北路, 深圳墟"
+  notes: "Width is a visual estimate from the frame, not a measurement: no scale, camera position or lens record exists. The year comes from the designer's filename only; the CPANET watermark identifies the reposting body, not the date or rights holder. The photographer 周顺斌 is named in the filename but no CPANET page or archive record was found. A single frame cannot establish the junction's full extent. Lead only."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.renmin_north_1984_photo
+  source: designer_2026_11_30_renmin_north_1984_photo
+  locator: "Whole frame, local copy data/Shenzhenxu/designer_2026-11-30/photos/1984深圳墟人民北路口望北有蛇餐馆.jpg; vertical sign at centre"
+  quote: "蛇餐馆"
+  summary: "The 1984 view north up 人民北路 from the junction shows the same watchtower and curved-corner restaurant (sign 蛇餐馆) as the 1983 frame, with a crowded street about 7–9 m wide between 2–3 storey buildings."
+  date: {value: "1984", precision: year}
+  geography: "人民北路 at the 解放路 junction, looking north, 深圳墟"
+  notes: "Width is a visual estimate from the frame, not a measurement. The date comes from the designer's filename; the photographer and publisher are unknown and the file carries no watermark or archive stamp, so both date and attribution are unverified. The frame shows the same corner buildings as claim atlas.shenzhenxu.renmin_junction_1983_photo, which supports the two being near-contemporary views of one place, not the dates. Lead only."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo
+  source: designer_2026_11_30_jiefang_west_mouth_photo
+  locator: "Whole frame, local copy data/Shenzhenxu/designer_2026-11-30/photos/1980‘s深圳墟解放路西入口向东眺望.jpeg; banner at left reading 华城旅游商业城动工典礼"
+  quote: "华城旅游商业城动工典礼"
+  summary: "The view east into 解放路 from its west entrance, taken at the 华城旅游商业城 groundbreaking, shows a 2-storey arcaded corner block at the mouth of 解放路, 2-storey arcaded rows along its north side, a 4-storey 深圳书店/新华书店 block on the south side, and a watchtower behind the south side. It predates October 1990."
+  date: {precision: approx}
+  geography: "West entrance of 解放路, looking east, 深圳墟"
+  notes: "The upper bound is the first McDonald's opening of 1990-10-08: the frame shows the 解放路 west mouth before 西华宫 and 光华楼 carried the McDonald's, so it is earlier than October 1990. The groundbreaking date of 华城旅游商业城 is not established, so the date range stays open; ‘1980's’ is only the designer's filename. A Baidu Baike watermark sits over the crowd. Lead only."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.deck_ai_generated_images
+  source: designer_2026_11_30_shenzhenxu_deck
+  locator: "Slides 15–18; deck/media/image12.png, image13.png, image16.png and image17.png; watermark in the lower right of each file"
+  quote: "豆包AI生成"
+  summary: "The deck's image12.png, image13.png, image16.png and image17.png carry the watermark 豆包AI生成; the slide captions present them as 1898, 1984 and 1990 photographs, so they are AI-generated and are not evidence of those dates."
+  notes: "Watermark read on the opened files. Slide 16 captions image13 as 1898年从南侧走近深圳墟, slides 17–18 caption image16 as 1984年从南侧俯瞰深圳墟, and slide 18 captions image17 as 1990年从南侧俯瞰深圳墟 (麦丹劳所在的西华宫仿古建筑群已经建成). Slide 15 carries image12 with no caption. The photos folder also holds three files labelled ai清晰化 / ai处理; enhancement can add or move detail, so those are not safe for measurement either. This finding voids any reading of road width or building stock taken from the deck's ‘1984 aerial’."
+  status: lead
+  extracted_by: ai:claude-opus-5-5
+
+- id: atlas.shenzhenxu.renmin_north_1981_width_40m
+  source: thepaper_2019_renmin_road
+  locator: "Paragraph quoting 《深圳市志》, beginning 据《深圳市志》记载，人民北路于1981年建成"
+  quote: "据《深圳市志》记载，人民北路于1981年建成，1983年人民南路建成，两段路以深南大道为界，人民路得以全线通车，自笋岗东路至深圳火车站，南北走向，长2340米，宽40米。"
+  summary: "According to 《深圳市志》, 人民北路 was completed in 1981, 人民南路 in 1983; the road runs 2,340 m from 笋岗东路 to Shenzhen railway station and is 40 m wide."
+  geography: "人民路/人民北路 corridor, Shenzhen"
+  reference_period: "1981–1983"
+  notes: "Second-hand: the gazetteer entry was not opened. The 40 m is a corridor figure for the whole 2,340 m road, with no station-by-station or as-built breakdown. The same article quotes the works as an 扩建 of the existing 1 km 人民路, not a new alignment. This claim is the written half of conflict.atlas.shenzhenxu.renmin_north_width_1981_1984."
+  status: sourced
+  extracted_by: ai:deepseek-v4.1-flash
+
+- id: atlas.shenzhenxu.street_network_1948_trace
+  source: phase1_shenzhenxu_1948_newsletter_map
+  locator: "Last page of 《深圳通讯》第七期, map titled 寶安縣深圳墟圖; market core from 西和街 and 谷行街 to the east-gate approaches; traced from the scan reproduced in a reference-only design compilation"
+  quote: "寶安縣深圳墟圖"
+  summary: "The 1948 map depicts a connected network of streets, cross passages and gates in the market. Its drawn openings support an interpreted centreline trace."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "1948 map"
+  notes: "Quote is the map title, read right to left. The traced centreline positions and their modelled 1980 survivals are interpretations, not surveyed carriageways or widths."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.designer_georeferenced_reconstruction
+  source: designer_2026_11_30_shenzhenxu_deck
+  locator: "Slides 14 and 36: matched block outlines over the 1948 map and the modern satellite base; slide 14's gate and watchtower symbols and legend"
+  quote: "老北门"
+  summary: "The designer overlays reconstructed blocks, gate markers and watchtowers on the historical and modern bases. The matched outlines support an atlas georeference for the reconstruction."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  notes: "Quote is one visible symbol label on slide 14. The registration is derived from the matched overlays. The markers are recorded interpretations and do not establish which structures survived in any atlas year."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.watchtowers_1949_memory_redraw
+  source: designer_2026_11_30_shenzhenxu_deck
+  locator: "Slide 13 (slide13.png), black ink inside two hatched blocks just west of the junction and inside the small southwestern hatched block below 上大街"
+  quote: "炮楼"
+  summary: "The memory redraw marks two watchtowers beside the market junction and a third farther southwest. Its caption credits an April 1992 sketch by 袁锦铭 and oral recollections for the pre-liberation 1949 town plan."
+  geography: "深圳墟 (Dongmen old town), Luohu"
+  reference_period: "1949, recalled later"
+  notes: "Label transcribed from the black map ink. The redraw is unscaled and retrospective: it does not survey parcels, match a particular tower to a photo, or date its survival. The 1948 newsletter scan does not draw these tower symbols."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.theatre_1970s_he_huangyou_photo
+  source: sina_2017_shenzhen_city_image_exhibition
+  locator: "Historical exhibition photographs, caption below image r2BX-fypyuve0575948.jpg"
+  quote: "深圳戏院（20世纪70年代），何煌友摄。"
+  summary: "The published caption credits 何煌友 and dates the crowd and theatre entrance photograph to the 1970s. The oblique view shows the flat porch fascia and vertical pilasters spanning two window tiers."
+  geography: "深圳戏院, Luohu"
+  reference_period: "1970s"
+  notes: "The caption and image were checked against the supplied reference crop. A separate 1976 attribution is a lead; the exhibition caption does not give that year. Photo used as form reference only."
+  status: sourced
+  extracted_by: ai:gpt-6.2-sol
+
+- id: atlas.shenzhenxu.east_gate_junction_leads
+  source: phase1_shenzhenxu_dongmen_origin_article
+  locator: "Section beginning 在考释“东门”在哪里之前 and paragraph beginning 黄伟文老师的观点是; modern junctions for the two east-gate locations"
+  quote: "今十字街是最早的（清代）东门位置所在，即“老东门”"
+  summary: "The essay places the old east gate at 十字街 (人民北路 × 解放路) and the later east gate at 解放路 × 东门中路."
+  geography: "East-gate approaches, 深圳墟 (Dongmen old town), Luohu"
+  notes: "Reuses the reading in phase1.shenzhenxu.four_gates_positions and phase1.shenzhenxu.old_east_gate_at_crossroads as a comparison for the designer markers. These are modern junction leads, not measured historic structure locations. This source differs from the west- and south-gate junction leads in the external research notes; neither placement is adopted here."
+  status: lead
+  extracted_by: ai:gpt-6.2-sol

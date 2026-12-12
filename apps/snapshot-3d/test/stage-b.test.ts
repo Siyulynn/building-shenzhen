@@ -1,4 +1,5 @@
 import {readFileSync} from 'node:fs';
+import {MeshLambertMaterial} from 'three';
 import {expect,it} from 'vitest';
 import raw from '../core-basin-gis.json';
 import gen from '../basin-gen.json';
@@ -9,7 +10,7 @@ import {applyStageB,previewGround,stageBRegister} from '../src/stage-b';
 import {districtTints,yardProbes} from '../src/procgen/districts';
 import {loadBasin,toWorld,type RawMap} from '../src/procgen/gis';
 import {corners} from '../src/procgen/fabric';
-import {densify,nearest,type P} from '../src/procgen/geom';
+import {contains,densify,nearest,type P} from '../src/procgen/geom';
 import {Corridors,openKerbAtJunctions,type Ribbon} from '../src/procgen/network';
 import {readRelief,type ReliefPatch} from '../src/procgen/ground';
 import {buildingParts} from '../src/procgen/mesh';
@@ -18,6 +19,8 @@ import {planBasin,type GenCfg} from '../src/procgen/plan';
 import {joinRoadApproaches} from '../src/procgen/road-approaches';
 import {tileBuilder,type TileResult} from '../src/procgen/tile-build';
 import {tileOf} from '../src/procgen/tiles';
+import {createTileSource,fabricFits,pilotNetwork} from '../src/procgen/tile-source';
+import {footprintCoverage} from './coverage';
 
 const asset=(name:string)=>new URL(`../public/grid/${name}`,import.meta.url);
 const json=<T>(name:string)=>JSON.parse(readFileSync(asset(name),'utf8')) as T;
@@ -78,12 +81,18 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   const reserved=models.map(m=>m.clear);
   const localTints=[...districtTints(districts),...modelTints(models)];
   const groundTints=[...previewGround(overlay),...localTints];
-  const view=planMunicipal(overlay!,map,dry,reserved,localTints,districts,staged.januaryDesign);
+  const view=planMunicipal(overlay!,map,cfg.roads,dry,reserved,localTints,districts,staged.januaryDesign);
   expect(staged.map).toBe(january.map);
   expect(overlay!.water_comparator).toBe(doc.water_comparator);
   expect(overlay!.features.slice(0,january.doc!.features.length)).toEqual(january.doc!.features);
   const corridors=new Set([...stageBRegister.roads.map(r=>r.id),...review.roads.map(r=>`m84.road.${r.id}`)]);
-  expect(staged.stageBRoads).toBe(corridors.size);
+  // Spring-1984 map traces are clipped out of 深圳墟's fabric envelope, where the traced network is drawn instead;
+  // m84.road.market-lane lay wholly inside it, so one fewer road survives.
+  expect(staged.stageBRoads).toBe(corridors.size-1);
+  const xuEnvelope=loadBasin(map,[]).cover.filter(a=>a.parent==='shenzhenxu-fabric');
+  for(const f of overlay!.features)if(f.id.startsWith('m84.road.')&&f.geometry.type==='LineString')
+    for(const p of f.geometry.coordinates.map(toWorld))
+      expect(xuEnvelope.some(a=>contains(a.poly,p[0]!,p[1]!)),f.id).toBe(false);
   const older=deriveEpoch('baseline',raw as unknown as RawMap,gen as unknown as GenCfg,doc);
   expect(older.cfg.roads['market-south-road']?.carriageway).toBeUndefined();
   expect(older.districts.some(d=>d.frontage)).toBe(false);
@@ -121,7 +130,7 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   // The works cell east of the avenue keeps its graded surface.
   const worksCell=toWorld([164400+390.5*100,2533900-380.5*100]);
   expect(view.designAt(...worksCell)?.surface).toBe('graded_ground');
-  expect(planMunicipal(doc,older.map,dry).designAt(...models.find(m=>m.id==='guomao')!.at)).toBeUndefined();
+  expect(planMunicipal(doc,older.map,older.cfg.roads,dry).designAt(...models.find(m=>m.id==='guomao')!.at)).toBeUndefined();
   expect(view.cover.some(a=>a.protectFields)).toBe(true);
   expect(densify(avenue.points,5).every(([x,z])=>view.dryCoverAt(x,z))).toBe(true);
   const roadRoute=(id:string)=>view.routes.find(r=>r.id===`m84.road.${id}/1`)!.points;
@@ -154,6 +163,22 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
   const tiles=new Map<string,TileResult>();
   // Verify the rendered crop instances, not just the land-cover lookup.
   const original=planBasin(g,map,cfg,readRelief(patch));
+  const town=original.basin.cover.find(a=>a.parent==='shenzhenxu-fabric')!;
+  const material=new MeshLambertMaterial();
+  const local=createTileSource({g,plan:original,cfg,doc:overlay!,reviewRoutes:[],water,material,
+    textures:undefined,clear:new Set(),reserved,districts,januaryDesign:staged.januaryDesign,anchorAccess:staged.anchorAccess});
+  try{
+    const shops=local.coreBuildings.filter(b=>b.parent===town.id);
+    expect(footprintCoverage(local.coreBuildings,town.poly).coverage).toBeGreaterThan(.55);
+    const landmarkClears=models.filter(m=>m.landmark).map(m=>m.clear);
+    expect(local.coreBuildings.every(b=>fabricFits(landmarkClears,b.x,b.z,b.w+1.2,b.d+1.2,b.a))).toBe(true);
+    const streets=new Corridors();
+    for(const road of pilotNetwork(g,original,overlay!).estimated.filter(r=>r.cls.startsWith('preview-')))
+      streets.add(road.points,road.half,road.id);
+    expect(shops.every(b=>b.role&&!streets.hitsFootprint(b.x,b.z,b.w,b.d,b.a))).toBe(true);
+  }finally{
+    local.dispose();material.dispose();
+  }
   const plots=original.pieces.filter(p=>p.key.startsWith('east-market-fields/1/'));
   const converted=plots.find(p=>view.designAt(p.x,p.z)?.id==='luohu-works')!;
   expect(converted).toBeDefined();
@@ -234,6 +259,13 @@ it('draws the same safe site yards in the January overview and close tiles',()=>
       expect(matrices?.some((x,i)=>i%16===12&&Math.abs(x-wall.x)<.01&&Math.abs(matrices[i+2]!-wall.z)<.01),b.key).toBe(true);
     }
   }
-  for(const id of ['b1984.shenzhen_theatre','b1984.boya','b1984.xinan_restaurant','b1984.library_hongli'])
-    expect(staged.stageBSites.find(s=>s.id===id)?.plotted,id).toBe(true);
-},30000);
+  for(const [site,model] of [['shenzhen_theatre','shenzhen-theatre'],['xinan_restaurant','xinan-restaurant'],['boya','boya']]){
+    const id='b1984.'+site;
+    expect(staged.stageBSites.find(s=>s.id===id),id).toMatchObject({mode:'reference',plotted:false});
+    expect(districts.some(d=>d.id===id),id).toBe(false);
+    expect(models.some(m=>m.id==='landmark.'+model),model).toBe(true);
+  }
+  expect(staged.stageBSites.find(s=>s.id==='b1984.library_hongli')?.plotted).toBe(true);
+  // Plans the whole January basin and builds both tile levels: about 30 s alone on the reference machine since the
+  // traced Shenzhenxu lane frontage (Part 1b), so it gets its own limit instead of the suite's 30 s.
+},120_000);

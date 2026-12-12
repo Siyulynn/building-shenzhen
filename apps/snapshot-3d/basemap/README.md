@@ -28,6 +28,13 @@ The export provides **22 alignments, 78 area picks, 10 junction/crossing records
 
 **Still open:** historic level and grade, individual building footprints and photo calibration, upstream Buji, the Wenjindu facility identity, and the named Shangbu sites. Refining uncertain banks, cover and these placements is compatible with starting anonymous aerial modelling. Leave the native 2 m raster, private comparison images and paper-map scans out of portable builds.
 
+## Hand-patched lines / 手工修补的线
+On 2026-12-04, `town-cross-east-west` and `town-west-link` were re-picked in `basin-picks.json`. Their geometry in the
+checked-in `core-basin-gis.json` was patched with the exporter's pixel transform (E = 198800 + 2·col,
+N = 2497400 − 2·row) rather than by a re-export: the external exporter's current output differs from the checked-in
+copy in unrelated layers. `test/jiefang-trace.test.ts` holds the two lines to their picks. Before the next full
+re-export, reconcile the other layers and confirm that test still passes.
+
 ## Rebuild and verify / 重建与验证
 
 From the research checkout root, with the existing GIS venv and `uv` (the vector exporter uses pinned GDAL bindings in an isolated tool environment):

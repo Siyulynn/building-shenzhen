@@ -134,42 +134,31 @@ export class TileCutouts {
   private count={value:0};
   private rects={value:Array.from({length:MAX_TILES},()=>new T.Vector4())};
   private mix={value:new Float32Array(MAX_TILES)};
-  private prototypeRect={value:new T.Vector4()};
   set(tiles:readonly TileBlend[]){
     this.count.value=Math.min(MAX_TILES,tiles.length);
     tiles.slice(0,MAX_TILES).forEach(({tile,detail},i)=>{
       this.rects.value[i]!.set(...tileRect(tile));this.mix.value[i]=detail;
     });
   }
-  setPrototype(rect?:readonly number[]){
-    if(rect)this.prototypeRect.value.set(rect[0]!,rect[1]!,rect[2]!,rect[3]!);
-    else this.prototypeRect.value.set(0,0,0,0);
-  }
-  apply(mat:T.Material, owner=false, detailed=false, replacePrototype=false){
+  apply(mat:T.Material, owner=false, detailed=false){
     const before=mat.onBeforeCompile, key=mat.customProgramCacheKey.bind(mat);
     const signature=key();
     mat.onBeforeCompile=(s,r)=>{
       before.call(mat,s,r);
       s.uniforms.tileRectCount=this.count;s.uniforms.tileRects=this.rects;s.uniforms.tileDetail=this.mix;
-      if(replacePrototype)s.uniforms.prototypeRect=this.prototypeRect;
-      const extent=replacePrototype&&owner;
-      s.vertexShader=`varying vec2 vTileXZ;\n${extent?'varying vec2 vTileExtent;\n':''}`+s.vertexShader.replace('#include <project_vertex>',`
+      s.vertexShader='varying vec2 vTileXZ;\n'+s.vertexShader.replace('#include <project_vertex>',`
         vec4 tilePos=vec4(transformed,1.0);
-        ${extent?'vTileExtent=vec2(0.);':''}
         #ifdef USE_INSTANCING
           tilePos=instanceMatrix*${owner?'vec4(0.,0.,0.,1.)':'tilePos'};
-          ${extent?'mat4 tileWorld=modelMatrix*instanceMatrix; vTileExtent=.5*(abs(tileWorld[0].xz)+abs(tileWorld[2].xz));':''}
         #endif
         vTileXZ=(modelMatrix*tilePos).xz;
         #include <project_vertex>`);
       s.fragmentShader=`varying vec2 vTileXZ;
-        ${extent?'varying vec2 vTileExtent;':''}
         uniform int tileRectCount;
         uniform vec4 tileRects[${MAX_TILES}];
-        uniform float tileDetail[${MAX_TILES}];\n${replacePrototype?'uniform vec4 prototypeRect;':''}\n`+
+        uniform float tileDetail[${MAX_TILES}];\n`+
       s.fragmentShader.replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
-        ${replacePrototype?`if(prototypeRect.z>prototypeRect.x&&all(greaterThanEqual(${extent?'vTileXZ+vTileExtent':'vTileXZ'},prototypeRect.xy))&&all(lessThan(${extent?'vTileXZ-vTileExtent':'vTileXZ'},prototypeRect.zw)))discard;`:''}
         for(int tileIdx=0;tileIdx<${MAX_TILES};++tileIdx){
           if(tileIdx>=tileRectCount)break;
           vec4 rect=tileRects[tileIdx];
@@ -183,7 +172,7 @@ export class TileCutouts {
           }
         }`);
     };
-    mat.customProgramCacheKey=()=>signature+`:tile-cutouts:${owner}:${detailed}:${replacePrototype}`;
+    mat.customProgramCacheKey=()=>signature+`:tile-cutouts:${owner}:${detailed}`;
     mat.needsUpdate=true;
   }
 }

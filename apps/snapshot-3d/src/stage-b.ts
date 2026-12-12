@@ -4,7 +4,7 @@ import type {Grid} from './grid';
 import type {deriveEpoch} from './epochs';
 import {coreDry,districtCoverBlocked,yardProbes,type District} from './procgen/districts';
 import type {Arch,Env} from './procgen/fabric';
-import {densify,length,nearest,poly,segmentMeeting,type P} from './procgen/geom';
+import {contains,densify,length,nearest,poly,segmentMeeting,type P} from './procgen/geom';
 import {masksAt,toWorld,type GroundTint} from './procgen/gis';
 import {commercialFrontage,housingFrontage,industrialFrontage} from './procgen/frontage';
 import type {HeightProxy} from './procgen/ground';
@@ -91,9 +91,13 @@ export function applyStageB(epoch:Epoch,g:Grid,water:Uint8Array,relief?:HeightPr
     }),
     ...reviewedRoads,
   ];
+  // Inside 深圳墟's fabric envelope the atlas draws its own traced network (1948 map and KH-9). The spring-1984 map
+  // traces are placed with one anchor (~100 m RMS) and there only duplicate those streets, so they are clipped out.
+  const xuArea=basin.cover.filter(a=>a.parent===epoch.cfg.settlement.shenzhenxu?.area);
+  const inXu=(x:number,z:number)=>xuArea.some(a=>contains(a.poly,x,z));
   const approaches=inputs.flatMap(road=>{
     const half=road.profile==='arterial'?17:road.profile==='service'?5:13;
-    const allows=([x,z]:P)=>!barriers.hit(x,z,half)&&
+    const allows=([x,z]:P)=>!inXu(x,z)&&!barriers.hit(x,z,half)&&
       !localNet.water.hit(x,z,half)&&!reserved.some(r=>overlaps(r,[x-half,z-half,x+half,z+half]))&&
       [-half,0,half].every(dx=>[-half,0,half].every(dz=>dry(x+dx,z+dz)));
     return splitRoads(road.geometry.map(toWorld),allows).map((points,i)=>({road,i,source:road.id,points,allows}));

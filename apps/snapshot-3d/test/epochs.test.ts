@@ -22,6 +22,8 @@ const core=raw as unknown as RawMap,cfg=gen as unknown as GenCfg;
 const meta:Meta={width:931,height:686,cell_m:100,crs:'EPSG:32650',origin_top_left:[164400,2533900]};
 const n=meta.width*meta.height;
 const grid=()=>decode(meta,new ArrayBuffer(6*n),new ArrayBuffer(n),new ArrayBuffer(n));
+// Full basin builds can take longer when other atlas suites run concurrently.
+const planTimeout=120_000;
 const route=(id:string,coreAnchored=false):MunicipalMap['features'][number]=>({
   id,kind:coreAnchored?'road':'rail',basis:'estimated',name:['Corridor','走廊'],claims:['test.exists'],
   reason:'Test estimate',sources:['map'],searchHalfWidthM:150,
@@ -52,7 +54,7 @@ describe('municipal bookends',()=>{
     expect(base.cfg.estimatedCrossings).toHaveProperty('west-approach-west-rail');
     expect(a.map.layers.area_picks).toBe(core.layers.area_picks);
     expect(a.map.date).toBe(epochRegister.baseline);
-    expect(a.models).toEqual([]);
+    expect(a.models.every(m=>!!m.landmark)).toBe(true);
     expect(a.districts.map(z=>z.id)).toEqual(['opening-kh9-edge-review/0']);
     expect(base.districts).toEqual([]);
   });
@@ -60,7 +62,7 @@ describe('municipal bookends',()=>{
   it('feeds the same edits into LOD0 and LOD1 and never turns the review bands into track',()=>{
     const g=grid(),a=deriveEpoch('opening',core,cfg,doc);
     const plan=planBasin(g,a.map,a.cfg);
-    const lod0=planMunicipal(a.doc!,a.map,()=>true,[],[],a.districts);
+    const lod0=planMunicipal(a.doc!,a.map,a.cfg.roads,()=>true,[],[],a.districts);
     expect(()=>validateMunicipal(a.doc!,new Uint8Array(n),g,a.map)).not.toThrow();
     expect(lod0.routes.filter(r=>r.style==='review').map(r=>r.id)).toEqual(['kcr-buji-pinghu','kcr-north-continuation']);
     expect(lod0.routes.some(r=>r.id.startsWith('shangbu-clearance')||r.id==='shangbu-east-west-corridor')).toBe(false);
@@ -69,15 +71,15 @@ describe('municipal bookends',()=>{
     const pilot=pilotNetwork(g,plan,a.doc!);
     expect(pilot.estimated).toEqual([]);
     expect(plan.lattice.at(...crossroads(core).at)).toBe(basinGround(g,core,cfg).l.at(...crossroads(core).at));
-  },15000);
+  },planTimeout);
 
   it('places only opted-in January patches and replaces whole overlapping instances',()=>{
     const b=deriveEpoch('visit',core,cfg,doc), g=grid();
     const basin=planBasin(g,b.map,b.cfg);
-    expect(b.models.map(p=>p.id)).toEqual(['electronics-building','municipal-government','guomao','guoshang']);
+    expect(b.models.filter(p=>!p.landmark).map(p=>p.id)).toEqual(['electronics-building','municipal-government','guomao','guoshang']);
     expect(epochEntries('visit').find(f=>f.id==='friendship-store')?.state.status).toBe('unplaced');
     expect(b.doc!.water_comparator).toBe(doc.water_comparator);
-    for(const {id,at:[x,z],clear:[l,t,r,d],parts} of b.models){
+    for(const {id,at:[x,z],clear:[l,t,r,d],parts} of b.models.filter(p=>!p.landmark)){
       expect(pilotTile(tileOf(x,z))).toBe(true);
       expect(tileOf(l,t)).toEqual(tileOf(r,d));
       expect(tileOf(x,z)).toEqual(tileOf(l,t));
@@ -97,7 +99,7 @@ describe('municipal bookends',()=>{
       expect(fabricFits([clear],l-12,z,12,8,Math.PI/4)).toBe(true);
       mesh.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}});
     }
-  },15000);
+  },planTimeout);
 
   it('reserves only the January civic compound without moving the road, September cover or camera',()=>{
     const g=grid(),visit=deriveEpoch('visit',core,cfg,doc);
@@ -136,7 +138,7 @@ describe('municipal bookends',()=>{
     const outside=work.filter(p=>fabricFits([civic.clear],p.x,p.z,p.w,p.d,p.a));
     expect(outside.length).toBeGreaterThan(0);
     expect(outside.length).toBeLessThan(work.length);
-  },15000);
+  },planTimeout);
 
   it('keeps Guomao open-framed in both January models and Guoshang enclosed',()=>{
     const january=deriveEpoch('visit',core,cfg,doc);
@@ -154,11 +156,11 @@ describe('municipal bookends',()=>{
   it('shows selective district growth in overview and packed tiles without writing back to September',()=>{
     const g=grid(), water=new Uint8Array(n), epoch=deriveEpoch('visit',core,cfg,doc);
     expect(epoch.map.layers.cover).toEqual(core.layers.cover);
-    expect(epoch.map.layers.alignments!.filter(f=>f.id!=='market-south-road'))
+    expect(epoch.map.layers.alignments!.filter(f=>!['market-south-road','shennan-caiwuwei-rail','shennan-east-rail-approach'].includes(f.id)))
       .toEqual(core.layers.alignments!.filter(f=>f.id!=='market-south-road'));
     expect(epoch.doc!.features).toEqual(doc.features);
     const reserved=epoch.models.map(m=>m.clear), groundTints=districtTints(epoch.districts);
-    const overview=planMunicipal(epoch.doc!,epoch.map,()=>true,reserved,groundTints,epoch.districts);
+    const overview=planMunicipal(epoch.doc!,epoch.map,epoch.cfg.roads,()=>true,reserved,groundTints,epoch.districts);
     const builder=tileBuilder(), packed=new Map<string,ReturnType<typeof builder>['result']>();
     builder({init:{grid:g,water,map:epoch.map,cfg:epoch.cfg,doc:epoch.doc!,reviewRoutes:[],track:false,
       districts:epoch.districts,reserved,groundTints}});
@@ -200,7 +202,7 @@ describe('municipal bookends',()=>{
     expect(villas.length).toBeGreaterThan(20); // Performance/packing check, not a historical house count.
     expect(overview.roofs.some(b=>b.district?.startsWith('nantou-approach'))).toBe(false);
     for(const p of overview.cover.filter(c=>c.kind==='graded_ground'))expect(p.dryOnly).toBe(true);
-  },30000);
+  },planTimeout);
 
   it('lays out a compact Yumin court on candidate land without changing protected cover',()=>{
     const v=deriveEpoch('visit',core,cfg,doc),{map}=v;
@@ -222,11 +224,13 @@ describe('municipal bookends',()=>{
     expect(deriveEpoch('opening',core,cfg,doc).districts.every(d=>!d.form)).toBe(true);
   });
 
-  it('retains one candidate junction and the same unnamed frontage at both bookends without transferring R01',()=>{
-    const j=crossroads(core), states=(['opening','visit'] as const).map(shenzhenxuState);
+  it('retains one candidate junction and the Jiefang frontage at both bookends without transferring R01',()=>{
+    const j=crossroads(core), opening=shenzhenxuState('opening'), visit=shenzhenxuState('visit');
     expect(tileOf(j.clear[0],j.clear[1])).toEqual(tileOf(j.clear[2],j.clear[3]));
-    expect(states[0]!.rows).toBe(states[1]!.rows);
-    expect(states[0]!.status).not.toBe(states[1]!.status);
+    const jiefang=opening.rows.filter(row=>row.axis==='jiefang');
+    expect(jiefang.length).toBeGreaterThan(0);
+    expect(visit.rows.filter(row=>row.axis==='jiefang')).toEqual(jiefang);
+    expect(opening.status).not.toBe(visit.status);
     for(const date of ['opening','visit'] as const){
       const patch=buildShenzhenxu(j,()=>7,date,true);
       expect(patch.group.position.toArray()).toEqual([j.at[0],7,j.at[1]]);

@@ -81,7 +81,9 @@ What was changed from the review:
 
 ## 1. Vision and design pillars
 
-**Pitch:** SimCity meets *China: Mao's Legacy*. You are the *spirit of the city*. You start in 1979 in a border county of fields, fishing villages and a small market town opposite Hong Kong, and you shape it into a megacity. You work inside the limits Beijing and Guangzhou allow, and you deal with an economy, a migrant population and a shadow city that never fully obey you.
+**Pitch:** SimCity meets *China: Mao's Legacy*. You are the *spirit of the city*. You start in 1979 not in a fishing village but in the seat of Bao'an County: a crowded market town on the Kowloon–Canton railway, beside the Lo Wu crossing into Hong Kong, with fields, oyster beds and fishing villages around it. The railway, the border crossing and the town they made are the head start the Special Economic Zone builds on, and you shape them into a megacity. You work inside the limits Beijing and Guangzhou allow, and you deal with an economy, a migrant population and a shadow city that never fully obey you.
+
+**Starting point, not a blank slate.** The game argues against the myth that Shenzhen began as a fishing village. The 1979 map, the opening and the 3D atlas show what already existed: the county seat (moved from Nantou in 1953), the station and the border crossing, the market streets, theatres, hotels and shops, and the routes that tied them to Hong Kong. Shenzhenxu (深圳墟) comes first, starting with its landmarks. The evidence and its open leads are in `docs/research/shenzhenxu-designer-material-2026-11-30.md` §5a; in-game text cites claim IDs as usual.
 
 **Pillars.** Every feature should serve at least one of these:
 

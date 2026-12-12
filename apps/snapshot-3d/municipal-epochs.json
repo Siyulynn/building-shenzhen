@@ -20,11 +20,137 @@
   },
   "features": [
     {
-      "id": "shenzhenxu-crossroads", "name": {"en": "Shenzhenxu crossroads", "zh": "深圳墟十字街口"},
-      "claims": ["site.shenzhen_market_town.exists_1979", "phase1.map.dongmen.crossroads_early_reform", "phase1.map.kh9_1977"],
+      "id": "landmark.shenzhen-theatre", "name": {"en": "Shenzhen Theatre", "zh": "深圳戏院"},
+      "claims": ["site.shenzhen_theatre.exists_1979", "phase1.photo.1984.shenzhen_theatre_boya", "phase1.map.1984.dongmen_frontage"],
+      "landmark": {
+        "tier": "landmark",
+        "form_from": {
+          "en": "He Huangyou’s published 1970s corner view shows the porch and pilasters; the exact 1976 attribution remains a lead. The year-only 1984 street view helps place the entrance. The bay dimensions and rear hall are visual estimates.",
+          "zh": "展讯刊载的何煌友 1970 年代街角照可见门廊和壁柱；具体为 1976 年仍属线索。仅能定年至 1984 年的街景有助于辨认入口位置。开间尺寸及后方礼堂为目测估计。",
+          "claims": ["atlas.shenzhenxu.theatre_1970s_he_huangyou_photo", "phase1.photo.1984.shenzhen_theatre_boya"], "dates": ["1970s","1984"]
+        },
+        "position_basis": "map", "position_error_m": 50
+      },
       "states": {
-        "opening": {"status": "continuity", "note": {"en": "1977 and 1980 support the old-town envelope and street grain, not exact corner bays. Carry the two candidate street axes and use unnamed low-rise frontages. R01 is not assigned to 1979.", "zh": "1977 与 1980 年影像支持老城范围和街巷走向，不支持具体转角开间。暂沿用两条候选街轴与无名低层街屋，不将 R01 定年为 1979。"}},
-        "visit": {"status": "continuity", "claims": ["core_basin.photo.dongmen.1983", "core_basin.photo.dongmen.li_1985"], "note": {"en": "The 1983 Dongmen caption is district context; the 1985 series identifies the junction but postdates January. Carry the same generic street-edge form, not specific R01 facades, signs or shops. No corner-level change is established.", "zh": "1983 年东门图注仅作片区参考；1985 年组照辨认了路口，但晚于目标一月。沿用同样的通用街沿形态，不复制 R01 的具体立面、招牌或店铺。尚未证实路口层面的变化。"}}
+        "opening": {"status": "continuity", "claims": ["site.shenzhen_theatre.exists_1979"],
+          "note": {"en": "The theatre already existed. The later map places it on the north side of Jiefang Road; the model faces the corrected KH-9 road at its west end. Plot and dimensions are interpretive.", "zh": "戏院已存在。后期地图将其标于解放路北侧；模型朝向 KH-9 校正后的解放路西端。地块及尺寸为判读示意。"},
+          "model": {"at": [202952,2496382], "clear": [202928,2496358,202974,2496414], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [31,47,17], "overviewKit": "shenzhen-theatre-overview"}},
+        "baseline": {"status": "continuity", "claims": ["site.shenzhen_theatre.exists_1979"],
+          "note": {"en": "Retain the theatre facing the corrected KH-9 alignment. The later map indicates the frontage, not a measured plot or a September facade.", "zh": "保留朝向 KH-9 校正线位的戏院。后期地图指示沿街关系，并不提供实测地块或九月立面。"},
+          "model": {"at": [202952,2496382], "clear": [202928,2496358,202974,2496414], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [31,47,17], "overviewKit": "shenzhen-theatre-overview"}},
+        "visit": {"status": "sourced-stage", "claims": ["site.shenzhen_theatre.exists_1979", "phase1.map.1984.dongmen_frontage"],
+          "note": {"en": "The 1984 map places the theatre opposite Boya and the Xin’an Restaurant. Neither the map nor the entrance photo fixes January dimensions or a measured parcel.", "zh": "1984 年地图将戏院标于博雅及新安酒家对面。地图及入口照片均不能确定一月尺寸或实测地块。"},
+          "model": {"at": [202952,2496382], "clear": [202928,2496358,202974,2496414], "parts": [{"kit":"shenzhen-theatre","offset":[0,0],"yaw":23}], "coarse": [31,47,17], "overviewKit": "shenzhen-theatre-overview"}}
+      }
+    },
+    {
+      "id": "landmark.watchtower-crossroads-near", "name": {"en": "Crossroads watchtower A (shorter)", "zh": "十字街口 A 炮楼（较矮）"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {"en": "The shorter tower in the junction view guides the raised parapet and narrow windows. Filename dates and the concealed base leave the dimensions approximate.", "zh": "路口照片中较矮的一座为抬高的女儿墙和窄窗提供参考。照片年代来自文件名，塔基被遮挡，尺寸仅为估计。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 25
+      },
+      "states": {
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+          "note": {"en": "Earlier survival is assumed. Set 1 m east and 5 m north of the reconstruction marker to fit the footprint between the KH-9 Jiefang Road ribbon and a traced lane.", "zh": "早期存续属假设。相对复原标记东移 1 米、北移 5 米，使塔身避开 KH-9 解放路路带和描绘街巷。"},
+          "model": {"at": [203169,2496391], "clear": [203165,2496387,203173,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6.8,6.8,15.1], "overviewKit": "watchtower-overview"}},
+        "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "The tower has not been identified in the September image. The footprint is set 1 m east and 5 m north of the reconstruction marker to clear the road and traced lane.", "zh": "尚未在九月影像中辨认炮楼。相对复原标记东移 1 米、北移 5 米，以避开道路及描绘街巷。"},
+          "model": {"at": [203169,2496391], "clear": [203165,2496387,203173,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6.8,6.8,15.1], "overviewKit": "watchtower-overview"}},
+        "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"],
+          "note": {"en": "The junction photos do not fix the January form or plot. The shorter model sits 1 m east and 5 m north of the reconstruction marker to clear the road and traced lane.", "zh": "路口照片不能确定一月形制或地块。较矮的模型相对复原标记东移 1 米、北移 5 米，以避开道路及描绘街巷。"},
+          "model": {"at": [203169,2496391], "clear": [203165,2496387,203173,2496395], "parts": [{"kit":"watchtower","offset":[0,0],"yaw":0}], "coarse": [6.8,6.8,15.1], "overviewKit": "watchtower-overview"}}
+      }
+    },
+    {
+      "id": "landmark.watchtower-crossroads-far", "name": {"en": "Crossroads watchtower B (taller)", "zh": "十字街口 B 炮楼（较高）"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {"en": "The taller tower’s photo leads show paired openings and a high projecting panel on the south face, with shallow projecting corners. Height and survival dates are approximate.", "zh": "较高一座的照片线索可见成对开口、南面上部凸出的方形板和微凸的塔角。高度和存续年代仅为估计。", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 25
+      },
+      "states": {
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+          "note": {"en": "Earlier survival is assumed. Set 1 m east of the reconstruction marker so the taller tower is the one closer to Renmin North Road.", "zh": "早期存续属假设。相对复原标记东移 1 米，使较高的一座更靠近人民北路。"},
+          "model": {"at": [203174,2496403], "clear": [203169,2496398,203179,2496408], "parts": [{"kit":"watchtower-box-panel","offset":[0,0],"yaw":0}], "coarse": [8,8,21.7], "overviewKit": "watchtower-box-panel-overview"}},
+        "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "The tower has not been identified in the September image. Show the taller tower 1 m east of the reconstruction marker, closer to Renmin North Road.", "zh": "尚未在九月影像中辨认炮楼。较高的一座相对复原标记东移 1 米，更靠近人民北路。"},
+          "model": {"at": [203174,2496403], "clear": [203169,2496398,203179,2496408], "parts": [{"kit":"watchtower-box-panel","offset":[0,0],"yaw":0}], "coarse": [8,8,21.7], "overviewKit": "watchtower-box-panel-overview"}},
+        "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"],
+          "note": {"en": "The taller tower is set 1 m east of the reconstruction marker, closer to Renmin North Road. The photos do not fix January survival or the exact parcel.", "zh": "较高的一座相对复原标记东移 1 米，更靠近人民北路。照片不能确定一月存续或确切地块。"},
+          "model": {"at": [203174,2496403], "clear": [203169,2496398,203179,2496408], "parts": [{"kit":"watchtower-box-panel","offset":[0,0],"yaw":0}], "coarse": [8,8,21.7], "overviewKit": "watchtower-box-panel-overview"}}
+      }
+    },
+    {
+      "id": "landmark.watchtower-west", "name": {"en": "West market watchtower C", "zh": "墟西 C 炮楼"},
+      "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo", "atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {"en": "The undated west-entrance view shows a broken slot band and dark vertical marks. The junction photos guide the shared shaft form by analogy; the base and distance from the road are unresolved.", "zh": "未定年的西入口照片可见断续的顶部狭缝和竖向深色痕迹。塔身参考路口照片作同类推定；塔基和距道路的距离待核。", "claims": ["atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo", "atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"], "dates": ["1983","1984"]},
+        "position_basis": "reconstruction", "position_error_m": 60
+      },
+      "states": {
+        "opening": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.watchtowers_1949_memory_redraw"],
+          "note": {"en": "Provisional tower south of Jiefang Road at the reconstruction marker; opening-date survival is unconfirmed.", "zh": "按复原标记暂拟置于解放路南侧；开局时点是否仍存待核。"},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower-slot-band","offset":[0,0],"yaw":0}], "coarse": [7.2,7.2,19.8], "overviewKit": "watchtower-slot-band-overview"}},
+        "baseline": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction"],
+          "note": {"en": "Provisional tower at the reconstruction marker, not identified in the September image.", "zh": "按复原标记暂拟设置，尚未在九月影像中辨认。"},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower-slot-band","offset":[0,0],"yaw":0}], "coarse": [7.2,7.2,19.8], "overviewKit": "watchtower-slot-band-overview"}},
+        "visit": {"status": "lead", "claims": ["atlas.shenzhenxu.designer_georeferenced_reconstruction", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"],
+          "note": {"en": "Retain the reconstruction marker. The undated west-entrance frame does not fix the January placement or survival.", "zh": "沿用复原标记。未定年的西入口照片不能确定一月位置或存续状态。"},
+          "model": {"at": [203053,2496328], "clear": [203049,2496324,203057,2496332], "parts": [{"kit":"watchtower-slot-band","offset":[0,0],"yaw":0}], "coarse": [7.2,7.2,19.8], "overviewKit": "watchtower-slot-band-overview"}}
+      }
+    },
+    {
+      "id": "landmark.xinan-restaurant", "name": {"en": "Xin’an Restaurant", "zh": "新安酒家"},
+      "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {
+          "en": "The year-only 1984 theatre-entrance view identifies the restaurant beside Boya. The shophouse form, dimensions and signboard are illustrative; no pre-renovation facade is established.",
+          "zh": "仅能定年至 1984 年的戏院门口街景辨认出博雅旁的酒家。街屋形制、尺寸及招牌均为示意；翻修前立面尚无依据。",
+          "claims": ["phase1.photo.1984.shenzhen_theatre_boya", "phase1.xinan.early_operation_and_rebuild"], "dates": ["1984"]
+        },
+        "position_basis": "map", "position_error_m": 50
+      },
+      "states": {
+        "opening": {"status": "continuity", "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage"],
+          "note": {"en": "The retrospective reports opening at Spring Festival 1961. Carry the restaurant back to the later map’s south frontage opposite the theatre, with an illustrative earlier street face.", "zh": "回顾资料载酒家于 1961 年春节开业。按后期地图将其回推至戏院对面的解放路南侧，早期沿街立面为示意。"},
+          "model": {"at": [202980,2496347], "clear": [202970,2496337,202990,2496357], "parts": [{"kit":"xinan-restaurant","offset":[0,0],"yaw":203}], "coarse": [14,13,7.5], "overviewKit": "xinan-restaurant-overview"}},
+        "baseline": {"status": "continuity", "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage"],
+          "note": {"en": "Retain the site between its reported 1961 opening and 1983 reopening. Its September operating status and appearance are not established.", "zh": "在所载 1961 年开业至 1983 年重新开业之间保留此地点；九月的营业状态和外观待核。"},
+          "model": {"at": [202980,2496347], "clear": [202970,2496337,202990,2496357], "parts": [{"kit":"xinan-restaurant","offset":[0,0],"yaw":203}], "coarse": [14,13,7.5], "overviewKit": "xinan-restaurant-overview"}},
+        "visit": {"status": "sourced-stage", "claims": ["phase1.xinan.early_operation_and_rebuild", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+          "note": {"en": "The restaurant reportedly reopened after renovation in 1983. Show it beside Boya on the south side of Jiefang Road, opposite the theatre; the later map does not locate a measured parcel.", "zh": "据载酒家于 1983 年翻修后重新开业。示意置于解放路南侧、戏院对面、博雅旁；后期地图不提供实测地块。"},
+          "model": {"at": [202980,2496347], "clear": [202970,2496337,202990,2496357], "parts": [{"kit":"xinan-restaurant","offset":[0,0],"yaw":203}], "coarse": [14,13,7.5], "overviewKit": "xinan-restaurant-overview"}}
+      }
+    },
+    {
+      "id": "landmark.boya", "name": {"en": "Boya Gallery", "zh": "博雅"},
+      "claims": ["phase1.boya.dongmen_history", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+      "landmark": {
+        "tier": "named",
+        "form_from": {
+          "en": "The caption of the year-only 1984 entrance view identifies Boya in the centre, beside the restaurant. The shophouse form, dimensions and signboard are illustrative.",
+          "zh": "仅能定年至 1984 年的戏院门口街景题注指出博雅位于画面中央、在酒家旁。街屋形制、尺寸及招牌均为示意。",
+          "claims": ["phase1.photo.1984.shenzhen_theatre_boya"], "dates": ["1984"]
+        },
+        "position_basis": "map", "position_error_m": 50
+      },
+      "states": {
+        "visit": {"status": "sourced-stage", "claims": ["phase1.boya.dongmen_history", "phase1.map.1984.dongmen_frontage", "phase1.photo.1984.shenzhen_theatre_boya"],
+          "note": {"en": "Boya was founded at Dongmen in 1980, with no month given. Show it only in the January study at the frontage indicated by the later 1984 sources; the exact January parcel is unconfirmed.", "zh": "博雅于 1980 年创立，首址在东门，月份不详。仅在一月场景按 1984 年后期资料所示沿街关系表现；一月确切地块待核。"},
+          "model": {"at": [202960,2496341], "clear": [202950,2496331,202970,2496351], "parts": [{"kit":"boya-gallery","offset":[0,0],"yaw":203}], "coarse": [13,13,10], "overviewKit": "boya-gallery-overview"}}
+      }
+    },
+    {
+      "id": "shenzhenxu-crossroads", "name": {"en": "Shenzhenxu crossroads", "zh": "深圳墟十字街口"},
+      "claims": ["site.shenzhen_market_town.exists_1979", "phase1.map.dongmen.crossroads_early_reform", "phase1.map.kh9_1977", "atlas.shenzhenxu.street_skeleton_pre_1979", "atlas.shenzhenxu.arcaded_shophouses_pre_1979"],
+      "states": {
+        "opening": {"status": "continuity", "note": {"en": "1977 and 1980 support the old-town envelope and street grain. The candidate Jiefang Road and Renmin North Road axes carry illustrative, mostly two-storey arcades on both sides. Bay positions and dimensions are design values; R01 is not assigned to 1979.", "zh": "1977 与 1980 年影像支持老城范围和街巷走向。解放路与人民北路候选街轴两侧均示意以两层为主的骑楼。开间位置和尺寸为设计值，不将 R01 定年为 1979。"}},
+        "visit": {"status": "continuity", "claims": ["core_basin.photo.dongmen.1983", "core_basin.photo.dongmen.li_1985"], "note": {"en": "The 1983 Dongmen caption is district context; the 1985 series identifies the junction but postdates January. Jiefang Road retains illustrative continuous arcades on each approach. The 2019 report in The Paper, citing the Shenzhen gazetteer, gives a lead for a 40 m Renmin North Road completed in 1981; its alignment relative to the old street is unknown. Keep the traced street and show uncertain arcade fragments. Bay positions and dimensions are design values.", "zh": "1983 年东门图注仅作片区参考；1985 年组照辨认了路口，但晚于目标一月。解放路各路段保留示意性的连续骑楼。澎湃新闻 2019 年报道援引《深圳市志》，提供人民北路于 1981 年建成、宽 40 米的线索；其与旧街的线位关系未明。保留影像判读的旧街线位，人民北路仅示意若干待核骑楼段。开间位置和尺寸为设计值。"}}
       }
     },
     {
@@ -60,10 +186,73 @@
           "omitCore": ["shangbu-east-west-corridor", "west-hill-terrace/1", "caiwuwei-north-worksite/1", "east-worksite-terraces/1"],
           "omitMunicipal": ["shangbu-clearance-west"],
           "cover": {"shangbu-clearing-west/1": "field", "shangbu-clearing-east/1": "field", "shangbu-clearing-middle-edge/1": "field"}},
-        "visit": {"status": "sourced-stage", "claims": ["phase1.shennan.photos.widening.1982","atlas.photo.huafu_section.caption_1982","atlas.photo.dachong_section.caption_1983","phase1.shennan.east_reach_1983"], "note": {"en": "The separate Shennan reaches read as paved arteries with worked verges. Use the September traces as proxies and skirt the retained Hubei pond on dry ground. The local bend, pavement widths and shoulder details are illustrative. The railway gap remains open.", "zh": "以铺装干道和施工路肩表现分段深南路。沿用九月描线作示意中心线，局部绕开保留的湖贝水塘。绕行线、路宽及路肩细部均为示意；铁路处仍保留间断。"},
-          "roadProfiles":{"shangbu-east-west-corridor":{"width":33,"class":"arterial","carriageway":23},"market-south-road":{"width":33,"class":"arterial","carriageway":23}},
-          "roadAlignments":{"market-south-road":[[202970,2496042],[203082,2496056],[203214,2496096],[203336,2496120],[203466,2496150],[203584,2496166],[203695,2496165],[203799,2496157],[203892,2496158],[203970,2496191],[204067,2496230],[204176,2496270],[204440,2496312],[204708,2496352],[204992,2496400],[205336,2496450],[205475,2496474],[205600,2496500]]},
-          "zones":[{"rect":[199940,2495824,200000,2495851],"surface":"graded_ground"},{"rect":[200250,2495888,200408,2495908],"surface":"worksite"}]}
+         "baseline": {"status":"review","road":{"name":{"en":"Shennan Road (Shangbu–Caiwuwei)","zh":"深南路（上步—蔡屋围段）"}},"note":{"en":"The 1980 account describes a 2.1 km first paved section. The KH-9 corridor extends roughly 1 km beyond that length within the core, and the western municipal works strip adds another 5.6 km. Both traces retain their existing treatment pending base-map review.","zh":"1980 年记载的首段铺装道路长 2.1 公里。核心区 KH-9 廊道比该长度多约 1 公里；核心区以西的市域施工带另长 5.6 公里。两条描线均沿用既有表现，待底图复核。"}},
+         "visit": {"status": "sourced-stage", "claims": ["phase1.shennan.photos.widening.1982","atlas.photo.huafu_section.caption_1982","atlas.photo.dachong_section.caption_1983","phase1.shennan.widening_design"], "note": {"en": "Retain the September trace as an illustrative January arterial, 33 m wide with a 23 m carriageway. The 50 m figure describes the 1982 widening design; it does not measure a January carriageway. The same over-extent flagged on the September trace and western works strip remains for base-map review.", "zh": "沿用九月描线示意一月干道，路幅 33 米、车行道 23 米。50 米指 1982 年拓宽设计，并非一月实测车行道宽度。九月底图廊道及其西侧施工带的超长范围留待底图复核。"},
+           "road":{"name":{"en":"Shennan Road (Shangbu–Caiwuwei)","zh":"深南路（上步—蔡屋围段）"},"profile":{"width":33,"class":"arterial","carriageway":23}},
+           "zones":[{"rect":[199940,2495824,200000,2495851],"surface":"graded_ground"},{"rect":[200250,2495888,200408,2495908],"surface":"worksite"}]}
+      }
+    },
+    {
+      "id":"shennan-caiwuwei-rail","name":{"en":"Shennan Road · Caiwuwei to the railway","zh":"深南路 · 蔡屋围至铁路段"},
+      "claims":["phase1.shennan.photo.caiwuwei.1981","phase1.map.1984.caiwuwei_grade_separation_unbuilt","phase1.shennan.east_reach_1983"],
+      "states":{
+        "visit":{
+          "status":"sourced-delta",
+          "note":{"en":"The centreline uses a modern street template shifted to match the local KH-9 frame. Period evidence supports the reach, not this line. The 1984 traffic map draws the stretch west of the railway as a broken band and marks the railway crossing 立体交叉（未建成）, so the reach is shown as unfinished works that stop at both rail beds. The map draws the road continuous over the drainage channels, so the lower Buji and the retained pond get provisional crossings whose form (bridge, culvert or causeway) is unknown.","zh":"中心线以现代道路为几何模板，并按本地 KH-9 坐标校正。史料支持此段存在，但不能确定此线位。1984 年交通图将铁路以西一段绘为断续路带，并在铁路处标注「立体交叉（未建成）」，故此段以未完工的施工带表示，止于两处铁路路基。该图在排水河道处将道路绘为连续，故布吉河下游与保留水塘处示意临时跨越，形式（桥、涵或堤）未明。"},
+          "road":{
+            "profile":{"width":30,"class":"works",
+              "parts":[{"from":0,"to":22},{"from":23,"to":31},{"from":32,"to":41},{"from":42,"to":43,"profile":{"width":4,"class":"works"}}],
+              "spans":[{"from":31,"to":32,"over":"buji-lower","width":30},{"from":41,"to":42,"over":"rail-central-pond","width":8}]},
+            "alignment":{"basis":"interpreted","points":[
+              [201944,2495986],[201950,2495987.15],[201970,2495989.79],[201990,2495990.81],[202010,2495990.48],
+              [202030,2495989.06],[202050,2495986.79],[202070,2495983.98],[202090,2495980.87],[202110,2495977.53],
+              [202130,2495974.32],[202150,2495971.55],[202170,2495969.48],[202190,2495968.42],[202210,2495966.92],
+              [202230,2495967.11],[202250,2495971.61],[202270,2495977.55],[202290,2495983.48],[202310,2495987.43],
+              [202330,2495991.27],[202350,2495995.12],[202361.5,2495997.23],
+              [202380.7,2496000.5],[202390,2496002.06],[202410,2496005.42],[202430,2496008.46],[202450,2496011.47],
+              [202470,2496014.47],[202490,2496017.48],[202510,2496020.54],[202522,2496022.37],
+              [202579.8,2496031.17],[202590,2496032.74],[202610,2496035.7],[202630,2496038.63],[202650,2496041.69],
+              [202670,2496045.05],[202690,2496048.09],[202710,2496051.14],[202730,2496054.26],[202738.4,2496055.57],
+              [202779.2,2496061.92],[202779.46,2496061.96]
+            ]}
+          }
+        }
+      }
+    },
+    {
+      "id":"shennan-east-rail-approach","name":{"en":"Shennan East Road · railway approach","zh":"深南东路 · 铁路边引道"},
+      "claims":["phase1.shennan.east_reach_1983","phase1.map.1984.caiwuwei_grade_separation_unbuilt"],
+      "states":{
+        "visit":{
+          "status":"sourced-stage",
+          "note":{"en":"The documented railway-to-Yanhe reach starts at the railway, without crossing it. This short piece runs from the railway edge to the start of the existing illustrative east alignment, using the same modern template as the Caiwuwei reach on dry ground. It is kept separate so the existing east alignment and its frontage keep their own chainage.","zh":"有据的铁路至沿河路段从铁路边起，未跨过铁路。此短段由铁路边接至既有东段示意线位起点，采用与蔡屋围段相同的现代几何模板，仅在干地。单独成段，使既有东段线位及其沿街地块的里程不变。"},
+          "road":{
+            "profile":{"width":33,"class":"arterial","carriageway":23,"parts":[{"from":0,"to":9}]},
+            "alignment":{"basis":"interpreted","points":[
+              [202793.2,2496064.1],[202810,2496066.26],[202830,2496066.09],[202850,2496063.35],[202870,2496058.87],
+              [202890,2496053.49],[202910,2496048.14],[202930,2496043.76],[202950,2496041.37],[202970,2496042]
+            ]}
+          }
+        }
+      }
+    },
+    {
+      "id":"market-south-road","name":{"en":"Bright corridor south and east of the market","zh":"墟南及墟东亮色通道"},"claims":[],
+      "states":{
+        "opening":{"status":"review","road":{},"note":{"en":"Carry back the September KH-9 bright corridor as undated context. No dated identification is assigned here; review this carry-back with the next base map.","zh":"将九月 KH-9 亮色通道作为未定年的背景沿用。不在此为其定名定年，留待下次底图复核。"}},
+        "baseline":{"status":"review","road":{},"note":{"en":"Bright corridor on the September KH-9 image; its historical road name and opening are not established at this date.","zh":"九月 KH-9 影像可见亮色通道；此时的历史路名及启用时间未能确定。"}},
+        "visit":{
+          "status":"sourced-stage","claims":["phase1.shennan.east_reach_1983","phase1.map.1984.caiwuwei_grade_separation_unbuilt"],
+          "note":{"en":"The documented railway-to-Yanhe reach starts at the railway, without crossing it; its first stretch from the railway edge is the separate railway approach. The 33 m corridor and 23 m carriageway are illustrative; the reported 50 m is the road reserve.","zh":"有据的铁路至沿河路段从铁路边起，未跨过铁路；自铁路边起的首段为单独的铁路边引道。33 米路幅与 23 米车行道为示意，文献中的 50 米是道路用地范围。"},
+          "road":{"name":{"en":"Shennan East Road (railway to Yanhe Road, completed December 1983)","zh":"深南东路（铁路—沿河路段，1983 年 12 月完工）"},
+            "profile":{"width":33,"class":"arterial","carriageway":23},
+            "alignment":{"basis":"interpreted","points":[
+              [202970,2496042],[203082,2496056],[203214,2496096],[203336,2496120],[203466,2496150],[203584,2496166],
+              [203695,2496165],[203799,2496157],[203892,2496158],[203970,2496191],[204067,2496230],[204176,2496270],
+              [204440,2496312],[204708,2496352],[204992,2496400],[205336,2496450],[205475,2496474],[205600,2496500]
+            ]}
+          }
+        }
       }
     },
     {

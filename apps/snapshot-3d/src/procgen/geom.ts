@@ -1,5 +1,20 @@
 // Plane geometry in atlas world metres (x east, z south). No three.js, so generators stay headless.
 export type P = [number, number];
+export interface Footprint {x:number; z:number; a:number; w:number; d:number}
+
+/** Separating axes of two oriented rectangles; touching edges do not overlap. */
+export function footprintsOverlap(p:Footprint,q:Footprint){
+  const dx=q.x-p.x,dz=q.z-p.z;
+  const reach=(Math.hypot(p.w,p.d)+Math.hypot(q.w,q.d))/2+1e-6;
+  if(dx*dx+dz*dz>reach*reach)return false;
+  const c=Math.abs(Math.cos(p.a-q.a)),s=Math.abs(Math.sin(p.a-q.a));
+  for(const [a,b] of [[p,q],[q,p]] as const){
+    const ca=Math.cos(a.a),sa=Math.sin(a.a);
+    if(2*Math.abs(dx*ca+dz*sa)>=a.w+b.w*c+b.d*s-1e-7 ||
+       2*Math.abs(dz*ca-dx*sa)>=a.d+b.d*c+b.w*s-1e-7)return false;
+  }
+  return true;
+}
 export type Ring = P[];
 export interface Poly { rings: Ring[]; box: [number, number, number, number] }
 

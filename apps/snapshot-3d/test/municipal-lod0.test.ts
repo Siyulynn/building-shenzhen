@@ -1,11 +1,13 @@
 import {readFileSync,existsSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
-import {Mesh} from 'three';
+import {Color,InstancedMesh,Mesh} from 'three';
 import {decode,type Meta} from '../src/grid';
 import {buildMunicipal,dryAt,municipalTexture,overviewHeight,planMunicipal,validateMunicipal,waterLook,
   type MunicipalMap} from '../src/procgen/municipal-lod0';
 import type {RawMap} from '../src/procgen/gis';
+import {roadPalette} from '../src/procgen/road-display';
 import coreData from '../core-basin-gis.json';
+import gen from '../basin-gen.json';
 const core=coreData as unknown as RawMap;
 
 const meta:Meta={width:931,height:686,cell_m:100,crs:'EPSG:32650',origin_top_left:[164400,2533900]};
@@ -33,7 +35,7 @@ describe('municipal overview',()=>{
     const g=grid(),water=new Uint8Array(n);
     g.modernWater[0]=1;water[1]=3;water[2]=255;
     expect([0,1,2].map(i=>dryAt(g,water,i*100,0))).toEqual([true,false,false]);
-    const tex=municipalTexture(g,water,planMunicipal(map,core,()=>true));
+    const tex=municipalTexture(g,water,planMunicipal(map,core,gen.roads,()=>true));
     const rgba=tex.image.data as Uint8Array;
     expect(rgba.slice(0,4)).not.toEqual(rgba.slice(4,8));
     expect(rgba.slice(4,8)).not.toEqual(rgba.slice(8,12));
@@ -61,12 +63,18 @@ describe('municipal overview',()=>{
     expect(()=>validateMunicipal(map,water,g,core)).toThrow('registration');
   });
   it('batches skyline clusters and toggles estimated geometry without touching traced routes',()=>{
-    const g=grid(), plan=planMunicipal(map,core,()=>true);
+    const g=grid(), plan=planMunicipal(map,core,gen.roads,()=>true);
     expect(plan.roofs.length).toBeGreaterThan(10);
     expect(plan.roofs.length).toBeLessThan(1000);
-    expect(planMunicipal(map,core,()=>false).roofs).toEqual([]);
+    expect(planMunicipal(map,core,gen.roads,()=>false).roofs).toEqual([]);
     const scene=buildMunicipal(g,plan);
-    expect(scene.group.children).toHaveLength(5);
+     const main=scene.group.getObjectByName('municipal-base-main') as Mesh;
+     const street=scene.group.getObjectByName('municipal-base-street') as Mesh;
+     const ink=(mesh:Mesh)=>new Color().fromBufferAttribute(mesh.geometry.getAttribute('color'),0).getHexString();
+     expect('#'+ink(main)).toBe(roadPalette.main.color);
+     expect('#'+ink(street)).toBe(roadPalette.street.color);
+     expect(main.renderOrder).toBeGreaterThan(street.renderOrder);
+     expect(scene.group.children.filter(o=>o instanceof InstancedMesh)).toHaveLength(2);
     expect(scene.group.children.every(o=>!o.castShadow)).toBe(true);
     scene.estimates(false);
     expect(scene.group.getObjectByName('municipal-base')?.visible).toBe(true);
@@ -99,8 +107,8 @@ describe('municipal overview',()=>{
       const g=grid(), classes=readFileSync(water);
       expect(coast).toHaveLength(2);
       for(const f of coast){
-        const a=planMunicipal({...m,features:[f]},core,(x,z)=>dryAt(g,classes,x,z));
-        const onlyCore=planMunicipal({...m,features:[]},core,(x,z)=>dryAt(g,classes,x,z));
+        const a=planMunicipal({...m,features:[f]},core,gen.roads,(x,z)=>dryAt(g,classes,x,z));
+        const onlyCore=planMunicipal({...m,features:[]},core,gen.roads,(x,z)=>dryAt(g,classes,x,z));
         expect(a.roofs.length).toBeGreaterThan(onlyCore.roofs.length);
       }
     }

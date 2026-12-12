@@ -1,12 +1,14 @@
 // three.js meshing for a BasinPlan. Every repeated thing is one InstancedMesh per material role; every
 // static ribbon or water surface is merged into one geometry. Masks filter records, they never re-seed.
 import * as T from 'three';
-import {normals} from './geom';
-import {ARCH, type Arch, type Building, type Tree} from './fabric';
+import {footprintsOverlap,normals,type Footprint,type P} from './geom';
+import {ARCH,corners, type Arch, type Building, type Tree} from './fabric';
 import {inTint} from './gis';
 import type {Box, Ribbon} from './network';
 import type {BasinRenderPlan} from './plan';
 import type {januaryGroundAt} from './january-ground';
+import {xuLaneTier} from './xu-streets';
+import {roadPalette,roadTiers,type RoadTier} from './road-display';
 
 export interface BuildOpts {
   /** Mask ids whose areas are left empty for detailed models. */
@@ -15,6 +17,13 @@ export interface BuildOpts {
   sections?: 'static'|'fabric';
   shared?: FabricResources;
   deferGround?:boolean;
+  xuReplacement?:readonly Footprint[];
+}
+
+export const XU_REPLACED='xu-replaced/';
+export function xuReplacesBuilding(b:Building,footprints:readonly Footprint[]){
+  const footprint={...b,w:b.w+(b.role?(b.arcade ? .36 : 0):.7),d:b.d+(b.role?0:1.1)};
+  return footprints.some(row=>footprintsOverlap(footprint,row));
 }
 
 const live = (masks: string[], clear: ReadonlySet<string>) => !masks.some(m => clear.has(m));
@@ -30,8 +39,6 @@ export const designTones=new Map([
   ['avenue_verge',new T.Color('#b5a083')],
 ]);
 const RIBBON: Record<string, string> = {
-  main: '#b49d7f', minor: '#bba78a', street: '#b9a68c', lane: '#b3a587', works: '#c8a57a', carriageway: '#a8957b',
-  arterial:'#a29781',pavement:'#706d62','paved-edge':'#bdb099','compound-drive':'#b8ad97',
   ballast: '#8e8578', bank: '#90a06a', dyke: '#94a16d',
 };
 const WALL: Record<Arch, number[]> = {
@@ -133,11 +140,44 @@ export function groundMesh(p: BasinRenderPlan, rect?:readonly [number,number,num
   return m;
 }
 
+/** Restore the main-road shader after loading a streamed material. UV.x runs
+ * across the top in [0,1]; the tint never needs a second coplanar surface. */
+export function mainRoadEdges(mat:T.Material){
+  const edge=new T.Color(roadPalette.main.edge);
+  const before=mat.onBeforeCompile, key=mat.customProgramCacheKey();
+  mat.onBeforeCompile=(shader,renderer)=>{
+    before.call(mat,shader,renderer);
+    shader.uniforms.roadEdgeInk={value:edge};
+    shader.vertexShader='varying float roadAcross;\n'+shader.vertexShader.replace('#include <uv_vertex>',
+      '#include <uv_vertex>\nroadAcross = uv.x;');
+    shader.fragmentShader='varying float roadAcross;\nuniform vec3 roadEdgeInk;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float edgeDistance=min(roadAcross,1.0-roadAcross);
+        diffuseColor.rgb=mix(diffuseColor.rgb,roadEdgeInk,1.0-smoothstep(0.026,0.04,edgeDistance));`);
+  };
+  mat.customProgramCacheKey=()=>`${key}:main-road-edge`;
+}
+
+/** Lay out road tops before terrain, buildings and rail. At a road junction
+ * the later tier owns the pixel and writes its ordinary, unshifted depth;
+ * subsequent meshes still occlude it normally. */
+export function styleRoadMesh<TM extends T.Material>(mesh:T.Mesh<T.BufferGeometry,TM>,tier:RoadTier){
+  mesh.renderOrder=roadPalette[tier].order-10;
+  mesh.material.depthFunc=T.AlwaysDepth;
+  if(tier==='main'){
+    mesh.material.userData.mainRoadEdge=true;
+    mainRoadEdges(mesh.material);
+  }
+  return mesh;
+}
+
 /** Merge ribbons into one geometry: flat top plus optional embankment skirts down to the lattice. */
-export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], clear: ReadonlySet<string>, colour: (cls: string) => T.Color, skirts: boolean) {
+export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], clear: ReadonlySet<string>,
+  colour: (cls:string,ribbon:Ribbon)=>T.Color, skirts:boolean, layer:'all'|'road-tops'|'underlay'='all') {
   const pos: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
   for (const r0 of list) for (const r of splitMasked(r0, clear)) {
-    const n = normals(r.points), c = colour(r.cls);
+    const n = normals(r.points), c = colour(r.cls,r);
+    const top=layer!=='underlay'||!r.display;
     let dist = 0;
     const base = pos.length / 3, stride = skirts ? 4 : 2;
     r.points.forEach(([x, z], i) => {
@@ -145,7 +185,8 @@ export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], 
       const [nx, nz] = n[i]!, y = r.ys[i]!, h = r.half;
       const lx = x + nx * h, lz = z + nz * h, rx = x - nx * h, rz = z - nz * h;
       pos.push(lx, y, lz, rx, y, rz);
-      uv.push(0, dist, 2 * h, dist);
+      if(layer==='road-tops'&&r.cls==='paved-edge')uv.push(.5,dist,.5,dist);
+      else uv.push(0,dist,layer==='road-tops'?1:2*h,dist);
       if (skirts) {
         const drop = r.skirt[i] ? Math.max(0, y - Math.min(at(lx, lz), at(rx, rz))) : 0;
         const k = Math.min(r.cls==='ballast'?14:22, Math.max(0.6, drop * 1.4));
@@ -156,7 +197,7 @@ export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], 
       for (let k = 0; k < stride; k++) col.push(c.r, c.g, c.b);
       if (!i) return;
       const a = base + (i - 1) * stride, b = base + i * stride;
-      idx.push(a, b, a + 1, a + 1, b, b + 1);
+      if(top)idx.push(a, b, a + 1, a + 1, b, b + 1);
       if (skirts) idx.push(a + 2, b + 2, a, a, b + 2, b, a + 1, b + 1, a + 3, a + 3, b + 1, b + 3);
     });
   }
@@ -166,6 +207,20 @@ export function ribbonGeometry(at: (x:number,z:number)=>number, list: Ribbon[], 
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals();
   return g;
+}
+
+export function roadRibbonMeshes(name:string,at:(x:number,z:number)=>number,list:Ribbon[],
+  clear:ReadonlySet<string>,side:T.Side=T.FrontSide) {
+  return roadTiers.flatMap(tier=>{
+    const rows=list.filter(r=>r.display===tier);
+    if(!rows.length)return [];
+    const ink=new T.Color(roadPalette[tier].color);
+    const geom=ribbonGeometry(at,rows,clear,()=>ink,false,'road-tops');
+    if(!geom.index!.count){geom.dispose();return [];}
+    const mesh=styleRoadMesh(new T.Mesh(geom,new T.MeshLambertMaterial({vertexColors:true,side})),tier);
+    mesh.name=`${name}-${tier}`;mesh.receiveShadow=true;
+    return [mesh];
+  });
 }
 function splitMasked(r: Ribbon, clear: ReadonlySet<string>): Ribbon[] {
   if (!clear.size || r.masked.every(m => !m.length)) return [r];
@@ -220,6 +275,31 @@ function waterGeometry(p: BasinRenderPlan) {
   for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
   g.setAttribute('normal', new T.BufferAttribute(normal, 3));
   return g;
+}
+
+function xuPavingGeometry(lanes: BasinRenderPlan['xuLanes'], at: BasinRenderPlan['lattice']['at']) {
+  const positions: number[] = [], index: number[] = [];
+  for (const {ring} of lanes) {
+    const [a, b, c, d] = ring as [P, P, P, P];
+    const count = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
+    const base = positions.length / 3;
+    for (let i = 0; i <= count; i++) {
+      for (const [start, end] of [[a, b], [d, c]] as const) {
+        const x = start[0] + (end[0] - start[0]) * i / count;
+        const z = start[1] + (end[1] - start[1]) * i / count;
+        positions.push(x, at(x, z) + .15, z);
+      }
+      if (i) {
+        const v = base + 2 * (i - 1);
+        index.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
+      }
+    }
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function unitBox() {
@@ -298,6 +378,7 @@ export type FabricResources=ReturnType<typeof fabricResources>;
 /** All offsets are local to the fitted rectangle; multipart silhouettes rotate with the parcel. */
 export function buildingParts(buildings:readonly Building[], boxes:Inst[] = []) {
   const walls=new Map<Arch,Inst[]>(), roofs:Inst[]=[];
+  const piers=new Map<string,Inst>();
   for (const b of buildings) {
     const {w,d,floors}=b, spec=ARCH[b.arch], s=spec.storey, h=floors*s, top=b.base+h;
     const pick=(xs:number[])=>xs[Math.floor(b.tone*xs.length)%xs.length]!;
@@ -311,7 +392,8 @@ export function buildingParts(buildings:readonly Building[], boxes:Inst[] = []) 
       part(walls.get(b.arch)!,u,y,v,w,h,d,palette);
     }
     const concrete=0xb6b2a4, cap=0xa39f93, plaster=0xd2cdbb;
-    boxes.push(inst(b.x,b.foot,b.z,b.a,w+.5,b.base-b.foot,d+.5,0x9c9585));
+    const apron=b.role ? 0 : .5;
+    boxes.push(inst(b.x,b.foot,b.z,b.a,w+apron,b.base-b.foot,d+apron,0x9c9585));
     if(b.arch==='early_highrise'){
       const sw=w-9.6, sd=d-6.4;
       if(b.stage==='tower_works'){
@@ -391,23 +473,35 @@ export function buildingParts(buildings:readonly Building[], boxes:Inst[] = []) 
       box(0,h,-.8,w,.25,d-1.6,cap);
     }else{
       if(b.arcade){
-        const arcadeDepth=1.6;
-        wall(0,0,-arcadeDepth/2,w,h,d-arcadeDepth);
+        const arcadeDepth=Math.min(b.arcadeDepth ?? 3,d-.1);
+        wall(0,0,-arcadeDepth/2,w,s,d-arcadeDepth);
+        if(floors>1)wall(0,s,0,w,h-s,d);
         box(0,.01,d/2-arcadeDepth/2,w,.13,arcadeDepth,0xbfb29b);
-        box(0,s-.36,d/2-arcadeDepth/2,w,.4,arcadeDepth+.15,plaster);
-        if(floors>1)box(0,s,d/2-.68,w,.84,.77,palette);
-        const bays=Math.max(1,Math.round(w/ARCH.lingnan_block.bay));
-        for(let i=0;i<=bays;i++)box((w-.38)*(i/bays-.5),0,d/2-.24,.32,s-.28,.34,palette);
+        box(0,s-.28,d/2-arcadeDepth/2,w,.28,arcadeDepth,plaster);
+        const bays=b.role==='frontage_main' ? 1 : Math.max(1,Math.round(w/ARCH.lingnan_block.bay));
+        for(let i=0;i<=bays;i++){
+          const u=w*(i/bays-.5), v=d/2-.18;
+          const x=b.x+cos*u-sin*v, z=b.z+sin*u+cos*v;
+          // Party-wall endpoints coincide. Share one pier even where two bases step on grade.
+          const key=`${Math.round(x*1000)},${Math.round(z*1000)}`;
+          const pier=piers.get(key), ceiling=b.base+s-.28;
+          if(pier){
+            const bottom=Math.min(pier.y,b.base);
+            pier.h=Math.max(pier.y+pier.h,ceiling)-bottom;
+            pier.y=bottom;
+          }else piers.set(key,inst(x,b.base,z,b.a,.36,s-.28,.36,palette));
+        }
       }else wall(0,0,0,w,h,d);
       if (spec.roof === 'flat') {
         boxes.push(inst(b.x, top, b.z, b.a, w + 0.3, 0.7, d + 0.3, 0x9d998e));
         if (b.tone > 0.4) box(w*(b.tone-.7),h,0,4,2.6,4,0xb8b2a2);
       } else {
         const rise = spec.roof === 'low' ? d * 0.13 : d * 0.3;
-        roofs.push(inst(b.x, top, b.z, b.a, w + 0.7, rise, d + 1.1, pick(ROOF[b.arch]!)));
+        roofs.push(inst(b.x, top, b.z, b.a, w + (b.role ? 0 : .7), rise, d + (b.role ? 0 : 1.1), pick(ROOF[b.arch]!)));
       }
     }
   }
+  boxes.push(...piers.values());
   return {boxes,walls,roofs};
 }
 
@@ -426,6 +520,10 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
   const keepM = <M extends T.Material>(m: M) => (materials.push(m), m);
   const keepG = <G extends T.BufferGeometry>(g: G) => (geometries.push(g), g);
   const add = (o3: T.Object3D) => { group.add(o3); return o3; };
+  // The old rectangle remains in baseline planning metadata. The viewer's
+  // strip or photo-study replacement takes precedence when rendering it.
+  const clear=o.xuReplacement?new Set([...o.clear].filter(id=>id!=='shenzhenxu')):o.clear;
+  const clearXu=!!o.xuReplacement&&o.clear.has('shenzhenxu');
 
   if(o.sections!=='fabric'){
   if(!o.deferGround){
@@ -437,27 +535,46 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2})));
   water.name = 'basin-water'; water.receiveShadow = true; add(water);
 
-  const civilColour = (cls: string) => new T.Color(RIBBON[cls] ?? '#b0a088');
-  const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...p.net.ribbons, ...p.banks, ...p.dykes], o.clear, civilColour, true)),
+  const civilColour = (cls:string,r:Ribbon) => new T.Color(r.display?roadPalette[r.display].color:RIBBON[cls]??'#b0a088');
+  const ribbons=p.net.ribbons.map(r=>r.cls==='compound-drive'?{...r,display:'lane' as const}:r);
+  const civil = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, [...ribbons, ...p.banks, ...p.dykes], clear, civilColour, true,'underlay')),
     keepM(new T.MeshLambertMaterial({vertexColors: true})));
   civil.name = 'basin-civil'; civil.receiveShadow = true; civil.castShadow = true; add(civil);
 
+  for(const mesh of roadRibbonMeshes('basin-road',p.lattice.at,ribbons,clear)){
+    keepG(mesh.geometry);keepM(mesh.material);mesh.castShadow=true;add(mesh);
+  }
+  for(const tier of ['street','lane'] as const){
+    const lanes=p.xuLanes.filter(lane=>xuLaneTier(lane.id)===tier);
+    if(!lanes.length)continue;
+    const paving=styleRoadMesh(new T.Mesh(keepG(xuPavingGeometry(lanes,p.lattice.at)),
+      keepM(new T.MeshLambertMaterial({color:roadPalette[tier].color}))),tier);
+    paving.name=`basin-xu-paving-${tier}`;paving.receiveShadow=true;add(paving);
+  }
+
   const trackTex = o.textures?.track;
-  const tracks = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, p.net.tracks, o.clear, () => new T.Color(trackTex ? '#ffffff' : '#5d5650'), false)),
+  const tracks = new T.Mesh(keepG(ribbonGeometry(p.lattice.at, p.net.tracks, clear, () => new T.Color(trackTex ? '#ffffff' : '#5d5650'), false)),
     keepM(new T.MeshLambertMaterial({vertexColors: true, map: trackTex ?? null, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1})));
   tracks.name = 'basin-tracks'; add(tracks);
   }
 
   // Boxes: land pieces, bridge parts, foundation skirts, flat-roof parapets, tree trunks.
   const boxes: Inst[] = [], canopy: Inst[] = [], cones: Inst[] = [];
-  let roofCount=0;
-  const buildings = o.sections==='static'?[]:p.buildings.filter(b => live(b.masks, o.clear));
-  const trees = o.sections==='static'?[]:p.trees.filter(t => live(t.masks, o.clear));
+  let roofCount=0,replacedBoxCount=0;
+  const buildings:Building[]=[], replaced:Building[]=[];
+  if(o.sections!=='static')for(const b of p.buildings){
+    if(!live(b.masks,clear))continue;
+    if(o.xuReplacement&&xuReplacesBuilding(b,o.xuReplacement)){
+      if(!clearXu)replaced.push(b);
+    }else buildings.push(b);
+  }
+  const trees = o.sections==='static'?[]:p.trees.filter(t => live(t.masks, clear));
   const own = o.sections!=='static'&&!o.shared?fabricResources(o.textures):undefined;
   if(o.sections!=='static'){
   const res=o.shared??own!;
-  for (const pc of p.pieces) if (live(pc.masks, o.clear)) boxes.push(boxInst(pc));
-  for (const br of p.net.bridges) for (const bx of br.boxes) boxes.push(boxInst(bx));
+  for (const pc of p.pieces) if (live(pc.masks, clear)) boxes.push(boxInst(pc));
+  for (const br of p.net.bridges) for (const bx of br.boxes)
+    boxes.push(boxInst(bx.display?{...bx,c:Number.parseInt(roadPalette[bx.display].color.slice(1),16)}:bx));
   const parts=buildingParts(buildings,boxes);
   roofCount=parts.roofs.length;
   const leaf: Record<Tree['kind'], number[]> = {
@@ -470,18 +587,27 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
     else canopy.push(inst(t.x, t.base + trunk + (t.h - trunk) / 2, t.z, t.tone * 6, t.r * 2, (t.h - trunk) * (t.kind === 'banyan' ? 0.7 : 0.95), t.r * 2, c));
   }
   buildingMeshes(parts,res).forEach(add);
+  if(replaced.length){
+    const replacement=buildingParts(replaced);
+    roofCount+=replacement.roofs.length;
+    replacedBoxCount=replacement.boxes.length;
+    buildingMeshes(replacement,res).forEach(m=>{m.name=XU_REPLACED+m.name;add(m);});
+  }
   if(canopy.length)add(batch('basin-canopy',res.sphere,res.flat,canopy));
   if(cones.length)add(batch('basin-cones',res.cone,res.flat,cones));
   }
 
   // Mask outlines appear only while their areas are cleared for detailed models.
   const outlines: number[] = [];
-  for (const m of p.basin.masks) if (o.sections!=='fabric'&&o.clear.has(m.id)) {
-    const ring = m.poly.rings[0]!;
+  const outline=(ring:P[])=>{
     ring.forEach(([x, z], i) => {
       const [x2, z2] = ring[(i + 1) % ring.length]!;
       outlines.push(x, p.lattice.at(x, z) + 1.5, z, x2, p.lattice.at(x2, z2) + 1.5, z2);
     });
+  };
+  if(o.sections!=='fabric'){
+    for(const m of p.basin.masks)if(clear.has(m.id))outline(m.poly.rings[0]!);
+    if(clearXu)for(const f of o.xuReplacement!)outline(corners(f.x,f.z,f.a,f.w,f.d));
   }
   if (outlines.length) {
     const g = keepG(new T.BufferGeometry());
@@ -489,7 +615,7 @@ export function buildScene(p: BasinRenderPlan, o: BuildOpts): BasinScene {
     const line = new T.LineSegments(g, keepM(new T.LineDashedMaterial({color: '#b0472f', dashSize: 14, gapSize: 8, depthTest: false, toneMapped: false})));
     line.computeLineDistances(); line.renderOrder = 9; line.name = 'basin-mask-outlines'; add(line);
   }
-  const counts = {buildings: buildings.length, trees: trees.length, boxes: boxes.length, roofs: roofCount, meshes: group.children.length};
+  const counts = {buildings: buildings.length+replaced.length, trees: trees.length, boxes: boxes.length+replacedBoxCount, roofs: roofCount, meshes: group.children.length};
   return {group, counts, dispose: () => {
     group.traverse(x => { if (x instanceof T.InstancedMesh) x.dispose(); });
     geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose());own?.dispose();

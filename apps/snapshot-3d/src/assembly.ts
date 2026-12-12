@@ -55,7 +55,7 @@ export function models(g:Grid,placed:Placement[],at=(x:number,z:number)=>ground(
         y-=extra/2;h+=extra;
       }
       o.position.set(x,y,z);
-      o.rotation.set(0,item.yaw,p.tilt,'YXZ');o.scale.set(p.w,h,p.d);
+      o.rotation.set(0,item.yaw+(p.yaw??0),p.tilt,'YXZ');o.scale.set(p.w,h,p.d);
       if(onGrade||p.ground==='tangent'){
         // Fit flat civil pieces to the local DEM tangent, including long road sections.
         const dx=(at(x+2,z)-at(x-2,z))/4,dz=(at(x,z+2)-at(x,z-2))/4;

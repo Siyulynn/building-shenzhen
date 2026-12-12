@@ -6,18 +6,19 @@ import type {GroundTint,RawMap} from './gis';
 import type {MunicipalMap,MunicipalPlan} from './municipal-lod0';
 import {createTileSource} from './tile-source';
 import type {Tile} from './tiles';
+import type {Footprint} from './geom';
 import type {District} from './districts';
 import type {Ribbon} from './network';
 
 export type TileInit={grid:Grid;map:RawMap;cfg:GenCfg;patch?:ReliefPatch;doc:MunicipalMap;
   water:Uint8Array;reviewRoutes:MunicipalPlan['routes'];track:boolean;reserved?:[number,number,number,number][];groundTints?:GroundTint[];
-  districts?:District[];januaryDesign?:boolean;anchorAccess?:Ribbon[]};
+  districts?:District[];januaryDesign?:boolean;anchorAccess?:Ribbon[];xuReplacement?:Footprint[]};
 export type TileRequest={init:TileInit}|{clear:string[]}|{tile:Tile};
 type Attribute=[name:string,array:Float32Array,size:number];
 type Bounds=[x:number,y:number,z:number,radius:number];
 type Geometry={attrs:Attribute[];index?:Uint16Array|Uint32Array;bounds:Bounds};
 export type PackedMesh={
-  name:string;casts:boolean;receives:boolean;estimate:boolean;
+  name:string;casts:boolean;receives:boolean;estimate:boolean;renderOrder?:number;
   geometry?:Geometry;material?:T.MaterialJSON;line?:boolean;
   instances?:{matrices:Float32Array;colors:Float32Array;bounds:Bounds};
 };
@@ -50,7 +51,7 @@ function pack(obj:T.Mesh|T.LineSegments,estimate:boolean,transfer:Transferable[]
   const map=mat.map;if(map)mat.map=null;
   const material=name==='pilot-ground'?undefined:mat.toJSON();
   if(map)mat.map=map;
-  return {name,casts:obj.castShadow,receives:obj.receiveShadow,estimate,
+  return {name,casts:obj.castShadow,receives:obj.receiveShadow,estimate,renderOrder:obj.renderOrder,
     geometry:{attrs,index:index&&keep(index),bounds:bounds(g.boundingSphere!)},material,line};
 }
 
@@ -70,9 +71,9 @@ export function tileBuilder(){
     if(!init||!plan)throw Error('Tile planner not initialised');
     if('clear' in request){
       source?.dispose();
-      source=createTileSource({g:init.grid,plan,doc:init.doc,reviewRoutes:init.reviewRoutes,water:init.water,
+      source=createTileSource({g:init.grid,plan,cfg:init.cfg,doc:init.doc,reviewRoutes:init.reviewRoutes,water:init.water,
         clear:new Set(request.clear),material,textures:init.track?{track}:undefined,reserved:init.reserved,districts:init.districts,
-        januaryDesign:init.januaryDesign,anchorAccess:init.anchorAccess});
+        januaryDesign:init.januaryDesign,anchorAccess:init.anchorAccess,xuReplacement:init.xuReplacement});
       const outlines=source.outlines.map(obj=>pack(obj,false,transfer));
       return {result:{phase:'configure',outlines,ms:performance.now()-start},transfer};
     }

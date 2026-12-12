@@ -27,12 +27,16 @@ export interface Building {
   stage?: 'tower_works';
   /** Arcade opens toward the building's local +z side. */
   arcade?: true;
+  arcadeDepth?: number;
+  role?: 'frontage_main' | 'frontage_street' | 'row' | 'courtyard';
+  wells?: number;
 }
 export interface Tree {key: string; kind: 'banyan' | 'lychee' | 'bamboo' | 'pine' | 'scrub'; x: number; z: number; base: number; h: number; r: number; tone: number; masks: string[]}
 export interface Piece extends Box {key: string; role: string; masks: string[]}
 
 export interface Env {
   height(x: number, z: number): number;
+  blockedFootprint?(footprint: Pick<Building, 'x'|'z'|'a'|'w'|'d'>): boolean;
   /** True where nothing may be generated: corridors, water, other cover, outside the window. */
   blocked(x: number, z: number): boolean;
   /** Mask ids clearing `what` at this point. */

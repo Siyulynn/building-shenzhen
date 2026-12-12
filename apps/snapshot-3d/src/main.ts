@@ -3,25 +3,32 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {decode,ground,utm,type Meta} from './grid';
 import {buildTerrain,terrainTexture} from './terrain';
-import {assemble,epochs,focuses,layouts,models,origin,type Site} from './assembly';
+import {assemble,epochs,focuses,layouts,models,origin,type Placement,type Site} from './assembly';
 import {bytes,json} from './io';
 import {coreCells, cropUv, type Kh9Meta} from './core';
 import {makeObservationOverlay, observations, observationColors, photoToWorld, placementLabels, type PhotoPlace} from './kh9-observations';
 import {basinGround,planBasin, type BasinRenderPlan, type GenCfg} from './procgen/plan';
-import {buildScene, type BasinScene} from './procgen/mesh';
+import {buildScene,XU_REPLACED,type BasinScene} from './procgen/mesh';
+import {xuReplacement} from './procgen/xu-frame';
 import {facadeTextures} from './procgen/textures';
 import {readRelief, type ReliefPatch} from './procgen/ground';
 import {toWorld,type RawMap} from './procgen/gis';
 import {buildMunicipal, dryAt, municipalTexture, overviewHeight, planMunicipal, validateMunicipal, type MunicipalMap, type MunicipalPlan} from './procgen/municipal-lod0';
 import {createStreamer} from './procgen/streamer';
+import {fabricFits} from './procgen/tile-source';
+import {roadPalette,roadTiers} from './procgen/road-display';
 import {neighbourhood,pilotSelection,tileKey,tileOf,TileCutouts} from './procgen/tiles';
 import {buildShenzhenxu,crossroads,postcardViewport,shenzhenxu,shenzhenxuState} from './shenzhenxu';
 import {deltaLabels,deriveEpoch,epochEntries,epochRegister,modelTints,type BuiltDate,type EpochModel} from './epochs';
+import {landmarkEvidence} from './landmark-evidence';
 import {districtTints} from './procgen/districts';
+import {fillXuCounts,xuDrawer,xuFabricCounts,xuTracedEvidence} from './procgen/xu-drawer';
 import {comparisonDate,comparisonShortcut,dateLabels} from './comparison';
 import {isStreetId,streetClaims,streetEntries,streetLayout,streetStudies,type StreetId} from './street-studies';
 import {applyStageB,previewGround,shennanViews,stageBRegister} from './stage-b';
 import {layoutBuildingLabels} from './building-labels';
+import {chainage} from './procgen/geom';
+import {pointAt} from './procgen/network';
 import basinMap from '../core-basin-gis.json';
 import basinCfg from '../basin-gen.json';
 import './style.css';
@@ -117,6 +124,7 @@ async function start(){
     return localGrades.get(which)!.at;
   }
   const getPlan=()=>plan??=planBasin(g,coreMap,cfg,relief);
+  const landmarkClears=()=>getEpoch().models.filter(m=>m.landmark).map(m=>m.clear);
   function getStreet(id:StreetId){
     if(!layoutsByStreet.has(id)){
       const {models,districts}=getEpoch('visit');
@@ -138,7 +146,7 @@ async function start(){
   }
   function syncVignette(){
     if(vignette?.id==='shenzhenxu'&&!hero){
-      hero=buildShenzhenxu(junction,localGrade(),date,canStream()||!clearToggle.checked);
+      hero=buildShenzhenxu(junction,localGrade(),date,canStream()||!clearToggle.checked,landmarkClears());
       scene.add(hero.group);
     }
     const id=selectedStreet();
@@ -149,31 +157,40 @@ async function start(){
     }
   }
   function stageModels(patches:EpochModel[]){
-    const group=new T.Group(),at=patches.length?localGrade():undefined;
+    const group=new T.Group(),grade=localGrade();
     group.name='authored-epoch-models';
-    for(const {id,at:[x,z],parts,coarse:[w,d,h],overviewKit} of patches){
-      const fine=models(g,parts.map((p,i)=>({key:id+'/'+i,kind:p.kit,x:x+p.offset[0],z:z+p.offset[1],yaw:p.yaw*Math.PI/180})),at,true);
-      fine.name=id;
-      const mats=new Set<T.Material>();
-      for(const child of fine.children)if(child instanceof T.Mesh)mats.add(child.material as T.Material);
-      mats.forEach(m=>tileCutouts.apply(m,false,true));
-      let proxy:T.Object3D;
-      if(overviewKit){
-        proxy=models(g,[{key:id,kind:overviewKit,x,z,yaw:0}],(px,pz)=>overviewHeight(g,px,pz),true);
+    const byTile=new Map<string,{fine:Placement[];coarse:Placement[]}>();
+    function addPair(name:string,tile:string,detail:Placement[],overview:Placement[],fallback?:T.Mesh){
+      const fine=models(g,detail,grade,true);
+      const proxy=fallback??models(g,overview,(x,z)=>overviewHeight(g,x,z),true);
+      fine.name=name;proxy.name=name+'-overview';
+      for(const [obj,detailed] of [[fine,true],[proxy,false]] as const){
         const materials=new Set<T.Material>();
-        proxy.traverse(child=>{if(child instanceof T.Mesh)materials.add(child.material as T.Material);});
-        materials.forEach(m=>tileCutouts.apply(m));
+        obj.traverse(child=>{if(child instanceof T.Mesh)materials.add(child.material as T.Material);});
+        materials.forEach(m=>tileCutouts.apply(m,false,detailed));
+      }
+      group.add(proxy,fine);
+      stagePairs.push({fine,proxy,tile});
+    }
+    for(const {id,at:[x,z],parts,coarse:[w,d,h],overviewKit,landmark} of patches){
+      const tile=tileKey(tileOf(x,z));
+      const detail=parts.map((p,i)=>({key:id+'/'+i,kind:p.kit,x:x+p.offset[0],z:z+p.offset[1],yaw:p.yaw*Math.PI/180}));
+      const overview=overviewKit?[{key:id,kind:overviewKit,x,z,yaw:landmark?detail[0]!.yaw:0}]:[];
+      if(landmark&&overviewKit){
+        // Batch the theatre and the repeated watchtower parts with the same tile transition.
+        const batch=byTile.get(tile)??{fine:[],coarse:[]};
+        batch.fine.push(...detail);batch.coarse.push(...overview);byTile.set(tile,batch);
+      }else if(overviewKit){
+        addPair(id,tile,detail,overview);
       }else{
         const top=overviewHeight(g,x,z),lo=Math.min(top,...[-1,1].flatMap(a=>[-1,1].map(b=>overviewHeight(g,x+a*w/2,z+b*d/2))))-1;
         const mat=new T.MeshLambertMaterial({color:'#b3a38f'});
         const box=new T.Mesh(new T.BoxGeometry(w,top+h-lo,d),mat);
-        box.position.set(x,(lo+top+h)/2,z);proxy=box;
-        tileCutouts.apply(mat);
+        box.position.set(x,(lo+top+h)/2,z);
+        addPair(id,tile,detail,overview,box);
       }
-      proxy.name=id+'-overview';
-      group.add(proxy,fine);
-      stagePairs.push({fine,proxy,tile:tileKey(tileOf(x,z))});
     }
+    for(const [tile,batch] of byTile)addPair('landmarks:'+tile,tile,batch.fine,batch.coarse);
     return group;
   }
   const stagePairs:{fine:T.Group;proxy:T.Object3D;tile:string}[]=[];
@@ -191,27 +208,30 @@ async function start(){
     }
     syncVignette();
     if(regional&&!municipalScene){
-      const {classes}=municipalInput!, {doc,map,models,districts,januaryDesign}=getEpoch();
-      const p=planMunicipal(doc!,map,(x,z)=>dryAt(g,classes,x,z),models.map(m=>m.clear),
+       const {classes}=municipalInput!, {doc,map,cfg,models,districts,januaryDesign}=getEpoch();
+       const p=planMunicipal(doc!,map,cfg.roads,(x,z)=>dryAt(g,classes,x,z),models.map(m=>m.clear),
         [...districtTints(districts),...modelTints(models)],districts,januaryDesign);
       reviewRoutes=p.routes.filter(r=>r.style==='review');
       municipalScene=buildMunicipal(g,p,tileCutouts);scene.add(municipalScene.group);
       if(!textures.has('municipal:'+date))textures.set('municipal:'+date,municipalTexture(g,classes,p));
-      stageScene=stageModels(models);scene.add(stageScene);
+    }
+    if((regional||on)&&!stageScene){
+      stageScene=stageModels(getEpoch().models);scene.add(stageScene);
     }
     if(regional&&fineMat.map!==textures.get('municipal:'+date)){
       fineMat.map=textures.get('municipal:'+date)!;fineMat.needsUpdate=true;
     }
     if(municipalScene){municipalScene.group.visible=regional;municipalScene.estimates(estimates.checked);}
-    if(stageScene)stageScene.visible=regional;
+    if(stageScene)stageScene.visible=regional||on;
     const tex=textures.get(regional?'municipal:'+date:isPhotoLayer(layerSelect.value)?'base':layerSelect.value);
     if(tex&&tex!==terrainMat.map){terrainMat.map=tex;terrainMat.needsUpdate=true;}
     if(layerSelect.value==='base'){
+      const roadKey:LegendItem[]=roadTiers.map(tier=>[roadPalette[tier].color,roadPalette[tier].label,'line']);
       const items:LegendItem[]=regional?[
         ['#79a5a8','Oct 1979 water · 1979 年 10 月水体'],['#92aeb6','Modern water fallback · 现代水体参考'],
-        ['#b49d7f','Mapped road · 底图道路','line'],['#746756','Mapped rail · 底图铁路','line'],
+        ...roadKey,['#746756','Mapped rail · 底图铁路','line'],
         ...(estimates.checked?[
-          ['#bd9067','Estimated route · 估计线路','dash'],['#b67d4e','Rail search band, not track · 铁路待核带，并非轨道','band'],
+          [roadPalette.street.color,'Estimated route · 估计线路','dash'],['#b67d4e','Rail search band, not track · 铁路待核带，并非轨道','band'],
         ] as LegendItem[]:[]),
         ...(date==='visit'?[
           ['#b3845e','Illustrative works ground · 施工地面示意'],
@@ -221,13 +241,15 @@ async function start(){
            ['#c4b08c','January design: built blocks · 一月设计：建成街区'],
            ['#ad7654','January design: graded works · 一月设计：平整工地'],
            ['#828d59','January design: civic grounds · 一月设计：机关绿地'],
-          ...(estimates.checked?[['#8c644f','May map street trace · 五月地图道路描线','dash'] as LegendItem]:[]),
+          ...(estimates.checked?[[roadPalette.street.color,'May map street trace · 五月地图道路描线','dash'] as LegendItem]:[]),
         ] as LegendItem[]:[]),
-      ]:[['#77a8ad','Water · 水'],['#92a889','Relief · 地形']];
-       setLegend('Relief & built scene · 地形与建成场景',regional?
-         getEpoch().januaryDesign?'The 100 m design map guides January land cover. Grades, building layouts and parcel edges are illustrative. 百米设计图指导一月地表。标高、建筑布局和地块边界为示意。':
-           'Shared modern relief and water references. Building layouts are illustrative. 各时点共用现代地形及水体参考，建筑布局均为示意。':
-        '2011–15 surface relief at 100 m; modern water. 2011–15 年地表高程（100 米）与现代水体。',items);
+      ]:[['#77a8ad','Water · 水'],['#92a889','Relief · 地形'],...(on?roadKey:[])];
+      const baseNote=regional?
+        getEpoch().januaryDesign?'The 100 m design map guides January land cover. Grades, building layouts and parcel edges are illustrative. 百米设计图指导一月地表。标高、建筑布局和地块边界为示意。':
+          'Shared modern relief and water references. Building layouts are illustrative. 各时点共用现代地形及水体参考，建筑布局均为示意。':
+        '2011–15 surface relief at 100 m; modern water. 2011–15 年地表高程（100 米）与现代水体。';
+      setLegend('Relief & built scene · 地形与建成场景',baseNote+(regional||on?
+        ' Road colours show map hierarchy, not paving. 道路颜色表示图示等级，不代表铺装。':''),items);
       el('layer-note').textContent=regional?
         'Modern relief and shared water references; not a historical grade or shoreline. 现代地形和共用水体参考，不代表历史标高或岸线。':'Modern relief and water. 现代地形及水体。';
     }
@@ -244,10 +266,13 @@ async function start(){
     scene.fog=on?new T.Fog('#e6e9de',8000,18000):null;
     if(on&&!regional){
       basinTextures??=facadeTextures();
-      basinScene=buildScene(getPlan(),{clear:new Set(clear),textures:basinTextures});
+      const core=getPlan(),reserved=landmarkClears();
+      const buildings=core.buildings.filter(b=>fabricFits(reserved,b.x,b.z,b.w+1.2,b.d+1.2,b.a));
+      basinScene=buildScene({...core,buildings},{clear:new Set(clear),textures:basinTextures,
+        xuReplacement:xuReplacement(junction,date,reserved)});
       const instancedMaterials=new Set<T.Material>();
       basinScene.group.traverse(o=>{if(o instanceof T.InstancedMesh)instancedMaterials.add(o.material as T.Material);});
-      instancedMaterials.forEach(m=>tileCutouts.apply(m,true,true,true));
+      instancedMaterials.forEach(m=>tileCutouts.apply(m,true,true));
       scene.add(basinScene.group);
     }
     refreshTerrain();
@@ -326,7 +351,8 @@ async function start(){
       const {map,cfg,doc,models,districts,januaryDesign,anchorAccess}=getEpoch();
       streamer=createStreamer({init:{grid:g,map,cfg,patch:reliefInput?.patch,doc:doc!,
         water:municipalInput!.classes,reviewRoutes,track:!!basinTextures.track,reserved:models.map(m=>m.clear),
-        groundTints:[...previewGround(doc),...districtTints(districts),...modelTints(models)],districts,januaryDesign,anchorAccess},
+        groundTints:[...previewGround(doc),...districtTints(districts),...modelTints(models)],districts,januaryDesign,anchorAccess,
+         xuReplacement:xuReplacement(junction,date,landmarkClears())},
         textures:basinTextures,material:fineMat,cutouts:tileCutouts,onFrame:paint});
       scene.add(streamer.group);
       streamInitMs=performance.now()-start;
@@ -336,11 +362,11 @@ async function start(){
     const heroAt=xin?junction.at:study?study.at:undefined;
     const heroTile=heroAt&&tileKey(tileOf(...heroAt));
     const heroRequested=!!(heroAt&&basinOn()&&(xin?hero:regional));
-    streamer?.update(tiles,estimates.checked,xin&&heroRequested?junction.clear:undefined);
+    streamer?.update(tiles,estimates.checked);
     const active=streamer?.ready()??[];
     const amounts=new Map(active.map(t=>[tileKey(t.tile),t.detail]));
     for(const {fine,proxy,tile} of stagePairs){
-      const amount=amounts.get(tile)??0;fine.visible=amount>0;proxy.visible=amount<1;
+      const amount=regional?(amounts.get(tile)??0):1;fine.visible=amount>0;proxy.visible=amount<1;
       fine.traverse(o=>{if(o instanceof T.InstancedMesh)o.castShadow=amount>=1;});
     }
     // Reveal the infill and hide overlapping fabric in the same frame, after
@@ -352,7 +378,9 @@ async function start(){
     const waitingForHero=heroRequested&&!showHero&&(street||tiles.some(t=>tileKey(t)===heroTile));
     const activeCamera=aerial?reviewCamera:street?streetCamera:camera;
     const viewport=aerial?postcardViewport(w,h,1.52):street?postcardViewport(w,h,study?16/9:undefined):[0,0,w,h] as const;
-    tileCutouts.setPrototype(xin&&showHero?junction.clear:undefined);
+    streamer?.setPrototype(xin&&showHero);
+    if(basinScene)for(const o of basinScene.group.children)
+      if(o.name.startsWith(XU_REPLACED))o.visible=!(xin&&showHero);
     if(hero)hero.group.visible=xin&&showHero;
     if(streetHero)streetHero.detail.group.visible=id===streetHero.id&&showHero;
     ambient.intensity=showHero?(study?1.7:1.48):1.9;
@@ -488,7 +516,9 @@ async function start(){
   function resize(){
     const w=map.clientWidth,h=map.clientHeight,aspect=w/Math.max(1,h);
     // Fit the long axis of the regional sheet even on a portrait display.
-    const view=fitCityWidth?Math.max(span,101000/aspect):fitCoreWidth?Math.max(span,(bx1-bx0+300)/aspect):span;
+    const fitXuAerial=date!=='baseline'&&vignette?.id==='shenzhenxu'&&vignette.mode==='aerial';
+    const view=fitCityWidth?Math.max(span,101000/aspect):fitCoreWidth?Math.max(span,(bx1-bx0+300)/aspect):
+      fitXuAerial?Math.max(span,span/aspect):span;
     camera.left=-view*aspect/2;camera.right=-camera.left;camera.top=view/2;camera.bottom=-camera.top;
     camera.updateProjectionMatrix();renderer.setSize(w,h,false);paint();
   }
@@ -527,7 +557,11 @@ async function start(){
     const study=next.id==='shenzhenxu'?undefined:getStreet(next.id);
     const pose=study?study.camera(localGrade('visit')):hero!.camera();
     streetCamera.position.copy(pose.eye);streetCamera.fov=pose.fov;streetCamera.lookAt(pose.look);
-    pins();frame(study?.at??junction.at,study?.span??180);
+    pins();
+    if(next.id==='shenzhenxu'&&next.mode==='aerial'&&date!=='baseline'){
+      const [left,top,right,bottom]=junction.patch;
+      frame([(left+right)/2,(top+bottom)/2],1.1*Math.hypot(right-left,bottom-top));
+    }else frame(study?.at??junction.at,study?.span??180);
     updateAssembly();
     renderer.domElement.focus({preventScroll:true});
   }
@@ -695,6 +729,22 @@ async function start(){
       return;
     }
     if(focus!=='city'){
+      if((basinOn()||municipalOn())&&!vignette){
+        const alignments=getEpoch().map.layers.alignments!;
+        for(const {id,name,state} of epochEntries(date)){
+          if(!state.road?.name&&!state.road?.alignment)continue;
+          const geometry=alignments.find(f=>f.id===id)?.geometry;
+          if(geometry?.type!=='LineString')continue;
+          const points=geometry.coordinates.map(toWorld);
+          const [x,z]=pointAt(points,chainage(points).at(-1)!/2);
+          const button=addButton(host,`${name.en} · ${name.zh}`,()=>{
+            el<HTMLDetailsElement>('citations').open=true;
+            el('evidence-'+id).scrollIntoView({block:'nearest'});
+          });
+          button.className='landmark-pin';button.dataset.road=id;
+          pinDefs.push({button,target:new T.Vector3(x,ground(g,x,z)+2,z),dx:0,dy:0});
+        }
+      }
       if(municipalOn()&&!vignette&&date==='visit'){
         const labels:Record<string,string>={
           guoshang:'Guoshang · 国商（示意）','electronics-building':'Electronics Bldg · 电子大厦（示意）',
@@ -796,7 +846,7 @@ async function start(){
        ['A short frontage study anchored to two September street traces. R01 informs the corner and arcades but has no confirmed capture date. No shop identities or historic grades are assigned.','以九月影像的两条街道描绘为定位依据。转角和骑楼构图参考 R01，但拍摄日期未确认。不标定商铺身份或历史标高。']
        :layerSelect.value!=='base'?['The built snapshot is hidden while you inspect the dated surface. Select relief to return to the selected built date.','查看此定年地表图层时隐藏三维场景。切回地形底图可返回所选建成时点。']
        :built&&date!=='baseline'?[epochRegister.dates[date].note.en,epochRegister.dates[date].note.zh]
-       :municipalOn()?['Zoom in along the west or north pilot corridor, or choose a pilot camera below. Elsewhere the atlas stays in the municipal overview. Building shapes are illustrative; warmer ribbons mark estimated routes and wide dashed bands mark unresolved rail.','沿西部或北部试点走廊放大，或选择下方试点视角。其他地区保留市域远景。建筑为示意模型；暖色带为估计线路，宽虚线带为待核铁路。']
+        :municipalOn()?['Zoom in along the west or north pilot corridor, or choose a pilot camera below. Elsewhere the atlas stays in the municipal overview. Building shapes are illustrative. Estimated routes are dashed in the overview; wide dashed bands mark unresolved rail.','沿西部或北部试点走廊放大，或选择下方试点视角。其他地区保留市域远景。建筑为示意模型。估计线路在远景中以虚线表示，宽虚线带为待核铁路。']
       :focus==='city'?['The grid covers the municipality. The 1979 and January 1984 models are still limited to six illustrative study locations.','地形覆盖全市。1979 年初及 1984 年 1 月模型仍仅覆盖六处示意组景。']
        :date==='baseline'?['Procedural September 1980 baseline from Shangbu to the eastern uplands. Cover envelopes, alignments and crossings come from the KH-9 base map; every building, plot, tree, width and bridge structure is illustrative.','上步至东部丘陵的 1980 年 9 月程序化基准。地类范围、线位与交叉取自 KH-9 底图；建筑、田块、树木、宽度及桥梁结构均为示意。']
       :focus==='core'?['Read Shenzhenxu, Luohu/Guomao and Yumin in the same view. The optional sketch traces features on the September 1980 image, not the selected built snapshot.','同一视图查看深圳墟、罗湖国贸与渔民村。可选草图依据 1980 年 9 月影像，不代表当前建成时点。']:focuses[focus]!.notes;
@@ -833,6 +883,55 @@ async function start(){
         a.title=`${id} [${c?.status??'not packaged'}] ${c?.locator??''}`;const p=elem('p','');p.append(a);host.append(p);
       }
     };
+    if(built&&!street)for(const entry of epochEntries(date)){
+      const {id,name,state,landmark}=entry;
+      if(!landmark)continue;
+      const evidence=landmarkEvidence(landmark,entry.claims);
+      const section=elem('section','');section.id='evidence-'+id;
+      section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
+        elem('p',state.note.en),Object.assign(elem('p',state.note.zh),{className:'zh'}),
+        ...evidence.lines.map(line=>elem('p',line)));
+      appendClaims(section,evidence.claims);e.append(section);
+    }
+    // The generated Shenzhenxu fabric. Its text, status, claims and design rule come from
+    // basin-gen.json; the role counts come from the plan on screen.
+    const appendXuFabric=(host:HTMLElement,withCounts:boolean)=>{
+      const drawer=xuDrawer;if(!drawer)return;
+      const zh=(text:string)=>Object.assign(elem('p',text),{className:'zh'});
+      const section=elem('section','');section.id='evidence-xu-fabric';
+      section.append(elem('strong',`${drawer.title.en} · ${drawer.title.zh}`),
+        elem('p',`${drawer.statusLabel.en} · ${drawer.statusLabel.zh} (${drawer.status})`),
+        elem('p',drawer.note.en),zh(drawer.note.zh),
+        elem('p',drawer.streets.en),zh(drawer.streets.zh),
+        elem('p',drawer.unit.en),zh(drawer.unit.zh),
+        elem('p',drawer.rule.en),zh(drawer.rule.zh));
+      // The counts describe the September 1980 plan, and only where that plan is already
+      // materialised: a streamed epoch builds its tiles in workers, not here.
+      if(withCounts&&plan){
+        const counts=xuFabricCounts(getPlan());
+        section.append(elem('p',fillXuCounts(drawer.counts.en,counts)),zh(fillXuCounts(drawer.counts.zh,counts)));
+      }
+      appendClaims(section,drawer.claims);
+      host.append(section);
+
+      const evidence=elem('section','');evidence.id='evidence-xu-traced';
+      const {note,statusLabel,groups}=xuTracedEvidence;
+      evidence.append(elem('strong','Shenzhenxu traced network · 深圳墟描绘路网'),
+        elem('p',`${statusLabel.en} · ${statusLabel.zh} (lead)`),elem('p',note.en),zh(note.zh));
+      for(const {title,records} of groups){
+        const list=elem('details','');
+        list.append(elem('summary',`${title.en} · ${title.zh} (${records.length})`));
+        for(const record of records){
+          const entry=elem('details','');
+          const name=record.name?`${record.name.en} · ${record.name.zh}`:'Unnamed passage · 无名巷道';
+          entry.append(elem('summary',`${name} — ${record.id} [${record.status}]`));
+          appendClaims(entry,record.claims);
+          list.append(entry);
+        }
+        evidence.append(list);
+      }
+      host.append(evidence);
+    };
     if(street){
       if(date==='visit')for(const {id,name,state,claims} of streetClaims(street)){
         const section=elem('section','');section.id='evidence-'+id;
@@ -846,6 +945,7 @@ async function start(){
       const [east,north]=utm(meta,...junction.at);
       e.append(elem('p',`Candidate junction · 候选路口：UTM 50N ${east} E / ${north} N`));
       if(date==='baseline')e.append(elem('p','A published 1980 caption could not be matched to R01. The two bookends use a separate, unnamed frontage model. 出版物的 1980 年题注尚未与 R01 核对；前后两个时点另用无名街屋模型。'));
+      appendXuFabric(e,date==='baseline');
       for(const id of xu.claims){
         const c=citations[id], section=elem('section','');
         const a=elem('a',c?.source??id) as HTMLAnchorElement;
@@ -855,11 +955,12 @@ async function start(){
       }
       paint();return;
     }
+    const entries=epochEntries(date);
     if(built&&date!=='baseline'){
       const {context,dates}=epochRegister, selected=dates[date];
       e.append(elem('p',`Cutoff · 截止日期：${selected.cutoff}`),elem('p',context.note.en),elem('p',context.note.zh));
       appendClaims(e,[...selected.claims,...context.claims]);
-      for(const {name,state,claims} of epochEntries(date)){
+        for(const {name,state,claims} of entries.filter(entry=>!entry.state.road&&!entry.landmark)){
         const section=elem('section','');
         section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
           elem('p',state.note.en),elem('p',state.note.zh));
@@ -871,6 +972,14 @@ async function start(){
           if(focus!==target)selectFocus(target);
           frame(p.at,p.span);
         });
+    }
+    if(built)for(const {id,name,state,claims} of entries.filter(entry=>entry.state.road)){
+      const section=elem('section','');section.id='evidence-'+id;
+      section.append(elem('strong',`${name.en} · ${name.zh}`),elem('p',deltaLabels[state.status]),
+        elem('p',state.note.en),elem('p',state.note.zh));
+      const observation=coreMap.layers.alignments!.find(f=>f.id===id);
+      if(observation)section.append(elem('p',`KH-9 observation · 影像判读：${observation.name_en} · ${observation.name_zh}`));
+      appendClaims(section,claims);e.append(section);
     }
     if(municipalOn()){
       const {doc,stageBSites,stageBRoads}=getEpoch();
@@ -904,7 +1013,8 @@ async function start(){
         }
         e.append(review);
       }
-      e.append(elem('p','Modern terrain and the October 1979 water comparator are shared across dates. Estimated routes are dashed from afar and warm-toned up close. Wide dashes are review bands, not track. 各时点共用现代地形和 1979 年 10 月水体对照。估计线路远看为虚线，近看为暖色。宽虚线带并非实际轨道。'));
+      if(basinOn())appendXuFabric(e,date==='baseline');
+      e.append(elem('p','Modern terrain and the October 1979 water comparator are shared across dates. Estimated routes are dashed from afar; road colours show the same tiers at both scales. Wide dashes are review bands, not track. 各时点共用现代地形和 1979 年 10 月水体对照。估计线路远看为虚线；远近视图采用同一套道路分级颜色。宽虚线带并非实际轨道。'));
       e.append(elem('p','At close range a thin estuary guide stays visible where modern terrain hides the illustrative water profile. It is not a bank survey or tide level. 近景中，细线指示被现代地形遮挡的河口示意水面；不代表实测河岸或潮位。'));
       const pockets=doc.features.filter(f=>f.reasonZh&&f.geometry.type==='Polygon');
       for(const f of pockets){
@@ -947,6 +1057,7 @@ async function start(){
       for(const s of sites.filter(s=>!s.cell))e.append(elem('p',s.name.en+' · '+s.name.zh));
     }else if(basinOn()){
       e.append(elem('p',`Base map 11 Sep 1980, status ${basinMap.status}: KH-9 A048/c registered to Landsat at ~25 m RMS, not survey accuracy. Relief uses ${relief?'the 30 m modern surface patch':'the 100 m modern grid fallback'}, not historic grades. The reservoir outline is the 19 Oct 1979 MSS water mask; no dam is modelled. 底图配准误差约 25 米；地形基于${relief?'30 米现代地表':'100 米现代地形备用网格'}，非历史标高；水库轮廓取自 1979 年 10 月水体掩膜，未建坝体。`));
+      appendXuFabric(e,true);
       e.append(elem('p','Detail areas reserved for hand-built models · 精模预留区'));
       for(const m of cfg.masks)e.append(elem('p',m.name.join(' · ')));
       e.append(elem('p','Some crossings use estimated model-only decks or level approaches; the rest stay open. The KH-9 record is unchanged. 部分交叉仅在模型中推定桥面或平交，其余留空。影像记录不变。'));
