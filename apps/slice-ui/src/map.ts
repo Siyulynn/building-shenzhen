@@ -5,6 +5,7 @@
  * changes the session. Canvas text is limited to place labels, which stay bilingual (§11.1).
  */
 import { isFormable, landCoverAt, type GameState, type Slice, type StartSite } from '@sz/sim-core';
+import { cellCentrePlan, cellFromIndex, pickPlan, type GridSize, type Pair } from '@sz/spatial';
 import type { L } from './strings.js';
 import { REFERENCE_COLOR, SHORT_AREA, USE_COLOR, areaAt, areaBox, playableBox, siteName, sliceBox, type HistoricalRoad, type HistoricalZone } from './views.js';
 
@@ -147,6 +148,16 @@ const ROOF: Record<string, string> = { industrial: '#8f6ab0', commercial: '#4f79
 /** A cell at least this many screen pixels wide is core zoom. */
 export const CORE_ZOOM_PX = 14;
 
+/** Invert the canvas transform: pointer offsets are CSS pixels, pan and scale are backing pixels. */
+export function viewportToPlan([x, y]: Pair, { scale, ox, oy }: { scale: number; ox: number; oy: number },
+  dpr: number): [number, number] {
+  return [(x * dpr - ox) / scale, (y * dpr - oy) / scale];
+}
+
+function centreAt(index: number, grid: GridSize) {
+  return cellCentrePlan(...cellFromIndex(index, grid));
+}
+
 export class SliceMap {
   private ctx: CanvasRenderingContext2D;
   private view = { scale: 1, ox: 0, oy: 0 };
@@ -270,11 +281,14 @@ export class SliceMap {
   /** R11.1: put a few cells in the clear part of the map, right of the tool flyout. */
   centerOn(cells: readonly (readonly [number, number])[], screenX = innerWidth * 0.66, screenY = innerHeight * 0.58, minCellPx = 10) {
     if (!cells.length) return;
-    const cx = cells.reduce((n, c) => n + c[0], 0) / cells.length;
-    const cy = cells.reduce((n, c) => n + c[1], 0) / cells.length;
+    let sx = 0, sy = 0;
+    for (const cell of cells) {
+      const [x, y] = cellCentrePlan(...cell);
+      sx += x; sy += y;
+    }
     if (this.cellPx < minCellPx) this.view.scale = minCellPx * devicePixelRatio;
-    this.view.ox = screenX * devicePixelRatio - cx * this.view.scale;
-    this.view.oy = screenY * devicePixelRatio - cy * this.view.scale;
+    this.view.ox = screenX * devicePixelRatio - sx / cells.length * this.view.scale;
+    this.view.oy = screenY * devicePixelRatio - sy / cells.length * this.view.scale;
     this.moved = true;
     this.request();
   }
@@ -302,7 +316,7 @@ export class SliceMap {
     this.drawCityBorder();
     this.drawAreaLabels(sc);
     if (this.drawMode) this.drawBuildGrid(sc);
-    const at = (c: number): [number, number] => [c % W, Math.floor(c / W)];
+    const at = (c: number) => cellFromIndex(c, sc.state.grid);
     if (this.cellPx >= 5) {                                    // planned cells hatched
       ctx.strokeStyle = 'rgba(20,30,60,.7)'; ctx.lineWidth = Math.max(px, 0.06);
       ctx.beginPath();
@@ -310,7 +324,7 @@ export class SliceMap {
       ctx.stroke();
     }
     if (this.cellPx >= CORE_ZOOM_PX) this.drawCore(sc);
-    this.drawRoutes();
+    this.drawRoutes(sc.state.grid);
     this.drawRoads(sc);
     this.drawStructures(sc);
     this.drawSites(sc);
@@ -339,7 +353,7 @@ export class SliceMap {
     }
     if (this.ghost) {
       // R13 B3: a translucent footprint and its road attachment, green when it would build, red when refused
-      const g = this.ghost, gx = g.cell % W, gy = Math.floor(g.cell / W);
+      const g = this.ghost, [gx, gy] = at(g.cell);
       ctx.save();
       ctx.fillStyle = g.ok ? 'rgba(120,200,120,.42)' : 'rgba(220,70,60,.42)';
       ctx.fillRect(gx, gy, 1, 1);
@@ -350,9 +364,10 @@ export class SliceMap {
       if (g.attach) {
         ctx.setLineDash([]);
         ctx.lineWidth = Math.max(3 * px, .1);
-        ctx.beginPath(); ctx.moveTo(gx + .5, gy + .5); ctx.lineTo(g.attach[0] + .5, g.attach[1] + .5); ctx.stroke();
+        const [ax, ay] = cellCentrePlan(...g.attach);
+        ctx.beginPath(); ctx.moveTo(...cellCentrePlan(gx, gy)); ctx.lineTo(ax, ay); ctx.stroke();
         ctx.fillStyle = g.ok ? '#2f5d34' : '#8f2622';
-        ctx.fillRect(g.attach[0] + .22, g.attach[1] + .22, .56, .56);
+        ctx.fillRect(ax - .28, ay - .28, .56, .56);
       }
       ctx.restore();
     }
@@ -459,7 +474,7 @@ export class SliceMap {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // the 1984 road plan: avenues, streets and tracks are the plan, not built roads
+    // Historical road vertices are already fractional plan points, not cell addresses.
     if (roads) for (const road of roads) {
       const color = road.class === 'avenue' ? '#24476b' : road.class === 'street' ? '#4a6f8f'
         : road.class === 'rail' ? '#2b1d17' : '#7a8b70';
@@ -600,15 +615,15 @@ export class SliceMap {
   }
 
   /** The start routes, in their temporary styles (keyed in the overlay switcher). */
-  private drawRoutes() {
-    const { ctx, view } = this, px = devicePixelRatio / view.scale, width = this.slice.startNetwork ? this.scene!.state.grid.width : 0;
+  private drawRoutes(grid: GridSize) {
+    const { ctx, view } = this, px = devicePixelRatio / view.scale;
     ctx.save();
     ctx.lineJoin = 'round';
     for (const r of this.slice.startNetwork.routes) {
       const rail = r.kind === 'railway', weight = Math.max(.28, 2 * px);
       ctx.beginPath();
       r.cells.forEach((c, i) => {
-        const x = c % width + .5, y = Math.floor(c / width) + .5;
+        const [x, y] = centreAt(c, grid);
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
       });
       ctx.setLineDash([]); ctx.lineWidth = weight + px; ctx.strokeStyle = '#312e31'; ctx.stroke();
@@ -626,42 +641,37 @@ export class SliceMap {
     const half = Math.max(.22, 1.8 * px);
     ctx.save();
     // R11.2: a dark casing and a warm centre, so a built road is not mistaken for a planning boundary.
-    for (const c of sc.roads) {
-      const x = c % W + .5, y = Math.floor(c / W) + .5, h = half * 1.35;
-      ctx.fillStyle = sc.bridges.has(c) ? '#5a4a3a' : '#4d3c31';
-      ctx.fillRect(x - h, y - h, 2 * h, 2 * h);
-      if (all.has(c - 1) && c % W > 0) ctx.fillRect(x - .5, y - h, .5, 2 * h);
-      if (all.has(c + 1) && (c + 1) % W > 0) ctx.fillRect(x, y - h, .5, 2 * h);
-      if (all.has(c - W)) ctx.fillRect(x - h, y - .5, 2 * h, .5);
-      if (all.has(c + W)) ctx.fillRect(x - h, y, 2 * h, .5);
-    }
-    for (const c of sc.roads) {
-      const x = c % W + .5, y = Math.floor(c / W) + .5;
-      ctx.fillStyle = '#f7edd6';
-      ctx.fillRect(x - half, y - half, 2 * half, 2 * half);
-      if (all.has(c - 1) && c % W > 0) ctx.fillRect(x - .5, y - half, .5, 2 * half);
-      if (all.has(c + 1) && (c + 1) % W > 0) ctx.fillRect(x, y - half, .5, 2 * half);
-      if (all.has(c - W)) ctx.fillRect(x - half, y - .5, 2 * half, .5);
-      if (all.has(c + W)) ctx.fillRect(x - half, y, 2 * half, .5);
+    for (const casing of [true, false]) {
+      const h = casing ? half * 1.35 : half;
+      if (!casing) ctx.fillStyle = '#f7edd6';
+      for (const c of sc.roads) {
+        const [x, y] = centreAt(c, sc.state.grid);
+        if (casing) ctx.fillStyle = sc.bridges.has(c) ? '#5a4a3a' : '#4d3c31';
+        ctx.fillRect(x - h, y - h, 2 * h, 2 * h);
+        if (x > .5 && all.has(c - 1)) ctx.fillRect(x - .5, y - h, .5, 2 * h);
+        if (x < W - .5 && all.has(c + 1)) ctx.fillRect(x, y - h, .5, 2 * h);
+        if (all.has(c - W)) ctx.fillRect(x - h, y - .5, 2 * h, .5);
+        if (all.has(c + W)) ctx.fillRect(x - h, y, 2 * h, .5);
+      }
     }
     ctx.strokeStyle = 'rgba(77,60,49,.9)'; ctx.lineWidth = Math.max(px, .05); ctx.setLineDash([3 * px, 2 * px]);
     for (const b of sc.building) {
-      const x = b.cell % W, y = Math.floor(b.cell / W);
-      ctx.strokeRect(x + .5 - half, y + .5 - half, 2 * half, 2 * half);
-      if (b.bridge) ctx.strokeRect(x + .2, y + .2, .6, .6);
+      const [x, y] = centreAt(b.cell, sc.state.grid);
+      ctx.strokeRect(x - half, y - half, 2 * half, 2 * half);
+      if (b.bridge) ctx.strokeRect(x - .3, y - .3, .6, .6);
     }
     ctx.restore();
   }
 
   private drawStructures(sc: Scene) {
-    const { ctx } = this, W = sc.state.grid.width, px = devicePixelRatio / this.view.scale;
+    const { ctx } = this, px = devicePixelRatio / this.view.scale;
     const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', water_source: '#50aaff', facility: '#c878ff' };
     ctx.save();
     for (const s of sc.structures) {
-      const x = s.cell % W, y = Math.floor(s.cell / W), size = Math.max(.7, 5 * px);
+      const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(.7, 5 * px);
       ctx.fillStyle = color[s.kind] ?? '#fff';
-      if (s.built) ctx.fillRect(x + (1 - size) / 2, y + (1 - size) / 2, size, size);
-      else { ctx.strokeStyle = color[s.kind] ?? '#fff'; ctx.lineWidth = Math.max(px, .05); ctx.strokeRect(x + (1 - size) / 2, y + (1 - size) / 2, size, size); }
+      if (s.built) ctx.fillRect(x - size / 2, y - size / 2, size, size);
+      else { ctx.strokeStyle = color[s.kind] ?? '#fff'; ctx.lineWidth = Math.max(px, .05); ctx.strokeRect(x - size / 2, y - size / 2, size, size); }
     }
     ctx.restore();
   }
@@ -701,12 +711,12 @@ export class SliceMap {
     const { ctx, view } = this, px = devicePixelRatio / view.scale;
     ctx.save();
     for (const s of this.slice.startSites as readonly StartSite[]) {
-      const [x, y] = s.cell;
+      const [x, y] = cellCentrePlan(...s.cell);
       const size = Math.max(.9, 3 * px);
       ctx.fillStyle = s.layer === 'settlement' ? '#ffc78e' : s.layer === 'landmark' ? '#a3e7ff' : '#c3df92';
-      if (!(s.layer === 'settlement' && this.cellPx >= CORE_ZOOM_PX)) ctx.fillRect(x + (1 - size) / 2, y + (1 - size) / 2, size, size);
+      if (!(s.layer === 'settlement' && this.cellPx >= CORE_ZOOM_PX)) ctx.fillRect(x - size / 2, y - size / 2, size, size);
       if (px <= 1 / 20) {
-        this.drawBiLabel(siteName(s), x + 1.1, y + .4, px, {
+        this.drawBiLabel(siteName(s), x + .6, y - .1, px, {
           size: 11, fill: '#2b1d17', stroke: 'rgba(243,236,216,.92)', align: 'left',
         });
       }
@@ -718,10 +728,9 @@ export class SliceMap {
   private cellAt(e: PointerEvent | WheelEvent): Cell | null {
     const s = this.scene?.state;
     if (!s) return null;
-    const x = Math.floor((e.offsetX * devicePixelRatio - this.view.ox) / this.view.scale);
-    const y = Math.floor((e.offsetY * devicePixelRatio - this.view.oy) / this.view.scale);
-    if (x < 0 || y < 0 || x >= s.grid.width || y >= s.grid.height) return null;
-    return { x, y, area: areaAt(s, y * s.grid.width + x) };
+    const plan = viewportToPlan([e.offsetX, e.offsetY], this.view, devicePixelRatio);
+    const hit = pickPlan(plan, s.grid);
+    return hit && { x: hit.x, y: hit.y, area: areaAt(s, hit.index) };
   }
 
   private bind() {

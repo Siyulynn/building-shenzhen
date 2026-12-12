@@ -3,6 +3,7 @@
  * gesture being drawn. No DOM: map.ts only paints this. Nothing here is saved, and the sim never reads it.
  */
 import { cellsOfRuns, expandPath, liveOrder, type GameState, type PlayerAction, type Slice } from '@sz/sim-core';
+import { cellCentrePlan, cellFromIndex, cellIndex } from '@sz/spatial';
 import type { Session } from './controller.js';
 import type { Plan } from './tools.js';
 import {
@@ -43,7 +44,7 @@ export function actionCells(s: GameState, queue: readonly PlayerAction[], action
   for (const a of actions) {
     if (a.type === 'create_zone') { out.push(...cellsOfRuns(a.runs, s.grid)); if (!queue.includes(a)) zoneRuns.set(next++, a.runs); }
     else if (a.type === 'build_road') { try { out.push(...expandPath(s, a.path)); } catch { /* refused */ } }
-    else if (a.type === 'place_structure') out.push(a.cell[1] * s.grid.width + a.cell[0]);
+    else if (a.type === 'place_structure') out.push(cellIndex(...a.cell, s.grid));
     else if (a.type === 'commit_works') { const r = a.cells ?? zoneRuns.get(a.zone); if (r) out.push(...cellsOfRuns(r, s.grid)); }
     else if (a.type === 'cancel_works') {
       if (a.cells) out.push(...cellsOfRuns(a.cells, s.grid));
@@ -80,8 +81,12 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   // R13 C2: a designated site's bilingual label, at its cells' centre
   const zoneLabels = s.zones.filter((z) => z.protected).map((z) => {
     const cells = cellsOfRuns(z.runs, s.grid);
-    const x = cells.reduce((n, c) => n + (c % s.grid.width), 0) / Math.max(1, cells.length) + 0.5;
-    const y = cells.reduce((n, c) => n + Math.floor(c / s.grid.width), 0) / Math.max(1, cells.length) + 0.5;
+    let sx = 0, sy = 0;
+    for (const c of cells) {
+      const [cx, cy] = cellCentrePlan(...cellFromIndex(c, s.grid));
+      sx += cx; sy += cy;
+    }
+    const [x, y]: [number, number] = cells.length ? [sx / cells.length, sy / cells.length] : cellCentrePlan(0, 0);
     return { name: zoneName(s, slice, z.id), x, y };
   });
   return {

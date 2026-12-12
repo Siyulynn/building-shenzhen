@@ -4,6 +4,7 @@
  * sends them to the controller. The UI shows one language, English or Simplified Chinese (?lang=, the stored choice,
  * then English); switching it only re-renders, and place labels stay bilingual in both.
  */
+import { cellIndex } from '@sz/spatial';
 import { clearAnswer, dequeue, enqueue, newSession, submit, toggleChoice, type Session } from './controller.js';
 import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } from './lang.js';
 import { loadSlice, readBundled } from './load.js';
@@ -55,7 +56,6 @@ const view = (): View => ({ slice, x, ui, lang, historical: historical ?? undefi
 const isBuildTool = (t: Tool) => BUILD_TOOLS.includes(t);
 /** R13 B3: the single-click structure tools get a hover ghost and a pre-click card. */
 const isStructureTool = (t: Tool) => t === 'power' || t === 'station' || t === 'facility';
-const cellIndex = (c: { x: number; y: number }) => c.y * x.state.grid.width + c.x;
 
 /** R13 B3: recompute the hover plan/ghost from the current tool, state and pointer cell. */
 function updateGhost(): void {
@@ -63,7 +63,8 @@ function updateGhost(): void {
   if (!on || !hoverCell) { hoverPlan = null; map.setGhost(null); return; }
   hoverPlan = planGesture(x, ui.opts, { tool: ui.tool, from: [hoverCell.x, hoverCell.y], to: [hoverCell.x, hoverCell.y] });
   const attach = hoverPlan.kind === 'actions' ? hoverPlan.preview.structure?.attach : undefined;
-  map.setGhost({ cell: cellIndex(hoverCell), ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
+  const cell = cellIndex(hoverCell.x, hoverCell.y, x.state.grid);
+  map.setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
 }
 
 function gesture(from: Cell, to: Cell, done: boolean): void {
@@ -208,7 +209,7 @@ function render(): void {
   }
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
-  const tutCells = tut?.cells?.map(([tx, ty]) => ty * x.state.grid.width + tx) ?? null;
+  const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
   map.setScene(sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: ui.selected, plan,
     tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null }));
   map.setDrawMode(isBuildTool(ui.tool) && x.mode === 'turn');
