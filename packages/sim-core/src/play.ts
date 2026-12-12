@@ -1,9 +1,12 @@
 /**
  * Playing quarters with a policy through runQuarter, the path the CLI and the UI share (phase1-slice.md §5.9).
  */
+import { moneyForProjects } from './fiscal.js';
+import type { SliceParams } from './params.js';
 import type { Rng } from './rng.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
 import { runQuarter, type DecisionPolicy, type TickStep } from './step.js';
+import type { YM } from './ym.js';
 
 export interface PlayRecord {
   final: GameState;
@@ -41,6 +44,55 @@ export function playQuarters(s0: GameState, rng: Rng, steps: readonly TickStep[]
     else break;                                         // finished
   }
   return { final: s, quarterEnds, cards: [...seen.values()] };
+}
+
+export interface MeasuredPlay extends PlayRecord {
+  projectMoney: { date: YM; money: number }[];
+  opportunities: { id: string; card: string; raisedAt: YM; turn: number; at: YM; answer?: string; answeredAt?: YM }[];
+  firstContractId?: string;
+}
+
+/** CLI observations (§5.9). Wrap existing steps so their streams and the visit's early halt are preserved. */
+export function playMeasured(s0: GameState, rng: Rng, steps: readonly TickStep[], policy: DecisionPolicy,
+  params: SliceParams, quarters = s0.scenario.turns): MeasuredPlay {
+  const projectMoney: MeasuredPlay['projectMoney'] = [];
+  const presented = new Map<string, MeasuredPlay['opportunities'][number]>();
+  let firstContractId: string | undefined;
+  const observed = steps.map((step): TickStep => {
+    if (step.name !== 'reviews' && step.name !== 'events') return step;
+    return { ...step, run(ctx) {
+      step.run(ctx);
+      if (step.name === 'reviews') {
+        projectMoney.push({ date: ctx.state.date, money: moneyForProjects(ctx.state, params) });
+        return;
+      }
+      // Only effects between this scripted beat and the next event belong to the contract.
+      let contract = false;
+      for (const e of ctx.events) {
+        if (e.step !== 'events') continue;
+        if (e.kind === 'event_fired') contract = e.detail?.event === 'event.first_processing_contract';
+        if (contract && e.kind === 'offer_raised' && typeof e.detail?.card === 'string') {
+          firstContractId = e.detail.card;
+          break;
+        }
+      }
+    } };
+  });
+  const rec = playQuarters(s0, rng, observed, (s, pending) => {
+    for (const { id, card, raisedAt, options } of pending) {
+      if (options.length >= 2 && !presented.has(id)) presented.set(id, { id, card, raisedAt, turn: s.turn, at: s.date });
+    }
+    return policy(s, pending);
+  }, quarters);
+  for (const { action, date } of rec.final.actionLog) {
+    if (action.type !== 'answer_card') continue;
+    const opportunity = presented.get(action.instance);
+    if (opportunity) {
+      opportunity.answer = action.option;
+      opportunity.answeredAt = date;
+    }
+  }
+  return { ...rec, projectMoney, opportunities: [...presented.values()], ...(firstContractId ? { firstContractId } : {}) };
 }
 
 /** The state after `months` months of a played run, when that is a quarter's end the run reached. */
