@@ -324,6 +324,16 @@ document.addEventListener('click', (e) => {
   delete ui.toast;
   switch (d.act) {
     // R12: menus
+    case 'menuPilot':
+      t.setAttribute('disabled', '');
+      void import('./pilot/mount.js').then(({ mountPilot }) => {
+        if (t.isConnected) mountPilot(slice, lang, setLang);
+      }).catch((error) => {
+        console.error(error);
+        menuNote = { what: MENU.pilotError, warn: true };
+        render();
+      }).finally(() => t.removeAttribute('disabled'));
+      return;
     case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
     case 'menuLoadPage': menu = 'load'; menuNote = undefined; break;
     case 'menuHome': menu = 'home'; gameMenu = false; menuNote = undefined; break;

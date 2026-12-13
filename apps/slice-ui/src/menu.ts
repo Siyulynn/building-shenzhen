@@ -61,6 +61,7 @@ export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotI
       <button class="go" data-act="menuNew">${t(MENU.newGame)}</button>
       ${latest ? `<button data-act="menuLoad" data-slot="${latest.slot}">${t(MENU.continue)} · ${slotName(lang, latest.slot)} · ${slotWhen(lang, latest)}</button>` : ''}
       <button data-act="menuLoadPage">${t(MENU.load)}</button>
+      <button data-act="menuPilot">${t(MENU.pilot)}</button>
     </div>${guidanceRow(lang, mode)}${note(lang, n)}`;
 }
 

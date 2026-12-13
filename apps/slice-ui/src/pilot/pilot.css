@@ -1,0 +1,39 @@
+.pilot {
+  position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  background: var(--paper); color: var(--ink); overflow: hidden;
+}
+.pilot[open] { display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; }
+.pilot :is(header, nav, footer) {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+  font: 13px/1.35 var(--type); padding: 10px 16px;
+}
+.pilot header { color: var(--paper); background: var(--maroon); }
+.pilot header strong { font: bold 21px var(--prose); }
+.pilot header small { color: var(--gold); letter-spacing: .08em; }
+.pilot header button { border-color: var(--gold); }
+.pilot header [data-pilot="month"], .pilot header [data-pilot="half"] { background: var(--gold); font-weight: bold; }
+.pilot nav { background: var(--guilloche), var(--paper); border-bottom: 3px double var(--maroon); }
+.pilot nav button { padding: 6px 12px; font-weight: bold; }
+.pilot nav button[aria-pressed=true] { background: var(--maroon); color: var(--paper); }
+.pilot-gap { flex: 1; }
+.pilot main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; min-height: 0; }
+.pilot main > section { position: relative; overflow: hidden; outline: none; background: var(--paper-2); }
+.pilot main > section > div { position: absolute; inset: 0; }
+.pilot main > section > div:last-child { visibility: hidden; }
+.pilot main canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.pilot-side { border-left: 3px double var(--maroon); overflow: auto; padding: 14px; }
+.pilot footer { font-size: 12px; border-top: 1px solid var(--maroon); background: var(--paper-2); }
+.pilot footer i { width: 22px; border-top: 4px solid #087e80; }
+.pilot footer .blocked { border-color: var(--red); }
+.pilot footer .queued { border-top: 4px dashed #a46b1d; }
+.pilot footer .built { border-color: #414449; }
+.pilot footer .live { border-color: var(--green); }
+@media (max-width: 900px) {
+  .pilot :is(header, nav, footer) { gap: 6px; padding: 6px 9px; font-size: 11px; }
+  .pilot main { grid-template-columns: minmax(0,1fr) 300px; }
+}
+@media (max-width: 640px) {
+  .pilot main { grid-template-columns: 1fr; grid-template-rows: 52% 48%; }
+  .pilot-side { border: 0; border-top: 3px double var(--maroon); }
+}

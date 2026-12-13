@@ -1,0 +1,139 @@
+.pilot-side .pp {
+  --ink: #382e28;
+  --muted: #6b5c4c;
+  --rule: #cbbba2;
+  --red: #802e32;
+  --jade: #245f52;
+  color: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.pilot-side .pp section {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.pilot-side .pp section:last-child { border-bottom: none; }
+.pilot-side .pp :is(h3, p, dl, dd) { margin: 0; }
+.pilot-side .pp :is(h3, .pp-step, .pp-actions, .pp-load) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.pilot-side .pp h3 {
+  justify-content: space-between;
+  font: bold 17px/1.3 Georgia, "Songti SC", SimSun, serif;
+  color: var(--red);
+}
+.pilot-side .pp :is(small, dt) {
+  color: var(--muted);
+  font: 400 12px/1.4 system-ui, sans-serif;
+  letter-spacing: normal;
+}
+.pilot-side .pp p {
+  font-size: 13px;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.pilot-side .pp button {
+  background: #fffaf0;
+  border: 1px solid #b8a488;
+  color: var(--red);
+  font: 600 13px/1.3 var(--type);
+  padding: 6px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.pilot-side .pp button:hover { background: #f5e2c7; border-color: var(--red); }
+.pilot-side .pp button:focus-visible { outline: 2px solid var(--jade); outline-offset: 1px; }
+.pilot-side .pp .pp-step {
+  color: var(--red);
+  background: #812b3010;
+  border-block: 1px solid #812b3044;
+  padding: 8px;
+  min-height: 32px;
+}
+.pilot-side .pp .pp-step b {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--red);
+  color: #fffaef;
+}
+.pilot-side .pp .pp-step button { margin-left: auto; }
+.pilot-side .pp .pp-actions { flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+.pilot-side .pp .pp-actions strong { margin-right: auto; }
+.pilot-side .pp :is([data-pilot="commit"], [data-pilot="station"], [data-pilot="resume"]) {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff9ea;
+}
+.pilot-side .pp :is([data-pilot="commit"], [data-pilot="station"], [data-pilot="resume"]):hover {
+  background: #5f1e24;
+}
+.pilot-side .pp [data-pilot="commit"] { flex: 1; }
+.pilot-side .pp .pp-guide { color: var(--jade); font-weight: bold; }
+.pilot-side .pp .pp-alert {
+  padding: 6px 9px;
+  border-left: 3px solid var(--red);
+  background: #f6dfcc;
+  color: #732328;
+}
+.pilot-side .pp dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding: 8px 10px;
+  background: #fffaf080;
+  margin-top: 7px;
+}
+.pilot-side .pp dd { font-weight: bold; }
+.pilot-side .pp article {
+  margin-top: 6px;
+  background: #fffaf080;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+.pilot-side .pp .pp-selected {
+  border-color: var(--red);
+  box-shadow: inset 3px 0 var(--red);
+}
+.pilot-side .pp article button:first-child[data-pilot="select"] {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  gap: 5px 10px;
+  width: 100%;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  padding: 8px 11px;
+}
+.pilot-side .pp article button:first-child[data-pilot="select"]:hover { background: #9e613315; }
+.pilot-side .pp article :is(strong, small) { text-align: right; }
+.pilot-side .pp article strong { color: var(--red); }
+.pilot-side .pp article > button + button {
+  color: var(--jade);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border: none;
+  padding: 0 11px 8px;
+}
+.pilot-side .pp .pp-detail {
+  padding: 0 11px 8px;
+  border-top: 1px dashed var(--rule);
+}
+.pilot-side .pp progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  accent-color: var(--jade);
+}
+.pilot-side .pp .pp-load { color: var(--muted); margin-top: 4px; }
+.pilot-side .pp .pp-load strong { color: var(--jade); font-size: 23px; }
+.pilot-side .pp .pp-load progress { flex: 1; min-width: 0; }

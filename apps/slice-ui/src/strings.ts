@@ -704,6 +704,8 @@ export const MENU = {
   title: l('深圳 1979–1984', 'Shenzhen 1979–1984'),
   subtitle: l('从边境小镇到经济特区', 'From a border market town to a special zone'),
   newGame: l('新游戏', 'New game'), continue: l('继续', 'Continue'), load: l('读取存档', 'Load'),
+  pilot: l('3D 建设练习 · 修路与供电（不存档）', '3D exercise · Road to power (no saves)'),
+  pilotError: l('练习加载失败。请刷新页面后重试。', 'Exercise unavailable. Refresh the page and try again.'),
   back: l('返回', 'Back'), game: l('游戏', 'Game'), save: l('保存', 'Save'), close: l('关闭', 'Close'),
   mainMenu: l('主菜单', 'Main menu'), resume: l('回到游戏', 'Resume'),
   slot: l('存档位', 'Slot'), auto: l('自动存档', 'Autosave'), empty: l('空', 'Empty'),

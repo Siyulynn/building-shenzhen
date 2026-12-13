@@ -4,6 +4,10 @@
   "type": "module",
   "scripts": { "dev": "vite --port 5174 --strictPort" },
   "dependencies": {
-    "@sz/spatial": "*"
+    "@sz/spatial": "*",
+    "three": "0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.174.0"
   }
 }
