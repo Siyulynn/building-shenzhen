@@ -5,9 +5,9 @@ headless simulation with a map-first interface; the 3D atlas is a separate study
 terrain and evidence.
 
 **Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md) is approved with
-[R14 gaps](docs/design/r14-exit-assessment.md) still open. R15 starts with shared coordinates
-and selection, then pilots roads and power. The goal is to switch freely between high-level
-2D Canvas planning and active 3D building in Three.js in the same game.
+[R14 gaps](docs/design/r14-exit-assessment.md) still open. The [R15 road-to-power exercise](docs/design/r15-headless-pilot.md#playtest-the-exercise)
+lets you switch between 2D Canvas planning and 3D construction in Three.js. Choose it from the
+main menu after `npm run slice:ui`. The exercise runs separately from campaign saves.
 See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
 
 ## The 3D atlas
