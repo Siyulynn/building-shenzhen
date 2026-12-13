@@ -19,6 +19,7 @@ export const createPlan: Factory = (host, send) => {
   const ctx = canvas.getContext('2d')!;
   let width = 0, height = 0, zoom = 1, centre = middle(nw, se);
   let fitting = true;
+  let frame = Symbol();
   let state: Snapshot | undefined, lang: Lang = 'en';
   let drag: { id: number; start: Pair; origin: Pair; moved: boolean } | undefined;
   const t = (en: string, zh: string) => lang === 'en' ? en : zh;
@@ -246,12 +247,14 @@ export const createPlan: Factory = (host, send) => {
   }
 
   function reset() {
+    frame = Symbol();
     fitting = true;
     centre = middle(nw, se);
     zoom = Math.max(0.1, Math.min((width - 32) / (se[0] - nw[0]), (height - 32) / (se[1] - nw[1])));
     draw();
   }
   function resize() {
+    frame = Symbol();
     width = host.clientWidth;
     height = host.clientHeight;
     canvas.width = Math.round(width * devicePixelRatio);
@@ -295,9 +298,15 @@ export const createPlan: Factory = (host, send) => {
   };
   canvas.onpointerup = e => {
     if (drag?.id !== e.pointerId) return;
-    const kind = drag.moved ? 'move' : 'click';
+    const moved = drag.moved;
     drag = undefined;
-    send({ kind, point: point(local(e)) });
+    const pos = local(e);
+    if (moved) {
+      frame = Symbol();
+      send({ kind: 'move', point: point(pos) });
+    } else {
+      send({ kind: 'click', point: point(pos), pointer: { pixel: pos, time: e.timeStamp, frame } });
+    }
     draw();
   };
   canvas.onlostpointercapture = e => {
@@ -310,6 +319,7 @@ export const createPlan: Factory = (host, send) => {
   canvas.onwheel = e => {
     e.preventDefault();
     if (drag) return;
+    frame = Symbol();
     fitting = false;
     const pos = local(e), before = world(pos);
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
@@ -327,6 +337,7 @@ export const createPlan: Factory = (host, send) => {
       draw();
     },
     focus(p) {
+      frame = Symbol();
       fitting = false;
       centre = p;
       zoom = Math.max(zoom, 2);

@@ -1,9 +1,54 @@
 import { expect, it } from 'vitest';
 import { PILOT } from '@sz/sim-core';
+import type { Pair } from '@sz/spatial';
 import { loadSlice } from '../src/load.js';
 import { PilotController } from '../src/pilot/controller.js';
 
 const slice = loadSlice();
+
+function mouse(c: PilotController) {
+  const frame = Symbol();
+  return (point: Pair, time: number, x = 100, camera = frame) =>
+    c.dispatch({ kind: 'click', point, pointer: { time, pixel: [x, 50], frame: camera } });
+}
+
+it('confirms a new endpoint at the explicit price, without an extra leg or order', () => {
+  const c = new PilotController(slice), click = mouse(c);
+  click(PILOT.gateway, 0, 20);
+  click(PILOT.roadEnd, 100);
+  expect(c.snapshot().preview).toMatchObject({ ok: true, cost: 120000 });
+  click(PILOT.roadEnd, 200);
+  const explicit = street();
+  explicit.dispatch({ kind: 'commit' });
+  expect(c.snapshot()).toEqual(explicit.snapshot());
+  expect(c.snapshot().view.queue).toMatchObject([{ budget: 120000 }]);
+});
+
+it('requires a quick pair at one pixel in one framing, even on a fixed marker', () => {
+  const c = street(), click = mouse(c);
+  click(PILOT.roadEnd, 0);
+  click(PILOT.roadEnd, 900);
+  click(PILOT.roadEnd, 950, 101);
+  const zoomed = Symbol();
+  click(PILOT.roadEnd, 1000, 101, zoomed);
+  expect(c.snapshot()).toMatchObject({ points: [PILOT.gateway, PILOT.roadEnd], view: { queue: [] } });
+  click(PILOT.roadEnd, 1100, 101, zoomed);
+  expect(c.snapshot()).toMatchObject({ tool: 'inspect', points: [], view: { queue: [{ budget: 120000 }] } });
+});
+
+it('keeps blocked drafts editable and reuses the original axis snap on retry', () => {
+  const c = new PilotController(slice), click = mouse(c);
+  click(PILOT.gateway, 0);
+  click(PILOT.gateway, 50);
+  expect(c.snapshot()).toMatchObject({ points: [PILOT.gateway], view: { queue: [] }, refusal: 'too_short' });
+  click([0, 0], 100);
+  click([0, 0], 150);
+  expect(c.snapshot()).toMatchObject({ points: [PILOT.gateway, [0, 0]], view: { queue: [] }, preview: { ok: false } });
+  c.dispatch({ kind: 'undo' });
+  click([39005, 37200], 200);
+  click([39005, 37200], 250);
+  expect(c.snapshot().view.edges).toMatchObject([{ a: PILOT.gateway, b: [39000, 37200] }]);
+});
 
 function street() {
   const controller = new PilotController(slice);

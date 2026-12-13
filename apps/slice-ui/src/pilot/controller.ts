@@ -3,7 +3,7 @@ import {
   type PilotEdge, type PilotProposal, type PilotSession, type PilotView, type Slice,
 } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
-import type { Intent, Snapshot } from './types.js';
+import type { ClickSample, Intent, Snapshot } from './types.js';
 
 const distance = (a: Pair, b: Pair) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
@@ -65,6 +65,8 @@ export class PilotController {
   private view: PilotView;
   private tool: Snapshot['tool'] = 'road';
   private points: readonly Pair[] = [];
+  private readonly picks: Pair[] = [];
+  private lastClick?: ClickSample;
   private rotation: Snapshot['rotation'] = 0;
   private pin?: Pair;
   private hover?: Pair;
@@ -84,10 +86,19 @@ export class PilotController {
     if (edge) return [(edge.a[0] + edge.b[0]) / 2, (edge.a[1] + edge.b[1]) / 2];
   }
 
+  private roadVertex(cursor: Pair) {
+    const last = this.points.at(-1);
+    // Re-snapping the original pick against its own axis-snapped point can create a short spur.
+    if (last && !distance(this.picks.at(-1)!, cursor)) {
+      return { point: last, guide: this.guide };
+    }
+    return vertex(this.view, cursor, last);
+  }
+
   private draft(hover?: Pair): { proposal?: PilotProposal; guide?: Snapshot['guide'] } {
     if (this.tool === 'road') {
       const last = this.points.at(-1);
-      const next = hover && vertex(this.view, hover, last);
+      const next = hover && this.roadVertex(hover);
       const points = next && (!last || distance(last, next.point)) ? [...this.points, next.point] : this.points;
       return { proposal: points.length ? { kind: 'road', points } : undefined, guide: next ? next.guide : this.guide };
     }
@@ -118,10 +129,12 @@ export class PilotController {
 
   private clear() {
     this.points = [];
+    this.picks.length = 0;
     this.pin = this.hover = this.guide = undefined;
   }
 
   dispatch(intent: Intent): void {
+    if (intent.kind !== 'move' && intent.kind !== 'click') this.lastClick = undefined;
     if (intent.kind !== 'leave' && intent.kind !== 'move') this.refusal = undefined;
     switch (intent.kind) {
       case 'tool':
@@ -139,8 +152,20 @@ export class PilotController {
         if (this.tool === 'inspect') this.selected = orderAt(this.view, intent.point);
         else if (this.tool === 'station') this.pin = intent.point;
         else {
-          const { point, guide } = vertex(this.view, intent.point, this.points.at(-1));
+          const { point, guide } = this.roadVertex(intent.point);
+          const previous = this.lastClick, current = intent.pointer;
+          this.lastClick = current;
+          const last = this.points.at(-1);
+          if (last && !distance(last, point)) {
+            // Marker hit areas are wider than a click. Require the same pixel and camera too.
+            if (previous && current && current.frame === previous.frame &&
+                current.time - previous.time <= 500 && !distance(current.pixel, previous.pixel)) {
+              this.dispatch({ kind: 'commit' });
+            }
+            return;
+          }
           this.points = [...this.points, point];
+          this.picks.push(intent.point);
           this.guide = guide;
         }
         return;
@@ -153,6 +178,7 @@ export class PilotController {
       case 'undo':
         this.hover = this.pin = this.guide = undefined;
         this.points = this.points.slice(0, -1);
+        this.picks.pop();
         return;
       case 'clear':
         this.clear();
