@@ -14,7 +14,11 @@
 .pilot header button { border-color: var(--gold); }
 .pilot header [data-pilot="month"], .pilot header [data-pilot="half"] { background: var(--gold); font-weight: bold; }
 .pilot nav { background: var(--guilloche), var(--paper); border-bottom: 3px double var(--maroon); }
-.pilot nav button { padding: 6px 12px; font-weight: bold; }
+.pilot nav button { padding: 6px 8px; font-weight: bold; }
+.pilot nav [role=status] { color: var(--maroon); font-size: 12px; }
+@media (max-width: 1360px) {
+  .pilot :is(header, nav) { gap: 6px; font-size: 12px; padding: 8px 12px; }
+}
 .pilot nav button[aria-pressed=true] { background: var(--maroon); color: var(--paper); }
 .pilot-gap { flex: 1; }
 .pilot main { display: grid; grid-template-columns: minmax(0, 1fr) 350px; min-height: 0; }
