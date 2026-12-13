@@ -1,5 +1,33 @@
 # Running the road and power pilot
 
+## Playtest the exercise
+
+Draft for the pilot UI integration. From the repository root, run `npm ci` on a fresh checkout,
+then `npm run slice:ui` and open <http://localhost:5174/>. From the main menu choose
+**3D exercise · Road to power (no saves)** / **3D 建设练习 · 修路与供电（不存档）**.
+This is a separate construction exercise. It runs in memory; returning to the menu, restarting
+or refreshing discards it. It never changes your campaign or save slots.
+
+1. **Draw the road.** In **2D plan / 2D 规划**, choose **1 · Road / 1 · 修路**. Click the
+   解放路 Jiefang Rd gateway, then the **Road target / 道路目标点** 400 m north. Use **Undo / 撤销**
+   to remove a point or `Esc` to clear the draft. Check the ¥120,000 quote and press `Enter`
+   or **Confirm / 确认下单**. Only clicked points count.
+2. **Place the station.** Switch to **3D build / 3D 建设**. Both views share drafts and orders.
+   Choose **2 · Special buildings → Power station / 2 · 特殊建筑 → 发电站**. Hover just east
+   of the road, about 100 m south of its north end. Press `R` three times from 0° to face west.
+   Look for **Entrance attached / 入口已接通**, click to pin, then confirm. The station can
+   queue before the road opens.
+3. **Test a delay.** In **Works queue / 工程队列**, follow **Access via road / 经由道路** to
+   the road, choose **Pause / 暂停**, then **+1 month / +1 个月**. The station waits for access.
+   **Resume / 继续** the road. Advance two months for the road, then use **+6 months / +6 个月**
+   four times for the station. Waiting months are extra.
+4. **Check the load.** kW measures power. The completed station has 6,000 kW of installed
+   capacity, all connected, but the load draws only 1,200 kW. In **Power delivered / 实际供电**,
+   try **Disconnect / 断开** then **Reconnect / 接通**. Connected and delivered power drop to
+   zero and recover; installed capacity stays the same.
+
+## Headless quickstart
+
 Run `npm test -- packages/sim-core/test/pilot.test.ts` from the repository root. The fixture loads
 the same compiled `Slice` as the game. To drive it from a controller, keep one session and pass
 world metres from `@sz/spatial` into the API below. See the [contract](systems/city-building.md#controlled-session-and-ui-contract)
