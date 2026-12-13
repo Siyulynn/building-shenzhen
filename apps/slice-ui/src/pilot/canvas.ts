@@ -1,12 +1,14 @@
 import { PILOT, type PilotOrder } from '@sz/sim-core';
 import { cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Lang } from '../lang.js';
+import { derivePilotFabric, fabricLayout } from './fabric.js';
 import type { Factory, Snapshot } from './types.js';
 
 const paper = '#fffdf2', ink = '#253c44', asphalt = '#48565d', teal = '#007970';
 const blocked = '#b63a2c', ochre = '#99600c', green = '#23743d', selected = '#305aba';
 const { minX, maxX, minY, maxY } = PILOT.bounds;
 const cell = SHENZHEN.cell_m;
+const roofTones = ['#9da49e', '#ac9485', '#929fa8', '#bc927d', '#a3a69a', '#98a6a4'];
 const nw = planToWorld([minX, minY], cell);
 const se = planToWorld([maxX + 1, maxY + 1], cell);
 const middle = (a: Pair, b: Pair): Pair => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -88,6 +90,75 @@ export const createPlan: Factory = (host, send) => {
     stroke('#718582', 1.5);
   }
 
+  let fabricView: Snapshot['view'] | undefined;
+  let plots: ReturnType<typeof derivePilotFabric> = [];
+  function neighbourhood(view: Snapshot['view']) {
+    if (fabricView !== view) {
+      plots = derivePilotFabric(view);
+      fabricView = view;
+    }
+    let visible = false;
+    for (const plot of plots) {
+      const [x, y] = screen(plot.centre);
+      const w = plot.width * zoom, d = plot.depth * zoom;
+      const radius = Math.hypot(w, d) / 2;
+      if (x < -radius || x > width + radius || y < -radius || y > height + radius) continue;
+      visible = true;
+      const detail = Math.min(w, d) >= 14;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(plot.yaw);
+      // Unit plot, with its street frontage at the bottom.
+      ctx.scale(w, d);
+      ctx.translate(-0.5, -0.5);
+      ctx.fillStyle = '#d7c9ac8c';
+      ctx.fillRect(0, 0, 1, 1);
+      const site = fabricLayout(plot.id);
+      if (plot.stage === 'extended') {
+        ctx.fillStyle = '#858d85';
+        ctx.fillRect(0.5 + site.court - 0.125, 0.5 + site.z + site.d / 2 + 0.46 / plot.depth - site.annex,
+          0.25, site.annex);
+      }
+      ctx.translate(0.5 + site.x - site.w / 2, 0.5 + site.z - site.d / 2);
+      ctx.scale(site.w, site.d);
+      if (detail) {
+        ctx.fillStyle = '#fffbea';
+        ctx.fillRect(0.36, 1, 0.28, 0.4);
+        ctx.fillStyle = '#a89e86';
+        ctx.fillRect(0, 1.36, 0.36, 0.04);
+        ctx.fillRect(0.64, 1.36, 0.36, 0.04);
+      }
+      if (plot.stage === 'frame') {
+        ctx.fillStyle = '#ab9579';
+        for (const a of [0, 0.46, 0.92]) ctx.fillRect(a, 0, 0.08, 1);
+        for (const b of [0, 0.46, 0.92]) ctx.fillRect(0, b, 1, 0.08);
+      } else if (plot.stage !== 'yard') {
+        ctx.fillStyle = '#514a3c38';
+        ctx.fillRect(0.04, 0.06, 1, 1);
+        ctx.fillStyle = roofTones[plot.palette]!;
+        ctx.fillRect(0, 0, 1, 1);
+        if (detail) {
+          ctx.fillStyle = '#fffbea50';
+          if (plot.roof === 'terrace') {
+            ctx.fillRect(0.08, 0.08, 0.84, 0.84);
+          } else if (plot.roof === 'lean') {
+            for (let i = 1; i < 6; i++) ctx.fillRect(i / 6, 0, 0.02, 1);
+          } else {
+            ctx.fillRect(0, 0, 1, 0.5);
+            ctx.fillStyle = '#625d514d';
+            ctx.fillRect(0, 0.5, 1, 0.05);
+            if (plot.roof === 'monitor') {
+              ctx.fillStyle = '#ede9db';
+              ctx.fillRect(0.1, 0.42, 0.8, 0.16);
+            }
+          }
+        }
+      }
+      ctx.restore();
+    }
+    return visible;
+  }
+
   function draw() {
     if (!state || !width || !height) return;
     const { view, preview, points, guide, tool } = state;
@@ -99,6 +170,7 @@ export const createPlan: Factory = (host, send) => {
     ctx.font = '600 12px system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     terrain(view.scenario.allowedCells);
+    const showFabricKey = neighbourhood(view);
 
     // Screen-space annotations keep the footprints and road widths in metres.
     const occupied: DOMRect[] = [];
@@ -243,6 +315,20 @@ export const createPlan: Factory = (host, send) => {
     ctx.fillRect(18, height - 27, 2, 7);
     ctx.fillRect(16 + length, height - 27, 2, 7);
     ctx.fillText(`${metres} m`, 26 + length, height - 22);
+    if (showFabricKey) {
+      const key = t('Illustrative neighbourhood', '周边街区示意');
+      ctx.font = '11px system-ui, sans-serif';
+      const x = length + 84, w = ctx.measureText(key).width + 32;
+      if (x + w < width - 10 && !occupied.some(r =>
+        r.bottom > height - 39 && r.right > x && r.left < x + w)) {
+        ctx.fillStyle = paper;
+        ctx.fillRect(x, height - 35, w, 25);
+        ctx.fillStyle = roofTones[0]!;
+        ctx.fillRect(x + 7, height - 26, 10, 7);
+        ctx.fillStyle = '#586864';
+        ctx.fillText(key, x + 23, height - 22);
+      }
+    }
   }
 
   function reset() {

@@ -224,6 +224,33 @@ type PilotInput =
   drafts. Verify a stalled save across teardown/reopen through to delivered power. Coordinate pointer
   handlers separately with the double-click change; it is not a persisted input.
 
+#### Illustrative fabric projection (exercise UI only)
+
+`derivePilotFabric(view: PilotView): FabricPlot[]` in `apps/slice-ui/src/pilot/fabric.ts` returns
+disposable drawing instructions, never selectable stock, a claim about a real site, or a constraint
+on orders. Each plot has:
+
+```ts
+interface FabricPlot {
+  id: string; // existing cluster + plot, or road root + absolute chainage + side
+  centre: Pair; // world metres
+  yaw: number; // clockwise radians in plan; local +depth faces the lane or street
+  width: number; depth: number; // complete rectangular envelope including apron, eaves and additions
+  height: number; // main wall height in metres
+  roof: 'gable' | 'terrace' | 'monitor' | 'lean';
+  palette: number; // 0–5
+  stage: 'yard' | 'frame' | 'settled' | 'extended';
+}
+```
+
+Offset groups of settled plots follow short implied lanes. New street plots follow built spans;
+nearby committed station work reveals staggered frames, finished roofs and secondary volumes inside
+their original envelopes. Use work accomplished, never elapsed time or current supply as a growth
+clock. Existing plots take priority. Keep clear of excluded land, markers, all reserved corridors,
+station sites and approaches. A reservation may mask local scenery; it cannot move other plots.
+Plan and model use the same envelopes; inset architecture and unlabelled muted roof marks sit below
+the exercise overlays. Drafts affect visibility only, never the projection.
+
 ### 3. Acceptance fixtures and integration gate
 
 Use the R15 `pilot.test.ts` geometry and rates. At each checkpoint compare uninterrupted, loaded

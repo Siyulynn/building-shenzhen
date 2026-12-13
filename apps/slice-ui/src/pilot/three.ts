@@ -5,6 +5,8 @@ import { cellCentrePlan, cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz
 import type { Lang } from '../lang.js';
 import { fields } from './fields.js';
 import { Kit, stacks, stationKit } from './station-kit.js';
+import { derivePilotFabric } from './fabric.js';
+import { fabricModel } from './fabric-three.js';
 import type { Factory, Snapshot } from './types.js';
 
 const paper = '#fff5dc', ink = '#34494b', draft = '#087e7b', blocked = '#ba4031';
@@ -64,6 +66,7 @@ function positionKit(model: T.Group, station: PilotStationGeometry) {
 function works(state: Snapshot) {
   const group = new T.Group(), kit = new Kit();
   const { view, selected } = state;
+  group.add(fabricModel(derivePilotFabric(view)));
   const dependency = view.stations.find(s => s.orderId === selected)?.dependency;
   for (const edge of view.edges) {
     const { a, b, built, orderId } = edge;
