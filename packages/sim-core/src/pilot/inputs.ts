@@ -26,7 +26,7 @@ function point(value: unknown) {
 
 /** Bound the whole journal before replaying any geometry or monthly simulation. */
 export function validateInputs(inputs: unknown, month: number, revision: number): asserts inputs is PilotInput[] {
-  check(Array.isArray(inputs) && inputs.length <= 2048);
+  check(Array.isArray(inputs) && inputs.length <= 2_048);
   let elapsed = 0, changes = 0, vertices = 0, stations = 0;
   for (const entry of inputs) {
     const input = record(entry);
