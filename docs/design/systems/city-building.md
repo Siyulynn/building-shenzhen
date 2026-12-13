@@ -198,6 +198,10 @@ type PilotInput =
   bounded exercise. Rebuild graph connectivity, reservations, spatial views and supply; keep the
   last tick's wait result even when access just opened. No time passes or money posts on restore.
   No persisted meshes, caches, content callbacks, camera, draft or selection.
+- **Exercise v1 limits:** before replay, reject text over 2 Mi UTF-16 code units, more than
+  2,048 accepted inputs, 1,200 elapsed months, 512 cumulative requested street vertices or
+  128 station proposals. Apply the same limits when writing. These are exercise storage limits,
+  not campaign rules; a failed write must leave the previous slot readable.
 
 ### 2. Parallel consumers
 

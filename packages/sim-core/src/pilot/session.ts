@@ -86,7 +86,7 @@ function copyInput(input: PilotInput): PilotInput {
 
 function fork(s: PilotSession, input: PilotInput): PilotSession {
   return { ...s, graph: copyGraph(s.graph), state: cloneState(s.state), revision: s.revision + 1,
-    hashes: { ...s.hashes }, inputs: [...s.inputs.map(copyInput), copyInput(input)] };
+    inputs: [...s.inputs, copyInput(input)] };
 }
 
 export function inspectPilot({ state, graph, content, scenario, revision }: PilotSession): PilotView {

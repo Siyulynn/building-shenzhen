@@ -43,4 +43,6 @@ export * from './mapPlan.js';
 export * from './designPlan.js';
 export * from './pilot/contract.js';
 export * from './pilot/session.js';
+export * from './pilot/persistence.js';
+export { sha256Bytes } from './sha256.js';
 export { pilotStationAnchor } from './pilot/geometry.js';

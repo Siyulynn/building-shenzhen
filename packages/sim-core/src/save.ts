@@ -208,11 +208,16 @@ function canonical(v: unknown): unknown {
   return v;
 }
 
+/** Sorted keys and finite numbers for both campaign and construction records. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(canonical(value), finiteOnly);
+}
+
 /** The canonical text form: equal saves give equal strings. */
 export function saveToJson(save: Save): string {
   const arrays = Object.fromEntries(Object.keys(save.arrays).sort()
     .map((k) => [k, { dtype: 'u32le', b64: toBase64(u32ToBytes(save.arrays[k]!)) }]));
-  return JSON.stringify(canonical({ header: save.header, body: save.body, arrays }), finiteOnly) + '\n';
+  return canonicalJson({ header: save.header, body: save.body, arrays }) + '\n';
 }
 
 export function saveFromJson(text: string): Save {
