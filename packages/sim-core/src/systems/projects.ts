@@ -16,6 +16,8 @@ import type { Cohort, GameState } from '../state.js';
 import { modifierFactor } from '../modifiers.js';
 import type { TickContext } from '../step.js';
 
+type PoolContext = Pick<TickContext, 'state' | 'events'>;
+
 /** Cohorts whose work comes from the pool (§5.6): firms', and private and work-unit builds (b&c §13.3). */
 export const pooledCohort = (c: Cohort) => c.firm !== undefined || c.builder === 'private' || c.builder === 'work_unit';
 
@@ -32,7 +34,7 @@ export function cohortMonthValue(c: Cohort, p: SliceParams): number {
 }
 
 /** Pool supply this month: the local crew plus every pool contract active this month. */
-export function poolSupply(ctx: TickContext, p: SliceParams): number {
+export function poolSupply(ctx: PoolContext, p: SliceParams): number {
   return crewPool(ctx.state, p);
 }
 /**
@@ -51,7 +53,7 @@ const costAt = (x: Project, units: number) =>
   Math.round((x.budget * (delivered(x) + units)) / (x.crew * x.workTotal)) - x.spent;
 
 /** The most of `units` the city can pay for this month (0 when nothing fits). */
-function affordable(ctx: TickContext, p: SliceParams, x: Project, units: number): number {
+function affordable(ctx: PoolContext, p: SliceParams, x: Project, units: number): number {
   if (x.budget === 0) return units;                       // co-financed (§5.8): the city pays nothing
   const f = projectFunds(ctx.state, p);
   const cash = f.debt + f.land + f.general;
@@ -63,7 +65,7 @@ function affordable(ctx: TickContext, p: SliceParams, x: Project, units: number)
 }
 
 /** Give a project `units` crew units of work this month: pay for them, bank them, and complete it if it is done. */
-function work(ctx: TickContext, p: SliceParams, x: Project, units: number): void {
+function work(ctx: PoolContext, p: SliceParams, x: Project, units: number): void {
   const s = ctx.state;
   if (units <= 0) return;
   const pay = costAt(x, units);
@@ -81,7 +83,7 @@ function work(ctx: TickContext, p: SliceParams, x: Project, units: number): void
 }
 
 /** Apply a finished project's asset, then its obligations (§5.6). */
-function complete(ctx: TickContext, p: SliceParams, x: Project): void {
+function complete(ctx: PoolContext, p: SliceParams, x: Project): void {
   const s = ctx.state;
   const pp = p.projects[x.template]!;
   const area = s.areas.find((a) => a.id === x.area)!;
@@ -114,7 +116,7 @@ function cohortRest(c: Cohort, p: SliceParams, s: GameState): number {
 }
 
 /** R8d (§5.12): each area's crew-unit budget from its materials flow, and the month's freight events. */
-function materials(ctx: TickContext, wc: WorksContent, wants: [number | undefined, number][]): Map<number, number> {
+function materials(ctx: PoolContext, wc: WorksContent, wants: [number | undefined, number][]): Map<number, number> {
   const fc = wc.freight!, wanted = new Map<number, number>();
   for (const [a, u] of wants) if (a !== undefined && u > 0) wanted.set(a, (wanted.get(a) ?? 0) + u);
   const alloc = allocateFreight(fc, freightNetwork(ctx.state, fc), materialDemands(fc, wanted));
@@ -126,7 +128,7 @@ function materials(ctx: TickContext, wc: WorksContent, wants: [number | undefine
  * Allocate this month's pool (§5.6) and work the city's projects. Returns the crew units given to each firm cohort;
  * the construction step banks them. Order: priority, start month, firm cohorts before projects, id, then cohort order.
  */
-export function allocatePool(ctx: TickContext, p: SliceParams, wc?: WorksContent): Map<Cohort, number> {
+export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent): Map<Cohort, number> {
   const s = ctx.state;
   // one queue in priority order: firm cohorts and pooled projects share the pool; dedicated projects draw only cash,
   // but in the same order, so a low-priority dedicated project never pays ahead of a high-priority pooled one
@@ -150,12 +152,12 @@ export function allocatePool(ctx: TickContext, p: SliceParams, wc?: WorksContent
     if (x.stage === 'stalled') x.stage = x.workDone > 0 || x.crewBank > 0 ? 'building' : 'committed';
     jobs.push({ pri: PRIORITIES.indexOf(x.priority), start: x.committed, type: 1, id: x.id, ord: ord++, area: x.area, project: x });
   }
-  // R2 (b&c §13.2): works orders are the third job type; their views are computed once, before any work this month
+  // R2 (b&c §13.2): works orders are the third job type; raster views are computed before any work this month
   const month = wc && s.worksOrders.some(liveOrder) ? orderMonth(s, wc) : undefined;
   if (month) for (const o of s.worksOrders) {
     if (!liveOrder(o)) continue;
     delete o.waiting;
-    const area = workArea(s, o);
+    const area = workArea(s, o, wc?.vector);
     jobs.push({ pri: PRIORITIES.indexOf(o.priority), start: o.committed, type: 2, id: o.id, ord: ord++, ...(area !== undefined ? { area } : {}), order: o });
   }
   jobs.sort((a, b) => a.pri - b.pri || a.start - b.start || a.type - b.type || a.id - b.id || a.ord - b.ord);

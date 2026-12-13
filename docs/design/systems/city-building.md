@@ -81,6 +81,67 @@ Exercise it in a controlled scenario until R16; keep unsavable orders out of nor
   Restore the route to resume. Only completed, connected capacity enters component allocation once;
   show actual supplied demand separately from nameplate capacity.
 
+### Controlled session and UI contract
+
+Design fixture only, not a historical claim. Use the default `Slice` and a separate funded opening
+general balance of ¥3,000,000. Within inclusive cells x=387…394, y=369…377 allow only formable dry
+land, excluding the load and legacy roads except the Jiefang gateway `[390,375]` (world `[39000,37500]`).
+The serviced load `[389,374]` requests 1,200 kW. The example street runs 400 m north to `[39000,37100]`,
+width 12 m. The station is a convex 60 × 40 m rectangle with 5 m corner chamfers, centred on its
+anchor. Rotate local entrance `[0,-20]` with the outline: three clockwise turns at `[39026,37200]`
+put it at `[39006,37200]`, on the east boundary. Draw its connector to the centreline.
+
+`pilotStationAnchor(edge, near, rotation)` suggests the nearest integer anchor along the selected
+straight side, clamped to its ends. It returns `null` for incompatible orientations, including
+diagonals: the entrance is midway along a flat wall, so a nonparallel road side would cut through
+the footprint. Use preview for round-end contact, land eligibility and other reservations.
+
+`packages/sim-core/src/pilot/contract.ts` owns the public records. UI treats `PilotSession` as opaque:
+
+```ts
+createPilot(slice: Slice): PilotSession
+inspectPilot(session: PilotSession): PilotView
+previewPilot(session: PilotSession, proposal: PilotProposal): PilotPreview
+commitPilot(session: PilotSession, proposal: PilotProposal, revision: number): PilotResult<PilotSession>
+controlPilot(session: PilotSession, command: PilotCommand): PilotResult<PilotSession>
+advancePilot(session: PilotSession, months = 1): PilotSession
+```
+
+- Use the returned session. Successful changes invalidate previous revisions; reject stale commits.
+  Return a typed reason on refusal. Preview includes snapped geometry and estimates even when blocked;
+  keep the rotated station and entrance visible even if no edge exists to project onto.
+- Snap road vertices to nodes within 8 m. `junctions` lists zero-based proposed vertex indices for
+  splits: after quantisation each must lie exactly inside an existing segment, never a projected near
+  miss. Only adjacent segments, shared nodes and these explicit splits authorise local join overlap;
+  each new outward ray must make at least 30° with every other outward ray at that join (check both
+  halves of a split). This bounds shared pavement to within `6 / sin(15°)` metres of the join and
+  rules out backtracking and coincident runs. A narrower angle returns `overlap` against an existing
+  edge or `self_intersection` within a draft: widen the angle or continue straight. This exception
+  applies only to the two segments at that join; all other buffers still need full clearance.
+  Resolve prior conflicts across the whole proposal by
+  ascending order ID, then asset ID, before draft self-overlap. Require a connection into the gateway-rooted
+  graph, allowing queued dependencies. Only built edges reachable from the online gateway confer access.
+- Use normal street and station works rates. One order gets at most one front's crew per month across
+  all its pieces, station work also capped at `ceil(units / build_months)`. Preview months assume full
+  crew and exclude waits. Advance whole months in stable order ID order, checking access at each turn;
+  no banking missed work. Charge yuan as work advances, drawing station forex at commit.
+- Pause/resume live orders by ID. Cancel live orders without orphaning other orders (cancel dependents
+  first); retain completed pieces and spent yuan, release unfinished geometry and unpaid commitments,
+  return station forex only before work starts. Gateway offline stalls access, preserving all assets.
+- Sum completed nameplate separately from connected kW. Feed connected kW once at the gateway into
+  `allocateUtility` with the serviced load's legacy frontage and demand. Recompute delivery on outage
+  and reconnection without advancing time.
+
+Internal `PilotGraph` holds mutable `nodes: PilotNode[]`, `edges: PilotEdge[]` and
+`stations: PilotStation[]`, monotone numeric next-free IDs `nextNode`, `nextEdge`, `nextStation`,
+and `gatewayOnline: boolean`. Connectivity is derived; cancellation checks rooting with queued
+edges included and the gateway assumed online.
+
+Internal `PilotSession` holds `state: GameState`, `graph: PilotGraph`, `scenario: PilotScenario`,
+`content: WorksContent` (fixed slice inputs) and `revision: number`. Clone state and graph for
+changes; elapsed months are the state date minus its start. Snapshot access at month start so a
+newly completed connection opens dependent work next month. Inspection reflects connectivity immediately.
+
 ### Player acceptance
 
 One controller owns tool, draft and selection; both views use one queue and inspector. In English and
@@ -101,3 +162,15 @@ duplicate/stale rejection without bills, cancellation and supply loss/recovery.
   provenance inspectable; reference geometry never silently becomes live stock.
 - **R18 — tools:** extend editing and placement through the same validation, preview, undo-before-commit
   and inspection paths. Require parity and replay tests per tool before widening the pilot.
+
+### R15 internal municipal queue hooks
+
+Only the controlled session supplies `WorksContent.vector`. All its orders are normal-pace vector
+roads or stations without raster `path` or `placement`. The pool needs only tick state and events.
+
+- `area(o: WorksOrder): number | undefined` locates the crew for materials and reporting.
+- `usable(o: WorksOrder): number` returns remaining reachable work at this turn, including the
+  station's monthly limit. The pool applies the one-front crew cap and affordability.
+- `progress(o: WorksOrder, units: number, pay: number): void` applies this turn's deltas to vector
+  assets after the order totals advance, instead of completing raster assets. Cumulative yuan are
+  `Math.round(o.budget * o.unitsDone / o.unitsTotal)`. The queue settles and adds maintenance once.
