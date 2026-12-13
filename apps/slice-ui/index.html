@@ -214,6 +214,8 @@
     #preview table { table-layout: fixed; }
     #preview td:first-child { width: 58%; }
     #preview td.n { width: 42%; white-space: normal; overflow-wrap: anywhere; }
+    #preview:has(.connection) { width: min(288px, calc(100vw - 16px)); }
+    .connection { display: block; font-size: 12px; line-height: 1.35; }
     /* R13.1: a drawer/flyout/verdict table gives its label column a real width instead of collapsing it to one letter */
     .drawer-body table, #flyout table, #verdictBody table { table-layout: fixed; }
     .drawer-body td:first-child, #flyout td:first-child, #verdictBody td:first-child { width: 58%; }

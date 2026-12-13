@@ -12,13 +12,14 @@ import { SliceMap, type Cell, type CityBorder } from './map.js';
 import {
   hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderCue, renderDecisions, renderDrawer,
   renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail,
-  renderStack, renderTutorial, renderVerdict, type UiState, type View,
+  removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
 import { BUILD_TOOLS, applyPlan, planGesture, type Plan, type Tool } from './tools.js';
 import { unanswered } from './controller.js';
 import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
-import { T } from './strings.js';
+import { PLACEMENT, T } from './strings.js';
+import { removalImpact } from './placement.js';
 import { historicalPlan, type DrawerId, type OverlayLayer } from './views.js';
 import { renderGameMenu, renderMainMenu, type MenuNote, type MenuPage } from './menu.js';
 import {
@@ -62,16 +63,23 @@ function updateGhost(): void {
   const on = isStructureTool(ui.tool) && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer && hoverCell !== null;
   if (!on || !hoverCell) { hoverPlan = null; map.setGhost(null); return; }
   hoverPlan = planGesture(x, ui.opts, { tool: ui.tool, from: [hoverCell.x, hoverCell.y], to: [hoverCell.x, hoverCell.y] });
-  const attach = hoverPlan.kind === 'actions' ? hoverPlan.preview.structure?.attach : undefined;
+  const placement = hoverPlan.kind === 'actions' ? hoverPlan.preview.placements?.[0] : undefined;
+  const attach = placement?.source === 'missing' ? undefined : placement?.attach;
   const cell = cellIndex(hoverCell.x, hoverCell.y, x.state.grid);
   map.setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
+}
+
+function removeQueued(index: number, impact = removalImpact(x, index)): void {
+  const warning = removalWarning(x, impact, lang);
+  if (!warning || window.confirm(`${warning}\n\n${PLACEMENT.confirm[lang]}`)) x = dequeue(x, index);
 }
 
 function gesture(from: Cell, to: Cell, done: boolean): void {
   const p = planGesture(x, ui.opts, { tool: ui.tool, from: [from.x, from.y], to: [to.x, to.y] });
   if (!done) { plan = p; render(); return; }
   plan = null;
-  x = applyPlan(x, p);
+  if (p.kind === 'dequeue') removeQueued(p.index, p.impact);
+  else x = applyPlan(x, p);
   render();
 }
 
@@ -417,7 +425,7 @@ document.addEventListener('click', (e) => {
       x = toggleChoice(x, d.card!, d.opt!, d.group === '1');
       break;
     case 'clearAnswer': x = clearAnswer(x, (d.ids ?? '').split(',').filter(Boolean)); break;
-    case 'dequeue': x = dequeue(x, Number(d.k)); break;
+    case 'dequeue': removeQueued(Number(d.k)); break;
     case 'submit': {
       const before = x.turnStart;
       x = submit(x);

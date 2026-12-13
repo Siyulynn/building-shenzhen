@@ -1550,7 +1550,7 @@ export interface WorkRow {
   cancelling: boolean;                                   // R11.2: a cancel is queued for this order
   compensation?: number;                                 // R11.2: land compensation owed by this order
   byClass?: Partial<Record<string, number>>;              // R11.2: a service order's cells by land-cover class
-  gap?: { x: number; y: number };                        // R11.2: a road order's disconnected end
+  gap?: { x: number; y: number };                        // disconnected road end or waiting structure
   cells?: { x: number; y: number; stage: L }[];
 }
 function orderWhere(s: GameState, slice: Slice, o: WorksOrder): L {
@@ -1576,7 +1576,7 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
     const byClass = o.kind === 'service' && slice.tick.landcover
       ? cells.reduce((m, w) => { const k = landCoverAt(slice.tick.landcover!, w.cell); if (k) m[k] = (m[k] ?? 0) + 1; return m; },
         {} as Partial<Record<string, number>>) : undefined;
-    const start = o.kind === 'road' ? o.path?.[0]?.cell : undefined;
+    const start = o.kind === 'road' ? o.path?.[0]?.cell : o.placement?.cell;
     const gap = o.waiting === 'access' && start !== undefined ? { x: start % W, y: Math.floor(start / W) } : undefined;
     const compensation = s.fiscal.obligations
       .filter((x) => x.kind === 'compensation' && x.createdBy === `works.${o.id}`)

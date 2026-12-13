@@ -23,6 +23,20 @@ Those rules remain the regression baseline for cell actions. The milestones belo
 `[50,50]` picks 932. Test last centre, all outside edges, exact east/south limits, NaN and infinities.
 Pick the same target through both adapters after camera changes. No new actions, balance, save or replay changes.
 
+## R15 placement feedback: existing cell tools
+
+Both adapters consume a pure UI plan. Keep cell actions and v9 saves unchanged. For each accepted
+road segment show its actual oriented start and supporting cell; for structures show the selected
+attach cell (the footprint is a placeholder if no road touches it). Distinguish **built now**,
+**unfinished order** (including paused), **this turn's queue**, and **missing**. Show effective access
+separately where a different built neighbour or existing zone frontage lets construction proceed.
+Frontage is not a utility connection. A later road beside a waiting site can attach it automatically.
+Keep queue legality separate from readiness. Reuse the turn validator, its order paths and estimates;
+quote work months at full resources after access, not a completion date. Distinguish generation into
+the city pool from substation distribution. Before removing a queued road via either control, warn
+of newly invalid actions or lost connections; keep dependent orders for the player to resolve.
+These cell rules do not confer attachment in the vector pilot.
+
 ## R15 next: one road and one power station
 
 Bound the pilot to a land connection from an existing road to a `power_station` and a serviced load.

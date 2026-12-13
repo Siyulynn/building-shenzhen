@@ -8,6 +8,22 @@ import type { LocalizedString, ValidationCode } from '@sz/sim-core';
 export type L = LocalizedString;
 const l = (zh: string, en: string): L => ({ zh, en });
 
+export const PLACEMENT = {
+  allowed: l('可加入计划', 'Can queue'),
+  built: l('已通路', 'Built access now'),
+  queued: l('等本季计划的道路建到', 'Wait for queued road at'),
+  unfinished: l('等在建道路', 'Wait for road'),
+  missing: l('未接路。请修路到地块一侧，不能只接对角。', 'No connection. Extend a road to a side, not a corner.'),
+  frontage: l('可通过区块临路面施工，但尚未直接接路。', 'Work can start via zone frontage. No direct road yet.'),
+  start: l('起点', 'Start'),
+  generation: l('全市新增发电容量', 'City generation'),
+  delivery: l('配电容量（不发电）', 'Delivery only'),
+  estimate: l('接通后按足额人力、资金和材料估算，不含等待。', 'After access, with full crews, funds and materials. Excludes waits.'),
+  lost: l('撤销后，下列工程将失去道路连接，请补路。', 'These works will lose their road link. Reconnect them.'),
+  invalid: l('剩余计划将无法提交。请先撤销或重画后续道路。', 'The remaining queue cannot be submitted. Remove or redraw dependent roads.'),
+  confirm: l('保留其他工程，仍撤销这条道路？', 'Remove this road and keep the other orders?'),
+};
+
 /** Titles of the cards that systems raise (events' cards are named in content). */
 export const SYSTEM_CARDS: Readonly<Record<string, L>> = {
   'leader.shortcut': l('领导的捷径', "The leader's shortcut"),
@@ -140,13 +156,15 @@ export const TOOL: Readonly<Record<string, L>> = {
 /** What each tool does, shown in its flyout. */
 export const TOOL_HINT: Readonly<Record<string, L>> = {
   select: l('点击地块查看', 'Click a cell to inspect it'),
-  road: l('拖画道路（先横后竖）。可接已建、在建或已排队的道路；连接处建成后才能开工。',
-    'Drag across, then vertically. You can extend even a queued or unfinished road. Crews wait until it reaches the new segment.'),
+  road: l('拖画道路（先横后竖）。新路须与原路共边，不能只接角。可接在建或已排队的道路，待接点建成后开工。',
+    'Drag across, then vertically. Connect by a side, not a corner. You can extend even a queued or unfinished road. Crews wait for the connection to be built.'),
   zone: l('拖出一个矩形：划区并安排三通一平', 'Drag a rectangle: zone it and order its site formation'),
   service: l('点击区块安排三通一平；拖动只平整拖过的格', 'Click a zone to order its site formation; drag to form only the cells you drag over'),
   erase: l('点击撤销未开工的工程或本回合的指令', "Click to cancel unstarted work or this turn's orders"),
-  power: l('点击临路的地块放置变电站：把全市电力沿道路送到附近的区块', 'Click a cell beside a road to place a substation: it carries the city pool along the roads to nearby zones'),
-  station: l('点击临路的地块建电厂：建成后为全市增加电力', 'Click a cell beside a road to build a power station: once finished it adds to the city pool'),
+  power: l('点击与道路共边的空格（斜角不算）。路未建成也可排队，待路建成后开工。变电站只沿道路向附近区块配电，不发电。',
+    'Click a cell beside a road (side, not corner). You can queue now and wait for the road to be built. A substation distributes power along roads to nearby zones but generates none.'),
+  station: l('点击与道路共边的空格（斜角不算）。路未建成也可排队，待路建成后开工。电厂建成后为全市发电。',
+    'Click a cell beside a road (side, not corner). You can queue now and wait for the road to be built. A completed power station generates power for the whole city.'),
   facility: l('点击临路的地块放置公共设施', 'Click a cell beside a road to place a facility'),
 };
 /** R7 (§11.2): the visible caption above each chip stat. */
@@ -330,7 +348,6 @@ export const T = {
   zoneHasWorks: l('区块里有工程：先撤销工程', 'The zone has works: cancel them first'),
   existingStock: l('原有村镇是现有存量，不是规划', 'An existing settlement is stock, not zoning'),
   nothingToErase: l('这里没有可撤销的东西', 'Nothing to erase here'),
-  noAttachRoad: l('旁边没有道路：建成后无法供应', 'No road beside it: it will supply nothing'),
   worksQueue: l('工程队列', 'Works queue'), remaining: l('剩余费用', 'Remaining cost'),
   pause: l('暂停', 'Pause'), resume: l('恢复', 'Resume'),
   crewsInUse: l('在用施工力量／总数', 'Crews in use / total'), worksRunning: l('进行中／停滞的工程', 'Works running / stalled'),
@@ -387,7 +404,7 @@ export const T = {
   fitPlayable: l('可开发片区', 'Fit playable'), fitAll: l('全境', 'Whole city'),
   zoomIn: l('放大', 'Zoom in'), zoomOut: l('缩小', 'Zoom out'),
   mapGestureHint: l('左键拖动建设 · 右键拖动平移 · 滚轮缩放', 'Drag to build · right-drag to pan · scroll to zoom'),
-  outsidePlayable: l('不在七个可开发片区之内', 'Outside the seven playable areas'),
+  outsidePlayable: l('不在七个可开发片区之内，请在片区内选格', 'Outside the seven playable areas — choose a cell inside one'),
   frontageIfZoned: l('划区后可临路', 'Frontage if zoned'), noFrontageNear: l('附近没有临路条件', 'No road frontage nearby'),
   raised: l('提出', 'Raised'), allAnswered: l('已全部答复', 'all answered'), stacked: l('本季度共', 'This quarter:'),
   // R13: the optional-decision confirmation state
@@ -600,9 +617,9 @@ export const T = {
 /** R13 A3: a refused action's words, keyed by the sim's stable `ValidationCode` (formatValidationError adds the site). */
 export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   cell_is_road: l('该格已是道路，请选择临路的空地', 'That cell is a road — choose a cell beside a road instead'),
-  cell_holds_structure: l('该格已有设施建筑', 'That cell already holds a structure'),
-  cell_not_playable: l('该格不在可开发片区之内', 'That cell is outside the playable areas'),
-  cell_has_works: l('该格已有在建工程', 'That cell already has works underway'),
+  cell_holds_structure: l('该格已有设施建筑，请另选空格', 'That cell already holds a structure — choose an empty cell'),
+  cell_not_playable: l('该格不在可开发片区之内，请在片区内选格', 'That cell is outside the playable areas — choose a cell inside one'),
+  cell_has_works: l('该格已有在建工程，请另选空格', 'That cell already has works underway — choose an empty cell'),
   cell_already_zoned: l('该格已属于其他区块', 'That cell is already in another zone'),
   cell_not_buildable: l('该格地形不可平整建设', 'That terrain cannot be formed for building'),
   cell_already_formed: l('该格已平整、已是道路或已有工程', 'That cell is already formed, a road, or already has works'),
@@ -611,12 +628,12 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   zone_no_formable: l('该区块内没有可平整的土地', 'That zone has no formable land'),
   zone_no_cells_left: l('该区块已没有剩余待平整地块', 'That zone has no cells left for site formation'),
   zone_empty: l('划区至少需要一个可划地块', 'A zone needs at least one usable cell'),
-  road_no_new: l('这次拖画没有新增道路', 'That drag adds no new road'),
+  road_no_new: l('这次拖画没有新增道路，请从原路拖到相邻空格', 'That drag adds no new road — drag from a road into an adjacent empty cell'),
   road_needs_connection: l('每段新路至少一端须与已有或已排队的道路共边，不能只接对角。请先补上缺口。',
     'Start or end each segment next to a road, including queued roads. Share an edge, not a corner. Fill any gap first.'),
   road_crosses_self: l('道路路径不能与自身交叉', 'The road path cannot cross itself'),
   station_own_pace: l('发电厂按固定工期施工，不能加急', 'A power station builds on its own schedule and cannot be rushed'),
-  structure_needs_forex: l('外汇额度不足，无法开工建设', 'Not enough foreign-exchange quota to build this structure'),
+  structure_needs_forex: l('外汇额度不足，无法开工建设，请等额度充足后重试', 'Not enough foreign-exchange quota to build this structure — retry when you have enough'),
   high_intensity_locked: l('高强度开发尚未开放', 'High-intensity zoning is not available yet'),
   high_intensity_needs_avenue: l('高强度区块必须紧邻主干道', 'High-intensity zoning requires an avenue beside the zone'),
   cancel_no_unstarted: l('该工程此处已无未动工部分可取消', 'That works order has no unstarted work left to cancel here'),
