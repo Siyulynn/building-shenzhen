@@ -404,6 +404,7 @@ export const T = {
   fitPlayable: l('可开发片区', 'Fit playable'), fitAll: l('全境', 'Whole city'),
   zoomIn: l('放大', 'Zoom in'), zoomOut: l('缩小', 'Zoom out'),
   mapGestureHint: l('左键拖动建设 · 右键拖动平移 · 滚轮缩放', 'Drag to build · right-drag to pan · scroll to zoom'),
+  mapNavigationHint: l('右键拖动平移 · 滚轮缩放', 'Right-drag to pan · scroll to zoom'),
   outsidePlayable: l('不在七个可开发片区之内，请在片区内选格', 'Outside the seven playable areas — choose a cell inside one'),
   frontageIfZoned: l('划区后可临路', 'Frontage if zoned'), noFrontageNear: l('附近没有临路条件', 'No road frontage nearby'),
   raised: l('提出', 'Raised'), allAnswered: l('已全部答复', 'all answered'), stacked: l('本季度共', 'This quarter:'),

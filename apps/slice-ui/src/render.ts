@@ -316,7 +316,7 @@ function structureNumbers(v: View, spec: { units: number; yuan: number; capacity
   const cap = kind === 'facility' ? `${num(spec.capacity)} ${t(S.T.places)}` : `${num(spec.capacity)} kW`;
   return `<div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
     ${tr(S.T.cost, `${yuan(spec.yuan)} · $${num(spec.forex_usd ?? 0)}`)}${tr(S.T.capacityCol, cap)}
-    ${tr(S.T.buildMonthsCol, `${num(months)} ${t(S.T.month)}`)}</table>`;
+    ${tr(S.T.months, num(months))}</table>`;
 }
 
 /** The open tool's flyout: what it does, its choices, and R13 B3's pre-commit numbers. */
@@ -324,7 +324,10 @@ export function renderFlyout(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), { ui, slice } = v, k = ui.tool;
   const works = slice.params.works;
   let body = `<div class="muted">${t(S.TOOL_HINT[k]!)}</div>`;
-  if (BUILD_TOOLS.includes(k)) body += `<div class="hint gesture">${t(S.T.mapGestureHint)}</div>`;
+  if (BUILD_TOOLS.includes(k)) {
+    const drag = k === 'road' || k === 'zone' || k === 'service';
+    body += `<div class="hint gesture">${t(drag ? S.T.mapGestureHint : S.T.mapNavigationHint)}</div>`;
+  }
   body += `<label class="switch"><input type="checkbox" data-ui="details" ${ui.details ? 'checked' : ''}> ${t(S.T.showDetails)}</label>`;
   // R7 (§13 vocabulary): the Form site hint, wherever site formation is ordered
   const formation = `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationHint)}</div>`;
@@ -362,7 +365,7 @@ export function renderFlyout(v: View): string {
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
         ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${tr(S.T.floorCap, `${num(floorCap)} m²`)}
-        ${tr(S.T.buildMonthsCol, `${num(cellMonths)} ${t(S.T.month)}`)}</table>
+        ${tr(S.T.buildMonthsCol, num(cellMonths))}</table>
       ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div>` : ''}
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
       ${ui.opts.planOnly ? '' : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
@@ -388,7 +391,7 @@ export function renderFlyout(v: View): string {
           const rp = works?.roads?.classes[c], units = rp?.units_per_cell ?? works?.road.units_per_cell ?? 0;
           const months = Math.ceil(units / Math.max(1, works?.crew_per_front ?? 1));
           return `<tr><td>${t(S.ROAD_CLASS[c]!)}</td><td class="n">${yuan(units * (works?.road.yuan_per_cell ?? 0) / Math.max(1, works?.road.units_per_cell ?? 1))}</td>
-            <td class="n">${num(rp?.capacity_t_month ?? 0)} ${t(S.T.tonMonth)}</td><td class="n">${num(months)} ${t(S.T.month)}</td></tr>`;
+            <td class="n">${num(rp?.capacity_t_month ?? 0)} ${t(S.T.tonMonth)}</td><td class="n">${num(months)}</td></tr>`;
         }).join('')}</table>
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${paceRow(v)}`;
   } else if (k === 'power' || k === 'station' || k === 'facility') {
@@ -857,6 +860,7 @@ export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang' | 'ui'>, c: { x: 
   const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, index) : undefined;
   if (lc) out += ` · ${p(S.T.landCover)}${colon(lang)}${p(S.LAND_COVER[lc] ?? { zh: lc, en: lc })}`;
   for (const r of slice.startNetwork.routes) if (r.cells.includes(index)) out += ` · ${bi(r.name)} · ${p(S.T.temporaryAlignment)}`;
+  if (v.ui.tool === 'power' || v.ui.tool === 'station' || v.ui.tool === 'facility') return out;
   const spatial = constraintContext(s, slice).spatial;
   if (z && !spatial.roads.component.has(index)) {
     const reach = spatial.frontage.get(index);
