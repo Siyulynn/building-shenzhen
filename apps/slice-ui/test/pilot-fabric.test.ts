@@ -170,7 +170,7 @@ it('rebuilds the same frontage from saves and input-only replays through a stall
     expect(inspectPilot(done).power.deliveredKw).toBeGreaterThan(0);
     return done;
   }
-  const final = compare(supply(live), supply(restored), supply(rebuilt));
+  const final = compare(supply(live), reload(supply(restored)), replay(supply(rebuilt)));
   expect(final.some(p => after.some(q => q.id === p.id && q.stage !== p.stage))).toBe(true);
 });
 
