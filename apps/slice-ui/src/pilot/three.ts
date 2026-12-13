@@ -3,6 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PILOT, type PilotScenario, type PilotStationGeometry } from '@sz/sim-core';
 import { cellCentrePlan, cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Lang } from '../lang.js';
+import { derivePilotFabric } from './fabric.js';
+import { fabricModel } from './fabric-three.js';
 import { Kit, stationKit } from './station-kit.js';
 import type { Factory, Snapshot } from './types.js';
 
@@ -69,6 +71,7 @@ function positionKit(model: T.Group, station: PilotStationGeometry) {
 function works(state: Snapshot) {
   const group = new T.Group(), kit = new Kit();
   const { view, selected } = state;
+  group.add(fabricModel(derivePilotFabric(view)));
   const dependency = view.stations.find(s => s.orderId === selected)?.dependency;
   for (const edge of view.edges) {
     const { a, b, built, orderId } = edge;
