@@ -66,7 +66,6 @@ function positionKit(model: T.Group, station: PilotStationGeometry) {
 function works(state: Snapshot) {
   const group = new T.Group(), kit = new Kit();
   const { view, selected } = state;
-  group.add(fabricModel(derivePilotFabric(view)));
   const dependency = view.stations.find(s => s.orderId === selected)?.dependency;
   for (const edge of view.edges) {
     const { a, b, built, orderId } = edge;
@@ -167,7 +166,7 @@ export const createThree: Factory = (host, send) => {
   scene.add(new T.HemisphereLight('#fffcf1', '#dac9af', 1.85), sun, sun.target);
 
   let state: Snapshot, lang: Lang, width = 1, height = 1, frame = 0;
-  let board: T.Group | undefined, assets: T.Group | undefined;
+  let board: T.Group | undefined, fabric: T.Group | undefined, assets: T.Group | undefined;
   const ghosts = [stationKit(1, false, draft), stationKit(1, false, blocked)];
   scene.add(...ghosts);
   const project = ([x, z]: Pair, elevation = 0): Pair => {
@@ -395,6 +394,12 @@ export const createThree: Factory = (host, send) => {
         sun.target.position.set(x, 0, z);
         sun.position.set(x - 550, 900, z + 380);
       }
+      // Selecting a work order changes its highlight, not the surrounding buildings.
+      if (state?.view !== next.view) {
+        if (fabric) release(fabric);
+        fabric = fabricModel(derivePilotFabric(next.view));
+        scene.add(fabric);
+      }
       if (state?.view !== next.view || state.selected !== next.selected) {
         if (assets) release(assets);
         assets = works(next);
@@ -429,6 +434,7 @@ export const createThree: Factory = (host, send) => {
       controls.dispose();
       cancelAnimationFrame(frame);
       if (board) release(board);
+      if (fabric) release(fabric);
       if (assets) release(assets);
       ghosts.forEach(release);
       sun.shadow.dispose();
