@@ -22,7 +22,11 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
   document.body.append(root);
   root.showModal();
   root.oncancel = e => e.preventDefault();
-  let renderer: Renderer = createPlan(host, send);
+  const planHost = document.createElement('div'), threeHost = document.createElement('div');
+  host.append(planHost, threeHost);
+  const plan = createPlan(planHost, send);
+  let three: Renderer | undefined;
+  let renderer: Renderer = plan;
   let mode: 'plan' | 'three' = 'plan';
   let loading = false, failed = false;
   const button = (key: string, label: string, selected?: boolean) =>
@@ -74,38 +78,37 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
     paint(intent.kind === 'move' || intent.kind === 'leave');
   }
 
+  // Keep each camera at the player's last framing. The hidden view receives no pointer events or ticks.
   async function switchView(next: typeof mode): Promise<void> {
     failed = false;
     if (next === 'plan') {
       loading = false;
-      if (mode !== next) {
-        renderer.dispose();
-        host.replaceChildren();
-        renderer = createPlan(host, send);
-        mode = next;
-      }
+      renderer = plan;
+      mode = next;
     } else if (!loading && mode !== next) {
       loading = true;
       paint();
       try {
         const { createThree } = await import('./three.js');
         if (!root.open || !loading) return;
-        renderer.dispose();
-        host.replaceChildren();
-        renderer = createThree(host, send);
+        three ??= createThree(threeHost, send);
+        renderer = three;
         mode = next;
         renderer.update(controller.snapshot(), lang);
       } catch (error) {
         if (!root.open || !loading) return;
         console.error(error);
-        renderer.dispose();
-        host.replaceChildren();
-        renderer = createPlan(host, send);
+        three?.dispose();
+        three = undefined;
+        threeHost.replaceChildren();
+        renderer = plan;
         mode = 'plan';
         failed = true;
       }
       loading = false;
     }
+    planHost.style.visibility = mode === 'plan' ? 'visible' : 'hidden';
+    threeHost.style.visibility = mode === 'three' ? 'visible' : 'hidden';
     paint();
   }
 
@@ -116,14 +119,16 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
     const kind = target.dataset.pilot, orderId = Number(target.dataset.id);
     switch (kind) {
       case 'exit':
-        renderer.dispose();
+        plan.dispose();
+        three?.dispose();
         root.close();
         root.remove();
         return;
       case 'restart':
         if (!confirm(text('Discard this exercise and start over?', '放弃本次练习并重新开始？'))) return;
         controller = new PilotController(slice);
-        renderer.reset();
+        plan.reset();
+        three?.reset();
         break;
       case 'lang':
         lang = lang === 'en' ? 'zh' : 'en';
