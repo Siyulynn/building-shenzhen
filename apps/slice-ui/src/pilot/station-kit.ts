@@ -63,6 +63,35 @@ export class Kit {
 }
 
 const brick = '#b66443', concrete = '#e7d7b7', iron = '#41585a', zinc = '#78918e';
+export const stacks = [17, 25];
+
+function buildingSite(k: Kit, progress: number, h: number) {
+  // Scaffold follows the rising hall. The material hoist advances in work units,
+  // so a stalled order and a replay both show exactly the same lift.
+  const deck = Math.ceil(h / 3) * 3;
+  for (let i = -25; i <= 13; i += 4) k.box(iron, i, deck / 2, 17, 0.34, deck + 2, 0.34);
+  for (let y = 3; y <= deck; y += 3) k.box('#cc893b', -6, y, 17, 39, 0.35, 1.4);
+  const gold = '#e09b32', lift = 1 + (progress * 5 % 1) * deck;
+  for (const x of [-27.8, -25.8]) {
+    k.box(gold, x, 11, 6, 0.5, 22, 0.5);
+    k.box(iron, x, 11, 8, 0.4, 22, 0.4);
+  }
+  for (let y = 2; y < 22; y += 2) k.box(gold, -26.8, y, 6, 2.4, 0.32, 0.4);
+  k.box(gold, -19, 22, 7, 20, 1.2, 2.5);
+  k.box(iron, -27, 22.8, 7, 3.2, 1.2, 2.8);
+  k.box(iron, -26.8, (lift + 22) / 2, 10, 0.18, 22 - lift, 0.18);
+  k.box(gold, -26.8, 21.5, 9, 1.2, 0.8, 3);
+  k.box(iron, -26.8, lift, 10, 3.5, 0.55, 3.4);
+  k.box(brick, -26.8, lift + 0.8, 10, 2.9, 1.2, 2.7);
+  // Banded timber and brick stacks on the verge inside the wall.
+  for (const x of [9, 13, 17]) {
+    k.box('#76563b', x, 0.6, -16, 3.6, 0.5, 3.8);
+    for (let j = 0; j < (x === 13 ? 2 : 4); j++)
+      k.box(x === 17 ? brick : concrete, x, 1 + j * 0.48, -16, 3.2, 0.4, 3.4);
+  }
+  for (const z of [-15, -16, -17, -18]) k.box('#975939', -14, 1, z, 14, 1.1, 0.85, -0.07);
+  for (const x of [-19, -10]) k.box(iron, x, 1.6, -16.5, 0.35, 0.2, 4.7);
+}
 
 /** Local -Z faces the street. The whole kit, gatehouse and door turn as one. */
 export function stationKit(progress: number, live: boolean, ghost?: string) {
@@ -70,8 +99,14 @@ export function stationKit(progress: number, live: boolean, ghost?: string) {
   const lamp = live ? '#64df84' : '#efae40';
   const [x, z] = PILOT.localEntrance;
   // Chamfered apron; keep the paved central approach clear right up to the door.
-  k.box('#c7b99e', 0, 0.19, 0, 50, 0.32, 39.8);
-  k.box('#c7b99e', 0, 0.19, 0, 59.8, 0.32, 30);
+  const apron = progress < 1 ? '#b28e64' : '#b8aa8e';
+  k.box(apron, 0, 0.19, 0, 50, 0.32, 39.8);
+  k.box(apron, 0, 0.19, 0, 59.8, 0.32, 30);
+  for (const side of [-1, 1]) {
+    k.box('#8b755a', side * 15, 0.37, -4, 21, 0.03, 1.2, side * 0.04);
+    k.box('#927d60', side * 12, 0.37, -17.8, 14, 0.03, 0.7);
+    k.box('#657170', side * 1.2, 0.46, -12, 0.65, 0.03, 15);
+  }
   k.box(iron, x, 0.4, -12, 7, 0.08, 16);
   for (const sign of [-1, 1]) {
     k.box(concrete, sign * 14.5, 1, -19.5, 21, 1.5, 0.6);
@@ -102,7 +137,7 @@ export function stationKit(progress: number, live: boolean, ghost?: string) {
     k.box(concrete, -6, h + 2.5, 7, 33, 0.5, 6);
   }
   // Twin tapered brick stacks with painted bands, dark flues and service galleries.
-  for (const sx of [17, 25]) {
+  for (const sx of stacks) {
     k.box(brick, sx, 3, 10, 7, 6, 12);
     const rise = Math.max(0, (progress - 0.2) / 0.8) * 40;
     if (!rise) continue;
@@ -129,10 +164,6 @@ export function stationKit(progress: number, live: boolean, ghost?: string) {
     }
     for (const tz of [-11, -7]) k.box(iron, 17, 7.2, tz, 17, 0.4, 0.4);
   }
-  if (progress < 1) {
-    for (let i = -25; i <= 13; i += 4) k.box(iron, i, 9, 17, 0.4, 18, 0.4);
-    for (let y = 3; y <= 18; y += 3) k.box('#d8902b', -6, y, 17, 39, 0.4, 1.3);
-    for (let i = 0; i < 3; i++) k.box(concrete, 12 + i * 4, 1, -16, 3, 1.5, 4);
-  }
+  if (progress > 0 && progress < 1) buildingSite(k, progress, h);
   return k.finish(ghost);
 }

@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PILOT, type PilotScenario, type PilotStationGeometry } from '@sz/sim-core';
 import { cellCentrePlan, cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Lang } from '../lang.js';
-import { Kit, stationKit } from './station-kit.js';
+import { fields } from './fields.js';
+import { Kit, stacks, stationKit } from './station-kit.js';
 import type { Factory, Snapshot } from './types.js';
 
 const paper = '#fff5dc', ink = '#34494b', draft = '#087e7b', blocked = '#ba4031';
@@ -16,27 +17,20 @@ function terrain(scenario: PilotScenario) {
   const kit = new Kit(), allowed = new Set(scenario.allowedCells);
   const [cx, cz] = centre((bounds.minX + bounds.maxX) / 2, (bounds.minY + bounds.maxY) / 2);
   const w = (bounds.maxX - bounds.minX + 1) * cell, d = (bounds.maxY - bounds.minY + 1) * cell;
-  kit.box('#ad9779', cx, -5, cz, w + 3, 9, d + 3);
+  const excluded: [number, number][] = [];
+  const left = cx - w / 2, top = cz - d / 2;
+  kit.box('#ad9779', cx, -4.55, cz, w + 3, 9, d + 3);
   for (let j = bounds.minY; j <= bounds.maxY; j++) {
     for (let i = bounds.minX; i <= bounds.maxX; i++) {
       const [x, z] = centre(i, j);
       const open = allowed.has(cellIndex(i, j, SHENZHEN));
-      kit.box(open ? '#e6dbbc' : '#c5bea4', x, -0.5, z, cell - 1, 1, cell - 1);
-      if (open) {
-        // Faint quarter-hectare-side registration marks, below all reservations.
-        for (const offset of [-cell / 4, 0, cell / 4]) {
-          kit.box('#d6cca9', x + offset, 0, z, 0.38, 0.04, cell - 2);
-          kit.box('#d6cca9', x, 0, z + offset, cell - 2, 0.04, 0.38);
-        }
-      } else if (x !== scenario.load[0] || z !== scenario.load[1]) {
-        for (let n = -4; n <= 4; n++) {
-          kit.box('#b5ae94', x + n * 10, 0, z + n * 10, 1.1, 0.05,
-            (cell - 3 - Math.abs(n) * 20) * Math.SQRT2, -Math.PI / 4);
-        }
+      if (!open && (x !== scenario.load[0] || z !== scenario.load[1])) {
+        excluded.push([x - left, z - top]);
         // Small stands on the excluded tiles only; no implied roads across the site.
         const seed = (i * 13 + j * 7) % 11;
         for (let n = 0; n < seed; n++) {
-          const tx = x + (seed * 21 + n * 17) % 68 - 34, tz = z + (seed * 7 + n * 31) % 64 - 32;
+          const tx = x + seed * 5 - 25 + Math.sin(n * 5) * 14;
+          const tz = z + (seed * 13) % 50 - 25 + Math.cos(n * 3.7) * 13;
           kit.drum('#776348', tx, 2, tz, 0.7, 4);
           kit.drum(n % 2 ? '#859569' : '#728962', tx, 6, tz, 4 + n % 3, 8 + n % 4, 0.4);
         }
@@ -45,7 +39,6 @@ function terrain(scenario: PilotScenario) {
   }
   // The load is a small works compound, wholly inside its reserved hectare.
   const [x, z] = scenario.load;
-  kit.box('#c6bba1', x, 0, z, cell - 2, 0.2, cell - 2);
   for (const dz of [-26, 1, 28]) {
     kit.box('#ce9476', x - 6, 4, z + dz, 60, 8, 18);
     for (let dx = -33; dx < 24; dx += 6) {
@@ -58,7 +51,9 @@ function terrain(scenario: PilotScenario) {
   kit.drum(ink, x + 35, 7, z - 26, 2, 14);
   kit.drum('#bd6747', x + 35, 16, z - 26, 6, 6);
   kit.drum(ink, x + 35, 20, z - 26, 6.5, 2, 0.15);
-  return kit.finish();
+  const ground = fields(w, d, cell, excluded, x - left, z - top);
+  ground.position.set(cx, 0, cz);
+  return kit.finish().add(ground);
 }
 
 function positionKit(model: T.Group, station: PilotStationGeometry) {
@@ -72,6 +67,21 @@ function works(state: Snapshot) {
   const dependency = view.stations.find(s => s.orderId === selected)?.dependency;
   for (const edge of view.edges) {
     const { a, b, built, orderId } = edge;
+    if (built || edge.unitsDone) {
+      // Scuff only the graded length. Keep shoulders below selection and outside the asphalt.
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+      const graded = built ? length : length * edge.unitsDone / edge.unitsTotal;
+      const yaw = Math.atan2(dx, dz);
+      for (let m = 0; m < graded; m += 13) {
+        const run = Math.min(13, graded - m), t = (m + run / 2) / length;
+        for (const side of [-1, 1]) {
+          const wear = Math.sin(a[0] + a[1] + m * 7 + side * 2);
+          const width = 3 + wear * 1.4, offset = side * (roadWidth + width) / 2;
+          kit.box(wear > 0 ? '#ae8558' : '#bd9866', a[0] + dx * t + dz / length * offset,
+            0.025, a[1] + dz * t - dx / length * offset, width, 0.04, run, yaw);
+        }
+      }
+    }
     if (orderId === selected || orderId === dependency) {
       kit.stripe('#f9cb64', a, b, 0.09, roadWidth + 6);
     }
@@ -113,13 +123,16 @@ function release(group: T.Group) {
   group.removeFromParent();
   const materials = new Set<T.Material>();
   group.traverse(obj => {
-    if (obj instanceof T.InstancedMesh) {
-      obj.dispose();
+    if (obj instanceof T.Mesh) {
+      if (obj instanceof T.InstancedMesh) obj.dispose();
       obj.geometry.dispose();
       materials.add(obj.material);
     }
   });
-  materials.forEach(m => m.dispose());
+  materials.forEach(m => {
+    if (m instanceof T.MeshStandardMaterial) m.map?.dispose();
+    m.dispose();
+  });
 }
 
 export const createThree: Factory = (host, send) => {
@@ -167,6 +180,25 @@ export const createThree: Factory = (host, send) => {
     const text = (en: string, zh: string) => lang === 'zh' ? zh : en;
     const scale = camera.zoom * width / (camera.right - camera.left);
     ctx.clearRect(0, 0, width, height);
+    // A still wash from each live flue, below all interaction ink. No animation
+    // clock: activity advances with the exercise, including in reduced-motion mode.
+    for (const s of view.stations) {
+      if (!s.connected) continue;
+      const angle = s.rotation * Math.PI / 2;
+      for (const sx of stacks) {
+        const x = s.anchor[0] + sx * Math.cos(angle) - 10 * Math.sin(angle);
+        const z = s.anchor[1] + sx * Math.sin(angle) + 10 * Math.cos(angle);
+        for (let i = 0; i < 10; i++) {
+          const [u, v] = project([x + i ** 1.5, z + Math.sin(i + sx)], 47 + i * 2.6);
+          const r = scale * (2.5 + i * 1.2);
+          const mist = ctx.createRadialGradient(u, v, 0, u, v, r);
+          mist.addColorStop(0, `rgba(242,239,220,${0.62 - i * 0.055})`);
+          mist.addColorStop(1, 'rgba(242,239,220,0)');
+          ctx.fillStyle = mist;
+          ctx.fillRect(u - r, v - r, 2 * r, 2 * r);
+        }
+      }
+    }
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     targets.length = 0;
