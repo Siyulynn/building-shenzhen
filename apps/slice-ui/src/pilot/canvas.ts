@@ -18,6 +18,7 @@ export const createPlan: Factory = (host, send) => {
   host.append(canvas);
   const ctx = canvas.getContext('2d')!;
   let width = 0, height = 0, zoom = 1, centre = middle(nw, se);
+  let fitting = true;
   let state: Snapshot | undefined, lang: Lang = 'en';
   let drag: { id: number; start: Pair; origin: Pair; moved: boolean } | undefined;
   const t = (en: string, zh: string) => lang === 'en' ? en : zh;
@@ -245,17 +246,17 @@ export const createPlan: Factory = (host, send) => {
   }
 
   function reset() {
+    fitting = true;
     centre = middle(nw, se);
     zoom = Math.max(0.1, Math.min((width - 32) / (se[0] - nw[0]), (height - 32) / (se[1] - nw[1])));
     draw();
   }
   function resize() {
-    const initial = !width || !height;
     width = host.clientWidth;
     height = host.clientHeight;
     canvas.width = Math.round(width * devicePixelRatio);
     canvas.height = Math.round(height * devicePixelRatio);
-    if (initial) reset(); else draw();
+    if (fitting) reset(); else draw();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(host);
@@ -288,6 +289,7 @@ export const createPlan: Factory = (host, send) => {
     const dx = pos[0] - drag.start[0], dy = pos[1] - drag.start[1];
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag.moved = true;
+    fitting = false;
     centre = [drag.origin[0] - dx / zoom, drag.origin[1] - dy / zoom];
     draw();
   };
@@ -308,6 +310,7 @@ export const createPlan: Factory = (host, send) => {
   canvas.onwheel = e => {
     e.preventDefault();
     if (drag) return;
+    fitting = false;
     const pos = local(e), before = world(pos);
     const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1);
     zoom = clamp(zoom * Math.exp(-delta * 0.0018), 0.1, 8);
@@ -324,6 +327,7 @@ export const createPlan: Factory = (host, send) => {
       draw();
     },
     focus(p) {
+      fitting = false;
       centre = p;
       zoom = Math.max(zoom, 2);
       draw();
