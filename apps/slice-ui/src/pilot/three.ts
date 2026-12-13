@@ -312,8 +312,16 @@ export const createThree: Factory = (host, send) => {
       annotations();
     });
   }
-  controls.addEventListener('change', schedule);
+  let cameraFrame = Symbol();
+  let down: PointerEvent | undefined;
+  function cameraChanged() {
+    cameraFrame = Symbol();
+    down = undefined;
+    schedule();
+  }
+  controls.addEventListener('change', cameraChanged);
   function resize() {
+    cameraFrame = Symbol();
     width = Math.max(1, host.clientWidth);
     height = Math.max(1, host.clientHeight);
     const ratio = Math.min(2, window.devicePixelRatio);
@@ -358,7 +366,6 @@ export const createThree: Factory = (host, send) => {
     return p ? [p.x, p.z] : undefined;
   }
   const events = new AbortController(), options = { signal: events.signal };
-  let down: PointerEvent | undefined;
   canvas.addEventListener('pointerdown', e => {
     down = e.isPrimary && e.button === 0 ? e : undefined;
   }, options);
@@ -372,9 +379,11 @@ export const createThree: Factory = (host, send) => {
     if (down?.pointerId !== e.pointerId) return;
     down = undefined;
     const point = pick(e);
-    if (point) send({ kind: 'click', point });
+    if (point) send({ kind: 'click', point, pointer: {
+      pixel: [e.clientX, e.clientY], time: e.timeStamp, frame: cameraFrame,
+    } });
   }, options);
-  canvas.addEventListener('pointercancel', () => { down = undefined; }, options);
+  canvas.addEventListener('pointercancel', cameraChanged, options);
   canvas.addEventListener('pointerleave', () => send({ kind: 'leave' }), options);
 
   return {
@@ -416,7 +425,7 @@ export const createThree: Factory = (host, send) => {
     dispose() {
       observer.disconnect();
       events.abort();
-      controls.removeEventListener('change', schedule);
+      controls.removeEventListener('change', cameraChanged);
       controls.dispose();
       cancelAnimationFrame(frame);
       if (board) release(board);

@@ -11,7 +11,8 @@ or refreshing discards it. It never changes your campaign or save slots.
 1. **Draw the road.** Switch to **2D plan / 2D 规划** and choose **1 · Road / 1 · 修路**. Click the
    解放路 Jiefang Rd gateway, then the **Road target / 道路目标点** 400 m north. Use **Undo / 撤销**
    to remove a point or `Esc` to clear the draft. Check the ¥120,000 quote and press `Enter`
-   or **Confirm / 确认下单**. Only clicked points count.
+   or **Confirm / 确认下单**. In either view you can also double-click the endpoint to place
+   and confirm it, or double-click the last fixed point. Only clicked points count.
 2. **Place the station.** Switch to **3D build / 3D 建设**. Both views share drafts and orders.
    Choose **2 · Special buildings → Power station / 2 · 特殊建筑 → 发电站**. Hover just east
    of the road, about 100 m south of its north end. Press `R` three times from 0° to face west.

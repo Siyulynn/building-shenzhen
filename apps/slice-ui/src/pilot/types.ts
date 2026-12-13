@@ -15,9 +15,15 @@ export interface Snapshot {
   refusal?: PilotRefusal;
   guide?: 'axis' | 'node' | 'rotate' | 'attached' | 'nearer';
 }
+export interface ClickSample {
+  pixel: Pair;
+  time: number;
+  frame: symbol; // unique to a renderer and its current camera pose
+}
 export type Intent =
   | { kind: 'tool'; tool: Tool }
-  | { kind: 'move' | 'click'; point: Pair }
+  | { kind: 'move'; point: Pair }
+  | { kind: 'click'; point: Pair; pointer?: ClickSample }
   | { kind: 'undo' | 'clear' | 'rotate' | 'commit' | 'leave' }
   | { kind: 'select'; orderId: number }
   | { kind: 'control'; command: PilotCommand }

@@ -51,8 +51,8 @@ function draft(s: Snapshot, t: Text): string {
     ? !s.points.length
       ? t('Click the gateway, then the target 400 m north. Nodes snap within 8 m.', '先点接入点，再点北侧 400 米处的目标。距节点 8 米内自动吸附。')
       : fixed
-        ? t('Enter confirms fixed points. Click to extend or move off the map to review.', '按 Enter 确认已定点。点击可延伸，移出地图可核对。')
-        : t('Click again to fix the next point. Aim north for the example route.', '再次点击确定下一点。示例路线向北延伸。')
+        ? t('Double-click the last point or press Enter to confirm. Click elsewhere to extend.', '双击末点或按 Enter 确认。点击别处可延伸。')
+        : t('Click to add a bend or double-click the endpoint to confirm. Aim north for the example route.', '单击添加转折点，双击终点确认。示例路线向北延伸。')
     : s.view.stations.length && !p
       ? t('Select a queued order to inspect it, or hover to plan another station.', '选择工单查看详情，或移动鼠标规划另一座电站。')
     : s.pinned
