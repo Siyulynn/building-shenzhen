@@ -153,10 +153,95 @@ Pause the road: locate the stalled station from the queue, resume, advance and i
 Headless fixtures must also prove corner isolation, crossing refusal, split conservation, rotated collisions,
 duplicate/stale rejection without bills, cancellation and supply loss/recovery.
 
+## R16 — a city that resumes in place
+
+Persist the controlled construction exercise first. Its gateway, funded opening and monthly works
+clock belong to that scenario. Campaign `sz-save` v9, migrations, action log and historical runs keep
+their cell semantics. Neither loader accepts the other format. Never infer vector geometry from old
+road cells, run pathless orders through campaign `step`, or add exercise money to a campaign.
+
+### 1. Headless checkpoint and replay (integration)
+
+Public synchronous exports from `@sz/sim-core`; the browser stores the returned JSON text verbatim.
+
+```ts
+savePilot(session: PilotSession): string
+loadPilot(slice: Slice, text: string): PilotSession
+exportPilotReplay(session: PilotSession): string
+replayPilot(slice: Slice, text: string): PilotSession
+
+type PilotInput =
+  | { kind: 'commit'; proposal: PilotProposal }
+  | { kind: 'control'; command: PilotCommand }
+  | { kind: 'advance'; months: number }
+```
+
+- **Shared header:** `format` (`sz-pilot-save` or `sz-pilot-replay`), `version: 1`, `content`
+  (all `Slice.content` hashes), `rulesHash` (SHA-256 of canonical pilot constants and explicit
+  rules revision; bump for semantic changes), `revision` and elapsed `month`. The fixture consumes
+  no random draws. Identical inputs give identical text; no timestamps or device details.
+- **Journal:** both carry `inputs: PilotInput[]` from creation, detached on acceptance, in execution
+  order. Record requested geometry including explicit junction indices, never renderer hits or
+  preview results. Rejects, stale previews and zero-month advances leave no entry. Replay from
+  `createPilot(slice)` through the same commit (current revision), control and advance operations.
+  An advance by n adds n revisions and runs n month-start access snapshots. Continue the same history
+  after loading; replay text carries no final state to copy.
+- **Checkpoint only:** also store the authoritative graph and mutable simulation state. Preserve
+  nodes, edges, stations, gateway switch, every next-free ID, order links, parent/root IDs and spans,
+  geometry and attachment, built flags, progress and bills. Keep date, full queue including wait,
+  pause, cancelled and completed records, balances, ledger references and obligations. Immutable
+  inputs and area cells can be reconstituted from the matching slice. Never reconstruct counters
+  from survivors. Retired parents need not be live; their splits remain reproducible in the journal.
+- **Restore:** validate before returning a fresh session. Throw on malformed text, wrong kind,
+  unsupported version, mismatched inputs, invalid references, impossible operations or inconsistent
+  checkpoint/history. Comparing the checkpoint with a deterministic replay is acceptable for this
+  bounded exercise. Rebuild graph connectivity, reservations, spatial views and supply; keep the
+  last tick's wait result even when access just opened. No time passes or money posts on restore.
+  No persisted meshes, caches, content callbacks, camera, draft or selection.
+
+### 2. Parallel consumers
+
+- **Organic fabric:** use `derivePilotFabric(view: PilotView)` as a pure projection of committed
+  simulation facts. Own a separate fabric module, fixtures and the exercise Canvas/Three drawing
+  paths (`apps/slice-ui/src/pilot/{canvas,three}.ts` and supporting art). Both views read the same
+  identities. Follow [construction §2](buildings-and-construction.md)'s untracked principle:
+  deterministic local variation keyed by place/owner, not frame, camera, array position or a
+  fresh monthly seed. Show uneven existing clusters, incremental work and additions around access;
+  retain recognisable footprints and older layers across unrelated builds, stalls and reload.
+  Respect exclusions, footprints and rights of way; distinguish illustrative context from selectable
+  work. No second land, population, service or capacity ledger. Test stable IDs and positions before
+  and after local change and reload. Document any additional fabric schema before coding it.
+- **Visible save/resume:** own `apps/slice-ui/src/pilot/` controller, mount, panels, storage, labels,
+  styling and UI tests. Use the four exports above as needed, with one dedicated local exercise slot
+  `sz-pilot-save-v1`, separate from campaign saves. Offer explicit Save and Resume after reopening,
+  show saved month, success, unavailable storage and incompatible/corrupt data in both languages.
+  Replace the controller session only on success, reset stale interaction state and refresh both
+  views and inspector. Failure preserves live play and existing save; saving excludes uncommitted
+  drafts. Verify a stalled save across teardown/reopen through to delivered power. Coordinate pointer
+  handlers separately with the double-click change; it is not a persisted input.
+
+### 3. Acceptance fixtures and integration gate
+
+Use the R15 `pilot.test.ts` geometry and rates. At each checkpoint compare uninterrupted, loaded
+and independently replayed branches immediately and after each subsequent tick: canonical state,
+queue, IDs, ledger, attachments, reachable capacity and delivered kW. Save again after new inputs.
+
+1. Pause the example road for three months with its station queued. Resume for two months: the
+   finished road has spent ¥120,000, the station zero. Advance once, disconnect for two months
+   and save stalled at 30 units / ¥62,500. Reconnect; after 23 working months deliver 1,200 kW.
+   Toggle the gateway off and on at fixed time without duplicating maintenance or capacity.
+2. Split at world y=37327 after month 1 and separately after month 26. Preserve `[0,173]` and
+   `[173,400]`, station on the latter at 127 m, original work and bill totals. Split a child again;
+   verify root and immediate parent, through access and fresh IDs after reload.
+3. Refuse cancellation with dependents. Cancel in legal order after partial multi-leg work; retain
+   the built leg and sunk cost, release unfinished space, rebuild without ID reuse. Check station
+   forex refund before work versus after work. Rejected duplicate and stale commits cannot change text.
+4. Reject corrupted or mismatched headers, journal and checkpoint. Run campaign migrations,
+   historical goldens and `npm run check` without rebasing expected numbers. Exercise save → reopen
+   → resume in both views; verify the same evolving streetscape and no campaign-slot collision.
+
 ## Later gates
 
-- **R16 — persistence:** version records and input hashes; retain old cell saves without inventing geometry.
-  Round-trip a stalled order and split lineage; rebuild derived views and compare resumed and replayed ticks.
 - **R17 — live view:** switch Canvas strategic planning ↔ Three.js building mid-draft without losing selection,
   time or orders. Test identical commands and results in either view. Keep the standalone atlas and its
   provenance inspectable; reference geometry never silently becomes live stock.
