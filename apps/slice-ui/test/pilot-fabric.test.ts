@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { SHENZHEN, type Pair } from '@sz/spatial';
 import {
-  advancePilot, commitPilot, controlPilot, createPilot, inspectPilot, PILOT,
+  advancePilot, commitPilot, controlPilot, createPilot, exportPilotReplay, inspectPilot, loadPilot, PILOT,
+  replayPilot, savePilot,
   type PilotProposal, type PilotSession, type PilotView,
 } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
@@ -126,6 +127,51 @@ it('grows in place with accomplished work, including across pauses and loss of s
     expect(after).not.toEqual(before);
     expect(after.every((p, i) => stages.indexOf(p.stage) >= stages.indexOf(before[i]!.stage))).toBe(true);
   }
+});
+
+it('rebuilds the same frontage from saves and input-only replays through a stall, split and supply', () => {
+  function gateway(s: PilotSession, online: boolean) {
+    const result = controlPilot(s, { kind: 'gateway', online });
+    if (!result.ok) throw new Error(result.code);
+    return result.session;
+  }
+  const opening = new Set(plots(createPilot(slice)).map(p => p.id));
+  function compare(live: PilotSession, saved: PilotSession, replay: PilotSession) {
+    const fabric = check(inspectPilot(live));
+    expect(plots(saved)).toEqual(fabric);
+    expect(plots(replay)).toEqual(fabric);
+    const frontage = fabric.filter(p => !opening.has(p.id));
+    expect(frontage.length).toBeGreaterThan(0);
+    return frontage;
+  }
+
+  const mid = advancePilot(reserve(street()), 12);
+  const stalled = advancePilot(gateway(mid, false), 2);
+  const view = inspectPilot(stalled);
+  const order = view.queue.find(o => o.id === view.stations[0]!.orderId)!;
+  expect(order.waiting).toBe('access');
+  expect(order.unitsDone).toBeGreaterThan(0);
+  expect(order.unitsDone).toBeLessThan(order.unitsTotal);
+  const reload = (s: PilotSession) => loadPilot(slice, savePilot(s));
+  const replay = (s: PilotSession) => replayPilot(slice, exportPilotReplay(s));
+  const saved = reload(stalled), replayed = replay(stalled);
+  const before = compare(stalled, saved, replayed);
+
+  const split = (s: PilotSession) => place(gateway(s, true), {
+    kind: 'road', points: [[39000, 37327], [39040, 37327]], junctions: [0],
+  });
+  const live = split(stalled), restored = reload(split(saved)), rebuilt = replay(split(replayed));
+  expect(inspectPilot(live).stations[0]!.edgeId).not.toBe(view.stations[0]!.edgeId);
+  const after = compare(live, restored, rebuilt);
+  expect(before).toEqual(expect.arrayContaining(after));
+
+  function supply(s: PilotSession) {
+    const done = advancePilot(s, 12);
+    expect(inspectPilot(done).power.deliveredKw).toBeGreaterThan(0);
+    return done;
+  }
+  const final = compare(supply(live), supply(restored), supply(rebuilt));
+  expect(final.some(p => after.some(q => q.id === p.id && q.stage !== p.stage))).toBe(true);
 });
 
 it('preserves distant frontage through a split and unrelated build regardless of input order', () => {
