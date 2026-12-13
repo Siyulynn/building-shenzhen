@@ -1,5 +1,5 @@
 import {
-  PILOT, advancePilot, commitPilot, controlPilot, createPilot, inspectPilot, pilotStationAnchor, previewPilot,
+  PILOT, advancePilot, commitPilot, controlPilot, createPilot, inspectPilot, pilotStationAnchor, previewPilot, savePilot,
   type PilotEdge, type PilotProposal, type PilotSession, type PilotView, type Slice,
 } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
@@ -72,9 +72,13 @@ export class PilotController {
   private refusal?: Snapshot['refusal'];
   private guide?: Snapshot['guide'];
 
-  constructor(slice: Slice) {
-    this.session = createPilot(slice);
+  constructor(slice: Slice, session = createPilot(slice)) {
+    this.session = session;
     this.view = inspectPilot(this.session);
+  }
+
+  save(): string {
+    return savePilot(this.session);
   }
 
   location(orderId: number): Pair | undefined {

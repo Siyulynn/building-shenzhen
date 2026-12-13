@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PILOT } from '@sz/sim-core';
+import { PILOT, loadPilot } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { PilotController } from '../src/pilot/controller.js';
 
@@ -65,7 +65,7 @@ it('pins the cursor side, rotates in place, and only attaches close to the road'
   expect(c.snapshot().view.stations).toHaveLength(0);
 });
 
-it('shares queue and map selection, reports refusals and resumes a stalled dependency', () => {
+function pausedStreetWithStation() {
   const c = street();
   c.dispatch({ kind: 'commit' });
   const road = c.snapshot().selected!;
@@ -75,6 +75,11 @@ it('shares queue and map selection, reports refusals and resumes a stalled depen
   for (let i = 0; i < PILOT.stationRotation; i++) c.dispatch({ kind: 'rotate' });
   c.dispatch({ kind: 'commit' });
   const station = c.snapshot().selected!;
+  return { c, road, station };
+}
+
+it('shares queue and map selection, reports refusals and resumes a stalled dependency', () => {
+  const { c, road, station } = pausedStreetWithStation();
   expect(c.location(station)).toEqual(PILOT.stationAnchor);
   c.dispatch({ kind: 'control', command: { kind: 'cancel', orderId: road } });
   expect(c.snapshot().refusal).toBe('has_dependents');
@@ -90,4 +95,36 @@ it('shares queue and map selection, reports refusals and resumes a stalled depen
   c.dispatch({ kind: 'control', command: { kind: 'resume', orderId: road } });
   c.dispatch({ kind: 'advance', months: 60 });
   expect(c.snapshot().view.power.deliveredKw).toBe(PILOT.demandKw);
+});
+
+it('resumes month 8 without the draft and delivers after 23 working months without rebilling', () => {
+  const { c, road, station } = pausedStreetWithStation();
+  c.dispatch({ kind: 'advance', months: 3 });
+  c.dispatch({ kind: 'control', command: { kind: 'resume', orderId: road } });
+  c.dispatch({ kind: 'advance', months: 3 });
+  c.dispatch({ kind: 'control', command: { kind: 'gateway', online: false } });
+  c.dispatch({ kind: 'advance', months: 2 });
+  const stalled = c.snapshot().view;
+  expect(stalled).toMatchObject({ month: 8, general: 2817500 });
+  expect(stalled.queue.find(o => o.id === station)).toMatchObject({ waiting: 'access', unitsDone: 30, spent: 62500 });
+
+  const committed = c.save();
+  c.dispatch({ kind: 'tool', tool: 'station' });
+  c.dispatch({ kind: 'click', point: PILOT.stationAnchor });
+  c.dispatch({ kind: 'commit' }); // occupied footprint
+  const text = c.save();
+  expect(text).toBe(committed);
+  expect(c.snapshot()).toMatchObject({ pinned: true, selected: station, rotation: PILOT.stationRotation });
+  expect(c.snapshot().refusal).toBeDefined();
+
+  const resumed = new PilotController(slice, loadPilot(slice, text));
+  expect(resumed.snapshot()).toEqual({ ...new PilotController(slice).snapshot(), view: stalled });
+  resumed.dispatch({ kind: 'control', command: { kind: 'gateway', online: true } });
+  resumed.dispatch({ kind: 'advance', months: 22 });
+  expect(resumed.snapshot().view.power.deliveredKw).toBe(0);
+  resumed.dispatch({ kind: 'advance', months: 1 });
+  const done = resumed.snapshot().view;
+  expect(done).toMatchObject({ month: 31, general: 1380000, power: { deliveredKw: 1200 } });
+  expect(done.queue.find(o => o.id === road)?.spent).toBe(120000);
+  expect(done.queue.find(o => o.id === station)?.spent).toBe(1500000);
 });
