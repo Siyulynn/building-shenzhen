@@ -5,12 +5,13 @@ import { moneyForProjects, post } from '../fiscal.js';
 import { isFormable, landCoverAt } from '../landcover.js';
 import { allocateUtility } from '../network.js';
 import type { WorksContent } from '../orders.js';
+import type { SaveContent } from '../save.js';
 import { cloneState, createInitialState, type GameState } from '../state.js';
 import { allocatePool } from '../systems/projects.js';
 import { liveOrder, spatialViews, type WorksOrder } from '../works.js';
 import { cellsOfRuns, runsOfCells } from '../zones.js';
 import {
-  PILOT, type PilotCommand, type PilotOrder, type PilotPreview, type PilotProposal,
+  PILOT, type PilotCommand, type PilotInput, type PilotOrder, type PilotPreview, type PilotProposal,
   type PilotResult, type PilotScenario, type PilotView,
 } from './contract.js';
 import { validateGeometry } from './geometry.js';
@@ -21,6 +22,8 @@ export interface PilotSession {
   graph: PilotGraph;
   scenario: PilotScenario;
   content: WorksContent;
+  hashes: SaveContent;
+  inputs: readonly PilotInput[];
   revision: number;
 }
 
@@ -52,6 +55,7 @@ export function createPilot(slice: Slice): PilotSession {
   };
   const { demandKw, roadEnd, stationAnchor, stationRotation } = PILOT;
   return { state, graph, content: { params, network, works }, revision: 0,
+    hashes: { ...slice.content }, inputs: [],
     scenario: { allowedCells, gateway: PILOT.gateway, load: PILOT.load, demandKw, roadEnd, stationAnchor, stationRotation } };
 }
 
@@ -65,8 +69,24 @@ function copyGraph(g: PilotGraph): PilotGraph {
   };
 }
 
-function fork(s: PilotSession): PilotSession {
-  return { ...s, graph: copyGraph(s.graph), state: cloneState(s.state), revision: s.revision + 1 };
+// A preview is structurally a proposal. Journal only the requested fields.
+function copyInput(input: PilotInput): PilotInput {
+  const { kind } = input;
+  if (kind === 'advance') return { kind, months: input.months };
+  if (kind === 'control') {
+    const c = input.command;
+    return { kind, command: c.kind === 'gateway'
+      ? { kind: c.kind, online: c.online } : { kind: c.kind, orderId: c.orderId } };
+  }
+  const p = input.proposal;
+  return { kind, proposal: p.kind === 'road'
+    ? { kind: p.kind, points: p.points.map(copyPoint), ...(p.junctions ? { junctions: [...p.junctions] } : {}) }
+    : { kind: p.kind, anchor: copyPoint(p.anchor), rotation: p.rotation, edgeId: p.edgeId } };
+}
+
+function fork(s: PilotSession, input: PilotInput): PilotSession {
+  return { ...s, graph: copyGraph(s.graph), state: cloneState(s.state), revision: s.revision + 1,
+    hashes: { ...s.hashes }, inputs: [...s.inputs.map(copyInput), copyInput(input)] };
 }
 
 export function inspectPilot({ state, graph, content, scenario, revision }: PilotSession): PilotView {
@@ -136,7 +156,7 @@ export function commitPilot(session: PilotSession, proposal: PilotProposal, revi
   if (revision !== session.revision) return { ok: false, session, code: 'stale' };
   const p = previewPilot(session, proposal);
   if (!p.ok) return { ok: false, session, code: p.code };
-  const next = fork(session), { state, graph, content } = next;
+  const next = fork(session, { kind: 'commit', proposal }), { state, graph, content } = next;
   const id = state.nextOrderId++;
   const order: WorksOrder = { id, kind: p.kind === 'road' ? 'road' : 'structure', committed: state.date,
     priority: 'normal', paused: false, stage: 'queued', unitsTotal: p.units, unitsDone: 0, budget: p.cost, spent: 0 };
@@ -154,7 +174,7 @@ export function commitPilot(session: PilotSession, proposal: PilotProposal, revi
 }
 
 export function controlPilot(session: PilotSession, command: PilotCommand): PilotResult<PilotSession> {
-  const next = fork(session), { state, graph } = next;
+  const next = fork(session, { kind: 'control', command }), { state, graph } = next;
   if (command.kind === 'gateway') graph.gatewayOnline = command.online;
   else {
     const o = state.worksOrders.find(x => x.id === command.orderId);
@@ -182,7 +202,7 @@ export function controlPilot(session: PilotSession, command: PilotCommand): Pilo
 export function advancePilot(session: PilotSession, months = 1): PilotSession {
   if (!Number.isSafeInteger(months) || months < 0) throw new RangeError('Expected whole non-negative months');
   if (!months) return session;
-  const next = fork(session), { state, graph, content } = next;
+  const next = fork(session, { kind: 'advance', months }), { state, graph, content } = next;
   next.revision = session.revision + months;
   for (let i = 0; i < months; i++) {
     const access = new Map(state.worksOrders.filter(liveOrder).map(o => [o.id, usable(next, o)]));

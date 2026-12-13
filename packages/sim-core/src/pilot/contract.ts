@@ -31,6 +31,10 @@ export type PilotProposal = PilotRoadProposal | PilotStationProposal;
 export type PilotCommand =
   | { kind: 'pause' | 'resume' | 'cancel'; orderId: number }
   | { kind: 'gateway'; online: boolean };
+export type PilotInput =
+  | { kind: 'commit'; proposal: PilotProposal }
+  | { kind: 'control'; command: PilotCommand }
+  | { kind: 'advance'; months: number };
 
 export type PilotRefusal =
   | 'stale' | 'invalid_point' | 'too_short' | 'zero_length' | 'self_intersection'
