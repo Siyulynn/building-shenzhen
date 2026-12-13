@@ -101,7 +101,10 @@ advancePilot(session: PilotSession, months = 1): PilotSession
   miss. Only adjacent segments, shared nodes and these explicit splits authorise local join overlap;
   each new outward ray must make at least 30° with every other outward ray at that join (check both
   halves of a split). This bounds shared pavement to within `6 / sin(15°)` metres of the join and
-  rules out backtracking and coincident runs. Resolve prior conflicts across the whole proposal by
+  rules out backtracking and coincident runs. A narrower angle returns `overlap` against an existing
+  edge or `self_intersection` within a draft: widen the angle or continue straight. This exception
+  applies only to the two segments at that join; all other buffers still need full clearance.
+  Resolve prior conflicts across the whole proposal by
   ascending order ID, then asset ID, before draft self-overlap. Require a connection into the gateway-rooted
   graph, allowing queued dependencies. Only built edges reachable from the online gateway confer access.
 - Use normal street and station works rates. One order gets at most one front's crew per month across

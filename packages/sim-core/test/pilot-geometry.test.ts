@@ -19,8 +19,14 @@ describe('pilot metre geometry', () => {
       kind: 'road', points: [edge.a, [106 + dx, 110]],
     });
     expect(branch(1).code).toBe('overlap');
+    // tan(30°) is irrational: 23/40 and 24/40 bracket it on the integer grid.
     expect(branch(23).code).toBe('overlap');
     expect(branch(24).code).toBeUndefined();
+    const tee = { kind: 'road', points: [[106, 100], [140, 100]], junctions: [0] } as const;
+    expect(validateGeometry(view, tee).code).toBeUndefined();
+    // The T only authorises contact at its own node. A later return must still clear the trunk.
+    expect(validateGeometry(view, { ...tee, points: [...tee.points, [140, 130], [117, 130]] }).code)
+      .toBe('overlap');
     for (const y of [80, 120]) {
       expect(validateGeometry(view, {
         kind: 'road', points: [[107, y], [106, 100]], junctions: [1],
