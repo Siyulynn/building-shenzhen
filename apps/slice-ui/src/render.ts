@@ -18,7 +18,7 @@ import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
-  reviewView, readinessView, siteName, teamsView, verdictView, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
+  reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
@@ -485,7 +485,7 @@ export function renderInspector(v: View): string {
         ${c.structure.capacity ? tr(S.T.structCapacity, pick(c.structure.capacity, v.lang)) : ''}
         <tr><td>${t(S.T.attachedRoad)}</td><td class="n">${c.structure.attach[0]},${c.structure.attach[1]} · ${t(c.structure.attachedToRoad ? S.T.roadAccess : S.T.noRoadAccess)}</td></tr>` : ''}
       ${c.progress ? `<tr><td>${t(S.T.progress)}${bar(c.progress.done / c.progress.total)}</td><td class="n">${num(c.progress.done)} / ${num(c.progress.total)}</td></tr>` : ''}
-      ${tr(S.T.roadAccess, c.frontage ? `${t(S.T.depth)} ${c.frontage.depth} / ${c.frontage.max}`
+      ${tr(S.T.roadAccess, c.roadOnCell ? t(c.roadOnCell) : c.frontage ? `${t(S.T.depth)} ${c.frontage.depth} / ${c.frontage.max}`
         : c.prospectiveFrontage ? `${t(S.T.frontageIfZoned)} · ${t(S.T.depth)} ${c.prospectiveFrontage.depth} / ${c.prospectiveFrontage.max}`
         : `${t(S.T.noFrontageNear)} (${slice.startNetwork.maxFrontageDepth})`)}
       ${tr(S.T.supplied, share)}</table>
@@ -848,26 +848,30 @@ export function renderVerdict(v: View): string | undefined {
 export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang' | 'ui'>, c: { x: number; y: number; area: number }): string {
   const { x, slice, lang } = v, s = x.state, p = (l: L) => pick(l, lang);
   const z = s.zones.find((q) => q.runs.some(([y, x0, x1]) => y === c.y && c.x >= x0 && c.x <= x1));
-  let out = `${c.x},${c.y}${c.area ? ` · ${p(areaName(s, c.area))}` : ''}${z ? ` · ${p(zoneName(s, slice, z.id))}` : ''}`;
+  const area = c.area ? areaName(s, c.area) : undefined;
+  let out = `${c.x},${c.y}${area ? ` · ${p(area)}` : ''}${z ? ` · ${p(zoneName(s, slice, z.id))}` : ''}`;
   // R13 B3: the Zone tool names the use the next drag will take (or the zone's own use under the pointer)
   if (v.ui.tool === 'zone') {
     const use = z ? z.use : v.ui.opts.use;
     out += ` · ${p(S.T.zoneTypeActive)}${colon(lang)}${p(S.LAND_USE[use] ?? { zh: use, en: use })}`;
   }
   const site = slice.startSites.find((q) => q.cell[0] === c.x && q.cell[1] === c.y);
-  if (site) out += ` · ${bi(siteName(site))}`;
+  const label = site && distinctSiteName(site, area);
+  if (label) out += ` · ${p(label)}`;
   const index = c.y * s.grid.width + c.x;
   const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, index) : undefined;
   if (lc) out += ` · ${p(S.T.landCover)}${colon(lang)}${p(S.LAND_COVER[lc] ?? { zh: lc, en: lc })}`;
   for (const r of slice.startNetwork.routes) if (r.cells.includes(index)) out += ` · ${bi(r.name)} · ${p(S.T.temporaryAlignment)}`;
   if (v.ui.tool === 'power' || v.ui.tool === 'station' || v.ui.tool === 'facility') return out;
   const spatial = constraintContext(s, slice).spatial;
-  if (z && !spatial.roads.component.has(index)) {
+  const road = roadOnCell(s, slice, index);
+  if (road) return `${out} · ${p(road)}`;
+  if (z) {
     const reach = spatial.frontage.get(index);
     out += reach ? ` · ${p(S.T.roadAccess)}${colon(lang)}${reach.depth}/${slice.startNetwork.maxFrontageDepth}` : ` · ${p(S.T.noRoadAccess)}`;
   }
   // R13 B3: an unzoned cell reads the frontage it would get, so scouting beside a road is never "no access"
-  if (!z && !spatial.roads.component.has(index)) {
+  else {
     const reach = zoneFrontage(spatial.roads, [index], slice.startNetwork.maxFrontageDepth).get(index);
     out += reach ? ` · ${p(S.T.frontageIfZoned)}${colon(lang)}${p(S.T.depth)} ${reach.depth}/${slice.startNetwork.maxFrontageDepth}`
       : ` · ${p(S.T.noFrontageNear)} (${slice.startNetwork.maxFrontageDepth})`;

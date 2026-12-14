@@ -407,6 +407,7 @@ export const T = {
   mapNavigationHint: l('右键拖动平移 · 滚轮缩放', 'Right-drag to pan · scroll to zoom'),
   outsidePlayable: l('不在七个可开发片区之内，请在片区内选格', 'Outside the seven playable areas — choose a cell inside one'),
   frontageIfZoned: l('划区后可临路', 'Frontage if zoned'), noFrontageNear: l('附近没有临路条件', 'No road frontage nearby'),
+  openingRoad: l('本格已有道路', 'Existing road on this cell'), builtRoad: l('本格道路已建成', 'Road built on this cell'),
   raised: l('提出', 'Raised'), allAnswered: l('已全部答复', 'all answered'), stacked: l('本季度共', 'This quarter:'),
   // R13: the optional-decision confirmation state
   chosenApplies: l('已选 — 结束本季时生效', 'Chosen — applies on End Quarter'), chosenCount: l('已选', 'chosen'),

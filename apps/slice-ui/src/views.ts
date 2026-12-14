@@ -83,6 +83,10 @@ export const SITE_NAME: Readonly<Record<string, L>> = {
   'site.sungang_freight': { zh: '笋岗货场', en: 'Sungang freight yard' },
 };
 export const siteName = (site: StartSite): L => SITE_NAME[site.id] ?? site.name;
+export function distinctSiteName(site: StartSite, area: L | undefined): L | undefined {
+  const label = place(siteName(site));
+  return area?.zh === label.zh && area.en === label.en ? undefined : label;
+}
 export function areaName(s: GameState, id: number): L {
   if (SHORT_AREA[id]) return place(SHORT_AREA[id]!);
   const name = s.areas.find((a) => a.id === id)?.name;
@@ -1133,6 +1137,7 @@ export interface InspectorView {
   x: number; y: number; area?: L; zone?: L; use?: L; stage: L; landCover?: L;
   protected?: L;                                      // R13 C2: a designated park's status line
   progress?: { done: number; total: number };
+  roadOnCell?: L;
   frontage?: { depth: number; max: number };
   /** R11.1: an unzoned cell's frontage if it were zoned now, so scouting does not read "no access" beside a road. */
   prospectiveFrontage?: { depth: number; max: number };
@@ -1147,6 +1152,12 @@ export interface InspectorView {
     progress?: { done: number; total: number };
   };
   constraint: CellConstraint;
+}
+
+/** The completed road graph excludes rail and pending works. Road cells don't get frontage. */
+export function roadOnCell(s: GameState, slice: Slice, cell: number): L | undefined {
+  if (!constraintContext(s, slice).spatial.roads.component.has(cell)) return undefined;
+  return s.roads.includes(cell) ? S.T.builtRoad : S.T.openingRoad;
 }
 
 export function inspectorView(s: GameState, slice: Slice, x: number, y: number): InspectorView {
@@ -1173,7 +1184,9 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   if (z) { v.zone = zoneName(s, slice, z.id); v.use = S.LAND_USE[z.use] ?? raw(z.use); v.zoneFloorM2 = zoneBuiltM2(s, z.id); }
   if (z?.protected) { v.protected = S.T.protectedPark; v.stage = S.T.protectedPark; }
   if (w) v.progress = { done: w.workDone, total: w.workTotal };
-  if (f) v.frontage = { depth: f.depth, max: slice.startNetwork.maxFrontageDepth };
+  const road = roadOnCell(s, slice, cell);
+  if (road) v.roadOnCell = road;
+  else if (f) v.frontage = { depth: f.depth, max: slice.startNetwork.maxFrontageDepth };
   else if (!z) {
     // R11.1: the same road network, read as if this one cell were zoned. Unzoned cells otherwise always read "no road".
     const p = zoneFrontage(k.spatial.roads, [cell], slice.startNetwork.maxFrontageDepth).get(cell);
@@ -1181,7 +1194,8 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   }
   if (share) { v.share = share; v.areaShare = utilityShare(s, z?.area ?? areaId); }
   if (areaId && village > 0) v.villageFloorM2 = village;
-  if (site) v.site = place(siteName(site));
+  const label = site && distinctSiteName(site, v.area);
+  if (label) v.site = label;
   if (route) v.route = place(route.name);
   // R13: a structure reads as itself: built, or under construction with its progress
   const W = s.grid.width;
