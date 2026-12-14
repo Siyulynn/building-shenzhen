@@ -125,7 +125,8 @@ function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit) {
     const pavement = !built ? '#d0954e' : opening.has(cell) ? '#97724e' : '#495354';
     if (network.has(cell)) {
       kit.box(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, 23, y, 23);
-      kit.box(pavement, x, y + .1, z, 16, .16, 16);
+      // Match the half-link stripe thickness and elevation through the junction.
+      kit.box(pavement, x, y + .16, z, 16, .07, 16);
     }
     for (const [dx, dz] of directions) {
       if (cell % width + dx < 0 || cell % width + dx >= width) continue;
@@ -143,7 +144,7 @@ function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit) {
           kit.box('#887e70', x + 27 * dx, y / 2, z + 27 * dz, 5 + 16 * Math.abs(dz), y, 5 + 16 * Math.abs(dx));
         } else if (built && !rail.has(cell)) {
           // A broken verge of shade trees and roadside poles, outside the junction box.
-          const offset = 15 + 3 * noise(cell, n);
+          const offset = 20 + 3 * noise(cell, n);
           const tx = x + 32 * dx - offset * dz, tz = z + 32 * dz + offset * dx;
           if (noise(n, cell) > .32) tree(kit, tx, tz, 3 + noise(n, 74) * 2, cell);
           else {
