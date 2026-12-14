@@ -129,6 +129,18 @@
     #right-hud:has(#inspector:not(:empty)) #overlay { flex-shrink: 0; max-height: 30vh; }
     #inspector { flex: 0 1 auto; }
     .city-draft header { position: sticky; top: -7px; background: var(--paper); padding: 4px 0; }
+    #right-hud:has(#inspector .campaign-review) #overlay { max-height: 21vh; }
+    #right-hud:has(.campaign-review) #stack { max-height: 35vh; }
+    .build-mode button { flex: 1 0 auto; }
+    .build-mode + .gesture { font-family: inherit; }
+    .campaign-review { margin: 0; padding: 0; border: 0; }
+    .review-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 4px 0; }
+    .review-actions button { padding: 3px; }
+    .review-actions kbd { display: block; font: 11px var(--type); }
+    .review-actions [data-act="reviewQueue"]:enabled { background: var(--maroon); color: var(--paper); }
+    .review-cycle { display: flex; gap: 8px; align-items: center; font-size: 12px; margin: 2px 0 6px; }
+    .review-cycle button { flex: none; }
+    .review-support { border-top: 1px dotted var(--rule); margin-top: 3px; padding-top: 3px; }
     #inspector table { table-layout: fixed; }
     #inspector td:first-child { width: 58%; }
     #inspector td.n { width: 42%; white-space: normal; }

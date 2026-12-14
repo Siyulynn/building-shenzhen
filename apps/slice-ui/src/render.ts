@@ -11,7 +11,7 @@ import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
-import { BUILD_TOOLS, TOOLS, queuedBudget, type Plan, type Tool, type ToolOptions } from './tools.js';
+import { BUILD_TOOLS, TOOLS, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
@@ -27,6 +27,7 @@ import {
 export interface UiState {
   layer: OverlayLayer;
   tool: Tool;
+  reviewMode?: boolean;
   opts: ToolOptions;
   guide: boolean;                              // the historical plan drawn over the map; commits nothing
   drawer: DrawerId | null;                     // one at a time
@@ -324,8 +325,17 @@ export function renderFlyout(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), { ui, slice } = v, k = ui.tool;
   const works = slice.params.works;
   let body = `<div class="muted">${t(S.TOOL_HINT[k]!)}</div>`;
-  if (BUILD_TOOLS.includes(k)) {
-    const drag = k === 'road' || k === 'zone' || k === 'service';
+  if (k === 'road' || k === 'station') {
+    const R = S.REVIEW, review = !!ui.reviewMode;
+    const hint = k === 'road' ? (review ? R.draw : R.quickRoad) : (review ? R.pin : R.quickStation);
+    body = `<div class="opts build-mode">
+      <button data-act="quickMode" aria-pressed="${!review}" class="${review ? '' : 'sel'}">${t(R.quick)}</button>
+      <button data-act="reviewMode" aria-pressed="${review}" class="${review ? 'sel' : ''}">${t(R[k])}</button>
+      </div><div class="hint gesture">${t(hint)}</div>
+      <div class="muted">${t(review && k === 'road' ? R.bend : S.TOOL_HINT[k]!)}</div>
+      <div class="hint gesture">${t(S.T.mapNavigationHint)}</div>`;
+  } else if (BUILD_TOOLS.includes(k)) {
+    const drag = k === 'zone' || k === 'service';
     body += `<div class="hint gesture">${t(drag ? S.T.mapGestureHint : S.T.mapNavigationHint)}</div>`;
   }
   body += `<label class="switch"><input type="checkbox" data-ui="details" ${ui.details ? 'checked' : ''}> ${t(S.T.showDetails)}</label>`;
@@ -464,6 +474,52 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
     ${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
+}
+
+/** Selected support and effective access can differ (another built road or frontage). */
+function reviewSupport(p: Placement, lang: Lang): string {
+  const t = tx(lang), R = S.REVIEW, [x, y] = p.start, [a, b] = p.attach;
+  const direction = a < x ? R.west : a > x ? R.east : b < y ? R.north : b > y ? R.south : undefined;
+  const label = p.kind === 'road' ? `${t(S.PLACEMENT.start)} ${p.start} · ` : '';
+  const target = direction ? `${t(direction)} ${p.attach} · ` : '';
+  const id = p.order !== undefined ? ` #${p.order}` : p.queueIndex !== undefined ? ` (${p.queueIndex + 1})` : '';
+  const access = p.access === 'waiting' ? t(R.waiting) : p.access === 'frontage' ? t(S.PLACEMENT.frontage)
+    : `${t(p.access === 'upgrade' ? R.upgrade : S.PLACEMENT.built)} ${p.effective ?? p.attach}`;
+  return `<div class="review-support">${label}${target}${t(R[p.source])}${id}${p.paused ? ` · ${t(S.WAITING.paused!)}` : ''}
+    <div class="${p.access === 'waiting' ? 'down' : 'muted'}">${access}</div></div>`;
+}
+
+/** Inspector replacement. Only the fixed draft's plan belongs here, never the cursor extension. */
+export function renderReview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>, info: {
+  tool: 'road' | 'station'; points: readonly XY[]; attach?: XY; choices: number; changed: boolean;
+}): string {
+  const t = tx(v.lang), R = S.REVIEW, road = info.tool === 'road', last = info.points.at(-1);
+  const button = (act: string, label: L, key: string, shortcut: string, disabled = false) =>
+    `<button data-act="${act}" aria-keyshortcuts="${key}"${disabled ? ' disabled' : ''}>${t(label)} <kbd>${shortcut}</kbd></button>`;
+  const actions = `<div class="review-actions">
+    ${button('reviewUndo', R.undo, 'Backspace', t(R.backspace), !last)}
+    ${button('reviewQueue', R.queue, 'Enter', t(R.enter), !last || plan.kind !== 'actions')}
+    ${button('reviewCancel', S.T.cancel, 'Escape', t(R.escape))}</div>`;
+  const title = road ? `${t(R.fixed)} (${info.points.length})` : t(R.site);
+  const cycle = !road && last ? `<div class="review-cycle">
+    ${button('reviewCycle', R.cycle, 'R', 'R', info.choices < 2)}
+    ${info.choices === 1 ? t(R.only) : info.choices === 0 ? `${t(R.placeholder)} ${t(S.PLACEMENT.missing)}` : ''}</div>` : '';
+  let body = '';
+  if (!last) body = t(road ? R.draw : R.pin);
+  else if (plan.kind !== 'actions') {
+    body = `<div class="down" role="alert">${t(plan.kind === 'refused' ? plan.what : S.T.refused)}</div>
+      ${!road && info.attach ? `${t(S.T.attachedRoad)} ${info.attach} · ` : ''}${t(road ? R.fixRoad : R.fixStation)}`;
+  } else {
+    const p = plan.preview, tr = row(v.lang);
+    body = `<b>${t(R.total)} · ${yuan(p.budget)} + $${num(p.forexUsd)}</b>
+      <div>${t(R.orders)} ${num(p.orders)} · ${t(R.cells)} ${num(p.cells)} · ${num(p.bridges)} ${t(S.T.bridges)}</div>
+      ${p.placements?.map((s) => reviewSupport(s, v.lang)).join('') ?? ''}
+      <table>${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(crewPool(v.x.state, v.slice.params))}`)}
+      ${tr(R.duration, num(p.months))}${p.structure ? tr(S.PLACEMENT.generation, t(p.structure.capacity)) : ''}</table>
+      <div class="muted">${t(S.PLACEMENT.estimate)}${road ? '' : ` ${t(R.generation)}`}</div>`;
+  }
+  return `<section class="city-draft campaign-review"><header><b>${title}</b> ${last ?? ''}${actions}</header>
+    ${info.changed ? `<div class="down" role="alert">${t(R.changed)}</div>` : ''}${cycle}${body}</section>`;
 }
 
 // ---- the cell inspector ----

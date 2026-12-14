@@ -8,6 +8,29 @@ import type { LocalizedString, ValidationCode } from '@sz/sim-core';
 export type L = LocalizedString;
 const l = (zh: string, en: string): L => ({ zh, en });
 
+export const REVIEW = {
+  quick: l('快速', 'Quick'), road: l('逐点绘制', 'Draw by points'), station: l('选址并确认', 'Pin & review'),
+  quickRoad: l('点击或拖动，松开即加入计划。', 'Click or drag to queue on release.'),
+  quickStation: l('点击即加入计划，自动选路。', 'Click to queue; auto-pick road.'),
+  draw: l('点击定点，双击终点加入计划。', 'Click points. Double-click to queue.'),
+  pin: l('点击选址，再点可移动，确认后加入计划。', 'Click to pin or move, then queue.'),
+  bend: l('每段先横后竖。新路须与已有、在建或计划中的道路共边。', 'Each leg runs east/west first. Join a built, unfinished or queued road along a side.'),
+  fixed: l('已定路线', 'Fixed route'), site: l('电厂选址', 'Station site'),
+  undo: l('撤销', 'Undo'), queue: l('加入计划', 'Queue'), cycle: l('下一条路', 'Next road'),
+  backspace: l('退格键', 'Backspace'), enter: l('回车键', 'Enter'), escape: l('退出键', 'Escape'),
+  changed: l('方案有变，请核对后再确认。', 'Draft changed. Check it before queuing again.'),
+  fixRoad: l('请接到道路，或撤销后改线。', 'Extend to a road or undo and reroute.'),
+  fixStation: l('请点击空格重新选址。', 'Click an empty cell to pin again.'),
+  total: l('工程合计', 'Work total'), orders: l('工单', 'Orders'), cells: l('施工格', 'Work cells'),
+  duration: l('最长工单（月）', 'Longest order (months)'),
+  generation: l('完工后电力并入全市，供电还需配电。', 'Adds to the city pool on completion. Delivery requires distribution.'),
+  north: l('北', 'North'), east: l('东', 'East'), south: l('南', 'South'), west: l('西', 'West'),
+  only: l('只有一条相邻道路。', 'Only one adjacent road.'),
+  placeholder: l('暂用厂址占位。', 'Site placeholder.'),
+  built: l('已建成', 'Built'), queued: l('已排队', 'Queued'), unfinished: l('在建', 'Unfinished'), missing: l('缺路', 'Missing road'),
+  waiting: l('等待通路', 'Waiting for access'), upgrade: l('升级原路', 'Upgrade'),
+};
+
 export const PLACEMENT = {
   allowed: l('可加入计划', 'Can queue'),
   built: l('已通路', 'Built access now'),
@@ -630,7 +653,7 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   zone_no_formable: l('该区块内没有可平整的土地', 'That zone has no formable land'),
   zone_no_cells_left: l('该区块已没有剩余待平整地块', 'That zone has no cells left for site formation'),
   zone_empty: l('划区至少需要一个可划地块', 'A zone needs at least one usable cell'),
-  road_no_new: l('这次拖画没有新增道路，请从原路拖到相邻空格', 'That drag adds no new road — drag from a road into an adjacent empty cell'),
+  road_no_new: l('这条路线没有新增道路，请从原路延伸到相邻空格。', 'No new road. Extend from a road into an adjacent empty cell.'),
   road_needs_connection: l('每段新路至少一端须与已有或已排队的道路共边，不能只接对角。请先补上缺口。',
     'Start or end each segment next to a road, including queued roads. Share an edge, not a corner. Fill any gap first.'),
   road_crosses_self: l('道路路径不能与自身交叉', 'The road path cannot cross itself'),
@@ -690,7 +713,7 @@ export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
-  GDP_SECTOR, MOOD,
+  GDP_SECTOR, MOOD, REVIEW,
 };
 
 /** Both names, Chinese first: how a place label reads in either language. */
