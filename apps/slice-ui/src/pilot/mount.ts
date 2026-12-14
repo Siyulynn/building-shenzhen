@@ -3,6 +3,7 @@ import type { Lang } from '../lang.js';
 import { createPlan } from './canvas.js';
 import { PilotController } from './controller.js';
 import { panels } from './panels.js';
+import { readPilotSlot, writePilotSlot } from './storage.js';
 import type { Intent, Renderer } from './types.js';
 import './pilot.css';
 
@@ -18,6 +19,46 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
   const host = root.querySelector('section')!, side = root.querySelector('aside')!;
   const footer = root.querySelector('footer')!;
   let controller = new PilotController(slice);
+  type Feedback = 'empty' | 'invalid' | 'unavailable' | 'ready' | 'saved' | 'resumed' | 'saveFailed' | 'writeFailed';
+  let feedback: Feedback;
+  let savedMonth: number | undefined;
+  function probe() {
+    const slot = readPilotSlot(slice);
+    feedback = slot.kind;
+    savedMonth = slot.kind === 'ready' ? slot.month : undefined;
+    return slot;
+  }
+  probe();
+
+  function saveExercise() {
+    let data: string;
+    try {
+      data = controller.save();
+    } catch {
+      feedback = 'saveFailed';
+      return;
+    }
+    if (!writePilotSlot(data)) {
+      feedback = 'writeFailed';
+      return;
+    }
+    savedMonth = controller.snapshot().view.month;
+    feedback = 'saved';
+  }
+
+  function slotLabel() {
+    const month = savedMonth === undefined ? '' : text(`Month ${savedMonth}`, `第 ${savedMonth} 月`);
+    switch (feedback) {
+      case 'empty': return text('No saved exercise', '暂无练习存档');
+      case 'invalid': return text('Damaged or incompatible save', '存档损坏或版本不兼容');
+      case 'unavailable': return text('Storage unavailable', '本地存储不可用');
+      case 'writeFailed': return text('Save failed: storage unavailable', '保存失败：存储不可用') + (month && ` · ${month}`);
+      case 'saveFailed': return text('Save failed', '保存失败') + (month && ` · ${month}`);
+      case 'saved': return text(`Saved: ${month} · Drafts excluded`, `已保存：${month} · 不含草案`);
+      case 'resumed': return text(`Resumed: ${month}`, `已恢复：${month}`);
+      case 'ready': return text(`Save: ${month}`, `存档：${month}`);
+    }
+  }
   let previous = '';
   document.body.append(root);
   root.showModal();
@@ -32,10 +73,11 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
   const button = (key: string, label: string, selected?: boolean) =>
     `<button data-pilot="${key}" ${selected === undefined ? '' : `aria-pressed="${selected}"`}>${label}</button>`;
 
-  function paint(pointer = false): void {
+  function paint(pointer = false, refreshBoth = false): void {
     const state = controller.snapshot();
     const { view, tool } = state;
     renderer.update(state, lang);
+    if (refreshBoth) (renderer === plan ? three : plan)?.update(state, lang);
     const html = panels(state, lang);
     if (html !== previous) {
       const scroll = side.scrollTop;
@@ -46,7 +88,7 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
     const title = text('Road to power', '修路与供电');
     root.setAttribute('aria-label', title);
     header.innerHTML = `${button('exit', text('← Main menu', '← 主菜单'))}
-      <strong>${title}</strong><small>${text('EXERCISE · NO SAVES', '建设练习 · 不存档')}</small>
+      <strong>${title}</strong><small>${text('EXERCISE', '建设练习')}</small>
       <span class="pilot-gap"></span>
       <span>${text('Available', '可用资金')} <b>¥${view.general.toLocaleString('en-US')}</b> · US$${view.forexUsd.toLocaleString('en-US')}</span>
       <span>${text('Month', '月数')} <b>${view.month}</b></span>
@@ -56,11 +98,15 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
       ${button('station', text('2 · Special buildings → Power station', '2 · 特殊建筑 → 发电站'), tool === 'station')}
       ${button('inspect', text('Inspect', '查看'), tool === 'inspect')}
       <span class="pilot-gap"></span>
-      ${failed ? `<span role="alert">${text('3D unavailable. Continue in plan or retry.', '3D 不可用，请在平面图继续或重试。')}</span>` : ''}
+      ${button('save-exercise', text('Save', '保存'))}
+      ${button('resume-exercise', text('Resume exercise', '恢复练习'))}
+      <span role="status">${slotLabel()}</span>
+      <span class="pilot-gap"></span>
       ${button('plan', text('2D plan', '2D 规划'), mode === 'plan')}
       ${button('three', loading ? text('Loading…', '加载中…') : text('3D build', '3D 建设'), mode === 'three')}
       ${button('reset', text('Fit site', '全览'))}`;
-    footer.innerHTML = `<span>${mode === 'plan' ? text('Drag to pan', '拖动平移') : text('Drag to orbit · Right-drag to pan', '拖动环绕 · 右键拖动平移')}
+    footer.innerHTML = `${failed ? `<span role="alert">${text('3D unavailable. Continue in plan or retry.', '3D 不可用，请在平面图继续或重试。')}</span>` : ''}
+      <span>${mode === 'plan' ? text('Drag to pan', '拖动平移') : text('Drag to orbit · Right-drag to pan', '拖动环绕 · 右键拖动平移')}
       · ${text('Wheel to zoom · R rotate · Enter confirm · Esc clear', '滚轮缩放 · R 旋转 · Enter 确认 · Esc 清除')}</span>
       <span class="pilot-gap"></span>
       <i></i>${text('Draft', '草案')}<i class="blocked"></i>${text('Blocked', '不可建')}
@@ -70,12 +116,14 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
 
   function send(intent: Intent): void {
     controller.dispatch(intent);
+    const pointer = intent.kind === 'move' || intent.kind === 'leave';
+    if (!pointer && (feedback === 'saved' || feedback === 'resumed')) feedback = 'ready';
     if (intent.kind === 'select') {
       const point = controller.location(intent.orderId);
       if (point) renderer.focus(point);
     }
     if (intent.kind === 'tool') side.scrollTop = 0;
-    paint(intent.kind === 'move' || intent.kind === 'leave');
+    paint(pointer);
   }
 
   // Keep each camera at the player's last framing. The hidden view receives no pointer events or ticks.
@@ -124,9 +172,28 @@ export function mountPilot(slice: Slice, initial: Lang, setLang: (lang: Lang) =>
         root.close();
         root.remove();
         return;
+      case 'save-exercise':
+        saveExercise();
+        break;
+      case 'resume-exercise': {
+        const slot = probe();
+        if (slot.kind !== 'ready') break;
+        try {
+          controller = new PilotController(slice, slot.session);
+        } catch {
+          feedback = 'invalid';
+          break;
+        }
+        feedback = 'resumed';
+        previous = '';
+        side.scrollTop = 0;
+        paint(false, true);
+        return;
+      }
       case 'restart':
         if (!confirm(text('Discard this exercise and start over?', '放弃本次练习并重新开始？'))) return;
         controller = new PilotController(slice);
+        probe();
         plan.reset();
         three?.reset();
         break;

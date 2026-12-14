@@ -4,9 +4,8 @@
 
 From the repository root, run `npm ci` on a fresh checkout, then `npm run slice:ui`
 and open <http://localhost:5174/>. From the main menu choose
-**3D exercise · Road to power (no saves)** / **3D 建设练习 · 修路与供电（不存档）**.
-This is a separate construction exercise. It runs in memory; returning to the menu, restarting
-or refreshing discards it. It never changes your campaign or save slots.
+**3D exercise · Road to power** / **3D 建设练习 · 修路与供电**.
+The exercise has one manual save slot in this browser, separate from your campaign.
 
 1. **Draw the road.** Switch to **2D plan / 2D 规划** and choose **1 · Road / 1 · 修路**. Click the
    解放路 Jiefang Rd gateway, then the **Road target / 道路目标点** 400 m north. Use **Undo / 撤销**
@@ -26,6 +25,23 @@ or refreshing discards it. It never changes your campaign or save slots.
    capacity, all connected, but the load draws only 1,200 kW. In **Power delivered / 实际供电**,
    try **Disconnect / 断开** then **Reconnect / 接通**. Connected and delivered power drop to
    zero and recover; installed capacity stays the same.
+
+### Save and resume
+
+Use **Save / 保存** before leaving the exercise. Saving replaces the local exercise checkpoint
+with the current month, confirmed orders, progress and bills. Drafts, selection and camera are
+temporary. Restarting or returning to the menu leaves the checkpoint in place.
+
+Open the exercise again in the same browser profile at the same address. Check the saved month
+and choose **Resume exercise / 恢复练习**. This replaces the current run with the checkpoint.
+If storage is blocked or full, keep the exercise open and retry after resolving the problem.
+A failed save leaves the previous checkpoint intact. A damaged or incompatible checkpoint cannot
+be resumed; you can still play and save a new one.
+
+To check a mid-build save, pause the road for three months with the station queued. Resume the
+road, advance three months, disconnect, then advance two more. Save at month 8 and reopen.
+After resuming, select the stalled station: it should have 30 of 720 units done and ¥62,500 paid.
+Reconnect and advance 23 months to deliver 1,200 kW with ¥1,380,000 remaining.
 
 ## Headless quickstart
 
@@ -72,5 +88,6 @@ add a vertex exactly on the intended segment and include its index in `junctions
 use the helper to position the anchor, then show the validator's outline, entrance and connector:
 the helper alone does not test surrounding land or reservations.
 
-This session advances construction months only. Keep it in memory; it has no v9 save or replay
-representation. The regular scenario is still started with `createInitialState`.
+This session advances construction months only. Store `savePilot(session)` verbatim and pass
+the text to `loadPilot(slice, text)` to restore a fresh session. The [R16 checkpoint](systems/city-building.md#r16--a-city-that-resumes-in-place)
+uses `sz-pilot-save-v1` in browser storage. Campaign v9 saves use a different format.
