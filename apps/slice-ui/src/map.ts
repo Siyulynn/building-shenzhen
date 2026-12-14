@@ -22,6 +22,8 @@ export interface MapHandlers {
   click(cell: Cell): void;
   /** A drag with a build tool: called as it moves and once when it ends. */
   drag(from: Cell, to: Cell, done: boolean): void;
+  /** Unexpected pointer cancellation only; switching views calls cancelDrag silently. */
+  cancel?(): void;
 }
 /** What the map draws: all of it read from the state and the views. */
 export interface Scene {
@@ -161,8 +163,8 @@ function centreAt(index: number, grid: GridSize) {
 export class SliceMap {
   private ctx: CanvasRenderingContext2D;
   private view = { scale: 1, ox: 0, oy: 0 };
-  /** Until the player pans or zooms, a resize refits the slice to the window (a page that opens at zero size too). */
-  private moved = false;
+  private active = true;
+  private dpr = devicePixelRatio;
   private ground: HTMLCanvasElement | null = null;
   private lines: HTMLCanvasElement;
   private shadow: HTMLCanvasElement;
@@ -180,7 +182,7 @@ export class SliceMap {
   drawMode = false;
   private zoneMode = false;
   // R13: the pointer gesture in flight, promoted from bind()'s closures so Escape can cancel it.
-  private down: { x: number; y: number; button: number } | null = null;
+  private down: { x: number; y: number; button: number; time: number } | null = null;
   private from: Cell | null = null;
   private pan: { x: number; y: number } | null = null;
   private last: Cell | null = null;
@@ -200,7 +202,7 @@ export class SliceMap {
     }
     void terrain(s.grid.width, s.grid.height).then((t) => { this.ground = t; this.request(); });
     this.resize(); this.fitPlayable(s);
-    addEventListener('resize', () => { this.resize(); if (!this.moved || !(this.view.scale > 0)) this.fitPlayable(s); this.request(); });
+    addEventListener('resize', () => { this.resize(); this.request(); });
     this.bind();
   }
 
@@ -225,7 +227,24 @@ export class SliceMap {
   /** Screen pixels per cell. */
   get cellPx() { return this.view.scale / devicePixelRatio; }
 
-  private resize() { this.canvas.width = innerWidth * devicePixelRatio; this.canvas.height = innerHeight * devicePixelRatio; }
+  setActive(on: boolean) {
+    if (this.active === on) return;
+    this.active = on;
+    if (!on) { this.ghost = null; this.cancelDrag(); }
+    else this.request();
+  }
+
+  /** Keep the same centre cell and CSS zoom, including across display density changes. */
+  private resize() {
+    const { width, height } = this.canvas;
+    const ratio = devicePixelRatio / this.dpr;
+    this.dpr = devicePixelRatio;
+    this.canvas.width = innerWidth * this.dpr;
+    this.canvas.height = innerHeight * this.dpr;
+    this.view.scale *= ratio;
+    this.view.ox = this.canvas.width / 2 + (this.view.ox - width / 2) * ratio;
+    this.view.oy = this.canvas.height / 2 + (this.view.oy - height / 2) * ratio;
+  }
 
   /** Fit a cell box into the window at `fill` of the available width or height. */
   private fitBox([x0, y0, x1, y1]: readonly [number, number, number, number], fill = 0.9) {
@@ -233,7 +252,6 @@ export class SliceMap {
     this.view.scale = Math.max(1e-3, Math.min(w / (x1 - x0 + 1), hgt / (y1 - y0 + 1)) * fill);
     this.view.ox = (w - (x1 - x0 + 1) * this.view.scale) / 2 - x0 * this.view.scale;
     this.view.oy = (hgt - (y1 - y0 + 1) * this.view.scale) / 2 - y0 * this.view.scale;
-    this.moved = false;
     this.request();
   }
 
@@ -260,7 +278,7 @@ export class SliceMap {
     const ns = Math.min(90 * devicePixelRatio, Math.max(0.5, this.view.scale * factor));
     this.view.ox = mx - ((mx - this.view.ox) * ns) / this.view.scale;
     this.view.oy = my - ((my - this.view.oy) * ns) / this.view.scale;
-    this.view.scale = ns; this.moved = true; this.request();
+    this.view.scale = ns; this.request();
   }
   /** A build tool opens on a readable cell size; panned-away or zoomed-out views are brought back. */
   ensureBuildView() {
@@ -275,7 +293,6 @@ export class SliceMap {
   panBy(dx: number, dy: number) {
     this.view.ox += dx * devicePixelRatio;
     this.view.oy += dy * devicePixelRatio;
-    this.moved = true;
     this.request();
   }
   /** R11.1: put a few cells in the clear part of the map, right of the tool flyout. */
@@ -289,10 +306,13 @@ export class SliceMap {
     if (this.cellPx < minCellPx) this.view.scale = minCellPx * devicePixelRatio;
     this.view.ox = screenX * devicePixelRatio - sx / cells.length * this.view.scale;
     this.view.oy = screenY * devicePixelRatio - sy / cells.length * this.view.scale;
-    this.moved = true;
     this.request();
   }
-  private request() { if (!this.pending) { this.pending = true; requestAnimationFrame(() => { this.pending = false; this.draw(); }); } }
+  private request() {
+    if (!this.active || this.pending) return;
+    this.pending = true;
+    requestAnimationFrame(() => { this.pending = false; if (this.active) this.draw(); });
+  }
 
   private draw() {
     const sc = this.scene;
@@ -735,52 +755,69 @@ export class SliceMap {
 
   private bind() {
     const c = this.canvas;
+    const owns = (e: PointerEvent) => this.active && this.pointerId === e.pointerId &&
+      this.down !== null && e.timeStamp >= this.down.time;
+    const acceptsMove = (e: PointerEvent) => this.pointerId === null ? this.active && !e.buttons : owns(e);
     c.addEventListener('wheel', (e) => {
+      if (!this.active) return;
       e.preventDefault();
       const k = Math.exp(-e.deltaY * 0.0015), mx = e.offsetX * devicePixelRatio, my = e.offsetY * devicePixelRatio;
       const ns = Math.min(90 * devicePixelRatio, Math.max(0.5, this.view.scale * k));
       this.view.ox = mx - ((mx - this.view.ox) * ns) / this.view.scale;
       this.view.oy = my - ((my - this.view.oy) * ns) / this.view.scale;
-      this.view.scale = ns; this.moved = true; this.request();
+      this.view.scale = ns; this.request();
     }, { passive: false });
-    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('contextmenu', (e) => { if (this.active) e.preventDefault(); });
     c.addEventListener('pointerdown', (e) => {
-      this.down = { x: e.clientX, y: e.clientY, button: e.button };
-      this.pointerId = e.pointerId;
+      if (!this.active || this.pointerId !== null) return;
       c.setPointerCapture(e.pointerId);
+      this.down = { x: e.clientX, y: e.clientY, button: e.button, time: e.timeStamp };
+      this.pointerId = e.pointerId;
       const cell = this.cellAt(e);
       // R11.1: left draws, any other button pans, even while a build tool is open.
       if (this.drawMode && e.button === 0 && cell) { this.from = cell; this.last = cell; this.h.drag(cell, cell, false); return; }
       this.pan = { x: e.clientX, y: e.clientY }; c.classList.add('dragging');
     });
     c.addEventListener('pointermove', (e) => {
+      if (!acceptsMove(e)) return;
       const cell = this.cellAt(e);
       this.h.hover(cell, { x: e.clientX, y: e.clientY });
       if (this.from && cell && (cell.x !== this.last?.x || cell.y !== this.last?.y)) { this.last = cell; this.h.drag(this.from, cell, false); return; }
       if (this.pan) {
         this.view.ox += (e.clientX - this.pan.x) * devicePixelRatio; this.view.oy += (e.clientY - this.pan.y) * devicePixelRatio;
-        this.pan = { x: e.clientX, y: e.clientY }; this.moved = true; this.request();
+        this.pan = { x: e.clientX, y: e.clientY }; this.request();
       }
     });
     c.addEventListener('pointerup', (e) => {
+      if (!owns(e)) return;
       const f = this.from, cell = this.cellAt(e) ?? this.last, down = this.down;
-      this.from = null; this.pan = null; this.last = null; this.down = null; this.pointerId = null; c.classList.remove('dragging');
+      this.cancelDrag();
       if (f && cell) { this.h.drag(f, cell, true); return; }
       if (down?.button === 0 && cell && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) this.h.click(cell);
     });
-    c.addEventListener('pointercancel', () => this.cancelDrag());
-    c.addEventListener('pointerleave', () => this.h.hover(null, { x: 0, y: 0 }));
+    const cancel = (e: PointerEvent) => {
+      if (!owns(e)) return;
+      this.cancelDrag();
+      this.h.cancel?.();
+    };
+    c.addEventListener('pointercancel', cancel);
+    c.addEventListener('lostpointercapture', (e) => {
+      // A previous capture may report its loss after the mouse has already pressed again.
+      if (owns(e) && !c.hasPointerCapture(e.pointerId)) cancel(e);
+    });
+    c.addEventListener('pointerleave', (e) => { if (acceptsMove(e)) this.h.hover(null, { x: 0, y: 0 }); });
   }
 
   /** R13: is a build drag or a pan in flight? */
   isDragging(): boolean { return this.from !== null || this.pan !== null; }
   /** R13: drop the gesture without finishing it: no drag end, no click, and the pointer capture released. */
   cancelDrag(): void {
+    const id = this.pointerId;
+    this.pointerId = null;
     this.from = null; this.pan = null; this.last = null; this.down = null;
     this.canvas.classList.remove('dragging');
-    if (this.pointerId !== null) {
-      try { this.canvas.releasePointerCapture(this.pointerId); } catch { /* the browser already released it */ }
-      this.pointerId = null;
+    if (id !== null) {
+      try { this.canvas.releasePointerCapture(id); } catch { /* the browser already released it */ }
     }
   }
 }
