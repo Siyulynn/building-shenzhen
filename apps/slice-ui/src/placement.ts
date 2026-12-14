@@ -10,6 +10,8 @@ export interface Placement {
   kind: 'road' | 'structure';
   start: XY;
   path?: XY[];
+  bridges?: XY[];
+  upgrades?: XY[];
   attach: XY;
   source: 'built' | 'unfinished' | 'queued' | 'missing';
   order?: number;
@@ -91,7 +93,11 @@ function replay(x: Session, actions: readonly PlayerAction[]): Replay {
     const entry: Placement = {
       kind: pl ? 'structure' : 'road', start: xy(start), attach: xy(attach), access,
       ...(support ?? { source: 'missing' as const }),
-      ...(path ? { path: path.map((p) => xy(p.cell)) } : {}),
+      ...(path ? {
+        path: path.map((p) => xy(p.cell)),
+        bridges: path.filter((p) => p.bridge).map((p) => xy(p.cell)),
+        upgrades: path.filter((p) => p.upgrade).map((p) => xy(p.cell)),
+      } : {}),
       ...(roads.get(effective)?.source === 'built' ? { effective: xy(effective) } : {}),
     };
     if (pl && !support && built === undefined && beside.length) {
@@ -123,6 +129,19 @@ function queued(x: Session): Replay {
 export const queueFeedback = (x: Session): ReadonlyMap<number, Placement[]> => queued(x).feedback;
 export const liveFeedback = (x: Session): ReadonlyMap<number, Placement> => queued(x).live;
 export const queueEstimate = (x: Session): WorksPreview => queued(x).result;
+
+/** Evidence at a road cell, including the accepted queue prefix. */
+export function roadSupport(x: Session, [cx, cy]: XY) {
+  const { width, height } = x.state.grid;
+  if (cx < 0 || cy < 0 || cx >= width || cy >= height) return undefined;
+  const support = queued(x).roads.get(cy * width + cx);
+  return support && { ...support };
+}
+
+export function roadChoices(x: Session, [cx, cy]: XY): XY[] {
+  const clockwise: XY[] = [[cx, cy - 1], [cx + 1, cy], [cx, cy + 1], [cx - 1, cy]];
+  return clockwise.filter((cell) => roadSupport(x, cell));
+}
 
 export function previewOrders(x: Session, actions: readonly PlayerAction[]) {
   const base = queueEstimate(x);

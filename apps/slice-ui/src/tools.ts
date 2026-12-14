@@ -9,7 +9,7 @@ import {
   type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
-import { attachFor, previewOrders, queueEstimate, removalImpact, type Placement, type RemovalImpact } from './placement.js';
+import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, type Placement, type RemovalImpact } from './placement.js';
 export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -28,6 +28,7 @@ export interface ToolOptions {
 export type XY = readonly [number, number];
 /** A press at `from` and a release at `to`; a click has the two equal. */
 export interface Gesture { tool: Tool; from: XY; to: XY }
+type PlanningGesture = Gesture & { path?: readonly XY[]; attach?: XY };
 
 /** What a gesture would commit: the new orders' estimates, summed, and the land it covers. */
 export interface GesturePreview {
@@ -208,7 +209,7 @@ function erasePlan(x: Session, c: XY): Plan {
 }
 
 /** What a gesture with this tool would do at the turn's start. */
-function planGestureAt(x: Session, o: ToolOptions, g: Gesture): Plan {
+function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
   const s = x.state;
   if (g.tool === 'select') return { kind: 'none' };
   if (x.mode !== 'turn') return refused(S.T.turnStartOnly);
@@ -223,12 +224,20 @@ function planGestureAt(x: Session, o: ToolOptions, g: Gesture): Plan {
       return zonePlan(x, o, { type: 'create_zone', use: o.use, runs: previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1]),
         ...(o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}) });
     case 'road': {
-      const path = roadWaypoints(g.from, g.to);
+      const path = g.path?.map(([cx, cy]): [number, number] => [cx, cy]) ?? roadWaypoints(g.from, g.to);
       const cls = o.roadClass && o.roadClass !== 'street' ? { class: o.roadClass } : {};
       return tryActions(x, [{ type: 'build_road', path, ...cls }], playableAreaOf(s, idx(s, g.from)));
     }
     case 'power': case 'station': case 'facility': {
-      const { attach } = attachFor(x, g.to);
+      const attach: [number, number] = g.attach ? [...g.attach] : attachFor(x, g.to).attach;
+      if (g.attach) {
+        const roads = roadChoices(x, g.to);
+        // A placeholder is only a valid choice while there are no neighbouring roads.
+        if (!(roads.length ? roads : [g.to]).some(([cx, cy]) => cx === attach[0] && cy === attach[1])) {
+          return refused({ en: 'Road access changed. Pin the station again to choose a connection.',
+            zh: '道路连接已变更。请重新选定电站位置并选择连接道路。' });
+        }
+      }
       const a: PlayerAction = g.tool === 'facility'
         ? { type: 'place_structure', kind: 'facility', facility: o.facility, cell: [g.to[0], g.to[1]], attach }
         : { type: 'place_structure', kind: g.tool === 'station' ? 'power_station' : 'power_substation', cell: [g.to[0], g.to[1]], attach };
@@ -296,7 +305,7 @@ export function isPacedAction(a: PlayerAction): boolean {
  * A gesture's actions and preview (§11.2). R9 (§5.6): at a pace other than normal, its works actions carry the pace,
  * and the preview gives the months saved and the extra yuan against the same orders at normal pace.
  */
-export function planGesture(x: Session, o: ToolOptions, g: Gesture): Plan {
+export function planGesture(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
   const plan = planGestureAt(x, o, g);
   if (plan.kind !== 'actions' || !o.pace || o.pace === 'normal' || !plan.actions.some(isPacedAction)) return plan;
   const actions = plan.actions.map((a) => (isPacedAction(a) ? { ...a, pace: o.pace } as PlayerAction : a));
