@@ -1157,7 +1157,7 @@ export interface InspectorView {
 /** The completed road graph excludes rail and pending works. Road cells don't get frontage. */
 export function roadOnCell(s: GameState, slice: Slice, cell: number): L | undefined {
   if (!constraintContext(s, slice).spatial.roads.component.has(cell)) return undefined;
-  return s.roads.includes(cell) ? S.T.builtRoad : S.T.openingRoad;
+  return s.roads.includes(cell) ? S.T.completedRoad : S.T.openingRoad;
 }
 
 export function inspectorView(s: GameState, slice: Slice, x: number, y: number): InspectorView {

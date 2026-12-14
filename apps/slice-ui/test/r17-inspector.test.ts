@@ -3,12 +3,14 @@ import { choose, enqueue, newSession, submit, unanswered, type Session } from '.
 import { loadSlice } from '../src/load.js';
 import { hoverText, initialUi, renderInspector } from '../src/render.js';
 import { T } from '../src/strings.js';
+import { areaAt } from '../src/views.js';
 
 const slice = loadSlice();
 const opening = newSession(slice);
 const width = opening.state.grid.width;
 
-function readouts(session: Session, x: number, y: number, area = 1) {
+function readouts(session: Session, x: number, y: number) {
+  const area = areaAt(session.state, y * width + x);
   return (['zh', 'en'] as const).flatMap((lang) => {
     const v = { x: session, slice, lang, ui: { ...initialUi(slice), selected: { x, y } } };
     return [renderInspector(v), hoverText(v, { x, y, area })].map((text) => ({ lang, text }));
@@ -32,7 +34,7 @@ it('reports the west road only after completion', () => {
   let session = enqueue(opening, { type: 'build_road', path: [[374, 379], [367, 379]] });
   for (let i = 0; i < 6 && !session.state.roads.includes(cell); i++) {
     for (const { lang, text } of readouts(session, 371, 379)) {
-      expect(text).not.toContain(T.builtRoad[lang]);
+      expect(text).not.toContain(T.completedRoad[lang]);
       expect(text).not.toContain(T.openingRoad[lang]);
     }
     for (const card of unanswered(session)) session = choose(session, card.id, card.options[0]!);
@@ -41,7 +43,7 @@ it('reports the west road only after completion', () => {
   }
   expect(session.state.roads).toContain(cell);
   for (const { lang, text } of readouts(session, 371, 379)) {
-    expect(text).toContain(T.builtRoad[lang]);
+    expect(text).toContain(T.completedRoad[lang]);
     expect(text).not.toContain(T.noFrontageNear[lang]);
   }
 });
@@ -50,9 +52,9 @@ it('keeps a railway-only alignment distinct from roads', () => {
   const routes = slice.startNetwork.routes;
   const rail = routes.find((r) => r.kind === 'railway')!.cells.find((c) =>
     !routes.some((r) => r.kind === 'road' && r.cells.includes(c)))!;
-  for (const { lang, text } of readouts(opening, rail % width, Math.floor(rail / width), 0)) {
+  for (const { lang, text } of readouts(opening, rail % width, Math.floor(rail / width))) {
     expect(text).toContain(T.temporaryAlignment[lang]);
     expect(text).not.toContain(T.openingRoad[lang]);
-    expect(text).not.toContain(T.builtRoad[lang]);
+    expect(text).not.toContain(T.completedRoad[lang]);
   }
 });

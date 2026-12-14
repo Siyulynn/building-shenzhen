@@ -132,6 +132,12 @@
     #inspector table { table-layout: fixed; }
     #inspector td:first-child { width: 58%; }
     #inspector td.n { width: 42%; white-space: normal; }
+    @media (max-height: 800px) {
+      #inspector, #stack { line-height: 1.25; }
+      #inspector td { padding-block: 1px; }
+      #stack { gap: 3px; }
+      #stack > button:not(.go) { font-size: 12px; }
+    }
     /* R11.1: the prologue target as a small lower-right strip, with details in a drawer */
     .readystrip { display: block; width: 100%; text-align: left; padding: 3px 7px 4px; background: var(--guilloche), var(--paper);
       font-family: var(--type); box-shadow: 1px 1px 0 var(--maroon); }
