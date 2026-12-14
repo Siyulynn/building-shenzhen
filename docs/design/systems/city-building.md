@@ -271,7 +271,7 @@ queue, IDs, ledger, attachments, reachable capacity and delivered kW. Save again
    historical goldens and `npm run check` without rebasing expected numbers. Exercise save → reopen
    → resume in both views; verify the same evolving streetscape and no campaign-slot collision.
 
-## R17a — live campaign view (proposed first vertical slice)
+## R17a — live campaign view (implemented first vertical slice)
 
 Switch between strategic Canvas and a local oblique Three.js view in the running campaign.
 Inspect, build with the existing cell tools and watch the city change on submit. Keep v9,
@@ -307,6 +307,9 @@ the logical draft ahead of hover. A normal release finishes once through the sha
   outside the draft; reject a stale or retargeted index. Use `main.ts`'s `removeQueued` with
   fresh impact and the same confirmation as the queue panel. Require Finish or Cancel before
   starting another gesture, changing tools/options or submitting. Never submit on switch.
+  While suspended, the review replaces the selection inspector and hides its highlight.
+  Restore the selection on Finish or Cancel. Keep the review and order stack clear of each
+  other at 1280 × 720 and larger; allow scrolling within panels.
 - Preserve each camera independently. On first entry centre Three on the draft endpoint or
   actual selected cell; absent both, ask for a selection. On return offer an explicit jump
   to a changed target, including one outside the restored view. Rendering, resizing and
@@ -315,7 +318,7 @@ the logical draft ahead of hover. A normal release finishes once through the sha
 
 ### Campaign adapter and projection
 
-Lazy-load the Three module on demand into a separate campaign canvas. Proposed UI boundary
+Lazy-load the Three module on demand into a separate campaign canvas. UI boundary
 (`Scene`, `SliceMap` and `MapHandlers` from `map.ts`, `Slice` from sim-core, `FabricPlot`
 type only from `pilot/fabric.ts`). `campaign-three.ts` owns `createLiveView`; `live-city.ts`
 owns the projection. `main.ts` routes modes and structure ghosts through the same methods.
@@ -353,7 +356,8 @@ within the window, including `Scene.state` order progress, waits and pauses. Sho
 routes from `slice.startNetwork` as prototype alignments, without double-drawing roads.
 Historical plan overlays stay on Canvas. Keep built lines solid, unfinished distinct, queue
 dashed and preview legibly valid/refused; keep selection and tool marks above muted roofs.
-The inspector reports cell facts and zone totals. Label massing as illustrative in both
+The inspector reports cell facts and zone totals. Distinguish a road on the cell from
+frontage for a zone; show identical bilingual area and site names once. Label massing as illustrative in both
 languages: only pick ground cells, never decorative objects. No inferred vector footprints.
 
 - Canvas `floorSpread` stays symbolic: changing frontage can reorder it. For each growth zone

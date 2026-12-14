@@ -5,10 +5,24 @@ headless simulation with a map-first interface; the 3D atlas is a separate study
 terrain and evidence.
 
 **Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md) is approved with
-[R14 gaps](docs/design/r14-exit-assessment.md) still open. The [R15 road-to-power exercise](docs/design/r15-headless-pilot.md#playtest-the-exercise)
-lets you switch between 2D Canvas planning and 3D construction in Three.js. Choose it from the
-main menu after `npm run slice:ui`. The exercise runs separately from campaign saves.
+[R14 gaps](docs/design/r14-exit-assessment.md) still open. R17a adds a local 3D view to the campaign.
 See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
+
+## Try the live campaign
+
+After `npm ci`, run `npm run slice:ui` and open http://localhost:5174. Start or load a campaign,
+close the briefing and answer any required decision. With **Inspect**, select a cell (try
+深圳墟 Shenzhen market town, `387,377`). Press **V** or choose **3D city**. Right-drag to pan,
+scroll to zoom and use **Locate** to return to the selection. Each view remembers its camera.
+
+Press **V** while dragging a road to review the draft in the other view. **Finish** applies it
+to the shared queue; **Cancel** or **Esc** drops it. End the quarter to advance construction.
+Reloading restores queued actions, not a held draft or camera. Select a cell again to enter 3D.
+
+The local view uses the campaign's 100 m cells. Roofs illustrate zone and area totals, not
+individual building records. The historical plan stays in 2D, which also works without WebGL.
+The [Road to power exercise](docs/design/r15-headless-pilot.md#playtest-the-exercise) has
+separate vector tools and its own save.
 
 ## The 3D atlas
 
