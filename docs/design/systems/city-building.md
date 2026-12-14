@@ -271,11 +271,117 @@ queue, IDs, ledger, attachments, reachable capacity and delivered kW. Save again
    historical goldens and `npm run check` without rebasing expected numbers. Exercise save → reopen
    → resume in both views; verify the same evolving streetscape and no campaign-slot collision.
 
+## R17a — live campaign view (proposed first vertical slice)
+
+Switch between strategic Canvas and a local oblique Three.js view in the running campaign.
+Inspect, build with the existing cell tools and watch the city change on submit. Keep v9,
+the headless rules and replay intact. The vector exercise and the inspectable reference atlas
+stay separate; neither supplies campaign stock.
+
+### One interaction, two cameras
+
+In `apps/slice-ui/src/interaction.ts` keep the logical gesture independent of pointer capture.
+Use `Gesture`, `XY`, `ToolOptions` and `Plan` from `tools.ts`:
+
+```ts
+interface Draft { gesture: Gesture; suspended: boolean }
+function preview(x: Session, opts: ToolOptions, draft: Draft): Plan {
+  return planGesture(x, opts, draft.gesture);
+}
+```
+
+`main.ts` owns one `Draft | null`, `ui.selected`, tool/options, session, queue, inspector and
+submit path. Both adapters report the same `MapHandlers` cell events. Preview is pure; draw
+the logical draft ahead of hover. A normal release finishes once through the shared controller.
+
+- Provide a visible view toggle and **V** even during pointer capture (ignore key repeats and
+  text entry). Respect modal and tool gates. Localise controls, status and errors in English
+  and Simplified Chinese; place names remain bilingual.
+- Before `cancelDrag()` or releasing capture, freeze the last valid endpoints, mark the draft
+  suspended and invalidate the old input stream. Ignore late move/up/cancel/lost-capture events
+  and inactive adapters. Clear transient hover and ghost. Switching again preserves the draft;
+  hover cannot rewrite it. An ordinary pointer cancellation discards the active gesture.
+- Show **Finish / Cancel** in either view for a suspended draft. Cancel or Escape discards it
+  without orders. Finish re-runs `planGesture` against current state/options/queue; show refusals,
+  apply actions once via `applyPlan`. For removal, retain the original queued action identity
+  outside the draft; reject a stale or retargeted index. Use `main.ts`'s `removeQueued` with
+  fresh impact and the same confirmation as the queue panel. Require Finish or Cancel before
+  starting another gesture, changing tools/options or submitting. Never submit on switch.
+- Preserve each camera independently. On first entry centre Three on the draft endpoint or
+  actual selected cell; absent both, ask for a selection. On return offer an explicit jump
+  to a changed target, including one outside the restored view. Rendering, resizing and
+  switching must not silently refit either view. Route camera commands to the active adapter;
+  label Canvas-only commands as such.
+
+### Campaign adapter and projection
+
+Lazy-load the Three module on demand into a separate campaign canvas. Proposed UI boundary
+(`Scene`, `SliceMap` and `MapHandlers` from `map.ts`, `Slice` from sim-core, `FabricPlot`
+type only from `pilot/fabric.ts`). `campaign-three.ts` owns `createLiveView`; `live-city.ts`
+owns the projection. `main.ts` routes modes and structure ghosts through the same methods.
+
+```ts
+interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setZoneMode' |
+  'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
+  jump(focus: XY): void;
+  setActive(active: boolean): void;
+  dispose(): void;
+}
+declare function createLiveView(canvas: HTMLCanvasElement, slice: Slice,
+  handlers: MapHandlers, focus: XY, unavailable: () => void): LiveView;
+
+interface LivePlot extends FabricPlot { cell: number }
+interface LiveCity { cells: number[]; plots: LivePlot[] }
+declare function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity;
+```
+
+Build `sceneOf(x, slice, inputs)` once per refresh for both views, including after submit
+and load. Replace stale geometry even at the same tick. Key committed geometry by state
+identity and window, not hover or selection. The adapter owns camera, controls,
+resize and drawing. Raycast the ground, use R15 world → plan → pick and derive area as on
+Canvas; reject misses and out-of-window hits. Pan or jump anywhere on the grid; rebuild a
+fixed-radius, grid-clipped window around focus. Suspend hidden input and frames, dispose
+listeners and GPU resources on teardown. Ignore stale async opens. On import/WebGL failure
+or context loss return to working Canvas with feedback, selection, draft and orders intact.
+On successful load, new game or restart reset to Canvas, clearing capture, draft, selection,
+hover and old view caches. A failed load preserves play. `sz-slice-ui-save` v2 still carries
+answers and queue around `sz-save` v9; no persisted camera, draft, selection or geometry.
+
+`deriveLiveCity` is pure. Return row-major window indices and stable plots using R16's
+envelope vocabulary. Draw land, zones, roads, bridges, structures and works from `Scene`
+within the window, including `Scene.state` order progress, waits and pauses. Show opening
+routes from `slice.startNetwork` as prototype alignments, without double-drawing roads.
+Historical plan overlays stay on Canvas. Keep built lines solid, unfinished distinct, queue
+dashed and preview legibly valid/refused; keep selection and tool marks above muted roofs.
+The inspector reports cell facts and zone totals. Label massing as illustrative in both
+languages: only pick ground cells, never decorative objects. No inferred vector footprints.
+
+- Canvas `floorSpread` stays symbolic: changing frontage can reorder it. For each growth zone
+  use `zoneBuiltM2(scene.state, z.id)` once (built **plus building**, including firms and
+  dorms; never add cohorts again). Fix candidates by
+  zone ID, absolute cell and slot. Give each fixed increasing floor thresholds for appearance
+  and successive stages, independent of developable count/order, camera and tick. Mask locally
+  for eligibility, exclusions and committed works; never redistribute hidden plots.
+- Anchor settlement clusters at `slice.startSites` settlements, using `scene.villages`
+  (`villageFloors`) as an area-level thickening signal. `BlockStock.cell` is an area placeholder,
+  not a building location. Key by site ID and slot; keep clear of roads and structures. Show offset
+  lanes, irregular yards, staggered frames, varied roofs and additions within stable envelopes.
+  Stages convey visual intensity, not recorded completion. No new ledger or sim RNG draws.
+  Persistent individual buildings or saved footprints require a separate migration decision.
+
+### Evidence to pass
+
+Compare identical gestures from both adapters and both mid-capture switch directions:
+preview, `outgoing`, queue, post-submit state and RNG must agree. Exercise stale releases,
+cancel, removal warnings and stale dequeue. Test camera/pick parity and local masking under
+frontage changes, including stable IDs and positions across overlapping windows. Record a
+real campaign before/after growth and works sequence, save → teardown → load, reselect the
+same location and compare projection and subsequent turn against uninterrupted play. Show
+both languages, working WebGL, forced fallback and the separate R16 save/resume exercise.
+Run `npm run check` and `npx vite build apps/slice-ui --target es2022`; retain goldens.
+
 ## Later gates
 
-- **R17 — live view:** switch Canvas strategic planning ↔ Three.js building mid-draft without losing selection,
-  time or orders. Test identical commands and results in either view. Keep the standalone atlas and its
-  provenance inspectable; reference geometry never silently becomes live stock.
 - **R18 — tools:** extend editing and placement through the same validation, preview, undo-before-commit
   and inspection paths. Require parity and replay tests per tool before widening the pilot.
 
