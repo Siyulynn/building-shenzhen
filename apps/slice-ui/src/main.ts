@@ -272,12 +272,11 @@ function render(): void {
   show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review)
     + (inCity || review !== null ? '' : renderOverlaySelect(v)));
   if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
-  const overlayTop = Math.min($('overlay').getBoundingClientRect().bottom + 8, innerHeight - 200);
-  document.documentElement.style.setProperty('--inspector-top', `${Math.max(70, Math.round(overlayTop))}px`);
-  show('inspector', renderInspector(v));
+  // A held draft takes visual priority, without changing the player's selection.
+  show('inspector', review === null ? renderInspector(v) : '');
   show('rail', renderRail(v));
   const guidedDraw = tut?.step === 3 || tut?.step === 4 || tut?.step === 5;
-  show('flyout', ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
+  show('flyout', review !== null || ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
   if (inCity) {
     const guide = $('flyout').querySelector<HTMLInputElement>('[data-ui="guide"]');
     if (guide) {
@@ -317,7 +316,7 @@ function render(): void {
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: ui.selected, plan,
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: review === null ? ui.selected : null, plan,
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
     tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null });
   const adapter = activeMap();

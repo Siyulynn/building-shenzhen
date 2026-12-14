@@ -20,7 +20,7 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     <button data-act="switchView" aria-keyshortcuts="V" ${!city && !focus && !loading ? 'disabled' : ''}>${toggle} · V</button>${jump}${zoom}</div>
     ${status ? `<div role="status" class="${failed ? 'err' : 'city-note'}">${status}</div>` : ''}
     ${legend}
-    ${review === null ? '' : `<section class="city-draft"><b>${t('Draft on hold', '草案已暂停')}</b>
+    ${review === null ? '' : `<section class="city-draft"><header><b>${t('Draft on hold', '草案已暂停')}</b>
       <div><button class="go" data-act="finishDraft">${t('Finish', '完成')}</button>
-      <button data-act="cancelDraft">${t('Cancel', '取消')} · Esc</button></div>${review}</section>`}`;
+      <button data-act="cancelDraft">${t('Cancel', '取消')} · Esc</button></div></header>${review}</section>`}`;
 }
