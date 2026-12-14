@@ -33,6 +33,18 @@
     :lang(zh) body, body:lang(zh) { font-size: 13.5px; }
     canvas { position: fixed; inset: 0; display: block; width: 100vw; height: 100vh; cursor: grab; }
     canvas.dragging { cursor: grabbing; } canvas.drawing { cursor: crosshair; }
+    canvas[hidden] { display: none; }
+    #city { touch-action: none; }
+    .viewbar { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+    .viewbar button { margin: 0; }
+    .viewbar .zoom { margin-left: auto; display: flex; gap: 2px; }
+    .city-note { color: var(--ink-2); font-size: 12px; line-height: 1.35; }
+    .street-key { display: flex; gap: 10px; margin: 6px 0; font: 11px var(--type); }
+    .street-key span::before { content: ''; display: inline-block; width: 15px; margin: 0 4px 3px 0; border-top: 4px solid #495354; }
+    .street-key span:nth-child(2)::before { border-color: #a65d1b; border-top-style: dashed; }
+    .street-key span:last-child::before { border: 2px dashed #c28408; height: 8px; margin-bottom: -2px; }
+    .city-draft { border-top: 1px dotted var(--rule); margin-top: 6px; padding-top: 4px; }
+    .city-draft .refused { color: var(--red-ink); }
 
     /* panels: cream paper in a maroon frame with a hairline inner rule */
     .float { position: fixed; background: var(--guilloche), var(--paper); color: var(--ink); border: 2px solid var(--maroon);
@@ -344,6 +356,7 @@
 </head>
 <body>
   <canvas id="map"></canvas>
+  <canvas id="city" hidden></canvas>
   <div id="quarter" class="float"></div>
   <div id="cue" class="float"></div>
   <div id="overlay" class="float"></div>

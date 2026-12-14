@@ -8,14 +8,17 @@ import { cellIndex } from '@sz/spatial';
 import { clearAnswer, dequeue, enqueue, newSession, submit, toggleChoice, type Session } from './controller.js';
 import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } from './lang.js';
 import { loadSlice, readBundled } from './load.js';
-import { SliceMap, type Cell, type CityBorder } from './map.js';
+import { SliceMap, type Cell, type CityBorder, type MapHandlers } from './map.js';
+import type { LiveView } from './campaign-three.js';
+import { viewBar } from './view-bar.js';
+import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
 import {
   hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderCue, renderDecisions, renderDrawer,
   renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail,
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
-import { BUILD_TOOLS, applyPlan, planGesture, type Plan, type Tool } from './tools.js';
+import { BUILD_TOOLS, applyPlan, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
 import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
@@ -39,7 +42,13 @@ storeLang(lang);                                   // a ?lang visit is remembere
 let x: Session = newSession(slice, seed);
 const historical = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width);
 const ui: UiState = initialUi(slice);
-let plan: Plan | null = null;                      // the gesture being drawn, and its preview
+let draft: Draft | null = null;
+let heldRemoval: RemovalTarget | null = null;
+let city: LiveView | undefined;
+let inCity = false, opening = false, unavailable = false;
+let generation = 0;
+const activeMap = () => inCity && city ? city : map;
+const focusCell = (): XY | null => draft?.gesture.to ?? (ui.selected && [ui.selected.x, ui.selected.y]);
 let hoverCell: { x: number; y: number } | null = null;   // R13 B3: the cell under the pointer
 let hoverPlan: Plan | null = null;                       // R13 B3: a structure's ghost preview, before the click
 let cursor = { x: 0, y: 0 };
@@ -61,12 +70,12 @@ const isStructureTool = (t: Tool) => t === 'power' || t === 'station' || t === '
 /** R13 B3: recompute the hover plan/ghost from the current tool, state and pointer cell. */
 function updateGhost(): void {
   const on = isStructureTool(ui.tool) && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer && hoverCell !== null;
-  if (!on || !hoverCell) { hoverPlan = null; map.setGhost(null); return; }
+  if (!on || !hoverCell || draft) { hoverPlan = null; activeMap().setGhost(null); return; }
   hoverPlan = planGesture(x, ui.opts, { tool: ui.tool, from: [hoverCell.x, hoverCell.y], to: [hoverCell.x, hoverCell.y] });
   const placement = hoverPlan.kind === 'actions' ? hoverPlan.preview.placements?.[0] : undefined;
   const attach = placement?.source === 'missing' ? undefined : placement?.attach;
   const cell = cellIndex(hoverCell.x, hoverCell.y, x.state.grid);
-  map.setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
+  activeMap().setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
 }
 
 function removeQueued(index: number, impact = removalImpact(x, index)): void {
@@ -74,13 +83,18 @@ function removeQueued(index: number, impact = removalImpact(x, index)): void {
   if (!warning || window.confirm(`${warning}\n\n${PLACEMENT.confirm[lang]}`)) x = dequeue(x, index);
 }
 
-function gesture(from: Cell, to: Cell, done: boolean): void {
-  const p = planGesture(x, ui.opts, { tool: ui.tool, from: [from.x, from.y], to: [to.x, to.y] });
-  if (!done) { plan = p; render(); return; }
-  plan = null;
+function commit(p: Plan): void {
+  draft = null;
   if (p.kind === 'dequeue') removeQueued(p.index, p.impact);
   else x = applyPlan(x, p);
   render();
+}
+
+function gesture(from: Cell, to: Cell, done: boolean): void {
+  if (draft?.suspended || opening) return;
+  draft = createDraft(ui.tool, [from.x, from.y], [to.x, to.y]);
+  if (done) commit(preview(x, ui.opts, draft));
+  else render();
 }
 
 /** Close the briefing; a card that must be answered (the opening one on Turn 1, R7) then opens by itself (§11.2). */
@@ -90,7 +104,7 @@ function leaveBriefing(): void {
   if (unanswered(x).length && !ui.tutorial) { ui.decisions = true; ui.drawer = null; }
 }
 
-const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBorder, {
+const handlers: MapHandlers = {
   hover: (c, client) => {
     cursor = client;
     hoverCell = c ? { x: c.x, y: c.y } : null;
@@ -99,6 +113,7 @@ const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBord
     placePreview();
   },
   click: (c) => {
+    if (draft?.suspended || opening) return;
     if (ui.briefing) { leaveBriefing(); render(); return; }   // the first click on the map closes the briefing
     if (isBuildTool(ui.tool) && x.mode === 'turn') { gesture(c, c, true); return; }
     ui.selected = { x: c.x, y: c.y };
@@ -110,7 +125,79 @@ const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBord
     if (x.mode !== 'turn') return;
     gesture(from, to, done);
   },
-});
+  cancel: () => {
+    if (draft && !draft.suspended) { draft = null; render(); }
+  },
+};
+const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBorder, handlers);
+
+function suspendInput(): void {
+  if (draft && !draft.suspended) {
+    heldRemoval = removalTarget(x, preview(x, ui.opts, draft));
+    draft = suspendDraft(draft);
+  }
+  activeMap().cancelDrag();
+  activeMap().setGhost(null);
+  hoverCell = null; hoverPlan = null; $('hover').textContent = '';
+}
+
+function activate(three: boolean): void {
+  inCity = three;
+  $('map').hidden = three;
+  $('city').hidden = !three;
+  map.setActive(!three);
+  city?.setActive(three);
+}
+
+function resetViews(failure = false): void {
+  generation++; opening = false; unavailable = failure;
+  if (!failure) { draft = null; heldRemoval = null; }
+  suspendInput();
+  activate(false);
+  city?.dispose();
+  city = undefined;
+  // A lost WebGL context cannot be reused until the browser restores it.
+  const canvas = $('city');
+  canvas.replaceWith(canvas.cloneNode(false));
+}
+
+async function switchView(): Promise<void> {
+  if (menu || gameMenu || ui.decisions || (ui.briefing && x.mode === 'turn') || $('verdict').style.display === 'flex') return;
+  if (opening) { generation++; opening = false; render(); return; }
+  const focus = focusCell();
+  if (!inCity && !focus) return;
+  suspendInput();
+  if (inCity) { activate(false); render(); return; }
+  if (!city && focus) {
+    const token = ++generation;
+    opening = true;
+    render();
+    const failed = () => {
+      if (token !== generation) return;
+      resetViews(true);
+      render();
+    };
+    try {
+      const { createLiveView } = await import('./campaign-three.js');
+      if (token !== generation) return;
+      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed);
+      if (token !== generation) { view.dispose(); return; }
+      city = view;
+      opening = false; unavailable = false;
+    } catch (e) {
+      console.warn('Campaign 3D', e);
+      failed();
+      return;
+    }
+  }
+  activate(true);
+  render();
+}
+
+function locate(at: XY): void {
+  if (inCity) city!.jump(at);
+  else map.centerOn([at], innerWidth / 2, innerHeight / 2, 18);
+}
 
 /** R11.1: the guide is a movable card; drag its header. The rest of the panel stays clickable. */
 function bindTutorialDrag(): void {
@@ -137,9 +224,10 @@ function bindTutorialDrag(): void {
 }
 bindTutorialDrag();
 
-function placePreview(): void {
+function placePreview(plan: Plan | null = null): void {
   const el = $('preview');
-  const active = plan ?? hoverPlan;
+  const active = draft?.suspended ? null : plan ?? hoverPlan;
+  if (draft && !draft.suspended && !plan) return; // don't recalculate a drag on every sub-cell move
   if (!active || active.kind === 'none') { el.style.display = 'none'; return; }
   el.innerHTML = renderPreview(active, { x, lang, slice });
   el.style.display = 'block';
@@ -179,13 +267,24 @@ function render(): void {
   document.title = pageTitle(lang);
   show('quarter', renderQuarter(v));
   show('cue', renderCue(v));
-  show('overlay', renderOverlaySelect(v));
+  const plan = draft && (draft.suspended ? finishDraft(x, ui.opts, draft, heldRemoval) : preview(x, ui.opts, draft));
+  const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
+  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review)
+    + (inCity || review !== null ? '' : renderOverlaySelect(v)));
+  if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
   const overlayTop = Math.min($('overlay').getBoundingClientRect().bottom + 8, innerHeight - 200);
   document.documentElement.style.setProperty('--inspector-top', `${Math.max(70, Math.round(overlayTop))}px`);
   show('inspector', renderInspector(v));
   show('rail', renderRail(v));
   const guidedDraw = tut?.step === 3 || tut?.step === 4 || tut?.step === 5;
   show('flyout', ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
+  if (inCity) {
+    const guide = $('flyout').querySelector<HTMLInputElement>('[data-ui="guide"]');
+    if (guide) {
+      guide.disabled = true;
+      guide.parentElement?.append(lang === 'zh' ? '（仅二维）' : ' (2D only)');
+    }
+  }
   show('chips', renderChips(v));
   // R13.1: the drawer and flyout stop just above the chip bar, whatever the chips wrap to at 1440x900
   document.documentElement.style.setProperty('--panel-bottom', `${Math.max(180, Math.round($('chips').getBoundingClientRect().top - 8))}px`);
@@ -218,14 +317,26 @@ function render(): void {
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  map.setScene(sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: ui.selected, plan,
-    tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null }));
-  map.setDrawMode(isBuildTool(ui.tool) && x.mode === 'turn');
-  map.setZoneMode(ui.tool === 'zone' && x.mode === 'turn');
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: ui.selected, plan,
+    previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
+    tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null });
+  const adapter = activeMap();
+  adapter.setScene(scene);
+  adapter.setDrawMode(!draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn');
+  adapter.setZoneMode(ui.tool === 'zone' && x.mode === 'turn');
+  if (draft?.suspended || opening) {
+    document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
+      '#rail button, #flyout button, #flyout select, #flyout input, [data-act="submit"], [data-act="showGap"], [data-act="tutorialBlock"]',
+    ).forEach(el => el.disabled = true);
+  }
   updateGhost();                                       // R13 B3: the structure ghost follows the tool and state
-  if (tut?.step === 3 && tutorialFocusStep !== 3) { map.centerOn(tut.cells ?? []); tutorialFocusStep = 3; }
+  if (tut?.step === 3 && tutorialFocusStep !== 3) {
+    if (inCity) locate(STARTER_FROM);
+    else map.centerOn(tut.cells ?? []);
+    tutorialFocusStep = 3;
+  }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
-  placePreview();
+  placePreview(plan);
   const verdict = renderVerdict(v);
   if (verdict === undefined || menu || gameMenu || ui.inspectVerdict) $('verdict').style.display = 'none';
   else { $('verdictBody').innerHTML = verdict; $('verdict').style.display = 'flex'; }
@@ -263,7 +374,8 @@ function markTip(id: string): void {
 
 /** Start a fresh UI over session `next`: a new game opens with the guide, a loaded one without it. */
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
-  x = next; plan = null;
+  resetViews();
+  x = next;
   ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
   if (fresh) {
     ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
@@ -323,6 +435,16 @@ document.addEventListener('click', (e) => {
   const d = t.dataset;
   delete ui.toast;
   switch (d.act) {
+    case 'switchView': void switchView(); return;
+    case 'jump': {
+      const focus = focusCell();
+      if (focus) locate(focus);
+      return;
+    }
+    case 'finishDraft':
+      if (draft?.suspended) commit(finishDraft(x, ui.opts, draft, heldRemoval));
+      return;
+    case 'cancelDraft': draft = null; break;
     // R12: menus
     case 'menuPilot':
       t.setAttribute('disabled', '');
@@ -336,7 +458,7 @@ document.addEventListener('click', (e) => {
       return;
     case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
     case 'menuLoadPage': menu = 'load'; menuNote = undefined; break;
-    case 'menuHome': menu = 'home'; gameMenu = false; menuNote = undefined; break;
+    case 'menuHome': resetViews(); menu = 'home'; gameMenu = false; menuNote = undefined; break;
     case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
     case 'menuDelete': deleteSlot(d.slot as SlotId); menuNote = undefined; break;
     case 'menuSave':
@@ -346,32 +468,35 @@ document.addEventListener('click', (e) => {
       break;
     case 'menuExport': exportSave(); break;
     case 'menuImport': ($('importFile') as HTMLInputElement).click(); return;
-    case 'gameMenu': gameMenu = true; menuNote = undefined; break;
+    case 'gameMenu':
+      if (opening) { generation++; opening = false; }
+      gameMenu = true; menuNote = undefined; break;
     case 'gameMenuClose': gameMenu = false; menuNote = undefined; break;
     case 'lang': if (isLang(d.lang) && d.lang !== lang) setLang(d.lang); return;
     case 'tool':
       // R11.1: choosing a tool is also how a player leaves the briefing or the decisions modal;
       // the tool switch was happening behind the open modal, so the click looked dead.
-      ui.tool = d.tool as Tool; plan = null; ui.drawer = null;
+      ui.tool = d.tool as Tool; draft = null; ui.drawer = null;
       delete ui.opts.pace;                                 // R13: Push/All-out never leaks across tools
       ui.briefing = false; ui.decisions = false;
-      if (isBuildTool(ui.tool) && x.mode === 'turn') map.ensureBuildView();   // R11.1: open at a buildable scale
+      if (!inCity && isBuildTool(ui.tool) && x.mode === 'turn') map.ensureBuildView();   // R11.1: open at a buildable scale
       break;
     case 'showGap': {
       const gx = Number(d.x), gy = Number(d.y);
-      ui.tool = 'road'; plan = null; ui.drawer = null; ui.decisions = false; ui.briefing = false;
+      ui.tool = 'road'; draft = null; ui.drawer = null; ui.decisions = false; ui.briefing = false;
+      if (inCity) { locate([gx, gy]); break; }
       map.ensureBuildView();
       map.centerOn([[gx, gy]], innerWidth * 0.66, innerHeight * 0.56, 12);
       break;
     }
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
-    case 'mapZoomIn': map.zoomBy(1.25); return;
-    case 'mapZoomOut': map.zoomBy(1 / 1.25); return;
+    case 'mapZoomIn': activeMap().zoomBy(1.25); return;
+    case 'mapZoomOut': activeMap().zoomBy(1 / 1.25); return;
     case 'focusArea':
       ui.selected = null;                       // R11.2: do not leave a stale inspector on another area
       map.focusArea(Number(d.id));
-      return;
+      break;
     case 'use': ui.opts.use = d.use as LandUse; break;
     case 'roadClass': ui.opts.roadClass = d.cls as RoadClass; break;
     case 'intensity': ui.opts.intensity = d.tier as Intensity; break;
@@ -467,6 +592,7 @@ document.addEventListener('click', (e) => {
     }
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
+      resetViews();
       x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
       ui.tutorial = ui.guidanceMode === 'full'; ui.tutorialStep = 0; ui.scrutinySeen = false; ui.sezReported = false;
       ui.seenTips = []; ui.seenUnlocks = [];
@@ -499,10 +625,15 @@ document.addEventListener('change', (e) => {
   render();
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'v' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && !e.isComposing
+    && !(e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) {
+    void switchView();
+    return;
+  }
   if (e.key !== 'Escape') return;
   if (menu) { if (menu === 'load') { menu = 'home'; menuNote = undefined; render(); } return; }
   if (gameMenu) { gameMenu = false; menuNote = undefined; render(); return; }
-  if (plan || map.isDragging()) { map.cancelDrag(); plan = null; render(); return; }
+  if (draft || activeMap().isDragging()) { draft = null; activeMap().cancelDrag(); render(); return; }
   // R13 C1: Escape dismisses Old Liang's one-time dialogue cleanly, marking it seen (only when it is the visible panel)
   if (x.mode === 'turn' && !ui.decisions && !ui.briefing && !ui.drawer) {
     const guide = tutorialView(x, ui, slice);
