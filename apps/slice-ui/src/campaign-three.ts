@@ -1,0 +1,266 @@
+import * as T from 'three';
+import type { Slice } from '@sz/sim-core';
+import { cellCentrePlan, pickWorld, planToWorld, SHENZHEN, type GridSize } from '@sz/spatial';
+import type { Cell, MapHandlers, Scene, SliceMap } from './map.js';
+import type { XY } from './tools.js';
+import { areaAt } from './views.js';
+import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
+import { cityModel, planningInk } from './campaign-model.js';
+
+export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setZoneMode' |
+  'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
+  jump(focus: XY): void;
+  setActive(active: boolean): void;
+  dispose(): void;
+}
+
+const metre = SHENZHEN.cell_m;
+const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+const clamp = T.MathUtils.clamp;
+
+/** Camera centre in continuous cell coordinates. CSS scale is independent of DPR and resize. */
+export class CampaignCamera {
+  readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 7000);
+  private ray = new T.Raycaster();
+  private width = 1;
+  private height = 1;
+  private scale = 1.24;
+  constructor(private centre: XY) { this.update(); }
+
+  get focus(): XY { return [Math.round(this.centre[0]), Math.round(this.centre[1])]; }
+  jump(target: XY) { this.centre = target; this.update(); }
+  resize(width: number, height: number) {
+    this.width = width;
+    this.height = height;
+    this.update();
+  }
+  private update() {
+    const c = this.camera, [x, z] = planToWorld(cellCentrePlan(...this.centre), metre);
+    c.right = this.width / (2 * this.scale);
+    c.left = -c.right;
+    c.top = this.height / (2 * this.scale);
+    c.bottom = -c.top;
+    c.position.set(x + 1060, 1960, z + 2140);
+    c.lookAt(x, 0, z);
+    c.updateProjectionMatrix();
+    c.updateMatrixWorld();
+  }
+  private world([x, y]: XY) {
+    this.ray.setFromCamera(new T.Vector2(2 * x / this.width - 1, 1 - 2 * y / this.height), this.camera);
+    return this.ray.ray.intersectPlane(ground, new T.Vector3());
+  }
+  pick(point: XY, grid: GridSize, window: XY) {
+    const p = this.world(point);
+    const hit = p && pickWorld([p.x, p.z], grid, metre);
+    return hit && Math.abs(hit.x - window[0]) <= LIVE_RADIUS && Math.abs(hit.y - window[1]) <= LIVE_RADIUS
+      ? hit : null;
+  }
+  private anchor(before: T.Vector3 | null, point: XY, grid: GridSize) {
+    const after = this.world(point);
+    if (!before || !after) return;
+    this.jump([clamp(this.centre[0] + (before.x - after.x) / metre, 0, grid.width - 1),
+      clamp(this.centre[1] + (before.z - after.z) / metre, 0, grid.height - 1)]);
+  }
+  pan(from: XY, to: XY, grid: GridSize) { this.anchor(this.world(from), to, grid); }
+  zoom(factor: number, grid: GridSize, point: XY = [this.width / 2, this.height / 2]) {
+    const before = this.world(point);
+    this.scale = clamp(this.scale * factor, 0.48, 5);
+    this.update();
+    this.anchor(before, point, grid);
+  }
+}
+
+function release(group: T.Group) {
+  group.removeFromParent();
+  const materials = new Set<T.Material>();
+  group.traverse(obj => {
+    if (!(obj instanceof T.Mesh)) return;
+    if (obj instanceof T.InstancedMesh) obj.dispose();
+    obj.geometry.dispose();
+    materials.add(obj.material);
+  });
+  for (const m of materials) {
+    if (m instanceof T.MeshStandardMaterial) m.map?.dispose();
+    m.dispose();
+  }
+}
+
+export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
+  focus: XY, unavailable: () => void): LiveView {
+  // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+  const world = new T.Scene(), view = new CampaignCamera(focus);
+  world.background = new T.Color('#c4c6b8');
+  const sun = new T.DirectionalLight('#fff0ce', 2.24);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -1160, right: 1160, top: 1160, bottom: -1160, near: 10, far: 5600 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.52;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  world.add(new T.HemisphereLight('#fffcf4', '#cfbaa1', 1.72), sun, sun.target);
+
+  let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
+  let board: { state: Scene['state']; centre: XY; cells: Set<number>; model: T.Group } | undefined;
+  let ink = new T.Group(), dirty = true, frame = 0;
+  let active = true, disposed = false, failed = false, draw = false, zoning = false;
+  let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null } | null = null;
+  const enabled = () => active && !disposed && !failed;
+  const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
+  function fail() {
+    if (failed || disposed) return;
+    failed = true;
+    // The controller must suspend a logical drag before it tears down pointer capture.
+    unavailable();
+  }
+  function paint() {
+    frame = 0;
+    if (!enabled() || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
+    try {
+      const centre = view.focus;
+      // Slide the existing board continuously under a pan. Refill at the margin and settle
+      // on the exact cell at release, rather than re-instancing every roof on every move.
+      const margin = pointer && !pointer.from ? 2 : 0;
+      if (!board || board.state !== scene.state || Math.abs(board.centre[0] - centre[0]) > margin ||
+        Math.abs(board.centre[1] - centre[1]) > margin) {
+        const city = deriveLiveCity(scene, slice, centre);
+        if (board) release(board.model);
+        const model = cityModel(scene, slice, city);
+        board = { state: scene.state, centre, cells: new Set(city.cells), model };
+        world.add(model);
+        const [x, z] = planToWorld(cellCentrePlan(...centre), metre);
+        sun.position.set(x - 1900, 2350, z + 830);
+        sun.target.position.set(x, 0, z);
+        renderer.shadowMap.needsUpdate = dirty = true;
+      }
+      if (dirty) {
+        release(ink);
+        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost);
+        world.add(ink);
+        dirty = false;
+      }
+      renderer.render(world, view.camera);
+    } catch (error) {
+      console.error(error);
+      fail();
+    }
+  }
+  function request() {
+    if (enabled() && !frame) frame = requestAnimationFrame(paint);
+  }
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!enabled() || !w || !h) return;
+    renderer.setDrawingBufferSize(w, h, Math.min(devicePixelRatio, 2));
+    view.resize(w, h);
+    request();
+  }
+  const observer = new ResizeObserver(resize);
+  const events = new AbortController(), options = { signal: events.signal };
+  const point = (e: MouseEvent): XY => {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  function cellAt(e: MouseEvent): Cell | null {
+    if (!scene || !board) return null;
+    const hit = view.pick(point(e), scene.state.grid, board.centre);
+    return hit && { x: hit.x, y: hit.y, area: areaAt(scene.state, hit.index) };
+  }
+  function cancelDrag() {
+    const old = pointer;
+    pointer = null;
+    canvas.classList.remove('dragging');
+    if (old) {
+      try { canvas.releasePointerCapture(old.id); } catch { /* capture was already lost */ }
+    }
+    if (old && !old.from) request();
+  }
+  function interrupted(e: PointerEvent) {
+    if (!owns(e)) return;
+    cancelDrag();
+    handlers.cancel?.();
+  }
+  canvas.addEventListener('webglcontextlost', fail, options);
+  canvas.addEventListener('contextmenu', e => { if (enabled()) e.preventDefault(); }, options);
+  canvas.addEventListener('wheel', e => {
+    if (!enabled() || !scene) return;
+    e.preventDefault();
+    view.zoom(Math.exp(-e.deltaY * 0.0015), scene.state.grid, point(e));
+    request();
+  }, { ...options, passive: false });
+  canvas.addEventListener('pointerdown', e => {
+    if (!enabled() || pointer || !scene) return;
+    const start = point(e), from = draw && !e.button ? cellAt(e) : null;
+    canvas.setPointerCapture(e.pointerId);
+    pointer = { id: e.pointerId, time: e.timeStamp, button: e.button, start, prev: start, from, last: from };
+    if (from) handlers.drag(from, from, false);
+    else canvas.classList.add('dragging');
+  }, options);
+  canvas.addEventListener('pointermove', e => {
+    if (!enabled() || !scene || (pointer ? !owns(e) : e.buttons)) return;
+    if (pointer && !pointer.from) {
+      const now = point(e);
+      view.pan(pointer.prev, now, scene.state.grid);
+      pointer.prev = now;
+      request();
+    }
+    const cell = cellAt(e);
+    handlers.hover(cell, { x: e.clientX, y: e.clientY });
+    if (pointer?.from && cell && (cell.x !== pointer.last?.x || cell.y !== pointer.last?.y)) {
+      pointer.last = cell;
+      handlers.drag(pointer.from, cell, false);
+    }
+  }, options);
+  canvas.addEventListener('pointerup', e => {
+    if (!pointer || !owns(e)) return;
+    const { from, last, start, button } = pointer, cell = cellAt(e) ?? last;
+    cancelDrag();
+    if (cell && from) handlers.drag(from, cell, true);
+    else if (cell && !button && Math.hypot(point(e)[0] - start[0], point(e)[1] - start[1]) < 4) handlers.click(cell);
+  }, options);
+  canvas.addEventListener('pointercancel', interrupted, options);
+  canvas.addEventListener('lostpointercapture', e => {
+    if (!canvas.hasPointerCapture(e.pointerId)) interrupted(e);
+  }, options);
+  canvas.addEventListener('pointerleave', () => {
+    if (enabled() && !pointer) handlers.hover(null, { x: 0, y: 0 });
+  }, options);
+  observer.observe(canvas);
+  resize();
+  return {
+    setScene(next) { scene = next; dirty = true; request(); },
+    setDrawMode(on) {
+      canvas.classList.toggle('drawing', on);
+      if (draw !== on) { draw = on; dirty = true; request(); }
+    },
+    setZoneMode(on) { if (zoning !== on) { zoning = on; dirty = true; request(); } },
+    setGhost(next) { if (ghost !== next) { ghost = next; dirty = true; request(); } },
+    isDragging: () => !!pointer, cancelDrag,
+    zoomBy(factor) { if (enabled() && scene) { view.zoom(factor, scene.state.grid); request(); } },
+    jump(target) { view.jump(target); request(); },
+    setActive(on) {
+      active = on;
+      if (on) resize();
+      else {
+        cancelDrag();
+        cancelAnimationFrame(frame);
+        frame = 0;
+        ghost = null;
+        dirty = true;
+      }
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      events.abort();
+      observer.disconnect();
+      cancelDrag();
+      cancelAnimationFrame(frame);
+      release(ink);
+      if (board) release(board.model);
+      sun.shadow.dispose();
+      renderer.dispose();
+    },
+  };
+}
