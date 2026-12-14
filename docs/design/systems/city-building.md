@@ -384,10 +384,108 @@ same location and compare projection and subsequent turn against uninterrupted p
 both languages, working WebGL, forced fallback and the separate R16 save/resume exercise.
 Run `npm run check` and `npx vite build apps/slice-ui --target es2022`; retain goldens.
 
-## Later gates
+## R18a — review a campaign road and its power station (contract, not shipped)
 
-- **R18 — tools:** extend editing and placement through the same validation, preview, undo-before-commit
-  and inspection paths. Require parity and replay tests per tool before widening the pilot.
+Keep R17a's **Quick** path as default: Road click or drag queues on release; Power station
+uses the hover ghost and automatic attachment. Beside it, offer **Draw by points** for Road
+and **Pin & review** for Power station, with a one-line instruction before the first click.
+These are modes of the same gated tools, in both cameras. Scope ends at `road` and `station`
+(`power` is the substation). Keep R17a's suspended quick gestures, other tools and removal
+warnings. Queue means add to this turn; only the existing Submit advances the campaign.
+
+### One transient editor
+
+- `interaction.ts` owns pure edits; `main.ts` holds **one** active draft (quick gesture,
+  ordered fixed road cells, or pinned station cell and selected attach cell). Keep edit
+  history, hover, pending press and click sample out of actions and saves. A primary click
+  fixes a cell on release, never on press. In review modes require a valid ground pick on
+  down and up in the same cell with movement under 4 CSS pixels; dragging cannot queue.
+  Keep camera controls. A miss, cancelled capture or late event cannot add or lose a point.
+- Each distinct next road point extends the route, even if the partial route is disconnected.
+  Join consecutive picks with `roadWaypoints` (east/west first, then north/south), dropping
+  only the repeated join. Show inserted corners. Preserve explicit collinear picks; never
+  remove a retrace to make it legal. One point can order one cell under §13.2. **Undo**
+  (Backspace) removes one pick and its generated leg; undoing the first returns to empty.
+- As in `pilot/controller.ts`, a second road click on the last point confirms only for
+  consecutive primary clicks at **identical client coordinates**, same picked cell, pointer
+  type and unchanged adapter/camera frame, 0–500 ms apart. The first click fixes the endpoint
+  once; a nonmatching repeat on that cell adds nothing. A different cell extends. Invalidate
+  the pair on pan, zoom, resize, view change, drag, interruption, edit command or completion.
+  Consume once; no second native `dblclick` handler. Timing is UI input only.
+- Station click pins; another moves the pin and restores `attachFor`'s default (lowest cell
+  index). Show the connector and label its direction, cell and road status. **Next road** (R)
+  cycles through actual side-neighbour roads clockwise N/E/S/W, skipping absent sides, from
+  that default. Include queued and unfinished roads from `placement.ts`'s replay. With one
+  candidate show why it is fixed; with none show the footprint placeholder and how to connect
+  later. Disable cycling in both cases. Undo reverses one cycle or pin edit. This changes
+  `attach`, not the building's shape or an irrevocable choice of access.
+- Show focusable **Undo / Queue / Cancel** with shortcuts Backspace / Enter / Escape.
+  Enter and Queue use only fixed picks, never the hover extension. Disable empty confirmation.
+  Guard shortcuts against repeat, modifiers, typing/IME, modal input and native control
+  activation. Give refusals and next steps in text, not colour alone. Localise all feedback
+  in English and Simplified Chinese; keep place names bilingual.
+- V or the toggle keeps fixed edits and undo history editable in the other view; discard
+  hover, pending press and click pair before releasing capture. Same on WebGL fallback.
+  Focus by last fixed point/pin per R17a. Block conflicting tools, options and Submit with
+  guidance until queued or cancelled. Cancel discards only the draft. Preserve R17a's
+  selection, save/load and reset rules; a save includes queued actions, never pending edits.
+
+### One quote and queue path
+
+1. `tools.ts` shares quick planning, class/pace handling and `placement.ts`'s cloned
+   `previewOrders` validation. Price **one** `build_road` with the complete orthogonal path,
+   or one `place_structure { kind: 'power_station', cell, attach }` without pace. Check all
+   gates, turn and queue order. No `step` for preview. No separate validation per leg.
+2. `scene.ts` supplies both `map.ts` and `campaign-three.ts` with the fixed route, distinct
+   tentative extension and actual work. Today `actionCells` expands the requested line and a
+   refusal may show only the endpoint. Instead show the whole request even on refusal, mark
+   a known blocker, and use validated order paths for priced and queued road cells. Distinguish
+   stripped existing stretches from upgrades, bridges and new work. Show each segment's oriented
+   start and support. Never bill by painted length or imply one order per click.
+3. `render.ts` keeps the fixed quote visible apart from any clearly labelled hover estimate:
+   orders, affected work cells, bridges, units, yuan, forex, crew and full-resource months
+   after access (longest order, not an ETA). Reuse R15 placement feedback: built, unfinished
+   or paused, queued, missing; show effective access or waiting separately. A different built
+   neighbour or frontage may allow work. Generation joins the city pool on completion;
+   neither frontage nor nameplate proves delivery.
+4. Revalidate against current session and queue on every confirmation. On changed quote,
+   support or target, show the revision for fresh confirmation; never silently retarget a
+   vanished explicit attachment. On refusal keep edits and explain correction. Only success
+   calls `applyPlan` once, clears the editor and exposes the queued item for inspection.
+   Preserve sim actions, ledger rules, RNG sequence, content, UI envelope v2 and `sz-save` v9.
+
+### Acceptance and ownership
+
+1. In the `apps/slice-ui/test/placement.test.ts` unlocked opening fixture, quick-drag
+   `[374,379] → [349,379]`. In Draw by points click `[354,378]`, then `[354,370]`, undo,
+   switch V and double-click `[354,365]`. Expect exactly the fixture's two road actions.
+   Repeat with cameras reversed and Enter over a different hover cell. Separately pin a bend,
+   retrace, inspect refusal, undo and correct it. Cancel a fresh draft without changing the queue.
+2. Pin `[353,370]`; see east `[354,370]`, queued and waiting. Move, undo, switch views and
+   queue once. Check the fixture's exact third action, removal warning and save/reopen.
+   In a second fixture with two neighbouring roads cycle, undo, cycle again and verify the
+   chosen neighbour in the action. Cover missing, paused, alternate built and stale support.
+3. UI unit tests own edit history, exact click negatives (including nearby pixels in one
+   cell), gates, one-cell and multi-bend paths, reversed/split runs, upgrades, bridges,
+   refusals and quote parity against the existing validator. Controller tests compare queue,
+   `outgoing`, submitted state, works, ledger and RNG with direct actions, restored and
+   replayed branches. Keep sim-core, campaign migrations, historical goldens and pilot v1 green.
+4. Browser acceptance uses real campaign unlocks (also demonstrate locked tools), both
+   languages and cameras, keyboard and visible controls, mid-press V both ways, stale releases,
+   fallback, quick drag, save/load and subsequent submit. Record the before/after inspection.
+   Run `npm run check` and `npx vite build apps/slice-ui --target es2022` for implementation.
+
+### Decision before widening R18
+
+The campaign can express a 100 m cell route and neighbour choice. The exercise's R turns a
+real polygon and entrance; campaign R must never imply that. Free angles, metre snapping,
+width-based land take, edge splits, rotated collision, persistent entrances or guaranteed
+edge dependencies need headless authority first. Decide whether legacy roads remain behind
+explicit gateways or are converted (v9 cannot recover surveyed lines or entrances), how to
+reconcile reservations, access, crews, pricing and supply without duplicate credit, and how
+old checkpoints and action histories continue or migrate with versioned rules and hashes.
+Those choices affect compatibility and calibration. Require separate approval and replay
+fixtures before adopting any of them; never backfill authority from rendered geometry.
 
 ### R15 internal municipal queue hooks
 
