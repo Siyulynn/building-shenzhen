@@ -193,6 +193,7 @@
     #chips .chip.sel::after { content: "▴"; align-self: center; line-height: .6; }
 
     #stack { margin-top: auto; flex: none; width: 284px; display: flex; flex-direction: column; gap: 5px; max-height: 44vh; }
+    #right-hud:not(:has(.city-draft)) #stack { max-height: 48vh; }
     #stack > * { flex: none; }
     #stack .queue { flex: 0 1 auto; min-height: 54px; }
     /* R13 B1: the persistent bottleneck strip */

@@ -255,6 +255,13 @@ function applyTutorialFocus(target?: string): void {
   if (target) document.querySelectorAll(target).forEach((el) => el.classList.add('tut-focus'));
 }
 
+/** The chips can wrap on resize without the game requesting another render. */
+function fitSidePanels(): void {
+  const bottom = Math.round($('chips').getBoundingClientRect().top - 8);
+  document.documentElement.style.setProperty('--panel-bottom', `${Math.max(180, bottom)}px`);
+}
+window.addEventListener('resize', fitSidePanels);
+
 function render(): void {
   if (x.mode !== 'turn' && isBuildTool(ui.tool)) ui.tool = 'select';   // tools are off mid-quarter and after the end
   if (x.mode === 'paused' && unanswered(x).length) { ui.decisions = true; ui.drawer = null; }
@@ -285,8 +292,7 @@ function render(): void {
     }
   }
   show('chips', renderChips(v));
-  // R13.1: the drawer and flyout stop just above the chip bar, whatever the chips wrap to at 1440x900
-  document.documentElement.style.setProperty('--panel-bottom', `${Math.max(180, Math.round($('chips').getBoundingClientRect().top - 8))}px`);
+  fitSidePanels();
   show('stack', renderStack(v));
   const drawerBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
   const prevDrawerScroll = ui.drawer && ui.drawer === lastDrawer ? drawerBody?.scrollTop : undefined;
