@@ -5,7 +5,8 @@ headless simulation with a map-first interface; the 3D atlas is a separate study
 terrain and evidence.
 
 **Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md) is approved with
-[R14 gaps](docs/design/r14-exit-assessment.md) still open. R17a adds a local 3D view to the campaign.
+[R14 gaps](docs/design/r14-exit-assessment.md) still open. R18a adds editable roads and power
+station placement to both the campaign map and the local 3D view.
 See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
 
 ## Try the live campaign
@@ -18,6 +19,12 @@ scroll to zoom and use **Locate** to return to the selection. Each view remember
 Press **V** while dragging a road to review the draft in the other view. **Finish** applies it
 to the shared queue; **Cancel** or **Esc** drops it. End the quarter to advance construction.
 Reloading restores queued actions, not a held draft or camera. Select a cell again to enter 3D.
+
+**Quick** still queues on release. For an editable road, choose **Roads → Draw by points**.
+Click to fix bends, then double-click the endpoint in the same spot or press **Enter** to queue
+only the fixed route. **Backspace** undoes one edit; **V** keeps your points in either view.
+Once **Power station** unlocks, choose **Pin & review** and click beside the road. **R**
+changes only the chosen adjacent road. Check access and cost, then choose **Queue**.
 
 The local view uses the campaign's 100 m cells. Roofs illustrate zone and area totals, not
 individual building records. The historical plan stays in 2D, which also works without WebGL.

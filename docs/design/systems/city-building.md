@@ -324,7 +324,7 @@ type only from `pilot/fabric.ts`). `campaign-three.ts` owns `createLiveView`; `l
 owns the projection. `main.ts` routes modes and structure ghosts through the same methods.
 
 ```ts
-interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setZoneMode' |
+interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
   'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
   jump(focus: XY): void;
   setActive(active: boolean): void;
@@ -384,7 +384,7 @@ same location and compare projection and subsequent turn against uninterrupted p
 both languages, working WebGL, forced fallback and the separate R16 save/resume exercise.
 Run `npm run check` and `npx vite build apps/slice-ui --target es2022`; retain goldens.
 
-## R18a — review a campaign road and its power station (contract, not shipped)
+## R18a — review a campaign road and its power station (implemented, cell authority)
 
 Keep R17a's **Quick** path as default: Road click or drag queues on release; Power station
 uses the hover ghost and automatic attachment. Beside it, offer **Draw by points** for Road
