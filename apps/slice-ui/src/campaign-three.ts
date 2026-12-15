@@ -1,13 +1,13 @@
 import * as T from 'three';
 import type { Slice } from '@sz/sim-core';
 import { cellCentrePlan, pickWorld, planToWorld, SHENZHEN, type GridSize } from '@sz/spatial';
-import type { Cell, MapHandlers, Scene, SliceMap } from './map.js';
+import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } from './map.js';
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk } from './campaign-model.js';
 
-export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setZoneMode' |
+export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
   'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
   jump(focus: XY): void;
   setActive(active: boolean): void;
@@ -105,7 +105,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; model: T.Group } | undefined;
   let ink = new T.Group(), dirty = true, frame = 0;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
-  let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null } | null = null;
+  const points = new PointInput(handlers);
+  let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
   const enabled = () => active && !disposed && !failed;
   const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
   function fail() {
@@ -152,6 +153,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!enabled() || !w || !h) return;
+    points.invalidate();
     renderer.setDrawingBufferSize(w, h, Math.min(devicePixelRatio, 2));
     view.resize(w, h);
     request();
@@ -167,7 +169,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     const hit = view.pick(point(e), scene.state.grid, board.centre);
     return hit && { x: hit.x, y: hit.y, area: areaAt(scene.state, hit.index) };
   }
-  function cancelDrag() {
+  function releasePointer() {
     const old = pointer;
     pointer = null;
     canvas.classList.remove('dragging');
@@ -176,16 +178,22 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     }
     if (old && !old.from) request();
   }
+  function cancelDrag() {
+    points.invalidate();
+    releasePointer();
+  }
   function interrupted(e: PointerEvent) {
     if (!owns(e)) return;
+    const picking = pointer?.picking;
     cancelDrag();
-    handlers.cancel?.();
+    if (!picking) handlers.cancel?.();
   }
   canvas.addEventListener('webglcontextlost', fail, options);
   canvas.addEventListener('contextmenu', e => { if (enabled()) e.preventDefault(); }, options);
   canvas.addEventListener('wheel', e => {
     if (!enabled() || !scene) return;
     e.preventDefault();
+    points.invalidate();
     view.zoom(Math.exp(-e.deltaY * 0.0015), scene.state.grid, point(e));
     request();
   }, { ...options, passive: false });
@@ -193,13 +201,16 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     if (!enabled() || pointer || !scene) return;
     const start = point(e), from = draw && !e.button ? cellAt(e) : null;
     canvas.setPointerCapture(e.pointerId);
-    pointer = { id: e.pointerId, time: e.timeStamp, button: e.button, start, prev: start, from, last: from };
+    const picking = draw && points.begin(e, from);
+    pointer = { id: e.pointerId, time: e.timeStamp, button: e.button, start, prev: start, from, last: from, picking };
+    if (picking) return;
     if (from) handlers.drag(from, from, false);
     else canvas.classList.add('dragging');
   }, options);
   canvas.addEventListener('pointermove', e => {
     if (!enabled() || !scene || (pointer ? !owns(e) : e.buttons)) return;
-    if (pointer && !pointer.from) {
+    if (pointer?.picking) points.move(e);
+    else if (pointer && !pointer.from) {
       const now = point(e);
       view.pan(pointer.prev, now, scene.state.grid);
       pointer.prev = now;
@@ -207,15 +218,16 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     }
     const cell = cellAt(e);
     handlers.hover(cell, { x: e.clientX, y: e.clientY });
-    if (pointer?.from && cell && (cell.x !== pointer.last?.x || cell.y !== pointer.last?.y)) {
+    if (pointer?.from && !pointer.picking && cell && (cell.x !== pointer.last?.x || cell.y !== pointer.last?.y)) {
       pointer.last = cell;
       handlers.drag(pointer.from, cell, false);
     }
   }, options);
   canvas.addEventListener('pointerup', e => {
     if (!pointer || !owns(e)) return;
-    const { from, last, start, button } = pointer, cell = cellAt(e) ?? last;
-    cancelDrag();
+    const { from, last, start, button, picking } = pointer, cell = cellAt(e) ?? (picking ? null : last);
+    releasePointer();
+    if (picking) return points.finish(e, cell);
     if (cell && from) handlers.drag(from, cell, true);
     else if (cell && !button && Math.hypot(point(e)[0] - start[0], point(e)[1] - start[1]) < 4) handlers.click(cell);
   }, options);
@@ -230,6 +242,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   resize();
   return {
     setScene(next) { scene = next; dirty = true; request(); },
+    setPointMode(on) { points.setMode(on); },
     setDrawMode(on) {
       canvas.classList.toggle('drawing', on);
       if (draw !== on) { draw = on; dirty = true; request(); }
@@ -237,8 +250,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setZoneMode(on) { if (zoning !== on) { zoning = on; dirty = true; request(); } },
     setGhost(next) { if (ghost !== next) { ghost = next; dirty = true; request(); } },
     isDragging: () => !!pointer, cancelDrag,
-    zoomBy(factor) { if (enabled() && scene) { view.zoom(factor, scene.state.grid); request(); } },
-    jump(target) { view.jump(target); request(); },
+    zoomBy(factor) { if (enabled() && scene) { points.invalidate(); view.zoom(factor, scene.state.grid); request(); } },
+    jump(target) { points.invalidate(); view.jump(target); request(); },
     setActive(on) {
       active = on;
       if (on) resize();

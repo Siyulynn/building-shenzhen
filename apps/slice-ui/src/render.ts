@@ -503,7 +503,7 @@ export function renderReview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>, 
   const title = road ? `${t(R.fixed)} (${info.points.length})` : t(R.site);
   const cycle = !road && last ? `<div class="review-cycle">
     ${button('reviewCycle', R.cycle, 'R', 'R', info.choices < 2)}
-    ${info.choices === 1 ? t(R.only) : info.choices === 0 ? `${t(R.placeholder)} ${t(S.PLACEMENT.missing)}` : ''}</div>` : '';
+    ${info.choices === 1 ? t(R.only) : info.choices === 0 ? `${t(R.placeholder)} ${t(S.PLACEMENT.missing)}` : t(R.choose)}</div>` : '';
   let body = '';
   if (!last) body = t(road ? R.draw : R.pin);
   else if (plan.kind !== 'actions') {

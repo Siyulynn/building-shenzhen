@@ -2,6 +2,7 @@ import * as T from 'three';
 import { isFormable, landCoverAt, liveOrder, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
+import { drawReview } from './scene.js';
 import type { LiveCity } from './live-city.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
@@ -321,5 +322,8 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
       pen.frame(p, 49, '#fff6a1', 2.8);
     }
   }
+  if (sc.review) drawReview(sc.state, sc.review, (a, b, width, color) => {
+    pen.line(color, planToWorld(a, size), planToWorld(b, size), width * size);
+  }, cells);
   return pen.finish();
 }

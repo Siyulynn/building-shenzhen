@@ -47,7 +47,7 @@ export type Plan =
   | { kind: 'none' }
   | { kind: 'actions'; actions: PlayerAction[]; preview: GesturePreview }
   | { kind: 'dequeue'; index: number; label: L; impact?: RemovalImpact }
-  | { kind: 'refused'; what: L; detail?: string };
+  | { kind: 'refused'; what: L; detail?: string; blocker?: number };
 
 const refused = (what: L, detail?: string): Plan => (detail === undefined ? { kind: 'refused', what } : { kind: 'refused', what, detail });
 const idx = (s: GameState, [x, y]: XY) => y * s.grid.width + x;
@@ -100,7 +100,10 @@ function summarize(orders: readonly WorksEstimate[], area: number, cells: number
 /** Try the actions on the queue; a refusal is its localized words (R13 A3) or sim-core's reason. */
 function tryActions(x: Session, actions: PlayerAction[], area: number, cells = 0, note?: L): Plan {
   const p = previewOrders(x, actions);
-  if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta)) : refused(S.T.refused, p.error);
+  if (!p.ok) return p.code !== undefined ? {
+    kind: 'refused', what: formatValidationError(x.state, p.code, p.meta),
+    ...(p.meta?.cell !== undefined ? { blocker: p.meta.cell } : {}),
+  } : refused(S.T.refused, p.error);
   const preview = summarize(p.orders, area, cells, note);
   if (p.placements.length) preview.placements = p.placements;
   return { kind: 'actions', actions, preview };

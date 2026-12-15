@@ -5,7 +5,7 @@ import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Dr
 import { loadSlice } from '../src/load.js';
 import { SliceMap, type MapHandlers } from '../src/map.js';
 import { removalWarning } from '../src/render.js';
-import { sceneOf } from '../src/scene.js';
+import { drawReview, sceneOf } from '../src/scene.js';
 import { applyPlan, planGesture, type ToolOptions } from '../src/tools.js';
 import { areaAt } from '../src/views.js';
 
@@ -45,12 +45,69 @@ function canvasInput(x: Session, handlers: MapHandlers) {
   map.centerOn([road.gesture.from], 600, 400, 16);
   function send(type: string, pointerId = 1, offsetX = 600) {
     canvas.dispatchEvent(Object.assign(new Event(type), {
-      pointerId, button: 0, buttons: type === 'pointerup' ? 0 : 1,
+      pointerId, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1,
       offsetX, clientX: offsetX, offsetY: 400, clientY: 400, deltaY: 200,
     }));
   }
   return { map, send, canvas, windowEvents };
 }
+
+it('fixes only same-cell releases under four CSS pixels and ages the frame only on interruption or camera change', () => {
+  const x = newSession(slice);
+  const h = { hover: vi.fn(), click: vi.fn(), drag: vi.fn(), point: vi.fn(), interrupt: vi.fn() };
+  const { map, send, windowEvents } = canvasInput(x, h);
+  map.setPointMode(true);
+  send('pointerdown');
+  expect(h.point).not.toHaveBeenCalled();
+  send('pointerup', 1, 603);
+  expect(h.point).toHaveBeenCalledWith(expect.objectContaining({ x: 374, y: 379 }),
+    expect.objectContaining({ x: 603, y: 400, pointerType: 'mouse' }));
+  const frame = h.point.mock.calls[0]![1].frame;
+  map.setScene(sceneOf(x, slice, { layer: 'areas', guide: false, selected: null, plan: null }));
+  map.setPointMode(true);
+  send('pointerdown'); send('pointerup');
+  expect(h.point.mock.calls[1]![1].frame).toBe(frame);
+  send('pointerdown'); send('pointermove', 1, 604); send('pointerup');
+  send('pointerdown', 1, 600 + map.cellPx / 2 - 1);
+  send('pointerup', 1, 600 + map.cellPx / 2 + 1);
+  send('pointerdown'); send('pointercancel'); send('pointerup');
+  send('pointerdown'); map.setActive(false); map.setActive(true); send('pointerup');
+  send('pointerdown'); map.zoomBy(1.2); send('pointerup');
+  expect(h.point).toHaveBeenCalledTimes(2);
+  expect(h.interrupt).toHaveBeenCalled();
+  send('pointerdown'); send('pointerup');
+  expect(h.point.mock.calls[2]![1].frame).not.toBe(frame);
+  windowEvents.dispatchEvent(new Event('resize'));
+  send('pointerdown'); send('pointerup');
+  expect(h.point.mock.calls[3]![1].frame).not.toBe(h.point.mock.calls[2]![1].frame);
+  expect(h.drag).not.toHaveBeenCalled();
+  expect(h.click).not.toHaveBeenCalled();
+});
+
+it('shows actual split work in preview and queue, the full refusal and an independent one-cell hover', () => {
+  const x = newSession(slice);
+  const row = 379 * x.state.grid.width;
+  x.state.roads.push(row + 370);
+  const from = [367, 379] as const, to = [374, 379] as const;
+  const plan = planGesture(x, opts, { tool: 'road', from, to });
+  const ui = { layer: 'areas' as const, guide: false, selected: null, plan };
+  const review = { points: [from, to], path: [from, to], hoverPath: [] };
+  const sc = sceneOf(x, slice, { ...ui, review });
+  expect(sc.review?.stripped).toEqual([row + 370]);
+  expect(sc.preview?.cells).toHaveLength(7);
+  expect(sc.preview?.cells).not.toContain(row + 370);
+  expect(sceneOf(applyPlan(x, plan), slice, { ...ui, plan: null }).queued).toEqual(sc.preview?.cells);
+  const path = [from, to, [373, 379] as const];
+  const refused = sceneOf(x, slice, { ...ui, review: { ...review, points: path, path },
+    plan: planGesture(x, opts, { tool: 'road', from, to: [373, 379], path }) });
+  expect(refused.preview?.cells).toHaveLength(9);
+  expect(refused.preview?.ok).toBe(false);
+  expect(refused.review?.blocker).toBe(row + 373);
+  const line = vi.fn();
+  drawReview(x.state, { ...sc.review!, hoverPath: [[353, 370]] }, line);
+  expect(line).toHaveBeenCalledWith(expect.arrayContaining([370.5]), expect.arrayContaining([370.5]),
+    expect.any(Number), expect.any(String));
+});
 
 it('matches uninterrupted release and both switch directions at the Canvas and world pick boundary', () => {
   function run(origin: 'canvas' | 'world', switchView: boolean) {

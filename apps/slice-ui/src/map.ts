@@ -7,6 +7,7 @@
 import { isFormable, landCoverAt, type GameState, type Slice, type StartSite } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, pickPlan, type GridSize, type Pair } from '@sz/spatial';
 import type { L } from './strings.js';
+import { drawReview, type ReviewInk } from './scene.js';
 import { REFERENCE_COLOR, SHORT_AREA, USE_COLOR, areaAt, areaBox, playableBox, siteName, sliceBox, type HistoricalRoad, type HistoricalZone } from './views.js';
 
 /** The present-day Shenzhen limit, loaded from data/starts/slice_city_border.json (reference only). */
@@ -17,13 +18,56 @@ export interface CityBorder {
 }
 
 export interface Cell { x: number; y: number; area: number }
+export interface PointSample { x: number; y: number; time: number; frame: symbol; pointerType: string }
 export interface MapHandlers {
   hover(cell: Cell | null, client: { x: number; y: number }): void;
   click(cell: Cell): void;
+  point?(cell: Cell, sample: PointSample): void;
+  interrupt?(): void;
   /** A drag with a build tool: called as it moves and once when it ends. */
   drag(from: Cell, to: Cell, done: boolean): void;
   /** Unexpected pointer cancellation only; switching views calls cancelDrag silently. */
   cancel?(): void;
+}
+
+/** Shared by both cameras. A press never falls back to a drag or the last good pick. */
+export class PointInput {
+  private enabled = false;
+  private frame = Symbol();
+  private press: { cell: Cell; x: number; y: number; pointerType: string } | null = null;
+  constructor(private handlers: MapHandlers) {}
+  setMode(on: boolean) {
+    if (this.enabled === on) return;
+    this.invalidate();
+    this.enabled = on;
+  }
+  invalidate() {
+    this.frame = Symbol();
+    this.press = null;
+    if (this.enabled) this.handlers.interrupt?.();
+  }
+  begin(e: PointerEvent, cell: Cell | null) {
+    if (!this.enabled) return false;
+    if (e.button || e.isPrimary === false || !cell) this.invalidate();
+    else this.press = { cell, x: e.clientX, y: e.clientY, pointerType: e.pointerType };
+    return !e.button;
+  }
+  move(e: PointerEvent) {
+    const p = this.press;
+    if (!p) return;
+    const tooFar = (v: PointerEvent) => Math.hypot(v.clientX - p.x, v.clientY - p.y) >= 4;
+    if (tooFar(e) || e.getCoalescedEvents?.().some(tooFar)) this.invalidate();
+  }
+  finish(e: PointerEvent, cell: Cell | null) {
+    this.move(e);
+    const p = this.press;
+    this.press = null;
+    if (!p) return;
+    if (e.button || e.isPrimary === false || e.pointerType !== p.pointerType ||
+        !cell || p.cell.x !== cell.x || p.cell.y !== cell.y) return this.invalidate();
+    this.handlers.point?.(cell, { x: e.clientX, y: e.clientY, time: e.timeStamp,
+      frame: this.frame, pointerType: e.pointerType });
+  }
 }
 /** What the map draws: all of it read from the state and the views. */
 export interface Scene {
@@ -37,6 +81,7 @@ export interface Scene {
   structures: readonly { cell: number; kind: string; built: boolean }[];
   queued: readonly number[];               // cells this turn's queue would touch, drawn dashed
   preview: { cells: readonly number[]; ok: boolean } | null;
+  review?: ReviewInk | null;
   guide: readonly number[] | null;         // the fallback historical footprint; commits nothing
   historical: readonly HistoricalZone[] | null;   // R11.2: the 1984 proposal's named zones
   historicalRoads: readonly HistoricalRoad[] | null;   // R11.2: the 1984 road plan
@@ -182,7 +227,8 @@ export class SliceMap {
   drawMode = false;
   private zoneMode = false;
   // R13: the pointer gesture in flight, promoted from bind()'s closures so Escape can cancel it.
-  private down: { x: number; y: number; button: number; time: number } | null = null;
+  private points: PointInput;
+  private down: { x: number; y: number; button: number; time: number; point: boolean } | null = null;
   private from: Cell | null = null;
   private pan: { x: number; y: number } | null = null;
   private last: Cell | null = null;
@@ -190,6 +236,7 @@ export class SliceMap {
 
   constructor(private canvas: HTMLCanvasElement, private slice: Slice, s: GameState, private border: CityBorder,
     private h: MapHandlers) {
+    this.points = new PointInput(h);
     this.ctx = canvas.getContext('2d')!;
     this.lines = outlines(s);
     this.shadow = shadowLayer(s);
@@ -217,6 +264,7 @@ export class SliceMap {
     this.request();
   }
   setDrawMode(on: boolean) { this.drawMode = on; this.canvas.classList.toggle('drawing', on); }
+  setPointMode(on: boolean) { this.points.setMode(on); }
   /** R13 B3: the hover ghost for a single-click structure tool; null clears it. */
   setGhost(g: { cell: number; ok: boolean; attach?: readonly [number, number] } | null) {
     this.ghost = g;
@@ -236,6 +284,7 @@ export class SliceMap {
 
   /** Keep the same centre cell and CSS zoom, including across display density changes. */
   private resize() {
+    this.points.invalidate();
     const { width, height } = this.canvas;
     const ratio = devicePixelRatio / this.dpr;
     this.dpr = devicePixelRatio;
@@ -248,6 +297,7 @@ export class SliceMap {
 
   /** Fit a cell box into the window at `fill` of the available width or height. */
   private fitBox([x0, y0, x1, y1]: readonly [number, number, number, number], fill = 0.9) {
+    this.points.invalidate();
     const w = this.canvas.width, hgt = this.canvas.height;
     this.view.scale = Math.max(1e-3, Math.min(w / (x1 - x0 + 1), hgt / (y1 - y0 + 1)) * fill);
     this.view.ox = (w - (x1 - x0 + 1) * this.view.scale) / 2 - x0 * this.view.scale;
@@ -274,6 +324,7 @@ export class SliceMap {
   }
   /** Zoom about the canvas centre, for the + / − controls. */
   zoomBy(factor: number) {
+    this.points.invalidate();
     const mx = this.canvas.width / 2, my = this.canvas.height / 2;
     const ns = Math.min(90 * devicePixelRatio, Math.max(0.5, this.view.scale * factor));
     this.view.ox = mx - ((mx - this.view.ox) * ns) / this.view.scale;
@@ -291,6 +342,7 @@ export class SliceMap {
     }
   }
   panBy(dx: number, dy: number) {
+    this.points.invalidate();
     this.view.ox += dx * devicePixelRatio;
     this.view.oy += dy * devicePixelRatio;
     this.request();
@@ -298,6 +350,7 @@ export class SliceMap {
   /** R11.1: put a few cells in the clear part of the map, right of the tool flyout. */
   centerOn(cells: readonly (readonly [number, number])[], screenX = innerWidth * 0.66, screenY = innerHeight * 0.58, minCellPx = 10) {
     if (!cells.length) return;
+    this.points.invalidate();
     let sx = 0, sy = 0;
     for (const cell of cells) {
       const [x, y] = cellCentrePlan(...cell);
@@ -409,6 +462,17 @@ export class SliceMap {
         ctx.strokeText(sc.tutorial.label, x + 1, y + 1.5);
         ctx.fillStyle = '#5c1f24'; ctx.fillText(sc.tutorial.label, x + 1, y + 1.5);
       }
+      ctx.restore();
+    }
+    if (sc.review) {
+      ctx.save();
+      ctx.setLineDash([]);
+      ctx.lineCap = 'round';
+      drawReview(sc.state, sc.review, (a, b, width, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(width, px * (width >= .15 ? 2 : 1));
+        ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke();
+      });
       ctx.restore();
     }
   }
@@ -760,6 +824,7 @@ export class SliceMap {
     const acceptsMove = (e: PointerEvent) => this.pointerId === null ? this.active && !e.buttons : owns(e);
     c.addEventListener('wheel', (e) => {
       if (!this.active) return;
+      this.points.invalidate();
       e.preventDefault();
       const k = Math.exp(-e.deltaY * 0.0015), mx = e.offsetX * devicePixelRatio, my = e.offsetY * devicePixelRatio;
       const ns = Math.min(90 * devicePixelRatio, Math.max(0.5, this.view.scale * k));
@@ -771,15 +836,18 @@ export class SliceMap {
     c.addEventListener('pointerdown', (e) => {
       if (!this.active || this.pointerId !== null) return;
       c.setPointerCapture(e.pointerId);
-      this.down = { x: e.clientX, y: e.clientY, button: e.button, time: e.timeStamp };
-      this.pointerId = e.pointerId;
       const cell = this.cellAt(e);
+      const point = this.drawMode && this.points.begin(e, cell);
+      this.down = { x: e.clientX, y: e.clientY, button: e.button, time: e.timeStamp, point };
+      this.pointerId = e.pointerId;
+      if (point) return;
       // R11.1: left draws, any other button pans, even while a build tool is open.
       if (this.drawMode && e.button === 0 && cell) { this.from = cell; this.last = cell; this.h.drag(cell, cell, false); return; }
       this.pan = { x: e.clientX, y: e.clientY }; c.classList.add('dragging');
     });
     c.addEventListener('pointermove', (e) => {
       if (!acceptsMove(e)) return;
+      if (this.down?.point) this.points.move(e);
       const cell = this.cellAt(e);
       this.h.hover(cell, { x: e.clientX, y: e.clientY });
       if (this.from && cell && (cell.x !== this.last?.x || cell.y !== this.last?.y)) { this.last = cell; this.h.drag(this.from, cell, false); return; }
@@ -791,14 +859,16 @@ export class SliceMap {
     c.addEventListener('pointerup', (e) => {
       if (!owns(e)) return;
       const f = this.from, cell = this.cellAt(e) ?? this.last, down = this.down;
-      this.cancelDrag();
+      this.release();
+      if (down?.point) return this.points.finish(e, cell);
       if (f && cell) { this.h.drag(f, cell, true); return; }
       if (down?.button === 0 && cell && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 4) this.h.click(cell);
     });
     const cancel = (e: PointerEvent) => {
       if (!owns(e)) return;
+      const point = this.down?.point;
       this.cancelDrag();
-      this.h.cancel?.();
+      if (!point) this.h.cancel?.();
     };
     c.addEventListener('pointercancel', cancel);
     c.addEventListener('lostpointercapture', (e) => {
@@ -809,9 +879,13 @@ export class SliceMap {
   }
 
   /** R13: is a build drag or a pan in flight? */
-  isDragging(): boolean { return this.from !== null || this.pan !== null; }
+  isDragging(): boolean { return this.pointerId !== null; }
   /** R13: drop the gesture without finishing it: no drag end, no click, and the pointer capture released. */
   cancelDrag(): void {
+    this.points.invalidate();
+    this.release();
+  }
+  private release(): void {
     const id = this.pointerId;
     this.pointerId = null;
     this.from = null; this.pan = null; this.last = null; this.down = null;

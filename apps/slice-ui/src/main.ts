@@ -8,13 +8,15 @@ import { cellIndex } from '@sz/spatial';
 import { clearAnswer, dequeue, enqueue, newSession, submit, toggleChoice, type Session } from './controller.js';
 import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } from './lang.js';
 import { loadSlice, readBundled } from './load.js';
-import { SliceMap, type Cell, type CityBorder, type MapHandlers } from './map.js';
+import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
 import { viewBar } from './view-bar.js';
 import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
+import { createReview, cycleRoad, editReview, reviewPath, reviewPlan, roadChoices, undoReview, type Review } from './interaction.js';
+import { RoadClicks } from './review-input.js';
 import {
   hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderCue, renderDecisions, renderDrawer,
-  renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail,
+  renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail, renderReview,
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
@@ -43,12 +45,17 @@ let x: Session = newSession(slice, seed);
 const historical = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width);
 const ui: UiState = initialUi(slice);
 let draft: Draft | null = null;
+let editor: Review | null = null;
+let fixedScene: Scene | null = null;
+let shownQuote: string | undefined;
+let changedQuote = false;
+const clicks = new RoadClicks();
 let heldRemoval: RemovalTarget | null = null;
 let city: LiveView | undefined;
 let inCity = false, opening = false, unavailable = false;
 let generation = 0;
 const activeMap = () => inCity && city ? city : map;
-const focusCell = (): XY | null => draft?.gesture.to ?? (ui.selected && [ui.selected.x, ui.selected.y]);
+const focusCell = (): XY | null => editor?.points.at(-1) ?? draft?.gesture.to ?? (ui.selected && [ui.selected.x, ui.selected.y]);
 let hoverCell: { x: number; y: number } | null = null;   // R13 B3: the cell under the pointer
 let hoverPlan: Plan | null = null;                       // R13 B3: a structure's ghost preview, before the click
 let cursor = { x: 0, y: 0 };
@@ -70,7 +77,7 @@ const isStructureTool = (t: Tool) => t === 'power' || t === 'station' || t === '
 /** R13 B3: recompute the hover plan/ghost from the current tool, state and pointer cell. */
 function updateGhost(): void {
   const on = isStructureTool(ui.tool) && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer && hoverCell !== null;
-  if (!on || !hoverCell || draft) { hoverPlan = null; activeMap().setGhost(null); return; }
+  if (!on || !hoverCell || draft || editor) { hoverPlan = null; activeMap().setGhost(null); return; }
   hoverPlan = planGesture(x, ui.opts, { tool: ui.tool, from: [hoverCell.x, hoverCell.y], to: [hoverCell.x, hoverCell.y] });
   const placement = hoverPlan.kind === 'actions' ? hoverPlan.preview.placements?.[0] : undefined;
   const attach = placement?.source === 'missing' ? undefined : placement?.attach;
@@ -91,10 +98,51 @@ function commit(p: Plan): void {
 }
 
 function gesture(from: Cell, to: Cell, done: boolean): void {
-  if (draft?.suspended || opening) return;
+  if (draft?.suspended || opening || editor) return;
   draft = createDraft(ui.tool, [from.x, from.y], [to.x, to.y]);
   if (done) commit(preview(x, ui.opts, draft));
   else render();
+}
+
+function setEditor(next: Review | null): void {
+  editor = next;
+  ui.reviewMode = !!next;
+  shownQuote = undefined;
+  changedQuote = false;
+  clicks.clear();
+  fixedScene = null;
+}
+
+function reviewCommand(action: string): void {
+  if (!editor || opening || menu || gameMenu || ui.decisions || ui.briefing || ui.drawer) return;
+  activeMap().cancelDrag();
+  clicks.clear();
+  if (action === 'reviewCancel') setEditor(null);
+  else if (action === 'reviewUndo') setEditor(undoReview(editor));
+  else if (action === 'reviewCycle') {
+    const next = cycleRoad(x, editor);
+    if (next === editor) return;
+    setEditor(next);
+  }
+  else if (action === 'reviewQueue' && editor.points.length) {
+    // Compare the complete action, price and access evidence, never the cursor.
+    const checked = reviewPlan(x, ui.opts, editor);
+    if (checked.kind === 'actions' && JSON.stringify(checked) === shownQuote) {
+      x = applyPlan(x, checked);
+      setEditor(createReview(editor.tool));
+    }
+  }
+  render();
+}
+
+/** Reuse the fixed scene and quote. A mouse move only changes the rubber band. */
+function showTentative(cell: Cell | null): void {
+  if (!editor || !fixedScene?.review) return;
+  const end = editor.points.at(-1);
+  const at: XY | null = cell && [cell.x, cell.y];
+  const hoverPath = !at || (end && end[0] === at[0] && end[1] === at[1]) ? []
+    : end && editor.tool === 'road' ? reviewPath([end, at]) : [at];
+  activeMap().setScene({ ...fixedScene, review: { ...fixedScene.review, hoverPath } });
 }
 
 /** Close the briefing; a card that must be answered (the opening one on Turn 1, R7) then opens by itself (§11.2). */
@@ -105,15 +153,31 @@ function leaveBriefing(): void {
 }
 
 const handlers: MapHandlers = {
+  interrupt: () => clicks.clear(),
+  point: (c, sample) => {
+    if (!editor || opening || menu || gameMenu || ui.decisions || ui.briefing || ui.drawer || x.mode !== 'turn') return;
+    const at: XY = [c.x, c.y];
+    if (editor.tool === 'road' && clicks.confirm(at, sample)) return reviewCommand('reviewQueue');
+    const next = editReview(x, editor, at);
+    if (next !== editor) {
+      editor = next;
+      shownQuote = undefined;
+      changedQuote = false;
+      render();
+    }
+  },
   hover: (c, client) => {
     cursor = client;
+    const moved = hoverCell?.x !== c?.x || hoverCell?.y !== c?.y;
     hoverCell = c ? { x: c.x, y: c.y } : null;
+    if (editor && !moved) return;
     $('hover').textContent = c ? hoverText(view(), c) : '';
+    if (editor) { showTentative(c); return; }
     updateGhost();
     placePreview();
   },
   click: (c) => {
-    if (draft?.suspended || opening) return;
+    if (draft?.suspended || opening || editor) return;
     if (ui.briefing) { leaveBriefing(); render(); return; }   // the first click on the map closes the briefing
     if (isBuildTool(ui.tool) && x.mode === 'turn') { gesture(c, c, true); return; }
     ui.selected = { x: c.x, y: c.y };
@@ -132,6 +196,7 @@ const handlers: MapHandlers = {
 const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBorder, handlers);
 
 function suspendInput(): void {
+  clicks.clear();
   if (draft && !draft.suspended) {
     heldRemoval = removalTarget(x, preview(x, ui.opts, draft));
     draft = suspendDraft(draft);
@@ -151,7 +216,7 @@ function activate(three: boolean): void {
 
 function resetViews(failure = false): void {
   generation++; opening = false; unavailable = failure;
-  if (!failure) { draft = null; heldRemoval = null; }
+  if (!failure) { draft = null; heldRemoval = null; setEditor(null); ui.tool = 'select'; }
   suspendInput();
   activate(false);
   city?.dispose();
@@ -263,27 +328,40 @@ function fitSidePanels(): void {
 window.addEventListener('resize', fitSidePanels);
 
 function render(): void {
+  if (editor && x.mode !== 'turn') setEditor(null);
   if (x.mode !== 'turn' && isBuildTool(ui.tool)) ui.tool = 'select';   // tools are off mid-quarter and after the end
   if (x.mode === 'paused' && unanswered(x).length) { ui.decisions = true; ui.drawer = null; }
   // R13 A2: a modal owns the screen; #drawer is never visible behind #briefing or #decisions
   if (ui.decisions || (ui.briefing && x.mode === 'turn')) ui.drawer = null;
   const v = view();
-  const tut = x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer ? tutorialView(x, ui, slice) : undefined;
+  const tut = !editor && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer ? tutorialView(x, ui, slice) : undefined;
   if (tut) ui.tutorialStep = tut.step;                                  // action steps advance from the state
   document.documentElement.lang = htmlLang(lang);
   document.title = pageTitle(lang);
   show('quarter', renderQuarter(v));
   show('cue', renderCue(v));
-  const plan = draft && (draft.suspended ? finishDraft(x, ui.opts, draft, heldRemoval) : preview(x, ui.opts, draft));
+  const fixed = editor?.points.length ? editor : null;
+  const plan = fixed ? reviewPlan(x, ui.opts, fixed)
+    : draft && (draft.suspended ? finishDraft(x, ui.opts, draft, heldRemoval) : preview(x, ui.opts, draft));
+  if (fixed) {
+    const quote = JSON.stringify(plan);
+    if (shownQuote !== undefined && shownQuote !== quote) changedQuote = true;
+    shownQuote = quote;
+  }
   const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
   show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review)
-    + (inCity || review !== null ? '' : renderOverlaySelect(v)));
+    + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
   if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
   // A held draft takes visual priority, without changing the player's selection.
-  show('inspector', review === null ? renderInspector(v) : '');
+  const focused = document.activeElement?.closest<HTMLElement>('#inspector [data-act]')?.dataset.act;
+  show('inspector', fixed && plan ? renderReview(plan, v, {
+    tool: fixed.tool, points: fixed.points, ...(fixed.attach ? { attach: fixed.attach } : {}),
+    choices: fixed.tool === 'station' ? roadChoices(x, fixed.points[0]!).length : 0, changed: changedQuote,
+  }) : review === null && !editor ? renderInspector(v) : '');
+  if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
   show('rail', renderRail(v));
   const guidedDraw = tut?.step === 3 || tut?.step === 4 || tut?.step === 5;
-  show('flyout', review !== null || ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
+  show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
   if (inCity) {
     const guide = $('flyout').querySelector<HTMLInputElement>('[data-ui="guide"]');
     if (guide) {
@@ -322,14 +400,18 @@ function render(): void {
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: review === null ? ui.selected : null, plan,
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: review === null && !editor ? ui.selected : null, plan,
+    ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
+      hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
     tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null });
   const adapter = activeMap();
+  fixedScene = editor ? scene : null;
   adapter.setScene(scene);
+  adapter.setPointMode(!!editor);
   adapter.setDrawMode(!draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn');
   adapter.setZoneMode(ui.tool === 'zone' && x.mode === 'turn');
-  if (draft?.suspended || opening) {
+  if (draft?.suspended || opening || fixed) {
     document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
       '#rail button, #flyout button, #flyout select, #flyout input, [data-act="submit"], [data-act="showGap"], [data-act="tutorialBlock"]',
     ).forEach(el => el.disabled = true);
@@ -341,7 +423,7 @@ function render(): void {
     tutorialFocusStep = 3;
   }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
-  placePreview(plan);
+  placePreview(editor ? null : plan);
   const verdict = renderVerdict(v);
   if (verdict === undefined || menu || gameMenu || ui.inspectVerdict) $('verdict').style.display = 'none';
   else { $('verdictBody').innerHTML = verdict; $('verdict').style.display = 'flex'; }
@@ -438,8 +520,15 @@ document.addEventListener('click', (e) => {
   const t = (e.target as HTMLElement).closest<HTMLElement>('[data-act]');
   if (!t) return;
   const d = t.dataset;
+  clicks.clear();
   delete ui.toast;
   switch (d.act) {
+    case 'reviewMode':
+      if (!draft && (ui.tool === 'road' || ui.tool === 'station')) setEditor(createReview(ui.tool));
+      break;
+    case 'quickMode': setEditor(null); break;
+    case 'reviewQueue': case 'reviewUndo': case 'reviewCancel': case 'reviewCycle':
+      reviewCommand(d.act); return;
     case 'switchView': void switchView(); return;
     case 'jump': {
       const focus = focusCell();
@@ -481,12 +570,14 @@ document.addEventListener('click', (e) => {
     case 'tool':
       // R11.1: choosing a tool is also how a player leaves the briefing or the decisions modal;
       // the tool switch was happening behind the open modal, so the click looked dead.
+      setEditor(null);
       ui.tool = d.tool as Tool; draft = null; ui.drawer = null;
       delete ui.opts.pace;                                 // R13: Push/All-out never leaks across tools
       ui.briefing = false; ui.decisions = false;
       if (!inCity && isBuildTool(ui.tool) && x.mode === 'turn') map.ensureBuildView();   // R11.1: open at a buildable scale
       break;
     case 'showGap': {
+      setEditor(null);
       const gx = Number(d.x), gy = Number(d.y);
       ui.tool = 'road'; draft = null; ui.drawer = null; ui.decisions = false; ui.briefing = false;
       if (inCity) { locate([gx, gy]); break; }
@@ -630,6 +721,16 @@ document.addEventListener('change', (e) => {
   render();
 });
 document.addEventListener('keydown', (e) => {
+  if (editor && !menu && !gameMenu && !ui.decisions && !ui.briefing && !ui.drawer) {
+    const target = e.target as HTMLElement;
+    if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+        target.closest?.('input, textarea, select, [contenteditable]')) return;
+    const key = e.key.toLowerCase();
+    const action = key === 'escape' ? 'reviewCancel' : key === 'backspace' ? 'reviewUndo'
+      : key === 'r' && editor.tool === 'station' ? 'reviewCycle'
+      : key === 'enter' && !target.closest?.('button, a, summary') ? 'reviewQueue' : null;
+    if (action) { e.preventDefault(); reviewCommand(action); return; }
+  }
   if (e.key.toLowerCase() === 'v' && !e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && !e.isComposing
     && !(e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) {
     void switchView();

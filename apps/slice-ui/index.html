@@ -131,6 +131,8 @@
     .city-draft header { position: sticky; top: -7px; background: var(--paper); padding: 4px 0; }
     #right-hud:has(#inspector .campaign-review) #overlay { max-height: 21vh; }
     #right-hud:has(.campaign-review) #stack { max-height: 35vh; }
+    /* Show queued dependencies while editing; restore notices on exit. */
+    #right-hud:has(.campaign-review) #stack :is(.unlocks, .bottlenecks) { display: none; }
     .build-mode button { flex: 1 0 auto; }
     .build-mode + .gesture { font-family: inherit; }
     .campaign-review { margin: 0; padding: 0; border: 0; }
