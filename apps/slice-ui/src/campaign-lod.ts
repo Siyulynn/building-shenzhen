@@ -1,0 +1,49 @@
+import type { OrthographicCamera } from 'three';
+import type { Pair } from '@sz/spatial';
+import type { LivePlot } from './live-city.js';
+
+// Camera-space metres, not a world-axis bounding box around the rotated viewport.
+// The fixed view basis means only the translation and half-spans change on pan/zoom.
+const pan = 40, caster = 64; // projection of roofs/stacks or their raking shadows
+
+export class CampaignLod {
+  private readonly m;
+  private readonly halfWidth;
+  private readonly halfHeight;
+  readonly band;
+
+  constructor(camera: OrthographicCamera, scale: number) {
+    this.m = camera.matrixWorldInverse.elements.slice();
+    this.halfWidth = camera.right;
+    this.halfHeight = camera.top;
+    this.band = scale < 1.5 ? 'far' : scale < 2.75 ? 'middle' : 'near';
+  }
+
+  retains(next: CampaignLod) {
+    return this.band === next.band &&
+      Math.abs(this.m[12]! - next.m[12]!) + Math.abs(this.halfWidth - next.halfWidth) <= pan &&
+      Math.abs(this.m[13]! - next.m[13]!) + Math.abs(this.halfHeight - next.halfHeight) <= pan;
+  }
+
+  private offset([x, z]: Pair) {
+    const m = this.m;
+    return [Math.abs(m[0]! * x + m[8]! * z + m[12]!),
+      Math.abs(m[1]! * x + m[9]! * z + m[13]!)] as const;
+  }
+
+  includes(point: Pair, radius: number) {
+    const [u, v] = this.offset(point), margin = radius + caster + pan;
+    return u <= this.halfWidth + margin && v <= this.halfHeight + margin;
+  }
+
+  // Keep the silhouette in the guard band. Bound the cost of fine trim on large displays.
+  detailed(plots: LivePlot[]) {
+    if (this.band !== 'near') return new Set<LivePlot>();
+    const ranked = plots.map(plot => {
+      const [u, v] = this.offset(plot.centre);
+      return { plot, distance: Math.max(u / (this.halfWidth + pan), v / (this.halfHeight + pan)) };
+    });
+    return new Set(ranked.filter(p => p.distance <= 1).sort((a, b) => a.distance - b.distance)
+      .slice(0, 96).map(p => p.plot));
+  }
+}

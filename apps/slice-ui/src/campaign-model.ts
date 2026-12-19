@@ -3,7 +3,9 @@ import { isFormable, landCoverAt, liveOrder, type Slice, type WorksOrder } from 
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
-import type { LiveCity } from './live-city.js';
+import type { LiveCity, LivePlot } from './live-city.js';
+import type { CampaignLod } from './campaign-lod.js';
+import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
 
@@ -24,7 +26,7 @@ function noise(x: number, z: number) {
   return ((v ^ v >>> 16) >>> 0) / 4294967296;
 }
 
-function terrain(sc: Scene, slice: Slice, city: LiveCity, kit: Kit, occupied: Set<number>) {
+export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const [x0, z0] = centre(sc, city.cells[0]!), [x1, z1] = centre(sc, city.cells.at(-1)!);
   const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
   const canvas = document.createElement('canvas');
@@ -72,14 +74,6 @@ function terrain(sc: Scene, slice: Slice, city: LiveCity, kit: Kit, occupied: Se
     for (let i = 1; i <= 18; i++) {
       ctx.fillStyle = wet && !cleared ? '#e7f7e43d' : i % 2 ? '#e5dabc30' : '#4f53361a';
       ctx.fillRect(x - 49 + noise(cell, i) * 84, z - 49 + noise(cell, -i) * 95, 4 + noise(i, cell) * 10, 1.3);
-    }
-    if (!cleared && !wet && cover && !occupied.has(cell)) {
-      const count = Math.floor(noise(cell, 101) * (cover === 'hill' ? 24 : 7));
-      const u = x + noise(cell, 85) * 60 - 30, v = z + noise(cell, 86) * 60 - 30;
-      for (let i = 0; i < count; i++) {
-        const tx = u + noise(cell, 55 + i) * 32 - 16, tz = v + noise(cell, 24 + i) * 32 - 16;
-        tree(kit, tx, tz, 2 + noise(cell, i) * 4, i);
-      }
     }
     const p = cell * 4, a = sc.zones[p + 3]!;
     if (a) {
@@ -164,12 +158,51 @@ function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit) {
   return new Set([...network, ...rail.keys()]);
 }
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity) {
-  const model = new T.Group(), kit = new Kit(), cells = new Set(city.cells);
+function vegetation(sc: Scene, slice: Slice, cells: Set<number>, occupied: Set<number>, kit: Kit, lod: CampaignLod) {
+  for (const cell of cells) {
+    if (occupied.has(cell)) continue;
+    const cover = slice.tick.landcover && landCoverAt(slice.tick.landcover, cell);
+    if (!cover || cover === 'water' || cover === 'pond' || cover === 'tidal_flat') continue;
+    const [x, z] = centre(sc, cell);
+    const count = Math.floor(noise(cell, 101) * (cover === 'hill' ? 24 : 7));
+    const u = x + noise(cell, 85) * 60 - 30, v = z + noise(cell, 86) * 60 - 30;
+    for (let i = 0; i < count; i += lod.band === 'far' ? 2 : 1) {
+      const tx = u + noise(cell, 55 + i) * 32 - 16, tz = v + noise(cell, 24 + i) * 32 - 16;
+      tree(kit, tx, tz, 2 + noise(cell, i) * 4, i);
+    }
+  }
+}
+
+// Same R16 site plan, palette and construction stage, without individual bays or tile runs.
+const walls = ['#d5c3a2', '#b98970', '#c5b9a4', '#d8cbad', '#bca58a', '#c0baa6'];
+const tiles = ['#646968', '#775e55', '#556266', '#966450', '#706e61', '#738487'];
+function silhouette(kit: Kit, p: LivePlot) {
+  const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const u = p.width * layout.x, v = p.depth * layout.z;
+  const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
+  const w = p.width * layout.w, d = p.depth * layout.d, h = p.height;
+  if (p.stage === 'yard' || p.stage === 'frame') {
+    kit.box('#928977', x, .12, z, w, .24, d, -p.yaw);
+    if (p.stage === 'frame') for (const side of [-1, 1]) {
+      kit.box('#b5a68e', x + side * c * w / 2, h * .42, z + side * s * w / 2, .4, h * .84, d, -p.yaw);
+    }
+    return;
+  }
+  kit.box(walls[p.palette]!, x, h / 2, z, w, h, d, -p.yaw);
+  const terrace = p.roof === 'terrace', tile = terrace ? '#aaa28f' : tiles[p.palette]!;
+  kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
+  if (!terrace) kit.box(tile, x, h + .8, z, w, 1, d * .55, -p.yaw);
+}
+
+export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
+  const model = new T.Group(), kit = new Kit();
+  const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const occupied = transport(sc, slice, cells, kit);
+  for (const p of city.plots) occupied.add(p.cell);
+  for (const w of sc.state.cellWorks) occupied.add(w.cell);
   for (const s of sc.structures) {
-    if (!cells.has(s.cell)) continue;
     occupied.add(s.cell);
+    if (!cells.has(s.cell)) continue;
     const [x, z] = centre(sc, s.cell);
     const order = sc.state.worksOrders.find(o => liveOrder(o) && o.placement?.cell === s.cell);
     const progress = s.built ? 1 : order ? order.unitsDone / order.unitsTotal : 0;
@@ -198,8 +231,11 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity) {
       }
     }
   }
-  const land = terrain(sc, slice, city, kit, occupied);
-  return model.add(land, kit.finish(), fabricModel(city.plots));
+  vegetation(sc, slice, cells, occupied, kit, lod);
+  const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
+  const near = lod.detailed(plots);
+  for (const p of plots) if (!near.has(p)) silhouette(kit, p);
+  return model.add(kit.finish(), fabricModel([...near]));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

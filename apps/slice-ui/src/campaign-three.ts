@@ -5,7 +5,8 @@ import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } fr
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
-import { cityModel, planningInk } from './campaign-model.js';
+import { cityModel, planningInk, terrain } from './campaign-model.js';
+import { CampaignLod } from './campaign-lod.js';
 
 export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
   'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
@@ -28,6 +29,7 @@ export class CampaignCamera {
   constructor(private centre: XY) { this.update(); }
 
   get focus(): XY { return [Math.round(this.centre[0]), Math.round(this.centre[1])]; }
+  get lod() { return new CampaignLod(this.camera, this.scale); }
   jump(target: XY) { this.centre = target; this.update(); }
   resize(width: number, height: number) {
     this.width = width;
@@ -102,7 +104,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   world.add(new T.HemisphereLight('#fffcf4', '#cfbaa1', 1.72), sun, sun.target);
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
-  let board: { state: Scene['state']; centre: XY; cells: Set<number>; model: T.Group } | undefined;
+  let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
+    land: T.Group } | undefined;
+  let visible: { lod: CampaignLod; model: T.Group } | undefined;
   let ink = new T.Group(), dirty = true, frame = 0;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
   const points = new PointInput(handlers);
@@ -126,14 +130,23 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (!board || board.state !== scene.state || Math.abs(board.centre[0] - centre[0]) > margin ||
         Math.abs(board.centre[1] - centre[1]) > margin) {
         const city = deriveLiveCity(scene, slice, centre);
-        if (board) release(board.model);
-        const model = cityModel(scene, slice, city);
-        board = { state: scene.state, centre, cells: new Set(city.cells), model };
-        world.add(model);
+        if (board) release(board.land);
+        if (visible) release(visible.model);
+        visible = undefined;
+        const land = new T.Group().add(terrain(scene, slice, city));
+        board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
+        world.add(land);
         const [x, z] = planToWorld(cellCentrePlan(...centre), metre);
         sun.position.set(x - 1900, 2350, z + 830);
         sun.target.position.set(x, 0, z);
-        renderer.shadowMap.needsUpdate = dirty = true;
+        dirty = true;
+      }
+      const lod = view.lod;
+      if (!visible || !visible.lod.retains(lod)) {
+        if (visible) release(visible.model);
+        visible = { lod, model: cityModel(scene, slice, board.city, lod) };
+        world.add(visible.model);
+        renderer.shadowMap.needsUpdate = true;
       }
       if (dirty) {
         release(ink);
@@ -271,7 +284,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       cancelDrag();
       cancelAnimationFrame(frame);
       release(ink);
-      if (board) release(board.model);
+      if (board) release(board.land);
+      if (visible) release(visible.model);
       sun.shadow.dispose();
       renderer.dispose();
     },
