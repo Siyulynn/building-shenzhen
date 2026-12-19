@@ -30,7 +30,7 @@ import { LAND_USES } from './enums.js';
 import type { StartNetwork } from './sites.js';
 
 export type EventEffect = { option?: string } & (
-  | { kind: 'offer'; archetype: string; terms?: boolean }
+  | { kind: 'offer'; archetype: string; terms?: boolean; interrupting?: boolean }   // R20 (§5.8): may pause its quarter
   | { kind: 'readiness_check' }
   | { kind: 'unlock'; key: string }
   | { kind: 'set_regime'; regime: string }
@@ -124,6 +124,10 @@ function effectsOf(raw: unknown, id: string, what: string): EventEffect[] {
   return raw.map((e: Record<string, any>) => {
     if (!(EFFECT_KINDS as readonly string[]).includes(e?.kind)) throw new Error(`${id}: unknown effect kind ${e?.kind}`);
     if (e.kind === 'offer' && typeof e.archetype !== 'string') throw new Error(`${id}: an offer names an archetype`);
+    if (e.interrupting !== undefined) {
+      if (e.kind !== 'offer') throw new Error(`${id}: only an offer effect may set interrupting`);
+      if (typeof e.interrupting !== 'boolean') throw new Error(`${id}: an offer's interrupting must be true or false`);
+    }
     if (e.kind === 'unlock' && (typeof e.key !== 'string' || !e.key)) throw new Error(`${id}: an unlock names a key`);
     if (e.kind === 'set_regime' && typeof e.regime !== 'string') throw new Error(`${id}: set_regime names a regime`);
     if ((e.kind === 'commit_choice' || e.kind === 'cofinance') && !Number.isInteger(e.area)) throw new Error(`${id}: ${e.kind} names an area`);
@@ -537,7 +541,7 @@ export function events(p: SliceParams, content: {
         case 'offer': {
           const a = archetypes.find((x) => x.id === e.archetype);
           if (!a) throw new Error(`${d.id}: no investor archetype ${e.archetype}`);
-          const inst = raiseOffer(ctx, 'events', a, num(d, 'jobs'), p, content.buildable);
+          const inst = raiseOffer(ctx, 'events', a, num(d, 'jobs'), p, content.buildable, e.interrupting);
           // no site: the offer is recorded as not sited; the concession is not attached to a later offer
           if (!inst) { cofinanced = undefined; cofinancedOrder = undefined; return undefined; }
           // the co-financed project of the same answer is the deal's: declining the investor withdraws it

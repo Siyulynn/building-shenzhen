@@ -6,7 +6,7 @@
  * the detail after 'Could not apply' (§11.1). The language is never part of a session.
  */
 import {
-  Rng, SimValidationError, createInitialState, createTickSteps, isFinished, runQuarter,
+  Rng, SimValidationError, createInitialState, createTickSteps, isFinished, linkedOffer, runQuarter,
   type GameState, type PlayerAction, type Slice, type TickStep,
 } from '@sz/sim-core';
 import { T, type L } from './strings.js';
@@ -45,6 +45,11 @@ export function choose(x: Session, instance: string, option: string | undefined)
   if (!card) return { ...x, error: err(T.noSuchCard, instance) };
   if (option !== undefined && !card.options.includes(option)) return { ...x, error: err(T.noSuchOption, option) };
   const answers = { ...x.answers };
+  const linked = linkedOffer(card, option);
+  if (linked) delete answers[linked];
+  if (option !== undefined) for (const c of x.state.pendingCards) {
+    if (linkedOffer(c, answers[c.id]) === instance) delete answers[c.id];
+  }
   if (option === undefined) delete answers[instance]; else answers[instance] = option;
   const { error: _e, ...rest } = x;
   return { ...rest, answers };
@@ -97,7 +102,8 @@ export function dequeue(x: Session, k: number): Session {
 }
 
 /** The interrupting cards still without an answer: End turn or Continue waits for them. */
-export const unanswered = (x: Session) => x.state.pendingCards.filter((c) => c.interrupting && x.answers[c.id] === undefined);
+export const unanswered = (x: Session) => x.state.pendingCards.filter((c) => c.interrupting && x.answers[c.id] === undefined
+  && !x.state.pendingCards.some((a) => linkedOffer(a, x.answers[a.id]) === c.id));
 
 /** The actions submit would send: the answers, then (at a turn's start) the queue. */
 export function outgoing(x: Session): PlayerAction[] {

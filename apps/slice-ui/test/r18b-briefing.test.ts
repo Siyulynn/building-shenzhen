@@ -18,11 +18,16 @@ function advance(x: Session): Session {
 it('distinguishes the scheduled processing quarter from an actionable offer and keeps required decisions first', () => {
   const start = newSession(slice);
   const scheduled = advance(start);
-  const next = advance(scheduled);
-  const offer = next.state.pendingCards.find((c) => c.card === 'investor.hk_processing')!;
+  const paused = submit(scheduled);
+  expect(paused.mode).toBe('paused');
+  const offer = paused.state.pendingCards.find((c) => c.card === 'investor.hk_processing')!;
   expect(offer).toBeDefined();
+  expect(offer.interrupting).toBe(true);
+  expect(unanswered(paused).map((c) => c.id)).toContain(offer.id);
+  // An ordinary investor offer stays optional beside the required opening card.
+  const optional = { ...offer, interrupting: false };
   const required = unanswered(start)[0]!;
-  const mixed = { ...next, state: { ...next.state, pendingCards: [offer, required] } };
+  const mixed = { ...paused, state: { ...paused.state, pendingCards: [optional, required] } };
   for (const lang of ['en', 'zh'] as const) {
     const view = (x: Session) => ({ slice, x, lang, ui: initialUi(slice) });
     expect(renderBriefing(view(start))).not.toContain(T.processingDue[lang]);
@@ -39,7 +44,7 @@ it('distinguishes the scheduled processing quarter from an actionable offer and 
     expect(cards).toContain('<details class="more" open>');
     expect(cards).toContain(`data-card="${required.id}"`);
     expect(cards.indexOf(`data-card="${required.id}"`)).toBeLessThan(cards.indexOf('data-open-offer'));
-    const answered = choose(mixed, offer.id, 'decline');
+    const answered = choose(mixed, optional.id, 'decline');
     expect(renderBriefing(view(answered))).not.toContain(T.reviewOffers[lang]);
     expect(renderDecisions(view(answered))).not.toContain('data-open-offer');
   }

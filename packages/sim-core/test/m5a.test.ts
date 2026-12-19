@@ -8,8 +8,8 @@ import { parse } from 'yaml';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  LOAN_CARD, Rng, SHORTCUT_CARD, cellsOfRuns, compileEvents, createFirm, createInitialState, createTickSteps, firstWaveCards,
-  loadGame, parseYM, previewOffer, readiness, replay, runMonths, runsOfCells, saveFromJson, saveGame, saveToJson, sizeOffer,
+  LOAN_CARD, Rng, SAVE_VERSION, SHORTCUT_CARD, cellsOfRuns, compileEvents, createFirm, createInitialState, createTickSteps, firstWaveCards,
+  loadGame, parseYM, previewOffer, readiness, replay, runMonths, runQuarter, runsOfCells, saveFromJson, saveGame, saveToJson, sizeOffer,
   step, validateParams, type CardInstance, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent,
   type SliceParams, type TickStep,
 } from '../src/index.js';
@@ -100,6 +100,66 @@ describe('M5a: the guaranteed first contract', () => {
     const f = r2.state.firms.find((x) => x.archetype === HK && x.premises === 'existing' && x.jobs === 120)!;
     expect(f).toBeDefined();
     expect(f.opens).toBe(s.date + 1);
+  });
+
+  it('an offer may ask to interrupt; the flag is a boolean and belongs to an offer only', () => {
+    const base = `- id: event.x
+  name: { zh: 甲, en: X }
+  family: scripted
+  trigger: { prologue_turn: 1 }
+  effects:
+`;
+    const compile = (effects: string) => compileEvents(parse(base + effects), params, investors, fiscal, slice.tick.landmarks);
+    expect(compile('    - { kind: offer, archetype: investor.hk_processing, interrupting: true }\n')[0]!.effects[0])
+      .toMatchObject({ kind: 'offer', interrupting: true });
+    expect(() => compile('    - { kind: offer, archetype: investor.hk_processing, interrupting: "yes" }\n'))
+      .toThrow(/interrupting/);
+    expect(() => compile('    - { kind: unlock, key: x, interrupting: true }\n')).toThrow(/only an offer/);
+  });
+
+  it('pauses after April, saves (v9) and resumes the same quarter, and replays without a duplicate contract', () => {
+    expect(SAVE_VERSION).toBe(9);
+    const rng = new Rng(1);
+    const q0 = runQuarter(initial(), [], rng, STEPS);
+    if (q0.status !== 'turn_end') throw new Error(q0.status);
+    const q1 = runQuarter(q0.state, [], rng, STEPS);
+    if (q1.status !== 'paused') throw new Error(q1.status);
+    expect(q1.state.date).toBe(ym('1979-05'));
+    expect(q1.state.turn).toBe(1);
+    const card = q1.state.pendingCards.find((c) => c.card === HK)!;
+    expect(card).toMatchObject({ interrupting: true, raisedAt: ym('1979-04') });
+    expect(card.options).toContain('accept:premises:1');
+
+    const saved = saveGame(q1.state, rng, content);
+    expect(saved.header.version).toBe(9);
+    const loaded = loadGame(saveFromJson(saveToJson(saved)));
+    expect(loaded.state).toEqual(q1.state);
+    const resumed = runQuarter(loaded.state, [{ type: 'answer_card', instance: card.id, option: 'accept:premises:1' }],
+      loaded.rng, STEPS);
+    if (resumed.status !== 'turn_end') throw new Error(resumed.status);
+    expect(resumed.state.turn).toBe(2);
+    expect(resumed.state.date).toBe(ym('1979-07'));
+    const firms = resumed.state.firms.filter((f) => f.archetype === HK);
+    expect(firms).toHaveLength(1);
+    expect(firms[0]!.accepted).toBe(ym('1979-05'));
+    expect(resumed.state.actionLog.filter((e) => e.action.type === 'answer_card'
+      && e.action.instance === card.id && e.date === ym('1979-05'))).toHaveLength(1);
+
+    const rng2 = new Rng(1);
+    const again0 = runQuarter(initial(), [], rng2, STEPS);
+    if (again0.status !== 'turn_end') throw new Error(again0.status);
+    const again1 = runQuarter(again0.state, [], rng2, STEPS);
+    if (again1.status !== 'paused') throw new Error(again1.status);
+    const full = runQuarter(again1.state, [{ type: 'answer_card', instance: card.id, option: 'accept:premises:1' }],
+      rng2, STEPS);
+    expect(saveToJson(saveGame(resumed.state, loaded.rng, content)))
+      .toBe(saveToJson(saveGame(full.state, rng2, content)));
+
+    const replayed = replay(initial(), resumed.state.actionLog, 6, new Rng(1), STEPS);
+    expect(replayed.events.fired.filter((f) => f.id === 'event.first_processing_contract')).toHaveLength(1);
+    expect(replayed.firms.filter((f) => f.archetype === HK)).toHaveLength(1);
+    expect(saveToJson(saveGame(replayed, new Rng(1), content)))
+      .toBe(saveToJson(saveGame(resumed.state, new Rng(1), content)));
   });
 });
 

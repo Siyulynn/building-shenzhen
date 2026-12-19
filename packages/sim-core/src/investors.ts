@@ -129,11 +129,12 @@ const dealMaker = (s: GameState) => s.leadership.leaders.find((l) => l.traits.in
 
 /**
  * Raise an investor card of `jobs` jobs (§5.5): used by arrivals and by M5a's events (the guaranteed contract, the
- * first wave). Non-interrupting, with the sites as options and the offer as its payload. An offer with no site is not
- * raised: a card whose only option is Decline is noise, so it is recorded and dropped (R11.2).
+ * first wave). Non-interrupting unless the event's offer says otherwise (R20), with the sites as options and the
+ * offer as its payload. An offer with no site is not raised: a card whose only option is Decline is noise, so it is
+ * recorded and dropped (R11.2).
  */
 export function raiseOffer(ctx: TickContext, step: string, a: InvestorArchetype, jobs: number, p: SliceParams,
-  buildable?: Buildable): CardInstance | undefined {
+  buildable?: Buildable, interrupting = false): CardInstance | undefined {
   const s = ctx.state;
   const o = sizeOffer(p, a.id, a.ownership, jobs);
   const options = siteOptions(s, a, o, p, buildable);
@@ -141,7 +142,7 @@ export function raiseOffer(ctx: TickContext, step: string, a: InvestorArchetype,
     ctx.events.push({ step, kind: 'offer_not_sited', detail: { archetype: a.id, jobs: o.jobs } });
     return undefined;
   }
-  const inst = ctx.raise({ card: a.id, options, interrupting: false });
+  const inst = ctx.raise({ card: a.id, options, interrupting });
   inst.payload = { offer: { ...o } };
   inst.expires = s.date + p.investors.offer_months;
   ctx.events.push({ step, kind: 'offer_raised', detail: { card: inst.id, jobs: o.jobs } });

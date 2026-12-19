@@ -5,7 +5,7 @@ import { moneyForProjects } from './fiscal.js';
 import type { SliceParams } from './params.js';
 import type { Rng } from './rng.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
-import { runQuarter, type DecisionPolicy, type TickStep } from './step.js';
+import { linkedOffer, runQuarter, type DecisionPolicy, type TickStep } from './step.js';
 import type { YM } from './ym.js';
 
 export interface PlayRecord {
@@ -29,6 +29,11 @@ export function playQuarters(s0: GameState, rng: Rng, steps: readonly TickStep[]
     see(s);
     const acts = policy(s, s.pendingCards);
     const answered = new Set(acts.flatMap((a) => (a.type === 'answer_card' ? [a.instance] : [])));
+    for (const a of acts) if (a.type === 'answer_card') {
+      const card = s.pendingCards.find((c) => c.id === a.instance);
+      const linked = card && linkedOffer(card, a.option);
+      if (linked) answered.add(linked);
+    }
     const left = s.pendingCards.filter((c) => c.interrupting && !answered.has(c.id));
     if (left.length) throw new Error(`the policy left interrupting cards unanswered: ${left.map((c) => c.id).join(', ')}`);
     return acts;
@@ -86,6 +91,10 @@ export function playMeasured(s0: GameState, rng: Rng, steps: readonly TickStep[]
   }, quarters);
   for (const { action, date } of rec.final.actionLog) {
     if (action.type !== 'answer_card') continue;
+    const card = rec.cards.find((c) => c.id === action.instance);
+    const linked = card && linkedOffer(card, action.option);
+    const original = linked && presented.get(linked);
+    if (original) { original.answer = `shortcut:${action.option}`; original.answeredAt = date; }
     const opportunity = presented.get(action.instance);
     if (opportunity) {
       opportunity.answer = action.option;

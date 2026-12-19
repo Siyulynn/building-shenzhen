@@ -16,17 +16,18 @@ describe('R14: paired prologue choices', () => {
     });
   });
 
-  it('records the opportunity even when an investor goes unanswered, without counting it again at a pause', () => {
-    const rec = play(slice, { policy: 'cautious', seed: 1, quarters: 3 }, (policy) => (s, pending) =>
-      policy(s, pending.filter((c) => c.card !== 'investor.hk_processing')));
+  it('records the interrupting first contract once at its pause in the quarter it is raised', () => {
+    const rec = play(slice, { policy: 'cautious', seed: 1, quarters: 3 });
     const offers = rec.opportunities.filter((c) => c.id === rec.firstContractId);
     expect(offers).toHaveLength(1);
-    expect(offers[0]!.answer).toBeUndefined();
-    expect(offers[0]!.turn).toBe(2);
+    expect(offers[0]).toMatchObject({ turn: 1, answer: 'accept:premises:1' });
+    expect(formatYM(offers[0]!.raisedAt)).toBe('1979-04');
+    expect(formatYM(offers[0]!.at)).toBe('1979-05');
+    expect(formatYM(offers[0]!.answeredAt!)).toBe('1979-05');
     expect(formatYM(rec.opportunities.find((c) => c.card === 'event.permit_choice')!.at)).toBe('1979-08');
   });
 
-  it('the first processing contract changes jobs and exports when answered in July, after its April raise', () => {
+  it('the first processing contract changes jobs and exports when answered in May, within its April quarter', () => {
     const options = { policy: 'cautious', seed: 1, quarters: 3 };
     const accepted = play(slice, options);
     const first = accepted.cards.find((c) => c.card === 'investor.hk_processing')!;
@@ -41,9 +42,9 @@ describe('R14: paired prologue choices', () => {
       return { answers, firms: s.firms.length, posts: s.history.firmJobs.at(-1), money: moneyForProjects(s, slice.params),
         exportsUsd: s.history.exports.reduce((sum, x) => sum + x, 0) / slice.params.fiscal.forex.yuan_per_usd };
     }
-    expect(outcome(accepted)).toEqual({ answers: [['1979-07', 'accept:premises:1']], firms: 11, posts: 170,
-      money: 598772, exportsUsd: 33845.333333333336 });
-    expect(outcome(declined)).toEqual({ answers: [['1979-07', 'decline']], firms: 10, posts: 90,
-      money: 597838, exportsUsd: 618.6666666666666 });
+    expect(outcome(accepted)).toEqual({ answers: [['1979-05', 'accept:premises:1']], firms: 11, posts: 210,
+      money: 930448, exportsUsd: 100074.66666666667 });
+    expect(outcome(declined)).toEqual({ answers: [['1979-05', 'decline']], firms: 10, posts: 90,
+      money: 927933, exportsUsd: 672 });
   });
 });

@@ -107,7 +107,12 @@ function applyAnswer(s: GameState, action: PlayerAction & { type: 'answer_card' 
   log(s, action);
 }
 
-const blockingCards = (s: GameState) => s.pendingCards.filter((c) => c.interrupting);
+/** A shortcut accepts the linked offer itself; investment needs that offer still pending to check the site. */
+export function linkedOffer(card: CardInstance, option?: string): string | undefined {
+  return option?.startsWith('accept:') && typeof card.payload?.offerCard === 'string' ? card.payload.offerCard : undefined;
+}
+const blockingCards = (s: GameState) => s.pendingCards.filter((c) => c.interrupting
+  && !s.answered.some(({ card, option }) => linkedOffer(card, option) === c.id));
 
 export function step(state: GameState, actions: readonly PlayerAction[], rng: Rng,
   steps: readonly TickStep[] = TICK_STEPS): StepResult {
