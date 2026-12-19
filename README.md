@@ -4,9 +4,10 @@ A historical city-builder set in Shenzhen, 1979–2009. The playable work is a d
 headless simulation with a map-first interface; the 3D atlas is a separate study of the same
 terrain and evidence.
 
-**Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md) is approved with
-[R14 gaps](docs/design/r14-exit-assessment.md) still open. R18b adds road access suggestions
-and brings construction results and investor offers to the front of the quarterly briefing.
+**Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md).
+R20 revisits the [R14 opening and annual review gaps](docs/design/r14-exit-assessment.md).
+Run `node --import tsx apps/cli/src/balance.ts` for the four seed-1 strategies;
+see the [tuning log](docs/design/m6-tuning-log.md) for the results and remaining gaps.
 See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
 
 ## Try the live campaign
@@ -14,8 +15,19 @@ See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
 After `npm ci`, run `npm run slice:ui` and open http://localhost:5174. Start a campaign with
 **Full guidance**. Follow Old Liang through **Pending decisions → Zones → Use this block**,
 then **End quarter**. In the next briefing, open **Building** to check unfinished orders.
-The processing offer arrives during the April turn. After ending that quarter, use
-**Decisions: review unanswered offers** in the July briefing to compare sites or decline.
+Press **End quarter** in April. The simulation pauses after April so you can site
+the processing contract or decline it before May runs. Each October, choose a budget
+before the annual review: trim spending to free up cash at the cost of standing,
+or protect services to ease scrutiny while holding cash back from construction.
+If the review fails, the next briefing lists the missed targets, actual figures
+and gaps, and identifies any veto. Existing v9 saves load without replaying old
+offers. An offer already waiting in a July save stays available there.
+
+In the seed-1 sweep, historical, balanced and cautious face a close review
+alongside budget pressure in four of four scored years; aggressive does in
+three. The first three choose actual spending cuts. Aggressive protects
+services and has ample project cash by the fourth year. The historical run
+passes 20/20 draft calibration bands.
 
 With **Inspect**, select a cell (try
 深圳墟 Shenzhen market town, `387,377`). Press **V** or choose **3D city**. Right-drag to pan,
