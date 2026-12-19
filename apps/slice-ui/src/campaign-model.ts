@@ -5,6 +5,7 @@ import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import type { CampaignLod } from './campaign-lod.js';
+import { noise } from './campaign-ground.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
@@ -17,81 +18,6 @@ const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 function tree(kit: Kit, x: number, z: number, radius: number, variant: number) {
   kit.drum('#70573e', x, 2, z, .55, 4);
   kit.drum(['#587748', '#739052', '#46694b'][variant % 3]!, x, 3 + radius, z, radius, 1.9 * radius, .45);
-}
-
-// Scenery is keyed in absolute coordinates, including parcels which cross the window edge.
-function noise(x: number, z: number) {
-  let v = Math.imul(x, 374761393) + Math.imul(z, 668265263);
-  v = Math.imul(v ^ v >>> 13, 1274126177);
-  return ((v ^ v >>> 16) >>> 0) / 4294967296;
-}
-
-export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
-  const [x0, z0] = centre(sc, city.cells[0]!), [x1, z1] = centre(sc, city.cells.at(-1)!);
-  const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
-  const canvas = document.createElement('canvas');
-  canvas.width = w * .8;
-  canvas.height = h * .8;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(.8, .8);
-  ctx.translate(-left, -top);
-  ctx.fillStyle = '#91925d';
-  ctx.fillRect(left, top, w, h);
-  const fields = ['#acb276', '#d6bf88', '#bdba7c', '#98a975', '#ccc58c', '#b2ae76'];
-  // Contoured banks weave through the farm layer independently of the planning grid.
-  const bank = (i: number, j: number) => [i * 71 + noise(i, j) * 31 + 30 * Math.sin(j * .38),
-    j * 43 + noise(j, i) * 17 + 18 * Math.sin(i * .42 + j * .12)] as const;
-  for (let j = Math.floor(top / 43) - 2; j <= (top + h) / 43 + 1; j++) {
-    for (let i = Math.floor(left / 71) - 2; i <= (left + w) / 71 + 1; i++) {
-      const a = bank(i, j), b = bank(i + 1, j), c = bank(i + 1, j + 1), d = bank(i, j + 1);
-      ctx.beginPath();
-      for (const p of [a, b, c, d]) ctx.lineTo(...p);
-      ctx.closePath();
-      ctx.fillStyle = fields[Math.floor(noise(i, -j) * fields.length)]!;
-      ctx.fill();
-      ctx.strokeStyle = '#767c52';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-      ctx.beginPath();
-      for (let n = .08; n < 1; n += .08) {
-        ctx.moveTo(a[0] + (b[0] - a[0]) * n, a[1] + (b[1] - a[1]) * n);
-        ctx.lineTo(d[0] + (c[0] - d[0]) * n, d[1] + (c[1] - d[1]) * n);
-      }
-      ctx.strokeStyle = '#fff2b32b';
-      ctx.stroke();
-    }
-  }
-  const built = new Set(city.plots.map(p => p.cell)), worked = new Set(sc.state.cellWorks.map(c => c.cell));
-  const tones = { hill: '#607c51da', town: '#c2a481ed', village: '#c9aa83cf', upland: '#90995cc9',
-    water: '#49858c', pond: '#739e92', tidal_flat: '#99a999', transport_yard: '#a09680ef', lowland_farm: '#0000' };
-  for (const cell of city.cells) {
-    const [x, z] = centre(sc, cell);
-    const cover = slice.tick.landcover && landCoverAt(slice.tick.landcover, cell);
-    const wet = cover === 'water' || cover === 'pond' || cover === 'tidal_flat';
-    const cleared = built.has(cell) || worked.has(cell);
-    ctx.fillStyle = cleared ? '#c7af8fef' : cover ? tones[cover] : '#75857ddd';
-    ctx.fillRect(x - 50, z - 50, size, size);
-    for (let i = 1; i <= 18; i++) {
-      ctx.fillStyle = wet && !cleared ? '#e7f7e43d' : i % 2 ? '#e5dabc30' : '#4f53361a';
-      ctx.fillRect(x - 49 + noise(cell, i) * 84, z - 49 + noise(cell, -i) * 95, 4 + noise(i, cell) * 10, 1.3);
-    }
-    const p = cell * 4, a = sc.zones[p + 3]!;
-    if (a) {
-      ctx.fillStyle = `rgba(${sc.zones[p]},${sc.zones[p + 1]},${sc.zones[p + 2]},${.15 + a / 340})`;
-      ctx.fillRect(x - 50, z - 50, size, size);
-      ctx.strokeStyle = '#563a32bd';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x - 49, z - 49, 98, 98);
-    }
-  }
-  const texture = new T.CanvasTexture(canvas);
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 4;
-  const plane = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: texture }));
-  plane.rotation.x = -Math.PI / 2;
-  plane.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  plane.receiveShadow = true;
-  return plane;
 }
 
 /** One centre and one half-link per connected side. Opening alignments and upgraded

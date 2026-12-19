@@ -5,7 +5,8 @@ import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } fr
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
-import { cityModel, planningInk, terrain } from './campaign-model.js';
+import { cityModel, planningInk } from './campaign-model.js';
+import { terrain } from './campaign-ground.js';
 import { CampaignLod } from './campaign-lod.js';
 
 export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
