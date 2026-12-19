@@ -5,9 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
-  COFINANCING_CARD, LOAN_CARD, Rng, SHORTCUT_CARD, aggressive, cautious, checkBands, claimValue, compileSlice, createInitialState,
-  createTickSteps, declineAll, firstOption, historical, historicalPrologue, isFinished, measure, playQuarters, prologueTurns,
-  randomPolicy, stateAfter, step, type BandRecord, type ClaimInfo, type DecisionPolicy, type GameState, type PlayRecord,
+  COFINANCING_CARD, LOAN_CARD, Rng, SHORTCUT_CARD, aggressive, aggressiveAnswers, cautious, checkBands, claimValue, compileSlice,
+  createInitialState, createTickSteps, declineAll, firstOption, historical, historicalPrologue, isFinished, measure, playQuarters,
+  prologueTurns, randomPolicy, stateAfter, step, type BandRecord, type CardInstance, type ClaimInfo, type DecisionPolicy,
+  type GameState, type PlayRecord,
 } from '../src/index.js';
 import { buildable, events, params, readRepo, sha256, slice } from './fixtures.js';
 import { checkInvariants, checkLedger } from './invariants.js';
@@ -124,8 +125,24 @@ describe('M6a: the policies', () => {
     const s = runs.aggressive.final;
     expect(s.fiscal.projectLoan).toBe('taken');
     expect(answersTo(s, COFINANCING_CARD)).toEqual(['accept']);
-    expect(answersTo(s, SHORTCUT_CARD).some((o) => o.startsWith('accept:'))).toBe(true);
+    const shortcutAnswers = answersTo(s, SHORTCUT_CARD);
+    expect(shortcutAnswers.some((o) => o.startsWith('accept:'))).toBe(true);
+    const viaShortcut = s.firms.filter((f) => f.terms?.shortcut !== undefined);
+    expect(viaShortcut.length).toBe(shortcutAnswers.filter((o) => o.startsWith('accept:')).length);
+    expect(viaShortcut.length).toBeGreaterThan(0);
     expect(s.zones.length).toBeGreaterThanOrEqual(2);
+  });
+  it('aggressiveAnswers leaves the offered investor to its accepted shortcut, and still answers other investors', () => {
+    const offer: CardInstance = { id: 'investor.hk_processing@1979-08.1', card: 'investor.hk_processing',
+      options: ['accept:premises:1', 'decline'], interrupting: false, raisedAt: 0, payload: { offer: { jobs: 100 } } };
+    const shortcut: CardInstance = { id: 'leader.shortcut@1979-08.2', card: SHORTCUT_CARD, options: ['decline', 'accept:zone:1'],
+      interrupting: false, raisedAt: 0, payload: { offerCard: offer.id, offer: { jobs: 100 }, leader: 'leader.mayor' } };
+    const other: CardInstance = { id: 'investor.inland_state_unit@1979-08.3', card: 'investor.inland_state_unit',
+      options: ['accept:zone:1', 'decline'], interrupting: false, raisedAt: 0, payload: { offer: { jobs: 200 } } };
+    expect(aggressiveAnswers(fresh(), [offer, shortcut, other])).toEqual([
+      { type: 'answer_card', instance: shortcut.id, option: 'accept:zone:1' },
+      { type: 'answer_card', instance: other.id, option: 'accept:zone:1' },
+    ]);
   });
   it('cautious never takes the project loan, a shortcut or the co-financing', () => {
     const s = runs.cautious.final;

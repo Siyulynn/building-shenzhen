@@ -6,6 +6,7 @@ import {
   checkBands, loanSqueeze, tradeoffYears, type BandRecord, type BandResult, type Claims, type LoanResult, type TradeoffResult,
 } from './calibration.js';
 import type { EventContent } from './events.js';
+import { isForeignOwnership } from './enums.js';
 import { constructionFinance, isLive, moneyForProjects, obligationDue, type FiscalContent } from './fiscal.js';
 import { totalShedBeds } from './systems/common.js';
 import { commercialTargetM2, developableCells, inducedServiceJobs, shopOccupancy } from './growth.js';
@@ -83,16 +84,15 @@ export function yearPoint(s: GameState, p: SliceParams): YearPoint {
   const sector = gdpBySector(s, p);
   const firms = s.firms.filter((f) => f.posted > 0);
   let firmVa = 0, foreignVa = 0;
-  const FOREIGN = new Set(['hk_processing', 'joint_venture', 'foreign_owned', 'overseas_chinese']);
   for (const f of firms) {
     if ((f.sector ?? 'factory') !== 'factory') continue;   // R10c: the share is of the factories' value added
     const o = p.industry.by_ownership[f.ownership];
     const va = f.posted * o.output_per_job_month * o.value_added_ratio;
-    firmVa += va; if (FOREIGN.has(f.ownership)) foreignVa += va;
+    firmVa += va; if (isForeignOwnership(f.ownership)) foreignVa += va;
   }
   let foreignCapital = 0;
   for (const f of s.firms) {
-    if (!FOREIGN.has(f.ownership) || f.accepted === undefined || f.accepted < from) continue;
+    if (!isForeignOwnership(f.ownership) || f.accepted === undefined || f.accepted < from) continue;
     const D = p.construction.cost_per_m2;
     foreignCapital += (f.floorM2 * D.standard_factory + f.dormM2 * D.dormitory);
   }

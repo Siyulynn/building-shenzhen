@@ -69,3 +69,6 @@ export const HIGH_INTENSITY_KEY = 'intensity.high';
 export const OWNERSHIPS = ['hk_processing', 'inland_soe', 'joint_venture', 'foreign_owned', 'overseas_chinese', 'local_collective',
   'trading_company'] as const;
 export type Ownership = (typeof OWNERSHIPS)[number];
+/** R9.3 (§5.13): the foreign-invested ownerships: Hong Kong processing, joint ventures, wholly foreign and overseas Chinese. */
+export const FOREIGN_OWNERSHIPS: readonly Ownership[] = ['hk_processing', 'joint_venture', 'foreign_owned', 'overseas_chinese'];
+export const isForeignOwnership = (o: Ownership): boolean => FOREIGN_OWNERSHIPS.includes(o);

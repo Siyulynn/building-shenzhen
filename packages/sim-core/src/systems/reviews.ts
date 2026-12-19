@@ -3,6 +3,7 @@
  * fiscal §6.8, §6.9). The climate runs in tick step 12 (stability), the fall and the review in step 14 (reviews).
  * Both run only with the events content; the review needs content/slice/targets.yaml too.
  */
+import { isForeignOwnership } from '../enums.js';
 import { quotaParams, type SliceParams } from '../params.js';
 import { liveProject } from '../fiscal.js';
 import type { GameState, ReviewRecord } from '../state.js';
@@ -66,7 +67,7 @@ export function indicatorValue(s: GameState, p: SliceParams, k: ReviewIndicator)
   if (k === 'forex_earned_usd') {
     return s.fiscal.ledger.reduce((a, e) => a + (e.type === 'retention' && e.date > end - 12 && e.date <= end ? e.amount : 0), 0);
   }
-  if (k === 'foreign_firm_jobs') return s.firms.reduce((a, f) => a + (f.ownership !== 'inland_soe' ? f.posted : 0), 0);
+  if (k === 'foreign_firm_jobs') return s.firms.reduce((a, f) => a + (isForeignOwnership(f.ownership) ? f.posted : 0), 0);
   if (k === 'projects_completed') {
     const inWindow = (d: number | undefined) => d !== undefined && d > end - 12 && d <= end;
     // R13 B4 (§5.8): a finished project or works order counts one. An unfinished one counts the share of its budget

@@ -110,10 +110,17 @@ export const AGGRESSIVE_CHOICES: Readonly<Record<string, string>> = Object.freez
   'event.1981q1.slogan': 'endorse', 'event.1982q1.concession_storm': 'public', 'event.1983q4.rectification': 'transmit',
 });
 /** The aggressive player's card answers: every investor and shortcut at its first site, every grey option. */
-export const aggressiveAnswers: DecisionPolicy = (_s, pending) => pending.map((c) => {
-  if (isInvestor(c) || c.card === SHORTCUT_CARD) return answer(c, firstAccept(c) ?? pick(c));
-  return answer(c, pick(c, AGGRESSIVE_CHOICES[c.card]));
-});
+export const aggressiveAnswers: DecisionPolicy = (_s, pending) => {
+  // A shortcut card takes its offer itself when the tick resolves the answer (§5.7): answering the underlying
+  // offer in the same call removes it from pendingCards first, so the shortcut fails. Leave that offer to the card.
+  const offered = new Set(pending.filter((c) => c.card === SHORTCUT_CARD && firstAccept(c))
+    .map((c) => c.payload?.offerCard).filter((id): id is string => typeof id === 'string'));
+  return pending.flatMap((c) => {
+    if (offered.has(c.id)) return [];
+    if (isInvestor(c) || c.card === SHORTCUT_CARD) return [answer(c, firstAccept(c) ?? pick(c))];
+    return [answer(c, pick(c, AGGRESSIVE_CHOICES[c.card]))];
+  });
+};
 /** The historical player's card answers: historicalPrologue's (premises or decline, the loan, the co-financing). */
 export const historicalAnswers: DecisionPolicy = (s, pending) => historicalPrologue(s, pending)
   .filter((a) => a.type === 'answer_card');

@@ -1,6 +1,6 @@
 /** R13 B4: the annual review's projects_completed counts the year's project-equivalents (phase1-slice.md §5.8). */
 import { describe, expect, it } from 'vitest';
-import { indicatorValue, type GameState, type Project, type WorksOrder } from '../src/index.js';
+import { indicatorValue, type GameState, type Ownership, type Project, type WorksOrder } from '../src/index.js';
 import { initial, params } from './fixtures.js';
 
 const order = (id: number, stage: WorksOrder['stage'], budget: number, completed?: number): WorksOrder => ({
@@ -44,5 +44,21 @@ describe('R13 B4: projects_completed is fair to active builders', () => {
     co.cofinanced = true; co.unitsDone = 20;
     s.worksOrders = [co];
     expect(indicatorValue(s, params, 'projects_completed')).toBeCloseTo(0.5, 6);
+  });
+
+  it('foreign_firm_jobs counts only the four foreign and Hong Kong ownerships', () => {
+    const ownedFirm = (id: number, ownership: Ownership, posted: number): GameState['firms'][number] => ({
+      id, archetype: `investor.${ownership}`, ownership, sector: 'factory', area: 1, premises: 'new_factory',
+      jobs: posted, floorM2: 100, dormM2: 0, powerKw: 1, waterM3Day: 1, accepted: 23748,
+      posted, staffed: 0, output: 0,
+    });
+    const s = initial();
+    const foreign: Ownership[] = ['hk_processing', 'joint_venture', 'foreign_owned', 'overseas_chinese'];
+    const domestic: Ownership[] = ['inland_soe', 'local_collective', 'trading_company'];
+    s.firms = [
+      ...foreign.map((o, i) => ownedFirm(i + 1, o, (i + 1) * 10)),
+      ...domestic.map((o, i) => ownedFirm(10 + i, o, 1000)),
+    ];
+    expect(indicatorValue(s, params, 'foreign_firm_jobs')).toBe(10 + 20 + 30 + 40);
   });
 });
