@@ -183,9 +183,9 @@
     .tool i { font-style: normal; width: 16px; text-align: center; color: var(--red-ink); } .tool.sel i { color: var(--maroon); }
     .tool:lang(zh), :lang(zh) .tool { font-size: 13px; letter-spacing: .06em; font-weight: normal; }
     /* R11.1: the flyout scrolls; R13.1: both panels stop above the chip bar, whose height is measured in main.ts */
-    #flyout { top: 100px; left: 172px; width: 286px; max-height: calc(var(--panel-bottom, 100vh) - 108px); min-height: 0;
+    #flyout { top: 100px; left: 188px; width: 286px; max-height: calc(var(--panel-bottom, 100vh) - 108px); min-height: 0;
       overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; z-index: 3; }
-    #drawer { top: 70px; left: 172px; width: 400px; max-height: calc(var(--panel-bottom, 100vh) - 78px); z-index: 3;
+    #drawer { top: 70px; left: 188px; width: 400px; max-height: calc(var(--panel-bottom, 100vh) - 78px); z-index: 3;
       display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: contain; padding: 0; }
     /* R13 A2: the title bar stays put while the body scrolls */
     .drawer-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -272,9 +272,9 @@
     #hover:empty { display: none; }
     /* R11.1: the guided opening card and the outline it puts on the real control */
     #tutorial { top: 54px; left: var(--guide-left, calc(42% - 225px)); width: 450px; z-index: 5; }
-    /* Keep even a previously dragged guide clear of the flyout (172 + 286 + 8). */
-    @media (min-width: 924px) {
-      #flyout:not(:empty) ~ #tutorial { left: max(466px, var(--guide-left, calc(42% - 225px))); }
+    /* Keep even a previously dragged guide clear of the flyout (188 + 286 + 8). */
+    @media (min-width: 940px) {
+      #flyout:not(:empty) ~ #tutorial { left: max(482px, var(--guide-left, calc(42% - 225px))); }
     }
     #tutorial h3 { margin: 1px 0 2px; }
     #tutorial p { margin: 0 0 6px; white-space: normal; }
