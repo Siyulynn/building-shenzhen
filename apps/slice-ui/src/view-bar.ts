@@ -11,7 +11,7 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     <button data-act="mapZoomIn" aria-label="${t('Zoom in', '放大')}">+</button></span>` : '';
   const status = loading ? t('Opening city…', '正在打开城市…')
     : failed ? t('3D unavailable. Continue on the plan or retry.', '三维视图不可用。请继续使用规划图或重试。')
-    : city ? t('Buildings illustrate area and zone totals. Select a cell for records.', '建筑群示意片区和地块总量。点选网格查看记录。')
+    : city ? t('Scenery, buildings and activity are illustrative. Select a cell for records.', '地貌、建筑和活动均为示意。点选网格查看记录。')
     : !focus ? t('Select a cell or press V while drawing.', '点选网格，或在绘制时按 V。') : '';
   const legend = city ? `<div class="street-key">
     <span>${t('Built', '已建')}</span><span>${t('In progress', '在建')}</span><span>${t('Queued', '待提交')}</span></div>
