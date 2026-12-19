@@ -1489,6 +1489,33 @@ A policy's turn actions are legal by construction: zones are clipped with `zoneC
 - **The CLI:** the same arguments give a byte-identical `run.json`; the report names every band.
 - **The 1983 checkpoint's notes:** after M6b both playing policies end the fiscal test positive; `cautious` ends it above `aggressive`. This replaces the old note's "aggressive negative, cautious near or above zero", which was an artefact of the pre-calibration deficit spiral.
 
+#### R20 · Opening and annual pressure (design parameters)
+
+Seed 1, 21 turns: `node --import tsx apps/cli/src/balance.ts` adds a balanced
+sensitivity (historical answers on aggressive land, normal enforcement/quota)
+to the three map runs. Before changes all four scored 0/4 annual trade-offs;
+the April offer waited until July, leaving cautious at 5/6. Count only the
+four foreign-invested ownerships used for capital; accept a shortcut instead
+of also answering its underlying offer. Check resolved firms, not clicks.
+
+An `offer` effect may specify `interrupting: true`. The first contract pauses
+after the April tick, before May's simulation, for a decision in its own
+quarter. Ordinary offers and existing pending instances retain their timing.
+Require 6/6 and on-time presentation across the four runs, v9 replay without
+duplicate contracts, and a measured comparison of growth.
+
+Before each December assessment, an October budget decision pairs the review
+with a choice: protect services by holding more general cash in reserve
+(less for works, scrutiny relief), or trim recurring spending (cash for works,
+loss of standing). Use existing timed modifiers `reserve_months` (multiplier)
+and `service_budget` (fraction paid on cuttable obligations; total cuts capped
+by the deficit rule). Only actual cuts count as austerity. Show both costs in
+both languages. The teaching review still always passes. Use rising output and
+employment targets; keep the pass mark, R14 tests, all bands and save schema.
+Require ≥3/4 close **and** tight years for at least two contrasting policies,
+different fiscal and political results from the same starting state, historical
+20/20, and report the paired loan squeeze separately.
+
 ### 5.10 The balance pass (M6b): findings
 M6b calibrated with named parameters only, in `params/slice.yaml`, and with the headless plans' turn actions. The attempts and their numbers are in `docs/design/m6-tuning-log.md`; this section is the result and the structural record. No sim mechanic changed, apart from the tested `buy_power` contract noted below.
 
