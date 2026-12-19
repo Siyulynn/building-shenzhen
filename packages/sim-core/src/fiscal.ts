@@ -3,6 +3,7 @@
  * fiscal-and-macro §3, §6, §7, §11). The tick steps that use them are systems/finance.ts and systems/construction.ts.
  */
 import { OWNERSHIPS, type Ownership } from './enums.js';
+import { modifierFactor } from './modifiers.js';
 import type { ProjectParams, SliceParams } from './params.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction } from './state.js';
 import { parseYM, type YM } from './ym.js';
@@ -313,10 +314,12 @@ export function baselineDue(s: GameState, p: SliceParams): number {
 }
 /**
  * general is drawn for projects only down to reserve_months × last month's obligations due (§5.6); in the first
- * month, with no month closed yet, × this month's baselines.
+ * month, with no month closed yet, × this month's baselines. R20: a live reserve_months modifier multiplies the months.
  */
-export const reserveFloor = (s: GameState, p: SliceParams) => Math.round(p.fiscal.reserve_months
-  * (s.history.obligationsDue.length ? last(s.history.obligationsDue) : baselineDue(s, p)));
+export const reserveFloor = (s: GameState, p: SliceParams) => {
+  const due = s.history.obligationsDue.length ? last(s.history.obligationsDue) : baselineDue(s, p);
+  return Math.round(p.fiscal.reserve_months * Math.max(0, modifierFactor(s, 'reserve_months')) * due);
+};
 export const liveProject = (x: Project) => x.stage !== 'done' && x.stage !== 'cancelled';
 /** What a project may draw this month, by account in drawing order. */
 export function projectFunds(s: GameState, p: SliceParams): { debt: number; land: number; general: number } {

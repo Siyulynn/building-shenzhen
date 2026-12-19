@@ -6,7 +6,8 @@ import type { GameState } from './state.js';
 import type { YM } from './ym.js';
 
 /** The knobs a modifier may scale (a new target is a spec change). */
-export const MODIFIER_TARGETS = ['investor_rate', 'scrutiny_gain', 'cohort_crew', 'wage_drift'] as const;
+export const MODIFIER_TARGETS = ['investor_rate', 'scrutiny_gain', 'cohort_crew', 'wage_drift',
+  'reserve_months', 'service_budget'] as const;   // R20 (§5.6): the reserve floor and the cuttable budget share
 export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];
 export interface Modifier { source: string; target: ModifierTarget; factor: number; until: YM }
 

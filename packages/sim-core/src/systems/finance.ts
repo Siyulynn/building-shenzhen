@@ -8,6 +8,7 @@ import {
   drawConstructionCredit, grantFactor, isLive, landFeeRate, loanSchedule, moneyForProjects, obligationDue, post,
   regimeOf, takeConstructionLoan, type AccountId, type DeficitOption, type FiscalContent, type ObligationKind,
 } from '../fiscal.js';
+import { modifierFactor } from '../modifiers.js';
 import type { SliceParams } from '../params.js';
 import { largestRemainder } from '../round.js';
 import type { GameState } from '../state.js';
@@ -129,8 +130,15 @@ export function finance(p: SliceParams, fc: FiscalContent) {
     const due = lines.reduce((a, l) => a + l.amount, 0);
 
     // 3. the reserve, then the deficit rule
-    let short = Math.max(0, due - F.balances.general);
-    let fromLand = 0, cut = 0;
+    const cuttableLines = lines.filter((l) => CUTTABLE.includes(l.kind));
+    const cuttableSum = cuttableLines.reduce((a, l) => a + l.amount, 0);
+    const maxCut = Math.floor(P.austerity_max_cut * cuttableSum);
+    // R20 (§5.6): a live service_budget pays only that fraction of the cuttable lines; total cuts stay within the
+    // deficit rule's cap, so austerity never cuts the same share twice
+    const budgetShare = Math.min(1, Math.max(0, modifierFactor(s, 'service_budget')));
+    let cut = Math.min(maxCut, cuttableSum - Math.round(cuttableSum * budgetShare));
+    let short = Math.max(0, due - cut - F.balances.general);
+    let fromLand = 0;
     if (short > 0) {
       const answered = F.deficit?.turn === s.turn ? F.deficit.option : undefined;
       if (F.deficit?.turn !== s.turn) {
@@ -140,7 +148,6 @@ export function finance(p: SliceParams, fc: FiscalContent) {
         F.deficit = { turn: s.turn };
       } else {
         const chain = [...new Set<DeficitOption>([...(answered ? [answered] : []), 'borrow_short', 'austerity'])];
-        const cuttable = lines.reduce((a, l) => a + (CUTTABLE.includes(l.kind) ? l.amount : 0), 0);
         for (const opt of chain) {
           if (short <= 0) break;
           if (opt === 'borrow_short') {
@@ -153,19 +160,17 @@ export function finance(p: SliceParams, fc: FiscalContent) {
               if (r.landForRecurring !== 'sanctioned') ev('land_for_recurring', { amount: amt, status: r.landForRecurring });
             }
           } else {
-            const amt = Math.min(short, Math.floor(P.austerity_max_cut * cuttable));
-            if (amt > 0) { cut = amt; short -= amt; }
+            const amt = Math.min(short, maxCut - cut);
+            if (amt > 0) { cut += amt; short -= amt; }
           }
         }
       }
     }
 
     // 4. pay: the cut comes off the cuttable lines in proportion; the rest is paid from general, then land
-    const cuttable = lines.filter((l) => CUTTABLE.includes(l.kind));
-    const cuttableSum = cuttable.reduce((a, l) => a + l.amount, 0);
     // largest remainder: each line's cut is between 0 and its amount, and the cuts add up to the cut (cut <= cuttableSum)
-    const split = largestRemainder(cut, cuttable.map((l) => l.amount));
-    const cutOf = new Map<Line, number>(cuttable.map((l, i) => [l, split[i]!]));
+    const split = largestRemainder(cut, cuttableLines.map((l) => l.amount));
+    const cutOf = new Map<Line, number>(cuttableLines.map((l, i) => [l, split[i]!]));
     let landLeft = fromLand, paid = 0, unpaid = 0, payrollUnpaid = 0;
     for (const l of lines) {
       let owe = l.amount - (cutOf.get(l) ?? 0);
