@@ -3,6 +3,7 @@ import { landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
+import { verges } from './campaign-streets.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
@@ -236,6 +237,7 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   wash(ctx, sc, slice, city, left, top, w, h);
   for (const plot of city.plots) yard(ctx, plot);
   alleys(ctx, city.plots, centre);
+  verges(ctx, sc, slice, city.cells, noise);
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
   const tile = document.createElement('canvas');

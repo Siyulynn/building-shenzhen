@@ -6,6 +6,7 @@ import { drawReview } from './scene.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
+import { transport } from './campaign-streets.js';
 import { Trees } from './campaign-trees.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
@@ -15,70 +16,6 @@ const size = SHENZHEN.cell_m;
 const centre = (sc: Scene, cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
 const ink = '#273f43', chalk = '#fff6d6';
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
-
-/** One centre and one half-link per connected side. Opening alignments and upgraded
- * streets share the same surface, while railway sleepers follow route order only. */
-function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees) {
-  const opening = new Set<number>(), rail = new Map<number, Set<number>>();
-  for (const route of slice.startNetwork.routes) {
-    route.cells.forEach((c, i) => {
-      if (route.kind === 'road') opening.add(c);
-      else {
-        const links = rail.get(c) ?? new Set<number>();
-        if (i) links.add(route.cells[i - 1]!);
-        if (i + 1 < route.cells.length) links.add(route.cells[i + 1]!);
-        rail.set(c, links);
-      }
-    });
-  }
-  const building = new Map(sc.building.map(b => [b.cell, b.bridge]));
-  const roads = new Set([...opening, ...sc.roads]), network = new Set([...roads, ...building.keys()]);
-  const width = sc.state.grid.width;
-  for (const cell of cells) {
-    if (!rail.has(cell) && !network.has(cell)) continue;
-    const [x, z] = centre(sc, cell);
-    const bridge = sc.bridges.has(cell) || building.get(cell);
-    const built = roads.has(cell), y = bridge ? 2.6 : .37;
-    const pavement = !built ? '#d0954e' : opening.has(cell) ? '#97724e' : '#495354';
-    if (network.has(cell)) {
-      kit.box(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, 23, y, 23);
-      // Match the half-link stripe thickness and elevation through the junction.
-      kit.box(pavement, x, y + .16, z, 16, .07, 16);
-    }
-    for (const [dx, dz] of directions) {
-      if (cell % width + dx < 0 || cell % width + dx >= width) continue;
-      const n = cell + dx + dz * width;
-      const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0) =>
-        kit.stripe(color, [x + start * dx - offset * dz, z + start * dz + offset * dx],
-          [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash);
-      if (network.has(cell) && network.has(n)) {
-        strip(bridge ? '#ded6bc' : '#aa9779', y, 22, 0, 0, 10);
-        strip(pavement, y + .16, 16, 0, 0, 8);
-        strip(!built ? '#74401d' : opening.has(cell) ? '#ffce77' : chalk, y + .28, !built ? 7 : 1.6,
-          0, !built ? 6 : opening.has(cell) ? 10 : 0, 10);
-        if (bridge) {
-          for (const side of [-9, 9]) strip('#fff1cb', y + 1.3, 1.6, side);
-          kit.box('#887e70', x + 27 * dx, y / 2, z + 27 * dz, 5 + 16 * Math.abs(dz), y, 5 + 16 * Math.abs(dx));
-        } else if (built && !rail.has(cell)) {
-          // A broken verge of shade trees and roadside poles, outside the junction box.
-          const offset = 20 + 3 * noise(cell, n);
-          const tx = x + 32 * dx - offset * dz, tz = z + 32 * dz + offset * dx;
-          if (noise(n, cell) > .32) trees.add(tx, tz, 3.6 + noise(n, 74) * 1.8);
-          else {
-            kit.box('#635b4d', tx, 5, tz, .55, 10, .55);
-            kit.box('#544d43', tx, 9.3, tz, 1 + Math.abs(dz) * 4, .45, 1 + Math.abs(dx) * 4);
-          }
-        }
-      }
-      if (rail.get(cell)?.has(n)) {
-        strip('#433e3b', .85, 13);
-        strip('#b6b4a5', 1, 11, 0, 3);
-        for (const side of [-3, 3]) strip('#333d42', 1.12, 1.3, side);
-      }
-    }
-  }
-  return new Set([...network, ...rail.keys()]);
-}
 
 // Same R16 site plan, palette and construction stage, without fine trim or tile runs.
 const walls = ['#d5c3a2', '#b98970', '#c5b9a4', '#d8cbad', '#bca58a', '#c0baa6'];
@@ -170,7 +107,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const model = new T.Group(), kit = new Kit();
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const trees = new Trees(lod);
-  const occupied = transport(sc, slice, cells, kit, trees);
+  const occupied = transport(sc, slice, cells, kit, trees, noise);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   for (const s of sc.structures) {
     occupied.add(s.cell);
@@ -181,6 +118,21 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     if (s.kind === 'power_station') {
       const station = stationKit(progress, false);
       station.position.set(x, 0, z);
+      // The gate is on local -Z. Only the campaign's recorded attachment can
+      // turn the compound or draw an approach to a neighbouring road.
+      const attach = order?.placement?.attach ?? sc.state.structures.find(q => q.cell === s.cell)?.attach;
+      if (attach !== undefined && attach !== s.cell) {
+        const [ax, az] = centre(sc, attach);
+        const dx = (ax - x) / size, dz = (az - z) / size;
+        station.rotation.y = Math.atan2(-dx, -dz);
+        if (sc.roads.includes(attach) || slice.startNetwork.routes.some(r => r.kind === 'road' && r.cells.includes(attach))) {
+          const at = (d: number, side = 0): Pair => [x + dx * d - dz * side, z + dz * d + dx * side];
+          kit.stripe('#b89d78', at(20), at(90), .25, 11);
+          kit.stripe('#847765', at(20), at(90), .32, 7);
+          for (const side of [-2, 2]) kit.stripe('#aa987e', at(21, side), at(89, side), .39, .9);
+          for (const d of [32, 46, 60, 74]) trees.add(...at(d, 9), 3 + noise(s.cell, d));
+        }
+      }
       model.add(station);
       continue;
     }
