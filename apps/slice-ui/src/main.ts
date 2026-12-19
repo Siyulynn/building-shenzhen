@@ -387,12 +387,18 @@ function render(): void {
   const briefingOn = ui.briefing && x.mode === 'turn' && !ui.decisions;
   show('briefing', briefingOn ? renderBriefing(v) : '');
   if (briefingOn && !briefingShown) { const b = $('briefing').querySelector<HTMLElement>('.modal-body'); if (b) b.scrollTop = 0; }
-  if (ui.decisions && !decisionsShown) { const b = $('decisions').querySelector<HTMLElement>('.modal-body'); if (b) b.scrollTop = 0; }
+  if (ui.decisions && !decisionsShown) {
+    const body = decisionsEl.querySelector<HTMLElement>('.modal-body');
+    if (body) body.scrollTop = 0;
+    if (briefingShown && !unanswered(x).length) {
+      decisionsEl.querySelector<HTMLElement>('[data-open-offer]')?.scrollIntoView({ block: 'start' });
+    }
+  }
   else if (ui.decisions && decisionsShown) {
     const body = $('decisions').querySelector<HTMLElement>('.modal-body');
-    if (body && prevScroll !== undefined) body.scrollTop = prevScroll;
     const more = $('decisions').querySelector<HTMLDetailsElement>('details.more');
     if (more && prevMore !== undefined) more.open = prevMore;
+    if (body && prevScroll !== undefined) body.scrollTop = prevScroll;
   }
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';

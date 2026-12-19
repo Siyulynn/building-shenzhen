@@ -237,6 +237,8 @@ export const T = {
   mustAnswer: l('必须回答', 'Must be answered'),
   optional: l('可稍后回答', 'Can wait'),
   moreOffers: l('更多要约', 'More offers'), firstWaveMix: l('首批投资构成', 'First-wave mix'),
+  reviewOffers: l('待决事项：查看未答复的投资要约', 'Decisions: review unanswered offers'),
+  processingDue: l('本季度将收到来料加工要约。结束本季度后，到「待决事项」查看。', 'A processing offer is due this quarter. End the quarter to review it in Decisions.'),
   offerZonesGroup: l('新建厂房（已划工业/商业区块）', 'New factory sites (zoned)'),
   offerPremisesGroup: l('现有厂房（按片区）', 'Existing premises (by district)'),
   shortcutFrom: l('来自要约', 'Shortcut for'),
