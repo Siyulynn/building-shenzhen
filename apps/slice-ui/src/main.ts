@@ -272,13 +272,11 @@ function bindTutorialDrag(): void {
     if ((e.target as HTMLElement).closest('button')) return;   // R13 C1: the mode switch is not a drag handle
     e.preventDefault();
     const r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
-    el.classList.add('dragged');
-    el.style.left = `${r.left}px`; el.style.top = `${r.top}px`; el.style.transform = 'none';
     el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       const left = Math.max(8, Math.min(innerWidth - r.width - 8, r.left + ev.clientX - sx));
       const top = Math.max(8, Math.min(innerHeight - r.height - 8, r.top + ev.clientY - sy));
-      el.style.left = `${left}px`; el.style.top = `${top}px`;
+      el.style.setProperty('--guide-left', `${left}px`); el.style.top = `${top}px`;
     };
     const up = (ev: PointerEvent) => {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
@@ -360,8 +358,7 @@ function render(): void {
   }) : review === null && !editor ? renderInspector(v) : '');
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
   show('rail', renderRail(v));
-  const guidedDraw = tut?.step === 3 || tut?.step === 4 || tut?.step === 5;
-  show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
+  show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer ? '' : renderFlyout(v));
   if (inCity) {
     const guide = $('flyout').querySelector<HTMLInputElement>('[data-ui="guide"]');
     if (guide) {

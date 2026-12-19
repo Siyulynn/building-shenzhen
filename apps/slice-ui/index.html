@@ -269,8 +269,11 @@
     #hover { bottom: 120px; left: 50%; transform: translateX(-50%); font: 12px/1.3 var(--type); padding: 3px 9px; border-width: 1px; box-shadow: 1px 2px 0 rgba(43,29,23,.35); }
     #hover:empty { display: none; }
     /* R11.1: the guided opening card and the outline it puts on the real control */
-    #tutorial { top: 54px; left: 42%; transform: translateX(-50%); width: 450px; z-index: 5; }
-    #tutorial.dragged { transform: none; }
+    #tutorial { top: 54px; left: var(--guide-left, calc(42% - 225px)); width: 450px; z-index: 5; }
+    /* Keep even a previously dragged guide clear of the flyout (172 + 286 + 8). */
+    @media (min-width: 924px) {
+      #flyout:not(:empty) ~ #tutorial { left: max(466px, var(--guide-left, calc(42% - 225px))); }
+    }
     #tutorial h3 { margin: 1px 0 2px; }
     #tutorial p { margin: 0 0 6px; white-space: normal; }
     #tutorial .opts { margin: 3px 0 0; }
