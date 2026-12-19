@@ -135,12 +135,12 @@ export function zonePreflight(x: Session, runs: CellRuns): { total: number; form
 }
 
 /** Each preview clones the turn and replays the queue. Bound that work even on a crowded map. */
-export function findRoadAccess(x: Session, opts: ToolOptions, tool: 'road' | 'station', origin: XY): XY | undefined {
+export function findRoadAccess(x: Session, opts: ToolOptions, tool: 'road' | 'station', origin: XY): Placement | undefined {
   for (const at of roadStarts(x.state, x.slice, origin).slice(0, 12)) {
     const plan = planGesture(x, opts, { tool, from: at, to: at });
     const support = plan.kind === 'actions' && plan.preview.placements?.[0];
     if (support && support.source === 'built' && support.access === 'road'
-      && playableAreaOf(x.state, idx(x.state, support.attach))) return at;
+      && playableAreaOf(x.state, idx(x.state, support.attach))) return support;
   }
   return undefined;
 }

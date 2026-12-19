@@ -34,7 +34,7 @@ export interface UiState {
   decisions: boolean;                          // the card modal
   briefing: boolean;                           // the start-of-turn briefing, over the dimmed map
   selected: { x: number; y: number } | null;   // the inspected cell
-  accessStart?: { x: number; y: number } | null; // null: no suggestion nearby
+  accessStart?: Placement | null; // null: no suggestion nearby
   area: number;                                // the Population drawer's area
   tutorial: boolean;                           // R11.1: the guided opening, session-only
   tutorialStep: number;
@@ -335,7 +335,7 @@ export function renderFlyout(v: View): string {
       </div><div class="hint gesture">${t(hint)}</div>
       <button data-act="findRoadAccess">${t(S.ROAD_ACCESS.find)}</button>
       ${ui.accessStart === undefined ? '' : `<div class="hint" role="status">${ui.accessStart
-        ? `${t(S.ROAD_ACCESS[k])} · ${ui.accessStart.x},${ui.accessStart.y}` : t(S.ROAD_ACCESS.none)}</div>`}
+        ? `${t(S.ROAD_ACCESS[k])} · ${ui.accessStart.start.join(',')}<br>${t(S.T.attachedRoad)} · ${ui.accessStart.attach.join(',')}` : t(S.ROAD_ACCESS.none)}</div>`}
       <div class="muted">${t(S.ROAD_ACCESS.wait)}</div>
       <div class="muted">${t(review && k === 'road' ? R.bend : S.TOOL_HINT[k]!)}</div>
       <div class="hint gesture">${t(S.T.mapNavigationHint)}</div>`;

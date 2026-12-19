@@ -55,6 +55,7 @@ function actionCells(s: GameState, queue: readonly PlayerAction[], actions: read
 }
 
 export interface SceneInputs {
+  suggestion?: Placement | null;
   review?: { points: readonly XY[]; path: readonly XY[]; hoverPath: readonly XY[]; attach?: XY };
   layer: OverlayLayer; guide: boolean; selected: { x: number; y: number } | null; plan: Plan | null; previewCells?: readonly number[];
   tutorial?: { cells: readonly number[]; label: string } | null;
@@ -62,6 +63,7 @@ export interface SceneInputs {
 }
 
 export interface ReviewInk extends NonNullable<SceneInputs['review']> {
+  suggestion?: Placement | null;
   placements: readonly Placement[];
   stripped: readonly number[];
   blocker?: number;
@@ -110,6 +112,7 @@ export function drawReview(s: GameState, r: ReviewInk,
       box(b, .18, color);
     }
   }
+  if (r.suggestion) connector(r.suggestion.start, r.suggestion.attach, '#8affbc');
   for (const p of r.placements) {
     const color = p.source === 'built' ? '#8affbc' : '#ffce53';
     connector(p.start, p.attach, color);
@@ -155,8 +158,9 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const previewCells = plan?.kind === 'actions' ? actionCells(s, x.queue, plan.actions, placements)
     : ui.review ? requested : ui.previewCells ?? [];
   const priced = ui.review && plan?.kind === 'actions' ? new Set(previewCells) : null;
-  const review: ReviewInk | null = ui.review ? {
-    ...ui.review, placements, stripped: priced ? requested.filter(c => !priced.has(c)) : [],
+  const review: ReviewInk | null = ui.review || ui.suggestion ? {
+    ...(ui.review ?? { points: [], path: [], hoverPath: [] }), suggestion: ui.suggestion,
+    placements: ui.review ? placements : [], stripped: priced ? requested.filter(c => !priced.has(c)) : [],
     blocker: plan?.kind === 'refused' ? plan.blocker : undefined,
   } : null;
   const historical = (ui.layer === 'plan_1984' || ui.guide) ? ui.historical ?? null : null;

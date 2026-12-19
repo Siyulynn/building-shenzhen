@@ -413,7 +413,8 @@ function render(): void {
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: review === null && !editor ? ui.selected : ui.accessStart ?? null, plan,
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, plan,
+    selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
@@ -540,11 +541,11 @@ document.addEventListener('click', (e) => {
     case 'findRoadAccess': {
       if (draft || editor?.points.length || (ui.tool !== 'road' && ui.tool !== 'station')) return;
       clearBuildRefusal();
-      const at = findRoadAccess(x, ui.opts, ui.tool, ui.selected ? [ui.selected.x, ui.selected.y] : STARTER_FROM);
-      ui.accessStart = at ? { x: at[0], y: at[1] } : null;
-      if (at) {
-        ui.selected = ui.accessStart;
-        locate(at);
+      ui.accessStart = findRoadAccess(x, ui.opts, ui.tool, ui.selected ? [ui.selected.x, ui.selected.y] : STARTER_FROM) ?? null;
+      if (ui.accessStart) {
+        const [x, y] = ui.accessStart.start;
+        ui.selected = { x, y };
+        locate(ui.accessStart.start);
       }
       break;
     }
