@@ -1,11 +1,12 @@
 import * as T from 'three';
-import { isFormable, landCoverAt, liveOrder, type Slice, type WorksOrder } from '@sz/sim-core';
+import { isFormable, liveOrder, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
+import { Trees } from './campaign-trees.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
@@ -15,14 +16,9 @@ const centre = (sc: Scene, cell: number) => planToWorld(cellCentrePlan(...cellFr
 const ink = '#273f43', chalk = '#fff6d6';
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
-function tree(kit: Kit, x: number, z: number, radius: number, variant: number) {
-  kit.drum('#70573e', x, 2, z, .55, 4);
-  kit.drum(['#587748', '#739052', '#46694b'][variant % 3]!, x, 3 + radius, z, radius, 1.9 * radius, .45);
-}
-
 /** One centre and one half-link per connected side. Opening alignments and upgraded
  * streets share the same surface, while railway sleepers follow route order only. */
-function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit) {
+function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees) {
   const opening = new Set<number>(), rail = new Map<number, Set<number>>();
   for (const route of slice.startNetwork.routes) {
     route.cells.forEach((c, i) => {
@@ -67,7 +63,7 @@ function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit) {
           // A broken verge of shade trees and roadside poles, outside the junction box.
           const offset = 20 + 3 * noise(cell, n);
           const tx = x + 32 * dx - offset * dz, tz = z + 32 * dz + offset * dx;
-          if (noise(n, cell) > .32) tree(kit, tx, tz, 3 + noise(n, 74) * 2, cell);
+          if (noise(n, cell) > .32) trees.add(tx, tz, 3.6 + noise(n, 74) * 1.8);
           else {
             kit.box('#635b4d', tx, 5, tz, .55, 10, .55);
             kit.box('#544d43', tx, 9.3, tz, 1 + Math.abs(dz) * 4, .45, 1 + Math.abs(dx) * 4);
@@ -82,21 +78,6 @@ function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit) {
     }
   }
   return new Set([...network, ...rail.keys()]);
-}
-
-function vegetation(sc: Scene, slice: Slice, cells: Set<number>, occupied: Set<number>, kit: Kit, lod: CampaignLod) {
-  for (const cell of cells) {
-    if (occupied.has(cell)) continue;
-    const cover = slice.tick.landcover && landCoverAt(slice.tick.landcover, cell);
-    if (!cover || cover === 'water' || cover === 'pond' || cover === 'tidal_flat') continue;
-    const [x, z] = centre(sc, cell);
-    const count = Math.floor(noise(cell, 101) * (cover === 'hill' ? 24 : 7));
-    const u = x + noise(cell, 85) * 60 - 30, v = z + noise(cell, 86) * 60 - 30;
-    for (let i = 0; i < count; i += lod.band === 'far' ? 2 : 1) {
-      const tx = u + noise(cell, 55 + i) * 32 - 16, tz = v + noise(cell, 24 + i) * 32 - 16;
-      tree(kit, tx, tz, 2 + noise(cell, i) * 4, i);
-    }
-  }
 }
 
 // Same R16 site plan, palette and construction stage, without individual bays or tile runs.
@@ -123,8 +104,8 @@ function silhouette(kit: Kit, p: LivePlot) {
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
   const model = new T.Group(), kit = new Kit();
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
-  const occupied = transport(sc, slice, cells, kit);
-  for (const p of city.plots) occupied.add(p.cell);
+  const trees = new Trees(lod);
+  const occupied = transport(sc, slice, cells, kit, trees);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   for (const s of sc.structures) {
     occupied.add(s.cell);
@@ -157,11 +138,11 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       }
     }
   }
-  vegetation(sc, slice, cells, occupied, kit, lod);
+  trees.plant(slice, sc.state.grid, cells, occupied, city.plots);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
   const near = lod.detailed(plots);
   for (const p of plots) if (!near.has(p)) silhouette(kit, p);
-  return model.add(kit.finish(), fabricModel([...near]));
+  return model.add(kit.finish(), fabricModel([...near]), trees.finish());
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,
@@ -195,7 +176,7 @@ class Ink {
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 4));
     const material = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide,
-      depthTest: false, depthWrite: false });
+      depthTest: false, depthWrite: false, fog: false });
     material.forceSinglePass = true;
     return group.add(new T.Mesh(geometry, material));
   }

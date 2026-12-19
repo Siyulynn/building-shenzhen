@@ -21,7 +21,7 @@ function stroke(ctx: Brush, color: string, width: number) {
 }
 
 // Shared corners keep the earthen bunds continuous through changes in crop and row direction.
-function corner(i: number, j: number): Pair {
+export function corner(i: number, j: number): Pair {
   return [i * 56 + 18 * noise(i, j) + 34 * Math.sin(j * .34 + i * .15),
     j * 33 + 11 * noise(j, i) + 25 * Math.sin(i * .49 - j * .13)];
 }
@@ -183,7 +183,9 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const canvas = document.createElement('canvas');
   canvas.width = w * .8;
   canvas.height = h * .8;
-  const ctx = canvas.getContext('2d')!;
+  // One CPU bake, then a single upload. Avoid thousands of GPU path draws and a
+  // cross-context copy when both Canvas and WebGL run through software rasterizers.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.scale(.8, .8);
   ctx.translate(-left, -top);
   paddies(ctx, left, top, w, h);

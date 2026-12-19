@@ -19,6 +19,8 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
 const metre = SHENZHEN.cell_m;
 const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
 const clamp = T.MathUtils.clamp;
+const eye = new T.Vector3(1060, 1960, 2140);
+const distance = eye.length();
 
 /** Camera centre in continuous cell coordinates. CSS scale is independent of DPR and resize. */
 export class CampaignCamera {
@@ -43,7 +45,7 @@ export class CampaignCamera {
     c.left = -c.right;
     c.top = this.height / (2 * this.scale);
     c.bottom = -c.top;
-    c.position.set(x + 1060, 1960, z + 2140);
+    c.position.set(x, 0, z).add(eye);
     c.lookAt(x, 0, z);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
@@ -93,16 +95,16 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus);
-  world.background = new T.Color('#c4c6b8');
-  const sun = new T.DirectionalLight('#fff0ce', 2.24);
+  world.background = new T.Color('#c0cfca');
+  const haze = new T.Fog('#c7d9de');
+  world.fog = haze;
+  const sun = new T.DirectionalLight('#ffe1ad', 2.72);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -1160, right: 1160, top: 1160, bottom: -1160, near: 10, far: 5600 });
-  sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = 0.52;
+  sun.shadow.mapSize.set(1536, 1536);
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  world.add(new T.HemisphereLight('#fffcf4', '#cfbaa1', 1.72), sun, sun.target);
+  world.add(new T.HemisphereLight('#d2e5ff', '#d5b89b', 1.79), sun, sun.target);
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
@@ -137,16 +139,25 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         const land = new T.Group().add(terrain(scene, slice, city));
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
         world.add(land);
-        const [x, z] = planToWorld(cellCentrePlan(...centre), metre);
-        sun.position.set(x - 1900, 2350, z + 830);
-        sun.target.position.set(x, 0, z);
         dirty = true;
       }
+      // Orthographic depth from the centre to the far edge on the picked plane.
+      const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
+      haze.near = distance - .27 * span;
+      haze.far = distance + 5.7 * span;
       const lod = view.lod;
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) release(visible.model);
         visible = { lod, model: cityModel(scene, slice, board.city, lod) };
         world.add(visible.model);
+        // Fit the cached map to this batch, including retained pan and caster margins.
+        // Near a yard this keeps contact shadows sharp without a larger depth texture.
+        const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64;
+        sun.target.position.copy(view.camera.position).sub(eye);
+        sun.position.set(-2040, 1890, 640).add(sun.target.position);
+        Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 5600 });
+        sun.shadow.camera.updateProjectionMatrix();
+        sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
         renderer.shadowMap.needsUpdate = true;
       }
       if (dirty) {
