@@ -517,7 +517,7 @@ roads or stations without raster `path` or `placement`. The pool needs only tick
   assets after the order totals advance, instead of completing raster assets. Cumulative yuan are
   `Math.round(o.budget * o.unitsDone / o.unitsTotal)`. The queue settles and adds maintenance once.
 
-## R19 — living campaign city (look-development proposal)
+## R19 — living campaign city
 
 At overview scale the eye should follow water, tree belts, lanes and the edge of the
 settlement before it sees hectares. Close up, a player should recognise where people
@@ -629,3 +629,25 @@ Check no seams, floating trees, covered feedback, detached station gate or chang
 plot identities. Recheck pan/zoom picking, tool review, both captions, WebGL fallback,
 v9 save/reload, R16 exercise, `npm run check`, production slice build and unchanged
 historical goldens before accepting implementation.
+
+### Implemented pass and measurements
+
+The campaign now keeps the board texture and planning ink independent of camera-clipped
+geometry. At 2.75 CSS px/m and above the closest 96 visible plots can use R16 trim;
+other plots use batched walls, pitched roof faces and window bays. The ground is a CPU
+canvas bake. Relief is painted on slope classes; flooded fields require a wet neighbour,
+and ground outside coverage has a flat neutral finish. Opening settlements skip ponds.
+The station faces its stored attachment; an approach is shown only to an existing road.
+Carts, working-front figures and occasional warm windows use static poses. No ambient
+frame loop, simulated trips, station dispatch inference or added save fields.
+
+Matched SwiftShader run after merging `69ed499`, same method as above. First paint
+includes the ground bake. The overview had taken 4360 ms mid-pass before requesting
+CPU-backed Canvas 2D; all four now fit the 3500 ms target.
+
+| View | First paint calls / triangles / ms | Warm calls / triangles / median ms | Warm limit ms |
+|---|---:|---:|---:|
+| Overview | 9 / 125,430 / 1860 | 5 / 62,716 / 101 | 350 |
+| Village edge | 15 / 153,882 / 1174 | 8 / 76,942 / 147 | 300 |
+| Road and works | 10 / 15,564 / 1033 | 6 / 7,848 / 76 | 180 |
+| Station | 15 / 19,602 / 983 | 8 / 9,802 / 72 | 180 |

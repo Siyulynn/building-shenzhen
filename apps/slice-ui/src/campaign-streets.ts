@@ -70,11 +70,36 @@ export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, c
   }
 }
 
+function figure(kit: Kit, [x, z]: Pair, shirt: string) {
+  kit.box('#303b42', x, 1.08, z, .66, .96, .62);
+  kit.box(shirt, x, 2, z, .94, 1, .78);
+  kit.box('#bd825b', x, 2.73, z, .56, .56, .56);
+  kit.box('#f6d790', x, 3.04, z, 1.06, .23, 1.06);
+}
+
+function handcart(kit: Kit, x: number, z: number, dx: number, dz: number, pose: number) {
+  const yaw = Math.atan2(dx, dz);
+  const at = (u: number, v: number): Pair =>
+    [x + dx * u - dz * v, z + dz * u + dx * v];
+  for (const side of [-1, 1]) {
+    const [a, b] = at(0, side * 1.2);
+    kit.box('#302f2a', a, 1.23, b, .3, 1.32, 1.32, yaw);
+    const [c, d] = at(1.9, side * .64);
+    kit.box('#644331', c, 1.62, d, .18, .18, 3, yaw);
+  }
+  kit.box('#865332', x, 1.54, z, 2.22, .42, 3.2, yaw);
+  kit.box(pose < .5 ? '#d39443' : '#dfc397', x, 2.25, z, 1.9, 1, 2.7, yaw);
+  kit.box('#715038', x, 2.77, z, 1.94, .08, .25, yaw);
+  figure(kit, at(3, 0), '#387689');
+}
+
 // Only the first uncompleted path cell gets a face. At an exact unit boundary
 // the cut starts on the incoming edge of the next cell, even if work then stalls.
-function workfronts(sc: Scene, cells: Set<number>, kit: Kit, streets: ReturnType<typeof streets>) {
-  const { rail, roads, network } = streets;
+function workfronts(sc: Scene, cells: Set<number>, kit: Kit, index: ReturnType<typeof streets>) {
+  const { rail, roads, network } = index;
   const width = sc.state.grid.width;
+  const active = sc.state.worksOrders.find(o => o.path && o.stage === 'working'
+    && o.unitsDone > 0 && !o.paused && !o.waiting);
   for (const order of sc.state.worksOrders) {
     if (!liveOrder(order) || !order.path || !order.unitsDone) continue;
     let left = order.unitsDone;
@@ -108,6 +133,8 @@ function workfronts(sc: Scene, cells: Set<number>, kit: Kit, streets: ReturnType
         }
         const [a, b] = at(Math.min(face, 48), side * 8);
         kit.box('#95572e', a, 1.1, b, 11, 1.5, 3.5, Math.atan2(dx, dz));
+        if (order === active) figure(kit, at(Math.max(5, Math.min(face, 43)) + side * 3, side * 8),
+          side > 0 ? '#326578' : '#b44529');
       }
       break;
     }
@@ -146,6 +173,14 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
           for (const side of [-9, 9]) strip('#fff1cb', y + 1.3, 1.6, side);
           kit.box('#887e70', x + 27 * dx, y / 2, z + 27 * dz, 5 + 16 * Math.abs(dz), y, 5 + 16 * Math.abs(dx));
         } else if (built && !rail.has(cell)) {
+          // One owner per complete link. Keep both the junction and centre ink clear.
+          if (cell < n && roads.has(n) && !rail.has(n) && !sc.bridges.has(n)
+            && !building.has(cell) && !building.has(n) && noise(cell, n) < .35) {
+            const pose = noise(n, cell + sc.state.date);
+            const u = 19 + 62 * pose, sign = pose < .5 ? -1 : 1;
+            handcart(kit, x + dx * u - dz * sign * 4, z + dz * u + dx * sign * 4,
+              dx * sign, dz * sign, pose);
+          }
           const dirt = opening.has(cell);
           for (const side of [-1, 1]) {
             const key = n + 17 * side;

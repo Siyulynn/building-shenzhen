@@ -1,8 +1,9 @@
 import * as T from 'three';
-import { isFormable, liveOrder, type Slice, type WorksOrder } from '@sz/sim-core';
+import { isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
+import { powerView } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
@@ -103,6 +104,26 @@ function silhouette(kit: Kit, faces: Facades, p: LivePlot) {
   }
 }
 
+// Borrow the Economy drawer's area-level delivery signal, not individual connections.
+// One warm pair of side windows fits the same bays on the detailed and coarse shells.
+function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
+  if (!plots.length) return;
+  const areas = new Set(powerView(sc.state, slice).areas.filter(a => a.delivered > 0 && a.share > 0).map(a => a.id));
+  if (!areas.size) return;
+  for (const p of plots) {
+    if (p.stage !== 'settled' && p.stage !== 'extended') continue;
+    const area = playableAreaOf(sc.state, p.cell);
+    if (area === undefined || !areas.has(area)) continue;
+    const layout = fabricLayout(p.id);
+    if (noise(layout.key, sc.state.date) > .22) continue;
+    const u = p.width * layout.x, v = p.depth * (layout.z + layout.d * .23);
+    const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+    const floors = Math.max(1, Math.round(p.height / 3.3));
+    kit.box('#ffd583', p.centre[0] + c * u - s * v, p.height * (1 - .45 / floors),
+      p.centre[1] + s * u + c * v, p.width * layout.w + .26, .9, 1.45, -p.yaw);
+  }
+}
+
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
   const model = new T.Group(), kit = new Kit();
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
@@ -158,6 +179,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   trees.plant(slice, sc.state.grid, cells, occupied, city.plots);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
   const near = lod.detailed(plots);
+  windowLight(sc, slice, plots, kit);
   const faces = new Facades();
   for (const p of plots) if (!near.has(p)) silhouette(kit, faces, p);
   faces.finish(model);
