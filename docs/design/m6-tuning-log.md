@@ -903,3 +903,76 @@ does not double-order. The historical plan's station is standing by 1981-12, so 
 variant pairs, Bamboo, municipal compound, second line, programme credit option, power relief, corps branches,
 save/load, determinism) and `apps/slice-ui/test/r13_c2.test.ts` (park constraint/inspector/scene colour/label, zone
 tool filter, card badges). `npm run check` exits 0; the R12.1 command prints `20 pass, 0 fail`.
+
+## R20 · Same-quarter contracts and annual budgets
+
+Seed 1, 21 turns, baseline `307e39f`. Run `node --import tsx apps/cli/src/balance.ts`.
+Balanced uses historical answers on aggressive land with normal enforcement and import settings.
+These are simulation results and design targets, not historical observations. R14 still requires both
+a failed/vetoed or sub-0.75 review and actual austerity, deficit, arrears or headroom below ¥300k.
+
+| Map run | Trade-offs /4 | Prologue /6 | Bands /20 | Loan months with less project money | Residents | GDP ¥ |
+|---|---|---|---|---|---|---|
+| Cautious | 0→4 | 5→6 | 16→15 | declined | 40,452→40,564 | 17,234,403→17,152,865 |
+| Balanced | 0→4 | 6→6 | 20→20 | 0→8 /32 | 59,784→58,973 | 37,099,647→36,031,829 |
+| Aggressive | 0→3 | 6→6 | 19→19 | 0→2 /32 | 61,756→58,972 | 40,475,804→39,689,702 |
+| Historical | 0→4 | 6→6 | 20→20 | 10→20 /32 | 70,142→66,372 | 51,907,812→51,138,339 |
+
+**Isolating the changes.** Before tuning, the foreign/Hong Kong ownership filter corrected the historical
+review from 20,717 to 16,297 posts. It excludes inland SOEs, local collectives and trading companies.
+Resolving the aggressive shortcut instead of answering its underlying offer too changed 1 attempt / 0 firms
+to 1/1, and alone took residents to 61,179. The interrupt accepts a direct answer or linked shortcut.
+The April offer is answered before the May tick rather than in July. By September, cautious acceptance
+versus decline gives 210 vs 90 posts and USD 100,075 vs 672 exports (old July acceptance: 170 and USD
+33,845). The extra pause lets policies answer other pending cards sooner. Without the annual card these
+paths ended at 68,045 historical, 58,972 aggressive and 40,564 cautious. Three pre-change v9 cautious
+saves (April, July and after the teaching review) reached the visit with exactly one contract: April gained
+the pause; the other two retained the July answer or opportunity. No migration.
+
+**Choice and calibration.** October's `review_budget` is answered before November. Trim cuts eligible
+baseline, payroll and service payments by 20% for ten months, costing six standing. Protect holds six
+months of general reserves for four months and removes 12 scrutiny. The first trial (15% for four
+months) left historical spending/revenue at 1.295 and village growth below planned housing. The chosen
+trim gives 1.297 at opening, 1.351 at the snapshot and 1.021 at the end; village rental adds 90,481 m² vs
+87,127 planned. No band or exit threshold changed.
+
+With only the budget answers switched, historical Protect has ¥2,052,791 reserve, 7.2 scrutiny and
+68,031 residents versus Trim's ¥3,227,726, 23.6 and 66,372. Aggressive Trim has ¥4,511,421 but 76.1
+scrutiny vs Protect's ¥2,908,928 and 53.6 at the same population. Protect's minima are −¥244,064,
+−¥459,319, ¥147,688 and ¥2,668,852: the last year is close but **not tight**. Cautious, balanced and
+historical count real cuts for ten months each year, not cash shortfalls every year. Cautious never
+exercises the loan test. Historical's worst paired squeeze is −¥634,140 in January 1982; aggressive's
+is −¥59,260 in February 1982. A paired run can diverge after declining credit.
+
+**Golden changes.** End-1983 unless stated. Pass counts exclude the teaching review. All five gain the
+October card each year and new event, parameter and target hashes. The earlier pause shifts event answers
+and conditional events; construction, staffing, housing and utility use feed the annual flows and checkpoints.
+Scores use the ownership correction and rising exports, retained forex, jobs and project targets; weights
+and pass mark stay fixed.
+
+| Run | Figure | Before → after | Cause |
+|---|---|---|---|
+| Historical | Residents | 70,142 → 66,372 | Earlier siting changes migration; Trim changes the sequence of funded works and housing. |
+| Historical | GDP | 51,907,812 → 51,138,339 | Changed construction and factory posts (20,717 → 20,048 firm posts) lower output. |
+| Historical | Debt | 4,531,068 → 4,467,592 | Trim leaves more cash for commitments, changing construction-line draws. |
+| Historical | Reserve | 2,087,136 → 3,227,726 | Smaller recurring payments plus the changed build programme. |
+| Historical | Reviews | 4 → 4 | Foreign attribution and ramp reduce margins to .737/.620/.615/.664, all passes. |
+| Aggressive | Residents | 61,756 → 58,972 | Real shortcut sites the contract in a new factory instead of premises; job and bed timing change. |
+| Aggressive | GDP | 40,475,804 → 39,689,702 | Shortcut timing changes production and later staffing (19,873 → 19,593 posts). |
+| Aggressive | Debt | 2,658,718 → 2,883,473 | Protect ties up general cash; more construction credit covers commitments. |
+| Aggressive | Reserve | 2,891,181 → 2,908,928 | Protect holds back project cash, partly offset by higher debt service. |
+| Aggressive | Reviews | 3 → 4 | Shortcut changes the inspection path; no final sweep veto. Ramp scores .664/.718/.719/.707. |
+| Cautious | Residents | 40,452 → 40,564 | May premises acceptance moves early jobs and housing. |
+| Cautious | GDP | 17,234,403 → 17,152,865 | Changed firm path ends with 6,088 vs 6,107 posts. |
+| Cautious | Reserve | 6,024,991 → 7,348,648 | Trim saves recurring cash without a loan. |
+| Cautious | Reviews | 4 → 2 | The small site stalls at 5,416 eligible jobs; the target ramp outpaces it in the last two years. |
+| Cautious | Bands | 16 → 15 | Intended pressure: Trim lowers final spending/revenue to .629, below the spending floor. |
+| Default | Residents | 30,915 → 31,511 | Earlier processing and the changed offer sequence shift jobs and village housing even without map works. |
+| Default | GDP | 8,868,155 → 9,307,545 | The new premises and hiring path raises final output. |
+| Default | Reserve | 5,259,533 → 6,871,428 | First-option Trim reduces payments; no additional briefing debt. |
+| Default | Reviews | 2 → 0 | Intended pressure: an idle map no longer clears the rising foreign jobs and exports targets. |
+| Decline all | Reserve | 7,152,420 → 8,363,066 | Trim alone saves ¥1,210,646; no expansion or borrowing. |
+
+Remaining band counts: default 15, decline all 12, aggressive 19 (opening spending ratio 1.29455 just
+below 1.29474), historical 20. The event-only M5b two-block fixture cannot meet map-scale targets;
+the veto and carrying-cost tests now use the full mapped historical plan, still requiring a passing raw score.

@@ -4,14 +4,14 @@
   "quarters": 21,
   "content": {
     "areas_sha256": "fc9003de49cb0d274f25b2b21ac1028c4dd8cb0c51f334af2e4caa9ad70212a6",
-    "params_sha256": "15eb372903a8b1afc91aeb5bc4c0def1f03ecfe60a7c6fa0d6c0a34f37f3102d",
+    "params_sha256": "6510be2b37b9283f613d1919d7a847f2ed2d2a35ebfa44dba091ce6fb2fb2f76",
     "precedents_sha256": "d54f17661a4348d98d655754b9e42dea47173e09d8f6d19566de79d2094104f4",
     "investors_sha256": "adc3094d4f690a30c2fb3f684ea30e2695beb29e9c7cf9c1932ec44e967e97ae",
     "landcover_sha256": "debeea49eeacbdfb286a4f2ba209d27c628bc80e10477d370c0e6645925dfc1f",
     "fiscal_sha256": "b5375a9c44cd9412ff37e240973e8e43b3115cbf2315e683ef6511b53386dafd",
-    "events_sha256": "ccdf2052330dacc7eb729f8c3875c1035a2aa2dda62cde021807415ce232640e",
+    "events_sha256": "53095566f72cc8729e4021cb619c4a6d698599cff5d2adbd1992b713a4a6edf6",
     "leaders_sha256": "5bf3fe0aa081c85e6f538add149d93852b4fc6f34142656fd5dd599e8c520467",
-    "targets_sha256": "1fa04e8a2dbe283832a920816343eb18dcd8506ca3743aa683c9ab6825a6adfe",
+    "targets_sha256": "8f7b6dc31f7b36a0aed7b5293d13d5382b70b7735ca133b64c027ef611bdbe8e",
     "network_sha256": "15f63570c7e11ec1f546b0aa67ad9e8b64b417ad3f480fae1fb6a0cee1092f52",
     "gateways_sha256": "462ba4d7b0b945a8919626912f36acf9e9df17afbc89051169535af233c4326a",
     "tools_sha256": "17061ffbfadb0bd9d712de655915a30a57b96f460a08004eee0cad8affc3f6c0"
@@ -27,7 +27,7 @@
       "gdp": 8328000,
       "exports": 0,
       "revenue": 3396000,
-      "obligationsPaid": 2009516,
+      "obligationsPaid": 1951862,
       "projectSpend": 0,
       "electricityKwhYear": 14236800,
       "gdpSector": {
@@ -65,7 +65,7 @@
       "bankShareYear": 0,
       "wageMonth": 69.1286,
       "shedBeds": 0,
-      "reserve": 1686484,
+      "reserve": 1744138,
       "debt": 0,
       "arrears": 0,
       "scrutiny": 3.61,
@@ -81,7 +81,7 @@
       "gdp": 8328000,
       "exports": 0,
       "revenue": 3396000,
-      "obligationsPaid": 1849516,
+      "obligationsPaid": 1561268,
       "projectSpend": 0,
       "electricityKwhYear": 14236800,
       "gdpSector": {
@@ -119,7 +119,7 @@
       "bankShareYear": 0,
       "wageMonth": 79.6461,
       "shedBeds": 0,
-      "reserve": 3232968,
+      "reserve": 3578870,
       "debt": 0,
       "arrears": 0,
       "scrutiny": 11.9507,
@@ -135,7 +135,7 @@
       "gdp": 8328000,
       "exports": 0,
       "revenue": 3396000,
-      "obligationsPaid": 1849516,
+      "obligationsPaid": 1561268,
       "projectSpend": 0,
       "electricityKwhYear": 14236800,
       "gdpSector": {
@@ -173,7 +173,7 @@
       "bankShareYear": 0,
       "wageMonth": 91.7637,
       "shedBeds": 0,
-      "reserve": 4779452,
+      "reserve": 5413602,
       "debt": 0,
       "arrears": 0,
       "scrutiny": 16.4577,
@@ -189,7 +189,7 @@
       "gdp": 8328000,
       "exports": 0,
       "revenue": 3396000,
-      "obligationsPaid": 1999516,
+      "obligationsPaid": 1711268,
       "projectSpend": 0,
       "electricityKwhYear": 14236800,
       "gdpSector": {
@@ -227,7 +227,7 @@
       "bankShareYear": 0,
       "wageMonth": 109.5885,
       "shedBeds": 0,
-      "reserve": 6175936,
+      "reserve": 7098334,
       "debt": 0,
       "arrears": 0,
       "scrutiny": 18.8931,
@@ -243,7 +243,7 @@
       "gdp": 8328000,
       "exports": 0,
       "revenue": 2706000,
-      "obligationsPaid": 1729516,
+      "obligationsPaid": 1441268,
       "projectSpend": 0,
       "electricityKwhYear": 14236800,
       "gdpSector": {
@@ -281,7 +281,7 @@
       "bankShareYear": 0,
       "wageMonth": 130.8759,
       "shedBeds": 0,
-      "reserve": 7152420,
+      "reserve": 8363066,
       "debt": 0,
       "arrears": 0,
       "scrutiny": 20.2091,
@@ -356,13 +356,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 1686484,
-        "moneyForProjects": 1542348,
+        "reserve": 1744138,
+        "moneyForProjects": 1600002,
         "debtOutstanding": 0,
         "arrears": 0,
         "revenueYear": 3396000,
-        "spendingYear": 2009516,
-        "spendingOverRevenue": 0.5917302709069494
+        "spendingYear": 1951862,
+        "spendingOverRevenue": 0.5747532391048292
       }
     },
     {
@@ -432,13 +432,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 2519784,
-        "moneyForProjects": 2375648,
+        "reserve": 2750378,
+        "moneyForProjects": 2606242,
         "debtOutstanding": 0,
         "arrears": 0,
         "revenueYear": 3396000,
-        "spendingYear": 2009516,
-        "spendingOverRevenue": 0.5917302709069494
+        "spendingYear": 1738922,
+        "spendingOverRevenue": 0.5120500588928151
       }
     },
     {
@@ -508,13 +508,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 7152420,
-        "moneyForProjects": 7008284,
+        "reserve": 8363066,
+        "moneyForProjects": 8218930,
         "debtOutstanding": 0,
         "arrears": 0,
         "revenueYear": 2706000,
-        "spendingYear": 1729516,
-        "spendingOverRevenue": 0.6391411677753142
+        "spendingYear": 1441268,
+        "spendingOverRevenue": 0.532619364375462
       }
     }
   ],
@@ -561,7 +561,7 @@
       "gdp": 1
     },
     "ledger": {
-      "reserve": 7152420,
+      "reserve": 8363066,
       "debtOutstanding": 0,
       "arrears": 0
     },
@@ -639,6 +639,7 @@
     "event.typhoon@1979-08",
     "news.1979q3.organs@1979-08",
     "event.corps_advance@1979-10",
+    "event.review_budget@1979-10",
     "event.sweep@1979-10",
     "news.1979q4.provincial_city@1979-11",
     "event.cofinancing@1980-01",
@@ -648,9 +649,10 @@
     "news.1980q2.build_shenzhen_first@1980-05",
     "event.sez_established@1980-08",
     "event.typhoon@1980-08",
+    "event.review_budget@1980-10",
     "event.sweep@1980-10",
-    "event.shekou_poach@1980-10",
     "news.1980q4.newspaper_decision@1980-11",
+    "event.shekou_poach@1980-11",
     "event.budget@1981-01",
     "event.bamboo_garden.spine@1981-01",
     "event.orders_surge@1981-02",
@@ -660,6 +662,7 @@
     "event.orders_surge@1981-06",
     "news.1981q3.document_27@1981-07",
     "event.typhoon@1981-09",
+    "event.review_budget@1981-10",
     "event.sweep@1981-10",
     "event.municipal_compound@1981-12",
     "news.1981q4.government@1981-12",
@@ -677,6 +680,7 @@
     "news.1982q3.census@1982-07",
     "event.corps_deployment@1982-09",
     "news.1982q3.congress@1982-09",
+    "event.review_budget@1982-10",
     "event.sweep@1982-10",
     "event.orders_slump@1982-11",
     "news.1982q4.storm_passes@1982-12",
@@ -687,6 +691,7 @@
     "news.1983q3.strike_hard@1983-08",
     "event.corps_transfer@1983-09",
     "news.1983q3.university@1983-09",
+    "event.review_budget@1983-10",
     "event.sweep@1983-10",
     "event.1983q4.rectification@1983-10",
     "event.budget@1984-01",
