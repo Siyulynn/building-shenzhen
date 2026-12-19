@@ -498,3 +498,116 @@ roads or stations without raster `path` or `placement`. The pool needs only tick
 - `progress(o: WorksOrder, units: number, pay: number): void` applies this turn's deltas to vector
   assets after the order totals advance, instead of completing raster assets. Cumulative yuan are
   `Math.round(o.budget * o.unitsDone / o.unitsTotal)`. The queue settles and adds maintenance once.
+
+## R19 — living campaign city (look-development proposal)
+
+At overview scale the eye should follow water, tree belts, lanes and the edge of the
+settlement before it sees hectares. Close up, a player should recognise where people
+enter a yard, where a road crew stopped and how a station meets its street. Keep the
+R17a orthographic camera, ground picking and R18a ink. A place must remain recognisable
+after panning away, returning, working on the next cell or loading the same save.
+
+### What the picture can claim
+
+`sceneOf` and the loaded slice decide what exists in this campaign. Opening routes are
+prototype alignments. The GIS-derived `data/starts/slice_landcover.json` is explicitly
+**placeholder / lead** (`phase1.map.landsat_1979`, `phase1.map.kh9_1980`); its classes
+are inputs, not surveyed edges, depths, elevations or building records. Unknown ground
+stays subdued. The atlas separates elevation, water hypotheses, cover polygons and
+exclusion masks (`snapshot-3d/src/terrain.ts`, `procgen/gis.ts`). Borrow that separation,
+its layered ground, frontage rhythm and depth cues. Do not load atlas epochs, footprints,
+municipal water or modern DEM as campaign truth. No new asset pipeline, licensed or
+external assets without clearance. No named reconstruction or period-specific design
+without claim IDs from `data/evidence/claims`.
+
+One coordinated UI change with the view-bar owner: broaden the live caption in both
+languages, including when editing: “Scenery, buildings and activity are illustrative.
+Select a cell for records.” / “地貌、建筑和活动均为示意。点选网格查看记录。”
+Keep the active tool instructions visible. No decorative picks, counts, power connections
+or saves. Variation uses absolute world keys and stable site/zone/slot IDs, never sim RNG,
+window enumeration, date-based balance or frame timing.
+
+### Order of work
+
+1. **Ground and water (high payoff, medium effort).** Replace full-cell colour stamps
+   beneath plots with irregular yard and path masks; keep authoritative zone boundaries
+   and planning marks crisp. Join adjacent wet cells with a shared-edge bank contour,
+   differentiate pond embankments, open water and tidal margins, break up paddies with
+   narrow bunds and flooded strips. Wet classes guide the illustration; river bends only
+   where supported by contiguous water, no invented river through dry cells. Infer hill
+   volume with directional hillshade from neighbouring slope classes, using a halo across
+   the window edge. Start with painted relief so the visible ground matches y=0 picks;
+   actual displaced terrain requires a separate pick/ink/drape design. Bake once per board
+   into the existing ≤2000² texture, no extra full-screen pass.
+2. **Light and vegetation (high payoff, medium effort).** A cooler sky fill, warm raking
+   sun, subtle distance haze scaled to the camera span and contact shade beneath eaves
+   should separate roofs, banks and tree crowns. Keep ink fog-free. Reuse a cached soft
+   shadow map; no sky dome or postprocessing. Replace paired 16-sided drums with asymmetric
+   low-poly crown clusters, dark undersides and occasional exposed trunks. Group them by
+   slope, field boundary and wet margin; crop rows belong in the ground texture. All
+   illustrative; target fewer triangles than today's trees and ≤3 vegetation batches.
+3. **Settlement grain (high payoff, higher effort).** R16 already supplies courtyards,
+   gables, monitor roofs, additions, frames and weathered finishes. The campaign places
+   four rows on independently turned hectares. Give each settlement a shared lane bearing,
+   bends and connected gaps, taper out into gardens and sheds; vary plot widths and
+   setbacks within non-overlapping envelopes. Contrast low attached homes and shaded
+   shopfronts with long workshops and taller residential blocks. Use R17a eligibility,
+   totals and fixed thresholds, never a per-building inference. Preserve slot identity
+   across LOD; instance near details, collapse distant plots to wall and roof silhouettes.
+   Keep the standalone R16 exercise and its kits compatible.
+4. **Street and works edges (high payoff, medium effort).** Follow actual half-links,
+   bridge flags, structure attachment where available and work progress. Soften the
+   uninterrupted stripe with dirt shoulders, verge drainage, worn tracks, shade gaps
+   and aligned poles outside junctions; keep rail, deck and gate clear. Show stockpiles
+   and a graded face at the active road front, retain the station scaffold and hoist.
+   Props are illustrative, poles do not assert supply. Bake wear into surfaces and batch
+   props by shape, never per link; queue, waits and refusals must still read first.
+5. **Activity (medium payoff, variable effort; last).** Sparse carts or bicycles on
+   completed links only, workers at advancing orders only, warm windows only in areas
+   with delivered power. No station smoke unless operation is supported by station-level
+   data; no boat routes inferred from pond cover. These are illustrative cues, not trips,
+   crews or household service records. First use deterministic poses tied to state.
+   Optional motion on fast devices only: ≤12 updates/s, ≤2 unshadowed batches, no board
+   rebuild, stop on hidden/inactive, reduced motion or slow frames. Static fallback must
+   still convey activity. Never run a permanent idle loop on software WebGL.
+
+### Matched views and performance gate
+
+Baseline `44aa0f9`, Chromium headless, 1280×720 CSS and buffer, DPR 1, full campaign
+canvas without panels, `land_use`, no selection or tool. The default WebGL renderer
+reported ANGLE SwiftShader too; these are forced SwiftShader measurements, not hardware
+GPU results. Use `createLiveView` at the given focus and `zoomBy(scale / 1.24)` before
+first paint. Use `newSession(loadSlice())` for opening shots, then the direct action
+sequence and first answers in `apps/slice-ui/test/r18-campaign.test.ts`. Road: first
+quarter after enqueue (120/312 units on the first order); station: first quarter with
+the completed station. Dates below are sim month indices.
+
+| View | Focus, px/m, month | First paint calls / triangles / ms | Warm calls / triangles / median ms |
+|---|---|---:|---:|
+| Overview | 386,378 · 0.83 · 23748 | 13 / 1,550,178 / 3438 | 7 / 775,090 / 675 |
+| Village edge | 375,383 · 3.5 · 23748 | 13 / 815,074 / 2683 | 7 / 407,538 / 459 |
+| Road and works | 364,379 · 2.25 · 23772 | 11 / 374,040 / 2592 | 5 / 121,132 / 141 |
+| Station | 353,370 · 4.8 · 23805 | 15 / 222,450 / 2217 | 8 / 111,226 / 120 |
+
+Reset `renderer.info` manually before render with auto-reset off to include the shadow
+pass. Time paint entry through a synchronous one-pixel centre readback, including board
+creation and shader setup on first paint. Warm = seven `setScene` repaints of the same
+state with cached shadows. These are blocking draw costs, not display FPS. Compare on
+the same host and report variance near a limit; keep profiling outside shipped code.
+
+**Do the LOD work first.** Seven calls still submit 775k triangles. A close-up pays for
+offscreen detail in window-wide batches. Retain the 25×25 logical window but trim
+render batches to the projected view plus pan, caster and tall-roof margins; refresh
+on scale-band or margin crossings. Use coarse instances for distant silhouettes, omit
+subpixel trim and shadow casters, reduce shadow resolution on slow devices, and never
+regenerate ground on hover. Preserve authoritative roads, structures and all ink before
+decorations. Target across the four fixtures: ≤32 warm calls / 250k triangles, ≤64
+first-paint calls / 500k triangles including shadows, ≤3500 ms first paint. SwiftShader
+warm median ≤350 ms overview, ≤300 ms village, ≤180 ms road and station each. If slow,
+cut decorative detail before adding motion. Idle redraws: zero on the static path.
+
+Review paired PNGs at 1:1, plus an upland/water window and a crowded grown zone.
+Check no seams, floating trees, covered feedback, detached station gate or changing
+plot identities. Recheck pan/zoom picking, tool review, both captions, WebGL fallback,
+v9 save/reload, R16 exercise, `npm run check`, production slice build and unchanged
+historical goldens before accepting implementation.
