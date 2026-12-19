@@ -18,7 +18,7 @@ import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
-  reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
+  reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
@@ -34,6 +34,7 @@ export interface UiState {
   decisions: boolean;                          // the card modal
   briefing: boolean;                           // the start-of-turn briefing, over the dimmed map
   selected: { x: number; y: number } | null;   // the inspected cell
+  accessStart?: Placement | null; // null: no suggestion nearby
   area: number;                                // the Population drawer's area
   tutorial: boolean;                           // R11.1: the guided opening, session-only
   tutorialStep: number;
@@ -332,6 +333,10 @@ export function renderFlyout(v: View): string {
       <button data-act="quickMode" aria-pressed="${!review}" class="${review ? '' : 'sel'}">${t(R.quick)}</button>
       <button data-act="reviewMode" aria-pressed="${review}" class="${review ? 'sel' : ''}">${t(R[k])}</button>
       </div><div class="hint gesture">${t(hint)}</div>
+      <button data-act="findRoadAccess">${t(S.ROAD_ACCESS.find)}</button>
+      ${ui.accessStart === undefined ? '' : `<div class="hint" role="status">${ui.accessStart
+        ? `${t(S.ROAD_ACCESS[k])} · ${ui.accessStart.start.join(',')}<br>${t(S.T.attachedRoad)} · ${ui.accessStart.attach.join(',')}` : t(S.ROAD_ACCESS.none)}</div>`}
+      <div class="muted">${t(S.ROAD_ACCESS.wait)}</div>
       <div class="muted">${t(review && k === 'road' ? R.bend : S.TOOL_HINT[k]!)}</div>
       <div class="hint gesture">${t(S.T.mapNavigationHint)}</div>`;
   } else if (BUILD_TOOLS.includes(k)) {
@@ -555,6 +560,13 @@ export function renderInspector(v: View): string {
 
 // ---- the briefing ----
 
+/** A shortcut is a separate decision about an offer, not another contract. */
+function openOffers({ x, slice }: View): Set<string> {
+  return new Set(x.state.pendingCards.filter((c) => x.answers[c.id] === undefined
+    && slice.tick.investors?.some((a) => a.id === c.card)
+    && c.options.some((o) => o.startsWith('accept:'))).map((c) => c.id));
+}
+
 export function renderBriefing(v: View): string {
   const { x, slice } = v, s = x.state, t = tx(v.lang);
   const br = briefing(s, slice, x.lastTurnStart);
@@ -564,6 +576,15 @@ export function renderBriefing(v: View): string {
       [f.facilities, S.T.facilitiesPlaced], [f.orders, S.T.ordersDone], [f.firms, S.T.firmsOpened]];
     return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
   }).join('') || `<div class="muted">${t(S.T.noWorkFinished)}</div>`;
+  const counts = worksCounts(s);
+  const work = x.lastTurnStart ? `<h3>${t(S.T.workFinished)}</h3>${fin}
+    <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
+    <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
+  const beat = slice.tick.events.find((e) => e.id === 'event.first_processing_contract');
+  const due = beat && 'prologueTurn' in beat.trigger && s.turn === beat.trigger.prologueTurn
+    && !s.events.fired.some((f) => f.id === beat.id);
+  const offers = openOffers(v).size;
+  const decisions = offers ? `<button data-act="decisions">${t(S.T.reviewOffers)} (${offers})</button>` : '';
   const held = mostHeldBack(s, slice);
   const dip = readinessNote(s, slice, x.lastTurnStart);
   // R9 (§11.2): the news since the previous turn's start, by desk, and the timed modifiers still in force
@@ -574,9 +595,9 @@ export function renderBriefing(v: View): string {
   const mods = modifiersView(s, slice).map((m) => `<div>${t(m.target)} ×${String(Math.round(m.factor * 100) / 100)} · ${num(m.quartersLeft)} ${t(S.T.quartersLeft)} · ${t(m.source)}</div>`).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body"><h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
+    <div class="modal-body">${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}
-    <h3>${t(S.T.workFinished)}</h3>${fin}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
       : `<div class="muted">${t(S.T.nothingHeld)}</div>`}</div>
     <div class="modal-foot"><button class="go" data-act="toMap">${t(S.T.toMap)}</button></div>`;
@@ -591,6 +612,7 @@ export function renderDecisions(v: View): string {
     c.card === SHORTCUT_CARD || (slice.tick.investors ?? []).some((a) => a.id === c.card);
   const main = cards.filter((c) => !investor(c) || c.interrupting);
   const more = cards.filter((c) => investor(c) && !c.interrupting);
+  const offers = openOffers(v);
   const html = (c: (typeof cards)[number]) => {
     const answered = x.answers[c.id] !== undefined;
     // R13 A2: an investor offer's site options are grouped by kind; its Decline stays in a plain row below.
@@ -606,7 +628,7 @@ export function renderDecisions(v: View): string {
     const options = zoned.length || inPremises.length
       ? `${group(S.T.offerZonesGroup, zoned)}${group(S.T.offerPremisesGroup, inPremises)}${rest.length ? `<div class="opts">${rest.map(opt).join('')}</div>` : ''}`
       : `<div class="opts${framed ? ' framed' : ''}">${c.options.map(opt).join('')}</div>`;
-    return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}">
+    return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}"${offers.has(c.id) ? ' data-open-offer' : ''}>
       <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
       ${c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
@@ -614,7 +636,7 @@ export function renderDecisions(v: View): string {
       ${options}</div>`;
   };
   const moreHtml = more.length
-    ? `<details class="more"${main.length === 0 ? ' open' : ''}><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
+    ? `<details class="more"${!main.length || more.some((c) => offers.has(c.id)) ? ' open' : ''}><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
   const must = unanswered(x).length;
   const foot = x.mode === 'paused'
     ? `<div class="modal-foot"><button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(S.T.confirmContinue)}</button><button data-act="closeDecisions">${t(S.T.close)}</button></div>`

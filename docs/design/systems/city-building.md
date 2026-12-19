@@ -487,6 +487,24 @@ old checkpoints and action histories continue or migrate with versioned rules an
 Those choices affect compatibility and calibration. Require separate approval and replay
 fixtures before adopting any of them; never backfill authority from rendered geometry.
 
+## R18b — opening campaign playability
+
+- At 1280 × 720 in either language and camera, guidance must leave tool modes clickable.
+  Choosing a different tool during the starter exercise must not hide its controls. Keep
+  guidance available without marking unread tips seen.
+- Roads and Power station offer a way to locate built access from the selection or starter
+  area. Show where to begin beside the road, never auto-order. Use completed playable roads,
+  not rail, reference lines or plans. Keep ordinary validation, queue and cost previews;
+  explain that a queued connection can delay work beyond the quoted construction time.
+- After End quarter, lead the briefing with finished work, running/stalled counts and a
+  route to Building. Signal the scripted processing offer during its scheduled quarter;
+  surface actionable offers from the briefing and reveal them in Decisions without hiding
+  required answers. Keep manual folding and existing choice semantics.
+- Verify in English and Chinese through the station unlock with real controls. R14's actual
+  presentation lag, cautious 5/6 and annual 0/4 remain open: moving event processing ahead
+  of planning or tuning finances requires a separate calibration decision. No save, vector,
+  sim or historical target changes.
+
 ### R15 internal municipal queue hooks
 
 Only the controlled session supplies `WorksContent.vector`. All its orders are normal-pace vector

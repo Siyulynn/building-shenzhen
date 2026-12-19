@@ -20,7 +20,7 @@ import {
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
-import { BUILD_TOOLS, applyPlan, planGesture, type Plan, type Tool, type XY } from './tools.js';
+import { BUILD_TOOLS, applyPlan, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
 import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
@@ -97,8 +97,16 @@ function commit(p: Plan): void {
   render();
 }
 
+function clearBuildRefusal(): void {
+  if (!x.error || (ui.tool !== 'road' && ui.tool !== 'station')) return;
+  const { error: _error, ...rest } = x;
+  x = rest;
+}
+
 function gesture(from: Cell, to: Cell, done: boolean): void {
   if (draft?.suspended || opening || editor) return;
+  if (!draft) clearBuildRefusal();
+  delete ui.accessStart;
   draft = createDraft(ui.tool, [from.x, from.y], [to.x, to.y]);
   if (done) commit(preview(x, ui.opts, draft));
   else render();
@@ -160,6 +168,8 @@ const handlers: MapHandlers = {
     if (editor.tool === 'road' && clicks.confirm(at, sample)) return reviewCommand('reviewQueue');
     const next = editReview(x, editor, at);
     if (next !== editor) {
+      clearBuildRefusal();
+      delete ui.accessStart;
       editor = next;
       shownQuote = undefined;
       changedQuote = false;
@@ -272,13 +282,11 @@ function bindTutorialDrag(): void {
     if ((e.target as HTMLElement).closest('button')) return;   // R13 C1: the mode switch is not a drag handle
     e.preventDefault();
     const r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
-    el.classList.add('dragged');
-    el.style.left = `${r.left}px`; el.style.top = `${r.top}px`; el.style.transform = 'none';
     el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
       const left = Math.max(8, Math.min(innerWidth - r.width - 8, r.left + ev.clientX - sx));
       const top = Math.max(8, Math.min(innerHeight - r.height - 8, r.top + ev.clientY - sy));
-      el.style.left = `${left}px`; el.style.top = `${top}px`;
+      el.style.setProperty('--guide-left', `${left}px`); el.style.top = `${top}px`;
     };
     const up = (ev: PointerEvent) => {
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
@@ -360,8 +368,7 @@ function render(): void {
   }) : review === null && !editor ? renderInspector(v) : '');
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
   show('rail', renderRail(v));
-  const guidedDraw = tut?.step === 3 || tut?.step === 4 || tut?.step === 5;
-  show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer || guidedDraw ? '' : renderFlyout(v));
+  show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer ? '' : renderFlyout(v));
   if (inCity) {
     const guide = $('flyout').querySelector<HTMLInputElement>('[data-ui="guide"]');
     if (guide) {
@@ -390,17 +397,24 @@ function render(): void {
   const briefingOn = ui.briefing && x.mode === 'turn' && !ui.decisions;
   show('briefing', briefingOn ? renderBriefing(v) : '');
   if (briefingOn && !briefingShown) { const b = $('briefing').querySelector<HTMLElement>('.modal-body'); if (b) b.scrollTop = 0; }
-  if (ui.decisions && !decisionsShown) { const b = $('decisions').querySelector<HTMLElement>('.modal-body'); if (b) b.scrollTop = 0; }
+  if (ui.decisions && !decisionsShown) {
+    const body = decisionsEl.querySelector<HTMLElement>('.modal-body');
+    if (body) body.scrollTop = 0;
+    if (briefingShown && !unanswered(x).length) {
+      decisionsEl.querySelector<HTMLElement>('[data-open-offer]')?.scrollIntoView({ block: 'start' });
+    }
+  }
   else if (ui.decisions && decisionsShown) {
     const body = $('decisions').querySelector<HTMLElement>('.modal-body');
-    if (body && prevScroll !== undefined) body.scrollTop = prevScroll;
     const more = $('decisions').querySelector<HTMLDetailsElement>('details.more');
     if (more && prevMore !== undefined) more.open = prevMore;
+    if (body && prevScroll !== undefined) body.scrollTop = prevScroll;
   }
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, selected: review === null && !editor ? ui.selected : null, plan,
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, plan,
+    selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
@@ -522,11 +536,24 @@ document.addEventListener('click', (e) => {
   const d = t.dataset;
   clicks.clear();
   delete ui.toast;
+  if (!['quickMode', 'reviewMode', 'switchView', 'jump', 'lang'].includes(d.act!)) delete ui.accessStart;
   switch (d.act) {
+    case 'findRoadAccess': {
+      if (draft || editor?.points.length || (ui.tool !== 'road' && ui.tool !== 'station')) return;
+      clearBuildRefusal();
+      ui.accessStart = findRoadAccess(x, ui.opts, ui.tool, ui.selected ? [ui.selected.x, ui.selected.y] : STARTER_FROM) ?? null;
+      if (ui.accessStart) {
+        const [x, y] = ui.accessStart.start;
+        ui.selected = { x, y };
+        locate(ui.accessStart.start);
+      }
+      break;
+    }
     case 'reviewMode':
+      clearBuildRefusal();
       if (!draft && (ui.tool === 'road' || ui.tool === 'station')) setEditor(createReview(ui.tool));
       break;
-    case 'quickMode': setEditor(null); break;
+    case 'quickMode': clearBuildRefusal(); setEditor(null); break;
     case 'reviewQueue': case 'reviewUndo': case 'reviewCancel': case 'reviewCycle':
       reviewCommand(d.act); return;
     case 'switchView': void switchView(); return;
@@ -572,6 +599,7 @@ document.addEventListener('click', (e) => {
       // the tool switch was happening behind the open modal, so the click looked dead.
       setEditor(null);
       ui.tool = d.tool as Tool; draft = null; ui.drawer = null;
+      clearBuildRefusal();
       delete ui.opts.pace;                                 // R13: Push/All-out never leaks across tools
       ui.briefing = false; ui.decisions = false;
       if (!inCity && isBuildTool(ui.tool) && x.mode === 'turn') map.ensureBuildView();   // R11.1: open at a buildable scale
@@ -580,6 +608,7 @@ document.addEventListener('click', (e) => {
       setEditor(null);
       const gx = Number(d.x), gy = Number(d.y);
       ui.tool = 'road'; draft = null; ui.drawer = null; ui.decisions = false; ui.briefing = false;
+      clearBuildRefusal();
       if (inCity) { locate([gx, gy]); break; }
       map.ensureBuildView();
       map.centerOn([[gx, gy]], innerWidth * 0.66, innerHeight * 0.56, 12);
@@ -751,7 +780,7 @@ document.addEventListener('keydown', (e) => {
   }
   else if (ui.drawer) ui.drawer = null;
   else if (ui.briefing) leaveBriefing();
-  else if (ui.selected) ui.selected = null;
+  else if (ui.selected) { ui.selected = null; delete ui.accessStart; }
   else ui.tool = 'select';
   render();
 });

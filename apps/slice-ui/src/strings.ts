@@ -8,6 +8,15 @@ import type { LocalizedString, ValidationCode } from '@sz/sim-core';
 export type L = LocalizedString;
 const l = (zh: string, en: string): L => ({ zh, en });
 
+export const ROAD_ACCESS = {
+  find: l('查找已通道路', 'Find road access'),
+  road: l('从框选格起修', 'Start at the outlined cell'),
+  station: l('建议电厂位置（框选格）', 'Suggested site: outlined cell'),
+  none: l('附近未找到可用位置。请另选一处再试。', 'No suitable start found nearby. Select another area and try again.'),
+  wait: l('若依赖计划中的道路，等候通路的时间不计入预计工期。',
+    'Waiting for a queued road can add time beyond the construction estimate.'),
+};
+
 export const REVIEW = {
   quick: l('快速', 'Quick'), road: l('逐点绘制', 'Draw by points'), station: l('选址并确认', 'Pin & review'),
   quickRoad: l('点击或拖动，松开即加入计划。', 'Click or drag to queue on release.'),
@@ -237,6 +246,8 @@ export const T = {
   mustAnswer: l('必须回答', 'Must be answered'),
   optional: l('可稍后回答', 'Can wait'),
   moreOffers: l('更多要约', 'More offers'), firstWaveMix: l('首批投资构成', 'First-wave mix'),
+  reviewOffers: l('待决事项：查看未答复的投资要约', 'Decisions: review unanswered offers'),
+  processingDue: l('本季度将收到来料加工要约。结束本季度后，到「待决事项」查看。', 'A processing offer is due this quarter. End the quarter to review it in Decisions.'),
   offerZonesGroup: l('新建厂房（已划工业/商业区块）', 'New factory sites (zoned)'),
   offerPremisesGroup: l('现有厂房（按片区）', 'Existing premises (by district)'),
   shortcutFrom: l('来自要约', 'Shortcut for'),

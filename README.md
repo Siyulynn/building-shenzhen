@@ -5,14 +5,19 @@ headless simulation with a map-first interface; the 3D atlas is a separate study
 terrain and evidence.
 
 **Status:** [Phase 1.5 · city building](docs/design/systems/city-building.md) is approved with
-[R14 gaps](docs/design/r14-exit-assessment.md) still open. R18a adds editable roads and power
-station placement to both the campaign map and the local 3D view.
+[R14 gaps](docs/design/r14-exit-assessment.md) still open. R18b adds road access suggestions
+and brings construction results and investor offers to the front of the quarterly briefing.
 See [`PLAN.md`](PLAN.md) and [`AGENTS.md`](AGENTS.md).
 
 ## Try the live campaign
 
-After `npm ci`, run `npm run slice:ui` and open http://localhost:5174. Start or load a campaign,
-close the briefing and answer any required decision. With **Inspect**, select a cell (try
+After `npm ci`, run `npm run slice:ui` and open http://localhost:5174. Start a campaign with
+**Full guidance**. Follow Old Liang through **Pending decisions → Zones → Use this block**,
+then **End quarter**. In the next briefing, open **Building** to check unfinished orders.
+The processing offer arrives during the April turn. After ending that quarter, use
+**Decisions: review unanswered offers** in the July briefing to compare sites or decline.
+
+With **Inspect**, select a cell (try
 深圳墟 Shenzhen market town, `387,377`). Press **V** or choose **3D city**. Right-drag to pan,
 scroll to zoom and use **Locate** to return to the selection. Each view remembers its camera.
 
@@ -20,11 +25,14 @@ Press **V** while dragging a road to review the draft in the other view. **Finis
 to the shared queue; **Cancel** or **Esc** drops it. End the quarter to advance construction.
 Reloading restores queued actions, not a held draft or camera. Select a cell again to enter 3D.
 
-**Quick** still queues on release. For an editable road, choose **Roads → Draw by points**.
+**Quick** queues on release. Try **Roads → Find road access** to locate a starting cell
+beside a built road. This only highlights a suggestion. Choose **Draw by points** to edit.
 Click to fix bends, then double-click the endpoint in the same spot or press **Enter** to queue
 only the fixed route. **Backspace** undoes one edit; **V** keeps your points in either view.
-Once **Power station** unlocks, choose **Pin & review** and click beside the road. **R**
-changes only the chosen adjacent road. Check access and cost, then choose **Queue**.
+Once **Power station** unlocks, choose **Find road access → Pin & review** and click the
+outlined cell. **R** changes only the chosen adjacent road. Check access and cost, then
+choose **Queue**. If you pick a site beside a planned road instead, waiting for the road
+adds to the construction time shown.
 
 The local view uses the campaign's 100 m cells. Roofs illustrate zone and area totals, not
 individual building records. The historical plan stays in 2D, which also works without WebGL.
