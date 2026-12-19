@@ -1154,6 +1154,23 @@ export interface InspectorView {
   constraint: CellConstraint;
 }
 
+/** Playable land beside completed, playable roads, nearest first. Leave legality to the tool preview. */
+export function roadStarts(s: GameState, slice: Slice, [x, y]: readonly [number, number]): [number, number][] {
+  const roads = constraintContext(s, slice).spatial.roads.component;
+  const { width, height } = s.grid;
+  const starts = new Set<number>();
+  for (const road of roads.keys()) {
+    if (!playableAreaOf(s, road)) continue;
+    for (const cell of [road - width, road - 1, road + 1, road + width]) {
+      if (cell < 0 || cell >= width * height || Math.abs(cell % width - road % width) > 1) continue;
+      if (!roads.has(cell) && playableAreaOf(s, cell)) starts.add(cell);
+    }
+  }
+  const distance = (c: number) => (c % width - x) ** 2 + (Math.floor(c / width) - y) ** 2;
+  return [...starts].sort((a, b) => distance(a) - distance(b) || a - b)
+    .map((c) => [c % width, Math.floor(c / width)]);
+}
+
 /** The completed road graph excludes rail and pending works. Road cells don't get frontage. */
 export function roadOnCell(s: GameState, slice: Slice, cell: number): L | undefined {
   if (!constraintContext(s, slice).spatial.roads.component.has(cell)) return undefined;

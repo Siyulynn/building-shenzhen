@@ -13,7 +13,7 @@ import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, ty
 export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { actionLabel, clipZone, formatValidationError, num, previewZone, queuedZoneIds } from './views.js';
+import { actionLabel, clipZone, formatValidationError, num, previewZone, queuedZoneIds, roadStarts } from './views.js';
 
 export const TOOLS = ['select', 'road', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -132,6 +132,17 @@ export function zonePreflight(x: Session, runs: CellRuns): { total: number; form
   const formable = cells.filter((c) => (!lc || isFormable(lc, c)) && !roads.component.has(c));
   const reach = zoneFrontage(roads, formable, x.slice.startNetwork.maxFrontageDepth);
   return { total: cells.length, formable: formable.length, excluded: cells.length - formable.length, roadAccess: reach.size };
+}
+
+/** Each preview clones the turn and replays the queue. Bound that work even on a crowded map. */
+export function findRoadAccess(x: Session, opts: ToolOptions, tool: 'road' | 'station', origin: XY): XY | undefined {
+  for (const at of roadStarts(x.state, x.slice, origin).slice(0, 12)) {
+    const plan = planGesture(x, opts, { tool, from: at, to: at });
+    const support = plan.kind === 'actions' && plan.preview.placements?.[0];
+    if (support && support.source === 'built' && support.access === 'road'
+      && playableAreaOf(x.state, idx(x.state, support.attach))) return at;
+  }
+  return undefined;
 }
 
 /** A road from A to B: across first, then down (§11.2). */
