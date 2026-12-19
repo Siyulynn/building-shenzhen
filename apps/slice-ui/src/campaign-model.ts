@@ -80,10 +80,31 @@ function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees:
   return new Set([...network, ...rail.keys()]);
 }
 
-// Same R16 site plan, palette and construction stage, without individual bays or tile runs.
+// Same R16 site plan, palette and construction stage, without fine trim or tile runs.
 const walls = ['#d5c3a2', '#b98970', '#c5b9a4', '#d8cbad', '#bca58a', '#c0baa6'];
 const tiles = ['#646968', '#775e55', '#556266', '#966450', '#706e61', '#738487'];
-function silhouette(kit: Kit, p: LivePlot) {
+// One flat-shaded batch for pitched roofs and paired lights on all elevations.
+// Single-sided quads avoid paying for six faces per window in the distance.
+class Facades {
+  positions: number[] = [];
+  colors: number[] = [];
+  indices: number[] = [];
+  tint = new T.Color();
+
+  finish(group: T.Group) {
+    if (!this.indices.length) return;
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
+    geometry.setIndex(this.indices);
+    geometry.computeVertexNormals();
+    const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+}
+
+function silhouette(kit: Kit, faces: Facades, p: LivePlot) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -97,8 +118,52 @@ function silhouette(kit: Kit, p: LivePlot) {
   }
   kit.box(walls[p.palette]!, x, h / 2, z, w, h, d, -p.yaw);
   const terrace = p.roof === 'terrace', tile = terrace ? '#aaa28f' : tiles[p.palette]!;
-  kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
-  if (!terrace) kit.box(tile, x, h + .8, z, w, 1, d * .55, -p.yaw);
+  function face(color: string, ...xyz: number[]) {
+    const base = faces.positions.length / 3, tint = faces.tint.set(color);
+    for (let i = 0; i < xyz.length; i += 3) {
+      const a = xyz[i]!, b = xyz[i + 2]!;
+      faces.positions.push(x + c * a - s * b, xyz[i + 1]!, z + s * a + c * b);
+      faces.colors.push(tint.r, tint.g, tint.b);
+    }
+    faces.indices.push(base, base + 1, base + 2);
+    if (xyz.length === 12) faces.indices.push(base, base + 2, base + 3);
+  }
+  if (terrace) kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
+  else {
+    const a = w / 2 + .36, b = d / 2 + .35, lean = p.roof === 'lean';
+    const ridge = lean ? -b : 0;
+    const top = h + (lean ? Math.min(1.6, d * .17) : Math.min(2.6, d * (p.roof === 'monitor' ? .12 : .23)));
+    face(tile, -a, top, ridge, -a, h, b, a, h, b, a, top, ridge);
+    if (lean) face(tile, a, h, -b, -a, h, -b, -a, top, -b, a, top, -b);
+    else face(tile, a, top, 0, a, h, -b, -a, h, -b, -a, top, 0);
+    for (const sign of [-1, 1]) {
+      const end = sign * w / 2;
+      face(walls[p.palette]!, end, h, sign * b, end, h, -sign * b, end, top, ridge);
+    }
+    if (p.roof === 'monitor') kit.box('#46565a', x, top + .35, z, w * .82, 1.2, 1.5, -p.yaw);
+  }
+  const floors = Math.max(1, Math.round(h / 3.3));
+  for (let i = 0; i < floors; i++) {
+    const y = (i + .55) * h / floors;
+    for (const sign of [-1, 1]) for (const bay of [-.22, .22]) {
+      const front = sign * (d / 2 + .09), side = sign * (w / 2 + .09);
+      const l = w * bay - sign * .96, r = w * bay + sign * .96;
+      const m = d * bay + sign * .89, n = d * bay - sign * .89;
+      face('#394647', l, y - .57, front, r, y - .57, front, r, y + .57, front, l, y + .57, front);
+      face('#526061', side, y - .53, m, side, y - .53, n, side, y + .53, n, side, y + .53, m);
+    }
+  }
+  if ((layout.key & 6) === 2 || p.roof === 'lean' || p.roof === 'monitor') {
+    const front = d / 2;
+    face('#526d67', -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
+      w * .42, 2.2, front + 1.6, w * .42, 2.6, front);
+  }
+  if (p.stage === 'extended') {
+    const a = p.width * (layout.court - layout.x), b = d / 2 - p.depth * layout.annex / 2 + .46;
+    const rise = Math.min(3.6, h * .68);
+    kit.box('#b49579', x + c * a - s * b, rise / 2, z + s * a + c * b, p.width * .205, rise, p.depth * layout.annex, -p.yaw);
+    kit.box('#77807b', x + c * a - s * b, rise + .24, z + s * a + c * b, p.width * .25, .48, p.depth * layout.annex + .44, -p.yaw);
+  }
 }
 
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
@@ -141,7 +206,9 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   trees.plant(slice, sc.state.grid, cells, occupied, city.plots);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
   const near = lod.detailed(plots);
-  for (const p of plots) if (!near.has(p)) silhouette(kit, p);
+  const faces = new Facades();
+  for (const p of plots) if (!near.has(p)) silhouette(kit, faces, p);
+  faces.finish(model);
   return model.add(kit.finish(), fabricModel([...near]), trees.finish());
 }
 

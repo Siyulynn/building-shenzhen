@@ -1,5 +1,5 @@
 import { cellsOfRuns, developableCells, isFormable, landCoverAt, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
-import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN } from '@sz/spatial';
+import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import type { XY } from './tools.js';
@@ -17,26 +17,92 @@ function sample(key: string): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-type Use = 'industrial' | 'commercial' | 'residential' | 'settlement';
+// Shared portals are keyed by the edge, not either cell's occupancy. Both the
+// ground painter and the plot walk use these same world-space polylines.
+type Lane = [Pair, Pair, Pair];
+export function settlementLanes(site: string, [x, z]: Pair): Lane[] {
+  const turn = sample(site + ':axis') < .5;
+  const point = (a: number, b: number): Pair => turn ? [x - b, z + a] : [x + a, z + b];
+  const offset = (a: number, b: number) => sample(`${site}:${point(a, b)}`) - .5;
+  const lanes = [-22, 22].map<Lane>(b => [
+    point(-50, b + 20 * offset(-50, b)),
+    point(24 * offset(1, b), b + 18 * offset(0, b)),
+    point(50, b + 20 * offset(50, b)),
+  ]);
+  const fork = 57 * offset(0, 0);
+  lanes.push([point(56 * offset(0, -50), -50), point(fork, 0), point(56 * offset(0, 50), 50)]);
+  return lanes;
+}
+
+type Box = Pick<LivePlot, 'centre' | 'yaw' | 'width' | 'depth'>;
+
+function overlaps(a: Box, b: Box) {
+  const dx = a.centre[0] - b.centre[0], dz = a.centre[1] - b.centre[1];
+  const c = Math.abs(Math.cos(a.yaw - b.yaw)), s = Math.abs(Math.sin(a.yaw - b.yaw));
+  function separated(p: Box, q: Box) {
+    const u = Math.cos(p.yaw), v = Math.sin(p.yaw);
+    return 2 * Math.abs(u * dx + v * dz) >= p.width + c * q.width + s * q.depth ||
+      2 * Math.abs(u * dz - v * dx) >= p.depth + s * q.width + c * q.depth;
+  }
+  return !separated(a, b) && !separated(b, a);
+}
+
+function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number) {
+  const runs = settlementLanes(site, origin).flatMap(line => line.slice(1).map(([x, z], i) => {
+    const [a, b] = line[i]!, dx = x - a, dz = z - b;
+    return { centre: [(x + a) / 2, (z + b) / 2] as Pair, yaw: Math.atan2(dz, dx),
+      width: Math.hypot(dx, dz), depth: 3.6 };
+  }));
+  const reserved: Box[] = [...runs];
+  // Give the cross lane first choice on some blocks, making short returns
+  // around the courts. Walk past junctions and retry smaller plots in gaps.
+  if (sample(key + ':return') < .45) runs.reverse();
+  for (const [i, run] of runs.entries()) for (const side of [-1, 1]) {
+    const c = Math.cos(run.yaw), s = Math.sin(run.yaw);
+    let edge = -run.width / 2 - 4;
+    for (let slot = 0; edge < run.width / 2 - 5; slot++) {
+      const id = `${key}:${i}:${side}:${slot}`;
+      const width = 10 + sample(id + ':width') * 7, depth = 11 + sample(id + ':depth') * 7;
+      const u = edge + width / 2, v = side * (depth / 2 + 2 + 4 * sample(id + ':court') ** 3);
+      const x = run.centre[0] + c * u - s * v, z = run.centre[1] + s * u + c * v;
+      const box: Box = { centre: [x, z], width, depth, yaw: run.yaw + (side > 0 ? Math.PI : 0) };
+      edge += 2;
+      if (2 * Math.abs(x - origin[0]) + Math.abs(c) * width + Math.abs(s) * depth > 100 ||
+          2 * Math.abs(z - origin[1]) + Math.abs(s) * width + Math.abs(c) * depth > 100 ||
+          reserved.some(other => overlaps(box, other))) continue;
+      reserved.push(box);
+      edge += width - 2 + .2 + 5 * sample(id + ':gap') ** 4;
+      const progress = (signal - 1.4 * sample(id + ':start')) / (.32 * (.5 + sample(id + ':pace')));
+      if (progress < 0) continue;
+      const roof = sample(id + ':roof');
+      city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')),
+        stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
+        roof: roof < .09 ? 'lean' : roof < .82 ? 'gable' : 'terrace',
+        height: roof < .09 ? 3 : 3 * (1 + Math.floor(3 * sample(id + ':height') ** 2.4)) });
+    }
+  }
+}
+
+type Use = 'industrial' | 'commercial' | 'residential';
 
 // Two offset lanes per hectare. Each bank has its own start and setbacks; the
 // outer margin leaves room to rotate the whole group without crossing a cell.
 function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, signal: number) {
   const [x, y] = planToWorld(cellCentrePlan(...xy), SHENZHEN.cell_m);
-  const village = use === 'settlement', factory = use === 'industrial';
+  const factory = use === 'industrial';
   const angle = Math.floor(sample(key + ':axis') * 2) * Math.PI / 2 + (sample(key + ':bend') - .5) * .24;
   const c = Math.cos(angle), s = Math.sin(angle);
   for (let row = 0; row < 4; row++) {
     const bank = `${key}:${row}`, side = row % 2 ? 1 : -1;
-    const count = (factory ? 2 : village ? 4 : 3) + Math.floor(sample(bank + ':count') * 2);
+    const count = (factory ? 2 : 3) + Math.floor(sample(bank + ':count') * 2);
     const pitch = 80 / count, offset = (sample(bank + ':offset') - .5) * 6;
     for (let i = 0; i < count; i++) {
       const id = `${bank}:${i}`;
       // Signals are area floor ratios or total zone m², never a per-cell
       // allocation. Stagger starts and durations even along the same bank.
       const phase = sample(id + ':start'), pace = .5 + sample(id + ':pace');
-      const start = village ? phase * 1.4 : 1 + phase ** 3 * 40_000 / (1 - phase);
-      const progress = (signal - start) / (pace * (village ? .32 : 5_000 + start * .5));
+      const start = 1 + phase ** 3 * 40_000 / (1 - phase);
+      const progress = (signal - start) / (pace * (5_000 + start * .5));
       if (progress < 0) continue;
       const stage = progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended';
       const width = pitch * (.66 + .24 * sample(id + ':width'));
@@ -47,8 +113,8 @@ function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, sign
       city.plots.push({
         id, cell, stage, width, depth, centre: [x + c * u - s * v, y + s * u + c * v],
         yaw: angle + (side > 0 ? Math.PI : 0) + (sample(id + ':turn') - .5) * .09,
-        roof: factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < (village ? .7 : .36) ? 'gable' : 'terrace',
-        height: factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((village ? 4 : use === 'commercial' ? 10 : 7) * h ** 1.6)),
+        roof: factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < .36 ? 'gable' : 'terrace',
+        height: factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((use === 'commercial' ? 10 : 7) * h ** 1.6)),
         palette: Math.floor(6 * sample(id + ':paint')),
       });
     }
@@ -91,10 +157,12 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
       if (x < 0 || y < 0 || x >= grid.width || y >= grid.height) continue;
       const cell = cellIndex(x, y, grid);
       if (!free.has(cell) || playableAreaOf(state, cell) !== site.area) continue;
-      if (landcover && !isFormable(landcover, cell) && landCoverAt(landcover, cell) !== 'village') continue;
+      const cover = landcover && landCoverAt(landcover, cell);
+      if (cover === 'pond' || (landcover && cover !== 'village' && !isFormable(landcover, cell))) continue;
       const key = `site:${site.id}:${dx}:${dy}`;
       const core = site.kind === 'town' ? 1.8 : 1.3;
-      group(city, cell, [x, y], key, 'settlement', core - Math.hypot(dx, dy) * .85 + floors);
+      settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), site.id, key,
+        core - Math.hypot(dx, dy) * .85 + floors);
       free.delete(cell);
     }
   }

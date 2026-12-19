@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
-import type { LiveCity, LivePlot } from './live-city.js';
+import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 
 type Brush = CanvasRenderingContext2D;
@@ -27,16 +27,27 @@ export function corner(i: number, j: number): Pair {
 }
 
 const harvest = ['#afba67', '#c9b874', '#d6c586', '#a7ae5a', '#b9bd72', '#bca46a'];
-const green = ['#829c56', '#94af64', '#769655', '#a5b86c', '#779f7a', '#8eab72'];
+const green = ['#8da35b', '#94af64', '#849c52', '#a5b86c', '#a0ae5c', '#8fa861'];
 
-function paddies(ctx: Brush, left: number, top: number, w: number, h: number) {
+function paddies(ctx: Brush, left: number, top: number, w: number, h: number, slice: Slice) {
+  const lc = slice.tick.landcover;
+  const damp = (x: number, z: number) => {
+    if (!lc) return false;
+    const col = Math.round(x / size), row = Math.round(z / size);
+    for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]] as const) {
+      if (col + dx < 0 || col + dx >= lc.width) continue;
+      const cover = landCoverAt(lc, (row + dz) * lc.width + col + dx);
+      if (cover === 'pond' || cover === 'water' || cover === 'tidal_flat') return true;
+    }
+    return false;
+  };
   ctx.fillStyle = '#717640';
   ctx.fillRect(left, top, w, h);
   for (let j = Math.floor(top / 33) - 3; j <= (top + h) / 33 + 2; j++) {
     for (let i = Math.floor(left / 56) - 3; i <= (left + w) / 56 + 2; i++) {
       const a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
       const block = noise(Math.floor(i / 3), Math.floor(j / 4));
-      const seed = noise(i, -j), flooded = seed < .11;
+      const seed = noise(i, -j), flooded = seed < .25 && damp((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
       const palette = block + noise(-i, j) > 1 ? harvest : green;
       ctx.beginPath();
       for (const p of [a, b, c, d]) ctx.lineTo(...p);
@@ -66,7 +77,7 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number) {
         ctx.moveTo(...a);
         ctx.lineTo(...(j % 4 === 0 ? b : d));
         stroke(ctx, '#55633e', 4.4);
-        stroke(ctx, '#82aa92', 2.4);
+        stroke(ctx, flooded ? '#82aa92' : '#beb17c', 2.4);
       }
     }
   }
@@ -75,9 +86,9 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number) {
 // RGB, opacity over the fields, relative relief, wet. Values are paint, not elevations.
 type Tone = readonly [number, number, number, number, number, number];
 const tones: Record<LandCoverClass | 'unknown' | 'worked', Tone> = {
-  unknown: [119, 133, 108, 255, 0, 0], hill: [72, 108, 68, 255, 1, 0],
-  upland: [123, 142, 76, 201, .45, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
-  town: [165, 148, 108, 222, 0, 0], village: [137, 146, 85, 190, 0, 0],
+  unknown: [179, 183, 171, 0, 0, 0], hill: [72, 108, 68, 255, 1, 0],
+  upland: [135, 154, 84, 105, .45, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
+  town: [185, 163, 117, 105, 0, 0], village: [158, 160, 95, 80, 0, 0],
   transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
   tidal_flat: [144, 158, 132, 255, 0, 1],
@@ -123,7 +134,7 @@ function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number,
           (a[n] + s * (b[n] - a[n])) * (1 - t) + (c[n] + s * (d[n] - c[n])) * t;
         const wet = mix(5);
         const slope = (ra + s * (rb - ra)) * (1 - t) + (rc + s * (rd - rc)) * t;
-        const shade = grit * 13 + ripple * 4 + mix(4) * (slope * 29 + ripple * 5);
+        const shade = grit * 5 + wet * ripple * 3 + a[4] * (slope * 18 + ripple * 4);
         px[k] = mix(0) + shade;
         px[k + 1] = mix(1) + shade;
         px[k + 2] = mix(2) + shade;
@@ -157,22 +168,55 @@ function yard(ctx: Brush, p: LivePlot) {
   ctx.save();
   ctx.translate(x, z);
   ctx.rotate(p.yaw);
-  ctx.beginPath();
-  for (let i = 0; i < 12; i++) {
-    const angle = i * Math.PI / 6, r = 1.03 + noise(x + i, z) * .3;
-    ctx.lineTo(Math.cos(angle) * (u + 1) * r, Math.sin(angle) * (v + 1) * r);
+  // Wear fans out from the doorway into the common lane. Leave the back
+  // garden and fragments of the underlying fields visible between houses.
+  ctx.lineCap = ctx.lineJoin = 'round';
+  const earth = p.stage === 'yard' ? '#ae9065' : noise(z, x) < .5 ? '#c6ae80' : '#baaa79';
+  for (let i = 0; i < 3; i++) {
+    const spread = 1.35 - i * .24, jitter = (k: number) => noise(x + i * 7 + k, z) - .5;
+    ctx.beginPath();
+    ctx.moveTo(-u * spread, v * (.72 + jitter(0)));
+    ctx.lineTo(-u * .68, -v * (.78 + jitter(1)));
+    ctx.lineTo(u * (.14 + jitter(2)), -v * .87);
+    ctx.lineTo(u * (.87 + jitter(3)), -v * .32);
+    ctx.lineTo(u * spread, v * (.78 + jitter(4)));
+    ctx.lineTo(u * (.3 + jitter(5)), v + 3 + jitter(6) * 3);
+    ctx.closePath();
+    ctx.fillStyle = earth + ['20', '36', '4a'][i];
+    ctx.fill();
   }
-  ctx.closePath();
-  stroke(ctx, '#74643db0', 2.8);
-  ctx.fillStyle = p.stage === 'yard' ? '#aa8760' : noise(z, x) < .5 ? '#c3a273' : '#b89a70';
-  ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(-u - 2, v + 3);
-  ctx.quadraticCurveTo(0, v + 5, u + 2, v + 3);
-  ctx.moveTo(u * .4, v * .38);
-  ctx.lineTo(u * .32, v + 4);
-  stroke(ctx, '#91794faf', 4.6);
-  stroke(ctx, '#d6b782', 2.9);
+  if (!p.id.startsWith('site:')) {
+    ctx.moveTo(-u - 2, v + 3);
+    ctx.quadraticCurveTo(0, v + 5, u + 2, v + 3);
+  }
+  const gate = u * (noise(x, z) - .5);
+  ctx.moveTo(gate, v * .32);
+  ctx.quadraticCurveTo(gate, v * .85, gate + 1.8, v + 3);
+  stroke(ctx, '#c4ab7852', 6);
+  stroke(ctx, '#dac29280', 2.4);
+  ctx.restore();
+}
+
+function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
+  const drawn = new Set<number>();
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath();
+  for (const plot of plots) {
+    if (!plot.id.startsWith('site:') || drawn.has(plot.cell)) continue;
+    drawn.add(plot.cell);
+    const site = plot.id.split(':')[1]!;
+    for (const [a, b, c] of settlementLanes(site, centre(plot.cell))) {
+      ctx.moveTo(...a);
+      ctx.lineTo(b[0] * .8 + a[0] * .2, b[1] * .8 + a[1] * .2);
+      ctx.quadraticCurveTo(...b, b[0] * .8 + c[0] * .2, b[1] * .8 + c[1] * .2);
+      ctx.lineTo(...c);
+    }
+  }
+  stroke(ctx, '#bea6743b', 12);
+  stroke(ctx, '#b49b6991', 6);
+  stroke(ctx, '#dcc18bbd', 3);
   ctx.restore();
 }
 
@@ -188,9 +232,10 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.scale(.8, .8);
   ctx.translate(-left, -top);
-  paddies(ctx, left, top, w, h);
+  paddies(ctx, left, top, w, h, slice);
   wash(ctx, sc, slice, city, left, top, w, h);
   for (const plot of city.plots) yard(ctx, plot);
+  alleys(ctx, city.plots, centre);
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
   const tile = document.createElement('canvas');
@@ -199,7 +244,7 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   for (let k = 0; k < grain.data.length; k += 4) {
     const n = noise(k, 47) - .5;
     grain.data[k] = grain.data[k + 1] = grain.data[k + 2] = n > 0 ? 255 : 0;
-    grain.data[k + 3] = Math.abs(n) * 47;
+    grain.data[k + 3] = Math.abs(n) * 26;
   }
   brush.putImageData(grain, 0, 0);
   ctx.save();
@@ -208,9 +253,14 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   ctx.fillRect(left * .8, top * .8, canvas.width, canvas.height);
   ctx.restore();
   for (const cell of city.cells) {
+    const [x, z] = centre(cell);
+    if (!slice.tick.landcover || !landCoverAt(slice.tick.landcover, cell)) {
+      // Outside playable coverage: no surface hypothesis, grain or field marks.
+      ctx.fillStyle = '#afb6af';
+      ctx.fillRect(x - 50, z - 50, size, size);
+    }
     const p = cell * 4, a = sc.zones[p + 3]!;
     if (!a) continue;
-    const [x, z] = centre(cell);
     ctx.fillStyle = `rgba(${sc.zones[p]},${sc.zones[p + 1]},${sc.zones[p + 2]},${.15 + a / 340})`;
     ctx.fillRect(x - 50, z - 50, size, size);
     ctx.strokeStyle = '#563a32bd';
