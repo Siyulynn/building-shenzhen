@@ -464,6 +464,101 @@ export function briefing(now: GameState, slice: Slice, before?: GameState): { wh
     rows: a.map((x, k) => (b ? { ...x, delta: x.value - b[k]!.value } : x)) };
 }
 
+// ---- R20: failed annual reviews carried into the next briefing ----
+
+/** One missed indicator, with the amounts the review was scored against. */
+export interface MissedReviewIndicator {
+  indicator: string;
+  label: L;
+  actualValue: number;
+  actual: string;
+  targetValue?: number;
+  target?: string;
+  gap?: L;
+}
+/** A failed review held in the turn just ended (or the most recent one on a loaded save with no prior-turn state). */
+export interface FailedReviewReport {
+  date: number;
+  at: string;
+  score: number;
+  passMark: number;
+  veto?: { code: string; label: L };
+  missed: MissedReviewIndicator[];
+  detailMissing: boolean;
+}
+
+/** Format a review indicator using the UI's shared number, percentage and money forms. */
+export const reviewIndicatorText = (indicator: string, x: number): string =>
+  indicator === 'order_check' ? pct(x)
+    : indicator === 'projects_completed' ? x.toFixed(1)
+      : indicator === 'exports_usd' || indicator === 'forex_earned_usd' ? `$${num(x)}`
+        : num(x);
+
+function failedReviewReport(r: GameState['reviews']['held'][number], position: number, slice: Slice, fallbackDate: number): FailedReviewReport {
+  const targets = slice.tick.targets ?? [];
+  const index = typeof r.index === 'number' && targets[r.index] ? r.index : position;
+  const target = targets[index];
+  const rawItems = Array.isArray(r.items) ? r.items : [];
+  const missed: MissedReviewIndicator[] = [];
+  for (const it of rawItems) {
+    if (!it || typeof it.indicator !== 'string' || typeof it.value !== 'number' || !Number.isFinite(it.value)) continue;
+    const def = target?.indicators.find((x) => x.indicator === it.indicator);
+    const targetValue = def?.target;
+    const inverse = it.indicator === 'order_check' || (def !== undefined && def.target < def.floor);
+    const scored = typeof it.score === 'number' && Number.isFinite(it.score);
+    const isMissed = scored
+      ? it.score < 1 - 1e-9
+      : targetValue !== undefined && (inverse ? it.value > targetValue : it.value < targetValue);
+    if (!isMissed) continue;
+    const actual = reviewIndicatorText(it.indicator, it.value);
+    if (targetValue === undefined || !Number.isFinite(targetValue)) {
+      missed.push({ indicator: it.indicator, label: S.INDICATOR[it.indicator] ?? raw(it.indicator), actualValue: it.value, actual });
+      continue;
+    }
+    const diff = Math.max(0, inverse ? it.value - targetValue : targetValue - it.value);
+    const gap: L = inverse && it.indicator === 'order_check'
+      ? { zh: `${S.T.overBy.zh} ${(100 * diff).toFixed(1)} ${S.T.points.zh}`,
+          en: `${S.T.overBy.en} ${(100 * diff).toFixed(1)} ${S.T.points.en}` }
+      : inverse
+        ? { zh: `${S.T.overBy.zh} ${reviewIndicatorText(it.indicator, diff)}`, en: `${S.T.overBy.en} ${reviewIndicatorText(it.indicator, diff)}` }
+        : { zh: `${S.T.shortfall.zh} ${reviewIndicatorText(it.indicator, diff)}`, en: `${S.T.shortfall.en} ${reviewIndicatorText(it.indicator, diff)}` };
+    missed.push({ indicator: it.indicator, label: S.INDICATOR[it.indicator] ?? raw(it.indicator), actualValue: it.value, actual,
+      targetValue, target: reviewIndicatorText(it.indicator, targetValue), gap });
+  }
+  const rawVeto = (r as unknown as { vetoed?: unknown }).vetoed;
+  const vetoCode = typeof rawVeto === 'string' && rawVeto.trim() ? rawVeto : rawVeto === true ? 'other' : undefined;
+  const veto = vetoCode ? { code: vetoCode, label: S.VETO_REASON[vetoCode] ?? S.T.vetoReasonOther } : undefined;
+  const date = typeof r.date === 'number' && Number.isFinite(r.date) ? r.date : fallbackDate;
+  return {
+    date, at: formatYM(date),
+    score: typeof r.score === 'number' && Number.isFinite(r.score) ? r.score : 0,
+    passMark: slice.params.review?.pass_mark ?? 0,
+    ...(veto ? { veto } : {}),
+    missed, detailMissing: rawItems.length === 0,
+  };
+}
+
+/**
+ * Failed annual reviews from the turn that just ended, for the top of the next briefing. Held records are append-only,
+ * so the records beyond the prior turn's count are new. A loaded save has no prior-turn snapshot: its latest held
+ * review is used only while it is still the freshly held one (the December review seen at January's turn start).
+ * Old records without item details or targets still render.
+ */
+export function failedReviewsView(now: GameState, slice: Slice, before?: GameState): FailedReviewReport[] {
+  const held = Array.isArray(now.reviews?.held) ? now.reviews.held : [];
+  const entries = held.map((record, position) => ({ record, position }));
+  const prior = before && Array.isArray(before.reviews?.held) ? before.reviews.held.length : undefined;
+  let fresh: typeof entries;
+  if (prior !== undefined) {
+    fresh = entries.slice(prior);
+  } else {
+    const last = entries[entries.length - 1];
+    fresh = last && last.record && now.date >= last.record.date && now.date - last.record.date <= 1 ? [last] : [];
+  }
+  return fresh.filter(({ record }) => record && record.pass === false)
+    .map(({ record, position }) => failedReviewReport(record, position, slice, now.date));
+}
+
 // ---- panels ----
 
 export function ledgerView(s: GameState, slice: Slice) {

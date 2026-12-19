@@ -112,6 +112,12 @@ export const INDICATOR: Readonly<Record<string, L>> = {
   foreign_firm_jobs: l('外资企业岗位', 'Jobs at foreign firms'), projects_completed: l('完工项目', 'Projects completed'),
   order_check: l('违建比例（可见）', 'Illegal floor share (visible)'),
 };
+/** R20: the reasons an annual review can be vetoed, in the player's language. */
+export const VETO_REASON: Readonly<Record<string, L>> = {
+  sweep_caught: l('突击检查发现扫荡行动', 'The unannounced inspection caught the sweep'),
+  order_check: l('火灾致违建检查不合格', 'The fire failed the order check'),
+  leader_corruption: l('领导牵涉捷径', "A leader's entangled shortcut"),
+};
 /** R13 B3: the GDP by sector the Economy drawer shows; construction is a part of secondary. */
 export const GDP_SECTOR: Readonly<Record<string, L>> = {
   primary: l('第一产业', 'Primary'), secondary: l('第二产业', 'Secondary'),
@@ -310,6 +316,12 @@ export const T = {
   thisYear: l('今年的考核指标', "This year's review"), projected: l('按现在算的得分', 'Score if held now'),
   target: l('目标', 'Target'), floor: l('底线', 'Floor'), value: l('现值', 'Now'), held: l('已进行的考核', 'Reviews held'),
   pass: l('通过', 'pass'), fail: l('未通过', 'fail'), vetoed: l('一票否决', 'vetoed'), noReviewLeft: l('没有更多考核', 'No review left'),
+  // R20: failed annual review recap at the top of the next briefing
+  actual: l('实际', 'Actual'), failedReview: l('年度考核未通过', 'Annual review failed'),
+  missedIndicators: l('未达标指标', 'Missed targets'), overBy: l('超出', 'Over by'),
+  reviewDetailMissing: l('此存档未记录该次考核的指标明细。', 'This save has no indicator detail for this review.'),
+  reviewVetoOnly: l('各项考核指标均达标，但因一票否决未通过。', 'All indicator targets were met; the veto failed the review.'),
+  vetoReasonOther: l('原因未记录', 'Reason not recorded'),
   projectsCompletedHint: l('完工项目按 1 个计；未完工的项目或工程，按最近 12 个月已支付的预算比例计入。',
     'A finished project counts 1; an unfinished project or works order counts the share of its budget paid in the trailing 12 months.'),
   enforcement: l('违建执法力度', 'Enforcement against illegal floors'), permits: l('暂住证政策', 'Temporary permits'),
@@ -724,7 +736,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 /** Every table above, for the tests: each entry has an en and a zh. */
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
-  ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
+  VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,

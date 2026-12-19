@@ -19,6 +19,7 @@ import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
+  failedReviewsView,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
@@ -577,6 +578,25 @@ export function renderBriefing(v: View): string {
     return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
   }).join('') || `<div class="muted">${t(S.T.noWorkFinished)}</div>`;
   const counts = worksCounts(s);
+  const failedReviewList = failedReviewsView(s, slice, x.lastTurnStart);
+  const failedReviews = failedReviewList.map((r) => {
+    const veto = r.veto ? `<div class="review-veto" data-review-veto="${esc(r.veto.code)}"><b>${t(S.T.vetoed)}</b>${colon(v.lang)}${t(r.veto.label)}</div>` : '';
+    const missed = r.missed.length
+      ? `<div class="muted">${t(S.T.missedIndicators)}</div><ul class="review-missed-list">${r.missed.map((m) =>
+        `<li class="review-missed" data-indicator="${esc(m.indicator)}" data-actual="${m.actualValue}"${m.targetValue !== undefined ? ` data-target="${m.targetValue}"` : ''}>
+          <b>${t(m.label)}</b>
+          <span class="review-miss-values">${t(S.T.actual)} ${esc(m.actual)}${m.target !== undefined ? ` / ${t(S.T.target)} ${esc(m.target)}` : ''}</span>
+          ${m.gap ? `<span class="review-miss-gap">${t(m.gap)}</span>` : ''}
+        </li>`).join('')}</ul>`
+      : r.detailMissing ? `<div class="muted">${t(S.T.reviewDetailMissing)}</div>`
+        : r.veto ? `<div class="muted">${t(S.T.reviewVetoOnly)}</div>` : '';
+    return `<article class="review-failed-card" data-review-date="${r.date}" data-veto="${r.veto ? '1' : '0'}">
+      <div class="review-failed-head"><b>${esc(r.at)}</b> · ${t(S.T.score)}${colon(v.lang)}${r.score.toFixed(2)} / ${t(S.T.reviewPassMark)}${colon(v.lang)}${r.passMark.toFixed(2)}${r.veto ? ` <span class="tag">${t(S.T.vetoed)}</span>` : ''}</div>
+      ${veto}${missed}
+    </article>`;
+  }).join('');
+  const failed = failedReviewList.length ? `<section class="review-failed" data-review-failed="${failedReviewList.length}">
+    <h3>${t(S.T.failedReview)}</h3>${failedReviews}</section>` : '';
   const work = x.lastTurnStart ? `<h3>${t(S.T.workFinished)}</h3>${fin}
     <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
     <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
@@ -595,7 +615,7 @@ export function renderBriefing(v: View): string {
   const mods = modifiersView(s, slice).map((m) => `<div>${t(m.target)} ×${String(Math.round(m.factor * 100) / 100)} · ${num(m.quartersLeft)} ${t(S.T.quartersLeft)} · ${t(m.source)}</div>`).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body">${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <div class="modal-body">${failed}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
