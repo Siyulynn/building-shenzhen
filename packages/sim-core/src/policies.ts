@@ -77,6 +77,7 @@ const firstAccept = (c: CardInstance) => c.options.find((o) => o.startsWith('acc
 /** Cards the cautious player answers against the first option: it never borrows, never takes a grey option. */
 export const CAUTIOUS_CHOICES: Readonly<Record<string, string>> = Object.freeze({
   'event.permit_choice': 'strict', 'event.temporary_residence': 'strict', 'event.sweep': 'no_sweep',
+  'event.review_budget': 'trim',                     // free cash rather than borrow for works
   'event.corps_advance': 'quarters',                 // R9: the sheds are the first option now; quarters draw no scrutiny
   'event.municipal_compound': 'keep_open', 'event.power_relief': 'noted', 'event.corps_transfer': 'market',
   'event.bamboo_garden.spine': 'noted', 'event.second_line': 'order',   // R13 C2: no civic cost, no new station
@@ -101,6 +102,7 @@ export const AGGRESSIVE_CHOICES: Readonly<Record<string, string>> = Object.freez
   'event.permit_choice': 'loose', 'event.temporary_residence': 'standard', 'event.typhoon': 'defer',
   'event.corps_advance': 'tents', 'event.fire': 'noted', 'event.escapes': 'noted', 'event.petition': 'noted',
   'event.readiness_check': 'rush', 'event.sweep': 'sweep', 'event.corps_deployment': 'accept',
+  'event.review_budget': 'protect',
   'event.investment_programme': 'decline',        // R11a: it never borrows on the construction line
   // R13 C2: it keeps land for building, builds its own station, converts the corps and trades through the line
   'event.municipal_compound': 'keep_open', 'event.power_relief': 'station', 'event.corps_transfer': 'organize',

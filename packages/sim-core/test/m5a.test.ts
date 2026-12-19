@@ -103,7 +103,7 @@ describe('M5a: the guaranteed first contract', () => {
   });
 
   it('an offer may ask to interrupt; the flag is a boolean and belongs to an offer only', () => {
-    const base = `- id: event.x
+    const base = `- id: event.first_processing_contract
   name: { zh: 甲, en: X }
   family: scripted
   trigger: { prologue_turn: 1 }

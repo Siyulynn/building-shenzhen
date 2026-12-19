@@ -301,6 +301,7 @@ events:                                  # by event id (content/slice/events.yam
   event.fire: { cost: 80000, scrutiny: 8 }
   event.escapes: { cost: 40000, scrutiny: 6 }        # patrols, or the province hears of it
   event.petition: { cost: 100000, scrutiny: 6 }      # top up the compensation, or let it go up the line
+  event.review_budget: { service_budget: 0.8, trim_months: 10, standing: -6, reserve_months: 6, scrutiny: -12, months: 4 }   # R20 (§5.9): trim or protect before the annual review
   # R9 (§5.8, revision plan §4.4): timed modifiers. Placeholders (design_note): the record's text states the political
   # fact, never these numbers. A factor field is named by its target (or the effect's factor:), the length by months:
   news.1981q4.chenyun: { investor_rate: 0.9, months: 6 }

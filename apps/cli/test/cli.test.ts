@@ -50,36 +50,40 @@ describe('M6a: the CLI', () => {
     expect(first.series.moneyForProjects).toHaveLength(60);
     rec.quarterEnds.forEach((s, i) => expect(first.series.moneyForProjects[i * 3 + 2]).toBe(moneyForProjects(s, slice.params)));
     const { c2, c4 } = first.checks;
-    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-08'), minMoneyForProjects: 850985 });
-    expect(c2.years[3]).toMatchObject({ pass: false, close: true, tight: false, tradeoff: false });
-    expect(c2.loan).toMatchObject({ status: 'fail', recurringSqueezed: true, worst: { difference: 788337 } });
-    expect(c4).toMatchObject({ everyTurn: true, firstContract: { timing: 'late', at: '1979-07', turn: 2 } });
-    expect(c4.turns[1]!.cards.map((c) => c.card)).toEqual(['fiscal.project_loan']);
+    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-11'), minMoneyForProjects: -459319 });
+    expect(c2.years.filter((y) => y.tradeoff)).toHaveLength(3);
+    expect(c2.years[3]).toMatchObject({ pass: true, close: true, tight: false, tradeoff: false });
+    expect(c2.loan).toMatchObject({ status: 'pass', recurringSqueezed: true, worst: { difference: -59260 } });
+    expect(c4).toMatchObject({ everyTurn: true, firstContract: { timing: 'on_time', at: '1979-05', turn: 1 } });
+    expect(c4.turns[1]!.cards.map((c) => c.card)).toEqual(['fiscal.project_loan', 'investor.hk_processing', 'event.escapes', 'leader.shortcut']);
   });
   it('reports the actual low and the repayment window even when all plausibility bands pass', () => {
     const { a } = analyse(slice, { ...o, policy: 'historical_prologue' }, claims, bands);
     const { c2 } = a.checks;
-    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: 91101, tight: true, close: false });
-    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 5612 });
+    expect(a.checks.c3.passed).toBe(20);
+    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: -8705, tight: true, close: true });
+    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 4858 });
     const eligible = c2.loan.years.flatMap((y) => y.months);
     expect(eligible).toHaveLength(32);
     expect(formatYM(eligible[0]!.date)).toBe('1981-05');
-    expect(eligible.filter((m) => m.difference < 0)).toHaveLength(10);
-    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-01'), difference: -326510 });
-    expect(c2).toMatchObject({ result: 'fail', everyYear: false, loan: { squeezed: true } });
+    expect(eligible.filter((m) => m.difference < 0)).toHaveLength(20);
+    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-01'), difference: -634140 });
+    expect(c2).toMatchObject({ result: 'pass', everyYear: true, loan: { squeezed: true } });
     const html = reportHtml(a, 0);
-    for (const text of ['91,101', '1980-10', '-326,510', 'First contract: late']) expect(html).toContain(text);
-    expect(exitFindings(a.checks)).toContain('C2 FAIL');
+    for (const text of ['-8,705', '1980-10', '-634,140', 'First contract: on_time']) expect(html).toContain(text);
+    expect(exitFindings(a.checks)).toContain('C2 PASS');
   });
   it('does not promote a pending end-of-run card, an acknowledgement or missing years into evidence', () => {
     const { a } = analyse(slice, { ...o, policy: 'cautious', quarters: 2 }, claims, bands);
     const { c2, c4 } = a.checks;
     expect(c2).toMatchObject({ result: 'incomplete', everyYear: false, loan: { status: 'unexercised' } });
-    expect(c4).toMatchObject({ result: 'fail', everyTurn: false, complete: false, opening: { uptake: ['create_zone'] },
-      firstContract: { timing: 'not_presented', raisedAt: '1979-04' } });
+    expect(c4).toMatchObject({ result: 'incomplete', everyTurn: false, complete: false, opening: { uptake: ['create_zone'] },
+      firstContract: { timing: 'on_time', raisedAt: '1979-04' } });
     expect(c4.turns[0]).toMatchObject({ cards: [], mapChoice: true, covered: true });
-    expect(c4.turns[1]).toMatchObject({ cards: [], complete: true, covered: false });
+    expect(c4.turns[1]).toMatchObject({ complete: true, covered: true });
+    expect(c4.turns[1]!.cards.map((c) => c.card)).toEqual(['investor.hk_processing', 'event.escapes', 'event.petition', 'leader.shortcut']);
     expect(c4.turns[2]).toMatchObject({ complete: false, covered: false });
-    expect(reportHtml(a, 0)).toContain('Unmet turns: 1.');
+    expect(reportHtml(a, 0)).toContain('2/6 covered (2 complete).');
+    expect(reportHtml(a, 0)).not.toContain('Unmet turns');
   });
 });

@@ -9,12 +9,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   LOAN_CARD, REVIEW_CARD, Rng, baselineDue, createInitialState, createTickSteps, debtServiceAt, declineAll, dueNextYear,
-  historicalPrologue, isFinished, isLive, loadGame, obligationDue, parseYM, readiness, realIllegalShare, regimeOf, replay,
+  historical as mapHistorical, historicalPrologue, isFinished, isLive, loadGame, obligationDue, parseYM, readiness, realIllegalShare, regimeOf, replay,
   runMonths, runQuarter, saveFromJson, saveGame, saveToJson, step, sweepActive, validateParams, visibleIllegalShare, FAILURE_CARD,
   type CardInstance, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent, type SliceParams, type TickStep,
 } from '../src/index.js';
 import {
-  ROOT, areasJson, buildable, content, events, fiscal, investors, leaders, params, precedents, scenario, start, targets, UNGATED } from './fixtures.js';
+  ROOT, areasJson, buildable, content, events, fiscal, investors, leaders, params, precedents, scenario, slice, start, targets, UNGATED } from './fixtures.js';
 import { checkInvariants } from './invariants.js';
 
 const START = parseYM(scenario.start);
@@ -217,12 +217,16 @@ describe('M5b: each year\'s review forces a trade-off', () => {
   });
 
   it('a run that passes a review carries more obligations due than declineAll at that review', () => {
-    const passed = historical.state.reviews.held.filter((r) => r.pass && !r.lightweight);
+    // The old M4 two-block fixture cannot meet the map-scale targets. Compare both on the same map.
+    const opts = { s0: createInitialState(slice.init), steps: createTickSteps(params, slice.tick) };
+    const built = run(mapHistorical(params, slice.tick), LAST + 1, opts);
+    const idle = run(declineAll, LAST + 1, opts);
+    const passed = built.state.reviews.held.filter((r) => r.pass && !r.lightweight);
     expect(passed.length).toBeGreaterThan(0);
     for (const r of passed) {
       const m = r.date - START;
-      expect(historical.states[m]!.history.obligationsDue[m]!).toBeGreaterThan(declined.states[m]!.history.obligationsDue[m]!);
-      expect(dueNextYear(historical.states[m]!, params)).toBeGreaterThan(dueNextYear(declined.states[m]!, params));
+      expect(built.states[m]!.history.obligationsDue[m]!).toBeGreaterThan(idle.states[m]!.history.obligationsDue[m]!);
+      expect(dueNextYear(built.states[m]!, params)).toBeGreaterThan(dueNextYear(idle.states[m]!, params));
     }
   });
 

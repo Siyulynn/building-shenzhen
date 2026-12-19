@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   Rng, climate, compileEvents, contractLive, crewPool, compileLeaders, compileTargets, createInitialState, createTickSteps, declineAll, fiscalViews,
-  historicalPrologue, indicatorValue, isFinished, parseYM, runQuarter, step, sweepActive, validateParams,
+  historical, historicalPrologue, indicatorValue, isFinished, parseYM, runQuarter, step, sweepActive, validateParams,
   type CardInstance, type DecisionPolicy, type EventDef, type ReviewIndicator, type GameState, type PlayerAction, type SimEvent, type SliceParams,
 } from '../src/index.js';
 import {
@@ -168,7 +168,8 @@ describe('M5b: milestones, orders, the fire, the Corps', () => {
 
   it('a fire vetoes that year\'s review on its order check', () => {
     const evs = eventsWith((r) => { if (r.id === 'event.fire') r.trigger = { hazard: 1, from_turn: 6, condition: 'firm_open' }; });
-    const r = run(historicalPrologue, monthOf('1980-12') + 1, stepsWith(evs));
+    const tick = { ...slice.tick, events: evs };
+    const r = run(historical(params, tick), monthOf('1980-12') + 1, createTickSteps(params, tick), createInitialState(slice.init));
     expect(r.state.reviews.vetoes.some((v) => v.reason === 'order_check')).toBe(true);
     const review = r.state.reviews.held[1]!;
     expect(review.vetoed).toBe('order_check');
