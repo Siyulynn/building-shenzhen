@@ -3,6 +3,8 @@ import { landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
+import { surface, LATTICE } from './campaign-relief.js';
+import { wild } from './campaign-horizon.js';
 import { verges } from './campaign-streets.js';
 import { paintRivers } from './campaign-river.js';
 
@@ -90,8 +92,8 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number, sl
 // RGB, opacity over the fields, relative relief, wet. Values are paint, not elevations.
 type Tone = readonly [number, number, number, number, number, number];
 const tones: Record<LandCoverClass | 'unknown' | 'worked', Tone> = {
-  unknown: [179, 183, 171, 0, 0, 0], hill: [72, 108, 68, 255, 1, 0],
-  upland: [135, 154, 84, 105, .45, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
+  unknown: [179, 183, 171, 0, 0, 0], hill: [82, 116, 70, 255, 0, 0],
+  upland: [130, 150, 84, 190, 0, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
   town: [176, 158, 112, 225, 0, 0], village: [150, 152, 94, 190, 0, 0],
   transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
@@ -224,14 +226,16 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
   ctx.restore();
 }
 
-// Outside playable coverage: plain muted ground, with no crop, house or slope implied.
+// Outside playable coverage: scrub or water by the modern relief, with no crop or house implied.
 function outside(ctx: Brush, slice: Slice, city: LiveCity, centre: (cell: number) => Pair) {
   const cover = slice.tick.landcover;
-  ctx.fillStyle = '#a3ab8a';
   for (const cell of city.cells) {
     if (cover && landCoverAt(cover, cell)) continue;
     const [x, z] = centre(cell);
-    ctx.fillRect(x - 50, z - 50, size, size);
+    for (let u = x - 50; u < x + 50; u += 10) for (let v = z - 50; v < z + 50; v += 10) {
+      ctx.fillStyle = wild(u + 5, v + 5);
+      ctx.fillRect(u, v, 10.6, 10.6);
+    }
   }
 }
 
@@ -283,9 +287,14 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
-  const plane = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshStandardMaterial({ map: texture }));
+  const plane = new T.Mesh(new T.PlaneGeometry(w, h, w / LATTICE, h / LATTICE), new T.MeshStandardMaterial({ map: texture }));
   plane.rotation.x = -Math.PI / 2;
   plane.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
   plane.receiveShadow = true;
+  const points = plane.geometry.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    points.setZ(i, surface(Math.round(points.getX(i) + plane.position.x), Math.round(plane.position.z - points.getY(i))));
+  }
+  plane.geometry.computeVertexNormals();
   return plane;
 }

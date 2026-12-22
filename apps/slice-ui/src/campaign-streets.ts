@@ -154,9 +154,9 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
     const built = roads.has(cell), y = bridge ? 2.6 : .37;
     const pavement = !built ? '#d0954e' : opening.has(cell) ? '#97724e' : '#495354';
     if (network.has(cell)) {
-      kit.box(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, 23, y, 23);
+      kit.lay(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, 23, y, 23);
       // Match the half-link stripe thickness and elevation through the junction.
-      kit.box(pavement, x, y + .16, z, 16, .07, 16);
+      kit.lay(pavement, x, y + .16, z, 16, .07, 16);
     }
     for (const [dx, dz] of directions) {
       if (cell % width + dx < 0 || cell % width + dx >= width) continue;

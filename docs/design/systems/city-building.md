@@ -657,8 +657,7 @@ CPU-backed Canvas 2D; all four now fit the 3500 ms target.
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.
-Displaced hills from the Copernicus DEM are allowed on the same terms, but are not built yet; they still
-need the pick/ink/drape design named above.
+Displaced hills from the Copernicus DEM are allowed on the same terms (see *Hills* below).
 
 - **Fields.** The lattice keeps local jitter only. The earlier long sine bend read as folded ground on a
   flat plain. Crops now vary by block of 3 × 4 plots, with a few exceptions.
@@ -684,3 +683,36 @@ SwiftShader, same views, both versions run together, opening state (not the R19 
 
 The three fixture views stay inside the R19 targets. The widest zoom is not a fixture and passes the 250k warm
 triangle target by 8%; its time is within the overview limit.
+
+### Hills
+
+`pipeline/scenery_relief.py` crops the Spike A grid to `apps/slice-ui/src/scenery-relief.json` (100 m, `lead`,
+2011–2015 surface). Lowland is smoothed hard because the model carries modern towers and fill; water bodies are
+set level. `campaign-relief.ts` then stretches heights by `2.4h / (1 + h/640)`: a 50 m hill draws at 111 m, and
+Wutong keeps roughly its true height. This is the pick/ink/drape design R19 asked for.
+
+- **One surface.** A 25 m triangle lattice gives the board mesh, `surface(x, z)`, ink and props the same height.
+  Cell edges fall on lattice points.
+- **Picks.** A click takes the first crossing of the view ray with that surface, so it lands on the nearer slope.
+- **Camera.** It follows a slower, kilometre-wide height. Pan and wheel solve for the grabbed point at its own
+  height, so it stays under the cursor. The view is lower (`eye` 1560 instead of 1960) so slopes show.
+- **Drape.** Roads, rail and junctions lie on the slope. A building sits on one level with a plinth on the
+  downhill side. Trees and small props stand on the ground beneath them.
+- **Ink.** Marks are split at the lattice. Ink ignores depth so roofs never cover it; overlay, grid and zoning
+  hatches are skipped on cells behind a ridge. Selection, previews, queues and progress always show.
+- **Horizon.** One coarse mesh reaches 3.6 km around the centre, with no picks, houses, ink or river.
+- **No sim meaning.** Drawn slope is not the cost rule: cost and formability still come from land cover.
+
+The opening area is close to flat, so hills mostly change the north and east. SwiftShader, opening state,
+`96a7ec0` against this version:
+
+| View | Warm calls / triangles | Warm median ms, before → after | First paint ms, before → after |
+|---|---:|---:|---:|
+| Overview, 0.83 px/m | 6 / 233,178 | 178 → 334 | 1080 → 1657 |
+| Village edge, 3.5 px/m | 9 / 110,308 | 205 → 217 | 1099 → 1197 |
+| Station site, 4.8 px/m | 4 / 36,398 | 108 → 142 | 732 → 990 |
+| Widest zoom, 0.5 px/m | 6 / 309,146 | 214 → 330 | 1174 → 1804 |
+| Reservoir hills, 0.83 px/m | 4 / 169,646 | 146 → 245–341 | 862 → 1317 |
+
+The R19 fixture views stay inside their targets, but the overview is close to its 350 ms limit. Spend no more
+there without cutting something first.

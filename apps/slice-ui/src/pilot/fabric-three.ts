@@ -54,11 +54,11 @@ class Batch {
   }
 }
 
-export function fabricModel(plots: readonly FabricPlot[]): T.Group {
+export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p: P) => number = () => 0): T.Group {
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
   for (const p of plots) {
     const { width: W, depth: D, height: h, roof, stage } = p;
-    const base = new T.Matrix4().makeRotationY(-p.yaw).setPosition(p.centre[0], 0, p.centre[1]);
+    const base = new T.Matrix4().makeRotationY(-p.yaw).setPosition(p.centre[0], level(p), p.centre[1]);
     const box = boxes.add.bind(boxes, base);
     const drum = drums.add.bind(drums, base);
     const layout = fabricLayout(p.id);

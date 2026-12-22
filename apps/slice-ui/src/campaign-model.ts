@@ -5,6 +5,7 @@ import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
 import { powerView } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
+import { behindRidge, LATTICE, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
@@ -42,7 +43,22 @@ class Facades {
   }
 }
 
-function silhouette(kit: Kit, faces: Facades, p: LivePlot) {
+// One floor level per building, a little above its middle, on a plinth where the slope falls away.
+function footing(x: number, z: number, w: number, d: number, yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), corners: number[] = [];
+  for (const u of [-w / 2, w / 2]) for (const v of [-d / 2, d / 2]) corners.push(surface(x + c * u - s * v, z + s * u + c * v));
+  const level = (surface(x, z) + Math.max(...corners)) / 2;
+  return { level, drop: level - Math.min(...corners) };
+}
+
+function plinth(kit: Kit, x: number, z: number, w: number, d: number, yaw: number, least = .5) {
+  const { level, drop } = footing(x, z, w, d, yaw);
+  kit.sit(level);
+  if (drop > least) kit.box('#928977', x, -drop / 2, z, w, drop, d, -yaw);
+  return level;
+}
+
+function silhouette(kit: Kit, faces: Facades, p: LivePlot, level: number) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -60,7 +76,7 @@ function silhouette(kit: Kit, faces: Facades, p: LivePlot) {
     const base = faces.positions.length / 3, tint = faces.tint.set(color);
     for (let i = 0; i < xyz.length; i += 3) {
       const a = xyz[i]!, b = xyz[i + 2]!;
-      faces.positions.push(x + c * a - s * b, xyz[i + 1]!, z + s * a + c * b);
+      faces.positions.push(x + c * a - s * b, level + xyz[i + 1]!, z + s * a + c * b);
       faces.colors.push(tint.r, tint.g, tint.b);
     }
     faces.indices.push(base, base + 1, base + 2);
@@ -119,13 +135,14 @@ function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
     const u = p.width * layout.x, v = p.depth * (layout.z + layout.d * .23);
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw);
     const floors = Math.max(1, Math.round(p.height / 3.3));
+    kit.sit(footing(...p.centre, p.width, p.depth, p.yaw).level);
     kit.box('#ffd583', p.centre[0] + c * u - s * v, p.height * (1 - .45 / floors),
       p.centre[1] + s * u + c * v, p.width * layout.w + .26, .9, 1.45, -p.yaw);
   }
 }
 
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
-  const model = new T.Group(), kit = new Kit();
+  const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const trees = new Trees(lod);
   const occupied = transport(sc, slice, cells, kit, trees, noise);
@@ -138,7 +155,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     const progress = s.built ? 1 : order ? order.unitsDone / order.unitsTotal : 0;
     if (s.kind === 'power_station') {
       const station = stationKit(progress, false);
-      station.position.set(x, 0, z);
+      station.position.set(x, plinth(kit, x, z, 60, 40, 0), z);
+      kit.sit(null);
       // The gate is on local -Z. Only the campaign's recorded attachment can
       // turn the compound or draw an approach to a neighbouring road.
       const attach = order?.placement?.attach ?? sc.state.structures.find(q => q.cell === s.cell)?.attach;
@@ -157,6 +175,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       model.add(station);
       continue;
     }
+    plinth(kit, x, z, 68, 58, 0);
     kit.box('#a68d70', x, .25, z, 68, .5, 58);
     const facility = s.kind === 'facility', h = 1 + progress * (facility ? 14 : 8);
     const accent = facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
@@ -176,14 +195,21 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       }
     }
   }
+  kit.sit(null);
   trees.plant(slice, sc.state.grid, cells, occupied, city.plots);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
   const near = lod.detailed(plots);
   windowLight(sc, slice, plots, kit);
   const faces = new Facades();
-  for (const p of plots) if (!near.has(p)) silhouette(kit, faces, p);
+  const levels = new Map<LivePlot, number>();
+  for (const p of plots) {
+    const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, lod.band === 'far' ? 1.8 : .5);
+    levels.set(p, level);
+    if (!near.has(p)) silhouette(kit, faces, p, level);
+  }
+  kit.sit(null);
   faces.finish(model);
-  return model.add(kit.finish(), fabricModel([...near]), trees.finish());
+  return model.add(kit.finish(), fabricModel([...near], p => levels.get(p)!), trees.finish());
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,
@@ -197,10 +223,15 @@ class Ink {
     if (!length) return;
     const u = -dz * width / (2 * length), v = dx * width / (2 * length);
     const { r, g, b: blue } = this.tint.set(color);
-    for (const corner of [0, 1, 2, 2, 1, 3]) {
-      const p = corner < 2 ? a : b, sign = corner % 2 ? 1 : -1;
-      this.positions.push(p[0] + sign * u, 0, p[1] + sign * v);
-      this.colors.push(r, g, blue, opacity);
+    // Split long or wide marks so they follow the slope instead of cutting through it.
+    const steps = Math.ceil(length / LATTICE), lanes = Math.ceil(width / LATTICE);
+    for (let i = 0; i < steps; i++) for (let j = 0; j < lanes; j++) {
+      for (const corner of [0, 1, 2, 2, 1, 3]) {
+        const t = (i + (corner < 2 ? 0 : 1)) / steps, sign = 2 * (j + corner % 2) / lanes - 1;
+        const x = a[0] + dx * t + sign * u, z = a[1] + dz * t + sign * v;
+        this.positions.push(x, surface(x, z), z);
+        this.colors.push(r, g, blue, opacity);
+      }
     }
   }
   frame([x, z]: Pair, radius: number, color: string, width: number, dashed = false) {
@@ -228,6 +259,8 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
   const pen = new Ink(), cover = slice.tick.landcover;
   for (const cell of cells) {
     const [x, z] = centre(sc, cell), p = cell * 4;
+    // Ink ignores depth so roofs never cover it. Ground behind a ridge must not show through.
+    if (behindRidge(x, z)) continue;
     const px = sc.overlay;
     if (px?.[p + 3]) pen.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
       [x - 50, z], [x + 50, z], 100, px[p + 3]! / 480);

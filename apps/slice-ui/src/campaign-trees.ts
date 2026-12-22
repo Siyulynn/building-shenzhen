@@ -2,6 +2,7 @@ import * as T from 'three';
 import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type GridSize, type Pair } from '@sz/spatial';
 import { corner as knot, noise } from './campaign-ground.js';
+import { surface } from './campaign-relief.js';
 import { riverClearance } from './campaign-river.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { LivePlot } from './live-city.js';
@@ -103,7 +104,7 @@ export class Trees {
         wet(cell + dx + dz * grid.width));
       const hill = kind === 'hill', slope = hill || kind === 'upland';
       const density = noise(cell, 101);
-      const count = Math.floor(edge ? 5 + density * 8 : hill ? 9 + density * 18 : slope ? density * 13 : density * 8);
+      const count = Math.floor(edge ? 5 + density * 8 : hill ? 14 + density * 24 : slope ? density * 13 : density * 8);
       const [[a, b], [c, d]] = fieldEdge(x, z, cell);
       const centre = noise(cell, 88) * 40 - 20;
       for (let i = 0; i < count; i += far ? 2 : 1) {
@@ -114,8 +115,8 @@ export class Trees {
           tx = x + dx * across - dz * along;
           tz = z + dz * across + dx * along;
         } else if (slope) {
-          tx = x + centre + u * 56;
-          tz = z + noise(cell, 86) * 36 - 18 + v * 42 + u * 21;
+          tx = hill ? x + u * 90 : x + centre + u * 56;
+          tz = hill ? z + v * 90 : z + noise(cell, 86) * 36 - 18 + v * 42 + u * 21;
         } else {
           const t = noise(cell, 190 + i);
           tx = a + (c - a) * t + u * 7;
@@ -134,7 +135,7 @@ export class Trees {
       const geometry = treeGeometry(batch === this.tall, this.lod.band === 'far');
       const mesh = new T.InstancedMesh(geometry, new T.MeshLambertMaterial({ vertexColors: true }), batch.length);
       batch.forEach(({ x, z, radius, damp }, i) => {
-        transform.position.set(x, 0, z);
+        transform.position.set(x, surface(x, z), z);
         transform.rotation.y = noise(z, x) * Math.PI * 2;
         transform.scale.set(radius, radius * (.77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
         transform.updateMatrix();

@@ -7,6 +7,8 @@ import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk } from './campaign-model.js';
 import { terrain } from './campaign-ground.js';
+import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
+import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
 export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
@@ -17,22 +19,24 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
 }
 
 const metre = SHENZHEN.cell_m;
-const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
 const clamp = T.MathUtils.clamp;
-const eye = new T.Vector3(1060, 1960, 2140);
+const eye = new T.Vector3(...towards);
 const distance = eye.length();
+
+type Point = { x: number; y: number; z: number };
 
 /** Camera centre in continuous cell coordinates. CSS scale is independent of DPR and resize. */
 export class CampaignCamera {
-  readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, 1, 7000);
+  readonly camera = new T.OrthographicCamera(-1, 1, 1, -1, -3000, 9000);
   private ray = new T.Raycaster();
   private width = 1;
   private height = 1;
   private scale = 1.24;
-  constructor(private centre: XY) { this.update(); }
+  // `ground` is what a click lands on; `aim` is the slower height the camera follows.
+  constructor(private centre: XY, private ground: Height = flat, private aim: Height = flat) { this.update(); }
 
   get focus(): XY { return [Math.round(this.centre[0]), Math.round(this.centre[1])]; }
-  get lod() { return new CampaignLod(this.camera, this.scale); }
+  get lod() { return new CampaignLod(this.camera, this.scale, this.ground); }
   jump(target: XY) { this.centre = target; this.update(); }
   resize(width: number, height: number) {
     this.width = width;
@@ -45,14 +49,15 @@ export class CampaignCamera {
     c.left = -c.right;
     c.top = this.height / (2 * this.scale);
     c.bottom = -c.top;
-    c.position.set(x, 0, z).add(eye);
-    c.lookAt(x, 0, z);
+    const y = this.aim(x, z);
+    c.position.set(x, y, z).add(eye);
+    c.lookAt(x, y, z);
     c.updateProjectionMatrix();
     c.updateMatrixWorld();
   }
   private world([x, y]: XY) {
     this.ray.setFromCamera(new T.Vector2(2 * x / this.width - 1, 1 - 2 * y / this.height), this.camera);
-    return this.ray.ray.intersectPlane(ground, new T.Vector3());
+    return strike(this.ray.ray.origin, this.ray.ray.direction, this.ground);
   }
   pick(point: XY, grid: GridSize, window: XY) {
     const p = this.world(point);
@@ -60,11 +65,17 @@ export class CampaignCamera {
     return hit && Math.abs(hit.x - window[0]) <= LIVE_RADIUS && Math.abs(hit.y - window[1]) <= LIVE_RADIUS
       ? hit : null;
   }
-  private anchor(before: T.Vector3 | null, point: XY, grid: GridSize) {
-    const after = this.world(point);
-    if (!before || !after) return;
-    this.jump([clamp(this.centre[0] + (before.x - after.x) / metre, 0, grid.width - 1),
-      clamp(this.centre[1] + (before.z - after.z) / metre, 0, grid.height - 1)]);
+  // Slide at the grabbed point's own height. The camera's height changes as it moves, so settle in a few steps.
+  private anchor(before: Point | null, point: XY, grid: GridSize) {
+    if (!before) return;
+    for (let i = 0; i < 6; i++) {
+      this.ray.setFromCamera(new T.Vector2(2 * point[0] / this.width - 1, 1 - 2 * point[1] / this.height), this.camera);
+      const { origin: o, direction: d } = this.ray.ray, t = (before.y - o.y) / d.y;
+      const dx = before.x - o.x - d.x * t, dz = before.z - o.z - d.z * t;
+      this.jump([clamp(this.centre[0] + dx / metre, 0, grid.width - 1),
+        clamp(this.centre[1] + dz / metre, 0, grid.height - 1)]);
+      if (Math.abs(dx) + Math.abs(dz) < .01) break;
+    }
   }
   pan(from: XY, to: XY, grid: GridSize) { this.anchor(this.world(from), to, grid); }
   zoom(factor: number, grid: GridSize, point: XY = [this.width / 2, this.height / 2]) {
@@ -90,21 +101,32 @@ function release(group: T.Group) {
   }
 }
 
+// Extra shadow-map reach for ground that rises or falls within the view.
+function relief({ camera, focus }: CampaignCamera) {
+  const [x, z] = planToWorld(cellCentrePlan(...focus), metre), y = camera.position.y - eye.y;
+  let most = 0;
+  for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++)
+    most = Math.max(most, Math.abs(surface(x + i * camera.right / 2, z + j * camera.top / 2) - y));
+  return most;
+}
+
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
   focus: XY, unavailable: () => void): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-  const world = new T.Scene(), view = new CampaignCamera(focus);
+  const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
   world.background = new T.Color('#c0cfca');
+  const horizon = new Horizon(slice);
+  world.add(horizon.mesh);
   const haze = new T.Fog('#c7d9de');
   world.fog = haze;
-  const sun = new T.DirectionalLight('#ffe1ad', 2.72);
+  const sun = new T.DirectionalLight('#ffe3b6', 3.9);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1536, 1536);
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  world.add(new T.HemisphereLight('#d2e5ff', '#d5b89b', 1.79), sun, sun.target);
+  world.add(new T.HemisphereLight('#d2e5ff', '#c4ab8c', 1.15), sun, sun.target);
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
@@ -137,6 +159,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (visible) release(visible.model);
         visible = undefined;
         const land = new T.Group().add(terrain(scene, slice, city));
+        horizon.surround(centre);
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
         world.add(land);
         dirty = true;
@@ -152,9 +175,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         world.add(visible.model);
         // Fit the cached map to this batch, including retained pan and caster margins.
         // Near a yard this keeps contact shadows sharp without a larger depth texture.
-        const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64;
+        const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64 + relief(view);
         sun.target.position.copy(view.camera.position).sub(eye);
-        sun.position.set(-2040, 1890, 640).add(sun.target.position);
+        sun.position.set(-2300, 1640, -240).add(sun.target.position);
         Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 5600 });
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
@@ -298,6 +321,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       release(ink);
       if (board) release(board.land);
       if (visible) release(visible.model);
+      horizon.dispose();
       sun.shadow.dispose();
       renderer.dispose();
     },
