@@ -1,6 +1,7 @@
 import { cellsOfRuns, developableCells, isFormable, landCoverAt, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
+import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import type { XY } from './tools.js';
 
@@ -73,7 +74,7 @@ function settlement(city: LiveCity, cell: number, origin: Pair, site: string, ke
       reserved.push(box);
       edge += width - 2 + .2 + 5 * sample(id + ':gap') ** 4;
       const progress = (signal - 1.4 * sample(id + ':start')) / (.32 * (.5 + sample(id + ':pace')));
-      if (progress < 0) continue;
+      if (progress < 0 || !dry(box)) continue;
       const roof = sample(id + ':roof');
       city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')),
         stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
@@ -81,6 +82,11 @@ function settlement(city: LiveCity, cell: number, origin: Pair, site: string, ke
         height: roof < .09 ? 3 : 3 * (1 + Math.floor(3 * sample(id + ':height') ** 2.4)) });
     }
   }
+}
+
+// The river is scenery: the illustrative fringe leaves its channel clear.
+function dry({ centre: [x, z], width, depth }: Box) {
+  return riverClearance(x, z) > Math.hypot(width, depth) / 2;
 }
 
 type Use = 'industrial' | 'commercial' | 'residential';
@@ -142,7 +148,11 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     const floor = zoneBuiltM2(state, z.id);
     for (const cell of eligible.get(z.id) ?? []) {
       if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
+      const start = city.plots.length;
       group(city, cell, cellFromIndex(cell, grid), `zone:${z.id}:${cell}`, z.use, floor);
+      // Growth steps off the channel too, but a developed cell never looks empty because of scenery.
+      const grown = city.plots.splice(start), banked = grown.filter(dry);
+      city.plots.push(...(banked.length ? banked : grown));
     }
   }
 
@@ -165,6 +175,22 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
         core - Math.hypot(dx, dy) * .85 + floors);
       free.delete(cell);
     }
+  }
+  // Land classed as town or village is built up, beyond the 3×3 patch around each named site.
+  // One lane pattern per area, thinner where fewer neighbours are built.
+  if (landcover) for (const cell of free) {
+    const cover = landCoverAt(landcover, cell);
+    if (cover !== 'town' && cover !== 'village') continue;
+    const area = playableAreaOf(state, cell), [x, y] = cellFromIndex(cell, grid);
+    let near = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (x + dx < 0 || y + dy < 0 || x + dx >= grid.width || y + dy >= grid.height) continue;
+      const c = landCoverAt(landcover, cellIndex(x + dx, y + dy, grid));
+      if (c === 'town' || c === 'village') near++;
+    }
+    const core = cover === 'town' ? .8 : .5;
+    settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), `cover-${area}`,
+      `site:cover-${area}:${cell}`, core + near * .1 + (area === undefined ? 0 : scene.villages.get(area) ?? 0));
   }
   return city;
 }

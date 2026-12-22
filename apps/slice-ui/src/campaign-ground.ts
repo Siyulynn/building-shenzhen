@@ -4,6 +4,7 @@ import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from 
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { verges } from './campaign-streets.js';
+import { paintRivers } from './campaign-river.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
@@ -22,9 +23,9 @@ function stroke(ctx: Brush, color: string, width: number) {
 }
 
 // Shared corners keep the earthen bunds continuous through changes in crop and row direction.
+// Local jitter only: a long wave through the lattice reads as relief on what is a flat plain.
 export function corner(i: number, j: number): Pair {
-  return [i * 56 + 18 * noise(i, j) + 34 * Math.sin(j * .34 + i * .15),
-    j * 33 + 11 * noise(j, i) + 25 * Math.sin(i * .49 - j * .13)];
+  return [i * 56 + 18 * noise(i, j), j * 33 + 11 * noise(j, i)];
 }
 
 const harvest = ['#afba67', '#c9b874', '#d6c586', '#a7ae5a', '#b9bd72', '#bca46a'];
@@ -47,18 +48,20 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number, sl
   for (let j = Math.floor(top / 33) - 3; j <= (top + h) / 33 + 2; j++) {
     for (let i = Math.floor(left / 56) - 3; i <= (left + w) / 56 + 2; i++) {
       const a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
-      const block = noise(Math.floor(i / 3), Math.floor(j / 4));
+      const bi = Math.floor(i / 3), bj = Math.floor(j / 4), block = noise(bi, bj);
+      // Neighbouring plots share a crop; a few differ, so blocks read before single fields.
+      const crop = noise(bi + 4001, bj);
       const seed = noise(i, -j), flooded = seed < .25 && damp((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
-      const palette = block + noise(-i, j) > 1 ? harvest : green;
+      const palette = (noise(-i, j) < .12 ? 1 - crop : crop) > .7 ? harvest : green;
       ctx.beginPath();
       for (const p of [a, b, c, d]) ctx.lineTo(...p);
       ctx.closePath();
       const tint = ctx.createLinearGradient(...a, ...c);
-      tint.addColorStop(0, flooded ? '#91b39b' : palette[Math.floor(seed * palette.length)]!);
-      tint.addColorStop(1, flooded ? '#648f81' : palette[Math.floor(noise(j, -i) * palette.length)]!);
+      tint.addColorStop(0, flooded ? '#91b39b' : palette[Math.floor((.7 * block + .3 * seed) * palette.length)]!);
+      tint.addColorStop(1, flooded ? '#648f81' : palette[Math.floor((.7 * block + .3 * noise(j, -i)) * palette.length)]!);
       ctx.fillStyle = tint;
       ctx.fill();
-      stroke(ctx, '#596334c9', 1.9);
+      stroke(ctx, '#59633490', 1.6);
       const [u, v] = block < .42 ? [d, b] : [b, d];
       const row = (t: number) => {
         ctx.moveTo(a[0] + (u[0] - a[0]) * t, a[1] + (u[1] - a[1]) * t);
@@ -89,7 +92,7 @@ type Tone = readonly [number, number, number, number, number, number];
 const tones: Record<LandCoverClass | 'unknown' | 'worked', Tone> = {
   unknown: [179, 183, 171, 0, 0, 0], hill: [72, 108, 68, 255, 1, 0],
   upland: [135, 154, 84, 105, .45, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
-  town: [185, 163, 117, 105, 0, 0], village: [158, 160, 95, 80, 0, 0],
+  town: [176, 158, 112, 225, 0, 0], village: [150, 152, 94, 190, 0, 0],
   transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
   tidal_flat: [144, 158, 132, 255, 0, 1],
@@ -221,6 +224,17 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
   ctx.restore();
 }
 
+// Outside playable coverage: plain muted ground, with no crop, house or slope implied.
+function outside(ctx: Brush, slice: Slice, city: LiveCity, centre: (cell: number) => Pair) {
+  const cover = slice.tick.landcover;
+  ctx.fillStyle = '#a3ab8a';
+  for (const cell of city.cells) {
+    if (cover && landCoverAt(cover, cell)) continue;
+    const [x, z] = centre(cell);
+    ctx.fillRect(x - 50, z - 50, size, size);
+  }
+}
+
 export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const centre = (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
   const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
@@ -238,6 +252,8 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   for (const plot of city.plots) yard(ctx, plot);
   alleys(ctx, city.plots, centre);
   verges(ctx, sc, slice, city.cells, noise);
+  outside(ctx, slice, city, centre);
+  paintRivers(ctx, left, top, w, h, noise);
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
   const tile = document.createElement('canvas');
@@ -256,11 +272,6 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   ctx.restore();
   for (const cell of city.cells) {
     const [x, z] = centre(cell);
-    if (!slice.tick.landcover || !landCoverAt(slice.tick.landcover, cell)) {
-      // Outside playable coverage: no surface hypothesis, grain or field marks.
-      ctx.fillStyle = '#afb6af';
-      ctx.fillRect(x - 50, z - 50, size, size);
-    }
     const p = cell * 4, a = sc.zones[p + 3]!;
     if (!a) continue;
     ctx.fillStyle = `rgba(${sc.zones[p]},${sc.zones[p + 1]},${sc.zones[p + 2]},${.15 + a / 340})`;

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type GridSize, type Pair } from '@sz/spatial';
 import { corner as knot, noise } from './campaign-ground.js';
+import { riverClearance } from './campaign-river.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { LivePlot } from './live-city.js';
 
@@ -62,7 +63,7 @@ export class Trees {
   constructor(private lod: CampaignLod) {}
 
   add(x: number, z: number, radius: number, damp = false) {
-    if (!this.lod.includes([x, z], 2 * radius)) return;
+    if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;
     const batch = noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;
     batch.push({ x, z, radius, damp });
   }

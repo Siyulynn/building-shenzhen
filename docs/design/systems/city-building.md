@@ -534,7 +534,7 @@ are inputs, not surveyed edges, depths, elevations or building records. Unknown 
 stays subdued. The atlas separates elevation, water hypotheses, cover polygons and
 exclusion masks (`snapshot-3d/src/terrain.ts`, `procgen/gis.ts`). Borrow that separation,
 its layered ground, frontage rhythm and depth cues. Do not load atlas epochs, footprints,
-municipal water or modern DEM as campaign truth. No new asset pipeline, licensed or
+municipal water or modern DEM as campaign truth (R21 below allows them as scenery only). No new asset pipeline, licensed or
 external assets without clearance. No named reconstruction or period-specific design
 without claim IDs from `data/evidence/claims`.
 
@@ -651,3 +651,36 @@ CPU-backed Canvas 2D; all four now fit the 3500 ms target.
 | Village edge | 15 / 153,882 / 1174 | 8 / 76,942 / 147 | 300 |
 | Road and works | 10 / 15,564 / 1033 | 6 / 7,848 / 76 | 180 |
 | Station | 15 / 19,602 / 983 | 8 / 9,802 / 72 | 180 |
+
+## R21 — the opening view
+
+On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
+This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
+illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.
+Displaced hills from the Copernicus DEM are allowed on the same terms, but are not built yet; they still
+need the pick/ink/drape design named above.
+
+- **Fields.** The lattice keeps local jitter only. The earlier long sine bend read as folded ground on a
+  flat plain. Crops now vary by block of 3 × 4 plots, with a few exceptions.
+- **Town and village land.** Cells classed `town` or `village` get houses beyond the 3 × 3 patch around
+  each named site. Before this none of the 154 town cells near the start had any, so they read as paddies.
+  Density follows the number of built neighbours and the area's village floor space. Formed, zoned-protected,
+  road and works cells are still excluded.
+- **River.** `apps/slice-ui/src/scenery-rivers.json` copies three reaches (Shenzhen River west and east, lower
+  Buji) from `snapshot-3d/core-basin-gis.json`, a September 1980 image trace with provisional widths of 75, 42
+  and 35 m. A trace that simply stops is narrowed out. Illustrative houses and trees keep off the channel;
+  a developed cell keeps its buildings if clearing the channel would empty it. Roads cross as drawn, and the
+  sim charges no bridge for them.
+- **Outside coverage.** Plain muted ground replaces the grey, with no crop, house or slope implied.
+
+SwiftShader, same views, both versions run together, opening state (not the R19 fixtures' later months):
+
+| View | Warm triangles, before → after | Warm median ms, before → after |
+|---|---:|---:|
+| Overview, 0.83 px/m | 62,716 → 174,536 | 143 → 214 |
+| Village edge, 3.5 px/m | 76,942 → 78,326 | 181 → 219 |
+| Station site, 4.8 px/m | 5,018 → 5,678 | 104 → 96 |
+| Widest zoom, 0.5 px/m | 95,962 → 271,082 | 169 → 253 |
+
+The three fixture views stay inside the R19 targets. The widest zoom is not a fixture and passes the 250k warm
+triangle target by 8%; its time is within the overview limit.
