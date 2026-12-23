@@ -166,6 +166,8 @@ projects:                                # by template id (content/slice/project
   project.site_preparation: { budget_per_cell: 130000, crew_per_cell: 10, work_months: 4, maint_rate_year: 0.01 }
   project.school:           { budget: 300000, crew: 20, work_months: 8, maint_rate_year: 0.03,
                               school_places: 400, staff: 12, service_per_place_month: 0.5 }
+  # R22 (§5.6): water, drains, fire lanes and checked structures for village floor above the legal storeys. Placeholders
+  project.village_upgrade:  { budget_per_m2: 60, m2_max: 15000, m2_min: 1000, crew: 40, work_months: 4, maint_rate_year: 0.05 }
 
 teams:                                   # by team id (content/slice/teams.yaml). Not any historical headcount
   team.county_crew:       { crew: 60, mobilization_months: 1, duration_months: 12, cost_per_month: 0 }
@@ -388,9 +390,11 @@ sweep:                                   # the pre-inspection sweep (§6.8, lead
 review:                                  # the annual review (leadership §3)
   pass_mark: 0.6
   standing_pass: 10
-  standing_fail: 10
+  standing_fail: 20                      # R22: was 10, and nothing read it. Three straight failures from the start lose the post
   scrutiny_relief: 10
   scrutiny_fail: 10
+  recall_at: 0                           # R22: a failed review that leaves the Secretary's standing here ends the run
+  fail_year: { investor_rate: 0.75, grant: 0.75, months: 12 }   # R22: the year after a failed review (placeholders)
 
 fall:                                    # the fall from grace (leadership §2.6)
   base: 0.05                             # the monthly trip chance at a high risk

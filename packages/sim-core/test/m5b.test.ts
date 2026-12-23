@@ -10,13 +10,15 @@ import { join } from 'node:path';
 import {
   LOAN_CARD, REVIEW_CARD, Rng, baselineDue, createInitialState, createTickSteps, debtServiceAt, declineAll, dueNextYear,
   historical as mapHistorical, historicalPrologue, isFinished, isLive, loadGame, obligationDue, parseYM, readiness, realIllegalShare, regimeOf, replay,
-  runMonths, runQuarter, saveFromJson, saveGame, saveToJson, step, sweepActive, validateParams, visibleIllegalShare, FAILURE_CARD,
+  runMonths, runQuarter, saveFromJson, saveGame, saveToJson, step, sweepActive, validateParams, visibleIllegalShare, withoutReviewStakes, FAILURE_CARD,
   type CardInstance, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent, type SliceParams, type TickStep,
 } from '../src/index.js';
 import {
-  ROOT, areasJson, buildable, content, events, fiscal, investors, leaders, params, precedents, scenario, slice, start, targets, UNGATED } from './fixtures.js';
+  ROOT, areasJson, buildable, content, events, fiscal, investors, leaders, params as realParams, precedents, scenario, slice, start, targets, UNGATED } from './fixtures.js';
 import { checkInvariants } from './invariants.js';
 
+// R22: these tests walk the whole calendar with idle hands, so failed reviews carry no stakes here (see r22.test.ts)
+const params = withoutReviewStakes(realParams);
 const START = parseYM(scenario.start);
 const monthOf = (d: string) => parseYM(d) - START;
 const LAST = monthOf('1984-01');                     // the visit's month: the run's last

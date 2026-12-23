@@ -132,7 +132,7 @@ export const historicalAnswers: DecisionPolicy = (s, pending) => historicalProlo
 /** The cautious plan: one small industrial zone and a dormitory block in Shangbu, a quarter of the crews, little power. */
 export const CAUTIOUS_PLAN: MapPlan = Object.freeze<MapPlan>({
   zones: [{ use: 'industrial', area: 7, cells: 12 }, { use: 'residential', area: 7, cells: 4 }],
-  roads: [[[385, 370], [395, 370]]], crew_share: 0.25, room_ahead_m2: 10_000, service_crews: 40,
+  roads: [[[385, 370], [389, 370]]], crew_share: 0.25, room_ahead_m2: 10_000, service_crews: 40,
   utilities: { headroom_jobs: 100, max_sources: 2, import_kw: 500, import_from_turn: 4 }, facilities: [], teams: [], reserve: 300_000,
 });
 /**

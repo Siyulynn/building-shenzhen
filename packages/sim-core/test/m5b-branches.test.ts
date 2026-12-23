@@ -10,12 +10,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   Rng, climate, compileEvents, contractLive, crewPool, compileLeaders, compileTargets, createInitialState, createTickSteps, declineAll, fiscalViews,
-  historical, historicalPrologue, indicatorValue, isFinished, parseYM, runQuarter, step, sweepActive, validateParams,
+  historical, historicalPrologue, indicatorValue, isFinished, parseYM, runQuarter, step, sweepActive, validateParams, withoutReviewStakes,
   type CardInstance, type DecisionPolicy, type EventDef, type ReviewIndicator, type GameState, type PlayerAction, type SimEvent, type SliceParams,
 } from '../src/index.js';
 import {
-  ROOT, areasJson, buildable, events, fiscal, investors, leaders, params, precedents, scenario, slice, start, targets, UNGATED } from './fixtures.js';
+  ROOT, areasJson, buildable, events, fiscal, investors, leaders, params as realParams, precedents, scenario, slice, start, targets, UNGATED } from './fixtures.js';
 
+// R22: these tests walk the whole calendar with idle hands, so failed reviews carry no stakes here (see r22.test.ts)
+const params = withoutReviewStakes(realParams);
 const START = parseYM(scenario.start);
 const monthOf = (d: string) => parseYM(d) - START;
 const LAST = monthOf('1984-01');

@@ -64,6 +64,7 @@ export const SYSTEM_CARDS: Readonly<Record<string, L>> = {
   'fiscal.deficit': l('财政赤字', 'The deficit'),
   'review.annual': l('年度考核', 'The annual review'),
   'climate.failure': l('被撤职', 'Removed from office'),
+  'review.recalled': l('被省里召回', 'Recalled by the province'),
 };
 
 /** Options shared by several cards. Event options are named in content first. */
@@ -311,7 +312,7 @@ export const T = {
   facilities: l('公共设施', 'Facilities'), schoolPlaces: l('学位', 'School places'), clinicVisits: l('门诊量', 'Clinic visits'),
   policePosts: l('派出所', 'Police posts'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
   firms: l('企业', 'Firms'), pickArea: l('点击地图上的片区', 'Click an area on the map'),
-  rapport: l('默契', 'Rapport'), standing: l('上级评价', 'Standing'), disciplineRisk: l('纪律风险', 'Discipline risk'),
+  rapport: l('默契', 'Rapport'), standing: l('省里的信任', "Province's trust"), disciplineRisk: l('纪律风险', 'Discipline risk'),
   shortcuts: l('记录在案的捷径', 'Shortcuts on record'), falls: l('撤换', 'Replacements'),
   thisYear: l('今年的考核指标', "This year's review"), projected: l('按现在算的得分', 'Score if held now'),
   target: l('目标', 'Target'), floor: l('底线', 'Floor'), value: l('现值', 'Now'), held: l('已进行的考核', 'Reviews held'),
@@ -341,6 +342,24 @@ export const T = {
   debtService: l('未来12个月还本付息', 'Debt service, next 12 months'),
   debt: l('债务', 'Debt'), arrears: l('拖欠', 'Arrears'), ended: l('试玩结束', 'The slice is over'),
   failure: l('因上级关注度过高被撤职', 'Removed: scrutiny stayed too high'),
+  // R22 (§11): what a failed review costs, the recall, the village upgrade and early repayment
+  recalled: l('多次考核未通过，省里不再信任这套班子，把你们召回了。', 'Recalled: after repeated failed reviews, the province no longer trusts this leadership.'),
+  failedCount: l('未通过的考核', 'Failed reviews'),
+  provinceTrust: l('省里的信任', "Province's trust"),
+  trustRule: l('信任归零后再有考核不过，就会被召回，游戏结束。', 'If a failed review leaves trust at zero, you are recalled and the game ends.'),
+  trustPassFail: l('考核通过 / 未通过', 'Review passed / failed'),
+  lastWarning: l('最后警告：下一次考核再不通过，你们就会被召回，游戏结束。', 'Last warning: fail the next review and you are recalled. The game ends.'),
+  villageUpgrade: l('村屋改造', 'Village upgrade'),
+  villageUncoded: l('未达标的村屋面积', 'Village floor not up to code'),
+  upgradeHint: l('为村屋加装水管、排水和消防通道，使其合法，违建比例会真正下降。村民仍会继续加建。',
+    'Adds water, drains and fire lanes so the floor becomes legal and the illegal share really falls. Villagers keep building.'),
+  upgradeLive: l('改造进行中', 'Upgrade under way'), upgradeQueued: l('已加入本季计划', 'Queued for this quarter'),
+  upgradeTooLittle: l('这里的违建太少，不值得立项。', 'Too little illegal floor here for a project.'),
+  upgradePointer: l('清查只是暂时压住数字。想真正降下来，请到“人口”面板做村屋改造。',
+    'A sweep only hides the number for a while. To lower it for good, fund a village upgrade in the Population panel.'),
+  repayLoan: l('提前还款', 'Repay early'),
+  repayHint: l('提前还款会减少以后每年的还本付息，用的是可用于项目的钱。', 'Repaying early lowers every later payment. It uses money for projects.'),
+  repayQueued: l('已加入本季还款计划', 'Repayment queued'),
   report: l('报告', 'Report'), preview: l('预估', 'Preview'), opensIn: l('开工还需（月）', 'Months to open'),
   bedsNeeded: l('需要床位', 'Beds needed'), powerNeed: l('用电', 'Power'), powerFree: l('富余电力', 'Spare power'),
   powerEnough: l('电力够', 'Power enough'), powerShort: l('电力不足', 'Power short'),
@@ -474,6 +493,7 @@ export const T = {
   verdictGrew: l('城市长大了，账面也撑住了这一轮建设。', 'The town grew, and the books carried the build.'),
   verdictStagnant: l('城市几乎没有长大；规划跑在了建设前面。', 'The town barely grew; the plan outran the building.'),
   verdictFiscalGood: l('不算补助，第一年也能自己撑住。', 'Without the grant, the city can carry its first year.'),
+  verdictFiscalDeficit: l('不算补助，第一年就出现赤字。', 'Without the grant, the first year ends in deficit.'),
   verdictFiscalBad: l('不算补助，第一年就出现赤字；繁荣是靠借款撑起来的。', 'Without the grant, the first year ends in deficit; the boom was carried by borrowing.'),
   verdictReviewsGood: l('历次年度考核都过了。', 'Every annual review held.'),
   verdictReviewsMixed: l('至少有一次年度考核没有通过。', 'At least one annual review failed.'),
@@ -715,11 +735,12 @@ export const MODIFIER_TARGET: Readonly<Record<string, L>> = {
   cohort_crew: l('民间施工每平方米所需人力', "Builders' crew per m²"), wage_drift: l('名义工资增长', 'Nominal wage growth'),
   reserve_months: l('财政储备月数', 'Fiscal reserve months'),
   service_budget: l('经常性支付比例', 'Recurring spending paid'),
+  grant: l('省里补助', 'Provincial grant'),
 };
 
 /** R7 (§11.2): an option's effect badges, derived from its on_answer effects in views.ts effectBadges. */
 export const BADGE: Readonly<Record<string, L>> = {
-  cost: l('花费', 'Cost'), scrutiny: l('上级关注', 'Scrutiny'), standing: l('上级评价', 'Standing'),
+  cost: l('花费', 'Cost'), scrutiny: l('上级关注', 'Scrutiny'), standing: l('省里的信任', "Province's trust"),
   commits: l('立项：', 'Commits '), permit: l('暂住证政策：', 'Permits: '), rush: l('在建项目全部改为优先', 'Every live project to high priority'),
   sweepHides: l('暂时遮住违建（月）', 'Hides illegal floors (months)'), sweepMood: l('外来人口情绪下降', "Migrants' mood falls"),
   team: l('施工队伍：', 'Adds a team: '), cofinance: l('不花城市的钱：', 'At no city cost: '),

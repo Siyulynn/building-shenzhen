@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, crewPool, formatYM, landCoverAt, sweepActive, zoneFrontage,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, crewPool, formatYM, landCoverAt, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -19,7 +19,7 @@ import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
-  failedReviewsView,
+  failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
@@ -596,7 +596,9 @@ export function renderBriefing(v: View): string {
     </article>`;
   }).join('');
   const failed = failedReviewList.length ? `<section class="review-failed" data-review-failed="${failedReviewList.length}">
-    <h3>${t(S.T.failedReview)}</h3>${failedReviews}</section>` : '';
+    <h3>${t(S.T.failedReview)}</h3>${failedReviews}${reviewCost(v)}</section>` : '';
+  // R22: the last warning stays at the top until the next review, whatever lowered the province's trust
+  const warning = trustView(s, slice).last && reviewView(s, slice).next ? `<div class="err" data-last-warning="1">${t(S.T.lastWarning)}</div>` : '';
   const work = x.lastTurnStart ? `<h3>${t(S.T.workFinished)}</h3>${fin}
     <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
     <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
@@ -615,7 +617,7 @@ export function renderBriefing(v: View): string {
   const mods = modifiersView(s, slice).map((m) => `<div>${t(m.target)} ×${String(Math.round(m.factor * 100) / 100)} · ${num(m.quartersLeft)} ${t(S.T.quartersLeft)} · ${t(m.source)}</div>`).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body">${failed}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <div class="modal-body">${warning}${failed}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
@@ -735,6 +737,14 @@ function drawerBudget(v: View): string {
   const queuedCredit = v.x.queue.reduce((n, a) => n + (a.type === 'draw_credit' ? a.amount : 0), 0);
   const presets = cv && cv.room > 0 ? [...new Set([cv.room, Math.floor(cv.room / 2 / 1e4) * 1e4, Math.floor(cv.room / 4 / 1e4) * 1e4])]
     .filter((n) => n > 0) : [];
+  // R22 (§5.6): repay early, all that is owed and affordable or a part, from the money not yet queued
+  const owed = totalOwed(v.x.state), repaying = v.x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount : 0), 0);
+  const most = Math.floor(Math.min(owed - repaying, m.projected));
+  const repayable = [...new Set([most, ...[2, 4].map((k) => Math.floor(most / k / 1e4) * 1e4)])].filter((n) => n > 0);
+  const repay = owed > 0 ? `<table>${tr(S.T.outstanding, yuan(owed))}</table>
+    ${repayable.length ? `<div class="opts">${repayable.map((n) => `<button data-act="repayLoan" data-amount="${n}" ${off(v)}>${t(S.T.repayLoan)} ${yuan(n)}</button>`).join('')}</div>` : ''}
+    ${repaying > 0 ? `<div class="hint up" role="status">${t(S.T.repayQueued)}${colon(v.lang)}${yuan(repaying)}</div>` : ''}
+    <div class="hint">${t(S.T.repayHint)}</div>` : '';
   // R13 B3/B4: the grant-free fiscal test and the credit line are visible during play, not only at the verdict
   const credit = !cv ? `<div class="muted">${t(S.T.unlockLater)}</div>` : `
     <table>${tr(S.T.creditRoom, yuan(cv.room))}${tr(S.T.rate, pct(cv.rate))}${tr(S.T.grace, num(cv.grace))}${tr(S.T.term, num(cv.term))}
@@ -758,7 +768,7 @@ function drawerBudget(v: View): string {
       ${tr(S.T.committed, yuan(m.committed))}${tr(S.T.afterCommitments, yuan(m.projected))}</table>
     <h2>${t(S.T.creditLine)}</h2>${credit}
     <h2>${t(S.T.obligations)}</h2><table>${l.obligations.map((o) => tr(o.label, yuan(o.value))).join('')}</table>
-    <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>
+    <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>${repay}
     ${l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
       <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('') || `<div class="muted">${t(S.T.noLoans)}</div>`}`;
 }
@@ -777,7 +787,27 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.rentalBeds, `${num(h.occupants.rental)} / ${num(h.beds.rental)}`)}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
-      ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>`;
+      ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${upgradeBlock(v)}`;
+}
+
+/** R22 (§5.8): what the last failed review is costing now, and the last warning. */
+function reviewCost(v: View): string {
+  const t = tx(v.lang), { x, slice } = v, trust = trustView(x.state, slice);
+  const cuts = (x.state.events.modifiers ?? []).filter((m) => m.source === REVIEW_CARD && modifierLive(x.state, m));
+  if (!cuts.length) return '';
+  return `<div class="review-cost">${cuts.map((m) => `${t(S.MODIFIER_TARGET[m.target]!)} ×${m.factor}`).join(' · ')} → ${formatYM(Math.max(...cuts.map((m) => m.until)))}
+    · ${t(S.T.provinceTrust)} ${num(trust.trust)} / 100</div>`;
+}
+
+/** R22 (§5.6): the village upgrade for the picked area: what it covers, its price, or its progress. */
+function upgradeBlock(v: View): string {
+  const t = tx(v.lang), tr = row(v.lang), area = v.ui.area!, u = upgradeView(v.x.state, v.slice, area);
+  const queued = v.x.queue.some((a) => a.type === 'commit_project' && a.template === VILLAGE_UPGRADE && a.area === area);
+  const body = u.live ? `<div>${t(S.T.upgradeLive)} · ${num(u.live.m2 ?? 0)} m² · ${pct(u.live.workTotal ? u.live.workDone / u.live.workTotal : 0)}</div>`
+    : queued ? `<div class="hint up" role="status">${t(S.T.upgradeQueued)}</div>`
+      : u.enough ? `<button data-act="villageUpgrade" data-area="${area}" ${off(v)}>${t(S.T.villageUpgrade)} ${num(u.m2)} m² · ${yuan(u.cost)}</button>`
+        : `<div class="muted">${t(S.T.upgradeTooLittle)}</div>`;
+  return `<h2>${t(S.T.villageUpgrade)}</h2><table>${tr(S.T.villageUncoded, `${num(u.all)} m²`)}</table>${body}<div class="hint">${t(S.T.upgradeHint)}</div>`;
 }
 
 function drawerEconomy(v: View): string {
@@ -840,7 +870,7 @@ function drawerFreight(v: View): string {
 function drawerPolitics(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), { x } = v, p = x.state.policy;
   const lv = leadersView(x.state, v.slice), m = lv.mandate;
-  const r = reviewView(x.state, v.slice);
+  const r = reviewView(x.state, v.slice), trust = trustView(x.state, v.slice);
   const sc = scrutinyView(x.state, v.slice), mood = migrantMood(x.state);
   const fmt = (share: boolean, n: number, indicator?: string) =>
     (share ? pct(n) : indicator === 'projects_completed' ? n.toFixed(1) : num(n));
@@ -864,11 +894,14 @@ function drawerPolitics(v: View): string {
   // R13 A2: the levers the player can pull this quarter, and this year's review, sit above the fold;
   // R13 B3 adds the scrutiny sources, risk thresholds, the policy trade-offs and migrants' mood.
   return `<h2>${t(S.T.enforcement)}</h2><div class="opts">${enforceHtml}</div>${lockNote(enforceLocks, v.lang)}
-    <div class="hint">${t(S.T.enforceHint)}</div>
+    <div class="hint">${t(S.T.enforceHint)}</div><div class="hint">${t(S.T.upgradePointer)}</div>
     <h2>${t(S.T.importQuota)}</h2><div class="opts">${quotaHtml}</div>${lockNote(quotaLocks, v.lang)}
     <div class="hint">${t(S.T.quotaHint)}</div>
     <h2>${t(S.T.permits)}</h2><div class="opts">${PERMIT_REGIMES.map((n) => `<button data-act="permit" data-v="${n}" class="${p.permitRegime === n ? 'sel' : ''}" ${off(v)}>${t(S.PERMIT[n]!)}</button>`).join('')}</div>
     <div class="hint">${t(S.T.permitHint)}</div>`
+    + `<h2>${t(S.T.provinceTrust)}</h2>${trust.last ? `<div class="err">${t(S.T.lastWarning)}</div>` : ''}
+      <table>${tr(S.T.provinceTrust, `${num(trust.trust)} / 100`)}${tr(S.T.trustPassFail, `+${trust.pass} / −${trust.fail}`)}</table>
+      <div class="hint">${t(S.T.trustRule)}</div>`
     + next
     + `<h2>${t(S.T.scrutinySources)}</h2><table>${sc.drivers.map((d) =>
       tr(d.label, `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(1)}`)).join('')}
@@ -905,14 +938,16 @@ export function renderVerdict(v: View): string | undefined {
   const { x, slice } = v, t = tx(v.lang), tr = row(v.lang);
   if (x.mode !== 'over') return undefined;
   const vd = verdictView(x.state, slice);
-  const failed = x.state.ended?.reason === 'failure';
+  const ended = x.state.ended?.reason;
+  const grew = !!vd && (vd.growth.residents >= 1.5 || vd.growth.gdp >= 2);
   const held = reviewView(x.state, slice).held;
   const summary = vd ? `<div class="verdict-summary">
-    <p>${t(vd.growth.residents >= 1.5 || vd.growth.gdp >= 2 ? S.T.verdictGrew : S.T.verdictStagnant)}</p>
-    <p>${t(vd.fiscalTest.balance >= 0 ? S.T.verdictFiscalGood : S.T.verdictFiscalBad)}</p>
+    <p>${t(grew ? S.T.verdictGrew : S.T.verdictStagnant)}</p>
+    <p>${t(vd.fiscalTest.balance >= 0 ? S.T.verdictFiscalGood
+      : grew && vd.ledger.debtOutstanding > 0 ? S.T.verdictFiscalBad : S.T.verdictFiscalDeficit)}</p>
     <p>${t(held.length && held.every((r) => r.pass) ? S.T.verdictReviewsGood : S.T.verdictReviewsMixed)}</p></div>` : '';
   return `${renderLangSwitch(v.lang)}<h1>${t(S.T.verdict)}</h1>
-    ${failed ? `<div class="err">${t(S.T.failure)}</div>` : summary}
+    ${ended === 'failure' || ended === 'recalled' ? `<div class="err">${t(ended === 'failure' ? S.T.failure : S.T.recalled)}</div>` : summary}
     ${vd ? `<h2>${t(S.T.growth)}</h2><table>${tr(S.T.residents, `×${vd.growth.residents.toFixed(2)}`)}${tr(S.T.gdpYear, `×${vd.growth.gdp.toFixed(2)}`)}
       ${tr(S.T.reserve, yuan(vd.ledger.reserve))}${tr(S.T.debt, yuan(vd.ledger.debtOutstanding))}${tr(S.T.arrears, yuan(vd.ledger.arrears))}
       ${tr(S.T.scrutiny, num(vd.scrutiny))}${tr(S.T.illegalShare, pct(vd.illegalShare))}

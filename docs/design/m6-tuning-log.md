@@ -977,6 +977,37 @@ Remaining band counts: default 15, decline all 12, aggressive 19 (opening spendi
 below 1.29474), historical 20. The event-only M5b two-block fixture cannot meet map-scale targets;
 the veto and carrying-cost tests now use the full mapped historical plan, still requiring a passing raw score.
 
+## R22 · Failed reviews and spare money count
+
+A playthrough with one two-cell zone failed four of five reviews and still reached the visit with ¥9.4M unspent.
+Rules: phase1-slice §5.6 and §5.8. New numbers, all placeholders: `review.standing_fail` 10 → 20, `recall_at` 0,
+`fail_year` (investors × 0.75, grant × 0.75, 12 months), `project.village_upgrade` (¥60 per m², 1,000 to 15,000 m²).
+
+**Golden runs, seed 1** (scripted policies unchanged; they use neither new tool):
+
+| Run | Before → after | Cause |
+|---|---|---|
+| Historical, Aggressive | only the params and content hashes move | They pass every review. |
+| Cautious | reserve 7,348,648 → 7,176,148; 1983 revenue 3,313,188 → 3,140,688 | It fails 1982 (.52) and 1983 (.31), so 1983's grant is cut. It reaches the visit with trust 10. |
+| Default | visit 1984-01 → recalled 1981-12 | An idle map fails 1980 and 1981 (.24, .19), and yearly trims lower trust too. |
+| Decline all | visit 1984-01 → recalled 1981-12 | The same (.17, .17). |
+
+**Other seeds.** Historical and Aggressive reach the visit on seeds 1 to 4, some with one or two failed reviews.
+Cautious is on the edge: it reaches the visit on seeds 1 and 4 and is recalled on seeds 2 (1983-12) and 3 (1982-12).
+
+**The two new uses, seed 1** (the same policy, spending what it has above a cushion):
+
+| Run | Illegal floor | 1983 review | Money for projects at the end (¥M) | Debt (¥M) | 1984 fiscal test (¥M) |
+|---|---|---|---|---|---|
+| Historical | 22% | .66 | 10.2 | 4.5 | −0.92 |
+| + village upgrades (7) | 8% | .70 | 6.1 | 4.6 | −1.11 |
+| + repaying in the last year and a half | 22% | .66 | 6.0 | 0.4 | +0.40 |
+| + both | 8% | .70 | 3.5 | 3.0 | −0.46 |
+| Aggressive | 31% | .71 | 5.6 | 2.9 | −0.54 |
+| + village upgrades (5) | 22% | .77 | 1.5 | 2.9 | −0.66 |
+
+Cautious has no illegal floor and no debt, so neither use helps it: its problem is growth.
+
 ## 1979 start network & 1984 checkpoint reconciliation (2026-12-23)
 
 **Changes.** Separate from the 2D UI redraw, the opening 1979 map objects and 1984 design plan were reconciled so the
@@ -1027,3 +1058,14 @@ spending ÷ revenue 1.077 → 1.105, residents 67,971 → 68,061, GDP ¥50.93M �
 
 **No balance effect.** The 1984 plan the player sees now draws its own roads as straight, buildable cell paths
 (`core-basin-plan-roads.json`) in the avenue, street and track symbols. The scripted run does not read them.
+
+### Combined with annual reviews that can end the run (2026-12-23)
+
+Merging `main` (PR 3: failed yearly reviews can recall the player) with this section's 1979 network left `cautious` one
+thousandth short of the 1981 pass mark (0.599 against 0.60), so it failed three reviews and was recalled in
+December 1983. Its road east toward area 4 predates the opening Dongmen–Wenjindu track, which already makes that link.
+The plan's road is now 5 cells long (`[385, 370]` to `[389, 370]`), not 11. Its reviews are 1.00, 0.603, 0.623, 0.438 and
+0.276, and it reaches the visit. The 1980 margin is thin: a later change to early costs or hiring can tip it again.
+Seventeen other single and combined tweaks (more cells, crews, room or power, a smaller reserve, road lengths of 3, 7 and
+9 cells, no road) were tried, and every one still lost the run. No review target, pass mark or sim parameter changed. The paired first-contract test runs `cautious`, so its
+pinned money and exports move with the road.

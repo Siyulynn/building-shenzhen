@@ -838,7 +838,8 @@ interface Project {
   committed: YM; completed?: YM;
   stage: 'committed' | 'building' | 'stalled' | 'done' | 'cancelled';
   waiting?: 'capacity' | 'finance' | 'mobilization' }        // why it did not get a full month this month
-type ProjectKind = 'road' | 'water_main' | 'power_line' | 'site_preparation' | 'school';
+type ProjectKind = 'road' | 'water_main' | 'power_line' | 'site_preparation' | 'school' | 'village_upgrade';   // R22
+// R22: Project gains m2?: number (a village upgrade's floor); Loan gains prepaid?: number (principal repaid early)
 interface TeamContract { id: number; team: string; mode: 'pool' | 'dedicated'; project?: number;
   crew: number; signed: YM; starts: YM; ends?: YM }          // starts after mobilisation; pool contracts end
 interface FiscalState {
@@ -920,7 +921,15 @@ type DeficitOption = 'borrow_short' | 'use_land_money' | 'austerity';
   - `water_main`, `power_line`: `waterCap` or `powerCap` in its area (§5.5's spare utilities);
   - `site_preparation`: its cells join `servicedLand`;
   - `school`: `schoolPlaces` in its area, plus `payroll` (staff × the state wage, `index: 'wages'`) and `service` per place;
+  - `village_upgrade` (R22): its floor becomes `permitted` (below);
   - every kind: `maintenance` = budget × `maint_rate_year` ÷ 12.
+
+**Uses for spare money (R22).** Late in a run money piled up with nothing to buy. Two uses, both optional and both paid from money for projects:
+- **Village upgrade** (`project.village_upgrade`, leadership §4.4's *real investment*). Water, drains, fire lanes and checked structures for village floor above the legal storeys. A game mechanic, not a named historical programme.
+  - It targets a playable area and covers `min(m2_max, the area's completed village floor that is not permitted)`, frozen at commit; budget = `budget_per_m2` × that floor. It is refused below `m2_min` and while the area has another live one.
+  - On completion that much floor, in cohort order, becomes `permitted`, logged as `legalise`. No floor is added or removed. So the **real** illegal share falls, and with it the order check and scrutiny's illegal-share gain; a sweep only hides the share.
+  - Villagers keep building, so the share can grow back. The upgrade owes maintenance like any project.
+- **Early repayment:** `{ type: 'repay_loans'; amount }`, a whole amount up to all principal outstanding and up to money for projects. It pays the dearest loan first, then the oldest (the construction line makes dozens of small loans, so the player never picks one). It posts `loan` entries (`repay.<loan>`) from the project sources, adds to each loan's `prepaid`, and shrinks its remaining instalments in proportion, on the same dates, with interest on what is left. No penalty. `principal` still records the draw, so repaying the construction line does not reopen its bank-share ceiling.
 
 **Serviced land (三通一平, the §5.5 hook).** The player-facing English is *site formation* and *formed land* (R7, §13 vocabulary); `servicedLand` is the legacy internal key.
 - **Serviced land is a property of the land, not of a zone.** `servicedLand` holds the serviced cells. In tick step 3, before names and offers, and again in step 4 once the month's work is done (so site preparation finished this month counts at once), each zone's `servicedShare` is set to its buildable cells in `servicedLand` ÷ its buildable cells (0 when it has none). Offers already raised keep their options; the next month's offers can site in the zone. So an edit that adds cells lowers the share until they are serviced, and removing a zone leaves its land serviced for the next. From R2, municipal works orders (`buildings-and-construction.md` §13.2) join the pool's queue as a third job type, and their unspent budgets count as commitments. Site preparation skips cells that have works.
@@ -1168,7 +1177,7 @@ M5b fills the slice's calendar on M5a's events step: the prologue beats, the rem
 - **Cards.** A non-interrupting event card lapses at the start of the next turn, as M5a's. With `card.lapse: <option>`, a lapse takes that option's effects, so a crisis cannot be ignored for free (the typhoon lapses to `defer`; the fire, escapes and petition to `noted`). The prologue's decisions (the first project, the permit choice, the corps' advance, the co-financing, the readiness check) interrupt, so under quarterly turns each is answered in the quarter that raises it. A card that only reports offers `noted`.
 - **News (R9).** A record with `family: news`, `news: { desk, tone }` and `text: { zh, en }`, at least one claim, and **no card** (so no `on_answer`). `desk` is `beijing | province | city | hong_kong`; `tone` is `opening | warning | relief | texture`. Its trigger is a `date`, or `prologue_turn: 0` for the two opening letters, which fire at init with the turn-0 beats. It fires once and is recorded in `events.fired`; it never pauses a turn. Its `effects` may only be `unlock` and `modifier` (revision plan §4.4); any other effect kind, a card, or a `weather` field fails the compiler. The design note's hidden four-quarter `weather` sum is **not** built: R9's timed modifiers (below) replace it, so the weather is legible. Its text follows the flavour rule: every factual detail cites a `sourced` claim (`use: encyclopedia`), attributed speech keeps to the words in a claim's quote, and no number the sim owns appears. The calendar and the text are in `docs/design/systems/prologue-flavor-and-news.md`; how the briefing shows it is §11.2.
 - **Timed modifiers (R9, revision plan §4.4).** Two effect kinds, each with its numbers in `params.events.<id>` (placeholders, cited `design_note`; the record's text states the political fact, never the number):
-  - `{ kind: modifier, target, factor?, months? }`. `target` is `investor_rate`, `scrutiny_gain`, `cohort_crew` or `wage_drift` (below), nothing else (a new target is a spec change). `factor` and `months` name fields of `params.events.<id>`; they default to the target's own name and `months`. It pushes `{ source: <event id>, target, factor, until: date + months − 1 }` onto `state.events.modifiers`.
+  - `{ kind: modifier, target, factor?, months? }`. `target` is `investor_rate`, `scrutiny_gain`, `cohort_crew` or `wage_drift` (below), R20's `reserve_months` and `service_budget`, or R22's `grant`, nothing else (a new target is a spec change). `factor` and `months` name fields of `params.events.<id>`; they default to the target's own name and `months`. It pushes `{ source: <event id>, target, factor, until: date + months − 1 }` onto `state.events.modifiers`.
   - `{ kind: modifier_shift, source, months }`. It moves the `until` of every modifier from event `source` by `params.events.<id>.<months>` months (negative is sooner). One that now ends before this month is dropped.
   - A modifier is **live** while `date ≤ until`. The events step drops the expired ones at the start of each month, before it applies answers. Live modifiers on one target **multiply**.
   - `investor_rate` scales the monthly arrival draw: an archetype arrives when its draw is below `min(1, rate_per_quarter ÷ 3 × factor)`. The number of draws is unchanged, so the stream stays aligned. The first wave and the scripted offers are not scaled.
@@ -1249,7 +1258,7 @@ interface ReviewsState { held: ReviewRecord[]; vetoes: { date: YM; reason: strin
 //   record with replacement_for: secretary | mayor is on the bench, not in the start pair).
 // FiscalState gains frozenUntil?: YM. Project.waiting gains 'frozen'; Project gains cofinanced?: true (budget 0).
 // GameState gains climate, sweep, reviews: ReviewsState, falls: FallRecord[], orders: { factor: number; until?: YM },
-//   ended?: { date: YM; reason: 'failure' | 'visit' }.  isFinished(s) is also true once ended is set.
+//   ended?: { date: YM; reason: 'failure' | 'recalled' | 'visit' }.  isFinished(s) is also true once ended is set.
 // content/slice/targets.yaml: a list of { id, lightweight: boolean, indicators: [{ indicator, weight > 0, floor,
 //   target }] } with floor ≠ target. The save header's content gains targets_sha256.
 ```
@@ -1287,6 +1296,11 @@ interface ReviewsState { held: ReviewRecord[]; vetoes: { date: YM; reason: strin
   - a pass gives both leaders `review.standing_pass` and takes `review.scrutiny_relief` off scrutiny;
   - a fail takes `review.standing_fail` and adds `review.scrutiny_fail`.
   - The report is a `noted` card, `review.annual`, with the record.
+- **What a failure costs (R22).** Before R22 nothing read `standing`, so a run could fail every review at no price.
+  - **The next year is poorer.** A failed review (never the lightweight one) pushes two timed modifiers from source `review.annual` for `review.fail_year.months`: `investor_rate`, and the new target `grant`, which scales the monthly provincial grant and the budget card's figures.
+  - **The recall.** The Secretary's `standing` is the province's trust, shown under that name. If a failed review leaves it at or below `review.recall_at`, the run ends with `ended.reason = 'recalled'` and the interrupting card `review.recalled`. A trimmed budget lowers the same number, so trimming every year brings the recall closer. A Secretary who replaces a fallen one starts with a fresh `standing`.
+  - **The warning.** While one more failure would end the run, the briefing and the Politics drawer say so. In the UI a recall or a removal shows its closing screen at once, without a turn between.
+  - **The loan comparison** (criterion 2) plays its loan-less run with these costs off (`withoutReviewStakes`), so both runs cover the same months and the difference is the loan's alone.
 
 **The fall from grace** (leadership §2.6; tick step 14, monthly). For each leader with `disciplineRisk > 0`: `p_trip = base × sigmoid(k × (disciplineRisk − threshold))`, drawn from the `reviews` stream. When it trips:
 - the leader is replaced by the bench record for that role in `leaders.yaml` (`replacement_for`; cautious, fictional), with risk 0. With no bench record left, the leader stays at risk 0;
@@ -1316,7 +1330,7 @@ A player who accepts no shortcut never trips: the risk stays 0.
   - The design bands are checked too: a processing contract is running; readiness is above zero in each part; the loan has been offered.
 - **Where the values come from:** the claims are read from `data/evidence/claims/`, never copied into content.
 
-**Params** (`params/slice.yaml`, placeholders): `climate` (`reform_wind`, `scrutiny_decay`, `failure_threshold`, `failure_quarters`, `permit_factor`, `gain`), `sweep` (`cash_cost`, `mood_penalty`, `campaign_months`, `visible_cut`, `base_p`), `review` (`pass_mark`, `standing_pass`, `standing_fail`, `scrutiny_relief`, `scrutiny_fail`), `fall` (`base`, `k`, `threshold`, `freeze_months`, `scrutiny`), each event's numbers under `events.<id>`, and `teams.team.corps_advance`. The review targets are `content/slice/targets.yaml`, placeholders calibrated so that `declineAll` fails every review after the first and `historicalPrologue` passes the second to fourth.
+**Params** (`params/slice.yaml`, placeholders): `climate` (`reform_wind`, `scrutiny_decay`, `failure_threshold`, `failure_quarters`, `permit_factor`, `gain`), `sweep` (`cash_cost`, `mood_penalty`, `campaign_months`, `visible_cut`, `base_p`), `review` (`pass_mark`, `standing_pass`, `standing_fail`, `scrutiny_relief`, `scrutiny_fail`, `recall_at`, `fail_year` (R22)), `fall` (`base`, `k`, `threshold`, `freeze_months`, `scrutiny`), each event's numbers under `events.<id>`, and `teams.team.corps_advance`. The review targets are `content/slice/targets.yaml`, placeholders calibrated so that `declineAll` fails every review after the first and `historicalPrologue` passes the second to fourth.
 
 **M5b's tests:**
 - **The prologue** (§10):
@@ -2157,6 +2171,7 @@ The same save doubles as a 1980-Q3 start for players who skip the prologue. It e
   - the queued actions, each removable;
   - End turn or Continue.
 - **The panels of §11:**
+  - **R22:** the Budget drawer offers early repayment (all that is owed and affordable, half or a quarter); the Population drawer offers the picked area's village upgrade with its floor and price; the Politics drawer shows the province's trust and the recall rule. A queued upgrade or repayment counts in funds after commitments. The verdict says the boom was borrowed only when the town grew and still owes money; otherwise it only names the deficit;
   - **the ledger:** `fiscalViews`' three views, obligations by kind, each loan's outstanding principal and schedule, and the forex quota;
   - **the area panel:** pops by kind, beds and occupants, jobs and filled posts by sector, utilities, facilities and the illegal floor share;
   - **the leaders panel:**

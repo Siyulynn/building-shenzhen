@@ -30,8 +30,9 @@ export interface Session {
   readonly error?: UiError;
 }
 
-const modeOf = (s: GameState): Mode =>
-  isFinished(s) && !s.pendingCards.some((c) => c.interrupting) ? 'over' : 'turn';
+export const modeOf = (s: GameState): Mode =>
+  // R22: a removal or a recall shows its closing screen at once; only the visit has a card to read first
+  isFinished(s) && (s.ended?.reason === 'failure' || s.ended?.reason === 'recalled' || !s.pendingCards.some((c) => c.interrupting)) ? 'over' : 'turn';
 
 export function newSession(slice: Slice, seed = 1): Session {
   const state = createInitialState(slice.init);
