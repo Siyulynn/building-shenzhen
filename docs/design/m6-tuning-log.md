@@ -1015,3 +1015,15 @@ Turn-0 `roads_at_once: 3` + Wenjindu upgrades shift the road/servicing schedule 
 **Verification.** `historical_prologue` (seed 1) reaches `visit@1984-01` with `lizhi-park` (24 cells, protected) and
 `municipal-civic` (20 cells, protected) designated, `shenzhenxu-old-town` untouched, the Wenjindu road upgraded, and
 round-trips cleanly as a `sz-save` v9 checkpoint (`r12-design-plan.test.ts`).
+
+### The town link of Shennan East, and the plan's roads on the grid (2026-12-23)
+
+**Change.** At the visit the avenue's only link to the old town was the 1979 sand track on row 375. The scripted run now
+widens those six cells (`[391, 375]` to `[396, 375]`) to avenue, as its last upgrade. Placed earlier, among the first
+avenues, the same order tips `band.1983q4.design.village_outgrows_planned` (92,482 m² against 92,880 m²), so it goes last.
+
+**Golden.** Only `historical_prologue` moves: works spending in 1983 rises by the upgrade's ¥180,000 (¥1.90M → ¥2.08M),
+spending ÷ revenue 1.077 → 1.105, residents 67,971 → 68,061, GDP ¥50.93M → ¥50.96M. It still passes 20/20 bands.
+
+**No balance effect.** The 1984 plan the player sees now draws its own roads as straight, buildable cell paths
+(`core-basin-plan-roads.json`) in the avenue, street and track symbols. The scripted run does not read them.

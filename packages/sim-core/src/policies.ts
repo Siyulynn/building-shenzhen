@@ -214,7 +214,7 @@ const DESIGN_ROADS: MapPlan['roads'] = [
   [[387, 388], [394, 388]],
   [[354, 364], [376, 364], [376, 362], [379, 362]],
 ];
-/** R12 design-plan upgrades: Shennan West, Shennan East (upgrading the middle sand-track reach), Renmin South and the Wenjindu road. */
+/** R12 design-plan upgrades: Shennan West, Shennan East (upgrading the sand track from the town, so the avenue meets it), Renmin South and the Wenjindu road. */
 const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: DESIGN_ROADS[0]!, class: 'avenue' },
   { path: DESIGN_ROADS[1]!, class: 'avenue' },
@@ -222,6 +222,7 @@ const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: DESIGN_ROADS[2]!, class: 'avenue' },
   { path: DESIGN_ROADS[4]!, class: 'avenue' },
   { path: [[400, 377], [400, 381]], class: 'street' },
+  { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link, last: earlier, it tips the village-rental band
 ];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);

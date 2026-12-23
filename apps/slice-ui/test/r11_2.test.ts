@@ -186,7 +186,7 @@ describe('R11.2 the 1984 historical plan', () => {
     expect(hist.zones.filter((z) => z.stage === 'reference').map((z) => [z.id, z.use])).toEqual([
       ['municipal-civic', 'civic'], ['lizhi-park', 'park'],
       ['luohu-station-yard', 'yard'], ['sungang-yard', 'yard'], ['wenjindu-port', 'yard'], ['shenzhenxu-old-town', 'old_town']]);
-    expect(hist.roads).toHaveLength(41);
+    expect(hist.roads).toHaveLength(25);                  // the 1984 roads on the build grid; the 1979 ones are the start network's
     expect(hist.date).toBe('1984-01-24');
     const factories = hist.zones.find((z) => z.id === 'shangbu-factories')!;
     expect(factories.cellCount).toBe(70);
@@ -210,7 +210,7 @@ describe('R11.2 the 1984 historical plan', () => {
     expect(html).toContain('1984 plan zones');
     const sc = sceneOf(base, slice, { layer: 'plan_1984', guide: false, historical: hist, selected: null, plan: null });
     expect(sc.historical).toHaveLength(18);                            // R12: 12 zones and 6 reference areas
-    expect(sc.historicalRoads).toHaveLength(41);
+    expect(sc.historicalRoads).toHaveLength(25);
     expect(sc.guide).toBeNull();
     expect(base.queue).toHaveLength(0);
   });

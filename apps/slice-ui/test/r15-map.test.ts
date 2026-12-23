@@ -7,7 +7,7 @@ import { historicalPlan } from '../src/views.js';
 it('picks fractional historical road vertices without re-centring after pan, zoom and DPR changes', () => {
   const raw = readFileSync('data/starts/slice_historical_zones.json', 'utf8');
   const road = historicalPlan(raw, SHENZHEN.width)!.roads[0]!;
-  expect(road.points.slice(0, 2)).toEqual([[375.44, 379.14], [376.52, 378.46]]);
+  expect(road.points.slice(0, 2)).toEqual([[349.5, 380.5], [375.5, 380.5]]);
   for (const [u, v] of road.points) {
     for (const view of [
       { scale: 1, ox: 0, oy: 0, dpr: 1 },

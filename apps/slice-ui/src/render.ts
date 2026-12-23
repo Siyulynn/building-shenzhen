@@ -154,9 +154,9 @@ export function renderOverlaySelect(v: View): string {
       ${v.historical ? `<div><i class="sw" style="border:1px dashed #24476b"></i>${t(S.T.historicalProposal)}</div>
         <div><i class="sw" style="border:1px dashed #5c1f24;background:rgba(196,120,60,.25)"></i>${t(S.T.historicalWorks)}</div>
         <div><i class="sw" style="border:1px solid #3a5a32;background:rgba(96,150,84,.4)"></i>${t(S.T.historicalReference)}</div>
-        <div><i class="sw" style="border:0;border-top:3px solid #24476b"></i>${t(S.T.historicalRoadAvenue)}</div>
-        <div><i class="sw" style="border:0;border-top:2px solid #4a6f8f"></i>${t(S.T.historicalRoadStreet)}</div>
-        <div><i class="sw" style="border:0;border-top:2px dashed #7a8b70"></i>${t(S.T.historicalRoadTrack)}</div>` : ''}
+        <div><i class="sw" style="border:0;height:3px;border:solid #1d4e89;border-width:2px 0;background:#cfe0f2"></i>${t(S.T.historicalRoadAvenue)}</div>
+        <div><i class="sw" style="border:0;height:2px;border:solid #1d4e89;border-width:1px 0;background:#e8f0f8"></i>${t(S.T.historicalRoadStreet)}</div>
+        <div><i class="sw" style="border:0;height:2px;background:#1d4e89"></i>${t(S.T.historicalRoadTrack)}</div>` : ''}
       <div><i class="sw road"></i>${t(S.T.startRoutes)}</div>
     </details>
     <details class="key"><summary>${t(S.T.areasLegend)} (${status.length + s.areas.filter((a) => a.access !== 'playable').length})</summary>${areas}${cardOnly}</details>

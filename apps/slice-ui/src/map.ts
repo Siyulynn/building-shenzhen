@@ -561,16 +561,21 @@ export class SliceMap {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    // Historical road vertices are already fractional plan points, not cell addresses.
-    if (roads) for (const road of roads) {
-      const color = road.class === 'avenue' ? '#24476b' : road.class === 'street' ? '#4a6f8f'
-        : road.class === 'rail' ? '#2b1d17' : '#7a8b70';
-      ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max((road.class === 'avenue' ? .2 : road.class === 'rail' ? .16 : .12), px * 1.2);
-      ctx.setLineDash(road.class === 'track' ? [3 * px, 2 * px] : road.class === 'rail' ? [5 * px, 2 * px] : []);
-      ctx.beginPath();
-      road.points.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-      ctx.stroke();
+    // Plan roads run through cell centres (fractional plan points, not cell addresses), in the plan's blue: an avenue is
+    // a wide double line, a street a single one, a track a thin line. Casings go first, so crossings stay open.
+    if (roads) {
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'miter';
+      const ranked = [...roads].sort((p, q) => Number(p.class === 'avenue') - Number(q.class === 'avenue'));
+      const line = (road: { points: readonly (readonly [number, number])[] }, color: string, width: number) => {
+        ctx.beginPath();
+        road.points.forEach(([x, y], i) => { if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+      };
+      const width = (k: string) => Math.max(k === 'avenue' ? .62 : k === 'street' ? .34 : .16, 2 * px);
+      for (const road of ranked) line(road, '#1d4e89', width(road.class));
+      for (const road of ranked) if (road.class !== 'track') line(road, road.class === 'avenue' ? '#cfe0f2' : '#e8f0f8', width(road.class) * .62);
+      for (const road of ranked) if (road.class === 'avenue') line(road, '#1d4e89', width(road.class) * .12);
     }
     ctx.setLineDash([]);
     for (const zone of zones) {

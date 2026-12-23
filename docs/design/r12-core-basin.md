@@ -224,3 +224,14 @@ not a faster plan.
 **Still open.** The station's first year comes from the plan's reserve, so `reserve` is not free money elsewhere; the
 schedule's turns and the 0.7 graded share are design notes, not evidence; and the construction line's 1980 opening is
 a design decision from the financing leads (the 1982 programme remains the dated investment push).
+
+## The plan's roads on the build grid (2026-12-23)
+
+The 1984 overlay used to draw the traced road curves, which the road tool cannot follow. `core-basin-plan-roads.json`
+now holds the plan's own roads redrawn by hand as straight runs of 100 m cells, and `m3d_historical_zones.py` writes
+them into the overlay. Ids, classes and basis come from the traced routes.
+- **Dropped:** `shangbu-southern-link` and `west-riverbank-lane`, which lie almost wholly outside the playable areas.
+- **Drift:** straight runs leave the traced line by up to about 400 m. The traces stay in the design grid.
+- **Joined:** `sungang-east` now meets the Dongmen road; its trace met nothing.
+- **Left open:** some plan roads, mostly in Shangbu, cross the plan's own zones. A road keeps its cells and the zone goes
+  around it. The scripted run still builds fewer roads, and builds Huaqiang North as a street, not an avenue.

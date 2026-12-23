@@ -1,13 +1,14 @@
 """M3d: turn the core-basin January 1984 design map into a game-grid reference layer.
 
 Input:  docs/spikes/scene-review/zoning/core-basin-design-grid.json  (resolved 100 m cells and routes)
-        docs/spikes/scene-review/zoning/core-basin-proposals.json    (label positions)
+        docs/spikes/scene-review/zoning/core-basin-proposals.json    (label positions, which routes stood in 1979)
+        docs/spikes/scene-review/zoning/core-basin-plan-roads.json   (the 1984 roads as buildable cell paths)
 Output: data/starts/slice_historical_zones.json
         packages/sim-core/src/designPlan.ts                         (the same zones' cells, for the map plans)
 
 The design grid already holds each zone's cells as [y, x0, x1] runs and each route as polylines, both in
 game-grid cell coordinates on the same grid as the slice (EPSG:32650, 100 m, origin 164400/2533900). This script
-copies them; it does not read the SVG, whose page margins and escaped titles made scraping fragile.
+copies the zones; it does not read the SVG, whose page margins and escaped titles made scraping fragile.
 
 Only the 1984 ('visit') proposal and works zones are written. The inherited town and villages are already in
 the 1979 start. The layer is a reference: the UI draws it and never sends it to sim-core's step. R12 (phase1-slice.md
@@ -20,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GRID = ROOT / "docs/spikes/scene-review/zoning/core-basin-design-grid.json"
 PROPOSAL = ROOT / "docs/spikes/scene-review/zoning/core-basin-proposals.json"
+PLAN_ROADS = ROOT / "docs/spikes/scene-review/zoning/core-basin-plan-roads.json"
 OUT = ROOT / "data/starts/slice_historical_zones.json"
 TS_OUT = ROOT / "packages/sim-core/src/designPlan.ts"
 # sim-core source carries no calendar years (sim-core.test.ts), so the ground states are renamed
@@ -29,6 +31,27 @@ USES = {"industrial", "residential", "commercial", "reserve"}
 INTENSITIES = {"low", "standard", "high"}
 STAGES = {"proposal", "works"}
 TIERS = {"avenue", "street", "track"}
+
+
+def grid_roads(routes, inherited, plan):
+    """The 1984 roads as straight cell paths the road tool accepts, through cell centres. Every traced 1984 route
+    needs paths or an `off_map` reason; the roads that stood in 1979 are the start network's, so they are left out."""
+    traced = {r["id"]: r for r in routes if r["id"] not in inherited}
+    paths = {r["id"]: r["paths"] for r in plan["roads"]}
+    if len(paths) != len(plan["roads"]) or set(paths) & set(plan["off_map"]):
+        raise SystemExit("plan roads: an id is listed twice")
+    if set(traced) != set(paths) | set(plan["off_map"]):
+        raise SystemExit(f"plan roads and traced routes differ: {sorted(set(traced) ^ (set(paths) | set(plan['off_map'])))}")
+    out = []
+    for rid, route in traced.items():
+        if route["tier"] not in TIERS:
+            raise SystemExit(f"{rid}: unknown tier {route['tier']}")
+        for path in paths.get(rid, []):
+            if len(path) < 2 or any((x0 == x1) == (y0 == y1) for (x0, y0), (x1, y1) in zip(path, path[1:])):
+                raise SystemExit(f"{rid}: a path needs straight runs between distinct cells")
+            out.append({"id": rid, "class": route["tier"], "basis": route["basis"],
+                        "points": [[x + .5, y + .5] for x, y in path]})
+    return out
 
 
 def centroid(runs):
@@ -95,22 +118,15 @@ def main():
         "claims": ["site.shenzhen_market_town.exists_1979", "site.shenzhen_theatre.exists_1979", "phase1.map.shenzhenxu_refs"],
     })
 
-    roads = []
-    for r in visit["routes"]:
-        if r["tier"] not in TIERS:
-            raise SystemExit(f"{r['id']}: unknown tier {r['tier']}")
-        for part in r["parts"]:
-            if len(part) >= 2:
-                roads.append({"id": r["id"], "class": r["tier"], "basis": r["basis"],
-                              "points": [[round(x, 3), round(y, 3)] for x, y in part]})
-    if not roads:
-        raise SystemExit("no 1984 routes found")
+    inherited = {rid for ids in proposal["routes"]["inherited"].values() for rid in ids}
+    roads = grid_roads(visit["routes"], inherited, json.loads(PLAN_ROADS.read_text(encoding="utf-8")))
 
     doc = {
         "format": 2,
         "generated_by": "pipeline/m3d_historical_zones.py",
         "source": "docs/spikes/scene-review/zoning/core-basin-design-grid.json",
         "proposal": "docs/spikes/scene-review/zoning/core-basin-proposals.json",
+        "plan_roads": "docs/spikes/scene-review/zoning/core-basin-plan-roads.json",
         "date": visit["date"],
         "evidence_status": "design_note",
         "grid": grid["grid"],

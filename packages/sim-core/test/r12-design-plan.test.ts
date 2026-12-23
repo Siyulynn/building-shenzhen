@@ -6,14 +6,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  DESIGN_PLAN_ZONES, HISTORICAL_PLAN, Rng, SAVE_VERSION, cellsOfRuns, createInitialState, createTickSteps,
-  loadGame, openingProtectedCells, parseYM, planZones, plannedRoads, playQuarters, policyNamed, roadClasses,
-  saveFromJson, saveGame, saveToJson, type GameState, type MapPlan, type PlayerAction,
+  DESIGN_PLAN_ZONES, HISTORICAL_PLAN, Rng, SAVE_VERSION, applyTurnAction, cellsOfRuns, createInitialState, createTickSteps,
+  loadGame, openingProtectedCells, parseYM, planZones, post, plannedRoads, playQuarters, policyNamed, roadClasses,
+  saveFromJson, saveGame, saveToJson, type GameState, type MapPlan, type PlayerAction, type RoadClass,
 } from '../src/index.js';
 import { content, params, slice, UNGATED } from './fixtures.js';
 
 const layer = JSON.parse(readFileSync(new URL('../../../data/starts/slice_historical_zones.json', import.meta.url), 'utf8')) as {
   zones: { id: string; use: string; intensity: string; runs: number[][] }[];
+  roads: { id: string; class: RoadClass; points: [number, number][] }[];
 };
 const fresh = (): GameState => createInitialState(slice.init);
 const plan = (zones: MapPlan['zones']): MapPlan => ({
@@ -52,6 +53,28 @@ describe('R12 design-map zones', () => {
     // high intensity waits for its unlock under the real gates
     const high = zoneOf('luohu-high');
     expect(created(planZones(fresh(), slice.tick, plan([{ id: high.id, use: high.use, intensity: 'high', runs: high.runs }])))).toHaveLength(0);
+  });
+});
+
+describe('the 1984 plan draws roads the player can build', () => {
+  it('has only straight runs through cell centres, and the road tool accepts every one at its class', () => {
+    const s = fresh(), steps = createTickSteps(params, UNGATED);
+    post(s, 'grant', 'general', 500_000_000, 'test money');
+    let left = layer.roads.map((r) => ({ ...r, path: r.points.map(([x, y]) => [x - .5, y - .5] as [number, number]) }));
+    expect(left.length).toBeGreaterThan(0);
+    for (const r of left) for (const [i, [x, y]] of r.path.entries()) {
+      expect(Number.isInteger(x) && Number.isInteger(y), r.id).toBe(true);
+      const before = r.path[i - 1];
+      if (before) expect((before[0] === x) !== (before[1] === y), r.id).toBe(true);
+    }
+    // a road may need another of the plan's roads to connect to, so retry until a pass accepts none
+    for (let n = -1; n !== left.length;) {
+      n = left.length;
+      left = left.filter((r) => {
+        try { applyTurnAction(s, { type: 'build_road', path: r.path, class: r.class }, steps); return false; } catch { return true; }
+      });
+    }
+    expect(left.map((r) => r.id)).toEqual([]);
   });
 });
 
@@ -138,6 +161,11 @@ describe('R12 the historical plan follows the design map', () => {
     const classes = roadClasses(end, slice.startNetwork);
     const wenjindu = slice.startNetwork.routes.find((r) => r.id === 'site.dongmen_wenjindu_road')!;
     expect(wenjindu.cells.filter((c) => classes.get(c) !== 'track').length).toBeGreaterThanOrEqual(10);
+    // Shennan East's avenue meets the town's streets without a sand-track link
+    const start = 386 + 377 * w, wide = new Set([start]);
+    for (const c of wide) for (const n of [c - 1, c + 1, c - w, c + w]) if ((classes.get(n) ?? 'track') !== 'track') wide.add(n);
+    expect(wide.has(389 + 377 * w)).toBe(true);
+    expect([391, 392, 393, 394, 395, 396].map((x) => classes.get(x + 375 * w))).toEqual(Array(6).fill('avenue'));
     // The 1984 checkpoint serializes and reloads identically as a v9 save
     const saved = saveGame(end, rng, content);
     expect(saved.header.version).toBe(SAVE_VERSION);
