@@ -27,8 +27,8 @@ const rect = (x0: number, x1: number, y0: number, y1: number): CellRuns => {
   for (let y = y0; y <= y1; y++) runs.push([y, x0, x1]);
   return runs;
 };
-// A 4 × 4 block just south of the temporary Guangshen road (row 346), in area 5: 12 of its cells are buildable.
-const CONNECTED = rect(361, 364, 347, 350);
+// A 4 × 3 block just south of the temporary Guangshen road (row 350): all 12 cells are buildable.
+const CONNECTED = rect(361, 364, 351, 353);
 const organicFirms = (s: GameState, zone?: number) => s.firms.filter((f) => f.origin === 'organic' && (zone === undefined || f.zone === zone));
 const organicM2 = (s: GameState, f: (c: GameState['blocks'][number]['cohorts'][number]) => boolean) =>
   s.blocks.reduce((n, b) => n + b.cohorts.reduce((m, c) => m + (c.builder !== undefined && f(c) ? c.m2 : 0), 0), 0);

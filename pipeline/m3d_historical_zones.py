@@ -69,7 +69,8 @@ def main():
     if not zones:
         raise SystemExit("no proposal zones found")
 
-    # R12: the context areas (civic ground, the park and the yards) are reference areas: drawn, never zoned
+    # R12: the context areas (civic ground, the park and the yards) are reference areas: drawn, never zoned.
+    # Opening historic protection (phase1-slice.md §5.3): the Shenzhenxu old-town core + Shenzhen Theatre footprint.
     context_labels = {c["id"]: c.get("label") for c in proposal["visit"].get("context_areas", [])}
     kinds = {"civic_park": None, "transport_yard": "yard"}
     context = []
@@ -81,6 +82,18 @@ def main():
             "ground_state": c["ground_state"], "cellCount": sum(x1 - x0 + 1 for _, x0, x1 in runs), "runs": runs,
             "label": context_labels.get(c["id"]) or centroid(runs), "claims": c.get("claims", []),
         })
+    old_town_runs = [[372, 387, 388], [373, 387, 390], [374, 386, 390], [375, 385, 390], [376, 386, 390], [377, 387, 388]]
+    context.append({
+        "id": "shenzhenxu-old-town",
+        "name": {"zh": "深圳墟旧城", "en": "Shenzhen market town core"},
+        "kind": "old_town",
+        "ground_state": "inherited_urban",
+        "protected": True,
+        "cellCount": sum(x1 - x0 + 1 for _, x0, x1 in old_town_runs),
+        "runs": old_town_runs,
+        "label": centroid(old_town_runs),
+        "claims": ["site.shenzhen_market_town.exists_1979", "site.shenzhen_theatre.exists_1979", "phase1.map.shenzhenxu_refs"],
+    })
 
     roads = []
     for r in visit["routes"]:

@@ -25,7 +25,7 @@ import { orderCityStructure, orderCofinanced } from './orders.js';
 import { buyPower, powerPool } from './power.js';
 import { ROAD_CLASSES, type RoadClass } from './params.js';
 import { cellsOfRuns, designateZone } from './zones.js';
-import type { Landmark } from './landmarks.js';
+import { openingProtectedCells, type Landmark } from './landmarks.js';
 import { LAND_USES } from './enums.js';
 import type { StartNetwork } from './sites.js';
 
@@ -605,7 +605,8 @@ export function events(p: SliceParams, content: {
           return undefined;
         case 'cofinance':
           if (e.structure !== undefined) {                        // R9 (§5.8): a co-financed works order
-            const o = p.works && content.network ? orderCofinanced(s, p.works, content.network, e.structure, e.area) : undefined;
+            const o = p.works && content.network
+              ? orderCofinanced(s, p.works, content.network, e.structure, e.area, openingProtectedCells(content.landmarks)) : undefined;
             if (!o) { ev('event_action_failed', { action: 'cofinance', by: d.id, reason: `no free site beside a road in area ${e.area}` }); return undefined; }
             cofinancedOrder = o.id;
             ev('cofinanced', { order: o.id, by: d.id });
@@ -674,7 +675,7 @@ export function events(p: SliceParams, content: {
             ev('event_action_failed', { action: 'order_structure', by: d.id, reason: 'a power station is already built or under construction' });
             return undefined;
           }
-          const o = orderCityStructure(s, p.works, content.network, e.structure, e.area);
+          const o = orderCityStructure(s, p.works, content.network, e.structure, e.area, openingProtectedCells(content.landmarks));
           if (o) ev('structure_ordered', { order: o.id, kind: e.structure, budget: o.budget, by: d.id });
           else ev('event_action_failed', { action: 'order_structure', by: d.id, reason: `no free site for a ${e.structure}` });
           return undefined;

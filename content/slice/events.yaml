@@ -327,6 +327,7 @@
       - { id: set_aside, name: { zh: 留作荔枝公园, en: Set aside Lizhi Park } }
       - { id: keep_open, name: { zh: 留给开发, en: Keep the land open for development } }
   on_answer:
+    - { kind: set_aside, site: municipal-civic }
     - { kind: set_aside, site: lizhi-park, option: set_aside }
     - { kind: cost, option: set_aside }
     - { kind: standing, option: set_aside }
@@ -348,6 +349,8 @@
     interrupting: false
     options:
       - { id: noted, name: { zh: 知道了, en: Noted } }
+  on_answer:
+    - { kind: set_aside, site: municipal-civic }
   claims:
     - { id: phase1.site.municipal_government.1981_move, use: design_note }
     - { id: phase1.site.municipal_government.site_choice, use: design_note }

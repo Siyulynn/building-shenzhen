@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  cellsOfRuns, coverFactors, createInitialState, playQuarters, post, playableAreaOf, policyNamed, Rng, zoneBuiltM2, type GameState, type Slice,
+  cellsOfRuns, coverFactors, createInitialState, openingProtectedCells, playQuarters, post, playableAreaOf, policyNamed, Rng, zoneBuiltM2, type GameState, type Slice,
 } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { choose, enqueue, newSession, submit, type Session } from '../src/controller.js';
@@ -50,12 +50,13 @@ const ok = (p: Plan) => { expect(p.kind, JSON.stringify(p).slice(0, 300)).toBe('
 function guangshenBlock(s: GameState, also: (x: number, y: number) => boolean = () => true): [number, number] {
   const g = slice.startNetwork.routes.find((r) => r.id === 'site.guangshen_road')!;
   const roads = new Set(slice.startNetwork.routes.flatMap((r) => r.cells));
+  const prot = openingProtectedCells(slice.tick.landmarks);
   for (const c of g.cells) {
     const [x0, y0] = [c % W + 1, Math.floor(c / W)];
     let fits = playableAreaOf(s, idx(x0, y0)) === 1 && also(x0, y0);
     for (let dy = 0; dy < 3 && fits; dy++) for (let dx = 0; dx < 3 && fits; dx++) {
       const i = idx(x0 + dx, y0 + dy);
-      fits = isBuildable(slice, i) && !roads.has(i) && playableAreaOf(s, i) > 0;
+      fits = isBuildable(slice, i) && !roads.has(i) && !prot.has(i) && playableAreaOf(s, i) > 0;
     }
     if (fits) return [x0, y0];
   }

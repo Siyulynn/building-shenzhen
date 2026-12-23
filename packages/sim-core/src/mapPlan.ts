@@ -16,6 +16,7 @@ import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
 import { developableCells, zoneRoomM2 } from './growth.js';
 import { coverFactors, needsBridge } from './landcover.js';
+import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerPool } from './power.js';
 
 /**
@@ -126,7 +127,8 @@ export function cellsNearRoad(s: GameState, tick: TickContent, area: number, n: 
   for (let i = 0; i < queue.length; i++) for (const x of neighbours(queue[i]!, w)) {
     if (!dist.has(x) && !roads.has(x) && inSorted(a.cells, x)) { dist.set(x, dist.get(queue[i]!)! + 1); queue.push(x); }
   }
-  const ok = (c: number) => !taken.has(c) && (!tick.buildable || inSorted(tick.buildable.cells, c));
+  const prot = openingProtectedCells(tick.landmarks);
+  const ok = (c: number) => !taken.has(c) && !prot.has(c) && (!tick.buildable || inSorted(tick.buildable.cells, c));
   return [...dist].filter(([c]) => ok(c)).sort((p, q) => p[1] - q[1] || p[0] - q[0]).slice(0, n).map(([c]) => c)
     .sort((p, q) => p - q);
 }
@@ -142,7 +144,8 @@ export const gateAllows = (s: GameState, tick: TickContent, a: PlayerAction): bo
  * the plan's entries for them up to it.
  */
 export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later = false): PlayerAction[] {
-  const taken = new Set([...s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)),
+  const prot = openingProtectedCells(tick.landmarks);
+  const taken = new Set([...s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)), ...prot,
     ...plan.roads.flatMap((r) => pathCells(s.grid.width, r) ?? [])]);
   const out: PlayerAction[] = [];
   const gated = (use: LandUse) => !!tick.gates?.some((g) => g.gate === `zone.${use}`);
@@ -219,7 +222,8 @@ function roadOrder(s: GameState, tick: TickContent, p: SliceParams, waypoints: r
   const works = new Set(s.cellWorks.map((x) => x.cell));
   const feet = new Set([...s.structures.map((x) => x.cell), ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
   const playable = (c: number) => s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c));
-  if (new Set(cells).size !== cells.length || cells.some((c) => roads.has(c) || works.has(c) || feet.has(c) || !playable(c))) return 'blocked';
+  const prot = openingProtectedCells(tick.landmarks);
+  if (new Set(cells).size !== cells.length || cells.some((c) => roads.has(c) || works.has(c) || feet.has(c) || prot.has(c) || !playable(c))) return 'blocked';
   const touches = (c: number) => neighbours(c, w).some((n) => roads.has(n));
   if (!touches(cells[0]!) && !touches(cells[cells.length - 1]!)) return 'blocked';
   let cost = 0;
@@ -241,11 +245,12 @@ function structureSite(s: GameState, tick: TickContent, zoneCells: ReadonlySet<n
   const works = new Set(s.cellWorks.map((x) => x.cell));
   const feet = new Set([...s.structures.map((x) => x.cell), ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
   const playable = (c: number) => s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c));
+  const prot = openingProtectedCells(tick.landmarks);
   let best: [number, number] | undefined;
   for (const r of [...new Set([...roads, ...(extraRoads ?? [])])].sort((a, b) => a - b)) {
     if (!neighbours(r, w).some((x) => zoneCells.has(x))) continue;
     for (const c of neighbours(r, w)) {
-      if (roads.has(c) || (!allowZoned && zoned.has(c)) || works.has(c) || feet.has(c) || used.has(c) || !playable(c)) continue;
+      if (roads.has(c) || (!allowZoned && zoned.has(c)) || works.has(c) || feet.has(c) || prot.has(c) || used.has(c) || !playable(c)) continue;
       if (!best || c < best[0]) best = [c, r];
     }
   }

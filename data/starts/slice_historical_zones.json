@@ -566,7 +566,7 @@
       "intensity": "standard",
       "stage": "proposal",
       "ground_state": "built_1984",
-      "cellCount": 33,
+      "cellCount": 32,
       "runs": [
         [
           371,
@@ -602,11 +602,6 @@
           374,
           398,
           403
-        ],
-        [
-          374,
-          405,
-          405
         ]
       ],
       "label": [
@@ -881,6 +876,58 @@
       "claims": [
         "site.wenjindu_crossing.exists_1979",
         "atlas.photo.szlzp.971"
+      ]
+    },
+    {
+      "id": "shenzhenxu-old-town",
+      "name": {
+        "zh": "深圳墟旧城",
+        "en": "Shenzhen market town core"
+      },
+      "kind": "old_town",
+      "ground_state": "inherited_urban",
+      "protected": true,
+      "cellCount": 24,
+      "runs": [
+        [
+          372,
+          387,
+          388
+        ],
+        [
+          373,
+          387,
+          390
+        ],
+        [
+          374,
+          386,
+          390
+        ],
+        [
+          375,
+          385,
+          390
+        ],
+        [
+          376,
+          386,
+          390
+        ],
+        [
+          377,
+          387,
+          388
+        ]
+      ],
+      "label": [
+        388.38,
+        375.08
+      ],
+      "claims": [
+        "site.shenzhen_market_town.exists_1979",
+        "site.shenzhen_theatre.exists_1979",
+        "phase1.map.shenzhenxu_refs"
       ]
     }
   ],

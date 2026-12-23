@@ -1,8 +1,8 @@
 /**
  * The guided opening (R11.1 playtest revision): a small, deterministic set of UI-only steps. It never
  * changes the session; main.ts advances it when the player actually does the step. The suggested
- * block is beside the temporary Guangshen road in the market town (cells 386,376 and 387,376):
- * buildable, in area 1, and fronting the road as a one-cell zone.
+ * block is just south of the town west approach outside the protected Shenzhenxu old town (cells
+ * 384,377 and 385,377): buildable, in area 1, and fronting the road at depth 1.
  *
  * R13 C1: the same panel carries Old Liang's one-time dialogues for the rest of the run. They are
  * purely state-driven (unlocks, the SEZ, the power pool, stalled works, credit, imports, intensity and
@@ -12,13 +12,23 @@
 import type { Session } from './controller.js';
 import type { UiState } from './render.js';
 import { creditView, illegalTargetOf, powerView, pct, readinessView, reviewView, worksCounts } from './views.js';
-import { realIllegalShare, type GameState, type Slice } from '@sz/sim-core';
+import { realIllegalShare, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
-export const STARTER_CELLS: readonly (readonly [number, number])[] = [[386, 376], [387, 376]];
-export const STARTER_FROM: readonly [number, number] = [386, 376];
-export const STARTER_TO: readonly [number, number] = [387, 376];
+export const STARTER_CELLS: readonly (readonly [number, number])[] = [[384, 377], [385, 377]];
+export const STARTER_FROM: readonly [number, number] = [384, 377];
+export const STARTER_TO: readonly [number, number] = [385, 377];
+export const WENJINDU_ROAD_ID = 'site.dongmen_wenjindu_road';
+
+/** Cells on the opening Dongmen–Wenjindu sand track that are still track-class. */
+export function wenjinduTrackCells(s: GameState, slice: Slice): [number, number][] {
+  const route = slice.startNetwork.routes.find((r) => r.id === WENJINDU_ROAD_ID);
+  if (!route) return [];
+  const classes = roadClasses(s, slice.startNetwork);
+  const W = s.grid.width;
+  return route.cells.filter((c) => classes.get(c) === 'track').map((c) => [c % W, Math.floor(c / W)]);
+}
 
 /** A drawer a dialogue can open in one click (the readiness strip has no helper button of its own). */
 export type HelperDrawer = 'building' | 'budget' | 'population' | 'economy' | 'politics';
@@ -32,6 +42,7 @@ export interface Tutorial {
   target?: string;
   waiting: boolean;
   cells?: readonly (readonly [number, number])[];
+  cellLabel?: L;
   action?: 'start' | 'block' | 'done' | 'scrutiny' | 'sez' | 'tip';
   helper?: HelperDrawer;
 }
@@ -49,6 +60,8 @@ const CONTENT: readonly { title: L; body: L }[] = [
 export interface TipDef {
   id: string; title: L; body: L | ((s: GameState) => L);
   when: (s: GameState, slice: Slice) => boolean;
+  cells?: (s: GameState, slice: Slice) => readonly (readonly [number, number])[];
+  cellLabel?: L;
   helper?: HelperDrawer;
   historical?: boolean;
 }
@@ -69,6 +82,10 @@ const unlocked = (s: GameState, key: string) => s.events.unlocked.includes(key);
  * sim state. The opening tutorial and the scrutiny/SEZ panels above are separate, older beats.
  */
 export const TIPS: readonly TipDef[] = [
+  { id: 'wenjindu-road', historical: true,
+    title: S.T.tipWenjinduRoadTitle, body: S.T.tipWenjinduRoadBody,
+    when: (s, slice) => s.turn >= 1 && wenjinduTrackCells(s, slice).length > 0,
+    cells: wenjinduTrackCells, cellLabel: S.T.upgradeHere },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },
@@ -165,9 +182,13 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
     // R13 C1: then Old Liang's next state-driven one-time dialogue, one at a time.
     if (slice) {
       const tip = guidanceTip(x.state, ui.seenTips, slice);
-      if (tip) return { step: 0, tip: tip.id, title: tip.title,
-        body: typeof tip.body === 'function' ? tip.body(x.state) : tip.body, waiting: false,
-        action: 'tip', ...(tip.helper ? { helper: tip.helper } : {}) };
+      if (tip) {
+        const cells = tip.cells?.(x.state, slice);
+        return { step: 0, tip: tip.id, title: tip.title,
+          body: typeof tip.body === 'function' ? tip.body(x.state) : tip.body, waiting: false,
+          action: 'tip', ...(tip.helper ? { helper: tip.helper } : {}),
+          ...(cells?.length ? { cells } : {}), ...(tip.cellLabel ? { cellLabel: tip.cellLabel } : {}) };
+      }
     }
     return undefined;
   }

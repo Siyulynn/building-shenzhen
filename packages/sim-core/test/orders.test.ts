@@ -15,11 +15,10 @@ const W = slice.init.areas.grid.width;
 const at = (x: number, y: number) => y * W + x;
 const apply = (s: GameState, a: PlayerAction) => applyTurnAction(s, a, STEPS);
 const SHANGBU = UNGATED.precedents!.find((p) => p.id === 'precedent.zone.shangbu_industrial')!;
-// The guide sits at rows 370–375, x 349–354; the temporary Guangshen road runs along row 346. A spur south down
-// x 360 from (360,346), over the hill cell (360,347) (a road, not a bridge, since R8a: only water and tidal flats
-// bridge), then west along row 369 fronts the guide's top row: 23 + 10 cells. The phase is that top row.
-const SPUR: [number, number][] = [[360, 347], [360, 369], [350, 369]];
-const SPUR_CELLS = 33;
+// The guide sits at rows 370–375, x 349–354; the temporary Guangshen road runs along row 350. A spur south down
+// x 360 from (360,351), then west along row 369 fronts the guide's top row: 19 + 10 cells. The phase is that top row.
+const SPUR: [number, number][] = [[360, 351], [360, 369], [350, 369]];
+const SPUR_CELLS = 29;
 const PHASE: CellRuns = [[370, 349, 354]];
 const FUND = 5_000_000;
 // R8a (phase1-slice §5.5): the guide's 36 cells are all lowland_farm, so each forms at its class's units and money
@@ -64,7 +63,7 @@ describe('R2 placement validates the map', () => {
     const s = funded();
     expect(() => apply(s, { type: 'build_road', path: [[362, 360], [362, 365]] })).toThrow(/start or end next to a road/);
     expect(() => apply(s, { type: 'build_road', path: [[352, 347], [352, 349]] })).toThrow(/not playable/);
-    expect(() => apply(s, { type: 'build_road', path: [[355, 346], [358, 346]] })).toThrow(/adds no new road/);
+    expect(() => apply(s, { type: 'build_road', path: [[353, 346], [356, 346]] })).toThrow(/adds no new road/);
     expect(() => apply(s, { type: 'build_road', path: [[355, 347], [357, 349]] })).toThrow(/orthogonal/);
     expect(() => apply(s, { type: 'build_road', path: [[0, 0], [0, 1]] })).toThrow(/not playable/);
     expect(s.worksOrders).toEqual([]);
@@ -76,13 +75,15 @@ describe('R2 placement validates the map', () => {
     const o = s.worksOrders[0]!;
     const bridges = o.path!.filter((c) => c.bridge).length, cells = o.path!.length;
     expect(cells).toBe(SPUR_CELLS);
-    expect(landCoverAt(UNGATED.landcover!, at(360, 347))).toBe('hill');
-    expect(o.path![0]).toMatchObject({ cell: at(360, 347), bridge: false });
     expect(o.unitsTotal).toBe((cells - bridges) * WORKS.road.units_per_cell + bridges * WORKS.bridge.units_per_cell);
     expect(o.budget).toBe(Math.round(o.unitsTotal * WORKS.road.yuan_per_cell / WORKS.road.units_per_cell));
     for (const c of o.path!) expect(c.bridge).toBe(needsBridge(UNGATED.landcover!, c.cell));
-    expect(() => apply(s, { type: 'build_road', path: [[361, 350], [362, 350]] })).not.toThrow();   // may branch off a queued road
-    expect(() => apply(s, { type: 'build_road', path: [[360, 349], [360, 352]] })).toThrow(/adds no new road/);
+    // a hill cell (360,347) north of the Guangshen road is a road, not a bridge (R8a: only water and tidal flats bridge)
+    apply(s, { type: 'build_road', path: [[360, 349], [360, 347]] });
+    expect(landCoverAt(UNGATED.landcover!, at(360, 347))).toBe('hill');
+    expect(s.worksOrders[1]!.path!.at(-1)).toMatchObject({ cell: at(360, 347), bridge: false });
+    expect(() => apply(s, { type: 'build_road', path: [[361, 353], [362, 353]] })).not.toThrow();   // may branch off a queued road
+    expect(() => apply(s, { type: 'build_road', path: [[360, 352], [360, 355]] })).toThrow(/adds no new road/);
   });
 
 
@@ -365,29 +366,29 @@ describe('R7 road drags strip the cells that are already road (b&c §13.2)', () 
 
   it('extends a road from a drag that begins on it', () => {
     const s = funded();
-    apply(s, { type: 'build_road', path: [[358, 346], [358, 349]] });   // (358,346) is the Guangshen road
+    apply(s, { type: 'build_road', path: [[360, 350], [360, 353]] });   // (360,350) is the Guangshen road
     const [o, ...rest] = roadOrders(s);
     expect(rest).toEqual([]);
-    expect(cellsOf(o!)).toEqual([at(358, 347), at(358, 348), at(358, 349)]);
+    expect(cellsOf(o!)).toEqual([at(360, 351), at(360, 352), at(360, 353)]);
   });
 
   it('builds both sides of a drag that crosses a road, each from the road outward', () => {
     const s = funded();
-    apply(s, { type: 'build_road', path: [[356, 344], [356, 348]] });
+    apply(s, { type: 'build_road', path: [[361, 348], [361, 352]] });
     const os = roadOrders(s);
-    expect(os.map(cellsOf)).toEqual([[at(356, 345), at(356, 344)], [at(356, 347), at(356, 348)]]);
+    expect(os.map(cellsOf)).toEqual([[at(361, 349), at(361, 348)], [at(361, 351), at(361, 352)]]);
     expect(new Set(os.map((o) => o.id)).size).toBe(2);
     // the preview prices both segments, and only the new cells
-    const p = previewWorks(funded(), WORKS, [{ type: 'build_road', path: [[356, 344], [356, 348]] }], apply);
+    const p = previewWorks(funded(), WORKS, [{ type: 'build_road', path: [[361, 348], [361, 352]] }], apply);
     expect(p.ok && p.orders.map((x) => x.cells)).toEqual([2, 2]);
   });
 
   it('strips a queued path too, and refuses a drag entirely along a road', () => {
     const s = funded();
     apply(s, { type: 'build_road', path: SPUR });
-    apply(s, { type: 'build_road', path: [[359, 348], [361, 348]] });   // crosses the queued spur at (360,348)
-    expect(roadOrders(s).slice(1).map(cellsOf)).toEqual([[at(359, 348)], [at(361, 348)]]);
-    expect(() => apply(s, { type: 'build_road', path: [[355, 346], [357, 346]] })).toThrow(/that drag adds no new road/);
+    apply(s, { type: 'build_road', path: [[359, 352], [361, 352]] });   // crosses the queued spur at (360,352)
+    expect(roadOrders(s).slice(1).map(cellsOf)).toEqual([[at(359, 352)], [at(361, 352)]]);
+    expect(() => apply(s, { type: 'build_road', path: [[353, 346], [355, 346]] })).toThrow(/that drag adds no new road/);
     expect(roadOrders(s)).toHaveLength(3);
   });
 
@@ -402,11 +403,11 @@ describe('R7 road drags strip the cells that are already road (b&c §13.2)', () 
 
   it('cancelling one segment leaves the other', () => {
     const s = funded();
-    apply(s, { type: 'build_road', path: [[356, 344], [356, 348]] });
+    apply(s, { type: 'build_road', path: [[361, 348], [361, 352]] });
     const [a, b] = roadOrders(s);
     apply(s, { type: 'cancel_works', order: a!.id });
     expect(a!.stage).toBe('cancelled');
     expect(b!.stage).toBe('queued');
-    expect(cellsOf(b!)).toEqual([at(356, 347), at(356, 348)]);
+    expect(cellsOf(b!)).toEqual([at(361, 351), at(361, 352)]);
   });
 });

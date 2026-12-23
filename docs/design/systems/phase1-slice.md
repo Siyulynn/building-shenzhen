@@ -128,7 +128,7 @@ Capacity arrives alongside (revision plan §4.5, §5.6): the county core of 200 
 - **1979 is not a blank map.** The start state is built from a register of sites that already existed (§3.1), each flagged on the map with its evidence status.
 - **The SEZ boundary** does not exist at the start. It is drawn onto the map by the establishment event (§7.1), and only cells inside it get SEZ policies afterwards.
 - **Slice areas.** Seven playable areas and two card-only areas, as a **design proposal** (decided 2026-11-23, §13). Their names and roles come from general knowledge and are `lead`.
-  - **Geometry:** each area is a union of whole present-day OSM subdistricts, used as proxies. No subdistrict is split. The areas should be redrawn from period maps (`docs/research/phase1-map-sources.md` §6) once those are in hand.
+  - **Geometry:** each area is a union of whole present-day OSM subdistricts, used as proxies. No subdistrict is split, except Area 7 (`shangbu`), which carries an explicit one-row southern corridor (`extra_runs: [[380, 349, 372]]`) so Shennan Road West can be built along its 1984 line (`y = 380`) without clipping `shangbu-factories`, `municipal-civic` or `lizhi-park`. The areas should be redrawn from period maps (`docs/research/phase1-map-sources.md` §6) once those are in hand.
 
 | # | Area (proposal) | Proxy geometry (whole present-day subdistricts) | Role in the slice | Status |
 |---|---|---|---|---|
@@ -518,7 +518,7 @@ Names are labels. They appear in cards, the briefing and the encyclopedia, and n
 
 **State added by M3a.**
 ```ts
-type LandUse = 'industrial' | 'residential' | 'commercial' | 'reserve' | 'park';   // buildings §2.2's plannedUse; R8b dropped 'public'; R13 C2 adds 'park'
+type LandUse = 'industrial' | 'residential' | 'commercial' | 'reserve' | 'park' | 'civic';   // buildings §2.2's plannedUse; R8b dropped 'public'; R13 C2 adds 'park'; 1984-plan reconciliation adds 'civic'
 type Intensity = 'low' | 'standard' | 'high';                           // R8b: Zone.intensity, absent = standard
 type CellRuns = [number, number, number][];   // [y, x0, x1], inclusive, sorted by y then x0, disjoint: plain JSON
 interface Zone {
@@ -617,15 +617,17 @@ interface Zone {
 - **Migration.** Absent means standard, so a version-5 zone is a standard zone and its migration writes nothing (§5.1's table). A version-5 `public` zone (the starts have none) becomes `reserve` in R8e's migration. `FloorUse` drops `public`.
 - **Later, not now:** zones that differ by firm or product type. This is an open design question for after Phase 1.
 
-**Protected park sites (R13 C2).** `park` is a land use a player never paints. An event designates one on a named content footprint (Lizhi Park, `荔枝公园`, the 24-cell `lizhi-park` record in `data/starts/slice_historical_zones.json`), through the `set_aside` effect (§5.8). The designation:
-- creates a normal `Zone` with `use: 'park'`, a custom bilingual name from the landmark, and `protected: true`, in one month, on the footprint's **non-road** cells; a cell already in a zone, a structure or a works order's site makes the neighbouring event's `site_free` gate false instead;
-- **a road on the footprint is not occupancy (§5.3's edge-road rule):** a road built before the designation stays a road, and the park forms around it, because a road along a park's edge is not the orchard built over. A footprint more than half paved has no park left and cannot be set aside; otherwise the gate needs at least one non-road cell; the Shennan Road's one cell on Lizhi Park's south edge is the motivating case;
+**Protected park, civic and opening historic sites (R13 C2 & 1979/1984 reconciliation).** `park` and `civic` are reserved land uses a player never paints. An event designates them on named content footprints (Lizhi Park `荔枝公园` and the Municipal Compound `市政府院落` in `data/starts/slice_historical_zones.json`), through the `set_aside` effect (§5.8). The designation:
+- creates a normal `Zone` with `use: 'park'` or `use: 'civic'`, a custom bilingual name from the landmark, and `protected: true`, in one month, on the footprint's **non-road** cells; a cell already in a zone, a structure or a works order's site makes the neighbouring event's `site_free` gate false instead;
+- **a road on the footprint is not occupancy (§5.3's edge-road rule):** a road built before the designation stays a road, and the site forms around it, because a road along a park or compound edge is not the ground built over. A footprint more than half paved has no site left and cannot be set aside; otherwise the gate needs at least one non-road cell;
 - is not growth land: `zoneRoomM2`, investor siting, the zoning pass, servicing and the checkpoints skip it, exactly as for `reserve`;
-- is not editable: `create_zone`/`edit_zone` refuse `use: 'park'` (designation is content, not a tool), and `edit_zone`, `remove_zone` and `rename_zone` refuse a `protected` zone; `commit_works` refuses site formation on it and a structure cannot be placed on its cells;
+- is not editable: `create_zone`/`edit_zone` refuse `use: 'park'` and `use: 'civic'` (designation is content, not a tool), and `edit_zone`, `remove_zone` and `rename_zone` refuse a `protected` zone; `commit_works` refuses site formation on it and a structure cannot be placed on its cells;
 - reads `active` on §11.2's constraint ladder, so it is never named as `not_queued`, `waiting` or `no_frontage` by `cellConstraint()` or `mostHeldBack()`;
-- is drawn in park green with its bilingual label on the planning map, and the inspector reads the zone's name and "Park", not "Not in a zone";
+- is drawn solid in its use colour (park green / civic slate-blue) with its bilingual label on the planning map, and the inspector reads the zone's name and protected status, not "Not in a zone";
 - has no save bump: `protected` is optional and a version-9 zone is simply unprotected. The landmark geometry and its name are content (`Slice.tick.landmarks`), never copied into state beyond the zone itself.
-- **Gameplay.** The designation is a civic choice: one `cost`, `standing` and a timed `scrutiny_gain` relief (§5.8's effects), so the park pays back slowly rather than as a growth multiplier. The alternative, keeping the land open, is a real choice: it stays buildable and grows.
+- **Gameplay.** On `event.municipal_compound` (1981-12), the municipal government's move designates `municipal-civic` (`市政府院落`) when free, while keeping Lizhi Park (`lizhi-park`) as the player's civic choice (`cost`, `standing`, timed `scrutiny_gain` relief vs keeping the orchard open for building).
+- **Opening historic protection (Shenzhenxu core):** content footprints marked `protected: true` in `data/starts/slice_historical_zones.json` (the Shenzhenxu old-town core and Shenzhen Theatre site, independent of provisional `slice_landcover.json`) compile into `Slice.tick.protectedCells`. New zoning (`create_zone`, `edit_zone` additions), structure placement (`place_structure`), and non-upgrade road construction (`build_road` on non-road cells) refuse those cells with `cell_protected_site`. Existing opening routes, road upgrades along existing routes, and zones/works already present on older saves remain valid.
+- **1979 start network alignment:** `content/slice/start_network.yaml` keeps smoothed orthogonal 100 m alignments for `kcr_line`, `guangshen_road` (routed off the northern hill ridge), `town_west_approach`, `jiefang_road`, `renmin_road`, `jianshe_road` (reaching Jiefang Road), and adds `site.dongmen_wenjindu_road` (`class: track`, citing `site.dongmen_wenjindu_road.exists_1979`) as the opening sand road linking Dongmen through Hubei to `gateway.wenjindu`, ready to be upgraded to street or avenue as trade grows.
 
 ### 5.4 Named emergence (M3c, held)
 A sketch, not built.

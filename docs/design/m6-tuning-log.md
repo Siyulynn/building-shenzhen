@@ -826,7 +826,7 @@ capacity in the middle.
 ## R13 B2/B4 (per-cell crews and review projects, 2026-11-27)
 
 **B2: the crew model.** `works.crew_per_order: 40` is replaced by `crew_per_cell: 20` and `crew_per_front: 40`. A
-service order's monthly cap is its reached cells � 20 (formed cells still count as fronts; remaining work, materials,
+service order's monthly cap is its reached cells × 20 (formed cells still count as fronts; remaining work, materials,
 money and the pool cap the draw), a road works one front at 40, and a station keeps 30 a month from its 24-month
 schedule. `WorksOrder.crew` remains a flat override; `set_works_crews` accepts up to ten times the per-cell/per-front
 default, and the default clears it. No save version bump.
@@ -837,7 +837,7 @@ aggressive run serviced its large orders several times faster, raised its illega
 state in 1983-06. With it, all five runs reproduce their previous year values. The five goldens change only in
 `params_sha256`, `targets_sha256`, and (aggressive) the review item below.
 
-**Historical calibration.** 20/20 bands; residents 66,902, GDP �50,749,120, spending � revenue 1.132, debt � revenue
+**Historical calibration.** 20/20 bands; residents 66,902, GDP ¥50,749,120, spending ÷ revenue 1.132, debt ÷ revenue
 0.726, bank share 0.517, scrutiny 30.3033 (unchanged from R12.2).
 
 **B4: projects_completed.** A finished project/order counts 1; a live one counts the share of its budget paid in the
@@ -976,3 +976,42 @@ and pass mark stay fixed.
 Remaining band counts: default 15, decline all 12, aggressive 19 (opening spending ratio 1.29455 just
 below 1.29474), historical 20. The event-only M5b two-block fixture cannot meet map-scale targets;
 the veto and carrying-cost tests now use the full mapped historical plan, still requiring a passing raw score.
+
+## 1979 start network & 1984 checkpoint reconciliation (2026-12-23)
+
+**Changes.** Separate from the 2D UI redraw, the opening 1979 map objects and 1984 design plan were reconciled so the
+1984 checkpoint is valid and recreatable as a real `sz-save` v9 state:
+- **1979 start network (`content/slice/start_network.yaml`):** refined the seven opening routes (0 non-playable, 0 hill,
+  0 wet road cells; Shenzhen Theatre kept off-road; `site.jianshe_road` 15 cells) and added the narrow opening
+  Dongmen–Wenjindu sand track (`site.dongmen_wenjindu_road`, `class: track`, citing `site.dongmen_wenjindu_road.exists_1979`),
+  joining Area 4 (Huangbeiling) and `gateway.wenjindu` to the road graph from Turn 0 at track capacity (with a contextual
+  Old Liang tutorial prompt to upgrade it).
+- **Area 7 south row & zero-overlap 1984 plan:** extended Area 7 (`shangbu`) by one row south (`extra_runs: [[380, 349, 372]]`,
+  +24 buildable cells, readiness denominator 1,419 → 1,443) so Shennan Road West runs cleanly on `y = 380` south of
+  `shangbu-factories`, `municipal-civic` and `lizhi-park`, and trimmed `hubei-housing`'s lone orphan cell `(405, 374)`.
+  Every `HISTORICAL_PLAN` road now has zero overlap with `DESIGN_PLAN_ZONES`, `lizhi-park`, `municipal-civic`, and
+  `shenzhenxu-old-town`.
+- **Protected footprints:** added `civic` land use (`LAND_USES`, non-player) so `event.municipal_compound` (and `.built`)
+  designates protected 20-cell `municipal-civic` (`市政府院落`) alongside `lizhi-park` (24 cells); protected the 24-cell
+  `shenzhenxu-old-town` footprint from Turn 0 against new zones, structures and non-upgrade roads while preserving
+  upgrades along existing routes.
+- **Policy updates (`packages/sim-core/src/policies.ts`):** aligned `CORRIDOR_UPGRADES`, `AGGRESSIVE_PLAN.roads[0]`,
+  `LUOHU_STREET` (ending at `[397, 377]` south of the Wenjindu track), `DESIGN_ROADS`/`DESIGN_AVENUES` (including
+  upgrading the Wenjindu track), `HISTORICAL_PLAN.roads_at_once: 3`, and `hubei-housing` `from_turn: 11`.
+
+**Why the goldens move.** Four content hashes move (`areas_sha256`, `landcover_sha256`, `events_sha256`, `network_sha256`).
+Connecting Area 4 on Turn 0 lets Huangbeiling workers reach Area 1/2 vacancies without drawing as many early migrants
+(shifting Turn-0–3 hiring slightly across `default`, `cautious` and `aggressive`), and the zero-overlap 1984 roads +
+Turn-0 `roads_at_once: 3` + Wenjindu upgrades shift the road/servicing schedule in `historical_prologue`:
+
+| Policy (end 1983, seed 1) | Residents | GDP | Spending ÷ revenue | Bands / exit |
+|---|---:|---:|---:|---|
+| `historical_prologue` | 66,372 → 67,971 | ¥51.14M → ¥50.93M | 1.02 → 1.08 | **20/20 pass**, C2 PASS (4/4), C4 PASS (6/6) |
+| `aggressive` | 58,972 → 61,885 | ¥39.69M → ¥40.15M | 1.07 | 19/20 pass (1979 s/r 1.265 vs 1.295 floor), C4 PASS (6/6) |
+| `cautious` | 40,564 → 37,939 | ¥17.15M → ¥15.09M | 0.65 | 15/20 pass (Area 7 +24 cells trims readiness slightly) |
+| `default` | 31,511 → 31,004 | ¥9.31M → ¥9.02M | 0.86 | idle; Area 4 road reach shifts early hiring |
+| `decline_all` | 30,340 (unchanged) | ¥8.33M (unchanged) | 0.53 | idle; content hashes only |
+
+**Verification.** `historical_prologue` (seed 1) reaches `visit@1984-01` with `lizhi-park` (24 cells, protected) and
+`municipal-civic` (20 cells, protected) designated, `shenzhenxu-old-town` untouched, the Wenjindu road upgraded, and
+round-trips cleanly as a `sz-save` v9 checkpoint (`r12-design-plan.test.ts`).

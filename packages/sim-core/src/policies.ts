@@ -140,13 +140,13 @@ export const CAUTIOUS_PLAN: MapPlan = Object.freeze<MapPlan>({
  * three legs, each committed when the money covers it, once the plan's outbound roads are built.
  */
 const CORRIDOR_UPGRADES: MapPlan['upgrades'] = [
-  { path: [[378, 352], [380, 352], [380, 363]], class: 'avenue' }, { path: [[380, 363], [384, 363], [384, 377]], class: 'avenue' },
-  { path: [[384, 377], [386, 377], [386, 390]], class: 'avenue' }];
+  { path: [[378, 352], [380, 352], [380, 363]], class: 'avenue' }, { path: [[380, 363], [384, 363], [384, 375]], class: 'avenue' },
+  { path: [[384, 376], [386, 376], [386, 390]], class: 'avenue' }];
 /**
  * R9 (§5.9): a street into Luohu (area 2) east from Jianshe Road, then north: where the co-financed substation
  * goes. A design road (design_note), not a historical alignment; built beside the Shangbu road from the first turn.
  */
-const LUOHU_STREET: MapPlan['roads'][number] = [[387, 384], [397, 384], [397, 376]];
+const LUOHU_STREET: MapPlan['roads'][number] = [[387, 384], [397, 384], [397, 377]];
 /** R9 (§5.9): the aggressive plan's second Luohu street, east from Jianshe Road along the next block north (design_note). */
 const LUOHU_LANE: MapPlan['roads'][number] = [[387, 380], [396, 380]];
 /**
@@ -157,7 +157,7 @@ const LUOHU_LANE: MapPlan['roads'][number] = [[387, 380], [396, 380]];
 export const AGGRESSIVE_PLAN: MapPlan = Object.freeze<MapPlan>({
   zones: [{ template: 'precedent.zone.shangbu_industrial' }, { use: 'residential', area: 7, cells: 8 }, { use: 'commercial', area: 1, cells: 4 },
     { use: 'industrial', area: 5, cells: 16 }, { use: 'commercial', area: 2, cells: 8 }],   // R10c: Luohu's trading street
-  roads: [[[365, 353], [365, 372], [355, 372]], [[355, 373], [355, 376], [349, 376]], [[355, 371], [355, 369], [351, 369]], LUOHU_STREET, LUOHU_LANE],
+  roads: [[[365, 351], [365, 372], [355, 372]], [[355, 373], [355, 376], [349, 376]], [[355, 371], [355, 369], [351, 369]], LUOHU_STREET, LUOHU_LANE],
   upgrades: CORRIDOR_UPGRADES.map((u) => ({ ...u, from_turn: 12 })),   // R8d: from turn 12, once it has met the limit
   crew_share: 0.5, room_ahead_m2: 40_000, service_crews: 40,           // R13 B2: its pre-R13 servicing pace
   credit_share: 0.4,                                     // R11a: the push leans on the bank harder
@@ -179,7 +179,7 @@ const HISTORICAL_DESIGN: readonly (readonly [string, number, number, number, num
   ['luohu-high', 0, 12, 4, 2],                        // the commercial core, once its avenue and gate allow
   ['shangbu-housing', 10, 37, 4, 1],                  // the later programme: the housing blocks
   ['luohu-housing', 10, 24, 4, 1],                    // the rest of the Luohu package
-  ['hubei-housing', 10, 33, 4, 1],                    // the Hubei frontage
+  ['hubei-housing', 11, 32, 4, 1],                    // the Hubei frontage
   ['shangbu-works', 12, 8, 2, 1],                     // earthworks north of the factories
   ['huangbeiling-works', 12, 15, 3, 1],               // the eastern works
   ['luohu-works', 12, 3, 1, 1],                       // Guomao's site, floors starting
@@ -205,15 +205,24 @@ const designZones = (list: readonly (readonly [string, number, number, number, n
  * Shennan East fronts the Hubei housing and the Huangbeiling works, so the design's Wenjin link is not built.
  */
 const DESIGN_ROADS: MapPlan['roads'] = [
-  [[374, 379], [349, 379]],
-  [[388, 377], [396, 377], [396, 376], [399, 376], [399, 375], [406, 375], [406, 374], [412, 374]],
-  [[354, 378], [354, 365]],
+  [[375, 380], [349, 380]],
+  [[389, 377], [395, 377], [395, 376]],
+  [[400, 375], [405, 375], [405, 374], [412, 374]],
+  [[354, 379], [354, 365]],
+  [[387, 378], [388, 378], [388, 383]],
   [[395, 378], [395, 383]],
   [[387, 388], [394, 388]],
   [[354, 364], [376, 364], [376, 362], [379, 362]],
 ];
-/** R12: Shennan Road and Shennan East are avenues on the design map (dated routes); upgraded once the roads are built. */
-const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [{ path: DESIGN_ROADS[0]!, class: 'avenue' }, { path: DESIGN_ROADS[1]!, class: 'avenue' }];
+/** R12 design-plan upgrades: Shennan West, Shennan East (upgrading the middle sand-track reach), Renmin South and the Wenjindu road. */
+const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
+  { path: DESIGN_ROADS[0]!, class: 'avenue' },
+  { path: DESIGN_ROADS[1]!, class: 'avenue' },
+  { path: [[396, 376], [400, 376]], class: 'avenue' },
+  { path: DESIGN_ROADS[2]!, class: 'avenue' },
+  { path: DESIGN_ROADS[4]!, class: 'avenue' },
+  { path: [[400, 377], [400, 381]], class: 'street' },
+];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);
  * sixteen servicing fronts so the zones are formed side by side, with the economic core weighted; a school in Luohu.
@@ -227,7 +236,7 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
   import_quota: { level: 'open', from_turn: 16 },                         // R11: loosen import approval from its turn 16
   utilities: { headroom_jobs: 200, max_sources: 8, import_kw: 1000, import_from_turn: 2, station_turn: 2, station_area: 7 }, facilities: [['school', 2]],   // R12: in Luohu; the design plan zones nothing in the town
   teams: ['team.outside_soe'], reserve: 750_000,          // R12: the station's first year is kept back until it is placed
-  borrow_until_turn: 3, roads_at_once: 2,
+  borrow_until_turn: 3, roads_at_once: 3,
 });
 
 /**

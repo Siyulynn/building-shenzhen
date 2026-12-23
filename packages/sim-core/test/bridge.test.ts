@@ -16,8 +16,8 @@ const at = (x: number, y: number) => y * W + x;
 const apply = (s: GameState, a: PlayerAction) => applyTurnAction(s, a, STEPS);
 
 // Shangbu (area 7, a readiness area) along the temporary Guangshen road's row 352
-const ZONE: PlayerAction = { type: 'create_zone', use: 'industrial', runs: [[353, 366, 368]] };
-const ROAD_TOWARD: [number, number][] = [[369, 357], [369, 353]];   // drawn toward the network: its end touches row 352
+const ZONE: PlayerAction = { type: 'create_zone', use: 'industrial', runs: [[353, 371, 371], [354, 371, 371], [355, 371, 371]] };
+const ROAD_TOWARD: [number, number][] = [[372, 357], [372, 353]];   // drawn toward the network: its end touches row 352
 const SOURCES: PlayerAction[] = [
   { type: 'place_structure', kind: 'power_substation', cell: [372, 351], attach: [372, 352], priority: 'high' },
 ];
@@ -44,7 +44,7 @@ describe('R4.5 build_road accepts either end', () => {
   it('reverses a path whose last cell touches the network, and still refuses one with neither end touching', () => {
     const s = funded();
     apply(s, { type: 'build_road', path: ROAD_TOWARD });
-    expect(s.worksOrders[0]!.path!.map((c) => c.cell)).toEqual([353, 354, 355, 356, 357].map((y) => at(369, y)));
+    expect(s.worksOrders[0]!.path!.map((c) => c.cell)).toEqual([353, 354, 355, 356, 357].map((y) => at(372, y)));
     expect(() => apply(s, { type: 'build_road', path: [[362, 360], [362, 365]] })).toThrow(/start or end next to a road/);
   });
 });
@@ -93,7 +93,7 @@ describe('R4.5 a placed school feeds its area as an M4 school does', () => {
     const area = (st: GameState) => st.areas.find((a) => a.access === 'playable' && a.cells.includes(at(370, 351)))!;
     const before = area(s0).facilities.schoolPlaces;
     const s = months(s0, 8, new Rng(7), [{ type: 'place_structure', kind: 'facility', facility: 'school', cell: [370, 351],
-      attach: [370, 352], priority: 'high' }]);
+      attach: [370, 350], priority: 'high' }]);
     const o = s.worksOrders[0]!;
     expect(o.stage).toBe('done');
     expect(s.structures).toMatchObject([{ kind: 'facility', facility: 'school', cell: at(370, 351), capacity: F.capacity }]);
@@ -112,13 +112,14 @@ describe('R4.5 a placed school feeds its area as an M4 school does', () => {
   });
 });
 
-describe('R4.5 the start network joins Area 2 to Area 1', () => {
-  it('puts the town and the station in one reach class; areas 4 and 6 stay alone', () => {
+describe('R4.5 the start network joins Area 2 and Area 4 to Area 1', () => {
+  it('puts the town, the station and the Wenjindu corridor in one reach class; area 6 stays alone', () => {
     const c = reachClasses(initial(), slice.startNetwork);
     expect(c.get(2)).toBe(c.get(1));
-    for (const a of [4, 6]) expect([...c].filter(([, k]) => k === c.get(a)).map(([x]) => x)).toEqual([a]);
+    expect(c.get(4)).toBe(c.get(1));
+    expect([...c].filter(([, k]) => k === c.get(6)).map(([x]) => x)).toEqual([6]);
     const jianshe = slice.startNetwork.routes.find((r) => r.id === 'site.jianshe_road')!;
     expect(jianshe).toMatchObject({ kind: 'road', placement: 'temporary' });
-    expect(jianshe.cells.length).toBe(13);
+    expect(jianshe.cells.length).toBe(15);
   });
 });

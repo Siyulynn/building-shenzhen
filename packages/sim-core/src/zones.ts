@@ -65,10 +65,11 @@ function zonedCells(s: GameState, except?: number): Set<number> {
   return taken;
 }
 
-/** The cells of `runs` a stroke may zone: playable and in no other zone (§5.3). The UI clips a stroke with this. */
-export function zoneCellsAllowed(s: GameState, runs: CellRuns, except?: number): CellRuns {
+/** The cells of `runs` a stroke may zone: playable, not protected and in no other zone (§5.3). The UI clips a stroke with this. */
+export function zoneCellsAllowed(s: GameState, runs: CellRuns, except?: number, protectedCells?: ReadonlySet<number>): CellRuns {
   const taken = zonedCells(s, except);
-  return runsOfCells(cellsOfRuns(runs, s.grid).filter((c) => !taken.has(c) && playableAreaOf(s, c) > 0), s.grid.width);
+  return runsOfCells(cellsOfRuns(runs, s.grid)
+    .filter((c) => !taken.has(c) && !protectedCells?.has(c) && playableAreaOf(s, c) > 0), s.grid.width);
 }
 
 /** The playable area holding most of the cells; ties go to the lower area id. */
@@ -85,10 +86,10 @@ function checkUse(use: unknown): LandUse {
   return use as LandUse;
 }
 
-/** A use the player may zone (§5.3): `park` is designated by an event, never painted. */
+/** A use the player may zone (§5.3): `park` and `civic` are designated by events, never painted. */
 function checkPlayerUse(use: LandUse): LandUse {
-  if (use === 'park') {
-    throw new SimValidationError('zone_use_reserved', 'park land is designated by an event, not zoned by the player');
+  if (use === 'park' || use === 'civic') {
+    throw new SimValidationError('zone_use_reserved', `${use} land is designated by an event, not zoned by the player`);
   }
   return use;
 }
@@ -126,11 +127,12 @@ export function designateZone(s: GameState, site: { cells: readonly number[]; us
   return z;
 }
 
-function checkPlaceable(s: GameState, cells: readonly number[], except?: number): void {
+function checkPlaceable(s: GameState, cells: readonly number[], except?: number, protectedCells?: ReadonlySet<number>): void {
   const taken = zonedCells(s, except);
   for (const c of cells) {
     const where = `cell [${c % s.grid.width}, ${Math.floor(c / s.grid.width)}]`;
     if (playableAreaOf(s, c) === 0) throw new SimValidationError('cell_not_playable', `${where} is not in a playable area`, { cell: c });
+    if (protectedCells?.has(c)) throw new SimValidationError('cell_protected_site', `${where} is a protected historic site`, { cell: c });
     if (taken.has(c)) throw new SimValidationError('cell_already_zoned', `${where} is already in another zone`, { cell: c });
   }
 }
@@ -167,7 +169,7 @@ function formedIn(s: GameState, zone: number, cells: readonly number[]): boolean
 }
 
 /** Apply one zone action (§5.3). Throws on an invalid one, changing nothing; the caller logs a valid one. */
-export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: AvenueAt): void {
+export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: AvenueAt, protectedCells?: ReadonlySet<number>): void {
   const find = (id: number) => {
     const z = s.zones.find((x) => x.id === id);
     if (!z) throw new Error(`no zone ${id}`);
@@ -178,7 +180,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       const use = checkPlayerUse(checkUse(a.use));
       const cells = cellsOfRuns(a.runs, s.grid);
       if (!cells.length) throw new SimValidationError('zone_empty', 'a zone needs at least one cell');
-      checkPlaceable(s, cells);
+      checkPlaceable(s, cells, undefined, protectedCells);
       if (a.template !== undefined && typeof a.template !== 'string') throw new Error('a zone template must be a precedent id');
       const k = a.intensity !== undefined ? checkIntensity(s, a.intensity, cells, avenueAt) : undefined;
       const z: Zone = { id: s.nextZoneId, use, runs: [], cellCount: 0, area: 0, created: s.date,
@@ -196,7 +198,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       const here = new Set(current);
       const added = (a.add ? cellsOfRuns(a.add, s.grid) : []).filter((c) => !here.has(c));
       const removed = new Set(a.remove ? cellsOfRuns(a.remove, s.grid) : []);
-      checkPlaceable(s, added, z.id);
+      checkPlaceable(s, added, z.id, protectedCells);
       const cells = [...current, ...added].filter((c) => !removed.has(c)).sort((x, y) => x - y);
       if (!cells.length) throw new Error(`the edit would leave zone ${z.id} empty: remove it instead`);
       const use = a.use !== undefined ? checkPlayerUse(checkUse(a.use)) : z.use;
@@ -365,6 +367,7 @@ const USE_LABEL: Record<LandUse, LocalizedString> = {
   commercial: { zh: '商业区', en: 'commercial zone' },
   reserve: { zh: '储备用地', en: 'reserve land' },
   park: { zh: '公园', en: 'park' },
+  civic: { zh: '机关院落', en: 'civic ground' },
 };
 
 /** A zone's display name: its custom or precedent name, or the generic label from its area, use and id (§5.3). */

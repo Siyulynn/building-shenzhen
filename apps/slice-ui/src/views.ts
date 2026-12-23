@@ -6,7 +6,7 @@
 import {
   FAILURE_CARD, LOAN_CARD, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
-  readiness, firstWaveCards, zoneFrontage,
+  readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
@@ -671,19 +671,20 @@ export function queuedZoneIds(s: GameState, queue: readonly PlayerAction[]): Map
 }
 
 /** Cells a new zone may take: zoneCellsAllowed's clip, less the zones already queued this turn. */
-export function clipZone(s: GameState, queue: readonly PlayerAction[], runs: CellRuns): CellRuns {
+export function clipZone(s: GameState, queue: readonly PlayerAction[], runs: CellRuns, protectedCells?: ReadonlySet<number>): CellRuns {
   const queued = new Set(queue.flatMap((a) => (a.type === 'create_zone' ? cellsOfRuns(a.runs, s.grid) : [])));
-  return zoneCellsAllowed(s, runsOfCells(cellsOfRuns(runs, s.grid).filter((c) => !queued.has(c)), s.grid.width));
+  return zoneCellsAllowed(s, runsOfCells(cellsOfRuns(runs, s.grid).filter((c) => !queued.has(c)), s.grid.width), undefined, protectedCells);
 }
 
 /** A drawn rectangle's cells (inclusive corners), clipped by clipZone. */
-export function previewZone(s: GameState, queue: readonly PlayerAction[], x0: number, y0: number, x1: number, y1: number): CellRuns {
+export function previewZone(s: GameState, queue: readonly PlayerAction[], x0: number, y0: number, x1: number, y1: number,
+  protectedCells?: ReadonlySet<number>): CellRuns {
   const [ax, bx] = [Math.max(0, Math.min(x0, x1)), Math.min(s.grid.width - 1, Math.max(x0, x1))];
   const [ay, by] = [Math.max(0, Math.min(y0, y1)), Math.min(s.grid.height - 1, Math.max(y0, y1))];
   if (ax > bx || ay > by) return [];
   const runs: CellRuns = [];
   for (let y = ay; y <= by; y++) runs.push([y, ax, bx]);
-  return clipZone(s, queue, runs);
+  return clipZone(s, queue, runs, protectedCells);
 }
 
 export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAction[], k: number): L {
@@ -748,7 +749,7 @@ export function ramp(v: number): RGBA {
 }
 export const USE_COLOR: Record<string, RGBA> = {
   industrial: [126, 82, 160, 210], residential: [214, 192, 148, 210], commercial: [54, 96, 160, 210],
-  reserve: [120, 160, 110, 200], park: [64, 132, 72, 220],
+  reserve: [120, 160, 110, 200], park: [64, 132, 72, 220], civic: [128, 132, 158, 220],
 };
 const PLAYABLE: RGBA = [255, 236, 120, 60], CARD_ONLY: RGBA = [200, 150, 80, 60];
 /** R8a (phase1-slice §5.5, §11.1): one colour per land-cover class. */
@@ -1159,7 +1160,10 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
     return buildOrder.waiting ? { rung: 'waiting', why: S.WAITING[buildOrder.waiting] ?? raw(buildOrder.waiting) } : { rung: 'building' };
   }
   const z = k.zoneAt.get(cell);
-  if (!z) return { rung: 'unzoned' };
+  if (!z) {
+    if (openingProtectedCells(slice.tick.landmarks).has(cell)) return { rung: 'unbuildable', why: S.T.protectedOldTown };
+    return { rung: 'unzoned' };
+  }
   // R13 A3: a non-growth zone (reserve) and a road cell are active even before site formation is ordered
   if (!isGrowthUse(z.use)) return { rung: 'active' };
   if (k.spatial.roads.component.has(cell) || k.queuedRoadCells.has(cell)) return { rung: 'active' };
@@ -1294,7 +1298,13 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   if (areaId) v.area = areaName(s, areaId);
   if (lc) v.landCover = S.LAND_COVER[lc] ?? raw(lc);
   if (z) { v.zone = zoneName(s, slice, z.id); v.use = S.LAND_USE[z.use] ?? raw(z.use); v.zoneFloorM2 = zoneBuiltM2(s, z.id); }
-  if (z?.protected) { v.protected = S.T.protectedPark; v.stage = S.T.protectedPark; }
+  if (z?.protected) {
+    const label = z.use === 'civic' ? S.T.protectedCivic : S.T.protectedPark;
+    v.protected = label; v.stage = label;
+  } else if (openingProtectedCells(slice.tick.landmarks).has(cell)) {
+    v.protected = S.T.protectedOldTown;
+    if (!z && !w) v.stage = S.T.protectedOldTown;
+  }
   if (w) v.progress = { done: w.workDone, total: w.workTotal };
   const road = roadOnCell(s, slice, cell);
   if (road) v.roadOnCell = road;

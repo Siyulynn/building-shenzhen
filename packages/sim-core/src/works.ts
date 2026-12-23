@@ -147,11 +147,11 @@ export interface StructurePlacement { kind: StructureKind; cell: number; attach:
 
 /** Record a placed source or facility. The attach cell's road is checked only when supply is derived. */
 /** placeStructure's checks alone: throws on a bad placement, changes nothing. */
-export function checkPlacement(s: GameState, p: StructurePlacement): void {
+export function checkPlacement(s: GameState, p: StructurePlacement, protectedCells?: ReadonlySet<number>): void {
   if (!(STRUCTURE_KINDS as readonly string[]).includes(p.kind)) throw new Error(`unknown structure kind ${p.kind}`);
   if (!onGrid(s, p.cell) || !onGrid(s, p.attach)) throw new SimValidationError('cell_off_grid', 'structure cell off the grid');
-  // R13 C2 (§5.3): a protected park or civic site cannot be built over
-  if (s.zones.some((z) => z.protected && cellsOfRuns(z.runs, s.grid).includes(p.cell))) {
+  // R13 C2 & opening protection (§5.3): a protected park, civic or historic site cannot be built over
+  if (protectedCells?.has(p.cell) || s.zones.some((z) => z.protected && cellsOfRuns(z.runs, s.grid).includes(p.cell))) {
     throw new SimValidationError('cell_protected_site', `cell ${p.cell} is a protected site`, { cell: p.cell });
   }
   if (!s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, p.cell))) {

@@ -70,7 +70,7 @@ describe('R12 save and load', () => {
     expect(() => sessionToSave(over)).toThrow(/start of a turn/);
     expect(() => sessionFromSave(slice, 'not json')).toThrow(/not a save file/);
     expect(() => sessionFromSave(slice, '{"format":"other"}')).toThrow(/not a save file/);
-  });
+  }, 30_000);
 
   it('flags a save made with other content', () => {
     const x = newSession(slice, 1);

@@ -4,7 +4,7 @@
  * scene main.ts hands it (built from sim state and the pure views) and turns pointer events into gestures; it never
  * changes the session. Canvas text is limited to place labels, which stay bilingual (§11.1).
  */
-import { isFormable, landCoverAt, type GameState, type Slice, type StartSite } from '@sz/sim-core';
+import { isFormable, landCoverAt, openingProtectedCells, type GameState, type Slice, type StartSite } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, pickPlan, type GridSize, type Pair } from '@sz/spatial';
 import type { L } from './strings.js';
 import { drawReview, type ReviewInk } from './scene.js';
@@ -246,6 +246,9 @@ export class SliceMap {
       const k = landCoverAt(lc, c);
       if (k === 'lowland_farm') this.farms.add(c);
       else if (k !== undefined && !isFormable(lc, c)) this.nonFormable.set(c, k === 'village' ? 'village' : k === 'hill' ? 'hill' : 'other');
+    }
+    for (const c of openingProtectedCells(slice.tick.landmarks)) {
+      if (!this.nonFormable.has(c)) this.nonFormable.set(c, 'other');
     }
     void terrain(s.grid.width, s.grid.height).then((t) => { this.ground = t; this.request(); });
     this.resize(); this.fitPlayable(s);

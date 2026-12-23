@@ -12,7 +12,7 @@ const PARAMS = { ...params, works: WORKS };
 const STEPS = createTickSteps(PARAMS, UNGATED);
 const apply = (s: GameState, a: PlayerAction) => applyTurnAction(s, a, STEPS);
 const SHANGBU = UNGATED.precedents!.find((p) => p.id === 'precedent.zone.shangbu_industrial')!;
-const SPUR: [number, number][] = [[360, 347], [360, 369], [350, 369]];
+const SPUR: [number, number][] = [[360, 351], [360, 369], [350, 369]];
 const RATE = WORKS.road.yuan_per_cell / WORKS.road.units_per_cell;
 const PACE = WORKS.pace!;
 

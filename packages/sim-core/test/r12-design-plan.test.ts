@@ -6,10 +6,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  DESIGN_PLAN_ZONES, HISTORICAL_PLAN, cellsOfRuns, createInitialState, planZones, plannedRoads,
-  type GameState, type MapPlan, type PlayerAction,
+  DESIGN_PLAN_ZONES, HISTORICAL_PLAN, Rng, SAVE_VERSION, cellsOfRuns, createInitialState, createTickSteps,
+  loadGame, openingProtectedCells, parseYM, planZones, plannedRoads, playQuarters, policyNamed, roadClasses,
+  saveFromJson, saveGame, saveToJson, type GameState, type MapPlan, type PlayerAction,
 } from '../src/index.js';
-import { slice, UNGATED } from './fixtures.js';
+import { content, params, slice, UNGATED } from './fixtures.js';
 
 const layer = JSON.parse(readFileSync(new URL('../../../data/starts/slice_historical_zones.json', import.meta.url), 'utf8')) as {
   zones: { id: string; use: string; intensity: string; runs: number[][] }[];
@@ -70,14 +71,17 @@ describe('R12 the historical plan follows the design map', () => {
   const planRoads = new Set(HISTORICAL_PLAN.roads.flatMap(cellsOf));
   const network = plannedRoads(s, slice.tick);
 
-  it('lays every plan road on playable cells off the design zones and off the start network', () => {
+  it('lays every plan road on playable cells off the design zones, protected landmarks and start network', () => {
+    const protectedLandmarks = new Set([
+      ...openingProtectedCells(slice.tick.landmarks),
+      ...(slice.tick.landmarks ?? []).filter((l) => l.use === 'park' || l.use === 'civic').flatMap((l) => l.cells),
+    ]);
     for (const r of HISTORICAL_PLAN.roads) for (const c of cellsOf(r)) {
       expect(playable(c), `${c % w},${Math.floor(c / w)}`).toBe(true);
       expect(network.has(c), `${c % w},${Math.floor(c / w)} on the network`).toBe(false);
+      expect(designCells.has(c), `${c % w},${Math.floor(c / w)} overlaps design zone`).toBe(false);
+      expect(protectedLandmarks.has(c), `${c % w},${Math.floor(c / w)} overlaps protected landmark`).toBe(false);
     }
-    // the two avenues may cross zones: Shennan West one row north of its line, Shennan East along its line at Huangbeiling
-    const shennanWest = [...cellsOf(HISTORICAL_PLAN.roads[0]!), ...cellsOf(HISTORICAL_PLAN.roads[1]!)];
-    for (const c of planRoads) if (!shennanWest.includes(c)) expect(designCells.has(c), `${c % w},${Math.floor(c / w)}`).toBe(false);
   });
 
   it('gives every zone it draws a road beside it', () => {
@@ -111,4 +115,34 @@ describe('R12 the historical plan follows the design map', () => {
       if (design.ground === 'graded') expect(z.service!, z.id).toBeLessThan(cells);  // earthworks in progress
     }
   });
+
+  it('recreates the 1984 checkpoint through sim-core and round-trips cleanly as a v9 save', () => {
+    const steps = createTickSteps(params, slice.tick);
+    const rng = new Rng(1);
+    const rec = playQuarters(createInitialState(slice.init), rng, steps, policyNamed('historical_prologue', params, 1, slice.tick));
+    const end = rec.final;
+    expect(end.date).toBe(parseYM('1984-01'));
+    expect(end.ended?.reason).toBe('visit');
+    // Lizhi Park (24 cells) and Municipal Government Compound (20 cells) are both designated and protected
+    const park = end.zones.find((z) => z.use === 'park');
+    const civic = end.zones.find((z) => z.use === 'civic');
+    expect(park).toMatchObject({ protected: true, cellCount: 24 });
+    expect(civic).toMatchObject({ protected: true, cellCount: 20 });
+    // Opening Shenzhenxu old-town footprint stays untouched by player zones and structures
+    const oldTown = openingProtectedCells(slice.tick.landmarks);
+    for (const z of end.zones) {
+      for (const c of cellsOfRuns(z.runs, end.grid)) expect(oldTown.has(c)).toBe(false);
+    }
+    for (const st of end.structures) expect(oldTown.has(st.cell)).toBe(false);
+    // Wenjindu crossing approach has been upgraded off narrow track class
+    const classes = roadClasses(end, slice.startNetwork);
+    const wenjindu = slice.startNetwork.routes.find((r) => r.id === 'site.dongmen_wenjindu_road')!;
+    expect(wenjindu.cells.filter((c) => classes.get(c) !== 'track').length).toBeGreaterThanOrEqual(10);
+    // The 1984 checkpoint serializes and reloads identically as a v9 save
+    const saved = saveGame(end, rng, content);
+    expect(saved.header.version).toBe(SAVE_VERSION);
+    const json = saveToJson(saved);
+    const loaded = loadGame(saveFromJson(json));
+    expect(loaded.state).toEqual(end);
+  }, 20_000);
 });

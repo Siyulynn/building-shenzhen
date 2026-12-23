@@ -4,7 +4,7 @@
  * no sim change, no golden run.
  */
 import { describe, expect, it } from 'vitest';
-import { parseYM, type GameState, type Slice, type WorksOrder } from '@sz/sim-core';
+import { openingProtectedCells, parseYM, type GameState, type Slice, type WorksOrder } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { enqueue, newSession, type Session } from '../src/controller.js';
 import {
@@ -149,7 +149,8 @@ describe('R13 B3 — tool flyouts, pre-flight and hover', () => {
   it('gives a structure hover ghost its capacity, attachment and build months before the click', () => {
     const x = opened(base, gate('structure.power_station').requires);
     const s = x.state, W = s.grid.width, roads = roadsOf(s);
-    const cell = [...roads].map((r) => r + 1).find((c) => playable(s, c) && !roads.has(c))!;
+    const prot = openingProtectedCells(slice.tick.landmarks);
+    const cell = [...roads].map((r) => r + 1).find((c) => playable(s, c) && !roads.has(c) && !prot.has(c))!;
     const cx = cell % W, cy = Math.floor(cell / W);
     const plan = planGesture(x, initialUi(slice).opts, { tool: 'station', from: [cx, cy], to: [cx, cy] });
     expect(plan.kind).toBe('actions');

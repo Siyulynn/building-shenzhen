@@ -18,11 +18,11 @@ describe('R8d the road tier and the freight table', () => {
     const fly = renderFlyout({ ...view(x, 'en'), ui: { ...initialUi(slice), tool: 'road' } });
     for (const c of ['track', 'street', 'avenue']) expect(fly).toContain(`data-cls="${c}"`);
     const opts = { use: 'industrial' as const, planOnly: false, facility: 'school' };
-    const plan = planGesture(x, { ...opts, roadClass: 'avenue' }, { tool: 'road', from: [355, 346], to: [358, 346] });
+    const plan = planGesture(x, { ...opts, roadClass: 'avenue' }, { tool: 'road', from: [353, 346], to: [356, 346] });
     expect(plan.kind).toBe('actions');
-    if (plan.kind === 'actions') expect(plan.actions).toEqual([{ type: 'build_road', path: [[355, 346], [358, 346]], class: 'avenue' }]);
+    if (plan.kind === 'actions') expect(plan.actions).toEqual([{ type: 'build_road', path: [[353, 346], [356, 346]], class: 'avenue' }]);
     // a street over the street adds nothing
-    expect(planGesture(x, opts, { tool: 'road', from: [355, 346], to: [358, 346] }).kind).toBe('refused');
+    expect(planGesture(x, opts, { tool: 'road', from: [353, 346], to: [356, 346] }).kind).toBe('refused');
   });
 
   it('lists the four gateways, bilingual in both languages, with their capacities', () => {
