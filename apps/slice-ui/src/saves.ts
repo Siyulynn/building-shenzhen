@@ -7,10 +7,10 @@
  * imported from a file. The wall-clock time on a slot is a label for the player only; the sim never reads it.
  */
 import {
-  createTickSteps, isFinished, loadGame, saveFromJson, saveGame, saveToJson,
+  createTickSteps, loadGame, saveFromJson, saveGame, saveToJson,
   type GameState, type PlayerAction, type SaveContent, type Slice,
 } from '@sz/sim-core';
-import type { Session } from './controller.js';
+import { modeOf, type Session } from './controller.js';
 import { normalizeSeenTips, seedSeenTips, UNLOCK_NOTICES } from './tutorial.js';
 
 export const UI_SAVE_FORMAT = 'sz-slice-ui-save';
@@ -81,7 +81,7 @@ export function sessionFromSave(slice: Slice, text: string): { session: Session;
   const { state, rng } = loadGame(sim, { events: slice.tick.events });
   const known = new Set(state.pendingCards.map((c) => c.id));
   const answers = Object.fromEntries(Object.entries(d.answers ?? {}).filter(([id]) => known.has(id)));
-  const mode = isFinished(state) && !state.pendingCards.some((c) => c.interrupting) ? 'over' : 'turn';
+  const mode = modeOf(state);
   const session: Session = { slice, steps: createTickSteps(slice.params, slice.tick), seed: d.seed, rng, state, mode,
     turnStart: state, answers, queue: d.queue ?? [] };
   // R13 C1: a pre-C1 save keeps the player's stored preference, and its already-passed beats are seeded seen

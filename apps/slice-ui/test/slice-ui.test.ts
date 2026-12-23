@@ -79,7 +79,8 @@ describe('M6c: the controller plays the golden runs', () => {
       const o = { policy, seed: 1, quarters: slice.init.scenario.turns };
       const text = goldenText(runSummary(rec, o, slice.params, slice.tick.fiscal!, slice.content, slice.tick));
       expect(text).toBe(readFileSync(join(ROOT, goldenPath(policy)), 'utf8').replace(/\r\n/g, '\n'));
-      expect(verdictView(x.state, slice)).toBeDefined();
+      if (x.state.ended?.reason === 'visit') expect(verdictView(x.state, slice)).toBeDefined();
+      else expect(x.state.ended?.reason).toBe('recalled');   // R22: an idle run no longer reaches the visit
     });
   }
 });
