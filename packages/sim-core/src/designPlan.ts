@@ -33,7 +33,7 @@ export const DESIGN_PLAN_ZONES: readonly DesignZone[] = Object.freeze([
   { id: 'shuibei', use: 'industrial', intensity: 'low', ground: 'farm',
     runs: [[348, 396, 398], [349, 396, 398], [350, 395, 398], [351, 395, 396], [351, 398, 398], [352, 395, 398]] },
   { id: 'hubei-housing', use: 'residential', intensity: 'standard', ground: 'built',
-    runs: [[371, 410, 413], [372, 398, 404], [372, 409, 413], [373, 398, 404], [373, 408, 409], [373, 411, 411], [374, 398, 403], [374, 405, 405]] },
+    runs: [[371, 410, 413], [372, 398, 404], [372, 409, 413], [373, 398, 404], [373, 408, 409], [373, 411, 411], [374, 398, 403]] },
   { id: 'huangbeiling-works', use: 'industrial', intensity: 'low', ground: 'graded',
     runs: [[375, 406, 416], [376, 405, 416], [377, 405, 414]] },
 ]);

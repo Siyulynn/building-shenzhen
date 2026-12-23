@@ -51,10 +51,10 @@ it('prices the entire reversed, split route and keeps bridge evidence with its o
 
 it('identifies start-road upgrades and honours the class gate', () => {
   const x = newSession(unlocked);
-  const draft = road(x, [355, 346], [358, 346]);
+  const draft = road(x, [353, 346], [356, 346]);
   const options = { ...opts, roadClass: 'avenue' as const };
   expect(reviewPlan(x, options, draft)).toMatchObject({ kind: 'actions', preview: { placements: [
-    { access: 'upgrade', upgrades: [[355, 346], [356, 346], [357, 346], [358, 346]] },
+    { access: 'upgrade', upgrades: [[353, 346], [354, 346], [355, 346], [356, 346]] },
   ] } });
   expect(reviewPlan(newSession(slice), options, draft).kind).toBe('refused');
 });

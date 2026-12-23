@@ -1,0 +1,32 @@
+{
+  "note": "The 1984 plan's own roads redrawn by hand on the 100 m build grid, as [x, y] cell waypoints in straight runs. A design note, not evidence: the traced alignments stay in core-basin-design-grid.json. Class and basis come from the traced route of the same id.",
+  "off_map": {
+    "shangbu-southern-link": "wholly outside the playable areas",
+    "west-riverbank-lane": "15 of its 18 cells are outside the playable areas; the rest join no road"
+  },
+  "roads": [
+    { "id": "shangbu-east-west-corridor", "paths": [[[349, 380], [375, 380]]] },
+    { "id": "market-south-road", "paths": [[[391, 375], [396, 375], [396, 376]], [[389, 377], [395, 377], [395, 376], [400, 376], [400, 375], [405, 375], [405, 374], [412, 374]]] },
+    { "id": "shennan-huangbeiling", "paths": [[[412, 374], [417, 374]]] },
+    { "id": "huaqiang-north", "paths": [[[354, 380], [354, 365]]] },
+    { "id": "renmin-south", "paths": [[[387, 378], [388, 378], [388, 385]]] },
+    { "id": "south-transverse-road", "paths": [[[378, 382], [388, 382]]] },
+    { "id": "east-lowland-link", "paths": [[[395, 384], [395, 379], [412, 379]]] },
+    { "id": "south-east-grid", "paths": [[[388, 382], [395, 382], [395, 379], [400, 379]]] },
+    { "id": "wenjin-link", "paths": [[[401, 367], [401, 375], [400, 375]], [[400, 376], [400, 381]]] },
+    { "id": "hubei-link", "paths": [[[394, 367], [401, 367]]] },
+    { "id": "dongmen-northeast", "paths": [[[391, 372], [394, 372], [394, 363], [401, 363], [401, 356], [408, 356]]] },
+    { "id": "shangbu-grid-south", "paths": [[[349, 378], [363, 378]]] },
+    { "id": "shangbu-grid-middle", "paths": [[[349, 374], [363, 374]]] },
+    { "id": "shangbu-grid-north", "paths": [[[349, 371], [373, 371]]] },
+    { "id": "shangbu-north", "paths": [[[373, 371], [373, 350]]] },
+    { "id": "sungang-west", "paths": [[[354, 364], [382, 364]]] },
+    { "id": "sungang-east", "paths": [[[386, 363], [396, 363]]] },
+    { "id": "hongling-link", "paths": [[[378, 354], [378, 374]]] },
+    { "id": "hongling-approach", "paths": [[[378, 374], [378, 377]]] },
+    { "id": "yannan-lane", "paths": [[[360, 380], [360, 378]]] },
+    { "id": "yanhe-approach", "paths": [[[417, 374], [417, 372]]] },
+    { "id": "guomao-service", "paths": [[[387, 379], [391, 379]]] },
+    { "id": "shangbu-service", "paths": [[[354, 376], [358, 376]]] }
+  ]
+}

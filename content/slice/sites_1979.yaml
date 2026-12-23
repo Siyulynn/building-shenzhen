@@ -127,6 +127,16 @@
     - { id: site.town_west_approach.visible_1980, use: encyclopedia }
   research: [A 1979 or earlier source for the road and its name]
 
+- id: site.dongmen_wenjindu_road   # 1979 sand road east from Jiefang Road through Hubei to Wenjindu crossing
+  name: { zh: 东门—文锦渡沙土路, en: Dongmen–Wenjindu sand road }
+  kind: road
+  area: 4
+  geometry: { kind: unplaced }
+  in_start_state: road
+  claims:
+    - { id: site.dongmen_wenjindu_road.exists_1979, use: encyclopedia }
+  research: [Exact pre-1980 carriageway width and alignment through Hubei to Wenjindu bridge]
+
 - id: site.wenjindu_crossing
   name: { zh: 文锦渡, en: Wenjindu crossing }
   kind: crossing

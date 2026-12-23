@@ -4,7 +4,7 @@
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
 import {
-  cellsOfRuns, expandPath, liveOrder, playableAreaOf, runsOfCells, templateZoneAction,
+  cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
   isFormable, spatialViews, zoneFrontage,
   type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
@@ -237,9 +237,15 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
   if (g.tool === 'road' && !fromArea && !toArea) return refused(S.T.outsidePlayable);
   if ((g.tool === 'power' || g.tool === 'station' || g.tool === 'facility') && !toArea) return refused(S.T.outsidePlayable);
   switch (g.tool) {
-    case 'zone':
-      return zonePlan(x, o, { type: 'create_zone', use: o.use, runs: previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1]),
+    case 'zone': {
+      const protectedCells = openingProtectedCells(x.slice.tick.landmarks);
+      const runs = previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1], protectedCells);
+      if (!runs.length && previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1]).length > 0) {
+        return refused(S.VALIDATION_ERROR.cell_protected_site);
+      }
+      return zonePlan(x, o, { type: 'create_zone', use: o.use, runs,
         ...(o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}) });
+    }
     case 'road': {
       const path = g.path?.map(([cx, cy]): [number, number] => [cx, cy]) ?? roadWaypoints(g.from, g.to);
       const cls = o.roadClass && o.roadClass !== 'street' ? { class: o.roadClass } : {};
@@ -299,7 +305,7 @@ export function guidePlan(x: Session, o: ToolOptions, p: Precedent): Plan {
   if (x.mode !== 'turn') return refused(S.T.turnStartOnly);
   let a: PlayerAction & { type: 'create_zone' };
   try { a = templateZoneAction(x.state, p); } catch (e) { return refused(S.T.refused, (e as Error).message); }
-  return zonePlan(x, o, { ...a, runs: clipZone(x.state, x.queue, a.runs) });
+  return zonePlan(x, o, { ...a, runs: clipZone(x.state, x.queue, a.runs, openingProtectedCells(x.slice.tick.landmarks)) });
 }
 
 /** Put a plan into the session: queue its actions, or remove the queued action it names. */

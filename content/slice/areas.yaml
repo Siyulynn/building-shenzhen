@@ -38,6 +38,9 @@
   name: { zh: 上步, en: Shangbu }
   access: playable
   proxy_subdistricts: [华强北, 园岭]
+  # Shennan Road West corridor (y=380, cols 349..372, joining Area 3 at 373,380): keeps the 1984 avenue cleanly
+  # south of shangbu-factories, municipal-civic and lizhi-park (phase1-slice.md §3).
+  extra_runs: [[380, 349, 372]]
 - id: 8
   key: shekou
   name: { zh: 蛇口工业区, en: Shekou Industrial Zone }

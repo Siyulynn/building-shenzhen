@@ -23,6 +23,7 @@ export interface WorksContent {
   params: SliceParams; works: WorksParams; network: StartNetwork; buildable?: { cells: Uint32Array };
   landcover?: LandCover;                  // R8a (§5.5): a cell's formation units and compensation, and which roads bridge
   freight?: FreightContent;               // R8d (§5.12): construction materials through the mainland gateways
+  protectedCells?: ReadonlySet<number>;   // §5.3: opening protected historic cells (e.g. Shenzhenxu core)
   vector?: {                              // R15 controlled session: every order uses vector assets
     area(o: WorksOrder): number | undefined;
     usable(o: WorksOrder): number;
@@ -374,6 +375,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
       continue;
     }
     if (!playable(s, c)) throw new SimValidationError('cell_not_playable', `cell ${c} is not playable land`, { cell: c });
+    if (wc.protectedCells?.has(c)) throw new SimValidationError('cell_protected_site', `cell ${c} is a protected historic site`, { cell: c });
     if (feet.has(c)) throw new SimValidationError('cell_holds_structure', `cell ${c} holds a structure`, { cell: c });
     if (works.has(c)) throw new SimValidationError('cell_has_works', `cell ${c} has works`, { cell: c });
     run.push(c);
@@ -425,7 +427,7 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   const sp = structureParams(wc.works, a.kind, a.facility);
   const placement: StructurePlacement = { kind: a.kind, cell, attach, capacity: sp.capacity,
     ...(a.kind === 'facility' ? { facility: a.facility } : {}) };
-  checkPlacement(s, placement);
+  checkPlacement(s, placement, wc.protectedCells);
   if (roadSet(s, wc.network).has(cell) || queuedPath(s).has(cell)) {
     throw new SimValidationError('cell_is_road', `cell ${cell} is a road`, { cell });
   }
@@ -450,12 +452,13 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
  * not zoned, with no works, path or structure; undefined when the area has none. Its attach cell is its lowest road
  * neighbour. Shared by the co-financed order and R13 C2's city-funded one.
  */
-function freeStructureSite(s: GameState, net: StartNetwork, a: GameState['areas'][number]): { cell: number; attach: number } | undefined {
+function freeStructureSite(s: GameState, net: StartNetwork, a: GameState['areas'][number],
+  protectedCells?: ReadonlySet<number>): { cell: number; attach: number } | undefined {
   const roads = roadSet(s, net), path = queuedPath(s), feet = footprints(s);
   const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
   const works = new Set(s.cellWorks.map((x) => x.cell));
   for (const cell of a.cells) {                                    // area cells are sorted
-    if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell)) continue;
+    if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell) || protectedCells?.has(cell)) continue;
     const attach = neighbours(cell, s.grid.width, s.grid.height).filter((c) => roads.has(c)).sort((x, y) => x - y)[0];
     if (attach === undefined) continue;
     return { cell, attach };
@@ -468,14 +471,15 @@ function freeStructureSite(s: GameState, net: StartNetwork, a: GameState['areas'
  * built), not zoned, with no works, path or structure; attached to its lowest road neighbour. Budget, spending and
  * forex 0; its crew comes from the pool. Undefined, ordering nothing, when the area has no such cell.
  */
-export function orderCofinanced(s: GameState, w: WorksParams, net: StartNetwork, kind: StructureKind, area: number): WorksOrder | undefined {
+export function orderCofinanced(s: GameState, w: WorksParams, net: StartNetwork, kind: StructureKind, area: number,
+  protectedCells?: ReadonlySet<number>): WorksOrder | undefined {
   const a = s.areas.find((x) => x.id === area && x.access === 'playable');
   if (!a) return undefined;
-  const site = freeStructureSite(s, net, a);
+  const site = freeStructureSite(s, net, a, protectedCells);
   if (!site) return undefined;
   const sp = structureParams(w, kind);
   const placement: StructurePlacement = { kind, cell: site.cell, attach: site.attach, capacity: sp.capacity };
-  checkPlacement(s, placement);
+  checkPlacement(s, placement, protectedCells);
   const o: WorksOrder = { id: s.nextOrderId++, kind: 'structure', priority: 'normal', paused: false, committed: s.date,
     stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement, cofinanced: true };
   s.worksOrders.push(o);
@@ -487,17 +491,18 @@ export function orderCofinanced(s: GameState, w: WorksParams, net: StartNetwork,
  * playable area. Its budget is the works rate, paid as the work is done, and its forex is drawn at commit. Undefined,
  * ordering nothing, when no playable area has a site or the forex quota cannot cover it.
  */
-export function orderCityStructure(s: GameState, w: WorksParams, net: StartNetwork, kind: StructureKind, area?: number): WorksOrder | undefined {
+export function orderCityStructure(s: GameState, w: WorksParams, net: StartNetwork, kind: StructureKind, area?: number,
+  protectedCells?: ReadonlySet<number>): WorksOrder | undefined {
   const areas = s.areas.filter((a) => a.access === 'playable')
     .sort((a, b) => (a.id === area ? -1 : b.id === area ? 1 : a.id - b.id));
   const sp = structureParams(w, kind);
   const fx = sp.forex_usd ?? 0;
   if (fx > s.fiscal.balances.forex) return undefined;
   for (const a of areas) {
-    const site = freeStructureSite(s, net, a);
+    const site = freeStructureSite(s, net, a, protectedCells);
     if (!site) continue;
     const placement: StructurePlacement = { kind, cell: site.cell, attach: site.attach, capacity: sp.capacity };
-    checkPlacement(s, placement);
+    checkPlacement(s, placement, protectedCells);
     const o: WorksOrder = { id: s.nextOrderId++, kind: 'structure', priority: 'normal', paused: false, committed: s.date,
       stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement };
     o.budget = costTo(o, w, sp.units);

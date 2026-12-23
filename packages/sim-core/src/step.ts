@@ -28,6 +28,8 @@ export interface TickStep {
   afterAction?(state: GameState, action: PlayerAction): void;
   /** R8b (§5.3): whether an avenue touches these cells, for a high zone; the construction step gives it */
   avenueAt?: AvenueAt;
+  /** §5.3: opening protected historic cells refused by zoning, structures and non-upgrade roads */
+  protectedCells?: ReadonlySet<number>;
   /** R9 (§5.8): why a turn action is refused before it applies (the tool gates); the events step gives it */
   refuse?(state: GameState, action: PlayerAction): string | Error | undefined;
 }
@@ -89,7 +91,7 @@ export function applyTurnAction(s: GameState, action: PlayerAction, steps: reado
     if (!(PERMIT_REGIMES as readonly string[]).includes(action.regime)) throw new Error(`unknown permit regime ${action.regime}`);
     s.policy.permitRegime = action.regime;
   } else if (isZoneAction(action)) {
-    applyZoneAction(s, action, steps.find((st) => st.avenueAt)?.avenueAt);
+    applyZoneAction(s, action, steps.find((st) => st.avenueAt)?.avenueAt, steps.find((st) => st.protectedCells)?.protectedCells);
   } else if (!steps.some((st) => st.act?.(s, action))) {
     throw new Error(`unknown action type ${(action as { type: string }).type}`);
   }

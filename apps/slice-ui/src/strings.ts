@@ -85,7 +85,7 @@ export const AREA = l('片区', 'Area');
 
 export const LAND_USE: Readonly<Record<string, L>> = {
   industrial: l('工业', 'Industrial'), residential: l('居住', 'Residential'), commercial: l('商业', 'Commercial'),
-  reserve: l('储备', 'Reserve'), park: l('公园', 'Park'),
+  reserve: l('储备', 'Reserve'), park: l('公园', 'Park'), civic: l('机关院落', 'Civic'),
 };
 export const ENFORCEMENT: Readonly<Record<string, L>> = { low: l('低', 'Low'), medium: l('中', 'Medium'), high: l('高', 'High') };
 /** R10d (phase1-slice §5.13): the import quota setting. */
@@ -399,6 +399,9 @@ export const T = {
   perCell: l('本格的事实', 'This cell'), heldBackBy: l('受制于', 'Held back by'),
   notZoned: l('不在区块内', 'Not in a zone'), depth: l('临路深度', 'Frontage depth'),
   protectedPark: l('保护公园', 'Protected park'),
+  protectedCivic: l('市政机关保护用地', 'Protected civic ground'),
+  protectedOldTown: l('老街历史保护区', 'Protected old town'),
+  upgradeHere: l('升级此路', 'Upgrade this road'),
   workFinished: l('完工情况', 'Where work finished'), heldBackArea: l('最受制约的片区', 'The area most held back'),
   nothingHeld: l('没有受制约的片区', 'Nothing is held back'), noWorkFinished: l('上季度没有完工的工程', 'No work finished last quarter'),
   toMap: l('回到地图', 'To the map'), servicedCells: l('格土地平整完成', 'cells formed'), roadCells: l('格道路', 'road cells'),
@@ -646,6 +649,9 @@ export const T = {
   margin: l('余量', 'Margin'),
   reviewTargetsAll: l('今年全部考核指标', "This year's targets"),
   // R13 C1: the one-time Old Liang dialogues (state-driven, never a calendar branch)
+  tipWenjinduRoadTitle: l('把去口岸的沙土路修宽', 'Upgrade the crossing road'),
+  tipWenjinduRoadBody: l('东门往东通向口岸的那条还是土路，运力很低。趁早用道路工具顺着原路拖一遍，升成街道或大道，往后出口货运才不会卡在半道上。',
+    'The road running east from the market town to the border crossing is still a narrow track with low freight capacity. Drag along it with the Roads tool to upgrade it to a street or avenue before export traffic bottlenecks there.'),
   tipCorpsTitle: l('人要来了', 'People are coming'),
   tipCorpsBody: l('居住区、公共设施和施工队都开放了。先盖住房，再接工人——右下角的“缺住房”往上走，就是有人被挡在城外。学校、诊所这类公共设施也别落下，企业招工看的就是这些。',
     'Residential zones, facilities and contracting teams are open. Build housing before you bring in more workers: when Turned away rises at the bottom right, people are being stopped at the gate. Do not skip facilities such as schools and clinics; firms look at them when they hire.'),
@@ -709,9 +715,9 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   power_import_cap: l('购电线路已达上限', 'Power import line is at capacity'),
   crews_over_max: l('单个工程施工队数量已达上限', 'Crews per order exceed the allowed limit'),
   attach_not_adjacent: l('接入点必须紧邻设施所在格', 'The road attachment must be adjacent to the structure cell'),
-  zone_protected: l('这里是保护公园，不能修改或取消', 'This is a protected park: it cannot be changed or removed'),
-  zone_use_reserved: l('公园用地由城市事件划定，不能手工圈地', 'Park land is set aside by an event, not painted as a zone'),
-  cell_protected_site: l('这里是保护公园，不能建设', 'This is a protected park: nothing can be built on it'),
+  zone_protected: l('这里是保护用地，不能修改或取消', 'This is protected land: it cannot be changed or removed'),
+  zone_use_reserved: l('公园与机关保护用地由事件划定，不能手工圈地', 'Park and civic land is set aside by an event, not painted as a zone'),
+  cell_protected_site: l('这里是保护用地，不能建设', 'This is protected land: nothing can be built on it'),
   gate_locked: l('尚未开放', 'Locked'),
 };
 
@@ -749,8 +755,8 @@ export const BADGE: Readonly<Record<string, L>> = {
   // R9 (§11.2): a key that opens tool gates, a timed modifier and its shift
   opens: l('开放：', 'Opens '), months: l('个月', 'months'), monthsFor: l('，为期', ' for'),
   sooner: l('提前结束', 'end sooner by'), later: l('推迟结束', 'end later by'), effectsOf: l('的影响', "'s effects"),
-  // R13 C2 (§5.8): the park designation, a city-funded structure and purchased power
-  setAside: l('留作保护公园：', 'Sets aside: '), ordersStructure: l('立项建设：', 'Orders: '),
+  // R13 C2 (§5.8): a protected landmark designation, a city-funded structure and purchased power
+  setAside: l('留作保护用地：', 'Sets aside: '), ordersStructure: l('立项建设：', 'Orders: '),
   buyPower: l('购买电力', 'Buys power'),
 };
 

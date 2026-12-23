@@ -6,13 +6,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  DESIGN_PLAN_ZONES, HISTORICAL_PLAN, cellsOfRuns, createInitialState, planZones, plannedRoads,
-  type GameState, type MapPlan, type PlayerAction,
+  DESIGN_PLAN_ZONES, HISTORICAL_PLAN, Rng, SAVE_VERSION, applyTurnAction, cellsOfRuns, createInitialState, createTickSteps,
+  loadGame, openingProtectedCells, parseYM, planZones, post, plannedRoads, playQuarters, policyNamed, roadClasses,
+  saveFromJson, saveGame, saveToJson, type GameState, type MapPlan, type PlayerAction, type RoadClass,
 } from '../src/index.js';
-import { slice, UNGATED } from './fixtures.js';
+import { content, params, slice, UNGATED } from './fixtures.js';
 
 const layer = JSON.parse(readFileSync(new URL('../../../data/starts/slice_historical_zones.json', import.meta.url), 'utf8')) as {
   zones: { id: string; use: string; intensity: string; runs: number[][] }[];
+  roads: { id: string; class: RoadClass; points: [number, number][] }[];
 };
 const fresh = (): GameState => createInitialState(slice.init);
 const plan = (zones: MapPlan['zones']): MapPlan => ({
@@ -54,6 +56,28 @@ describe('R12 design-map zones', () => {
   });
 });
 
+describe('the 1984 plan draws roads the player can build', () => {
+  it('has only straight runs through cell centres, and the road tool accepts every one at its class', () => {
+    const s = fresh(), steps = createTickSteps(params, UNGATED);
+    post(s, 'grant', 'general', 500_000_000, 'test money');
+    let left = layer.roads.map((r) => ({ ...r, path: r.points.map(([x, y]) => [x - .5, y - .5] as [number, number]) }));
+    expect(left.length).toBeGreaterThan(0);
+    for (const r of left) for (const [i, [x, y]] of r.path.entries()) {
+      expect(Number.isInteger(x) && Number.isInteger(y), r.id).toBe(true);
+      const before = r.path[i - 1];
+      if (before) expect((before[0] === x) !== (before[1] === y), r.id).toBe(true);
+    }
+    // a road may need another of the plan's roads to connect to, so retry until a pass accepts none
+    for (let n = -1; n !== left.length;) {
+      n = left.length;
+      left = left.filter((r) => {
+        try { applyTurnAction(s, { type: 'build_road', path: r.path, class: r.class }, steps); return false; } catch { return true; }
+      });
+    }
+    expect(left.map((r) => r.id)).toEqual([]);
+  });
+});
+
 describe('R12 the historical plan follows the design map', () => {
   const s = fresh(), w = s.grid.width;
   const cellsOf = (path: readonly (readonly [number, number])[]) => {
@@ -70,14 +94,17 @@ describe('R12 the historical plan follows the design map', () => {
   const planRoads = new Set(HISTORICAL_PLAN.roads.flatMap(cellsOf));
   const network = plannedRoads(s, slice.tick);
 
-  it('lays every plan road on playable cells off the design zones and off the start network', () => {
+  it('lays every plan road on playable cells off the design zones, protected landmarks and start network', () => {
+    const protectedLandmarks = new Set([
+      ...openingProtectedCells(slice.tick.landmarks),
+      ...(slice.tick.landmarks ?? []).filter((l) => l.use === 'park' || l.use === 'civic').flatMap((l) => l.cells),
+    ]);
     for (const r of HISTORICAL_PLAN.roads) for (const c of cellsOf(r)) {
       expect(playable(c), `${c % w},${Math.floor(c / w)}`).toBe(true);
       expect(network.has(c), `${c % w},${Math.floor(c / w)} on the network`).toBe(false);
+      expect(designCells.has(c), `${c % w},${Math.floor(c / w)} overlaps design zone`).toBe(false);
+      expect(protectedLandmarks.has(c), `${c % w},${Math.floor(c / w)} overlaps protected landmark`).toBe(false);
     }
-    // the two avenues may cross zones: Shennan West one row north of its line, Shennan East along its line at Huangbeiling
-    const shennanWest = [...cellsOf(HISTORICAL_PLAN.roads[0]!), ...cellsOf(HISTORICAL_PLAN.roads[1]!)];
-    for (const c of planRoads) if (!shennanWest.includes(c)) expect(designCells.has(c), `${c % w},${Math.floor(c / w)}`).toBe(false);
   });
 
   it('gives every zone it draws a road beside it', () => {
@@ -111,4 +138,39 @@ describe('R12 the historical plan follows the design map', () => {
       if (design.ground === 'graded') expect(z.service!, z.id).toBeLessThan(cells);  // earthworks in progress
     }
   });
+
+  it('recreates the 1984 checkpoint through sim-core and round-trips cleanly as a v9 save', () => {
+    const steps = createTickSteps(params, slice.tick);
+    const rng = new Rng(1);
+    const rec = playQuarters(createInitialState(slice.init), rng, steps, policyNamed('historical_prologue', params, 1, slice.tick));
+    const end = rec.final;
+    expect(end.date).toBe(parseYM('1984-01'));
+    expect(end.ended?.reason).toBe('visit');
+    // Lizhi Park (24 cells) and Municipal Government Compound (20 cells) are both designated and protected
+    const park = end.zones.find((z) => z.use === 'park');
+    const civic = end.zones.find((z) => z.use === 'civic');
+    expect(park).toMatchObject({ protected: true, cellCount: 24 });
+    expect(civic).toMatchObject({ protected: true, cellCount: 20 });
+    // Opening Shenzhenxu old-town footprint stays untouched by player zones and structures
+    const oldTown = openingProtectedCells(slice.tick.landmarks);
+    for (const z of end.zones) {
+      for (const c of cellsOfRuns(z.runs, end.grid)) expect(oldTown.has(c)).toBe(false);
+    }
+    for (const st of end.structures) expect(oldTown.has(st.cell)).toBe(false);
+    // Wenjindu crossing approach has been upgraded off narrow track class
+    const classes = roadClasses(end, slice.startNetwork);
+    const wenjindu = slice.startNetwork.routes.find((r) => r.id === 'site.dongmen_wenjindu_road')!;
+    expect(wenjindu.cells.filter((c) => classes.get(c) !== 'track').length).toBeGreaterThanOrEqual(10);
+    // Shennan East's avenue meets the town's streets without a sand-track link
+    const start = 386 + 377 * w, wide = new Set([start]);
+    for (const c of wide) for (const n of [c - 1, c + 1, c - w, c + w]) if ((classes.get(n) ?? 'track') !== 'track') wide.add(n);
+    expect(wide.has(389 + 377 * w)).toBe(true);
+    expect([391, 392, 393, 394, 395, 396].map((x) => classes.get(x + 375 * w))).toEqual(Array(6).fill('avenue'));
+    // The 1984 checkpoint serializes and reloads identically as a v9 save
+    const saved = saveGame(end, rng, content);
+    expect(saved.header.version).toBe(SAVE_VERSION);
+    const json = saveToJson(saved);
+    const loaded = loadGame(saveFromJson(json));
+    expect(loaded.state).toEqual(end);
+  }, 20_000);
 });

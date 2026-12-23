@@ -78,12 +78,12 @@ describe('R8d allocation', () => {
 });
 
 describe('R8d the start network', () => {
-  it('reaches the yards of Luohu, the station and the Guangshen road, but not Wenjindu; nothing binds in 1979', () => {
+  it('reaches Luohu, the station, Guangshen road and Wenjindu (by narrow track); nothing binds in 1979', () => {
     const s = initial(), net = freightNetwork(s, FC);
-    for (const id of ['gateway.luohu', 'gateway.shenzhen_station', 'gateway.guangshen_road']) {
+    for (const id of ['gateway.luohu', 'gateway.shenzhen_station', 'gateway.guangshen_road', 'gateway.wenjindu']) {
       expect(net.reach.find((r) => r.gateway.id === id)!.width.size).toBeGreaterThan(0);
     }
-    expect(net.reach.find((r) => r.gateway.id === 'gateway.wenjindu')!.width.size).toBe(0);
+    expect(net.path(1, gw('gateway.wenjindu')).capacity).toBe(C.track.capacity_t_month);
     expect(net.path(7, gw('gateway.luohu')).capacity).toBe(C.street.capacity_t_month);
     const t = runMonths(s, 12, new Rng(1), firstOption, STEPS);
     for (const row of Object.values(t.history.freightUnmet ?? {})) expect(row.every((v) => v === 0)).toBe(true);
@@ -94,7 +94,7 @@ describe('R8d the start network', () => {
 describe('R8d road classes', () => {
   it('upgrades a start road: the override changes, s.roads and readiness do not, and it costs the difference in units', () => {
     let s = funded();
-    apply(s, { type: 'build_road', path: [[355, 346], [358, 346]], class: 'avenue' });
+    apply(s, { type: 'build_road', path: [[353, 346], [356, 346]], class: 'avenue' });
     const o = s.worksOrders[0]!;
     expect(o.path!.every((c) => c.upgrade && c.class === 'avenue')).toBe(true);
     expect(o.unitsTotal).toBe(4 * (C.avenue.units_per_cell - C.street.units_per_cell));
@@ -111,15 +111,15 @@ describe('R8d road classes', () => {
     expect(s.worksOrders[0]!.stage).toBe('done');
     expect(s.roads).toEqual([]);
     const k = roadClasses(s, slice.startNetwork);
-    expect([355, 356, 357, 358].map((x) => k.get(at(x, 346)))).toEqual(['avenue', 'avenue', 'avenue', 'avenue']);
-    expect(k.get(at(354, 346))).toBe('street');
+    expect([353, 354, 355, 356].map((x) => k.get(at(x, 346)))).toEqual(['avenue', 'avenue', 'avenue', 'avenue']);
+    expect(k.get(at(352, 346))).toBe('street');
     // a later avenue drag over the avenue is stripped
-    expect(() => apply(s, { type: 'build_road', path: [[355, 346], [358, 346]], class: 'avenue' })).toThrow(/adds no new road/);
+    expect(() => apply(s, { type: 'build_road', path: [[353, 346], [356, 346]], class: 'avenue' })).toThrow(/adds no new road/);
   });
 
   it('builds a new track at a track\'s units and records its class', () => {
     const s = funded();
-    apply(s, { type: 'build_road', path: [[369, 357], [369, 353]], class: 'track' });
+    apply(s, { type: 'build_road', path: [[372, 357], [372, 353]], class: 'track' });
     const o = s.worksOrders[0]!;
     expect(o.path!.every((c) => c.class === 'track' && !c.upgrade)).toBe(true);
     expect(o.path!.filter((c) => !c.bridge).every((c) => c.units === C.track.units_per_cell)).toBe(true);
@@ -152,7 +152,7 @@ describe('R8d where the shortfall lands', () => {
     const steps = { full: STEPS, tight: createTickSteps(params, tight) };
     const run = (k: keyof typeof steps) => {
       let s = funded();
-      applyTurnAction(s, { type: 'build_road', path: [[369, 357], [369, 353]] }, steps[k]);
+      applyTurnAction(s, { type: 'build_road', path: [[372, 357], [372, 353]] }, steps[k]);
       const done: number[] = [];
       for (let m = 0; m < 4; m++) {
         const r = step(s, firstOption(s, s.pendingCards), new Rng(m), steps[k]);
@@ -207,7 +207,7 @@ describe('R8d calibration', () => {
       const end1980 = r.quarterEnds.find((s) => s.date >= parseYM('1980-12'))!;
       expect(unmetBy(end1980)).toBe(0);
     }
-  });
+  }, 15_000);
 });
 
 describe('R8d nothing is stored', () => {

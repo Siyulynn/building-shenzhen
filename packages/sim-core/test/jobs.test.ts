@@ -18,8 +18,8 @@ const rect = (x0: number, x1: number, y0: number, y1: number): CellRuns => {
   for (let y = y0; y <= y1; y++) runs.push([y, x0, x1]);
   return runs;
 };
-// a 4 × 4 block just south of the temporary Guangshen road (row 346), in area 5 (as in R3's tests)
-const CONNECTED = rect(361, 364, 347, 350);
+// a 4 × 3 block just south of the temporary Guangshen road (row 350): 12 buildable cells (as in R3's tests)
+const CONNECTED = rect(361, 364, 351, 353);
 const run = (s: GameState, months: number, steps = STEPS, seed = 1) => runMonths(s, months, new Rng(seed), undefined, steps);
 const organic = (s: GameState) => s.firms.filter((f) => f.origin === 'organic');
 const posted = (s: GameState) => organic(s).reduce((n, f) => n + f.posted, 0);
@@ -56,7 +56,7 @@ describe('R4: industrial jobs after occupancy', () => {
   it('a placed power source on the zone\'s road raises the share and the posts, without adding to capacity', () => {
     const a = tight();
     const b = tight();
-    placeStructure(b, { kind: 'power_source', cell: cell(361, 345), attach: cell(361, 346), capacity: 4 * kw });
+    placeStructure(b, { kind: 'power_source', cell: cell(361, 349), attach: cell(361, 350), capacity: 4 * kw });
     const ea = walk(a, 36, new Rng(1), STEPS, (x, y, e) => { checkInvariants(x, y, e); checkLedger(x, y); });
     const eb = walk(b, 36, new Rng(1), STEPS, (x, y, e) => { checkInvariants(x, y, e); checkLedger(x, y); });
     const area = (s: GameState) => s.areas.find((x) => x.id === s.zones[0]!.area)!;
@@ -110,11 +110,11 @@ describe('R4: matching keeps incumbents and reaches only by road', () => {
 
   it('a vacancy in an area no road joins to another is not filled from that area; without the network it is', () => {
     const s = run(initial(), 2);
-    shock(s, 4, 500);                                                  // area 4 has no road at the start (R4.5: area 2 has)
+    shock(s, 6, 500);                                                  // area 6 has no road at the start (areas 2 and 4 do)
     const onMap = run(s, 1);
-    expect(holders(onMap, (h) => h.area === 4 && h.home !== 4)).toBe(0);
+    expect(holders(onMap, (h) => h.area === 6 && h.home !== 6)).toBe(0);
     const offMap = run(s, 1, createTickSteps(params));                 // M2's fixtures: every area reaches every other
-    expect(holders(offMap, (h) => h.area === 4 && h.home !== 4)).toBeGreaterThan(0);
+    expect(holders(offMap, (h) => h.area === 6 && h.home !== 6)).toBeGreaterThan(0);
   });
 
   it("a job shock in one sector leaves the other sectors' holders in place and pulls migrants into the vacancy", () => {

@@ -5,10 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   Rng, anySituationHolds, applyTurnAction, cellsOfRuns, cloneState, createInitialState, createTickSteps, designateZone,
-  firstOption, landmarkOpenCells, liveOrder, loadGame, parseYM, runsOfCells, saveFromJson, saveGame, saveToJson,
+  firstOption, landmarkOpenCells, liveOrder, loadGame, openingProtectedCells, parseYM, post, runsOfCells, saveFromJson, saveGame, saveToJson,
   situationsHold, type CardInstance, type GameState, type SimEvent, type WorksOrder,
 } from '../src/index.js';
-import { content, events, initial, params, slice } from './fixtures.js';
+import { content, events, initial, params, slice, UNGATED } from './fixtures.js';
 
 const W = slice.init.areas.grid.width;
 const cell = (x: number, y: number) => y * W + x;
@@ -74,7 +74,31 @@ describe('R13 C2: the landmark content', () => {
     expect(LIZHI.cells.length).toBe(24);
     expect(LIZHI.name).toEqual({ zh: '荔枝公园', en: 'Lizhi Park' });
     const civic = slice.tick.landmarks!.find((x) => x.id === 'municipal-civic')!;
-    expect(civic.use).toBeUndefined();                     // a record the events cannot set aside
+    expect(civic.use).toBe('civic');
+    expect(civic.cells.length).toBe(20);
+    expect(civic.name).toEqual({ zh: '市政府院落', en: 'Municipal compound' });
+    const oldTown = slice.tick.landmarks!.find((x) => x.id === 'shenzhenxu-old-town')!;
+    expect(oldTown.openingProtected).toBe(true);
+    expect(oldTown.cells.length).toBe(24);
+  });
+
+  it('protects shenzhenxu-old-town from turn 0 while allowing upgrades on existing start roads', () => {
+    const s = cloneState(initial());
+    post(s, 'grant', 'general', 5_000_000, 'test.fund');
+    const ungated = createTickSteps(params, UNGATED);
+    const prot = openingProtectedCells(slice.tick.landmarks);
+    expect(prot.size).toBe(24);
+    expect(prot.has(cell(385, 375))).toBe(true);   // Shenzhen Theatre
+    expect(prot.has(cell(387, 376))).toBe(true);   // old-town core
+    expect(() => applyTurnAction(s, { type: 'create_zone', use: 'industrial', runs: [[375, 385, 385]] }, ungated))
+      .toThrow(/protected/);
+    expect(() => applyTurnAction(s, { type: 'place_structure', kind: 'power_substation', cell: [385, 375], attach: [384, 375] }, ungated))
+      .toThrow(/protected/);
+    expect(() => applyTurnAction(s, { type: 'build_road', path: [[385, 375]] }, ungated))
+      .toThrow(/protected/);
+    // existing start road inside shenzhenxu-old-town can still be upgraded
+    expect(() => applyTurnAction(s, { type: 'build_road', path: [[386, 375], [390, 375]], class: 'avenue' }, ungated))
+      .not.toThrow();
   });
 });
 
@@ -205,20 +229,38 @@ describe('R13 C2: the municipal compound and Lizhi Park', () => {
     expect(z.protected).toBe(true);
     expect(z.cellCount).toBe(23);
     expect(cellsOfRuns(z.runs, s.grid)).not.toContain(STATION_CELL);
+    const civic = s.zones.find((x) => x.use === 'civic')!;
+    expect(civic.protected).toBe(true);
+    expect(civic.cellCount).toBe(20);
+    expect(civic.name).toEqual({ kind: 'custom', zh: '市政府院落', en: 'Municipal compound' });
+    expect(() => applyTurnAction(s, { type: 'remove_zone', zone: civic.id }, STEPS)).toThrow(/protected/);
+    expect(() => applyTurnAction(s, { type: 'create_zone', use: 'civic', runs: [[377, 384, 385]] }, STEPS)).toThrow(/civic/i);
+    const back = loadGame(saveFromJson(saveToJson(saveGame(s, new Rng(1), content))));
+    expect(back.state.zones.find((x) => x.id === civic.id)).toMatchObject({ use: 'civic', protected: true, cellCount: 20 });
     expect(s.fiscal.obligations.length).toBe(cost + 1);
     // the built-over note cannot follow the park
     s.date += 1;
     expect(fire(s).map((c) => c.card)).not.toContain('event.municipal_compound.built');
   });
 
-  it('reflects an already developed footprint instead of designating a park', () => {
+  it('sets aside municipal-civic even when Lizhi Park is kept open or already built over', () => {
+    const kept = at('1981-12', both);
+    const parkCard = fire(kept).find((c) => c.card === 'event.municipal_compound')!;
+    answer(kept, parkCard, 'keep_open');
+    expect(kept.zones.some((z) => z.use === 'park')).toBe(false);
+    expect(kept.zones.find((z) => z.use === 'civic')).toMatchObject({ protected: true, cellCount: 20 });
+
     const s = at('1981-12', both);
     s.zones = [{ id: 1, use: 'industrial', runs: runsOfCells([LIZHI.cells[0]!], W), cellCount: 1, area: 7,
       created: s.date, name: { kind: 'generic' } }];
+    s.nextZoneId = 2;
     const cards = fire(s);
-    expect(cards.map((c) => c.card)).toContain('event.municipal_compound.built');
+    const builtCard = cards.find((c) => c.card === 'event.municipal_compound.built')!;
+    expect(builtCard).toBeDefined();
     expect(cards.map((c) => c.card)).not.toContain('event.municipal_compound');
     expect(s.zones.some((z) => z.use === 'park')).toBe(false);
+    answer(s, builtCard, 'noted');
+    expect(s.zones.find((z) => z.use === 'civic')).toMatchObject({ protected: true, cellCount: 20 });
   });
 });
 

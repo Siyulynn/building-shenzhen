@@ -20,7 +20,7 @@ import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
 import { freightContent, type Gateway } from './freight.js';
 import { gateRefusalError, type ToolContent } from './gates.js';
-import type { Landmark } from './landmarks.js';
+import { openingProtectedCells, type Landmark } from './landmarks.js';
 
 /**
  * Content the tick reads, never stored in state (§5.3, §5.5, §5.6, §5.7). Without precedents no zone takes a
@@ -54,10 +54,12 @@ function investment(params: SliceParams, content: TickContent) {
 export function createTickSteps(params: SliceParams, content: TickContent = {}): readonly TickStep[] {
   const fc = content.fiscal;
   const freight = freightContent(params, content.network, content.gateways);
+  const protectedCells = openingProtectedCells(content.landmarks);
   // works orders (R2, b&c §13.2) need their params, the fiscal content and the start network
   const wc: WorksContent | undefined = fc && content.network && params.works
     ? { params, works: params.works, network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}),
-      ...(content.landcover ? { landcover: content.landcover } : {}), ...(freight ? { freight } : {}) } : undefined;
+      ...(content.landcover ? { landcover: content.landcover } : {}), ...(freight ? { freight } : {}),
+      ...(protectedCells.size ? { protectedCells } : {}) } : undefined;
   // organic growth (R3, b&c §13.3) needs its params and the start network, for road reach
   const gc: GrowthContent | undefined = params.growth && content.network
     ? { network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}), ...(freight ? { freight } : {}) }
@@ -89,7 +91,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     if (st.name === 'events' && refuse) return { name: st.name, run: impl.events ?? st.run, refuse };
     const run = impl[st.name];
     if (!run) return st;
-    if (st.name === 'construction') return { name: st.name, run, ...worksHooks(wc) };
+    if (st.name === 'construction') return { name: st.name, run, ...worksHooks(wc), ...(protectedCells.size ? { protectedCells } : {}) };
     return st.name === 'finance' && act ? { name: st.name, run, act } : { name: st.name, run };
   }));
 }

@@ -4,19 +4,23 @@ max_frontage_depth: 6
 routes:
   - site: site.kcr_line
     placement: temporary
-    waypoints: [[385, 395], [385, 390], [385, 382], [382, 382], [382, 368], [383, 368], [383, 347]]
+    waypoints: [[385, 395], [385, 386], [384, 386], [384, 379], [383, 379], [383, 347]]
   - site: site.guangshen_road
     placement: temporary
-    waypoints: [[387, 377], [384, 377], [384, 363], [380, 363], [380, 352], [365, 352], [365, 346], [347, 346]]
+    waypoints: [[384, 375], [384, 363], [380, 363], [380, 352], [371, 352], [371, 350], [358, 350], [358, 348], [356, 348], [356, 346], [347, 346]]
   - site: site.jianshe_road           # R4.5: the town's road to the station joins Areas 1 and 2 (phase1-slice §1.1)
-    placement: temporary             # beside the market-town cell on the Guangshen route, east of the railway
-    waypoints: [[386, 378], [386, 390]]
-  - site: site.jiefang_road           # R12: the old-town streets of the core-basin 1979 design map (phase1-slice §1.1)
+    placement: temporary             # connects directly south from Jiefang Road to Shenzhen station
+    waypoints: [[386, 376], [386, 390]]
+  - site: site.jiefang_road           # R12: the old-town street of the core-basin 1979 design map (phase1-slice §1.1)
     placement: temporary
     waypoints: [[386, 375], [390, 375]]
-  - site: site.renmin_road            # crosses Jiefang at (387,375); south end beside the Guangshen route's (387,377)
+  - site: site.renmin_road            # crosses Jiefang at (387,375) and joins the station corridor beside (386,377)
     placement: temporary
-    waypoints: [[387, 374], [387, 376]]
-  - site: site.town_west_approach     # county offices east to (384,376), beside the Guangshen route's (384,377)
+    waypoints: [[387, 373], [387, 377]]
+  - site: site.town_west_approach     # county offices east to (385,376), meeting Guangshen and Jianshe roads
     placement: temporary
-    waypoints: [[375, 379], [376, 379], [376, 378], [377, 378], [377, 377], [380, 377], [380, 376], [384, 376]]
+    waypoints: [[375, 379], [378, 379], [378, 377], [381, 377], [381, 376], [385, 376]]
+  - site: site.dongmen_wenjindu_road  # narrow 1979 sand road east from Jiefang through Hubei to Wenjindu crossing
+    placement: temporary
+    class: track
+    waypoints: [[391, 375], [396, 375], [396, 376], [400, 376], [400, 381]]

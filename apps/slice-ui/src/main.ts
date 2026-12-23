@@ -418,7 +418,7 @@ function render(): void {
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
-    tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? T.startHere.zh : T.startHere.en } : null });
+    tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? (tut?.cellLabel ?? T.startHere).zh : (tut?.cellLabel ?? T.startHere).en } : null });
   const adapter = activeMap();
   fixedScene = editor ? scene : null;
   adapter.setScene(scene);

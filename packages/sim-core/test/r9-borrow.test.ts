@@ -10,8 +10,8 @@ describe('R9 borrow_until_turn (§5.9)', () => {
   it('commits the first road ahead of the money while the loan is unoffered, and not without it', () => {
     const s = atTurn1();
     expect(moneyForProjects(s, params)).toBeLessThan(900_000);              // the first road's cost
-    // the Shangbu road, and beside it the Luohu street (roads_at_once 2)
-    expect(roads(HISTORICAL_PLAN).map((a) => a.type === 'build_road' && a.path[0])).toEqual([[374, 379], [388, 377]]);   // R12: Shennan Road west and Shennan East
+    // Shennan Road west, Shennan East west reach, and Shennan East east reach (roads_at_once 3)
+    expect(roads(HISTORICAL_PLAN).map((a) => a.type === 'build_road' && a.path[0])).toEqual([[375, 380], [389, 377], [400, 375]]);
     const { borrow_until_turn: _, ...noBorrow } = HISTORICAL_PLAN;
     expect(roads(noBorrow).length).toBe(0);
   });
@@ -36,7 +36,7 @@ describe('R9 roads_at_once and the first turn (§5.9)', () => {
     const s = initial();
     const first = historical(params, slice.tick)(s, []);
     expect(first.filter((a) => a.type === 'create_zone').length).toBeGreaterThan(0);
-    expect(first.filter((a) => a.type === 'build_road').length).toBe(2);
+    expect(first.filter((a) => a.type === 'build_road').length).toBe(3);
     expect(cautious(params, slice.tick)(s, []).some((a) => a.type === 'build_road')).toBe(false);
   });
 });
