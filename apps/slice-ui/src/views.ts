@@ -4,7 +4,7 @@
  * and never re-derive them. main.ts only renders what these return.
  */
 import {
-  FAILURE_CARD, LOAN_CARD, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
+  FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
@@ -240,6 +240,14 @@ function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
       out.push({ label: S.INDICATOR[it.indicator] ?? raw(it.indicator), value: raw(`${v} → ${it.score.toFixed(2)}`) });
     }
   }
+  if (c.card === REVIEW_CARD && pl.review && !pl.review.pass && !pl.review.lightweight) {   // R22: what the failure costs
+    const y = p.review.fail_year, trust = secretaryStanding(s);
+    out.push({ label: S.T.provinceTrust, value: raw(`−${p.review.standing_fail} → ${num(trust)}`) },
+      { label: S.MODIFIER_TARGET.investor_rate!, value: raw(`×${y.investor_rate} → ${formatYM(c.raisedAt + y.months)}`) },
+      { label: S.MODIFIER_TARGET.grant!, value: raw(`×${y.grant} → ${formatYM(c.raisedAt + y.months)}`) });
+    if (trustView(s, slice).last) out.push({ label: S.T.warning, value: S.T.lastWarning });
+  }
+  if (c.card === RECALL_CARD) out.push({ label: S.T.failedCount, value: raw(num(pl.failed)) });
   if (c.card === FAILURE_CARD) out.push({ label: S.T.scrutiny, value: raw(num(pl.scrutiny)) });
   if (pl.report) {
     const r = pl.report as { bar: number; roads: number; servicedLand: number; waterPower: number; forecastCards: number };
@@ -453,7 +461,7 @@ export function modifiersView(s: GameState, slice: Slice): { target: L; factor: 
   return (s.events.modifiers ?? []).filter((m) => modifierLive(s, m)).map((m) => ({
     target: S.MODIFIER_TARGET[m.target] ?? raw(m.target), factor: m.factor,
     quartersLeft: Math.ceil((m.until - s.date + 1) / 3),
-    source: slice.tick.events.find((d) => d.id === m.source)?.name ?? raw(m.source),
+    source: slice.tick.events.find((d) => d.id === m.source)?.name ?? S.SYSTEM_CARDS[m.source] ?? raw(m.source),
   }));
 }
 
@@ -605,6 +613,21 @@ export function mandateView(s: GameState, slice: Slice): { priority?: L; met: bo
 }
 const leaderName = (s: GameState, slice: Slice, id: string): L =>
   [...s.leadership.leaders, ...s.leadership.bench, ...slice.init.leaders].find((l) => l.id === id)?.name ?? raw(id);
+/** R22 (§5.8): the province's trust is the Secretary's standing; `last` when one more failed review ends the run. */
+export function trustView(s: GameState, slice: Slice) {
+  const R = slice.params.review, trust = secretaryStanding(s);
+  return { trust, pass: R.standing_pass, fail: R.standing_fail, last: trust - R.standing_fail <= R.recall_at };
+}
+/** R22 (§5.6): the village upgrade an area can take now. */
+export const VILLAGE_UPGRADE = 'project.village_upgrade';
+export const upgradeM2 = (s: GameState, slice: Slice, area: number) =>
+  Math.min(slice.params.projects[VILLAGE_UPGRADE]?.m2_max ?? 0, upgradableM2(s, area));
+export function upgradeView(s: GameState, slice: Slice, area: number) {
+  const m2 = upgradeM2(s, slice, area);
+  return { all: upgradableM2(s, area), m2, cost: projectCost(slice, VILLAGE_UPGRADE, 0, m2).yuan,
+    enough: m2 >= (slice.params.projects[VILLAGE_UPGRADE]?.m2_min ?? Infinity),
+    live: s.fiscal.projects.find((x) => x.template === VILLAGE_UPGRADE && x.area === area && liveProject(x)) };
+}
 export function leadersView(s: GameState, slice: Slice) {
   return {
     mandate: mandateView(s, slice),
@@ -654,10 +677,10 @@ export function siteCells(s: GameState, slice: Slice, runs: CellRuns): number {
   return buildableCells(s, runs, slice.tick.buildable).filter((c) => !served.has(c)).length;
 }
 /** A project's cost before committing: its budget, or per cell for site preparation (cells from siteCells). */
-export function projectCost(slice: Slice, template: string, cells = 0): { yuan: number; forexUsd: number } {
+export function projectCost(slice: Slice, template: string, cells = 0, m2 = 0): { yuan: number; forexUsd: number } {
   const pp = slice.params.projects[template];
   if (!pp) return { yuan: 0, forexUsd: 0 };
-  return { yuan: pp.budget ?? (pp.budget_per_cell ?? 0) * cells, forexUsd: pp.forex_usd ?? 0 };
+  return { yuan: pp.budget ?? (pp.budget_per_m2 !== undefined ? pp.budget_per_m2 * m2 : (pp.budget_per_cell ?? 0) * cells), forexUsd: pp.forex_usd ?? 0 };
 }
 
 // ---- the queue, and zones drawn this turn ----
@@ -729,6 +752,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'set_works_crews': return cat(cat(S.T.crews, orderName(s, a.order), ' ', ' · '), raw(String(a.crews)), ': ');
     case 'set_works_pace': return cat(cat(S.T.pace, orderName(s, a.order), ' ', ' · '), S.PACE[a.pace] ?? raw(a.pace), ': ');
     case 'buy_power': return cat(S.T.buyPower, raw(`${num(a.kw)} kW`), ' ', ' ');
+    case 'repay_loans': return cat(S.T.repayLoan, raw(yuan(a.amount)), ': ');
     case 'draw_credit': return cat(S.T.drawCredit, raw(yuan(a.amount)), ': ');
     default: return raw((a as { type: string }).type);
   }
@@ -1574,7 +1598,7 @@ export function fiscalTestView(s: GameState, slice: Slice) {
   const revenue = last(s.history.revenue), due = last(s.history.obligationsDue), grant = grantPerMonth(s);
   const next12 = s.fiscal.loans.reduce((a, l) =>
     a + l.schedule.filter((e) => e.date >= s.date && e.date < s.date + 12).reduce((n, e) => n + e.principal + e.interest, 0), 0);
-  const factor = regime ? grantFactor(regime, s.date) : 0;
+  const factor = regime ? grantFactor(regime, s.date) * modifierFactor(s, 'grant') : 0;   // R22: a failed review's cut
   const scheduled = (regime?.grantSchedule ?? []).filter((e) => e.from > s.date).slice(0, 3)
     .map((e) => ({ at: formatYM(e.from), factor: e.factor }));
   return { revenue, due, grant, balance: revenue - due, exGrant: revenue - grant - due, next12,

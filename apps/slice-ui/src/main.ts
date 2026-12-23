@@ -691,6 +691,7 @@ document.addEventListener('click', (e) => {
       x = submit(x);
       if (x.turnStart !== before && x.mode === 'turn') { ui.briefing = true; ui.decisions = false; ui.drawer = null; autosave(); }
       if (x.mode === 'paused') { ui.decisions = true; ui.drawer = null; }
+      if (x.mode === 'over') { ui.decisions = false; ui.drawer = null; }                   // R22: only the closing screen
       break;
     }
     case 'enforce': return act({ type: 'set_enforcement', level: d.v as never });
@@ -708,6 +709,8 @@ document.addEventListener('click', (e) => {
       ui.toast = { zh: `+¥${amount.toLocaleString('en-US')} · ${T.creditQueued.zh}`, en: `+¥${amount.toLocaleString('en-US')} · ${T.creditQueued.en}` };
       return act({ type: 'draw_credit', amount });
     }
+    case 'repayLoan': return act({ type: 'repay_loans', amount: Number(d.amount) });   // R22 (§5.6)
+    case 'villageUpgrade': return act({ type: 'commit_project', template: 'project.village_upgrade', area: Number(d.area) });
     case 'pauseOrder': return act({ type: 'set_works_paused', order: Number(d.id), paused: d.paused === '1' });
     case 'orderCrews': {
       // R13 B2: one allocation per order in the queue; a second click replaces the first instead of stacking

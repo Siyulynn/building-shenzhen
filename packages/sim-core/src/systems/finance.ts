@@ -87,7 +87,8 @@ export function finance(p: SliceParams, fc: FiscalContent) {
         * P.collection_efficiency * r.tax.local_share, 'tax.services');
     }
     revenue += post(s, 'tax', 'general', P.county_base_revenue_per_month, 'tax.county_base');
-    revenue += post(s, 'grant', 'general', (P.provincial_base_grant_per_year / 12) * grantFactor(r, s.date), 'grant.provincial_base');
+    revenue += post(s, 'grant', 'general', (P.provincial_base_grant_per_year / 12) * grantFactor(r, s.date)
+      * modifierFactor(s, 'grant'), 'grant.provincial_base');   // R22 (§5.8): cut for a year after a failed review
     const fee = landFeeRate(r, s.date);
     if (fee > 0) {
       let land = 0;

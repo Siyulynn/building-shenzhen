@@ -77,7 +77,11 @@ export interface SliceParams {
       shed_per_1000?: number };   // R11c (§5.14): the province notices crowded worksite sheds
   };
   sweep: { cash_cost: number; mood_penalty: number; campaign_months: number; visible_cut: number; base_p: number };
-  review: { pass_mark: number; standing_pass: number; standing_fail: number; scrutiny_relief: number; scrutiny_fail: number };
+  review: { pass_mark: number; standing_pass: number; standing_fail: number; scrutiny_relief: number; scrutiny_fail: number;
+    /** R22 (§5.8): the Secretary's standing at or below which a failed review ends the run. */
+    recall_at: number;
+    /** R22: what a failed review costs over the next year: factors on the investor rate and the provincial grant. */
+    fail_year: { investor_rate: number; grant: number; months: number } };
   fall: { base: number; k: number; threshold: number; freeze_months: number; scrutiny: number };
   // M4 (§5.6)
   fiscal: {
@@ -331,6 +335,7 @@ function validateWorksParams(w: WorksParams): void {
 /** A project template's numbers (§5.6). Site preparation has budget_per_cell and crew_per_cell instead of budget and crew. */
 export interface ProjectParams {
   budget?: number; budget_per_cell?: number;
+  budget_per_m2?: number; m2_max?: number; m2_min?: number;   // R22 (§5.6): a village upgrade, by the floor it covers
   crew?: number; crew_per_cell?: number;
   work_months: number; maint_rate_year: number; forex_usd?: number;
   road_km?: number; water_m3_day?: number; power_kw?: number;
@@ -487,6 +492,11 @@ function validateM5bParams(p: SliceParams): void {
   for (const k of ['standing_pass', 'standing_fail', 'scrutiny_relief', 'scrutiny_fail'] as const) {
     if (!(R[k] >= 0)) throw new Error(`params: review.${k} must be >= 0`);
   }
+  if (!(R.recall_at >= 0 && R.recall_at <= 100)) throw new Error('params: review.recall_at must be in [0, 100]');
+  const Y = R.fail_year;
+  if (!Y || !(Y.investor_rate >= 0 && Y.investor_rate <= 1) || !(Y.grant >= 0 && Y.grant <= 1) || !posIntM5(Y.months)) {
+    throw new Error('params: review.fail_year needs investor_rate and grant in [0, 1] and whole months');
+  }
   if (!(F.scrutiny >= 0) || !(F.threshold >= 0)) throw new Error('params: fall.scrutiny and fall.threshold must be >= 0');
   if (!(F.base >= 0 && F.base <= 1) || !(F.k > 0) || !posIntM5(F.freeze_months)) throw new Error('params: fall needs base in [0, 1], k > 0, whole freeze_months');
 }
@@ -533,6 +543,13 @@ function validateM5aParams(p: SliceParams): void {
   }
 }
 
+/**
+ * R22 (§5.8): the same params with a failed review costing nothing next year and never ending the run. For the
+ * comparison run that declines the loan (criterion 2), which must cover the same months, and for calendar tests.
+ */
+export const withoutReviewStakes = (p: SliceParams): SliceParams => ({ ...p,
+  review: { ...p.review, standing_fail: 0, fail_year: { ...p.review.fail_year, investor_rate: 1, grant: 1 } } });
+
 const posInt = (n: unknown) => Number.isInteger(n) && (n as number) >= 1;
 
 function validateFiscalParams(p: SliceParams): void {
@@ -567,9 +584,10 @@ function validateFiscalParams(p: SliceParams): void {
   if (!(Number.isInteger(C.local_crew) && C.local_crew >= 0)) throw new Error('params: capacity.local_crew must be a whole number');
   if (!(C.crew_per_m2 > 0)) throw new Error('params: capacity.crew_per_m2 must be > 0');
   for (const [id, t] of Object.entries(p.projects)) {
-    const perCell = t.budget_per_cell !== undefined;
-    if (perCell ? !(t.budget_per_cell! >= 0 && t.crew_per_cell! > 0) : !(t.budget! >= 0 && posInt(t.crew))) {
-      throw new Error(`params: projects.${id} needs budget and a whole crew, or budget_per_cell and crew_per_cell`);
+    const perCell = t.budget_per_cell !== undefined, perM2 = t.budget_per_m2 !== undefined;
+    if (perM2 ? !(t.budget_per_m2! > 0 && posInt(t.crew) && posInt(t.m2_min) && posInt(t.m2_max) && t.m2_max! >= t.m2_min!)
+      : perCell ? !(t.budget_per_cell! >= 0 && t.crew_per_cell! > 0) : !(t.budget! >= 0 && posInt(t.crew))) {
+      throw new Error(`params: projects.${id} needs budget and a whole crew, budget_per_cell and crew_per_cell, or budget_per_m2, crew and whole m2_min <= m2_max`);
     }
     if (!posInt(t.work_months)) throw new Error(`params: projects.${id}.work_months must be a positive integer`);
     if (!(t.maint_rate_year >= 0)) throw new Error(`params: projects.${id}.maint_rate_year must be >= 0`);

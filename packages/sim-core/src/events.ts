@@ -20,7 +20,7 @@ import { parseYM, type YM } from './ym.js';
 import { isOpeningBeat } from './opening.js';
 import { LAND_COVER_CLASSES, type LandCover } from './landcover.js';
 import { OFFERED_STRUCTURES, STRUCTURE_KINDS, liveOrder, type StructureKind } from './works.js';
-import { MODIFIER_TARGETS, dropExpired, type ModifierTarget } from './modifiers.js';
+import { MODIFIER_TARGETS, dropExpired, modifierFactor, type ModifierTarget } from './modifiers.js';
 import { orderCityStructure, orderCofinanced } from './orders.js';
 import { buyPower, powerPool } from './power.js';
 import { ROAD_CLASSES, type RoadClass } from './params.js';
@@ -113,6 +113,8 @@ export type EventContent = readonly EventDef[];
 /** The readiness report card's option (§5.7), and the option of every card that only reports. */
 export const READINESS_NOTED = 'noted';
 export const FAILURE_CARD = 'climate.failure';
+/** R22 (§5.8): the province recalls the leaders after failed reviews; the run ends. */
+export const RECALL_CARD = 'review.recalled';
 
 const FAMILIES = ['anchor', 'scripted', 'recurring', 'emergent', 'milestone', 'news'] as const;
 const monthOk = (m: unknown) => Number.isInteger(m) && (m as number) >= 0 && (m as number) <= 11;
@@ -507,7 +509,7 @@ export function readinessReport(s: GameState, p: SliceParams, buildable?: Builda
 export function budgetReport(s: GameState, p: SliceParams, fc: FiscalContent) {
   const r = regimeOf(s, fc), now = grantFactor(r, s.date);
   const perMonth = p.fiscal.provincial_base_grant_per_year / 12;
-  const grantNow = perMonth * now;
+  const grantNow = perMonth * now * modifierFactor(s, 'grant');   // R22: a failed review's cut
   const lastGrant = s.fiscal.ledger.reduce((a, e) => a + (e.date === s.date - 1 && e.type === 'grant' ? e.amount : 0), 0);
   const recurring = s.history.months.length ? fiscalViews(s, p).recurring.available - lastGrant + grantNow : 0;
   const cut = r.grantSchedule.find((e) => e.from > s.date && e.from <= s.date + 12 && e.factor < now);

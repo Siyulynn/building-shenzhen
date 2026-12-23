@@ -13,7 +13,7 @@ import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, ty
 export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { actionLabel, clipZone, formatValidationError, num, previewZone, queuedZoneIds, roadStarts } from './views.js';
+import { actionLabel, clipZone, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, upgradeM2 } from './views.js';
 
 export const TOOLS = ['select', 'road', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -81,7 +81,10 @@ export function queuedBudget(x: Session): number {
   const p = x.queue.length ? queueEstimate(x) : undefined;
   const queueCost = p?.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
   // R13: answers are not the queue: they change without x.queue, so this part stays outside the WeakMap cache
-  return queueCost + answeredCardCost(x);
+  // R22 (§5.6): area projects and early repayments also spend the money for projects
+  const other = x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount
+    : a.type === 'commit_project' && a.area !== undefined ? projectCost(x.slice, a.template, 0, upgradeM2(x.state, x.slice, a.area)).yuan : 0), 0);
+  return queueCost + other + answeredCardCost(x);
 }
 
 function summarize(orders: readonly WorksEstimate[], area: number, cells: number, note?: L): GesturePreview {

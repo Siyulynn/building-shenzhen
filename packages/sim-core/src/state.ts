@@ -164,6 +164,7 @@ export type PlayerAction =
   | { type: 'contract_team'; team: string; mode: TeamMode; project?: number }
   | { type: 'buy_power'; kw: number; area?: number }   // R8c: city-level; an old action's area is ignored
   | { type: 'draw_credit'; amount: number }            // R11a (§5.14): draw on the regime's construction line
+  | { type: 'repay_loans'; amount: number }             // R22 (§5.6): repay principal early from money for projects
   // R2 (buildings-and-construction §13.2): owned by the construction step, with works params, fiscal and network
   | { type: 'commit_works'; zone: number; cells?: CellRuns; priority?: Priority; pace?: WorksPace; crew?: number }
   | { type: 'build_road'; path: [number, number][]; class?: RoadClass; priority?: Priority; pace?: WorksPace }   // R8d: class defaults to street
@@ -238,7 +239,7 @@ export interface GameState {
   reviews: ReviewsState;
   falls: FallRecord[];
   orders: OrdersState;
-  ended?: { date: YM; reason: 'failure' | 'visit' };   // the run ended early: by the climate or the closing visit
+  ended?: { date: YM; reason: 'failure' | 'recalled' | 'visit' };   // R22 (§5.8): recalled after failed reviews   // the run ended early: by the climate or the closing visit
   pendingCards: CardInstance[];
   answered: AnsweredCard[];
   actionLog: ActionLogEntry[];

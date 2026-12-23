@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 import {
   COFINANCING_CARD, LOAN_CARD, Rng, SHORTCUT_CARD, aggressive, aggressiveAnswers, cautious, checkBands, claimValue, compileSlice,
   createInitialState, createTickSteps, declineAll, firstOption, historical, historicalPrologue, isFinished, measure, playQuarters,
-  prologueTurns, randomPolicy, stateAfter, step, type BandRecord, type CardInstance, type ClaimInfo, type DecisionPolicy,
+  prologueTurns, randomPolicy, stateAfter, step, withoutReviewStakes, type BandRecord, type CardInstance, type ClaimInfo, type DecisionPolicy,
   type GameState, type PlayRecord,
 } from '../src/index.js';
 import { buildable, events, params, readRepo, sha256, slice } from './fixtures.js';
@@ -116,9 +116,11 @@ describe('M6a: the policies', () => {
   const runs = { cautious: play(cautious(params, slice.tick)), aggressive: play(aggressive(params, slice.tick)) };
   it('every policy plays the whole slice to the visit through runQuarter', () => {
     for (const rec of [runs.cautious, runs.aggressive, ...[1, 2, 3, 4, 5].map((k) => play(randomPolicy(k), k))]) {
-      expect(rec.final.ended?.reason).toBe('visit');
+      // R22 (§5.8): random play may be recalled; the planned policies reach the visit
+      const recalled = rec.final.ended?.reason === 'recalled' && rec !== runs.cautious && rec !== runs.aggressive;
+      if (!recalled) expect(rec.final.ended?.reason).toBe('visit');
       expect(isFinished(rec.final)).toBe(true);
-      expect(rec.quarterEnds.length).toBe(rec.final.scenario.turns - 1);
+      if (!recalled) expect(rec.quarterEnds.length).toBe(rec.final.scenario.turns - 1);
     }
   });
   it('aggressive takes the loan and the co-financing, and accepts a shortcut', () => {
@@ -178,18 +180,20 @@ describe('M6a: the invariants hold over seeds and policies (§10)', () => {
     ['cautious', () => cautious(params, slice.tick)], ['aggressive', () => aggressive(params, slice.tick)],
     ['historical', () => historical(params, slice.tick)],
   ];
-  for (const [name, make] of policies) for (const seed of [1, 2, 3, 4, 5]) {
-    it(`${name}, seed ${seed}: every month conserves people and money and keeps stocks whole`, () => {
+  // R22: with the review stakes a weak run is recalled; without them every policy still walks the whole calendar
+  for (const [name, make] of policies) for (const seed of [1, 2, 3, 4, 5]) for (const stakes of seed === 1 ? [true, false] : [false]) {
+    const steps = stakes ? STEPS : createTickSteps(withoutReviewStakes(params), slice.tick);
+    it(`${name}, seed ${seed}${stakes ? ', with review stakes' : ''}: every month conserves people and money and keeps stocks whole`, () => {
       const policy = make(seed), rng = new Rng(seed);
       let s = fresh();
       for (let m = 0; !isFinished(s); m++) {
-        const r = step(s, policy(s, s.pendingCards), rng, STEPS);
+        const r = step(s, policy(s, s.pendingCards), rng, steps);
         if (r.status !== 'advanced') throw new Error(`month ${m}: ${r.status}`);
         checkInvariants(s, r.state, r.events);
         checkLedger(s, r.state);
         s = r.state;
       }
-      expect(s.ended?.reason).toBe('visit');
+      expect(stakes ? ['visit', 'recalled'] : ['visit']).toContain(s.ended?.reason);
     });
   }
 });
