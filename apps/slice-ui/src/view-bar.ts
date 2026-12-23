@@ -15,7 +15,8 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     : !focus ? t('Select a cell or press V while drawing.', '点选网格，或在绘制时按 V。') : '';
   const legend = city ? `<div class="street-key">
     <span>${t('Built', '已建')}</span><span>${t('In progress', '在建')}</span><span>${t('Queued', '待提交')}</span></div>
-    <div class="city-note">${t('Right-drag to pan · Scroll to zoom', '右键拖动平移 · 滚轮缩放')}</div>` : '';
+    <div class="city-note">${t('Right-drag to pan · Scroll to zoom', '右键拖动平移 · 滚轮缩放')}</div>
+    <div class="city-note credit">${t('Relief: modern heights, low hills raised', '地形：现代高程，低丘已夸张')}. Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</div>` : '';
   return `<div class="viewbar">
     <button data-act="switchView" aria-keyshortcuts="V" ${!city && !focus && !loading ? 'disabled' : ''}>${toggle} · V</button>${jump}${zoom}</div>
     ${status ? `<div role="status" class="${failed ? 'err' : 'city-note'}">${status}</div>` : ''}

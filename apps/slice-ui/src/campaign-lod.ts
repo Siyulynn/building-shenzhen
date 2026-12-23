@@ -1,5 +1,6 @@
 import type { OrthographicCamera } from 'three';
 import type { Pair } from '@sz/spatial';
+import { flat, type Height } from './campaign-relief.js';
 import type { LivePlot } from './live-city.js';
 
 // Camera-space metres, not a world-axis bounding box around the rotated viewport.
@@ -12,7 +13,7 @@ export class CampaignLod {
   private readonly halfHeight;
   readonly band;
 
-  constructor(camera: OrthographicCamera, scale: number) {
+  constructor(camera: OrthographicCamera, scale: number, private ground: Height = flat) {
     this.m = camera.matrixWorldInverse.elements.slice();
     this.halfWidth = camera.right;
     this.halfHeight = camera.top;
@@ -28,7 +29,7 @@ export class CampaignLod {
   private offset([x, z]: Pair) {
     const m = this.m;
     return [Math.abs(m[0]! * x + m[8]! * z + m[12]!),
-      Math.abs(m[1]! * x + m[9]! * z + m[13]!)] as const;
+      Math.abs(m[1]! * x + m[5]! * this.ground(x, z) + m[9]! * z + m[13]!)] as const;
   }
 
   includes(point: Pair, radius: number) {

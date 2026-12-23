@@ -6,9 +6,15 @@ import type { Pair } from '@sz/spatial';
 export class Kit {
   private parts = new Map<string, { geometry: T.BufferGeometry; matrices: T.Matrix4[]; colors: T.Color[] }>();
   private pose = new T.Object3D();
+  // Ground height under each part. A caller may seat a whole building on one level instead.
+  private seat: number | null = null;
+  constructor(private ground: (x: number, z: number) => number = () => 0) {}
+
+  /** Parts keep together on one level until released with `null`. */
+  sit(level: number | null) { this.seat = level; }
 
   private add(shape: string, color: string, x: number, y: number, z: number,
-    w: number, h: number, d: number, yaw = 0) {
+    w: number, h: number, d: number, yaw = 0, pitch = 0, roll = 0) {
     let batch = this.parts.get(shape);
     if (!batch) {
       const geometry = shape === 'box' ? new T.BoxGeometry()
@@ -16,8 +22,8 @@ export class Kit {
       batch = { geometry, matrices: [], colors: [] };
       this.parts.set(shape, batch);
     }
-    this.pose.position.set(x, y, z);
-    this.pose.rotation.y = yaw;
+    this.pose.position.set(x, y + (this.seat ?? this.ground(x, z)), z);
+    this.pose.rotation.set(pitch, yaw, roll, 'YXZ');
     this.pose.scale.set(w, h, d);
     this.pose.updateMatrix();
     batch.matrices.push(this.pose.matrix.clone());
@@ -34,12 +40,26 @@ export class Kit {
 
   stripe(color: string, a: Pair, b: Pair, y: number, width: number, dash = 0) {
     const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
-    const count = dash ? Math.ceil(length / (dash * 1.7)) : 1;
+    const level = this.ground(...a) === 0 && this.ground(...b) === 0;
+    const count = dash ? Math.ceil(length / (dash * 1.7)) : level ? 1 : Math.ceil(length / 25);
     for (let i = 0; i < count; i++) {
       const t = (i + 0.5) / count;
-      this.box(color, a[0] + dx * t, y, a[1] + dz * t,
+      this.lay(color, a[0] + dx * t, y, a[1] + dz * t,
         width, 0.07, length / count * (dash ? 0.6 : 1), Math.atan2(dx, dz));
     }
+  }
+
+  /** A slab lying on the slope, pitched along its length and rolled across its width. */
+  lay(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), u = w / 2, v = d / 2, g = this.ground;
+    const ahead = g(x + s * v, z + c * v), behind = g(x - s * v, z - c * v);
+    const right = g(x + c * u, z - s * u), left = g(x - c * u, z + s * u);
+    const pitch = Math.atan2(ahead - behind, d), roll = Math.atan2(right - left, w);
+    // Rest on the higher of the middle and the mean edge, so a hump never breaks through.
+    const rest = Math.max(g(x, z), (ahead + behind) / 2, (right + left) / 2);
+    this.sit(rest);
+    this.add('box', color, x, y, z, w / Math.cos(roll), h, d / Math.cos(pitch), yaw, -pitch, roll);
+    this.sit(null);
   }
 
   finish(ghost?: string) {
