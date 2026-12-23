@@ -1,6 +1,6 @@
 # Plan: smooth roads, circles and overpasses
 
-Status: proposal, 2026-12-23. Nothing here is built. It says what to add, in what order, and what the 2D redesign should leave room for.
+Status: direction agreed 2026-12-23 (pieces on the grid). Nothing here is built. It says what to add, in what order, and what the 2D redesign should leave room for.
 
 ## The short version
 
@@ -68,6 +68,6 @@ The pilot already covers angles, nodes and building from a connected end. It sti
 - A 1984 traffic map marks a grade separation at Caiwuwei as not yet built (立体交叉（未建成）; claim `phase1.map.1984.caiwuwei_grade_separation_unbuilt`, sourced). So a finished one doesn't belong in the current slice, which ends in January 1984. Caiwuwei is a good first site for the next period.
 - **To research before writing any content:** when that crossing opened, and where and when Shenzhen's first circles and interchanges were built. A quick web search on 2026-12-23 found no usable dates.
 
-## Decision needed
+## Decision
 
-Whether step 2 (pieces on the grid) is enough, or the game should go straight to step 3. **Recommended: step 2.** It gives the player circles and overpasses for much less work, keeps old saves loading, and leaves step 3 open.
+2026-12-23, by the project owner: step 2, pieces on the grid, for now. It gives the player circles and overpasses for much less work, keeps old saves loading, and leaves step 3 open.
