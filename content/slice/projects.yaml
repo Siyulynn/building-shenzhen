@@ -37,3 +37,10 @@
   kind: school
   target: area
   claims: []
+
+# R22 (§5.6; leadership §4.4 "real investment"): raises the real order check, where the sweep only hides it.
+- id: project.village_upgrade
+  name: { zh: 村屋改造, en: Village upgrade }
+  kind: village_upgrade
+  target: area
+  claims: []                             # a game mechanic, not a named historical programme

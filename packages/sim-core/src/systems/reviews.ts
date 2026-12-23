@@ -8,7 +8,7 @@ import { quotaParams, type SliceParams } from '../params.js';
 import { liveProject } from '../fiscal.js';
 import type { GameState, ReviewRecord } from '../state.js';
 import type { TickContext } from '../step.js';
-import { FAILURE_CARD } from '../events.js';
+import { FAILURE_CARD, RECALL_CARD } from '../events.js';
 import { illegalShare, totalShedBeds, villageM2 } from './common.js';
 import { modifierFactor } from '../modifiers.js';
 
@@ -140,6 +140,9 @@ export function climate(p: SliceParams) {
 export const tripChance = (risk: number, p: SliceParams) =>
   p.fall.base / (1 + Math.exp(-p.fall.k * (risk - p.fall.threshold)));
 
+/** R22 (§5.8): the Secretary answers to the province for the city, so the recall reads their standing. */
+export const secretaryStanding = (s: GameState) => s.leadership.leaders.find((l) => l.role === 'secretary')?.standing ?? 100;
+
 /** Tick step 14 (§5.8): the fall from grace each month, then the annual review in December with the targets. */
 export function reviews(p: SliceParams, targets?: TargetContent) {
   return (ctx: TickContext): void => {
@@ -181,6 +184,13 @@ export function reviews(p: SliceParams, targets?: TargetContent) {
     if (!t.lightweight) {
       for (const l of s.leadership.leaders) l.standing = clamp(l.standing + (pass ? p.review.standing_pass : -p.review.standing_fail), 0, 100);
       s.climate.scrutiny = clamp(s.climate.scrutiny + (pass ? -p.review.scrutiny_relief : p.review.scrutiny_fail), 0, 100);
+      // R22 (§5.8): a failed review costs the next year: fewer investors come and the province trims its grant
+      if (!pass) {
+        const { months, ...cuts } = p.review.fail_year;
+        for (const target of ['investor_rate', 'grant'] as const) {
+          (s.events.modifiers ??= []).push({ source: REVIEW_CARD, target, factor: cuts[target], until: s.date + months });
+        }
+      }
     }
     const rec: ReviewRecord = { index: s.reviews.held.length, date: s.date, lightweight: t.lightweight, score, pass, caught,
       ...(veto !== undefined && !t.lightweight ? { vetoed: veto } : {}), items };
@@ -189,5 +199,11 @@ export function reviews(p: SliceParams, targets?: TargetContent) {
     inst.payload = { review: rec, target: t.id };
     inst.expires = s.date + (3 - s.subStep);
     ev('review', { index: rec.index, score, pass, ...(rec.vetoed ? { vetoed: rec.vetoed } : {}) });
+    // R22 (§5.8): out of the province's confidence, the leaders are recalled and the run ends
+    if (!pass && !s.ended && secretaryStanding(s) <= p.review.recall_at) {
+      s.ended = { date: s.date, reason: 'recalled' };
+      ctx.raise({ card: RECALL_CARD, options: ['noted'], interrupting: true }).payload = { failed: s.reviews.held.filter((r) => !r.pass).length };
+      ev('run_ended', { reason: 'recalled' });
+    }
   };
 }

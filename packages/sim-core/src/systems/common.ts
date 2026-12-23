@@ -42,6 +42,28 @@ export function illegalShare(b: BlockStock): number {
   return all > 0 ? illegal / all : 0;
 }
 
+/** R22 (§5.6): completed village floor that is not up to code: what a village upgrade can cover. */
+const upgradable = (c: Cohort) => c.stage === 'completed' && c.legality !== 'permitted' && isVillageFloor(c);
+export const upgradableM2 = (s: GameState, area: number): number => s.blocks.reduce((a, b) => a + (b.area === area
+  ? b.cohorts.reduce((n, c) => n + (upgradable(c) ? c.m2 : 0), 0) : 0), 0);
+/** Bring up to `m2` of an area's village floor up to code, in cohort order; returns how much was done. */
+export function legaliseFloor(s: GameState, area: number, m2: number): number {
+  let left = m2;
+  for (const b of s.blocks) {
+    if (b.area !== area) continue;
+    for (const c of [...b.cohorts]) {
+      if (left <= 0) break;
+      if (!upgradable(c)) continue;
+      const n = Math.min(left, c.m2);
+      if (n === c.m2) c.legality = 'permitted';
+      else { c.m2 -= n; b.cohorts.push({ ...c, m2: n, legality: 'permitted' }); }
+      b.events.push({ date: s.date, kind: 'legalise', use: c.use, m2: n, builder: c.builder ?? 'village_household' });
+      left -= n;
+    }
+  }
+  return m2 - left;
+}
+
 export const underConstructionM2 = (b: BlockStock) =>
   b.cohorts.reduce((s, c) => s + (c.stage === 'under_construction' ? c.m2 : 0), 0);
 

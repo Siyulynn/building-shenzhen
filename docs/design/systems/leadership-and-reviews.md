@@ -26,7 +26,8 @@ interface Leader {
   background: 'parachuted' | 'local' | 'technocrat' | 'military' | 'enterprise';
   traits: TraitId[];                          // 2–3
   mandate: MandateId;                         // pet project declared at inauguration
-  standing: number;                           // with superiors, 0..100 (affects promotion and protection)
+  standing: number;                           // with superiors, 0..100 (affects promotion and protection; Phase 1: a failed
+                                              //   review that leaves the Secretary's at review.recall_at ends the run, R22)
   rapport: number;                            // with the player-city, -100..100
   disciplineRisk: number;                     // hidden, accumulates
   termStart: YM; expectedTermMonths: number;

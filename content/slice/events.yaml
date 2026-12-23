@@ -238,8 +238,8 @@
 - id: event.review_budget
   name: { zh: 年度考核前的预算, en: "The budget before the annual review" }
   description:
-    zh: "年度考核前，市里要在两份预算里选一份。削减经常性开支能省出钱来投入工程，却会失去声望；保住服务、多留一般现金作储备，能缓解考核压力，却会束缚工程投入。"
-    en: "Before the annual review the city must choose between two budgets. Trimming recurring spending frees cash for works but costs standing; protecting services by holding more general cash in reserve eases scrutiny but ties up money for works."
+    zh: "年度考核前，市里要在两份预算里选一份。削减经常性开支能省出钱来投入工程，却会失去省里的信任；保住服务、多留一般现金作储备，能缓解考核压力，却会束缚工程投入。"
+    en: "Before the annual review the city must choose between two budgets. Trimming recurring spending frees cash for works but costs the province's trust; protecting services by holding more general cash in reserve eases scrutiny but ties up money for works."
   family: recurring
   trigger: { month_of_year: 9, recurring: true }   # October, before December's review
   card:

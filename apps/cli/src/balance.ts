@@ -1,17 +1,17 @@
 /** R20 seed-1 balance sweep: cautious, aggressive, historical_prologue, balanced (historicalAnswers × aggressive plan). */
 import {
   AGGRESSIVE_PLAN, Rng, SHORTCUT_CARD, createInitialState, createTickSteps, exitChecks, formatYM, historicalAnswers, mapPolicy,
-  playMeasured, runSummary, type DecisionPolicy, type ExitChecks, type MeasuredPlay, type RunSummary, type Slice,
+  playMeasured, runSummary, withoutReviewStakes, type DecisionPolicy, type ExitChecks, type MeasuredPlay, type RunSummary, type Slice,
 } from '@sz/sim-core';
 import { analyse, declineLoan, loadBands, loadClaims, loadSlice } from './slice.js';
 interface Diag { rec: MeasuredPlay; summary: RunSummary; checks: ExitChecks }
 const SEED = 1, FOREIGN = new Set(['hk_processing', 'joint_venture', 'foreign_owned', 'overseas_chinese']);
 
 function balanced(slice: Slice, opening: ExitChecks['c4']['opening']): Diag {
-  const steps = createTickSteps(slice.params, slice.tick), quarters = slice.init.scenario.turns;
-  const run = (wrap: (p: DecisionPolicy) => DecisionPolicy = (p) => p) => playMeasured(createInitialState(slice.init),
-    new Rng(SEED), steps, wrap(mapPolicy(historicalAnswers, AGGRESSIVE_PLAN, slice.params, slice.tick)), slice.params, quarters);
-  const rec = run(), without = run(declineLoan);
+  const quarters = slice.init.scenario.turns;
+  const run = (wrap: (p: DecisionPolicy) => DecisionPolicy = (p) => p, params = slice.params) => playMeasured(createInitialState(slice.init),
+    new Rng(SEED), createTickSteps(params, slice.tick), wrap(mapPolicy(historicalAnswers, AGGRESSIVE_PLAN, slice.params, slice.tick)), slice.params, quarters);
+  const rec = run(), without = run(declineLoan, withoutReviewStakes(slice.params));
   const checks = exitChecks(rec, without, loadBands(), loadClaims(), slice.params, slice.tick, opening);
   const summary = runSummary(rec, { policy: 'balanced', seed: SEED, quarters }, slice.params, slice.tick.fiscal!, slice.content, slice.tick);
   return { rec, summary, checks };

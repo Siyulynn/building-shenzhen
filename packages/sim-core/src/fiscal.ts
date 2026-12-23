@@ -5,6 +5,8 @@
 import { OWNERSHIPS, type Ownership } from './enums.js';
 import { modifierFactor } from './modifiers.js';
 import type { ProjectParams, SliceParams } from './params.js';
+import { largestRemainder } from './round.js';
+import { upgradableM2 } from './systems/common.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction } from './state.js';
 import { parseYM, type YM } from './ym.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
@@ -27,14 +29,17 @@ export interface Loan {
   schedule: { date: YM; principal: number; interest: number }[]; taken: YM;
   /** R11a (§5.14): which project source a loan is. Absent on older saves: the briefing loan. */
   origin?: 'briefing' | 'line';
+  /** R22 (§5.6): principal repaid early, outside the schedule. Absent = none. */
+  prepaid?: number;
 }
-export const PROJECT_KINDS = ['road', 'water_main', 'power_line', 'site_preparation', 'school'] as const;
+export const PROJECT_KINDS = ['road', 'water_main', 'power_line', 'site_preparation', 'school', 'village_upgrade'] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 export const PRIORITIES = ['high', 'normal', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export interface Project {
   id: number; template: string; kind: ProjectKind;
   area: number; zone?: number; cells?: CellRuns;
+  m2?: number;                               // R22 (§5.6): the village floor an upgrade brings up to code
   budget: number; spent: number;
   crew: number; workTotal: number; workDone: number; crewBank: number;
   priority: Priority; contract?: number;
@@ -144,6 +149,7 @@ export function compileFiscal(raw: { regimes: unknown; projects: unknown; teams:
     if ((r.kind === 'site_preparation') !== (pp.budget_per_cell !== undefined)) {
       throw new Error(`${r.id}: site preparation is priced per cell, every other project by budget`);
     }
+    if ((r.kind === 'village_upgrade') !== (pp.budget_per_m2 !== undefined)) throw new Error(`${r.id}: only a village upgrade is priced per m²`);
     return { id: r.id, name: nameOf(r, r.id), kind: r.kind, target };
   });
   const teams = list(raw.teams, 'teams').map((r): TeamTemplate => {
@@ -228,7 +234,45 @@ export function addObligation(s: GameState, o: Omit<Obligation, 'id'>): Obligati
 export const debtServiceAt = (l: Loan, t: YM) =>
   l.schedule.reduce((a, e) => a + (e.date === t ? e.principal + e.interest : 0), 0);
 export const principalOutstanding = (l: Loan, t: YM) =>
-  l.principal - l.schedule.reduce((a, e) => a + (e.date < t ? e.principal : 0), 0);
+  l.principal - (l.prepaid ?? 0) - l.schedule.reduce((a, e) => a + (e.date < t ? e.principal : 0), 0);
+
+/** R22 (§5.6): all principal still owed, over every loan. */
+export const totalOwed = (s: GameState): number => s.fiscal.loans.reduce((a, l) => a + principalOutstanding(l, s.date), 0);
+/**
+ * R22 (§5.6): repay principal early from the money for projects: the dearest loan first, then the oldest. A loan's
+ * remaining instalments keep their dates and shrink in proportion, with interest on what is left. No penalty.
+ */
+export function repayLoans(s: GameState, p: SliceParams, amount: number): void {
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('repay_loans needs a positive whole amount');
+  const owed = totalOwed(s);
+  if (amount > owed) throw new Error(`repaying ${amount}: only ${owed} is outstanding`);
+  if (amount > moneyForProjects(s, p)) throw new Error(`repaying ${amount} needs more than the money for projects`);
+  let left = amount;
+  for (const l of [...s.fiscal.loans].sort((a, b) => b.rate - a.rate || a.id - b.id)) {
+    const n = Math.min(left, principalOutstanding(l, s.date));
+    if (n > 0) { prepay(s, p, l, n); left -= n; }
+  }
+}
+function prepay(s: GameState, p: SliceParams, l: Loan, amount: number): void {
+  const owed = principalOutstanding(l, s.date), f = projectFunds(s, p);
+  let left = amount;
+  for (const acc of ['debt', 'land', 'general'] as const) {
+    const take = Math.min(left, f[acc]);
+    if (take > 0) { post(s, 'loan', acc, -take, `repay.${l.id}`); left -= take; }
+  }
+  if (left > 0) throw new Error(`loan repayment ${l.id} short by ${left}`);
+  l.prepaid = (l.prepaid ?? 0) + amount;
+  const next = l.schedule.filter((e) => e.date >= s.date);
+  const parts = largestRemainder(owed - amount, next.map((e) => e.principal));
+  let open = owed - amount;
+  const rest = next.map((e, k) => {
+    const row = { date: e.date, principal: parts[k]!, interest: Math.round(open * l.rate) };
+    open -= parts[k]!;
+    return row;
+  });
+  // a new array: schedules are shared between state copies
+  l.schedule = [...l.schedule.filter((e) => e.date < s.date), ...(owed > amount ? rest : [])];
+}
 
 /**
  * A loan's schedule from its first month: interest only for `grace` months, then equal principal over `term` months,
@@ -378,7 +422,7 @@ export function addServicedLand(s: GameState, runs: CellRuns): void {
 
 // ---- actions (owned by the finance step, §5.6) ----
 
-const FISCAL_ACTIONS: readonly string[] = ['commit_project', 'set_project_priority', 'cancel_project', 'contract_team', 'buy_power', 'draw_credit'];
+const FISCAL_ACTIONS: readonly string[] = ['commit_project', 'set_project_priority', 'cancel_project', 'contract_team', 'buy_power', 'draw_credit', 'repay_loans'];
 export const isFiscalAction = (a: PlayerAction) => FISCAL_ACTIONS.includes(a.type);
 
 const projectParams = (p: SliceParams, id: string): ProjectParams => {
@@ -401,7 +445,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
     if (!t) throw new Error(`no project template ${a.template}`);
     const pp = projectParams(p, t.id);
     if (a.priority !== undefined && !(PRIORITIES as readonly string[]).includes(a.priority)) throw new Error(`unknown priority ${a.priority}`);
-    let area: number, zone: number | undefined, cells: CellRuns | undefined, budget: number, crew: number;
+    let area: number, zone: number | undefined, cells: CellRuns | undefined, m2: number | undefined, budget: number, crew: number;
     if (t.target === 'zone') {
       const z = s.zones.find((x) => x.id === a.zone);
       if (!z) throw new Error(`${t.id} needs an existing zone`);
@@ -417,13 +461,19 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
     } else {
       const ar = s.areas.find((x) => x.id === a.area);
       if (!ar || ar.access !== 'playable') throw new Error(`${t.id} needs a playable area`);
-      area = ar.id; budget = pp.budget!; crew = pp.crew!;
+      area = ar.id; crew = pp.crew!;
+      if (t.kind === 'village_upgrade') {                  // R22 (§5.6): priced by the floor it brings up to code
+        if (F.projects.some((x) => x.kind === t.kind && x.area === area && liveProject(x))) throw new Error(`area ${area} already has a village upgrade under way`);
+        m2 = Math.min(pp.m2_max!, upgradableM2(s, area));
+        if (m2 < pp.m2_min!) throw new Error(`area ${area} has too little village floor to upgrade`);
+        budget = pp.budget_per_m2! * m2;
+      } else budget = pp.budget!;
     }
     const fx = pp.forex_usd ?? 0;
     if (fx > F.balances.forex) throw new Error(`${t.id} needs ${fx} USD of forex quota; ${F.balances.forex} is left`);
     const id = F.nextId.project++;
     if (fx > 0) post(s, 'import', 'forex', -fx, `project.${id}`);
-    F.projects.push({ id, template: t.id, kind: t.kind, area, ...(zone !== undefined ? { zone, cells } : {}),
+    F.projects.push({ id, template: t.id, kind: t.kind, area, ...(zone !== undefined ? { zone, cells } : {}), ...(m2 !== undefined ? { m2 } : {}),
       budget: Math.round(budget), spent: 0, crew, workTotal: pp.work_months, workDone: 0, crewBank: 0,
       priority: a.priority ?? 'normal', committed: s.date, stage: 'committed' });
     if (moneyForProjects(s, p) < 0) F.loanWanted = true;
@@ -471,6 +521,8 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
     // R11a (§5.14): draw on the state bank's construction line, up to the regime's ceiling
     if (!(a.amount > 0) || !Number.isFinite(a.amount)) throw new Error('draw_credit needs a positive amount');
     if (drawConstructionCredit(s, p, fc, a.amount) <= 0) throw new Error(`the construction credit line has no room`);
+  } else if (a.type === 'repay_loans') {
+    repayLoans(s, p, a.amount);       // R22 (§5.6)
   } else {
     throw new Error(`not a fiscal action: ${a.type}`);
   }
@@ -482,7 +534,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
  */
 export function commitCofinanced(s: GameState, p: SliceParams, fc: FiscalContent, template: string, area: number): Project {
   const t = fc.projects.find((x) => x.id === template);
-  if (!t || t.target !== 'area') throw new Error(`${template} is not an area project template`);
+  if (!t || t.target !== 'area' || t.kind === 'village_upgrade') throw new Error(`${template} is not an area project template`);
   const ar = s.areas.find((x) => x.id === area);
   if (!ar || ar.access !== 'playable') throw new Error(`${template} needs a playable area`);
   const pp = projectParams(p, t.id);

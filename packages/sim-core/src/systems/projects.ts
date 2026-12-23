@@ -4,7 +4,7 @@
  * project outside the pool; village self-build never draws on it. Work stays in whole months: allocated crew units
  * go into a bank, and a full crew in the bank is a month of work.
  */
-import { isVillageFloor } from './common.js';
+import { isVillageFloor, legaliseFloor } from './common.js';
 import {
   PRIORITIES, addObligation, addServicedLand, liveProject, payProject, projectFunds, type Project,
 } from '../fiscal.js';
@@ -93,6 +93,7 @@ function complete(ctx: PoolContext, p: SliceParams, x: Project): void {
   else if (x.kind === 'water_main') area.utilities.waterCap += pp.water_m3_day ?? 0;
   else if (x.kind === 'power_line') area.utilities.powerCap += pp.power_kw ?? 0;
   else if (x.kind === 'site_preparation') addServicedLand(s, x.cells ?? []);
+  else if (x.kind === 'village_upgrade') legaliseFloor(s, x.area, x.m2 ?? 0);   // R22 (§5.6)
   else if (x.kind === 'school') {
     const places = pp.school_places ?? 0;
     area.facilities.schoolPlaces += places;
