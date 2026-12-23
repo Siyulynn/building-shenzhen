@@ -1,4 +1,4 @@
-import{f as Jo}from"./fabric-CJJ6w7A1.js";import{n as Qo}from"./index-1VSv5Rso.js";/**
+import{f as Jo}from"./fabric-DRWz_4sK.js";import{n as Qo}from"./index-Caoujj40.js";/**
  * @license
  * Copyright 2010-2025 Three.js Authors
  * SPDX-License-Identifier: MIT
