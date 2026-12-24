@@ -1,5 +1,6 @@
 /** params/slice.yaml, parsed (phase1-slice.md §5.2, §8). Validated once; never stored in GameState. */
 import type { Enforcement, HousingArchetype, ImportQuota, Intensity, MigrantKind, Ownership, PermitRegime, PopKind, NeedKind, Sector, ServiceNeed } from './enums.js';
+import { PERIODS, TRIP_PURPOSES, type Period, type TripPurpose } from './traffic-state.js';
 import { ENFORCEMENT_LEVELS, HOUSING_ARCHETYPES, IMPORT_QUOTAS, MIGRANT_KINDS, OWNERSHIPS, PERMIT_REGIMES, POP_KINDS, SECTORS, NEEDS, SERVICE_NEEDS } from './enums.js';
 
 export interface SliceParams {
@@ -23,6 +24,8 @@ export interface SliceParams {
   living?: LivingParams;
   /** needs-and-mood §17: what people's lives change in the city; needs `living` and `needs`. Absent = shown only. */
   feedback?: FeedbackParams;
+  /** traffic-and-logistics §8. Absent = no journeys are worked out. */
+  traffic?: TrafficParams;
   migration: {
     inland_wage: number;
     inland_wage_growth_month?: number;   // R11b (§5.14): the outside benchmark's slower growth, so the gap widens
@@ -334,6 +337,32 @@ export const ROAD_CLASSES = ['track', 'street', 'avenue'] as const;
 export type RoadClass = (typeof ROAD_CLASSES)[number];
 export interface RoadClassParams { units_per_cell: number; capacity_t_month: number }
 /** R8d (§5.12): freight through the gateways. Placeholders (design_note). */
+/** traffic-and-logistics.md §8: how people and goods travel. PCU = passenger-car units, the room a vehicle takes on a road. */
+export interface TrafficParams {
+  access_reach_cells: number;        // how far from a zone's middle its road may be
+  local_km: number;                  // the walk between two places that share an access point
+  bike_from_km: number;              // people walk shorter trips and cycle longer ones
+  speed_kmh: { walk: number; bike: number; motor: Record<RoadClass, number> };
+  capacity_pcu_hour: Record<RoadClass, number>;                       // one direction
+  crossing: { share: number; delay_min: number };                     // of what its roads could bring; a free crossing's delay
+  pcu: { bike: number; motor: number; truck: number };
+  ride: { seats: number; wait_min: number; yuan_per_km: number; time_value: number };   // work-unit vans and hired rides; time_value: share of the wage
+  bike_comfort_km: number; bike_tired_min_per_km: number; theta: number;
+  truck_t: number;
+  days_month: number; hours_day: Record<Period, number>; peak_share: Record<TripPurpose, number>;
+  trips_month: Record<ServiceNeed, number>;                           // round trips per person served
+  work_decay_per_km: number;
+  passes: number; delay: { alpha: number; beta: number; vc_max: number };
+  /** §8 step 2: what travel does to the city. Absent = journeys are shown only. */
+  felt?: {
+    budget_min: number;              // the longest journey to work anyone takes a job for, one way
+    quit_far: number;                // the share of workers past it who give up the job each month
+    decay_per_min: number;           // how much less likely a job is for each minute it is away
+    tired_from_min: number; tired_per_min: number; tired_max: number;   // what a long journey takes off the work need
+    late_per_min: number; late_max: number;                             // firms' output lost for each minute jams add to the way to work
+    delivery_kappa: number;          // goods held up on a road over its capacity: share = 1 / (1 + kappa × the excess)
+  };
+}
 export interface FreightParams {
   yard_cells: number;                // a gateway's yard: road cells within this Manhattan distance of its cell
   t_per_crew_month: number;          // construction materials per crew unit at work, from the mainland
@@ -484,6 +513,27 @@ export function validateParams(raw: unknown): SliceParams {
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
     if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
     for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);
+  }
+  const TR = p.traffic;
+  if (TR) {
+    need(TR.capacity_pcu_hour, ROAD_CLASSES, 'traffic.capacity_pcu_hour');
+    need(TR.speed_kmh.motor, ROAD_CLASSES, 'traffic.speed_kmh.motor');
+    need(TR.hours_day, PERIODS, 'traffic.hours_day');
+    need(TR.peak_share, TRIP_PURPOSES, 'traffic.peak_share');
+    need(TR.trips_month, SERVICE_NEEDS, 'traffic.trips_month');
+    const above: [string, number][] = [['speed_kmh.walk', TR.speed_kmh.walk], ['speed_kmh.bike', TR.speed_kmh.bike], ['crossing.share', TR.crossing.share], ['local_km', TR.local_km],
+      ['ride.seats', TR.ride.seats], ['ride.time_value', TR.ride.time_value], ['theta', TR.theta], ['truck_t', TR.truck_t], ['days_month', TR.days_month], ['delay.beta', TR.delay.beta], ['delay.vc_max', TR.delay.vc_max],
+      ...ROAD_CLASSES.flatMap((k): [string, number][] => [[`capacity_pcu_hour.${k}`, TR.capacity_pcu_hour[k]], [`speed_kmh.motor.${k}`, TR.speed_kmh.motor[k]]]),
+      ...PERIODS.map((k): [string, number] => [`hours_day.${k}`, TR.hours_day[k]])];
+    for (const [k, v] of above) if (!(v > 0 && Number.isFinite(v))) throw new Error(`params: traffic.${k} must be positive`);
+    const F = TR.felt;
+    if (F && !(F.budget_min > 0 && F.quit_far >= 0 && F.quit_far <= 1 && F.decay_per_min >= 0 && F.tired_from_min >= 0 && F.tired_per_min >= 0 && F.tired_max >= 0 && F.tired_max <= 1 && F.late_per_min >= 0 && F.late_max >= 0 && F.late_max < 1 && F.delivery_kappa >= 0)) {
+      throw new Error('params: traffic.felt needs a positive budget, shares in [0, 1] and nothing below 0');
+    }
+    for (const k of TRIP_PURPOSES) if (!(TR.peak_share[k] >= 0 && TR.peak_share[k] <= 1)) throw new Error(`params: traffic.peak_share.${k} must be between 0 and 1`);
+    if (!(Number.isSafeInteger(TR.passes) && TR.passes >= 1) || !(Number.isSafeInteger(TR.access_reach_cells) && TR.access_reach_cells >= 1)) throw new Error('params: traffic: passes and access_reach_cells must be whole numbers from 1');
+    for (const v of [TR.pcu.bike, TR.pcu.motor, TR.pcu.truck, TR.ride.wait_min, TR.ride.yuan_per_km, TR.crossing.delay_min, TR.bike_from_km, TR.bike_comfort_km, TR.bike_tired_min_per_km, TR.work_decay_per_km, TR.delay.alpha,
+      ...SERVICE_NEEDS.map((k) => TR.trips_month[k])]) if (!(v >= 0 && Number.isFinite(v))) throw new Error('params: traffic: loads, waits, fares and decay must be >= 0');
   }
   const FB = p.feedback;
   if (FB) {

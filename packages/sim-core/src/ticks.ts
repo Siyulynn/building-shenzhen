@@ -21,6 +21,7 @@ import { events, type EventContent } from './events.js';
 import { climate, reviews, type TargetContent } from './systems/reviews.js';
 import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
+import { traffic } from './traffic.js';
 import { freightContent, type Gateway } from './freight.js';
 import { gateRefusalError, type ToolContent } from './gates.js';
 import { openingProtectedCells, type Landmark } from './landmarks.js';
@@ -67,7 +68,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
   const gc: GrowthContent | undefined = params.growth && content.network
     ? { network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}), ...(freight ? { freight } : {}) }
     : undefined;
-  const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params);   // needs-and-mood §3 to §6, §14
+  const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params), travel = traffic(params, freight, content.landcover);   // needs-and-mood §3 to §6, §14
   const impl: Record<string, (ctx: TickContext) => void> = {
     ...(content.events?.length ? {
       events: events(params, content),
@@ -79,7 +80,8 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     labour: labour(params, content.network, content.buildable, freight),
     housing: housing(params, content.network),
     migration: migration(params, content.network),
-    ...(params.households?.families || params.needs || params.living ? { needs: (ctx: TickContext) => { move(ctx); live(ctx); judge(ctx); } } : {}),
+    ...(params.households?.families || params.needs || params.living || params.traffic
+      ? { needs: (ctx: TickContext) => { move(ctx); live(ctx); judge(ctx); travel(ctx); } } : {}),   // traffic-and-logistics §2: the tail of step 9
     production: production(params),
     ...(fc ? { finance: finance(params, fc) } : {}),
     statistics: statistics(params, content.network, freight?.gateways),

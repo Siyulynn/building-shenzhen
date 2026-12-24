@@ -3,6 +3,7 @@
  * production in tick step 6. output = min(orders, staffed, floor, utilities): staffed ≤ posted ≤ each cap.
  */
 import { factoryLoss } from '../feedback.js';
+import { lateLoss } from '../traffic-state.js';
 import { BUILDER_OF, USE_OF, type Ownership } from '../enums.js';
 import { quotaParams, zonePowerKw, type SliceParams } from '../params.js';
 import { poolShares } from '../power.js';
@@ -177,11 +178,12 @@ export function staffFirms(s: GameState, rows: readonly JobRow[]): void {
 export function production(p: SliceParams) {
   return (ctx: TickContext): void => {
     const I = p.industry, s = ctx.state;
-    const lost = new Map<number, number>();                     // needs-and-mood §17: what low mood costs each area's factories
-    const loss = (area: number) => { if (!lost.has(area)) lost.set(area, factoryLoss(s, p, area)); return lost.get(area)!; };
+    // needs-and-mood §17: what low mood costs each area's factories; traffic-and-logistics §8: what late workers cost every firm
+    const lost = new Map(s.areas.map((a) => [a.id, { mood: factoryLoss(s, p, a.id), late: lateLoss(s.traffic, p.traffic, a.id) }]));
     for (const f of s.firms) {
       const factor = f.premises === 'existing' ? I.premises_output_factor : 1;
-      f.output = f.staffed * I.by_ownership[f.ownership].output_per_job_month * factor * (f.sector === 'services' ? 1 : 1 - loss(f.area));
+      f.output = f.staffed * I.by_ownership[f.ownership].output_per_job_month * factor
+        * (f.sector === 'services' ? 1 : 1 - lost.get(f.area)!.mood) * (1 - lost.get(f.area)!.late);
     }
     // R10d (§5.13): the import quota setting scales what an importer sells (the goods it may bring in), and lets a
     // month's imports use only a share of the quota

@@ -819,7 +819,7 @@ document.addEventListener('click', (e) => {
 function selectLayer(layer: OverlayLayer) {
   ui.layer = layer;
   ui.subject = ['areas','occupancy','illegal','mood','service_gap'].includes(layer) || layer.startsWith('gap_') ? 'area'
-    : ['network','utilities','held','demand'].includes(layer) ? 'net'
+    : ['network','traffic','utilities','held','demand'].includes(layer) ? 'net'
     : ['land_cover','buildable'].includes(layer) ? 'land' : 'city';
 }
 

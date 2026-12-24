@@ -2,6 +2,8 @@
  * Needs and mood (needs-and-mood.md §5, §6): how well each group's six needs are met, and how content that leaves it.
  * It reads the month and writes scores, moods and each area's service gap. What they change is in feedback.ts.
  */
+import { Heap } from './freight.js';
+import { bikeSlowness, hopSlowness, queueMinutes, type TripPurpose } from './traffic-state.js';
 import { NEEDS, SECTORS, SERVICE_NEEDS, isMigrant, type NeedKind, type ServiceNeed } from './enums.js';
 import { contentment } from './feedback.js';
 import { flatBeds, lifeStages } from './households.js';
@@ -54,9 +56,9 @@ export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed)
 
 /**
  * The road distance in km between the playable areas, from the road cell nearest each area's middle. Areas no road
- * joins are absent. Stage 2 replaces this with travel time.
+ * joins are absent. With `slow` (traffic-and-logistics §8) a jammed stretch counts as that much longer.
  */
-export function areaDistances(s: GameState, network?: StartNetwork): Map<number, ByArea> {
+export function areaDistances(s: GameState, network?: StartNetwork, slow?: (from: number, to: number) => number): Map<number, ByArea> {
   const w = s.grid.width, km = 0.1;                  // 100 m cells
   const roads = new Set([...(network?.routes ?? []).filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...s.roads]);
   const gate = new Map<number, number>();
@@ -77,14 +79,39 @@ export function areaDistances(s: GameState, network?: StartNetwork): Map<number,
     const row: ByArea = new Map([[id, 0]]), from = gate.get(id);
     out.set(id, row);
     if (from === undefined) continue;
-    const steps = new Map([[from, 0]]), queue = [from];
-    for (let i = 0; i < queue.length; i++) for (const n of roadJoins(roads, queue[i]!, w, apart)) {
-      if (!steps.has(n)) { steps.set(n, steps.get(queue[i]!)! + 1); queue.push(n); }
+    const steps = new Map([[from, 0]]);
+    if (slow) {
+      const heap = new Heap();
+      heap.push([0, from]);
+      while (heap.size) {
+        const [d, c] = heap.pop();
+        if (-d > steps.get(c)!) continue;
+        for (const n of roadJoins(roads, c, w, apart)) {
+          const t = steps.get(c)! + slow(c, n);
+          if (t < (steps.get(n) ?? Infinity)) { steps.set(n, t); heap.push([-t, n]); }
+        }
+      }
+    } else {
+      const queue = [from];
+      for (let i = 0; i < queue.length; i++) for (const n of roadJoins(roads, queue[i]!, w, apart)) {
+        if (!steps.has(n)) { steps.set(n, steps.get(queue[i]!)! + 1); queue.push(n); }
+      }
     }
     for (const [other, cell] of gate) if (other !== id && steps.has(cell)) row.set(other, steps.get(cell)! * km);
   }
   return out;
 }
+
+/** How far apart the areas are for people on a purpose: in km, longer where last month's jams slowed them (traffic-and-logistics §8). */
+export function travelDistances(s: GameState, p: SliceParams, network: StartNetwork | undefined, purpose: TripPurpose): Map<number, ByArea> {
+  const T = p.traffic;
+  if (!T?.felt || !s.traffic) return areaDistances(s, network);
+  const k = T.peak_share[purpose] >= 0.5 ? 0 : 1, hop = hopSlowness(s.traffic, k);
+  // the queue at a crossing, as the 100 m cells a cyclist would cover in that time
+  const queue = new Map(s.traffic.crossings.map((c) => [c.cell, (queueMinutes(c.delay[k]!, T) * T.speed_kmh.bike) / 60 / 0.1]));
+  return areaDistances(s, network, (a, b) => bikeSlowness(hop(a, b), T) + (queue.get(b) ?? 0));
+}
+const TRIP_FOR = (need: ServiceNeed): TripPurpose => (need === 'school' ? 'school' : 'leisure');
 
 export interface Catchment {
   /** Per area: what it asks for, what it gets (never above either side), and its cover ratio, which can pass 1. */
@@ -122,7 +149,7 @@ export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, dista
 export function facilityGain(s: GameState, p: SliceParams, facility: string, area: number, network?: StartNetwork): { need: ServiceNeed; people: number } | undefined {
   const stock = FACILITY_STOCK[facility as FacilityType], spec = p.works?.facilities[facility];
   if (!p.needs || !s.needs || !stock || !spec || !playableIds(s).includes(area)) return undefined;
-  const need = SERVICE_NEEDS.find((k) => NEED_STOCK[k] === stock)!, distances = areaDistances(s, network);
+  const need = SERVICE_NEEDS.find((k) => NEED_STOCK[k] === stock)!, distances = travelDistances(s, p, network, TRIP_FOR(need));
   const more = { ...s, areas: s.areas.map((a) => (a.id === area ? { ...a, facilities: { ...a.facilities, [stock]: a.facilities[stock] + spec.capacity } } : a)) };
   const served = (x: GameState) => [...catchment(x, p, need, distances).served.values()].reduce((n, v) => n + v, 0);
   return { need, people: Math.max(0, Math.round((served(more) - served(s)) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
@@ -136,7 +163,10 @@ export function workScore(s: GameState, g: PopGroup, p: SliceParams): number {
   const expected = N.expected_wage[g.kind] * Math.pow(1 + (p.migration.inland_wage_growth_month ?? 0), s.date - s.scenario.start);
   // §17: with living levels at work, what pay buys against what people expect replaces the bare wage
   const content = p.feedback ? contentment(g) : undefined;
-  return employed * (content ?? needCurve(g.wage / expected, N.curve));
+  // traffic-and-logistics §8: a long way to work wears people out
+  const F = p.traffic?.felt, minutes = F ? s.traffic?.commute.find((c) => c.area === g.area)?.minutes ?? 0 : 0;
+  const tired = F ? Math.min(F.tired_max, F.tired_per_min * Math.max(0, minutes - F.tired_from_min)) : 0;
+  return employed * (content ?? needCurve(g.wage / expected, N.curve)) * (1 - tired);
 }
 
 /** Housing (§5): beds for the people who share them; for renters, half of it is the rent against the wage. */
@@ -181,8 +211,8 @@ export const scoreNeeds = (p: SliceParams, network?: StartNetwork) => (ctx: Tick
     s.needs = { start: playableIds(s).map((area) => ({ area,
       ...Object.fromEntries(SERVICE_NEEDS.map((k) => [k, Math.round(by[k].get(area)! * N.start_coverage[k])])) as Record<ServiceNeed, number> })) };
   }
-  const distances = areaDistances(s, network);
-  const cover = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, catchment(s, p, k, distances).ratio])) as Record<ServiceNeed, ByArea>;
+  const far = { school: travelDistances(s, p, network, 'school'), leisure: travelDistances(s, p, network, 'leisure') };
+  const cover = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, catchment(s, p, k, far[k === 'school' ? 'school' : 'leisure']).ratio])) as Record<ServiceNeed, ByArea>;
   for (const g of s.pops) {
     const first = g.needs === undefined;
     if (g.size === 0 || g.kind === 'hk_manager') { delete g.needs; continue; }

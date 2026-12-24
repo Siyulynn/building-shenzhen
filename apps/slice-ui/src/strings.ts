@@ -257,7 +257,16 @@ export const OVERLAYS: Readonly<Record<string, L>> = {
   gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'),
   buildable: l('可建设用地与已平整土地', 'Buildable and formed land'), land_cover: l('1979年土地覆盖', 'Land cover, 1979'),
   stages: l('工程阶段', 'Works stages'), network: l('路网与临路深度', 'Road network and frontage'),
+  traffic: l('早晚高峰路况', 'Rush-hour traffic'),
   utilities: l('水电供应', 'Utility supply'), held: l('受制约因素', 'Held back by'), demand: l('需求', 'Demand'),
+};
+
+/** traffic-and-logistics §5: the rush-hour map's bands, and what people and lorries are on the road for. */
+export const TRAFFIC: Readonly<Record<string, L>> = {
+  free: l('通畅', 'Flowing'), busy: l('繁忙', 'Busy'), jammed: l('超出通行能力', 'Over capacity'),
+};
+export const TRIP: Readonly<Record<string, L>> = {
+  work: l('上下班', 'Work'), school: l('上学', 'School'), goods: l('货运', 'Goods'), leisure: l('看病与休闲', 'Clinics and leisure'),
 };
 
 export const T = {
@@ -671,6 +680,13 @@ export const T = {
   movedIn: l('从别的区搬来', 'Moved in from another area'), movedOut: l('搬去别的区', 'Moved to another area'),
   leftNoRoom: l('住得太挤，离开深圳', 'Left the city: too crowded'), leftNoWork: l('没有工作，离开深圳', 'Left the city: no work'),
   leftUnhappy: l('过得不满意，离开深圳', 'Left the city: unhappy'),
+  trafficTitle: l('上月交通', 'Traffic last month'), trafficPeak: l('高峰', 'Rush hour'), trafficOff: l('其余时段', 'Rest of day'),
+  trafficFull: l('占用通行能力', 'Capacity used'), trafficCrossing: l('路口占用', 'Crossing used'),
+  trafficHint: l('自行车也占路面。超出通行能力时，工人迟到，货物积压；拓宽道路可缓解。', 'Bicycles take up road too. Over capacity, workers arrive late and goods wait. A wider road helps.'),
+  commuteTitle: l('怎样上班', 'Getting to work'), commuteMinutes: l('单程平均（分钟）', 'Average minutes one way'),
+  commuteWalk: l('步行', 'On foot'), commuteBike: l('骑自行车', 'By bicycle'), commuteRide: l('乘车', 'By van or hired ride'), commuteCut: l('无路可达的岗位', 'Jobs no road leads to'),
+  jamTitle: l('堵车的代价', 'What jams cost'), jamLate: l('上班因堵车多花（分钟）', 'Extra minutes to get to work'), jamOutput: l('企业产出损失', 'Firms\' output lost to it'),
+  jamGoods: l('企业被堵住的货物', 'Firms\' goods held up'), jamHint: l('按上班地点计算。看「通达」里的早晚高峰路况，找出堵点。', 'Counted where people work. The rush-hour layer under Access shows where it jams.'),
   effectsTitle: l('人们怎样影响城市（全市）', 'How people change the city (whole city)'),
   spendingJobs: l('新增消费能养活的店铺和摊贩岗位', 'Shop and stall jobs their new spending supports'),
   newcomerGain: l('新来的工人比在老家多买得起', 'More a new factory worker can buy here than at home'),
@@ -811,7 +827,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 /** Every table above, for the tests: each entry has an en and a zh. */
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
-  VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
+  VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,

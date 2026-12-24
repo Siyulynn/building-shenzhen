@@ -89,7 +89,7 @@ export function setRoadClass(s: GameState, cell: number, k: RoadClass): void {
 // ---- the widest path ----
 
 /** A max-heap of [width, cell]: widest first, then the lower cell, so the search is deterministic. */
-class Heap {
+export class Heap {
   private a: [number, number][] = [];
   get size() { return this.a.length; }
   private above = (i: number, j: number) => this.a[i]![0] > this.a[j]![0] || (this.a[i]![0] === this.a[j]![0] && this.a[i]![1] < this.a[j]![1]);
@@ -145,7 +145,7 @@ export function widestPaths(width: number, cap: ReadonlyMap<number, number>, sou
 
 const areaGrids = new WeakMap<object, Int32Array>();
 /** Cell → playable area id (−1 elsewhere), cached on the areas' shared cell arrays. */
-function areaGrid(s: GameState): Int32Array {
+export function areaGrid(s: GameState): Int32Array {
   const key = s.areas[0]!.cells;
   let g = areaGrids.get(key);
   if (!g) {
@@ -211,6 +211,13 @@ export interface AreaFlow { area: number; face: Face; dir: Direction; gateway?: 
 export interface GatewayFlow { gateway: string; dir: Direction; demand: number; flow: number; capacity: number }
 export interface FreightAllocation { areas: AreaFlow[]; gateways: GatewayFlow[] }
 
+/** The face's gateway with the wider path from the area, its own mode's on a tie; none when neither is reached. */
+export function gatewayFor(fc: FreightContent, net: FreightNetwork, area: number, face: Face, mode: FreightMode): Gateway | undefined {
+  const own = fc.gateways.find((g) => g.faces === face && g.mode === mode), other = fc.gateways.find((g) => g.faces === face && g.mode !== mode);
+  const width = (g?: Gateway) => (g ? net.path(area, g).capacity : 0);
+  return width(own) > 0 && width(own) >= width(other) ? own : width(other) > 0 ? other : undefined;
+}
+
 /**
  * Allocate demands to gateways (§5.12). A flow goes to the face's gateway with the wider path from the area, its own
  * mode's on a tie; with neither reached it is not constrained (no gateway, flow = demand). An area's flows into one
@@ -222,10 +229,7 @@ export function allocateFreight(fc: FreightContent, net: FreightNetwork, demands
   const areas: AreaFlow[] = [], at = new Map<string, number>();
   for (const d of [...demands].sort((a, b) => a.area - b.area)) {
     if (!(d.t > 0)) continue;
-    const own = fc.gateways.find((g) => g.faces === d.face && g.mode === d.mode);
-    const other = fc.gateways.find((g) => g.faces === d.face && g.mode !== d.mode);
-    const width = (g?: Gateway) => (g ? net.path(d.area, g).capacity : 0);
-    const pick = width(own) > 0 && width(own) >= width(other) ? own : width(other) > 0 ? other : undefined;
+    const pick = gatewayFor(fc, net, d.area, d.face, d.mode);
     const key = `${d.area}:${d.face}:${d.dir}:${pick?.id ?? ''}`;
     const i = at.get(key);
     if (i !== undefined) { areas[i]!.demand += d.t; areas[i]!.flow += d.t; continue; }
