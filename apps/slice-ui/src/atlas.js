@@ -1,0 +1,737 @@
+// Read-only planning sheet. Cache geometry per game state, not per pointer event.
+import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
+import { openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
+import { parse } from 'yaml';
+import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
+import { deriveLiveCity } from './live-city.js';
+import { reaches } from './campaign-river.js';
+import { worldToPlan } from '@sz/spatial';
+import { readBundled } from './load.js';
+import xu from './xu.json';
+import geo from './terrain.json';
+const tr = (en, cn) => document.documentElement.lang.startsWith('zh') ? cn : en;
+export function prepareAtlas(scene, slice, modern) {
+    const s = scene.state, W = s.grid.width, lc = slice.tick.landcover;
+    const plan = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), W), routes = slice.startNetwork.routes;
+    const cell = c => [c % W + .5, Math.floor(c / W) + .5];
+    const oldCore = openingProtectedCells(slice.tick.landmarks);
+    const plannedRoutes = plan.roads.map(r => {
+        const path = r.points.map(([x, y]) => [x - .5, y - .5]);
+        return { ...r, path, cells: expandPath(s, path) };
+    });
+    const actualClass = roadClasses(s, slice.startNetwork), road = new Set(actualClass.keys());
+    const areas = s.areas.filter(a => a.access === 'playable'), owners = new Map(), all = [];
+    for (const a of areas)
+        for (const c of a.cells) {
+            all.push(c);
+            owners.set(c, a.id);
+        }
+    const projections = JSON.parse(readBundled('data/starts/slice_site_cells.json')).placements;
+    const west = parse(readBundled('content/slice/sites_1979.yaml')).filter(a => a.in_start_state === 'card_only' && projections[a.id]).map(a => ({ ...a, ...projections[a.id] }));
+    const protectedCell = c => oldCore.has(c);
+    const cover = c => landCoverAt(lc, c), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const river = reaches.map(r => ({ width: r.half / 50, pts: r.line.map(p => worldToPlan(p, 100)) }));
+    const ink = '#382c22', red = '#ac3021', blue = '#245592', paper = '#f8efd8', water = '#afc6b1', bank = '#648776';
+    function path(pts, closed = true) {
+        const p = new Path2D();
+        p.moveTo(...pts[0]);
+        for (let i = 1; i < pts.length; i++)
+            p.lineTo(...pts[i]);
+        if (closed)
+            p.closePath();
+        return p;
+    }
+    function joined(list, closed = true) { let p = new Path2D(); for (let a of list)
+        p.addPath(path(a, closed)); return p; }
+    function fill(g, p, c) { g.fillStyle = c; g.fill(p, 'evenodd'); }
+    function line(g, pts, col, width, dash = []) { stroke(g, path(pts, false), col, width, dash); }
+    function stroke(g, p, col, width, dash = []) { g.strokeStyle = col; g.lineWidth = width; g.setLineDash(dash); g.stroke(p); g.setLineDash([]); }
+    const hills = [50, 125, 250, 400].map(k => joined(geo.hills.filter(a => a[0] === k).map(a => a[1])));
+    const contours = [false, true].map(b => joined(geo.contours.filter(a => (a[0] % 200 === 0) === b).map(a => a[1]), false));
+    const localWater = joined(geo.water.filter(r => !r.every(([x, y]) => x > 362 && x < 383 && y > 386 && y < 401))), outline = path(xu.ring), theatre = path(xu.theatre), passages = joined(xu.lanes), axes = joined(xu.main.map(r => r.points), false);
+    const beyond = new Path2D();
+    beyond.rect(0, 0, W, s.grid.height);
+    beyond.addPath(outline);
+    beyond.addPath(theatre);
+    const roofs = xu.roofs.map(([x, y, a, w, d, role, floors], i) => {
+        let c = Math.cos(a), s = Math.sin(a);
+        const pt = (u, v) => [x + c * w * u - s * d * v, y + s * w * u + c * d * v];
+        return { p: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5)]), ridge: path([pt(-.5, 0), pt(.5, 0)], false), shade: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, 0), pt(-.5, 0)]), role, arcade: path([pt(-.48, .4), pt(.48, .4)], false), color: ['#664f3f', '#604837', '#574236', '#745340', '#644537', '#664b3c', '#765c47'][i % 7] };
+    });
+    function edge(cells, same) {
+        let p = new Path2D();
+        for (let c of cells) {
+            let [x, y] = cell(c);
+            x -= .5;
+            y -= .5;
+            for (let [n, u, v, r, q] of [[-1, 0, 0, 0, 1], [1, 1, 0, 1, 1], [W, 0, 1, 1, 1], [-W, 0, 0, 1, 0]])
+                if (!same(c, c + n)) {
+                    p.moveTo(x + u, y + v);
+                    p.lineTo(x + r, y + q);
+                }
+        }
+        return p;
+    }
+    const adjacent = zoneFrontage(constraintContext(s, slice).spatial.roads, all, 1);
+    const out = edge(all, (_, n) => owners.has(n)), inside = edge(all, (c, n) => !owners.has(n) || owners.get(c) <= owners.get(n));
+    const zones = plan.zones.map(a => { a = { ...a, cells: a.cells.filter(c => owners.has(c)) }; let set = new Set(a.cells), path = new Path2D(); for (let c of a.cells) {
+        let [x, y] = cell(c);
+        path.rect(x - .5, y - .5, 1, 1);
+    } return { ...a, path, outline: edge(a.cells, (_, n) => set.has(n)) }; });
+    const formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
+    const developed = new Set([...formed, ...s.roads, ...s.zones.flatMap(q => cellsOfRuns(q.runs, s.grid))]);
+    const openingFabric = new Path2D();
+    openingFabric.rect(0, 0, W, s.grid.height);
+    for (let c of developed)
+        openingFabric.rect(c % W, Math.floor(c / W), 1, 1);
+    const working = new Set(s.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell));
+    const built = all.filter(c => ['town', 'village', 'transport_yard'].includes(cover(c)) && !road.has(c) && !working.has(c) && !developed.has(c));
+    const rectPath = (cells) => { const p = new Path2D(); for (let c of cells)
+        p.rect(c % W, Math.floor(c / W), 1, 1); return p; };
+    const region = rectPath(all), districts = areas.map(a => rectPath(a.cells)), farms = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c)));
+    const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
+    const backdrop = new Path2D();
+    backdrop.rect(-W, -W, 3 * W, 3 * W);
+    backdrop.addPath(region);
+    const tones = ['#bcb481', '#baa46e', '#c0b580', '#ccd09f', '#aaa56c'];
+    const shade = (a, b) => (((Math.imul(a + 37, 2654435761) ^ Math.imul(b, 1597334677)) >>> 0) % 97) / 97;
+    const plots = new Map();
+    function neighborhood(c) {
+        const x = c % W, y = Math.floor(c / W), a = Math.floor(x / 25), b = Math.floor(y / 25), id = b * 100 + a;
+        if (!plots.has(id)) {
+            let map = new Map();
+            for (let plot of deriveLiveCity(scene, slice, [25 * a + 12, 25 * b + 12]).plots) {
+                if (!map.has(plot.cell))
+                    map.set(plot.cell, []);
+                map.get(plot.cell).push(plot);
+            }
+            plots.set(id, map);
+        }
+        return plots.get(id).get(c) || [];
+    }
+    function curve(pts) {
+        let p = new Path2D(), points = pts.filter(([x, y], i) => !i || i === pts.length - 1 || (x - pts[i - 1][0]) * (pts[i + 1][1] - y) !== (y - pts[i - 1][1]) * (pts[i + 1][0] - x));
+        p.moveTo(...points[0]);
+        for (let i = 1; i < points.length - 1; i++) {
+            let [x, y] = points[i], a = points[i - 1], b = points[i + 1];
+            let f = (q) => { let dx = q[0] - x, dy = q[1] - y, t = Math.min(.42 / Math.hypot(dx, dy), .48); return [x + t * dx, y + t * dy]; };
+            p.lineTo(...f(a));
+            p.quadraticCurveTo(x, y, ...f(b));
+        }
+        p.lineTo(...points.at(-1));
+        return p;
+    }
+    const rank = k => ['track', 'street', 'avenue'].indexOf(k);
+    const targetRoads = new Map();
+    for (let route of plannedRoutes)
+        for (let c of route.cells)
+            if (rank(route.class) > rank(targetRoads.get(c)?.class))
+                targetRoads.set(c, route);
+    const openingStreets = new Set(routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
+    const roadStyle = c => actualClass.get(c) === 'street' && openingStreets.has(c) && !s.roadClass?.street?.includes(c) ? 'inherited' : actualClass.get(c) || 'street';
+    // Strokes in 100 m map coordinates. Metres are visual width caps only.
+    const roadWeight = {
+        track: { metres: 7, min: 1.45, max: 4, single: true },
+        inherited: { metres: 15, min: 3.3, max: 10 },
+        street: { metres: 19, min: 3.9, max: 13 },
+        avenue: { metres: 32, min: 6.6, max: 21, median: true }
+    };
+    function roadPaths(pieces) {
+        const paths = new Map();
+        for (const piece of pieces) {
+            if (!paths.has(piece.kind))
+                paths.set(piece.kind, new Path2D());
+            const p = paths.get(piece.kind);
+            for (const line of piece.lines) {
+                p.moveTo(...line[0]);
+                if (line.length === 4)
+                    p.bezierCurveTo(...line[1], ...line[2], ...line[3]);
+                else
+                    p.lineTo(...line[1]);
+            }
+        }
+        return paths;
+    }
+    const streetLinks = currentJoins(road, W);
+    const roadPrint = roadPaths(roadPieces(streetLinks, W, roadStyle));
+    const planPrint = roadPaths(roadPieces(currentJoins(new Set(targetRoads.keys()), W), W, c => targetRoads.get(c).class));
+    const railPrint = roadPaths(roadPieces(trackJoins(routes), W, () => 'rail')).get('rail');
+    const bridgeBars = new Path2D();
+    for (const c of scene.bridges) {
+        const [x, y] = cell(c), vertical = streetLinks.get(c)?.some(n => Math.abs(n - c) === W);
+        for (const side of [-1, 1]) {
+            const d = side * .36;
+            if (vertical) {
+                bridgeBars.moveTo(x - .26, y + d);
+                bridgeBars.lineTo(x + .26, y + d);
+            }
+            else {
+                bridgeBars.moveTo(x + d, y - .26);
+                bridgeBars.lineTo(x + d, y + .26);
+            }
+        }
+    }
+    // Preserve the traced lanes on untouched parcels. New works that take a
+    // sliver of the old-town outline get their road strip drawn over that area.
+    const reclaimed = [...developed].filter(c => { const [x, y] = cell(c); return x >= 384 && x < 393 && y >= 371 && y < 380; });
+    const reclaimedMask = rectPath(reclaimed);
+    const tracedMask = new Path2D();
+    tracedMask.addPath(outline);
+    tracedMask.addPath(theatre);
+    function printRoads(g, paths, scale, wide, pen, net = false) {
+        const px = 1 / scale;
+        const specs = [];
+        for (const [kind, spec] of Object.entries(roadWeight)) {
+            const path = paths.get(kind);
+            if (!path)
+                continue;
+            // Use one size for the same class across all inks. Sparse sheets keep
+            // a minimum print size. Dense sheets expose the narrow intervening lots.
+            const min = spec.min * (modern ? .62 : 1) * (wide ? .59 : 1);
+            const width = clamp(scale * spec.metres / 100, min, spec.max) * px;
+            const color = pen || (spec.single ? '#82552a' : '#513f31');
+            const inner = pen ? '#fff6dc' : kind === 'inherited' ? (net ? '#eed58b' : '#d2c4ad') : (modern ? '#e7d7b5' : '#fff8dc');
+            specs.push({ path, width, color, inner, spec });
+        }
+        const edge = clamp(scale * .025, wide ? .46 : modern ? .65 : .9, 1.55) * px;
+        for (const r of specs)
+            stroke(g, r.path, r.color, r.width);
+        for (const r of specs)
+            if (!r.spec.single)
+                stroke(g, r.path, r.inner, Math.max(r.width * .48, r.width - 2 * edge));
+        for (const r of specs)
+            if (r.spec.median)
+                stroke(g, r.path, r.color, Math.min(r.width * .22, edge * 1.15));
+    }
+    function drawRoads(g, scale, wide, survey, net) {
+        function paint() {
+            printRoads(g, roadPrint, scale, wide, null, net);
+            if (!wide && scene.bridges.size)
+                stroke(g, bridgeBars, '#4a3629', 1.55 / scale);
+        }
+        if (survey)
+            paint();
+        else {
+            g.save();
+            g.clip(beyond, 'evenodd');
+            paint();
+            g.restore();
+            if (reclaimed.length) {
+                g.save();
+                g.clip(tracedMask);
+                g.clip(reclaimedMask);
+                paint();
+                g.restore();
+            }
+        }
+        // Only the railway gets sleepers. At small scale use a plain hairline.
+        g.save();
+        stroke(g, railPrint, '#f7f0db', (wide ? 2.5 : 4.7) / scale);
+        stroke(g, railPrint, ink, (wide ? 1.1 : 1.8) / scale);
+        if (!wide) {
+            g.lineCap = 'butt';
+            stroke(g, railPrint, ink, 6.6 / scale, [1.35 / scale, 5 / scale]);
+        }
+        g.restore();
+    }
+    function drawPlanRoads(g, scale, wide) { printRoads(g, planPrint, scale, wide, blue); }
+    const wetCells = new Set(all.filter(c => ['water', 'pond'].includes(cover(c))));
+    const fixedEdge = edge(oldCore, (_, d) => oldCore.has(d));
+    const waterMark = rectPath(wetCells), waterEdge = edge(wetCells, (_, d) => wetCells.has(d));
+    const liveUse = { industrial: '#966341', commercial: '#856178', residential: '#c08c2f', reserve: '#96935d', park: '#657f3f' };
+    const liveZones = s.zones.map(q => {
+        const cells = cellsOfRuns(q.runs, s.grid), own = new Set(cells);
+        return { colour: liveUse[q.use] || '#947343', all: rectPath(cells), served: rectPath(cells.filter(c => formed.has(c) || q.protected)), boundary: edge(cells, (_, d) => own.has(d)) };
+    });
+    const underway = new Set([...working, ...scene.building.map(a => a.cell), ...scene.structures.filter(a => !a.built).map(a => a.cell)]);
+    const progressPath = rectPath(underway), progressEdge = edge(underway, (_, d) => underway.has(d));
+    const formedPath = rectPath(formed);
+    const channels = river.map((r, i) => {
+        const [first, ...tail] = r.pts, p = new Path2D();
+        p.moveTo(...first);
+        for (let j = 0; j < tail.length - 1; j++) {
+            const [x, y] = tail[j], [a, b] = tail[j + 1];
+            p.quadraticCurveTo(x, y, (x + a) / 2, (y + b) / 2);
+        }
+        p.lineTo(...tail.at(-1));
+        return { ...r, p };
+    });
+    const grain = document.createElement('canvas');
+    grain.width = grain.height = 190;
+    let grainCtx = grain.getContext('2d'), noise = grainCtx.createImageData(190, 190);
+    for (let i = 0; i < noise.data.length; i += 4)
+        noise.data.set([91, 61, 24, Math.floor(19 * shade(i >>> 2, (i / 760) | 0))], i);
+    grainCtx.putImageData(noise, 0, 0);
+    function hatch(g, p, col, pixel, spacing = 6) {
+        g.save();
+        g.clip(p);
+        let a = g.getTransform(), width = g.canvas.width, height = g.canvas.height;
+        g.resetTransform();
+        let gap = spacing * a.a * pixel;
+        g.beginPath();
+        for (let i = -height; i < width; i += gap) {
+            g.moveTo(i, 0);
+            g.lineTo(i + height, height);
+        }
+        g.strokeStyle = col;
+        g.lineWidth = .95 * pixel * a.a;
+        g.stroke();
+        g.restore();
+    }
+    return function drawMap(g, width, height, scale, u, v, layer, planOn, grid, selected, overlay) {
+        const px = 1 / scale, subject = layer, compare = planOn, net = subject === 'net', land = subject === 'land', dist = subject === 'area', survey = grid || net || land, wide = scale < 4.4, close = scale > 33;
+        const pos = ([x, y]) => [(x - u) * scale + width / 2, (y - v) * scale + height / 2];
+        const left = u - width * px / 2, top = v - height * px / 2, right = u + width * px / 2, bot = v + height * px / 2;
+        const visible = (x, y, margin = 1) => x >= left - margin && x <= right + margin && y >= top - margin && y <= bot + margin;
+        g.save();
+        g.fillStyle = '#f4edd6';
+        g.fillRect(0, 0, width, height);
+        g.fillStyle = g.createPattern(grain, 'repeat');
+        g.fillRect(0, 0, width, height);
+        g.translate(width / 2, height / 2);
+        g.scale(scale, scale);
+        g.translate(-u, -v);
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        if (wide && scale < 1.6) {
+            g.save();
+            g.beginPath();
+            g.rect(0, 0, W, s.grid.height);
+            g.clip();
+        }
+        g.globalAlpha = compare ? .45 : survey || dist ? .64 : 1;
+        for (let i = 0; i < 4; i++)
+            fill(g, hills[i], ['#9d9d6038', '#89905447', '#71804955', '#61734955'][i]);
+        {
+            stroke(g, contours[0], wide ? '#87744028' : '#92733e55', .65 * px);
+            stroke(g, contours[1], '#886b3c83', .82 * px);
+        }
+        if (!wide) {
+            g.save();
+            g.clip(farms);
+            // Group field parcels into broad, lightly tilted strips, independent of the cell grid.
+            g.translate(380, 372);
+            g.rotate(-.108);
+            for (let j = -39; j <= 38; j++) {
+                let x = -200 + shade(j, 37) * 4, y = j * 3.5;
+                while (x < 200) {
+                    const k = shade(Math.round(x * 7), j), a = 3 + k * 5.6;
+                    g.fillStyle = tones[Math.floor(k * 5)] + '24';
+                    g.fillRect(x, y, a, 3.5);
+                    if (scale > 7) {
+                        g.strokeStyle = '#99844529';
+                        g.lineWidth = .68 * px;
+                        g.strokeRect(x, y, a, 3.5);
+                    }
+                    if (scale > 23)
+                        for (let r = 1; r < 4; r++)
+                            line(g, [[x + .05, y + .875 * r], [x + a - .05, y + .875 * r]], '#756a3115', .64 * px);
+                    x += a;
+                }
+            }
+            g.restore();
+        }
+        if (!wide) {
+            g.save();
+            g.globalAlpha = clamp((13 - scale) / 7, .08, .51);
+            fill(g, backdrop, '#746853');
+            g.restore();
+        }
+        {
+            if (dist && !overlay)
+                districts.forEach((p, i) => fill(g, p, ['#c89868', '#ab9663', '#c7b069', '#bfa586', '#a3ad73', '#9b9f85', '#bc8967'][i] + '95'));
+            if (land && !overlay) {
+                fill(g, region, '#879a5978');
+                fill(g, farms, '#edc060b8');
+                fill(g, notAllowed, '#92827092');
+                fill(g, formedPath, '#71644a');
+            }
+            if (net && !overlay)
+                for (let c of adjacent.keys()) {
+                    let [x, y] = cell(c);
+                    if (!visible(x, y))
+                        continue;
+                    g.fillStyle = '#af92399c';
+                    g.fillRect(x - .48, y - .48, .96, .96);
+                }
+            stroke(g, out, '#8a392eaa', 1.1 * px);
+            if (dist)
+                stroke(g, inside, '#6f5039', 1.25 * px);
+        }
+        if (overlay) {
+            g.save();
+            g.globalAlpha = compare ? .42 : .86;
+            g.imageSmoothingEnabled = false;
+            g.drawImage(overlay, 0, 0);
+            g.restore();
+        }
+        // Use one shoreline at every scale. Where the river trace resolves the
+        // lowland floodplain, omit the overlapping Landsat swath at every zoom.
+        g.save();
+        g.globalAlpha = compare ? .72 : grid || land ? .77 : 1;
+        fill(g, localWater, water);
+        stroke(g, localWater, bank, .82 * px);
+        for (let [color, extra] of [[bank, 1.35], [water, 0]])
+            for (let [ri, r] of channels.entries()) {
+                let grad = g.createLinearGradient(...r.pts[0], ...r.pts.at(-1));
+                grad.addColorStop(0, color + (ri === 2 ? 'ff' : '00'));
+                grad.addColorStop(.12, color);
+                grad.addColorStop(.88, color);
+                grad.addColorStop(1, color + (ri === 2 ? '00' : 'ff'));
+                stroke(g, r.p, grad, Math.max(1.15 * px, r.width) + extra * px);
+            }
+        for (let c of wetCells) {
+            if (cover(c) !== 'pond')
+                continue;
+            let x = c % W, y = Math.floor(c / W);
+            if (!visible(x, y))
+                continue;
+            g.fillStyle = water;
+            g.beginPath();
+            g.roundRect(x + .05, y + .05, .9, .9, .19);
+            g.fill();
+        }
+        g.restore();
+        if (!land && !net && !dist) {
+            for (let q of liveZones) {
+                fill(g, q.all, q.colour + '36');
+                fill(g, q.served, q.colour + '85');
+                stroke(g, q.boundary, q.colour, wide ? .73 * px : 1.18 * px);
+            }
+            if (!close)
+                for (let [c, amount] of scene.floor) {
+                    const [x, y] = cell(c);
+                    if (!visible(x, y) || road.has(c) || !amount)
+                        continue;
+                    g.fillStyle = '#4f3725bb';
+                    const b = .22 + .44 * Math.sqrt(Math.min(1, amount));
+                    g.fillRect(x - b * .5, y - b * .5, b, b);
+                }
+        }
+        if (wide) {
+            for (let a of s.areas.filter(a => a.access !== 'playable')) {
+                let p = rectPath(a.cells);
+                fill(g, p, '#b8996144');
+                stroke(g, edge(a.cells, ((set) => (c, n) => set.has(n))(new Set(a.cells))), '#795736', px, [4 * px, 3 * px]);
+            }
+        }
+        g.save();
+        if (!modern)
+            g.clip(beyond, 'evenodd');
+        if (!land) {
+            if (!close) {
+                for (let c of built) {
+                    let x = c % W, y = Math.floor(c / W);
+                    if (!visible(x, y))
+                        continue;
+                    let k = shade(x, y), town = cover(c) === 'town';
+                    g.fillStyle = town ? '#84705b9e' : '#997b5a76';
+                    if (wide) {
+                        g.fillRect(x, y, 1, 1);
+                        continue;
+                    }
+                    for (let j = 0; j < (town ? 5 : 3); j++) {
+                        let a = shade(c, j), b = shade(j, c);
+                        g.fillRect(x + .06 + (.6 * a), y + .04 + .72 * b, .19 + .14 * k, .125 + .10 * k);
+                    }
+                }
+            }
+            else
+                for (let y = Math.max(0, Math.floor(top)); y < Math.min(s.grid.height, Math.ceil(bot)); y++)
+                    for (let x = Math.max(0, Math.floor(left)); x < Math.min(W, Math.ceil(right)); x++) {
+                        if (!owners.has(y * W + x))
+                            continue;
+                        for (let b of neighborhood(y * W + x)) {
+                            const [bx, by] = worldToPlan(b.centre, 100);
+                            let rw = b.width / 100, rd = b.depth / 100;
+                            if (bx > 385.15 && bx < 385.88 && by > 374.75 && by < 375.54)
+                                continue;
+                            g.save();
+                            g.translate(bx, by);
+                            g.rotate(b.yaw);
+                            if (b.stage === 'yard' || b.stage === 'frame') {
+                                g.fillStyle = '#ce8a3136';
+                                g.fillRect(-rw / 2, -rd / 2, rw, rd);
+                                line(g, [[-rw / 2, -rd / 2], [rw / 2, rd / 2]], '#b4803d', .8 * px);
+                            }
+                            else {
+                                const live = b.id.startsWith('zone:');
+                                g.fillStyle = live ? '#6c4b36' : '#90765e';
+                                g.fillRect(-rw / 2, -rd / 2, rw, rd);
+                                g.fillStyle = live ? '#9b795e' : '#b79a78';
+                                g.fillRect(-rw / 2, -rd / 2, rw, rd / 2);
+                            }
+                            g.strokeStyle = '#78654a';
+                            g.lineWidth = .6 * px;
+                            g.strokeRect(-rw / 2, -rd / 2, rw, rd);
+                            g.restore();
+                        }
+                    }
+        }
+        g.restore();
+        g.globalAlpha = compare ? .55 : 1;
+        if (!land && visible(388, 375, 5)) {
+            g.save();
+            g.clip(openingFabric, 'evenodd');
+            if (!survey) {
+                fill(g, outline, wide ? '#382c21' : close ? '#d9c5a1' : '#493627');
+                if (close) {
+                    fill(g, passages, '#fffae8');
+                    for (let r of roofs) {
+                        fill(g, r.p, r.color);
+                        fill(g, r.shade, '#fce5b92b');
+                        if (scale > 78) {
+                            stroke(g, r.p, '#372a21', .55 * px);
+                            stroke(g, r.ridge, '#e0c29699', .68 * px);
+                            if (r.role === 'frontage_main')
+                                stroke(g, r.arcade, '#fff2d1', 1.2 * px, [1.5 * px, 1.8 * px]);
+                        }
+                    }
+                }
+                if (!wide && !close) {
+                    g.save();
+                    g.clip(outline);
+                    fill(g, passages, '#decb9b9c');
+                    for (let r of roofs)
+                        fill(g, r.p, r.color);
+                    g.restore();
+                }
+                if (!wide) {
+                    // Continue Jiefang to the edge of the western approach, outside the roofs.
+                    const connector = path([[384.5, 376.5], xu.main[0].points[0]], false);
+                    stroke(g, connector, '#584638', Math.max(.08, 2 * px) + 1.35 * px);
+                    stroke(g, connector, '#fff9de', Math.max(.08, 2 * px));
+                    stroke(g, axes, '#473c2d', Math.max(.07, 1.8 * px) + 1.3 * px);
+                    stroke(g, axes, '#fff9de', Math.max(1.9 * px, .07));
+                }
+                fill(g, theatre, '#483529');
+                if (close) {
+                    stroke(g, theatre, '#2c2119', 1.2 * px);
+                    hatch(g, theatre, '#dbc79880', px, 5);
+                }
+            }
+            else {
+                fill(g, outline, '#73634d4d');
+                stroke(g, outline, '#48342f', 1.15 * px);
+            }
+            g.restore();
+        }
+        drawRoads(g, scale, wide, survey, net);
+        g.globalAlpha = 1;
+        if (compare) {
+            for (let a of zones) {
+                let colour = { commercial: '#255b99', residential: '#79a7c4', industrial: '#476baf', park: '#8bbdc0', reserve: '#aec7da', civic: '#b8c2d8', yard: '#8a9ebd' }[a.use];
+                fill(g, a.path, colour + '82');
+                stroke(g, a.outline, blue, 1.1 * px, a.stage === 'reference' ? [4 * px, 3 * px] : []);
+                if (a.stage === 'works')
+                    hatch(g, a.path, blue, px);
+            }
+            drawPlanRoads(g, scale, wide);
+        }
+        // Live information sits above the comparison print, below drafts.
+        if (land || grid) {
+            fill(g, waterMark, '#85ab945a');
+            if (!wide)
+                hatch(g, waterMark, '#375949a0', px, 7);
+            stroke(g, waterEdge, '#304f40', 1.5 * px);
+            fill(g, fixed, '#6e59485d');
+            hatch(g, fixed, '#56463291', px, 5);
+            stroke(g, fixedEdge, '#413427', 1.25 * px);
+        }
+        if (underway.size) {
+            fill(g, progressPath, '#ecaa3766');
+            if (!wide)
+                hatch(g, progressPath, '#b66b13', px, 5);
+            stroke(g, progressEdge, '#ad6617', 1.1 * px);
+        }
+        if (grid && scale >= 8) {
+            g.save();
+            g.clip(region);
+            g.beginPath();
+            for (let x = Math.floor(left); x < right; x++) {
+                g.moveTo(x, top);
+                g.lineTo(x, bot);
+            }
+            for (let y = Math.floor(top); y < bot; y++) {
+                g.moveTo(left, y);
+                g.lineTo(right, y);
+            }
+            g.strokeStyle = scale > 20 ? '#5d4b3945' : '#5d4b3929';
+            g.lineWidth = .85 * px;
+            g.stroke();
+            g.restore();
+        }
+        if (wide && scale < 1.6) {
+            g.restore();
+            g.lineWidth = px;
+            g.strokeStyle = '#847455';
+            g.strokeRect(0, 0, W, s.grid.height);
+        }
+        g.restore();
+        const used = [[width/2-60,height-120,width/2+60,height-87]];
+        for (let el of document.querySelectorAll('#quarter,#rail,#chips,#stack,#flyout,#inspector,#drawer,#tutorial,#overlay > *')) {
+            let b = el.getBoundingClientRect(), dy = 0;
+            if (b.width)
+                used.push([b.left - 4, b.top - dy - 5, b.right + 4, b.bottom - dy + 5]);
+        }
+        used.push([width - 60, 248, width, 308]);
+        if (selected) {
+            let [x, y] = pos([selected.x + .5, selected.y + .5]), r = Math.max(7, scale / 2);
+            used.push([x - r - 5, y - r - 5, x + r + 5, y + r + 5]);
+        }
+        function label(name, pt, rank = 1, marker = '', color = ink, offset = 0) {
+            if (!name || !visible(...pt, 0))
+                return;
+            if (width < 700 && name.zh === '深圳墟')
+                name = { zh: name.zh, en: 'Shenzhenxu' };
+            let [x, y] = pos(pt), font = 'bold ' + [12, 15, 19, 24][rank] + 'px SimSun,serif', latin = (rank > 1 ? 'bold ' : '600 ') + [11, 12, 13, 15][rank] + 'px Georgia,serif';
+            g.font = latin;
+            let half = g.measureText(name.en).width / 2 + 5;
+            g.font = font;
+            half = Math.max(half, g.measureText(name.zh).width / 2 + 6);
+            let H = [17, 19, 22, 26][rank];
+            const opts = name.zh === '赤湾' ? [[-half - 10, 0], [0, H + 16], [-half - 8, H + 4], [half + 9, H + 8]] : name.zh === '罗湖口岸' && !wide ? [[half + 11, 0], [-half - 11, 0], [half + 11, -12]] : marker || offset ? [[half + 9 + offset, 0], [-half - 9 - offset, 0], [0, -H - 9 - offset], [0, H + 9 + offset]] : [[0, 0], [0, -H], [0, H]];
+            for (let [dx, dy] of opts) {
+                let a = x + dx, b = y + dy;
+                if (a - half < 10 || a + half > width - 10 || b < H + 8 || b > height - H - 14 || used.some(([l, t, r, d]) => a + half > l && a - half < r && b + H > t && b - H < d))
+                    continue;
+                used.push([a - half, b - H, a + half, b + H]);
+                g.textAlign = 'center';
+                g.lineJoin = 'round';
+                for (let [f, txt, off] of [[font, name.zh, -1], [latin, name.en, rank > 1 ? 15 : 12]]) {
+                    g.font = f;
+                    g.lineWidth = 4;
+                    g.strokeStyle = '#faf2dbef';
+                    g.strokeText(txt, a, b + off);
+                    g.fillStyle = color;
+                    g.fillText(txt, a, b + off);
+                }
+                if (marker) {
+                    g.fillStyle = ink;
+                    g.lineWidth = 1.6;
+                    g.strokeStyle = paper;
+                    g.beginPath();
+                    if (marker === 'station')
+                        g.rect(x - 4.5, y - 4.5, 9, 9);
+                    else if (marker === 'port') {
+                        g.moveTo(x, y - 6);
+                        g.lineTo(x + 6, y);
+                        g.lineTo(x, y + 6);
+                        g.lineTo(x - 6, y);
+                        g.closePath();
+                    }
+                    else
+                        g.arc(x, y, 3.5, 0, 7);
+                    g.fill();
+                    g.stroke();
+                }
+                return true;
+            }
+        }
+        const site = (id) => [...slice.startSites, ...west].find(a => a.id === 'site.' + id);
+        const pin = (id, rank = 1, type = 'dot') => { let a = site(id); if (a)
+            label(siteName(a), [a.cell[0] + .5, a.cell[1] + .5], rank, type); };
+        if (wide) {
+            label(site('shenzhen_market_town').name, [388, 375], 2, '', ink, 6);
+            pin('nantou_old_town', 1);
+            const sk = site('shekou_fishing_harbour');
+            label({ zh: '蛇口', en: 'Shekou' }, [sk.cell[0] + .5, sk.cell[1] + .5], 1, 'port');
+            const chiwan = site('chiwan');
+            label({ zh: chiwan.name.zh, en: 'Chiwan' }, [chiwan.cell[0] + .5, chiwan.cell[1] + .5], 1, 'dot', ink, 3);
+            label(SHORT_AREA[2], [386.5, 395.5], 1, 'port');
+            pin('shenzhen_reservoir', 1);
+        }
+        else if (compare) {
+            for (let a of zones)
+                if (scale > 14 || [0, 4, 5, 8, 9, 10, 13, 14].includes(zones.indexOf(a)))
+                    label(a.name, a.label, 1, '', blue);
+        }
+        else if (dist) {
+            for (let a of areas) {
+                let x = 0, y = 0;
+                for (let c of a.cells) {
+                    x += cell(c)[0];
+                    y += cell(c)[1];
+                }
+                label(SHORT_AREA[a.id] || a.name, [x / a.cells.length, y / a.cells.length], 2);
+            }
+        }
+        else {
+            if (!close)
+                label(site('shenzhen_market_town').name, [388.16, 374.9], 3, '', ink, scale * 3.15);
+            if (close && !survey && !modern) {
+                label(xu.main[0].name, [389.15, 375.44], 1);
+                label(xu.main[1].name, [388.04, 374.32], 1);
+                label(site('shenzhen_theatre').name, [385.49, 374.61], 1);
+                let seen = new Set(), count = 0;
+                if (scale >= 82)
+                    for (let a of xu.names) {
+                        if (seen.has(a.name.zh) || count >= Math.floor(scale / 16))
+                            continue;
+                        let mid = a.points[Math.floor(a.points.length / 2)];
+                        if (visible(...mid, 0) && mid[0] > 385 && mid[0] < 391.6 && mid[1] > 372.3 && mid[1] < 377.6 && label(a.name, mid, 0, '', '#4f3b2c')) {
+                            seen.add(a.name.zh);
+                            count++;
+                        }
+                    }
+            }
+            if (close && (survey || modern)) {
+                label(site('shenzhen_market_town').name, [388.15, 373], 2);
+            }
+            pin('shenzhen_station', 1, 'station');
+            label(SHORT_AREA[2], [386.5, 395.5], 1, 'port');
+            for (let [id, x, y] of [[7, 356, 369], [5, 374, 347], [4, 410, 370], [3, 376, 382]])
+                label(SHORT_AREA[id] || areas.find(a => a.id === id).name, [x, y], 2);
+            pin('wenjindu_crossing', 1, 'port');
+            pin('sungang_freight', 1, 'station');
+            pin('shenzhen_reservoir', 1);
+            if (scale > 11 && !modern) {
+                for (let id of ['shuibei', 'nigang', 'tianbei_upper', 'hubei', 'xiangxi', 'yumin', 'shenzhen_middle_school'])
+                    pin(id, 0);
+            }
+            if (scale > 11 && !modern)
+                label(site('county_offices').name, [378.5, 376.5], 1);
+        }
+        if (!compare && !wide) {
+            const placed = new Set();
+            for (const a of scene.zoneLabels)
+                if (!placed.has(a.name.zh) && label(a.name, [a.x, a.y], 0)) placed.add(a.name.zh);
+        }
+        // Paper sheet, marginal ticks and a north point.
+        g.save();
+        g.strokeStyle = '#664b303f';
+        g.lineWidth = 1;
+        g.strokeRect(7.5, 7.5, width - 15, height - 15);
+        for (let i = 24; i < width - 12; i += 24) {
+            let l = (i % 120 === 0 ? 7 : 3);
+            line(g, [[i, 8], [i, 8 + l]], '#59402966', 1);
+            line(g, [[i, height - 8], [i, height - 8 - l]], '#59402966', 1);
+        }
+        if (width > 760) {
+            g.translate(width - 30, 288);
+            g.fillStyle = ink;
+            g.textAlign = 'center';
+            g.font = 'bold 13px Georgia';
+            g.fillText('N', 0, -20);
+            let p = path([[0, -16], [8, 13], [0, 7], [-8, 13]]);
+            fill(g, p, paper);
+            stroke(g, p, ink, 1.3);
+            fill(g, path([[0, -16], [0, 7], [-8, 13]]), ink);
+        }
+        g.restore();
+        let n = [100, 50, 20, 10, 5, 2, 1, .5, .25].find(n => n * scale < 107) || .25;
+        g.save();
+        g.translate(width / 2, height - 99);
+        g.fillStyle = '#faf2dbcf';
+        g.fillRect(-n * scale / 2 - 6, -17, n * scale + 12, 26);
+        g.fillStyle = ink;
+        g.font = 'bold 12px Georgia';
+        g.textAlign = 'center';
+        g.fillText(n >= 10 ? n / 10 + tr(' km', ' 公里') : n * 100 + tr(' m', ' 米'), 0, -4);
+        for (let i = 0; i < 4; i++) {
+            g.fillStyle = i % 2 ? paper : ink;
+            g.fillRect((i - 2) * n * scale / 4, 1, n * scale / 4, 4);
+        }
+        g.restore();
+    };
+}

@@ -12,6 +12,7 @@ const globbed: Record<string, string> = {
   ...import.meta.glob('../../../content/slice/*.yaml', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob('../../../params/slice.yaml', { query: '?raw', import: 'default', eager: true }),
   ...import.meta.glob('../../../data/starts/*.json', { query: '?raw', import: 'default', eager: true }),
+  ...import.meta.glob('../../../data/saves/*.json', { query: '?raw', import: 'default', eager: true }),
 } as Record<string, string>;
 
 /** The repository's texts by repo-relative path, as the bundle holds them. */

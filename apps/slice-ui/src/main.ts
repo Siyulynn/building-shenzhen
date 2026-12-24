@@ -1,3 +1,6 @@
+import './bureau.css';
+import './modes.css';
+/// <reference types="vite/client" />
 /**
  * The slice in the browser (phase1-slice.md §11.1, §11.2): a full-bleed planning map with a HUD floating over it.
  * main.ts only wires the DOM: it puts the renderers' HTML on the page, turns map gestures into the tools' plans and
@@ -15,7 +18,7 @@ import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Dr
 import { createReview, cycleRoad, editReview, reviewPath, reviewPlan, roadChoices, undoReview, type Review } from './interaction.js';
 import { RoadClicks } from './review-input.js';
 import {
-  hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderCue, renderDecisions, renderDrawer,
+  hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderDecisions, renderDrawer,
   renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail, renderReview,
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
@@ -32,7 +35,13 @@ import {
   storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
 } from './saves.js';
 import { MENU } from './strings.js';
+import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
 import type { Intensity, LandUse, RoadClass } from '@sz/sim-core';
+
+const CHECKPOINT_1984_PATH = 'data/saves/shenzhen-1984-01-checkpoint.json';
+const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
+const MODERN_100M_URL = modern100mSaveUrl;
+const MODERN_100M_FOCUS: XY = [378, 376];       // KK100 / Caiwuwei core
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -239,8 +248,7 @@ function resetViews(failure = false): void {
 async function switchView(): Promise<void> {
   if (menu || gameMenu || ui.decisions || (ui.briefing && x.mode === 'turn') || $('verdict').style.display === 'flex') return;
   if (opening) { generation++; opening = false; render(); return; }
-  const focus = focusCell();
-  if (!inCity && !focus) return;
+  const focus = focusCell() ?? map.centre();
   suspendInput();
   if (inCity) { activate(false); render(); return; }
   if (!city && focus) {
@@ -264,6 +272,8 @@ async function switchView(): Promise<void> {
       failed();
       return;
     }
+  } else if (city && focus) {
+    city.jump(focus);
   }
   activate(true);
   render();
@@ -277,21 +287,32 @@ function locate(at: XY): void {
 /** R11.1: the guide is a movable card; drag its header. The rest of the panel stays clickable. */
 function bindTutorialDrag(): void {
   const el = $('tutorial');
+  function place(left: number, top: number) {
+    Object.assign(el.style, {
+      right: 'auto', bottom: 'auto',
+      left: Math.max(6, Math.min(left, innerWidth - el.offsetWidth - 6)) + 'px',
+      top: Math.max(6, Math.min(top, innerHeight - el.offsetHeight - 6)) + 'px',
+    });
+  }
+  const clamp = () => { if (el.style.left && el.offsetWidth) place(el.offsetLeft, el.offsetTop); };
+  new ResizeObserver(clamp).observe(el);
+  window.addEventListener('resize', clamp);
   el.addEventListener('pointerdown', (e) => {
-    if (!(e.target as HTMLElement).closest('.tuthead')) return;
+    if (!e.isPrimary || e.button !== 0 || !(e.target as HTMLElement).closest('.tuthead')) return;
     if ((e.target as HTMLElement).closest('button')) return;   // R13 C1: the mode switch is not a drag handle
     e.preventDefault();
     const r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
     el.setPointerCapture(e.pointerId);
     const move = (ev: PointerEvent) => {
-      const left = Math.max(8, Math.min(innerWidth - r.width - 8, r.left + ev.clientX - sx));
-      const top = Math.max(8, Math.min(innerHeight - r.height - 8, r.top + ev.clientY - sy));
-      el.style.setProperty('--guide-left', `${left}px`); el.style.top = `${top}px`;
+      if (ev.pointerId === e.pointerId) place(r.left + ev.clientX - sx, r.top + ev.clientY - sy);
     };
     const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.pointerId) return;
+      el.removeEventListener('lostpointercapture', up);
       el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up);
       try { el.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
     };
+    el.addEventListener('lostpointercapture', up);
     el.addEventListener('pointermove', move); el.addEventListener('pointerup', up);
   });
 }
@@ -347,7 +368,6 @@ function render(): void {
   document.documentElement.lang = htmlLang(lang);
   document.title = pageTitle(lang);
   show('quarter', renderQuarter(v));
-  show('cue', renderCue(v));
   const fixed = editor?.points.length ? editor : null;
   const plan = fixed ? reviewPlan(x, ui.opts, fixed)
     : draft && (draft.suspended ? finishDraft(x, ui.opts, draft, heldRemoval) : preview(x, ui.opts, draft));
@@ -379,6 +399,7 @@ function render(): void {
   show('chips', renderChips(v));
   fitSidePanels();
   show('stack', renderStack(v));
+  $('signals').append($('indicators'));
   const drawerBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
   const prevDrawerScroll = ui.drawer && ui.drawer === lastDrawer ? drawerBody?.scrollTop : undefined;
   show('drawer', renderDrawer(v));
@@ -387,7 +408,7 @@ function render(): void {
     if (nextBody) nextBody.scrollTop = prevDrawerScroll;
   }
   lastDrawer = ui.drawer;
-  show('tutorial', tut ? renderTutorial(v) : '');
+  show('tutorial', tut && !ui.selected && review === null ? renderTutorial(v) : '');
   applyTutorialFocus(tut?.target);
   // R13: keep the open card's fold and scroll position across a re-render (an answer must not jump the list)
   const decisionsEl = $('decisions');
@@ -419,6 +440,8 @@ function render(): void {
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
     tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? (tut?.cellLabel ?? T.startHere).zh : (tut?.cellLabel ?? T.startHere).en } : null });
+  map.subject = ui.subject ?? 'city';
+  map.analytic = ui.layer !== 'land_use' && ui.layer !== 'plan_1984';
   const adapter = activeMap();
   fixedScene = editor ? scene : null;
   adapter.setScene(scene);
@@ -433,7 +456,7 @@ function render(): void {
   updateGhost();                                       // R13 B3: the structure ghost follows the tool and state
   if (tut?.step === 3 && tutorialFocusStep !== 3) {
     if (inCity) locate(STARTER_FROM);
-    else map.centerOn(tut.cells ?? []);
+    else map.centerOn(tut.cells ?? [], innerWidth * .5, innerHeight * .42, 30);
     tutorialFocusStep = 3;
   }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
@@ -449,7 +472,9 @@ function renderMenus(): void {
   const slots = listSlots(slice);
   if (menu) { $('mainmenuBody').innerHTML = renderMainMenu(lang, menu, slots, latestSlot(slice), menuNote, ui.guidanceMode); $('mainmenu').style.display = 'flex'; }
   else $('mainmenu').style.display = 'none';
-  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode); $('gamemenu').style.display = 'flex'; }
+  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode)
+    + '<button data-act="paperStyle">' + (lang==='zh'?'纸张样式 · ':'Paper style · ')
+    + (document.documentElement.dataset.theme==='civic' ? (lang==='zh'?'市政':'Civic') : (lang==='zh'?'规划办':'Bureau')) + '</button>'; $('gamemenu').style.display = 'flex'; }
   else $('gamemenu').style.display = 'none';
 }
 
@@ -477,7 +502,15 @@ function markTip(id: string): void {
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   resetViews();
   x = next;
-  ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
+  map.modern = false;
+  map.frame('basin');
+  ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false;
+  $('tutorial').removeAttribute('style');
+  const loadedOver = !fresh && x.mode === 'over';
+  ui.briefing = !loadedOver;
+  ui.selected = loadedOver ? { x: CHECKPOINT_1984_FOCUS[0], y: CHECKPOINT_1984_FOCUS[1] } : null;
+  ui.drawer = null;
+  ui.inspectVerdict = loadedOver;
   if (fresh) {
     ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
     ui.tutorial = ui.guidanceMode === 'full';
@@ -502,6 +535,30 @@ function loadText(text: string | undefined, source: string): void {
     if (!contentMatches) gameMenu = true;            // show the warning once, in the Game menu
   } catch (e) {
     menuNote = { what: MENU.badFile, detail: e instanceof Error ? e.message : String(e), warn: true };
+  }
+}
+
+/** Load the rasterized modern Core Basin 100 m comparison save and jump straight to 3D at `focus`. */
+async function openModern100m(focus: XY = MODERN_100M_FOCUS): Promise<void> {
+  try {
+    const res = await fetch(MODERN_100M_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    loadText(text, 'shenzhen-modern-100m-stress.json');
+    if (!menu && !gameMenu) {
+      map.modern = true;
+      const gx = Math.max(0, Math.min(x.state.grid.width - 1, focus[0]));
+      const gy = Math.max(0, Math.min(x.state.grid.height - 1, focus[1]));
+      ui.selected = { x: gx, y: gy };
+      render();
+      await switchView();
+    } else {
+      render();
+    }
+  } catch (error) {
+    console.error(error);
+    menuNote = { what: MENU.modernError, detail: error instanceof Error ? error.message : String(error), warn: true };
+    render();
   }
 }
 
@@ -577,7 +634,33 @@ document.addEventListener('click', (e) => {
         render();
       }).finally(() => t.removeAttribute('disabled'));
       return;
+    case 'menuModernVector': {
+      t.setAttribute('disabled', '');
+      const initialCell = !menu ? (focusCell() ?? undefined) : undefined;
+      void import('./stress/modern-mount.js').then(({ mountModernStress }) => {
+        if (t.isConnected) mountModernStress({
+          lang,
+          ...(initialCell ? { initialCell } : {}),
+          onCompare100m: (cell) => { void openModern100m(cell); },
+        });
+      }).catch((error) => {
+        console.error(error);
+        menuNote = { what: MENU.modernError, warn: true };
+        render();
+      }).finally(() => t.removeAttribute('disabled'));
+      return;
+    }
+    case 'menuModernRaster':
+      t.setAttribute('disabled', '');
+      void openModern100m(!menu ? (focusCell() ?? MODERN_100M_FOCUS) : MODERN_100M_FOCUS)
+        .finally(() => t.removeAttribute('disabled'));
+      return;
     case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
+    case 'menuCheckpoint1984':
+      loadText(readBundled(CHECKPOINT_1984_PATH), CHECKPOINT_1984_PATH);
+      render();
+      if (d.view === '3d' && !menu && !gameMenu) void switchView();
+      return;
     case 'menuLoadPage': menu = 'load'; menuNote = undefined; break;
     case 'menuHome': resetViews(); menu = 'home'; gameMenu = false; menuNote = undefined; break;
     case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
@@ -614,6 +697,14 @@ document.addEventListener('click', (e) => {
       map.centerOn([[gx, gy]], innerWidth * 0.66, innerHeight * 0.56, 12);
       break;
     }
+    case 'mapFitOld': map.frame('old'); return;
+    case 'mapFitBasin': map.frame('basin'); return;
+    case 'mapExample': map.frame('example'); return;
+    case 'mapSubject':
+      ui.subject = d.id as UiState['subject']; ui.layer = 'land_use'; break;
+    case 'mapPlan': ui.guide = !ui.guide; break;
+    case 'dockGuide': $('tutorial').removeAttribute('style'); break;
+    case 'paperStyle': document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'civic' ? 'bureau' : 'civic'; break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
     case 'mapZoomIn': activeMap().zoomBy(1.25); return;
@@ -636,7 +727,7 @@ document.addEventListener('click', (e) => {
     case 'bottleneck': {
       // R13 B1: a sick pill opens its drawer and, when it has one, its overlay at the same time
       if (ui.decisions && unanswered(x).length) return;
-      if (d.overlay) ui.layer = d.overlay as OverlayLayer;
+      if (d.overlay) selectLayer(d.overlay as OverlayLayer);
       ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       ui.decisions = false; ui.briefing = false;
       break;
@@ -720,31 +811,29 @@ document.addEventListener('click', (e) => {
     }
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
-      resetViews();
-      x = newSession(slice, x.seed); ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
-      ui.tutorial = ui.guidanceMode === 'full'; ui.tutorialStep = 0; ui.scrutinySeen = false; ui.sezReported = false;
-      ui.seenTips = []; ui.seenUnlocks = [];
-      briefingShown = false; decisionsShown = false; tutorialFocusStep = -1;
+      adopt(newSession(slice, x.seed), true);
       break;
   }
   render();
 });
+function selectLayer(layer: OverlayLayer) {
+  ui.layer = layer;
+  ui.subject = ['areas','occupancy','illegal'].includes(layer) ? 'area'
+    : ['network','utilities','held','demand'].includes(layer) ? 'net'
+    : ['land_cover','buildable'].includes(layer) ? 'land' : 'city';
+}
+
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement & HTMLSelectElement;
   switch (t.dataset.ui) {
     case 'layer': {
-      const wasPlan = ui.layer === 'plan_1984';
-      ui.layer = t.value as OverlayLayer;
-      if (ui.layer === 'plan_1984') ui.guide = true;
-      else if (wasPlan) ui.guide = false;
+      selectLayer(t.value as OverlayLayer);
       break;
     }
     case 'facility': ui.opts.facility = t.value; break;
     case 'planOnly': ui.opts.planOnly = t.checked; break;
     case 'guide':
       ui.guide = t.checked;
-      if (t.checked) ui.layer = 'plan_1984';
-      else if (ui.layer === 'plan_1984') ui.layer = 'areas';
       break;
     case 'details': ui.details = t.checked; break;
     case 'area': ui.area = Number(t.value); break;
@@ -775,7 +864,7 @@ document.addEventListener('keydown', (e) => {
   // R13 C1: Escape dismisses Old Liang's one-time dialogue cleanly, marking it seen (only when it is the visible panel)
   if (x.mode === 'turn' && !ui.decisions && !ui.briefing && !ui.drawer) {
     const guide = tutorialView(x, ui, slice);
-    if (guide?.tip) { markTip(guide.tip); render(); return; }
+    if (!ui.selected && guide?.tip) { markTip(guide.tip); render(); return; }
   }
   if (ui.decisions) {
     if (!unanswered(x).length) ui.decisions = false;

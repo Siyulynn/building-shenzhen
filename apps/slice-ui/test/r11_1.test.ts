@@ -9,7 +9,7 @@ import { createInitialState, landCoverAt, playableAreaOf, sizeOffer, type Slice 
 import { loadSlice } from '../src/load.js';
 import { choose, chooseGroup, enqueue, newSession } from '../src/controller.js';
 import {
-  hoverText, initialUi, renderBriefing, renderDecisions, renderDrawer, renderFlyout, renderInspector, renderOverlaySelect,
+  hoverText, initialUi, renderChips, renderBriefing, renderDecisions, renderDrawer, renderFlyout, renderInspector, renderOverlaySelect,
   renderReadinessStrip, renderStack, renderTutorial, type View,
 } from '../src/render.js';
 import { cardStack, inspectorView, playableBox, readinessView, siteName } from '../src/views.js';
@@ -87,7 +87,7 @@ describe('R11.1 the guided opening', () => {
   it('suggests a buildable, in-area starter block beside the start road', () => {
     const buildable = new Set(slice.tick.buildable!.cells);
     for (const [x, y] of STARTER_CELLS) {
-      expect(playableAreaOf(start, idx(x, y))).toBe(1);
+      expect(playableAreaOf(start, idx(x, y))).toBe(2);
       expect(buildable.has(idx(x, y))).toBe(true);
     }
   });
@@ -145,6 +145,10 @@ describe('R11.1 the guided opening', () => {
     if (p.kind !== 'actions') return;
     const queued = applyPlan(x, p);
     expect(queuedBudget(queued)).toBe(p.preview.budget + p.preview.compensation);
+    const headline = (session: typeof x) => renderChips(view({}, session)).match(/Budget left<\/b><strong[^>]*>([^<]+)/)?.[1];
+    expect(headline(x)).toBe('¥155.9k');
+    expect(headline(queued)).toBe('¥76.66k');
+    expect(tutorialView(queued, { ...initialUi(slice), tutorialStep: 3 }, slice)?.step).toBe(4);
   });
 });
 

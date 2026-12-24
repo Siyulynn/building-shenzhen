@@ -43,6 +43,14 @@ function slotRows(lang: Lang, slots: readonly SlotInfo[], saving: boolean, allow
   }).join('')}</table>`;
 }
 
+const checkpointRow = (lang: Lang) => `<div class="menu-files"><span class="muted">${tx(lang)(MENU.checkpoints)}</span>
+  <button data-act="menuCheckpoint1984" data-view="3d">${tx(lang)(MENU.checkpoint1984)}</button>
+  <button data-act="menuCheckpoint1984" data-view="2d">${tx(lang)(MENU.checkpoint1984Map)}</button></div>`;
+
+const stressRow = (lang: Lang) => `<div class="menu-files"><span class="muted">${tx(lang)(MENU.stressTitle)}</span>
+  <button data-act="menuModernVector">${tx(lang)(MENU.modernVector)}</button>
+  <button data-act="menuModernRaster">${tx(lang)(MENU.modernRaster)}</button></div>`;
+
 const fileRow = (lang: Lang, exporting: boolean, allowSave: boolean) => `<div class="menu-files">
   ${exporting ? `<button data-act="menuExport" ${allowSave ? '' : 'disabled'}>${tx(lang)(MENU.exportFile)}</button>` : ''}
   <button data-act="menuImport">${tx(lang)(MENU.importFile)}</button></div>`;
@@ -53,7 +61,7 @@ export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotI
   const t = tx(lang);
   if (page === 'load') {
     return `${renderLangSwitch(lang)}<h1>${t(MENU.load)}</h1>${slotRows(lang, slots, false, false)}
-      ${fileRow(lang, false, false)}${note(lang, n)}
+      ${checkpointRow(lang)}${stressRow(lang)}${fileRow(lang, false, false)}${note(lang, n)}
       <button class="menu-back" data-act="menuHome">${t(MENU.back)}</button>`;
   }
   return `${renderLangSwitch(lang)}<h1 class="menu-title">${t(MENU.title)}</h1><div class="menu-sub">${t(MENU.subtitle)}</div>
@@ -61,7 +69,10 @@ export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotI
       <button class="go" data-act="menuNew">${t(MENU.newGame)}</button>
       ${latest ? `<button data-act="menuLoad" data-slot="${latest.slot}">${t(MENU.continue)} · ${slotName(lang, latest.slot)} · ${slotWhen(lang, latest)}</button>` : ''}
       <button data-act="menuLoadPage">${t(MENU.load)}</button>
+      <button data-act="menuCheckpoint1984" data-view="3d">${t(MENU.checkpoint1984)}</button>
       <button data-act="menuPilot">${t(MENU.pilot)}</button>
+      <button data-act="menuModernVector">${t(MENU.modernVector)}</button>
+      <button data-act="menuModernRaster">${t(MENU.modernRaster)}</button>
     </div>${guidanceRow(lang, mode)}${note(lang, n)}`;
 }
 
@@ -70,7 +81,7 @@ export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[
   const t = tx(lang), ok = canSave(x);
   return `<h1>${t(MENU.game)}</h1>
     ${ok ? '' : `<div class="muted">${t(MENU.saveOnlyAtTurnStart)}</div>`}
-    ${slotRows(lang, slots, true, ok)}${fileRow(lang, true, ok)}
+    ${slotRows(lang, slots, true, ok)}${checkpointRow(lang)}${stressRow(lang)}${fileRow(lang, true, ok)}
     <div class="muted">${t(MENU.autosaveNote)}</div>${guidanceRow(lang, mode)}${note(lang, n)}
     <div class="menu-foot"><button class="go" data-act="gameMenuClose">${t(MENU.resume)}</button>
     <button data-act="menuHome" title="${t(MENU.leaveWarning)}">${t(MENU.mainMenu)}</button></div>`;

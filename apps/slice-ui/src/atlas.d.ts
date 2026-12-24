@@ -1,0 +1,6 @@
+import type { Scene } from './map.js';
+import type { Slice } from '@sz/sim-core';
+export type Subject = 'city' | 'land' | 'net' | 'area';
+export function prepareAtlas(scene: Scene, slice: Slice, modern: boolean):
+  (ctx: CanvasRenderingContext2D, width: number, height: number, scale: number, cx: number, cy: number,
+   subject: Subject, plan: boolean, grid: boolean, selected: Scene['selected'], overlay: HTMLCanvasElement | null) => void;

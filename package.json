@@ -25,6 +25,8 @@
     "publish:atlas": "node apps/snapshot-3d/publish-pages.mjs",
     "slice": "tsx apps/cli/src/main.ts",
     "golden:update": "tsx apps/cli/src/main.ts golden --update",
+    "save:1984": "tsx apps/cli/src/save1984.ts",
+    "stress:modern": "pipeline\\.venv\\Scripts\\python.exe -I pipeline/extract_modern_core.py && tsx apps/cli/src/saveModernCore.ts",
     "slice:ui": "vite apps/slice-ui --port 5174 --strictPort"
   },
   "devDependencies": {
