@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Building Shenzhen · 3D Art Direction Samples (1984 Luohu &amp; Yumin)</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body, #app { width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #1a1d20; }
+      canvas { display: block; width: 100%; height: 100%; }
+
+      #hud {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        width: 300px;
+        background: rgba(18, 22, 26, 0.84);
+        backdrop-filter: blur(8px);
+        color: #eef1f4;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 8px;
+        padding: 12px 14px;
+        font-size: 12px;
+        line-height: 1.45;
+        z-index: 10;
+        user-select: none;
+      }
+      #hud h1 {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+        margin-bottom: 2px;
+      }
+      #hud .sub {
+        color: #aab4be;
+        font-size: 11px;
+        margin-bottom: 10px;
+      }
+      .section-label {
+        font-size: 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #8f9ba6;
+        margin: 10px 0 5px;
+      }
+      .btn-row {
+        display: flex;
+        gap: 6px;
+      }
+      button {
+        flex: 1;
+        background: rgba(255, 255, 255, 0.08);
+        color: #dce3ea;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: 5px;
+        padding: 6px 8px;
+        font-size: 11px;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      button:hover { background: rgba(255, 255, 255, 0.15); }
+      button.active {
+        background: #c84b31;
+        border-color: #e66b51;
+        color: #fff;
+        font-weight: 600;
+      }
+      .slider-row {
+        margin-top: 6px;
+      }
+      .slider-header {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #cfd7df;
+        margin-bottom: 2px;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: #c84b31;
+      }
+      .hint {
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        font-size: 10.5px;
+        color: #9aa5b1;
+      }
+      #style-badge {
+        position: fixed;
+        bottom: 16px;
+        left: 16px;
+        background: rgba(18, 22, 26, 0.8);
+        backdrop-filter: blur(6px);
+        color: #f4f6f8;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 6px;
+        padding: 8px 12px;
+        font-size: 12px;
+        z-index: 10;
+        pointer-events: none;
+      }
+      #style-badge strong { font-weight: 600; }
+      #style-badge .zh { color: #b7c2cd; margin-left: 6px; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="hud">
+      <h1>Building Shenzhen · 3D Style Lab</h1>
+      <div class="sub">100% procedural Three.js · Luohu &amp; Yumin (1984)</div>
+
+      <div class="section-label">Art Direction / 美术风格</div>
+      <div class="btn-row">
+        <button id="btn-style-realism">A · Realism</button>
+        <button id="btn-style-maquette">B · Maquette</button>
+        <button id="btn-style-hybrid" class="active">C · Hybrid</button>
+      </div>
+
+      <div class="section-label">Viewpoint / 视角</div>
+      <div class="btn-row">
+        <button id="btn-cam-rooftop" class="active">Guoshang Roof</button>
+        <button id="btn-cam-yumin">Yumin Village</button>
+        <button id="btn-cam-aerial">Luohu Aerial</button>
+      </div>
+
+      <div class="section-label">Emergent Gameplay State / 动态推演</div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>Guomao Progress / 国贸进度</span>
+          <span id="val-progress">62%</span>
+        </div>
+        <input id="sl-progress" type="range" min="0" max="100" value="62" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <span>Village Density / 城中村加建</span>
+          <span id="val-village">45%</span>
+        </div>
+        <input id="sl-village" type="range" min="0" max="100" value="45" />
+      </div>
+      <div class="btn-row" style="margin-top: 8px;">
+        <button id="btn-preset-1979">1979 Snapshot</button>
+        <button id="btn-preset-1984" class="active">1984 Snapshot</button>
+        <button id="btn-preset-stalled">1984 Stalled</button>
+      </div>
+
+      <div class="hint">
+        Drag to orbit · Scroll to zoom · Right-drag to pan.<br/>
+        Press <code>1</code> / <code>2</code> / <code>3</code> to toggle styles, <code>H</code> to hide HUD.
+      </div>
+    </div>
+
+    <div id="style-badge">
+      <strong id="badge-title">Sample A · Restrained Stylized Realism</strong>
+      <span class="zh" id="badge-zh">克制写实风格</span>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

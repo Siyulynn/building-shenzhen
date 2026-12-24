@@ -15,7 +15,8 @@
     "evidence:compile:strict": "tsx packages/evidence/src/cli.ts compile --strict",
     "check": "npm run typecheck && npm test && npm run evidence:validate",
     "spike:grid": "pipeline/.venv/Scripts/python -I pipeline/spike_a_grid.py",
-    "spike:map": "vite apps/map-spike --port 5173 --strictPort"
+    "spike:map": "vite apps/map-spike --port 5173 --strictPort",
+    "render:lab": "vite apps/render-lab --port 5174 --strictPort"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
