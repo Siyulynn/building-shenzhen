@@ -9,8 +9,8 @@ import { content, initial, params, slice, events } from './fixtures.js';
 const W = slice.init.areas.grid.width;
 const at = (x: number, y: number) => y * W + x;
 const NET = slice.startNetwork;
-// From R4.5 the temporary Jianshe road runs south down x 386 from row 376, through the zone: its cells there are road
-// cells, which no frontage reaches, and the zone's other cells are at most three cells from Jianshe road.
+// From R4.5 the temporary Jianshe road runs south down x 386 from row 376, through the zone: its cells there share
+// their land with it at depth 1 (§13.4), and the zone's other cells are at most three cells from Jianshe road.
 const ZONE_RUNS: [number, number, number][] = [[378, 383, 387], [379, 383, 387], [380, 383, 387], [381, 383, 387]];
 // A built spur east of Jianshe road (R2 will lay these); LINK joins it to the trunk at (386, 382).
 const LINK = at(387, 382), SPUR = [at(388, 382), at(389, 382)];
@@ -33,11 +33,11 @@ describe('R1 cell works', () => {
     const { s } = built();
     const byCell = new Map(s.cellWorks.map((w) => [w.cell, w]));
     expect(byCell.get(at(385, 378))).toMatchObject({ stage: 'serviced', workDone: 3 });
-    expect(byCell.get(at(387, 378))).toMatchObject({ stage: 'serviced', workDone: 3 });
-    expect(byCell.get(at(385, 379))).toMatchObject({ stage: 'servicing', workDone: 1 });
-    expect(byCell.get(at(386, 378))).toMatchObject({ stage: 'planned', workDone: 0 });   // a road cell: never fronted
+    expect(byCell.get(at(386, 378))).toMatchObject({ stage: 'serviced', workDone: 3 });   // the road's own cell
+    expect(byCell.get(at(387, 378))).toMatchObject({ stage: 'servicing', workDone: 1 });
+    expect(byCell.get(at(385, 379))).toMatchObject({ stage: 'planned', workDone: 0 });
     expect(byCell.get(at(384, 378))).toMatchObject({ stage: 'planned', workDone: 0 });   // depth 2: waits for depth 1
-    expect(cellsOfRuns(s.servicedLand, s.grid)).toEqual([at(385, 378), at(387, 378)]);
+    expect(cellsOfRuns(s.servicedLand, s.grid)).toEqual([at(385, 378), at(386, 378)]);
     expect(s.cellWorks.map((w) => w.cell)).toEqual([...s.cellWorks.map((w) => w.cell)].sort((a, b) => a - b));
   });
 
@@ -51,9 +51,9 @@ describe('R1 cell works', () => {
     expect(spatialViews(s, NET).frontage.get(at(383, 381))?.depth).toBe(3);
     const left = advanceCellWorks(s, 1000, reach);
     const deep = s.cellWorks.filter((w) => !reach.has(w.cell));
-    expect(deep.length).toBe(8);                            // (383,378)–(383,381) at depth 3, and the four road cells
+    expect(deep.length).toBe(4);                            // (383,378)–(383,381) at depth 3
     expect(deep.every((w) => w.stage === 'planned' && w.workDone === 0)).toBe(true);
-    expect(left).toBe(1000 - (12 * 3 - 7));                  // twelve reached cells, 7 units already sunk
+    expect(left).toBe(1000 - (16 * 3 - 7));                  // sixteen reached cells, 7 units already sunk
     const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
     for (const w of s.cellWorks) {
       expect(w.workDone).toBeGreaterThanOrEqual(0);
@@ -100,7 +100,7 @@ describe('R1 derived views', () => {
     const v = spatialViews(s, NET, { roads: [LINK, ...SPUR], demand: DEMAND });
     expect(v.sources.water).toEqual(new Map([[SPUR[1]!, 9]]));
     expect(v.sources.power.size).toBe(0);
-    expect(v.supply.water).toEqual(new Map([[at(385, 378), 5], [at(387, 378), 4], [at(386, 378), 0]]));
+    expect(v.supply.water).toEqual(new Map([[at(385, 378), 6], [at(386, 378), 3], [at(387, 378), 0]]));   // 387 isn't serviced yet
     expect(v.roads.component.get(SPUR[1]!)).toBe(v.roads.component.get(at(386, 382)));
   });
 
@@ -118,7 +118,7 @@ describe('R1 derived views', () => {
     const { s } = built();
     // a power source on the start road itself: its split needs nothing beyond the save and the content
     placeStructure(s, { kind: 'power_source', cell: at(385, 377), attach: at(386, 377), capacity: 5 });
-    const power = { power: new Map([[at(385, 378), 3], [at(387, 378), 3], [at(384, 378), 3]]) };
+    const power = { power: new Map([[at(385, 378), 3], [at(386, 378), 3], [at(384, 378), 3]]) };
     const inputs = { roads: [LINK, ...SPUR], demand: DEMAND };
     const rng = new Rng(7);
     const text = saveToJson(saveGame(s, rng, content));
@@ -127,7 +127,7 @@ describe('R1 derived views', () => {
     expect(loaded.state.structures).toEqual(s.structures);
     expect(loaded.state.nextStructureId).toBe(4);
     expect(spatialViews(loaded.state, NET, { demand: power }).supply.power)
-      .toEqual(new Map([[at(384, 378), 0], [at(385, 378), 3], [at(387, 378), 2]]));   // (384,378) is still planned
+      .toEqual(new Map([[at(384, 378), 0], [at(385, 378), 3], [at(386, 378), 2]]));   // (384,378) is still planned
     expect(spatialViews(loaded.state, NET, { demand: power })).toEqual(spatialViews(s, NET, { demand: power }));
     expect(spatialViews(loaded.state, NET, inputs)).toEqual(spatialViews(s, NET, inputs));
 

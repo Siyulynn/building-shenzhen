@@ -3,6 +3,8 @@ import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, worldT
 import type { Scene } from './map.js';
 import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
+import { centrelines, PAVEMENT } from './campaign-streets.js';
+import { sampleLine } from './road-geometry.js';
 import { inTraced, oldHouses, type OldHouse } from './old-town.js';
 import type { XY } from './tools.js';
 
@@ -106,25 +108,67 @@ function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, sign
     const pitch = 80 / count, offset = (sample(bank + ':offset') - .5) * 6;
     for (let i = 0; i < count; i++) {
       const id = `${bank}:${i}`;
-      // Signals are area floor ratios or total zone m², never a per-cell
-      // allocation. Stagger starts and durations even along the same bank.
-      const phase = sample(id + ':start'), pace = .5 + sample(id + ':pace');
-      const start = 1 + phase ** 3 * 40_000 / (1 - phase);
-      const progress = (signal - start) / (pace * (5_000 + start * .5));
-      if (progress < 0) continue;
-      const stage = progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended';
       const width = pitch * (.66 + .24 * sample(id + ':width'));
       const depth = 11 + sample(id + ':depth') * 6;
       const u = (i + .5) * pitch - 40 + offset;
       const v = (row < 2 ? -22 : 22) + side * (10 + sample(id + ':setback') * 2);
-      const roof = sample(id + ':roof'), h = sample(id + ':height');
-      city.plots.push({
-        id, cell, stage, width, depth, centre: [x + c * u - s * v, y + s * u + c * v],
-        yaw: angle + (side > 0 ? Math.PI : 0) + (sample(id + ':turn') - .5) * .09,
-        roof: factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < .36 ? 'gable' : 'terrace',
-        height: factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((use === 'commercial' ? 10 : 7) * h ** 1.6)),
-        palette: Math.floor(6 * sample(id + ':paint')),
-      });
+      raise(city, cell, id, { width, depth, centre: [x + c * u - s * v, y + s * u + c * v],
+        yaw: angle + (side > 0 ? Math.PI : 0) + (sample(id + ':turn') - .5) * .09 }, use, signal);
+    }
+  }
+}
+
+/** Put a building on a plot once the zone has grown enough for it. */
+function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, signal: number) {
+  // Signals are area floor ratios or total zone m², never a per-cell
+  // allocation. Stagger starts and durations even along the same bank.
+  const phase = sample(id + ':start'), pace = .5 + sample(id + ':pace');
+  const start = 1 + phase ** 3 * 40_000 / (1 - phase);
+  const progress = (signal - start) / (pace * (5_000 + start * .5));
+  if (progress < 0) return;
+  const factory = use === 'industrial', roof = sample(id + ':roof'), h = sample(id + ':height');
+  city.plots.push({ ...box, id, cell,
+    stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
+    roof: factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < .36 ? 'gable' : 'terrace',
+    height: factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((use === 'commercial' ? 10 : 7) * h ** 1.6)),
+    palette: Math.floor(6 * sample(id + ':paint')),
+  });
+}
+
+/** Buildings on both sides of a road that shares their cell. They follow the drawn centreline and stay off every arm. */
+function frontages(city: LiveCity, cell: number, xy: XY, key: string, use: Use, signal: number, arms: Pair[][], half: number) {
+  const [ox, oz] = planToWorld(cellCentrePlan(...xy), SHENZHEN.cell_m);
+  const taken: Box[] = arms.flatMap(points => points.slice(1).map((q, i): Box => {
+    const p = points[i]!, dx = q[0] - p[0], dz = q[1] - p[1];
+    return { centre: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], yaw: Math.atan2(dz, dx), width: Math.hypot(dx, dz) + 1, depth: 2 * half + 2 };
+  }));
+  for (const [a, points] of arms.entries()) {
+    const at = (d: number): { p: Pair; yaw: number } => {
+      for (let i = 1; ; i++) {
+        const p = points[i - 1]!, q = points[i]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (d <= l || i === points.length - 1) {
+          return { p: [p[0] + (q[0] - p[0]) * d / l, p[1] + (q[1] - p[1]) * d / l], yaw: Math.atan2(q[1] - p[1], q[0] - p[0]) };
+        }
+        d -= l;
+      }
+    };
+    const length = points.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - points[i]![0], q[1] - points[i]![1]), 0);
+    // The front row is laid first on both sides, so it keeps the street; the back row fills what is left.
+    for (const row of [0, 1]) for (const side of [-1, 1]) {
+      let d = 1 + 3 * sample(`${key}:${a}:${side}:${row}:offset`);
+      for (let slot = 0; d < length - 6; slot++) {
+        const id = `${key}:${a}:${side}:${row}:${slot}`;
+        const width = (use === 'industrial' ? 20 : 13) + 7 * sample(id + ':width'), depth = 11 + 4 * sample(id + ':depth');
+        const { p, yaw } = at(d + width / 2), v = side * (half + 2 + row * 17 + depth / 2 + sample(id + ':setback'));
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const box: Box = { centre: [p[0] - s * v, p[1] + c * v], width, depth, yaw: yaw + (side > 0 ? Math.PI : 0) };
+        const outside = 2 * Math.abs(box.centre[0] - ox) + Math.abs(c) * width + Math.abs(s) * depth > 99
+          || 2 * Math.abs(box.centre[1] - oz) + Math.abs(s) * width + Math.abs(c) * depth > 99;
+        if (outside || taken.some(t => overlaps(box, t))) { d += 3; continue; }
+        taken.push(box);
+        d += width + 1.5 + 3 * sample(id + ':gap');
+        raise(city, cell, id, box, use, signal);
+      }
     }
   }
 }
@@ -138,17 +182,31 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     }
   }
   const free = new Set(city.cells);
+  // Formed land that also carries a road, or will once the crews on it finish (buildings-and-construction §13.4)
+  const network = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...scene.roads,
+    ...scene.building.filter(b => !b.bridge).map(b => b.cell)]);
+  const closed = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells),
+    ...scene.structures.map(x => x.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell)]);
+
+  const eligible = developableCells(state, { network: slice.startNetwork, buildable });
+  const shared = new Set([...eligible.values()].flat().filter(c => free.has(c) && network.has(c) && !closed.has(c)));
+  const drawn = shared.size ? centrelines(scene, slice, network, shared) : undefined;
+  const pieces = new Map(drawn?.pieces.map(p => [p.cell, p]));
   for (const route of slice.startNetwork.routes) for (const cell of route.cells) free.delete(cell);
   for (const cell of scene.roads) free.delete(cell);
   for (const { cell } of scene.building) free.delete(cell);
   for (const { cell } of scene.structures) free.delete(cell);
   for (const w of state.cellWorks) if (w.stage !== 'serviced') free.delete(w.cell);
-
-  const eligible = developableCells(state, { network: slice.startNetwork, buildable });
   for (const z of state.zones) {
     if (z.protected || (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential')) continue;
     const floor = zoneBuiltM2(state, z.id);
     for (const cell of eligible.get(z.id) ?? []) {
+      const piece = shared.has(cell) ? pieces.get(cell) : undefined;
+      if (piece) {
+        const arms = piece.lines.map(line => sampleLine(line).map((p): Pair => [...planToWorld(p, SHENZHEN.cell_m)]));
+        frontages(city, cell, cellFromIndex(cell, grid), `zone:${z.id}:${cell}`, z.use, floor, arms, (PAVEMENT[piece.kind] ?? PAVEMENT.street!) / 2 + 3);
+        continue;
+      }
       if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
       const start = city.plots.length;
       group(city, cell, cellFromIndex(cell, grid), `zone:${z.id}:${cell}`, z.use, floor);

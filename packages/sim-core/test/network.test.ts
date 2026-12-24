@@ -48,8 +48,16 @@ describe('R1 road reach and supply', () => {
     const reach = zoneFrontage(net, [4, 9, 8, 7, 6, 5, 12], 3);
     expect(reach.get(7)).toEqual({ component: 0, depth: 3 });
     expect(reach.get(8)).toEqual({ component: 4, depth: 2 });
-    expect(reach.has(4)).toBe(false);
+    expect(reach.get(4)).toEqual({ component: 4, depth: 1 });   // a road reaches the rest of its own cell (§13.4)
     expect(reach.has(12)).toBe(false);
     expect(zoneFrontage(net, [5, 7], 6).has(7)).toBe(false);
+  });
+
+  it('a road cell in the zone changes no other cell\'s depth or component', () => {
+    const grid = { width: 6, height: 5 }, net = roadNetwork(grid, [2, 8, 14, 21]);
+    const zone = Array.from({ length: 30 }, (_, i) => i);
+    const all = zoneFrontage(net, zone, 3), without = zoneFrontage(net, zone.filter((c) => !net.component.has(c)), 3);
+    for (const c of net.component.keys()) all.delete(c);
+    expect(all).toEqual(without);
   });
 });

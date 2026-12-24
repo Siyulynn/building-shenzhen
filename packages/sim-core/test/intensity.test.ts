@@ -64,7 +64,7 @@ describe('R8b intensity', () => {
   it('moves the room, not the demand: the same land holds 0.6, 1 and 1.8 times the floor', () => {
     const s = initial();
     apply(s, { type: 'create_zone', use: 'industrial', runs: SQUARE, intensity: 'low' });
-    const z = zoneOf(s), n = cellsOfRuns(z.runs, s.grid).length;
+    const z = zoneOf(s), n = cellsOfRuns(z.runs, s.grid).length * 10_000;
     const room = (k: Zone['intensity']) => zoneRoomM2(s, { ...z, intensity: k }, n, G);
     const cap = (k: Zone['intensity']) => zoneCapacityM2(s, { ...z, intensity: k }, params);
     expect(room('low') / room(undefined)).toBeCloseTo(G.intensity!.low.far, 6);

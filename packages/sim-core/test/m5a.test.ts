@@ -409,7 +409,7 @@ describe('M5a: the deal-maker\'s shortcut', () => {
     const sc = s.pendingCards.find((c) => c.card === SHORTCUT_CARD)!;
     const pv = previewOffer(s, sc, P, { investors, buildable, fiscal });
     expect(pv.sites[0]).toMatchObject({ option: 'accept:zone:1', shortcut: true, landFeeFactor: P.shortcut.land_fee_factor,
-      taxHolidayMonths: P.shortcut.extra_tax_holiday_months, zoneFreeM2: 10_000 * P.industry.max_far });
+      taxHolidayMonths: P.shortcut.extra_tax_holiday_months, zoneFreeM2: 7_800 * P.industry.max_far });   // a one-cell zone on a street (b&c §13.4)
     const r = step(s, [{ type: 'answer_card', instance: sc.id, option: 'accept:zone:1' }], new Rng(2), steps);
     if (r.status !== 'advanced') throw new Error();
     const t = r.state;

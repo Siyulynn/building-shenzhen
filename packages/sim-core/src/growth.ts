@@ -14,11 +14,11 @@ import { bedsByPool, villageM2 } from './systems/common.js';
 import { createFirm, orderFactor, prospectiveShare, sizeOffer } from './systems/industry.js';
 import { ACTIVE_UTILITIES, SOURCE_KINDS, spatialViews } from './works.js';
 import { cellsOfRuns } from './zones.js';
+import { netLand, sumLand } from './land.js';
 import { freightNetwork, type FreightContent } from './freight.js';
 
 export interface GrowthContent { network: StartNetwork; buildable?: { cells: Uint32Array }; freight?: FreightContent }
 
-const CELL_M2 = 10_000;
 type GrowthUse = 'industrial' | 'commercial' | 'residential';
 const isGrowthUse = (u: string): u is GrowthUse => u === 'industrial' || u === 'commercial' || u === 'residential';
 
@@ -40,16 +40,23 @@ export function zoneBuiltM2(s: GameState, zone: number): number {
   return m2;
 }
 
-/** Each zone's developable cells (§13.3): buildable, serviced and within a road's reach. */
+/** Each zone's developable cells (§13.3): buildable, serviced and within a road's reach, with land a road leaves free. */
 export function developableCells(s: GameState, g: GrowthContent): Map<number, number[]> {
   const views = spatialViews(s, g.network);
   const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  const land = netLand(s, g.network);
   const out = new Map<number, number[]>();
   for (const z of s.zones) {
     out.set(z.id, cellsOfRuns(z.runs, s.grid).filter((c) =>
-      served.has(c) && views.frontage.has(c) && (!g.buildable || inSorted(g.buildable.cells, c))));
+      served.has(c) && views.frontage.has(c) && (!g.buildable || inSorted(g.buildable.cells, c)) && land(c) > 0));
   }
   return out;
+}
+
+/** Each zone's developable land in m² (§13.4): its developable cells, less what roads take. */
+export function developableLand(s: GameState, g: GrowthContent, cells = developableCells(s, g)): Map<number, number> {
+  const land = netLand(s, g.network);
+  return new Map([...cells].map(([zone, cs]) => [zone, sumLand(cs, land)]));
 }
 
 /** A utility amount by area: the placed sources' supply to the firms there (phase1-slice §5.11). */
@@ -91,10 +98,10 @@ export function placedSupply(s: GameState, g: GrowthContent, counts: (f: GameSta
   return out;
 }
 
-/** A zone's room for organic floor (§13.3): developable cells × 10,000 m² × far, less what is built or building. */
-export function zoneRoomM2(s: GameState, z: Zone, cells: number, G: GrowthParams): number {
-  if (!isGrowthUse(z.use) || cells === 0) return 0;
-  return Math.max(0, Math.floor(cells * CELL_M2 * G.far[z.use] * intensityOf(G, z).far - zoneBuiltM2(s, z.id)));
+/** A zone's room for organic floor (§13.3): developable land (`developableLand`, m²) × far, less what is built or building. */
+export function zoneRoomM2(s: GameState, z: Zone, landM2: number, G: GrowthParams): number {
+  if (!isGrowthUse(z.use) || landM2 === 0) return 0;
+  return Math.max(0, Math.floor(landM2 * G.far[z.use] * intensityOf(G, z).far - zoneBuiltM2(s, z.id)));
 }
 
 /**
@@ -265,8 +272,8 @@ export function gatewayAreas(s: GameState, g: GrowthContent): Set<number> | unde
 export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): void {
   const s = ctx.state;
   const G = p.growth!;
-  const cells = developableCells(s, g);
-  const room = (z: Zone) => zoneRoomM2(s, z, cells.get(z.id)?.length ?? 0, G);
+  const land = developableLand(s, g);
+  const room = (z: Zone) => zoneRoomM2(s, z, land.get(z.id) ?? 0, G);
 
   // 1. industrial: banked demand becomes owner-built firms in the zone with the most room; R10b (§5.13): processing
   // firms, then local collectives, each from its own bank, sharing the zones' room and backlog

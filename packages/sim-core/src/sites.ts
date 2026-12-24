@@ -22,13 +22,20 @@ export interface StartRoute {
   claims: StartSite['claims']; cells: readonly number[];
   class?: RoadClass;          // R8d (§5.12): a road's class for freight (absent: street); never counts for readiness
 }
-export interface StartNetwork { maxFrontageDepth: number; routes: readonly StartRoute[] }
+export interface StartNetwork {
+  maxFrontageDepth: number; routes: readonly StartRoute[];
+  roadWidthM?: Readonly<Record<RoadClass, number>>;   // b&c §13.4: the land a road takes; absent = its whole cell
+}
 
 /** Join explicit prototype alignments to the register. An unplaced record alone never creates a route. */
 export function compileStartNetwork(raw: unknown, register: unknown, areas: AreasContent): StartNetwork {
-  const data = raw as { max_frontage_depth: number; routes: { site: string; placement: string; waypoints: CellXY[]; class?: string }[] };
+  const data = raw as { max_frontage_depth: number; road_width_m?: Record<RoadClass, number>; routes: { site: string; placement: string; waypoints: CellXY[]; class?: string }[] };
   if (!Number.isSafeInteger(data?.max_frontage_depth) || data.max_frontage_depth < 1 || !Array.isArray(data.routes)
     || !Array.isArray(register)) throw new Error('invalid start network');
+  const w = data.road_width_m;
+  if (w && !(ROAD_CLASSES.every((k) => Number.isSafeInteger(w[k]) && w[k] > 0 && w[k] < 100) && w.track < w.street && w.street < w.avenue)) {
+    throw new Error('start network: road_width_m must be whole metres under 100, rising from track to avenue');
+  }
   const seen = new Set<string>();
   const routes = data.routes.map((r): StartRoute => {
     const s = (register as SiteRecord[]).find((site) => site.id === r.site);
@@ -56,7 +63,7 @@ export function compileStartNetwork(raw: unknown, register: unknown, areas: Area
     return { id: s.id, name: s.name, claims: s.claims, kind: s.kind, placement: 'temporary', cells,
       ...(r.class !== undefined ? { class: r.class as RoadClass } : {}) };
   });
-  return { routes, maxFrontageDepth: data.max_frontage_depth };
+  return { routes, maxFrontageDepth: data.max_frontage_depth, ...(w ? { roadWidthM: { ...w } } : {}) };
 }
 
 export function compileStartSites(raw: unknown, projection: Projection, areas: AreasContent, digest: string): StartSite[] {

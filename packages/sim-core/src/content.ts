@@ -67,7 +67,6 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const precedents = compilePrecedents(parse(text.precedents), areas);
   const investors = compileInvestors(parse(text.investors), params);
   const landcover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
-  const buildable = { cells: landcover.formable };     // the formable cells are the buildable ones (§5.5)
   const landmarks = compileLandmarks(JSON.parse(text.historicalZones), areas);
   const fiscal = compileFiscal({ regimes: parse(text.regimes), projects: parse(text.projects), teams: parse(text.teams) }, params);
   const events = compileEvents(parse(text.events), params, investors, fiscal, landmarks);
@@ -76,6 +75,8 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const leaders = compileLeaders(parse(text.leaders));
   const sites = parse(text.sites);
   const network = compileStartNetwork(parse(text.network), sites, areas);
+  // the formable cells are the buildable ones (§5.5), less what the roads take of them (b&c §13.4)
+  const buildable = { cells: landcover.formable, network };
   const startSites = compileStartSites(sites, JSON.parse(text.siteCells), areas, hash(text.sites));
   const gateways = compileGateways(parse(text.gateways), startSites, network, areas);
   return {

@@ -5,7 +5,7 @@
  */
 import {
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
-  isFormable, spatialViews, zoneFrontage,
+  isFormable, netLand, spatialViews, zoneFrontage,
   type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
@@ -131,8 +131,8 @@ function zonePlan(x: Session, o: ToolOptions, a: PlayerAction & { type: 'create_
 export function zonePreflight(x: Session, runs: CellRuns): { total: number; formable: number; excluded: number; roadAccess: number } {
   const s = x.state, lc = x.slice.tick.landcover;
   const cells = cellsOfRuns(runs, s.grid);
-  const roads = spatialViews(s, x.slice.startNetwork).roads;
-  const formable = cells.filter((c) => (!lc || isFormable(lc, c)) && !roads.component.has(c));
+  const roads = spatialViews(s, x.slice.startNetwork).roads, land = netLand(s, x.slice.startNetwork);
+  const formable = cells.filter((c) => (!lc || isFormable(lc, c)) && land(c) > 0);
   const reach = zoneFrontage(roads, formable, x.slice.startNetwork.maxFrontageDepth);
   return { total: cells.length, formable: formable.length, excluded: cells.length - formable.length, roadAccess: reach.size };
 }

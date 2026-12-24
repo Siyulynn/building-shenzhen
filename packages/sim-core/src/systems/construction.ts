@@ -5,6 +5,7 @@
  */
 import { BUILDER_OF, USE_OF } from '../enums.js';
 import { refreshServicedShares } from '../fiscal.js';
+import type { Buildable } from '../investors.js';
 import type { WorksContent } from '../orders.js';
 import type { SliceParams } from '../params.js';
 import type { BlockStock, Cohort } from '../state.js';
@@ -28,7 +29,7 @@ function mergeCompleted(b: BlockStock): void {
   b.cohorts = out;
 }
 
-export function construction(p: SliceParams, pool = false, buildable?: { cells: Uint32Array }, works?: WorksContent,
+export function construction(p: SliceParams, pool = false, buildable?: Buildable, works?: WorksContent,
   growth?: GrowthContent) {
   return (ctx: TickContext): void => {
     const s = ctx.state;

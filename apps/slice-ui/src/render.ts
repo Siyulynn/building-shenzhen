@@ -656,6 +656,7 @@ export function renderInspector(v: View): string {
       ${tr(S.T.roadAccess, c.roadOnCell ? t(c.roadOnCell) : c.frontage ? `${t(S.T.depth)} ${c.frontage.depth} / ${c.frontage.max}`
         : c.prospectiveFrontage ? `${t(S.T.frontageIfZoned)} · ${t(S.T.depth)} ${c.prospectiveFrontage.depth} / ${c.prospectiveFrontage.max}`
         : `${t(S.T.noFrontageNear)} (${slice.startNetwork.maxFrontageDepth})`)}
+      ${c.freeLandM2 !== undefined ? tr(S.T.freeLand, `${num(c.freeLandM2)} m²`) : ''}
       ${tr(S.T.supplied, share)}</table>
     <div class="muted">${t(S.T.stocks)}</div><table>
       ${c.zoneFloorM2 !== undefined ? tr(S.T.zoneFloor, `${num(c.zoneFloorM2)} m²`) : ''}

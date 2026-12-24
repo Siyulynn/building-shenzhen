@@ -1,6 +1,9 @@
 # Planning fixtures on the 100 m grid, not surveyed 1979 alignments.
 # Replace these core segments at the 3D map merge; retain the register IDs.
 max_frontage_depth: 6
+# The land a road takes across its 100 m cell, verges included; the rest can be built on (buildings-and-construction §13.4).
+# Design settings that match the drawn roads, not surveyed widths.
+road_width_m: { track: 15, street: 22, avenue: 36 }
 routes:
   - site: site.kcr_line
     placement: temporary

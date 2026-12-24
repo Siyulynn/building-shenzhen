@@ -10,6 +10,7 @@ export type ValidationCode =
   | 'cell_holds_structure'
   | 'cell_not_playable'
   | 'cell_has_works'
+  | 'road_squeezes_buildings'
   | 'cell_already_zoned'
   | 'cell_not_buildable'
   | 'cell_already_formed'

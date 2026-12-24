@@ -8,7 +8,7 @@ import {
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
-  prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder,
+  prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
   firmFreight, freightContent, freightNetwork, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
@@ -929,7 +929,6 @@ export function readinessView(s: GameState, slice: Slice, before?: GameState) {
 
 // ---- R5 (§11.2): the planning map's derived views. Pure, never saved; they add no sim fields ----
 
-const CELL_M2 = 10_000;
 /** A cue level below this reads low (the ladder's rung 8). */
 export const LOW = 1 / 3;
 type GrowthUse = 'industrial' | 'commercial' | 'residential';
@@ -1029,6 +1028,7 @@ export interface CellShare { power: number; water: number }
 export interface ConstraintContext {
   spatial: SpatialViews;
   developable: Map<number, number[]>;
+  land: CellLand;                            // b&c §13.4: a cell's m² that roads leave free
   served: Set<number>;
   zoneAt: Map<number, Zone>;
   works: Map<number, CellWork>;
@@ -1144,6 +1144,7 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   if (hit) return hit;
   const spatial = spatialViews(s, slice.startNetwork);
   const developable = developableCells(s, growthContent(slice));
+  const land = netLand(s, slice.startNetwork);
   const zoneAt = new Map<number, Zone>();
   for (const z of s.zones) for (const c of cellsOfRuns(z.runs, s.grid)) if (!zoneAt.has(c)) zoneAt.set(c, z);
   const siteAt = new Map<number, GameState['fiscal']['projects'][number]>();
@@ -1158,7 +1159,7 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   const queuedRoadCells = new Set<number>();
   for (const o of s.worksOrders) if (liveOrder(o) && o.path) for (const p of o.path) queuedRoadCells.add(p.cell);
   const ctx: ConstraintContext = {
-    spatial, developable, served: new Set(cellsOfRuns(s.servicedLand, s.grid)), zoneAt,
+    spatial, developable, land, served: new Set(cellsOfRuns(s.servicedLand, s.grid)), zoneAt,
     works: new Map(s.cellWorks.map((w) => [w.cell, w])), orders: new Map(s.worksOrders.map((o) => [o.id, o])), queuedRoadCells, siteAt,
     structureAt, buildingStructureAt,
     shares: cellShares(s, slice, developable), cue: icrCue(s, slice), building, crowding: crowdingNow(s).byArea,
@@ -1190,8 +1191,9 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   }
   // R13 A3: a non-growth zone (reserve) and a road cell are active even before site formation is ordered
   if (!isGrowthUse(z.use)) return { rung: 'active' };
-  if (k.spatial.roads.component.has(cell) || k.queuedRoadCells.has(cell)) return { rung: 'active' };
   const served = k.served.has(cell);
+  // a road whose zone hasn't formed the rest of the cell (b&c §13.4) is only a road
+  if (k.queuedRoadCells.has(cell) || (k.spatial.roads.component.has(cell) && !served && !k.works.has(cell))) return { rung: 'active' };
   const w = k.works.get(cell);
   const o = w?.order !== undefined ? k.orders.get(w.order) : undefined;
   const live = o !== undefined && liveOrder(o) ? o : undefined;
@@ -1206,7 +1208,7 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   const sh = k.shares.get(cell);
   if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility' };
   const G = slice.params.growth;
-  const room = G ? zoneRoomM2(s, z, k.developable.get(z.id)?.length ?? 0, G) : 0;
+  const room = G ? zoneRoomM2(s, z, sumLand(k.developable.get(z.id) ?? [], k.land), G) : 0;
   if (room > 0) {
     const cue = z.use === 'industrial' ? k.cue.i : z.use === 'commercial' ? k.cue.c : k.cue.r;
     if (cue.low) return { rung: 'low_demand', why: cue.inputs[0].level <= cue.inputs[1].level ? cue.inputs[0].label : cue.inputs[1].label };
@@ -1261,6 +1263,7 @@ export interface InspectorView {
   protected?: L;                                      // R13 C2: a designated park's status line
   progress?: { done: number; total: number };
   roadOnCell?: L;
+  freeLandM2?: number;                                // b&c §13.4: what a road leaves of its cell
   frontage?: { depth: number; max: number };
   /** R11.1: an unzoned cell's frontage if it were zoned now, so scouting does not read "no access" beside a road. */
   prospectiveFrontage?: { depth: number; max: number };
@@ -1331,7 +1334,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   }
   if (w) v.progress = { done: w.workDone, total: w.workTotal };
   const road = roadOnCell(s, slice, cell);
-  if (road) v.roadOnCell = road;
+  if (road) { v.roadOnCell = road; if (isBuildable(slice, cell)) v.freeLandM2 = k.land(cell); }
   else if (f) v.frontage = { depth: f.depth, max: slice.startNetwork.maxFrontageDepth };
   else if (!z) {
     // R11.1: the same road network, read as if this one cell were zoned. Unzoned cells otherwise always read "no road".
@@ -1393,13 +1396,12 @@ export function floorSpread(s: GameState, slice: Slice): Map<number, number> {
   const k = constraintContext(s, slice);
   for (const z of s.zones) {
     if (!isGrowthUse(z.use)) continue;
-    const cap = CELL_M2 * G.far[z.use];
     const cells = [...(k.developable.get(z.id) ?? [])].sort((a, b) =>
       (k.spatial.frontage.get(a)?.depth ?? 99) - (k.spatial.frontage.get(b)?.depth ?? 99) || a - b);
     let left = zoneBuiltM2(s, z.id);
     for (const c of cells) {
       if (left <= 0) break;
-      const take = Math.min(cap, left);
+      const cap = k.land(c) * G.far[z.use], take = Math.min(cap, left);
       out.set(c, take / cap);
       left -= take;
     }

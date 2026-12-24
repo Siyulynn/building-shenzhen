@@ -699,7 +699,7 @@ interface AnsweredCard { card: CardInstance; option: string }   // answered, awa
 4. **Arrivals:** each archetype makes an offer with probability `rate_per_quarter ÷ 3` (stream `investment`). The offer's size is drawn, its options are set as in step 3, and it is raised as a non-interrupting card with the offer as its payload. It expires after `offer_months`, which is longer than a quarter because `runQuarter` does not stop between months.
 
 **Siting and capacity.**
-- **A zone's floor capacity** = its buildable cells × `servicedShare` (absent = 1) × 10,000 m² × `industry.max_far`. Its use is the floor and dormitory area of the firms sited in it. A firm fits when use + its floor + its dormitory ≤ capacity. Only `industrial` zones host firms in M3b.
+- **A zone's floor capacity** = its buildable land (10,000 m² a cell, less what a road takes, b&c §13.4) × `servicedShare` (absent = 1) × `industry.max_far`. Its use is the floor and dormitory area of the firms sited in it. A firm fits when use + its floor + its dormitory ≤ capacity. Only `industrial` zones host firms in M3b.
 - **Plan vs. fact:** editing or removing a zone leaves its firms running in their area (non-conforming). Capacity only gates new firms. A zone changed to another use takes no new firm.
 - **Existing premises** (archetypes with `existing_premises` only). The local side of a processing contract supplied the premises and labour (`phase1.industry.processing_contract`). So the first contracts can use the town's and villages' existing buildings before any zone exists.
   - In each area, the jobs of firms in existing premises stay ≤ `industry.premises_jobs_per_area`.

@@ -251,7 +251,7 @@ For Phase 1.5, [city building](city-building.md) owns the hybrid spatial model a
 | Physical state (R1–R3 target) | Sparse road/bridge cells and placed structure footprints; structures own utility capacity or facility places. Zone ID/use references its cells; each worked cell owns its stage and remaining municipal work. Completed, occupied and under-construction floor are block stocks. Existing village/town stock is not a player zone. Allocate the existing area totals when refining stock: do not count them twice. Save changes to plans, networks, works and stock. |
 | Derived network and cell views | Four-neighbour road components, access from frontage through a bounded contiguous zone, reachable sources, allocated supply share, facility coverage and land value. Reach means a path exists; supply means connected capacity was allocated against demand. Recompute on topology, works, occupancy or capacity changes; caches and render geometry are never save authorities. |
 
-**Network preview (R1).** `start_network.yaml` holds `max_frontage_depth` (including the first cell touching a road as depth 1) and `routes: [{site, placement: temporary, waypoints: [[x,y], …]}]`. Expand orthogonal segments to ordered, four-connected cells. Roads form components named by their lowest cell index; rails do not join them. Measure depth into each individual zone from its nearest frontage, breaking tied distances by lowest component ID. A road cell is transport land, not zone interior. This is a planning preview, not a declaration that works have finished.
+**Network preview (R1).** `start_network.yaml` holds `max_frontage_depth` (including the first cell touching a road as depth 1) and `routes: [{site, placement: temporary, waypoints: [[x,y], …]}]`. Expand orthogonal segments to ordered, four-connected cells. Roads form components named by their lowest cell index; rails do not join them. Measure depth into each individual zone from its nearest frontage, breaking tied distances by lowest component ID. A road cell in a zone is at depth 1: the road takes its own land there and the rest belongs to the zone (§13.4). This is a planning preview, not a declaration that works have finished.
 
 For each utility independently, a placed source attaches at a road cell, and a consumer draws at a serviced cell with a frontage assignment. Pool integer capacity per road component and split it proportionally to demands, with remainder ties by cell index. A road connection can thus have zero supply. Until placed sources/loads exist, exercise allocation in headless fixtures; leave the M-series area ledger authoritative for monthly ticks. Start geometry and derived previews do not change save headers or golden hashes. Before any spatial input changes tick outcomes, include its content hash in saves/replays and version mutable state changes.
 
@@ -362,7 +362,7 @@ interface WorksOrder {        // GameState.worksOrders, id order; ids from GameS
 
 On serviced land that a road reaches, ordinary builders answer demand each month with no decision card (phase1-slice §1.1, "Occupy"). Three of them build on the player's zones; village households build on their own plots. **None is paid from the city's ledger.** Their crews come from the construction pool (phase1-slice §5.6) at `growth.pool_priority`, behind the city's work of a higher priority. Village self-build never draws on the pool, as in M2. The pass runs in tick step 4, after the month's cohort work and the village rental starts. It runs only when the tick content has `params.growth` and the compiled start network; without them, nothing in this section happens, so M2's no-content fixtures run as before.
 
-**Developable land.** A zone's developable cells are its buildable cells (every cell, without the layer) that are in `servicedLand` and in `spatialViews(…).frontage`. The views are computed once, at the start of the pass. A zone's **room** is its developable cells × 10,000 m² × `growth.far[use]`, less the floor of the firms sited in it and of the organic cohorts that name it, in every stage. A zone with no developable cell takes nothing, so a zone serviced by M4's site preparation but out of a road's reach stays empty. Card siting is unchanged (phase1-slice §5.5's `zoneCapacityM2`), except that a zone's used floor now counts the organic cohorts that name it.
+**Developable land.** A zone's developable cells are its buildable cells (every cell, without the layer) that are in `servicedLand` and in `spatialViews(…).frontage`. The views are computed once, at the start of the pass. A zone's **room** is its developable land (10,000 m² a cell, less what a road takes, §13.4) × `growth.far[use]`, less the floor of the firms sited in it and of the organic cohorts that name it, in every stage. A zone with no developable cell takes nothing, so a zone serviced by M4's site preparation but out of a road's reach stays empty. Card siting is unchanged (phase1-slice §5.5's `zoneCapacityM2`), except that a zone's used floor now counts the organic cohorts that name it.
 
 | Zone use | Builder | Demand | What it builds |
 |---|---|---|---|
@@ -428,6 +428,27 @@ Completed cohorts merge only when their builder and zone match too. A block even
 - **The builder pays.** Private building posts nothing to the ledger. A city project of normal priority takes the pool ahead of an organic cohort.
 - **At rest.** With no zones, 63 months build nothing organic.
 - **Saves.** Save, load and continue matches an uninterrupted run, and a version 3 save loads.
+
+### 13.4 Roads that share a cell
+
+A road takes only the land it covers. The rest of its 100 m cell is **net land**, which can be zoned, formed and built on (`packages/sim-core/src/land.ts`). Net land is derived from the roads and their classes and is never saved.
+
+| Class | Width taken | Straight road | Four-way crossing |
+|---|---:|---:|---:|
+| track | 15 m | 1,500 m² | 2,775 m² |
+| street | 22 m | 2,200 m² | 3,916 m² |
+| avenue | 36 m | 3,600 m² | 5,904 m² |
+
+- **Formula.** A road `w` metres wide that joins `n` sides takes `round(w² + n × (50 − w/2) × w)` m². The widths are `road_width_m` in `content/slice/start_network.yaml`. They are design settings that match the drawn pavement plus a 3 m verge on each side, not surveyed widths. Without them a road takes its whole cell.
+- **When.** A road order takes its land when it is committed, so no floor starts on it. Cancelling gives the land back.
+- **Reach.** A road cell in a zone has frontage at depth 1, on its own road's component. No other cell's depth or component changes.
+- **Forming.** `commit_works` includes built road cells. Their work, money and compensation are scaled by net land ÷ 10,000. A cell in a live road order can't be formed until that road is done.
+- **Room.** Developable land (§13.3), an investor's zone capacity and `servicedShare` (phase1-slice §5.5, §5.6) all sum net land instead of counting cells.
+- **A road through formed land** is allowed. It is refused (`road_squeezes_buildings`) when a zone that loses formed land could no longer hold its floor, built and building, at its FAR. This includes a zone whose shared cell only gains an arm from a new road beside it. Land still being formed refuses a road, as before.
+- **What shares nothing.** Bridges, because water and tidal flats aren't formable; other unformable cells; and cells with a structure, which still refuse a road.
+- **Scripted plans** don't form road cells on their own. `mapPlan.ts` still leaves them out.
+
+Invariants: road land plus net land is always 10,000 m², and a road never removes floor.
 
 ## 14. Open questions
 - How large the tracked tier needs to be, and whether block stocks are fine-grained enough for postcards (measured in Spike B).

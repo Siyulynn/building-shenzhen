@@ -25,7 +25,7 @@ interface RasterCell {
 }
 
 export function buildModern100mStressSave(): {
-  json: string; roads: number; zones: number; formedCells: number; droppedBldgCellsOnRoad: number;
+  json: string; roads: number; zones: number; formedCells: number; sharedCells: number; droppedBldgCellsOnRoad: number;
 } {
   const slice = loadSlice();
   const raw = JSON.parse(readFileSync(RASTER_PATH, 'utf8')) as { cells: RasterCell[] };
@@ -44,10 +44,9 @@ export function buildModern100mStressSave(): {
 
   // 1. Roads: project modern arterials (rank 3 -> avenue, rank 2 -> street) onto the 100 m orthogonal grid
   const newRoads = new Set<number>();
-  let droppedBldgCellsOnRoad = 0;
+  let sharedCells = 0, droppedBldgCellsOnRoad = 0;
   for (const cell of raw.cells) {
     if (cell.r < 2) continue;
-    if (cell.b > 0) droppedBldgCellsOnRoad++;
     const cls = cell.r >= 3 ? 'avenue' : 'street';
     if (!startRoadSet.has(cell.c)) newRoads.add(cell.c);
     setRoadClass(s, cell.c, cls);
@@ -55,14 +54,19 @@ export function buildModern100mStressSave(): {
   s.roads = [...newRoads].sort((a, b) => a - b);
   const allRoads = new Set([...startRoadSet, ...s.roads]);
 
-  // 2. Partition remaining playable non-road cells into parks, civic, and zoned urban blocks
+  // 2. Partition playable cells into parks, civic, and zoned urban blocks. A block may share its cell with a road
+  // (buildings-and-construction §13.4); parks and civic sites are designated whole, so they may not
   const parkCellsByArea = new Map<number, number[]>();
   const civicCellsByArea = new Map<number, number[]>();
   const zoneGroups = new Map<string, { area: number; use: LandUse; intensity: Intensity; cells: number[]; floorM2: number }>();
 
   for (const cell of raw.cells) {
-    if (allRoads.has(cell.c) || startRailSet.has(cell.c)) continue;
-    if (lc && !isFormable(lc, cell.c)) continue;
+    const onRoad = allRoads.has(cell.c);
+    if (startRailSet.has(cell.c) || (lc && !isFormable(lc, cell.c)) || (onRoad && (cell.b === 0 || cell.k === 'g'))) {
+      if (onRoad && cell.b > 0) droppedBldgCellsOnRoad++;
+      continue;
+    }
+    if (onRoad) sharedCells++;
 
     if (cell.pk && cell.b === 0) {
       const list = parkCellsByArea.get(cell.a) ?? [];
@@ -155,6 +159,7 @@ export function buildModern100mStressSave(): {
     roads: s.roads.length,
     zones: s.zones.length,
     formedCells: formedAll.length,
+    sharedCells,
     droppedBldgCellsOnRoad,
   };
 }
@@ -165,6 +170,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   writeFileSync(OUT_PATH, built.json + '\n', 'utf8');
   console.log(
     `wrote ${OUT_PATH} (${built.roads} road cells, ${built.zones} zones, ${built.formedCells} formed cells, `
-    + `${built.droppedBldgCellsOnRoad} building hectares overwritten by 100m roads, ${(built.json.length / 1024).toFixed(1)} kB)`,
+    + `${built.sharedCells} of them shared with a road, ${built.droppedBldgCellsOnRoad} building hectares still lost to roads, ${(built.json.length / 1024).toFixed(1)} kB)`,
   );
 }

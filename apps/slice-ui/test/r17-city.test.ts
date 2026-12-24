@@ -97,7 +97,9 @@ describe('R17 campaign massing', () => {
     const [road, station] = [...new Set(grown.map(p => p.cell))];
     const masked = deriveLiveCity({ ...sc, building: [...sc.building, { cell: road!, bridge: false }],
       structures: [...sc.structures, { cell: station!, kind: 'power_station', built: false }] }, slice, shangbu);
-    expect(masked.plots).toEqual(city.plots.filter(p => p.cell !== road && p.cell !== station));
+    expect(masked.plots.filter(p => p.cell !== road)).toEqual(city.plots.filter(p => p.cell !== road && p.cell !== station));
+    // Formed land keeps its buildings beside a road under construction (buildings-and-construction §13.4).
+    expect(masked.plots.some(p => p.cell === road)).toBe(true);
     expect(sessionToSave(x)).toBe(text);
 
     const loaded = sessionFromSave(slice, text).session;

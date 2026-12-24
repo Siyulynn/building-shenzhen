@@ -63,7 +63,18 @@ interface Tree { x: number; z: number; radius: number; damp: boolean }
 export class Trees {
   private broad: Tree[] = [];
   private tall: Tree[] = [];
-  constructor(private lod: CampaignLod) {}
+  private built = new Map<number, Yard[]>();
+  constructor(private lod: CampaignLod, plots: readonly Yard[] = []) {
+    for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
+  }
+
+  /** Does a street tree or pole stand clear of the buildings in its cell? */
+  open(cell: number, x: number, z: number, radius: number) {
+    return (this.built.get(cell) ?? []).every(p => {
+      const dx = x - p.centre[0], dz = z - p.centre[1], c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+      return Math.abs(c * dx + s * dz) > p.width / 2 + radius || Math.abs(c * dz - s * dx) > p.depth / 2 + radius;
+    });
+  }
 
   add(x: number, z: number, radius: number, damp = false) {
     if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;

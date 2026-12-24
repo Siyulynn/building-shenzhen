@@ -11,12 +11,12 @@ const centre = (sc: Scene, cell: number) =>
   planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), SHENZHEN.cell_m);
 type Noise = (a: number, b: number) => number;
 
-/** Drawn pavement in metres. The shoulder adds 3 m on each side. */
-const PAVEMENT: Record<string, number> = { track: 9, street: 16, avenue: 2 * CLEARANCE * SHENZHEN.cell_m - 6 };
+/** Drawn pavement in metres. The shoulder adds 3 m on each side, which makes the content's `road_width_m`. */
+export const PAVEMENT: Record<string, number> = { track: 9, street: 16, avenue: 2 * CLEARANCE * SHENZHEN.cell_m - 6 };
 const pavementOf = (kind: string) => PAVEMENT[kind] ?? PAVEMENT.street!;
 
 /** Drawn centrelines in metres. Bridges keep the middle of their cell, where the piers stand. */
-function centrelines(sc: Scene, slice: Slice, roads: ReadonlySet<number>, visible: Iterable<number>) {
+export function centrelines(sc: Scene, slice: Slice, roads: ReadonlySet<number>, visible: Iterable<number>) {
   const classes = roadClasses(sc.state, slice.startNetwork), links = currentJoins(roads, sc.state.grid.width);
   const kind = (c: number) => classes.get(c) ?? 'street';
   return { links, kind, pieces: roadPieces(links, sc.state.grid.width, kind, 0, visible, sc.bridges) };
@@ -263,6 +263,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       for (const side of [-1, 1]) {
         const key = cell + 17 * side + i, offset = side * (half + 10 + noise(cell, key));
         const x = b[0] - (b[1] - a[1]) / l * offset, z = b[1] + (b[0] - a[0]) / l * offset;
+        if (!trees.open(cell, x, z, 3)) continue;
         if (side === 1 && !i && noise(cell, 74) > .28) kit.box('#635342', x, 6, z, .72, 12, .72);
         else if (noise(key, cell) > .31) trees.add(x, z, 3.8 + 1.8 * noise(cell, key));
       }
@@ -321,6 +322,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
             const pole = dx + dz === 1 && side === 1 && noise(cell, 74) > .28;
             const offset = side * (half + 10 + noise(cell, key));
             const tx = x + 34 * dx - offset * dz, tz = z + 34 * dz + offset * dx;
+            if (!trees.open(cell, tx, tz, 3)) continue;
             if (pole) {
               kit.box('#635342', tx, 6, tz, .72, 12, .72);
               kit.box('#55463c', tx, 11, tz, .8 + Math.abs(dz) * 4, .56, .8 + Math.abs(dx) * 4);

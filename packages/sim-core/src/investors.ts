@@ -13,6 +13,8 @@ import { zoneBuiltM2 } from './growth.js';
 import { landFeeRate, regimeOf, withdrawCofinanced, type FiscalContent } from './fiscal.js';
 import { withdrawCofinancedOrder } from './orders.js';
 import { modifierFactor } from './modifiers.js';
+import { CELL_M2, netLand, sumLand } from './land.js';
+import type { StartNetwork } from './sites.js';
 
 /**
  * One record of content/slice/investors.yaml, compiled. Its numbers are params.investors.archetypes[id].
@@ -20,14 +22,16 @@ import { modifierFactor } from './modifiers.js';
  */
 export interface InvestorArchetype { id: string; name: LocalizedString; ownership: Ownership; existingPremises: boolean; requires?: string }
 /** The buildable layer (data/starts/slice_buildable.json): sorted buildable cell indices. Content, never state. */
-export interface Buildable { cells: Uint32Array }
+export interface Buildable {
+  cells: Uint32Array;
+  network?: StartNetwork;     // b&c §13.4: with it, a road's land is left out of a zone's capacity
+}
 export interface InvestorContent { investors?: readonly InvestorArchetype[]; buildable?: Buildable; fiscal?: FiscalContent }
 
 /** The deal-maker's shortcut card (§5.7) and the unlock key from which Shekou competes. */
 export const SHORTCUT_CARD = 'leader.shortcut';
 export const SHEKOU_COMPETES = 'shekou.competes';
 
-const CELL_M2 = 10_000;                               // a 100 m cell (§3)
 
 /** Validate content/slice/investors.yaml against the params (§5.5). */
 export function compileInvestors(raw: unknown, p: SliceParams): InvestorArchetype[] {
@@ -79,14 +83,16 @@ export const archetypeAvailable = (s: GameState, a: InvestorArchetype) => !a.req
 // ---- siting and capacity ----
 
 /**
- * A zone's floor capacity: buildable cells × servicedShare × 10,000 m² × max_far (§5.5). Every cell counts without the
+ * A zone's floor capacity: buildable land × servicedShare × max_far (§5.5).
+ * Land is 10,000 m² a cell, less what a road takes (b&c §13.4). Every cell counts without the
  * layer; the serviced share is 1 until M4's site preparation sets it. `raw` ignores the serviced share: the land a
  * shortcut can use (§5.7).
  */
 export function zoneCapacityM2(s: GameState, z: Zone, p: SliceParams, buildable?: Buildable, raw = false): number {
   const cells = cellsOfRuns(z.runs, s.grid);
-  const n = buildable ? cells.filter((c) => has(buildable.cells, c)).length : cells.length;
-  return n * (raw ? 1 : z.servicedShare ?? 1) * CELL_M2 * p.industry.max_far * intensityOf(p.growth, z).far;   // R8b: × the tier
+  const usable = buildable ? cells.filter((c) => has(buildable.cells, c)) : cells;
+  const m2 = buildable?.network ? sumLand(usable, netLand(s, buildable.network)) : usable.length * CELL_M2;
+  return m2 * (raw ? 1 : z.servicedShare ?? 1) * p.industry.max_far * intensityOf(p.growth, z).far;   // R8b: × the tier
 }
 /** The floor and dormitory area of the firms sited in a zone, and of the organic cohorts built in it (b&c §13.3). */
 export const zoneUsedM2 = (s: GameState, zone: number) => zoneBuiltM2(s, zone);   // R3: its organic cohorts too

@@ -14,7 +14,7 @@ import type { TickContent } from './ticks.js';
 import { liveOrder, spatialViews } from './works.js';
 import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
-import { developableCells, zoneRoomM2 } from './growth.js';
+import { developableLand, zoneRoomM2 } from './growth.js';
 import { coverFactors, needsBridge } from './landcover.js';
 import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerPool } from './power.js';
@@ -462,7 +462,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       const works = new Set(s.cellWorks.map((x) => x.cell));
       const roads = plannedRoads(s, tick);
       const views = spatialViews(s, tick.network);
-      const dev = developableCells(s, { network: tick.network, ...(tick.buildable ? { buildable: tick.buildable } : {}) });
+      const dev = developableLand(s, { network: tick.network, ...(tick.buildable ? { buildable: tick.buildable } : {}) });
       for (const x of s.fiscal.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);
       const ok = (c: number) => views.frontage.has(c) && !served.has(c) && !works.has(c) && !roads.has(c) && !newRoad.has(c)
         && (!tick.buildable || inSorted(tick.buildable.cells, c));
@@ -509,7 +509,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
         }
       } else {
         const candidates = s.zones.filter((z) => z.use === 'industrial' || z.use === 'residential' || z.use === 'commercial')
-          .map((z) => ({ z, room: zoneRoomM2(s, z, dev.get(z.id)?.length ?? 0, p.growth!), todo: cellsOfRuns(z.runs, s.grid).filter(ok) }))
+          .map((z) => ({ z, room: zoneRoomM2(s, z, dev.get(z.id) ?? 0, p.growth!), todo: cellsOfRuns(z.runs, s.grid).filter(ok) }))
           .filter((x) => x.todo.length > 0 && x.room < plan.room_ahead_m2)
           // R10c (§5.13): a plan may put the zone with the fewest cells left first on equal room
           .sort((a, b) => a.room - b.room || (plan.small_zones_first ? a.todo.length - b.todo.length : 0) || a.z.id - b.z.id);

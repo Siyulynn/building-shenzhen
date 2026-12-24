@@ -1,6 +1,6 @@
 # Plan: a cell that holds a road and buildings
 
-Status: proposed 2026-12-23. Not built. This is the first of the four engine gaps Senpai agreed to close, in [the modern gap review](modern-gap-review.md). The goal is a recognisable modern city on the grid, not a copy of the real roads.
+Status: the rules (steps 1 to 3) were built on 2026-12-24. The spec is [§13.4 of buildings and construction](systems/buildings-and-construction.md), which replaces the widths and details below. Steps 4 and 5 are done too: buildings line [both sides of the road](modern-gap/shared-squares-3d.jpg) in their shared square, and the modern save has been rebuilt. Of its 785 built-up squares that carry a road, 706 now keep their buildings. The other 79 are land that can't be formed, civic sites or railway. This is the first of the four engine gaps Senpai agreed to close, in [the modern gap review](modern-gap-review.md). The goal is a recognisable modern city on the grid, not a copy of the real roads.
 
 ## The rule
 

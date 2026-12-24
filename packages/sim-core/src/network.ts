@@ -40,7 +40,9 @@ export function zoneFrontage(roads: RoadNetwork, zoneCells: Iterable<number>, ma
   const zone = new Set(zoneCells), reached = new Map<number, Frontage>();
   for (const c of zone) {
     checkCell(c, roads.grid);
-    if (roads.component.has(c)) { zone.delete(c); continue; }
+    // a road reaches the rest of its own cell (b&c §13.4)
+    const own = roads.component.get(c);
+    if (own !== undefined) { reached.set(c, { component: own, depth: 1 }); continue; }
     const components = neighbours(c, roads.grid).flatMap((n) => roads.component.has(n) ? [roads.component.get(n)!] : []);
     if (components.length) reached.set(c, { component: Math.min(...components), depth: 1 });
   }

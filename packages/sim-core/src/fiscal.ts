@@ -3,6 +3,8 @@
  * fiscal-and-macro §3, §6, §7, §11). The tick steps that use them are systems/finance.ts and systems/construction.ts.
  */
 import { OWNERSHIPS, type Ownership } from './enums.js';
+import type { Buildable } from './investors.js';
+import { netLand, sumLand } from './land.js';
 import { modifierFactor } from './modifiers.js';
 import type { ProjectParams, SliceParams } from './params.js';
 import { largestRemainder } from './round.js';
@@ -407,12 +409,14 @@ export function buildableCells(s: GameState, runs: CellRuns, buildable?: { cells
   const cells = cellsOfRuns(runs, s.grid);
   return buildable ? cells.filter((c) => has(buildable.cells, c)) : cells;
 }
-/** Each zone's servicedShare = its buildable cells in servicedLand ÷ its buildable cells (§5.6, tick step 3). */
-export function refreshServicedShares(s: GameState, buildable?: { cells: Uint32Array }): void {
+/** Each zone's servicedShare = its buildable land in servicedLand ÷ its buildable land (§5.6, tick step 3; b&c §13.4). */
+export function refreshServicedShares(s: GameState, buildable?: Buildable): void {
   const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  const land = buildable?.network ? netLand(s, buildable.network) : () => 1;
   for (const z of s.zones) {
     const cells = buildableCells(s, z.runs, buildable);
-    z.servicedShare = cells.length ? cells.filter((c) => served.has(c)).length / cells.length : 0;
+    const all = sumLand(cells, land);
+    z.servicedShare = all > 0 ? sumLand(cells.filter((c) => served.has(c)), land) / all : 0;
   }
 }
 export function addServicedLand(s: GameState, runs: CellRuns): void {

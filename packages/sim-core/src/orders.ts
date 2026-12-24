@@ -8,6 +8,8 @@ import {
 } from './fiscal.js';
 import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type RoadClass, type SliceParams, type StructureWorksParams, type WorksParams } from './params.js';
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
+import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
+import { zoneBuiltM2 } from './growth.js';
 import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
@@ -266,12 +268,12 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   const tier = intensityOf(wc.params.growth, z);
   const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
   for (const x of s.fiscal.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);
-  const roads = roadSet(s, wc.network), queued = queuedPath(s);
+  const land = netLand(s, wc.network), queued = queuedPath(s);   // b&c §13.4: a built road shares its cell
   const live = new Set(s.worksOrders.filter(liveOrder).map((o) => o.id));
   const works = new Map(s.cellWorks.map((w) => [w.cell, w]));
   const eligible = (c: number) => {
     const w = works.get(c);
-    return !served.has(c) && !roads.has(c) && !queued.has(c) && (!w || (w.stage !== 'serviced' && (w.order === undefined || !live.has(w.order))));
+    return !served.has(c) && land(c) > 0 && !queued.has(c) && (!w || (w.stage !== 'serviced' && (w.order === undefined || !live.has(w.order))));
   };
   // as M4's site preparation: an unbuildable cell adds no capacity, so it is never serviced (§5.5, §13.2). With the
   // land-cover layer (R8a), the buildable cells are the formable classes'; a village, hill or water cell is refused
@@ -310,7 +312,8 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     if (w) { w.order = id; w.zone = z.id; units += w.workTotal - w.workDone; continue; }   // adopt a detached work
     // R8a (§5.5): the class scales the cell's units, so its money too, at the order's one rate
     // R8b (§5.3): the tier scales its work; the order's rate carries the tier's money per unit of that work
-    const u = Math.max(1, Math.round(wc.works.service.units_per_cell * coverFactors(wc.params, wc.landcover, c).cost * tier.formation_work));
+    const u = Math.max(1, Math.round(wc.works.service.units_per_cell * coverFactors(wc.params, wc.landcover, c).cost * tier.formation_work
+      * (land(c) / CELL_M2)));
     added.push({ cell: c, zone: z.id, workTotal: u, workDone: 0, stage: 'planned', order: id });
     units += u;
   }
@@ -328,7 +331,7 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   }
   o.budget = costTo(o, wc.works, units);
   s.worksOrders.push(o);
-  requisition(s, wc, cells, `works.${id}`);
+  requisition(s, wc, cells, `works.${id}`, land);
   return o;
 }
 
@@ -336,12 +339,12 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
  * Land compensation (征地补偿, R8a §5.5): one obligation due next month for the committed cells not yet requisitioned,
  * which join the sorted list. Cancelling refunds nothing, and a requisitioned cell never owes again.
  */
-function requisition(s: GameState, wc: WorksContent, cells: readonly number[], ref: string): void {
+function requisition(s: GameState, wc: WorksContent, cells: readonly number[], ref: string, land: CellLand): void {
   if (!wc.landcover) return;
   const have = new Set(s.requisitioned);
   const fresh = cells.filter((c) => !have.has(c));
   if (!fresh.length) return;
-  const owed = fresh.reduce((n, c) => n + coverFactors(wc.params, wc.landcover, c).compensation * wc.works.service.yuan_per_cell, 0);
+  const owed = fresh.reduce((n, c) => n + coverFactors(wc.params, wc.landcover, c).compensation * wc.works.service.yuan_per_cell * (land(c) / CELL_M2), 0);
   s.requisitioned = [...have, ...fresh].sort((a, b) => a - b);
   if (Math.round(owed) > 0) addObligation(s, { kind: 'compensation', perMonth: owed, index: 'none', from: s.date + 1, until: s.date + 1, createdBy: ref });
 }
@@ -349,7 +352,8 @@ function requisition(s: GameState, wc: WorksContent, cells: readonly number[], r
 /**
  * A road drag (b&c §13.2, R7): cells that are already a road (start, built or in a live road order's path) are
  * stripped anywhere along it, so a drag may start on, run along or cross a road. What is left is one or more
- * segments; each becomes its own `road` order, built from the network outward.
+ * segments; each becomes its own `road` order, built from the network outward. A road may run through formed land
+ * (b&c §13.4) unless the buildings there would no longer fit.
  */
 function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'build_road' }): WorksOrder[] {
   const priority = checkPriority(a.priority);
@@ -360,7 +364,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
   const cells = expandPath(s, a.path);
   const roads = roadSet(s, wc.network), queued = queuedPath(s), feet = footprints(s);
   const classes = roadClasses(s, wc.network), upgrades = new Set<number>();
-  const works = new Set(s.cellWorks.map((w) => w.cell));
+  const works = new Set(s.cellWorks.filter((w) => !wc.network.roadWidthM || w.stage !== 'serviced').map((w) => w.cell));
   const seen = new Set<number>();
   const segments: number[][] = [];
   let run: number[] = [];
@@ -389,6 +393,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
     if (upgrades.has(seg[seg.length - 1]!) || touches(seg[seg.length - 1]!)) return [...seg].reverse();
     throw new SimValidationError('road_needs_connection', 'a new road must start or end next to a road');
   });
+  checkSqueeze(s, wc, new Map(segments.flat().map((c) => [c, k])));
   const W = wc.works;
   return oriented.map((seg) => {
     const path: PathCell[] = seg.map((cell) => {
@@ -405,6 +410,26 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
     s.worksOrders.push(o);
     return o;
   });
+}
+
+/**
+ * b&c §13.4: refuse roads that take formed land a zone's buildings need. It covers every cell that loses land: the
+ * new cells, the upgraded ones, and a shared cell beside them whose road gains an arm.
+ */
+function checkSqueeze(s: GameState, wc: WorksContent, added: ReadonlyMap<number, RoadClass>): void {
+  const G = wc.params.growth;
+  if (!G || !wc.network.roadWidthM) return;
+  const before = netLand(s, wc.network), after = netLand(s, wc.network, added);
+  const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  for (const z of s.zones) {
+    if (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential') continue;
+    const formed = cellsOfRuns(z.runs, s.grid).filter((c) => served.has(c) && (!wc.buildable || inSorted(wc.buildable.cells, c)));
+    const tight = formed.find((c) => after(c) < before(c));
+    if (tight === undefined) continue;
+    if (zoneBuiltM2(s, z.id) > sumLand(formed, after) * G.far[z.use] * intensityOf(G, z).far) {
+      throw new SimValidationError('road_squeezes_buildings', `zone ${z.id}'s buildings need the land this road would take`, { cell: tight, zone: z.id });
+    }
+  }
 }
 
 const rank = (k: RoadClass) => ROAD_CLASSES.indexOf(k);
