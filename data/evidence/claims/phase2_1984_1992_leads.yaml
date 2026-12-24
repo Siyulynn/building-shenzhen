@@ -1,0 +1,151 @@
+# Candidate leads for the Roadmap to 1992 missing/disputed dates and post-1990 figures.
+# Every item here is status: "lead" (from web search summaries) until primary Tier-A/B documents are opened.
+
+- id: "phase2.event.nanshan_merger.1990"
+  origin: "search_summary"
+  date:
+    decision: "1990-01"
+    effective: "1990-09"
+    precision: "month"
+  summary: "State Council approved merging Nantou and Shekou into Nanshan District in January 1990; formal inauguration occurred in September 1990."
+  geography: "Nanshan, Shenzhen"
+  status: "lead"
+  extracted_by: "ai:gemini-neon"
+  notes: "January 1990 is supported: eco.gov.cn/news_info/35814.html and finance.people.com.cn/n1/2020/0819/c433434-31828328.html both say the district was established that month. No source was found for September; the State Council document is still to be read."
+
+- id: "phase2.event.oct_founding.1985"
+  origin: "search_summary"
+  date:
+    decision: "1985-08"
+    effective: "1985-11-11"
+    precision: "day"
+  summary: "State Council approved 4.8 km² for Overseas Chinese Town (华侨城) in August 1985; construction headquarters formally established 1985-11-11."
+  geography: "Overseas Chinese Town, Shenzhen"
+  status: "lead"
+  extracted_by: "ai:gemini-neon"
+  notes: "Needs primary gazette/chronicle verification before Historical mode."
+
+- id: "phase2.event.chiwan_port.1983"
+  origin: "search_summary"
+  date:
+    value: "1983"
+    precision: "year"
+  summary: "Chiwan Port began construction in 1982 (August by the port authority site, November by an earlier search summary) and finished its first 10,000-tonne berth in October 1983."
+  geography: "Chiwan, Nanshan, Shenzhen"
+  status: "lead"
+  extracted_by: "ai:gemini-neon"
+  notes: "Port authority account: caop.org.cn/kaifangkouan/yunshufangshi/shuiyunkouan/2019-02-18/60.html (construction August 1982, port opened October 1983, open to foreign ships May 1984). Activity: sz_stats_1986_1990 p.251 showing Chiwan handling 92.00万吨 by 1986 and 357.99万吨 by 1990."
+
+- id: "phase2.event.mawan_port.1990"
+  origin: "search_summary"
+  date:
+    decision: "1987-12"
+    effective: "1990-10-28"
+    precision: "day"
+  summary: "Mawan Port broke ground in Dec 1987 (Haixing Port company founded 1986-09-30) and opened berths 1-4 for operation in Oct 1990 (some summaries cite Jul 1990)."
+  geography: "Mawan, Nanshan, Shenzhen"
+  status: "lead"
+  extracted_by: "ai:gemini-neon"
+  notes: "The start date conflicts with a photograph caption, see conflict.phase2.mawan.start. Needs primary Shenzhen Port Office / 深圳市志 verification to distinguish July vs October 1990 opening date."
+
+- id: "phase2.event.first_overpass_sungang.1984"
+  origin: "search_summary"
+  date:
+    value: "1984"
+    precision: "year"
+  summary: "Multiple secondary chronicles cite Sungang Overpass (笋岗立交桥, 1984) or Honghu Overpass (洪湖立交桥, mid-1980s) as Shenzhen's earliest overpass; Yayuan Overpass opened 1993-07-28."
+  geography: "Luohu, Shenzhen"
+  status: "lead"
+  extracted_by: "ai:gemini-neon"
+  notes: "The 1979–1985 book (p.6, PDF p.10) says the Sungang and Nigang interchanges already carry SEZ east–west traffic, see phase2.transport.interchanges.1985. Exact opening dates of Sungang/Honghu overpasses and Shenzhen's earliest traffic circle (环岛) still require primary 深圳市交通志 check."
+
+- id: "phase2.freight.port_throughput.1990.roadmap_lead"
+  origin: "roadmap_to_1992_link"
+  value_raw: "12.1 million tonnes"
+  value: 12100000
+  unit: "tonnes"
+  definition: "1990 Shenzhen port cargo throughput cited in Roadmap to 1992 from sz.gov.cn gazette summary"
+  geography: "Shenzhen citywide"
+  reference_period: "1990"
+  status: "lead"
+  extracted_by: "ai:gemini-neon"
+  notes: "Differs from Tier-A sz_stats_1986_1990 p.251 figure of 1,292.49万吨; tracked in conflict.phase2.port_throughput.1990."
+
+- id: phase2.transport.interchanges.1985
+  source: sz_stats_1979_1985
+  locator: Book p.6 (PDF p.10), overview text, transport paragraph
+  quote: "笋岗、泥岗两座立体交叉桥，大大疏通了特区东西交通运输，铁路高架桥在建设中。"
+  summary: By the end of the period the book covers, the SEZ had two interchanges, Sungang and Nigang, and a railway viaduct under construction.
+  geography: Shenzhen SEZ
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+  notes: Honghu is not named. No opening dates are given.
+
+# The later population series. It equals the 1980s books to 1986 and is lower from 1987. Never splice the two.
+
+- id: phase2.pop.city.later_series.1987
+  origin: "https://population.gotohui.com/show-25739 (aggregator, cites Guangdong statistics)"
+  value_raw: "105.44 万人"
+  value: 1054400
+  unit: persons
+  definition: Year-end resident population, later revised series
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: lead
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.city.later_series.1988
+  origin: "https://population.gotohui.com/show-25739 (aggregator, cites Guangdong statistics)"
+  value_raw: "120.14 万人"
+  value: 1201400
+  unit: persons
+  definition: Year-end resident population, later revised series
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: lead
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.city.later_series.1989
+  origin: "https://population.gotohui.com/show-25739 (aggregator, cites Guangdong statistics)"
+  value_raw: "141.60 万人"
+  value: 1416000
+  unit: persons
+  definition: Year-end resident population, later revised series
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: lead
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.city.later_series.1990
+  origin: "https://population.gotohui.com/show-25739 (aggregator, cites Guangdong statistics)"
+  value_raw: "167.78 万人"
+  value: 1677800
+  unit: persons
+  definition: Year-end resident population, later revised series
+  geography: Shenzhen citywide
+  reference_period: "1990"
+  status: lead
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.city.later_series.1991
+  origin: "https://population.gotohui.com/show-25739 (aggregator, cites Guangdong statistics)"
+  value_raw: "226.76 万人"
+  value: 2267600
+  unit: persons
+  definition: Year-end resident population, later revised series
+  geography: Shenzhen citywide
+  reference_period: "1991"
+  status: lead
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.city.later_series.1992
+  origin: "https://population.gotohui.com/show-25739 (aggregator, cites Guangdong statistics)"
+  value_raw: "268.02 万人"
+  value: 2680200
+  unit: persons
+  definition: Year-end resident population, later revised series
+  geography: Shenzhen citywide
+  reference_period: "1992"
+  status: lead
+  extracted_by: ai:claude-statistics-check
