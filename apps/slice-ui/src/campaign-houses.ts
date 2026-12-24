@@ -6,6 +6,7 @@ import { marketTheatre, type OldHouse } from './old-town.js';
 
 // Dense old fabric: a few shared shapes, one instance per house. Lime-washed and brick walls under grey tile.
 const walls = ['#d9c8a8', '#c9b390', '#e0d3b8', '#b98d70', '#cfc0a2', '#c2a582', '#d4c5a6'];
+const render = ['#e0d8c8', '#d8cbbb', '#cdd2cc', '#e4d8c0', '#c9bfb2', '#dbd1c6', '#d3cdbf'];
 const tiles = ['#77736c', '#857a6e', '#6b6965', '#94715d', '#7d7873', '#8a6a59', '#716f69'];
 const storey = 3.1;
 
@@ -58,10 +59,15 @@ export function houseModel(houses: readonly OldHouse[], lod: CampaignLod, theatr
     // Sit just above the middle and carry the walls down to the lowest corner.
     const corners = [-.5, .5].flatMap(u => [-.5, .5].map(v => surface(x + c * w * u - s * d * v, z + s * w * u + c * d * v)));
     const floor = (surface(x, z) + Math.max(...corners)) / 2 + .2, low = Math.min(...corners) - .2;
-    const wall = walls[p.palette]!, rise = Math.min(2.8, d * .27);
+    const wall = (p.flat ? render : walls)[p.palette]!, rise = Math.min(2.8, d * .27);
     walling.add(wall, x, low, z, w, floor + h - low, d, p.yaw);
-    roofing.add(tiles[(p.palette * 3 + p.floors) % 7]!, x, floor + h - .05, z, w + .5, rise, d + .8, p.yaw);
-    ends.add(wall, x, floor + h - .06, z, w, rise * .95, d, p.yaw);
+    if (p.flat) {
+      trim.add('#aba391', x, floor + h, z, w + .3, .5, d + .3, p.yaw);
+      trim.add('#b9b2a4', x + c * w * .22, floor + h + .5, z + s * w * .22, w * .34, 2.2, d * .36, p.yaw);
+    } else {
+      roofing.add(tiles[(p.palette * 3 + p.floors) % 7]!, x, floor + h - .05, z, w + .5, rise, d + .8, p.yaw);
+      ends.add(wall, x, floor + h - .06, z, w, rise * .95, d, p.yaw);
+    }
     // The view never turns, so only the long side towards the camera needs openings.
     const side = -s * eye[0] + c * eye[2] > 0 ? 1 : -1, out = side * (d / 2 + .06);
     const front = side === 1, turn = p.yaw + (front ? 0 : Math.PI);

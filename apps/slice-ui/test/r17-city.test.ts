@@ -33,7 +33,6 @@ function advance(prepared: Session) {
 }
 
 const growth = (p: LivePlot) => p.id.startsWith('zone:');
-const envelope = ({ stage, ...plot }: LivePlot) => plot;
 
 describe('R17 campaign massing', () => {
   it('clips in row-major order and keeps opening settlement groups anchored as their area thickens', () => {
@@ -48,7 +47,13 @@ describe('R17 campaign massing', () => {
     const thick = deriveLiveCity({ ...sc, villages: new Map([[site.area, 3]]) }, slice, town).plots.filter(atTown);
     expect(thin.length).toBeGreaterThan(0);
     expect(thick.length).toBeGreaterThan(thin.length);
-    expect(thick.map(envelope)).toEqual(expect.arrayContaining(thin.map(envelope)));
+    // Houses are rebuilt taller on the same plots (city-building.md, R21).
+    const after = new Map(thick.map(p => [p.id, p]));
+    for (const p of thin) {
+      const q = after.get(p.id)!;
+      expect([q.centre, q.yaw, q.width, q.depth]).toEqual([p.centre, p.yaw, p.width, p.depth]);
+      expect(q.height).toBeGreaterThanOrEqual(p.height);
+    }
     const routes = new Set(slice.startNetwork.routes.flatMap(r => r.cells));
     for (const p of thick) {
       expect(routes.has(p.cell)).toBe(false);

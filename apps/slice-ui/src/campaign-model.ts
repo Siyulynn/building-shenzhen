@@ -124,6 +124,7 @@ function silhouette(kit: Kit, faces: Facades, p: LivePlot, level: number) {
 
 const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#78908c'];
 const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
+const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
 function tall(kit: Kit, faces: Facades, p: LivePlot, level: number) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
@@ -146,6 +147,14 @@ function tall(kit: Kit, faces: Facades, p: LivePlot, level: number) {
       }
     }
   };
+  if (p.form === 'rental') {
+    // A rebuilt village house: pale tile, a window band on each floor, a stair head and a water tank on the roof.
+    shaft(p.width, p.depth, 0, p.height, tiled[p.palette]!, '#5b6665', Math.round(p.height / 3), false);
+    const side = p.palette % 2 ? 1 : -1, u = side * p.width * .24;
+    kit.box('#b9b2a4', x + c * u, p.height + 1.6, z + s * u, p.width * .36, 2.4, p.depth * .4, -p.yaw);
+    kit.box('#9fb0b8', x - c * u, p.height + 1.2, z - s * u, 2.2, 1.6, 2.2, -p.yaw);
+    return;
+  }
   const office = p.palette % 2 === 0, storeys = (h: number, most: number) => Math.min(most, Math.max(2, Math.round(h / 3.2)));
   shaft(p.width, p.depth, 0, p.height, paint[p.palette]!, '#4b5c60', storeys(p.height, 10), false);
   if (!p.tower) return;

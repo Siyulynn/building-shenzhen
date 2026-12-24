@@ -660,7 +660,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 
 - A traced house gives way when its cell is zoned, formed, paved, under works or holds a structure. Generic village houses stay off the traced ground.
 - Inside the market the opening roads' strips are hidden and the traced streets drawn. The roads still count in the rules.
-- Neighbouring houses gain storeys as the area's village floor space grows. The market doesn't change.
+- **Villages rebuild themselves.** As an area's village floor grows, its houses are replaced one by one on the same plots and lanes. The market doesn't change. The stage follows the area's floor ratio (village floor ÷ plot footprint), never a year:
+  - up to 1.65, the opening's tiled houses;
+  - from there to 5, a growing share are rebuilt with flat roofs, in a fixed order. At 3, the most the rules allow at medium enforcement, that is about four in ten, at two or three storeys;
+  - rebuilt houses keep rising with the ratio, to eight storeys at most.
+  - The rules cap this era at 4 floors, so a campaign stops well short of the dense stage. Only the 2025 test shows it.
+  - Two-storey rebuilding beside older low houses follows `phase1.housing.yumin.houses.1983_02` and `phase1.housing.yumin.villas.1984_02`, which describe Yumin alone. The dense stage has no claim and is illustrative.
+  - Spacing was checked against the 2025 map: 19.5 houses a hectare covering 37% drawn, against 22 covering 31% there. Its village heights are mostly a 5 m filler and are not used.
+  - Paid rebuilding is out until evidence supports it.
 - **Slants.** `road-geometry.ts` eases a road that steps sideways by one or two cells and then runs on. Single corners, junctions, bridges and straight streets keep their centrelines. The widest pavement stays inside the road's own cells. Rules and saves don't change.
 - **3D widths.** Pavement is 9 m for a track, 16 m for a street and 30 m for an avenue. An arm at a junction takes the narrower of the two classes it joins.
 
@@ -670,7 +677,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 - **Above 1.5** each cell gets a share of the density, 0.6 to 1.4 times the zone's, fixed by its hash. Cells turn one by one as the zone passes 1.5, largest share first. A cell whose share is above 1.5 is redrawn with fewer, larger buildings whose floors add up to that share: **blocks** of 3 to 33 storeys (industrial at most 12), and from 4 up, **towers on podiums** of up to 95 storeys.
 - A road's shared cell does the same along the road, off the pavement.
 - The rules stop at 2.7 (commercial or housing, high intensity), so a campaign can reach blocks but not towers until later-era density exists. The modern save shows towers.
-- `LivePlot` gains `form?: 'block' | 'podium'` and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
+- `LivePlot` gains `form?: 'block' | 'podium' | 'rental'` (a rebuilt village house of four storeys or more) and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
 - They are illustrative. No building stands for a real one; landmarks follow `special-buildings-policy.md`.
 
 **Fields give way (3D and 2D).** A field with city around it stops looking like a field. The test counts the 24 squares within two of it that the player has formed or paved: up to 5 it stays a field, from 12 it is town ground, and it fades between. No calendar year is involved.
@@ -679,7 +686,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Opening roads don't count, so the 1979 opening looks the same.
 - Formed squares draw worked ground, whether or not the save kept their works record.
 - Once any zone passes a density of 1.5, paved streets at least half closed in carry cars instead of handcarts. 1984 hasn't reached that. Dirt opening roads keep their carts.
-- Village houses stay, and thicken as village floor grows (*R21*).
+- Village houses stay, and rebuild themselves as village floor grows (*R21*).
 
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled

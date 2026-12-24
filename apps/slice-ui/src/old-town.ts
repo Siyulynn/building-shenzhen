@@ -17,6 +17,8 @@ const cellOf = (p: readonly number[]) => Math.floor(p[1]!) * width + Math.floor(
 export interface OldHouse {
   id: string; cell: number; plan: Pair; centre: Pair; yaw: number; width: number; depth: number;
   floors: number; palette: number; market: boolean; arcade: boolean;
+  /** Rebuilt with a flat roof. */
+  flat?: boolean;
 }
 
 type Row = readonly (number | string)[];
@@ -100,15 +102,22 @@ function clearOfRoutes(slice: Slice) {
   return houses;
 }
 
-// Village plots carry about 1.6 floors when the game starts. Floors added since show as storeys.
-const OPENING_FLOORS = 1.65;
+// Village plots carry about 1.6 floors when the game starts.
+const OPENING_FLOORS = 1.65, ALL_REBUILT = 5, MOST_FLOORS = 8;
+/**
+ * Storeys of a village house once rebuilt, or undefined while the old one stands (city-building.md, R21).
+ * `ratio` is the area's village floor over its plot footprint; `turn` and `luck` are fixed for each house, 0 to 1.
+ */
+export function rebuiltFloors(ratio: number, turn: number, luck: number): number | undefined {
+  if (ratio <= OPENING_FLOORS + (ALL_REBUILT - OPENING_FLOORS) * turn) return undefined;
+  return Math.min(MOST_FLOORS, Math.max(2, Math.floor(ratio - .5 + luck)));
+}
 function lifted(h: OldHouse, signal: number): OldHouse {
-  const extra = signal - OPENING_FLOORS;
-  if (extra <= 0) return h;
   let k = 7;
   for (const c of h.id) k = Math.imul(k ^ c.charCodeAt(0), 16777619);
-  const floors = Math.min(6, h.floors + Math.floor(extra + ((k >>> 0) % 997) / 997));
-  return floors === h.floors ? h : { ...h, floors };
+  k >>>= 0;
+  const floors = rebuiltFloors(signal, (k % 997) / 997, (Math.floor(k / 997) % 991) / 991);
+  return floors === undefined ? h : { ...h, floors: Math.max(h.floors, floors), flat: true };
 }
 
 /** The traced houses still standing, in the whole basin or in a window of cells. */

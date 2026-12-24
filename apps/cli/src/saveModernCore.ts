@@ -154,6 +154,18 @@ export function buildModern100mStressSave(): {
   }
   addServicedLand(s, runsOfCells(formedAll, W));
 
+  // Villages the map leaves standing carry dense rental houses. A test assumption, not a measured figure: the map's
+  // village heights are filler, so this takes the 5 to 6 storeys of docs/spikes/yumin-street-field-study.md.
+  const VILLAGE_FLOORS = 6;
+  for (const v of s.villagePlots) {
+    const block = s.blocks.find((x) => x.area === v.area);
+    const now = (block?.cohorts ?? []).reduce((n, c) => n + (c.archetype === 'village_house' || c.archetype === 'village_rental' ? c.m2 : 0), 0);
+    const m2 = Math.round(VILLAGE_FLOORS * v.footprintM2 - now);
+    if (block && m2 > 0) {
+      block.cohorts.push({ era: 0, use: 'residential_rental', archetype: 'village_rental', m2, stage: 'completed', legality: 'unpermitted_tolerated' });
+    }
+  }
+
   const sim = saveToJson(saveGame(s, new Rng(1), slice.content));
   const body = {
     format: UI_SAVE_FORMAT,

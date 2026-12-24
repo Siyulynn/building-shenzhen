@@ -6,14 +6,14 @@ import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { sampleLine } from './road-geometry.js';
-import { inTraced, oldHouses, type OldHouse } from './old-town.js';
+import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
 import type { XY } from './tools.js';
 
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot {
   cell: number;
   /** A dense cell's building. Its height comes from the zone's density (city-building.md, "Height from density"). */
-  form?: 'block' | 'podium';
+  form?: 'block' | 'podium' | 'rental';
   tower?: { width: number; depth: number; height: number };
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
@@ -58,7 +58,7 @@ function overlaps(a: Box, b: Box) {
   return !separated(a, b) && !separated(b, a);
 }
 
-function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number) {
+function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number, ratio = 0) {
   const runs = settlementLanes(site, origin).flatMap(line => line.slice(1).map(([x, z], i) => {
     const [a, b] = line[i]!, dx = x - a, dz = z - b;
     return { centre: [(x + a) / 2, (z + b) / 2] as Pair, yaw: Math.atan2(dz, dx),
@@ -86,10 +86,18 @@ function settlement(city: LiveCity, cell: number, origin: Pair, site: string, ke
       const progress = (signal - 1.4 * sample(id + ':start')) / (.32 * (.5 + sample(id + ':pace')));
       if (progress < 0 || !dry(box)) continue;
       const roof = sample(id + ':roof');
+      const old = roof < .09 ? 3 : 3 * (1 + Math.floor(3 * sample(id + ':height') ** 2.4));
+      const floors = rebuiltFloors(ratio, sample(id + ':turn'), sample(id + ':luck'));
+      if (floors !== undefined) {
+        const height = Math.max(old, 3 * floors);
+        city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')), stage: 'settled', roof: 'terrace', height,
+          ...(height >= 12 ? { form: 'rental' as const } : {}) });
+        continue;
+      }
       city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')),
         stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
         roof: roof < .09 ? 'lean' : roof < .82 ? 'gable' : 'terrace',
-        height: roof < .09 ? 3 : 3 * (1 + Math.floor(3 * sample(id + ':height') ** 2.4)) });
+        height: old });
     }
   }
 }
@@ -281,7 +289,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
       const key = `site:${site.id}:${dx}:${dy}`;
       const core = site.kind === 'town' ? 1.8 : 1.3;
       settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), site.id, key,
-        core - Math.hypot(dx, dy) * .85 + floors);
+        core - Math.hypot(dx, dy) * .85 + floors, floors);
       free.delete(cell);
     }
   }
@@ -297,9 +305,9 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
       const c = landCoverAt(landcover, cellIndex(x + dx, y + dy, grid));
       if (c === 'town' || c === 'village') near++;
     }
-    const core = cover === 'town' ? .8 : .5;
+    const core = cover === 'town' ? .8 : .5, floors = area === undefined ? 0 : scene.villages.get(area) ?? 0;
     settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), `cover-${area}`,
-      `site:cover-${area}:${cell}`, core + near * .1 + (area === undefined ? 0 : scene.villages.get(area) ?? 0));
+      `site:cover-${area}:${cell}`, core + near * .1 + floors, floors);
   }
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
