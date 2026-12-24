@@ -472,9 +472,7 @@ function renderMenus(): void {
   const slots = listSlots(slice);
   if (menu) { $('mainmenuBody').innerHTML = renderMainMenu(lang, menu, slots, latestSlot(slice), menuNote, ui.guidanceMode); $('mainmenu').style.display = 'flex'; }
   else $('mainmenu').style.display = 'none';
-  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode)
-    + '<button data-act="paperStyle">' + (lang==='zh'?'纸张样式 · ':'Paper style · ')
-    + (document.documentElement.dataset.theme==='civic' ? (lang==='zh'?'市政':'Civic') : (lang==='zh'?'规划办':'Bureau')) + '</button>'; $('gamemenu').style.display = 'flex'; }
+  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode); $('gamemenu').style.display = 'flex'; }
   else $('gamemenu').style.display = 'none';
 }
 
@@ -704,7 +702,6 @@ document.addEventListener('click', (e) => {
       ui.subject = d.id as UiState['subject']; ui.layer = 'land_use'; break;
     case 'mapPlan': ui.guide = !ui.guide; break;
     case 'dockGuide': $('tutorial').removeAttribute('style'); break;
-    case 'paperStyle': document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'civic' ? 'bureau' : 'civic'; break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
     case 'mapZoomIn': activeMap().zoomBy(1.25); return;

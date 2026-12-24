@@ -5,7 +5,6 @@
   --lift:0 2px 0 #4125154d,0 3px 6px #30140932,inset 0 0 0 2px #fff8de9e;
 }
 :root:lang(zh){--type:"Microsoft YaHei","Segoe UI",sans-serif}
-:root[data-theme=civic]{--maroon:#294753;--maroon-2:#425e68;--paper:#faf8ed;--paper-2:#dfe6dc;--guilloche:none;--prose:var(--type)}
 #right-hud{display:contents}
 #right-hud > #inspector,#right-hud > #stack{position:fixed}
 #rail,#chips,.turn-actions,.updates:not(:empty),.utilities>div,#quarter .bottlenecks{
