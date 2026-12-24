@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, crewPool, formatYM, landCoverAt, sweepActive, zoneFrontage,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, areaLifeStages, crewPool, formatYM, landCoverAt, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -887,10 +887,12 @@ function drawerPopulation(v: View): string {
   const pickArea = `<select data-ui="area">${s.areas.filter((q) => q.access === 'playable').map((q) =>
     `<option value="${q.id}" ${q.id === v.ui.area ? 'selected' : ''}>${t(areaName(s, q.id))}</option>`).join('')}</select>`;
   if (!a) return pickArea;
-  const h = a.housing;
+  const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area);
   return `${pickArea}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
+    <h2>${t(S.T.lifeStages)}</h2><table>${tr(S.T.adults, num(stages.adults))}${tr(S.T.pupils, num(stages.pupils))}
+      ${tr(S.T.smallChildren, num(stages.smallChildren))}</table><div class="muted">${t(S.T.childrenHint)}</div>
     ${h ? `<h2>${t(S.T.beds)}</h2><table>${tr(S.T.localBeds, `${num(h.occupants.local)} / ${num(h.beds.local)}`)}
       ${tr(S.T.rentalBeds, `${num(h.occupants.rental)} / ${num(h.beds.rental)}`)}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}

@@ -1,95 +1,111 @@
 # Needs and mood
 
-**Status:** draft for Phase 2, Stage 1 (`PLAN.md` §10). Nothing here is built. The user chose this as the first new system on 2026-12-24. Every number is a placeholder until calibration.
+**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build step 1 (§10) is built; nothing else is. Every number is a placeholder until calibration.
 
-**The rule it adds:** people judge the city by what they can get, and they come, stay or leave because of it.
+**The rule it adds:** families judge the city by what they can get, and they come, stay or leave because of it.
 
-## 1. Where the game stands
+## 1. Why the first draft was replaced
 
-Checked at `f2aa4e5`.
+The first draft moved migrants by mood and added skilled families last. Tested on `82234b9` with three scripted plans and seeds 1–4, to January 1984:
 
-- Every group carries `mood`, set to 0.5. Only a sweep changes it, only downward, and nothing in the sim reads it.
-- A school (project or placed building) adds to `facilities.schoolPlaces` and costs wages, service and maintenance every month. Nothing uses the places.
-- `clinicVisits`, `policePosts` and `serviceGap` stay at zero. The map already has a service-gap layer that reads 0.
-- The `needs` tick step exists and does nothing. It runs after migration, so its result acts on the next month.
-- Only the two migrant kinds move. Villagers and urban residents are fixed at their 1979 numbers, so a good school can't attract a family yet.
+| Plan | Final people, unchanged | Arrivals ×0.7, extra exits 3% a month | Arrivals ×0.7, extra exits 6% a month |
+|---|---:|---:|---:|
+| `historical_prologue` | 80,189 | 81,407 | 79,341 |
+| `aggressive` | 68,821 | 68,020 | 67,643 |
+| `cautious` | 38,198 | 38,295 | 38,457 |
+
+- **Jobs set the number of migrants.** An empty post pulls in a new worker, so mood can't change the size of a migrant city.
+- **Schools had nobody to attract.** Single workers want no school places, and the local kinds never move.
+- **Skilled families could never arrive.** All 5,400 state posts are filled at the start and none are added. About 1,500 local beds are spare, and nothing builds `state_flats`.
+- **The real city grew through its townspeople.** The SEZ's non-agricultural residents went from 35,300 in 1979 to 152,600 in 1984 (`phase1.pop.sez.period_nonagricultural.1979` and `.1984`, both `sourced`, in the period's own definition). The slice holds its 18,000 fixed.
 
 ## 2. What the player should feel
 
-- "People in Shangbu are unhappy because there is no clinic" is readable in one glance.
+- "Families in Shangbu are unhappy because there is no clinic" is readable in one glance.
 - A school is a choice against a road, not a tax or a free bonus.
-- **Done when**, on the same seed and with the same zones: a plan with no schools or parks ends with clearly fewer people than a balanced one, and a plan that overbuilds them hits a budget deficit first.
+- **Done when**, on the same seed and with the same zones: a plan with no schools or parks ends clearly smaller or poorer than a balanced one, and a plan that overbuilds them hits a budget deficit first.
 
-## 3. Who wants what
+## 3. Who lives here
 
-Five needs, each scored 0 to 1 for a group in its area.
-
-| Need | Score | Source |
+| Kind | Home | Moves? |
 |---|---|---|
-| Work | 1 − the group's unemployment rate | labour step |
-| Housing | 1 at crowding 1 or below, falling to 0 at `crowding_max` | housing step |
-| School | places ÷ school-age children | new |
-| Health | visits the clinics and hospitals can give ÷ visits needed | new |
-| Leisure | park, market, library and cinema capacity ÷ people present | new |
+| `villager` | Own houses | Stays |
+| `urban_resident` | Family flats | Comes and leaves, from step 2 |
+| `skilled` (new, step 2): engineers, technicians, cadres, office staff, graduates | Family flats | Comes and leaves |
+| `migrant_factory`, `migrant_construction` | Dormitories, village rooms | Already does |
+| `settled_worker` (new, step 6) | Village rooms, then flats | Comes from long-staying migrants |
+| `hk_manager` | Outside this system | No change |
 
-Weights differ by kind. They sum to 1 per row.
+Groups stay per area and kind, never individuals. That is under 100 rows.
 
-| Kind | Work | Housing | School | Health | Leisure |
-|---|---:|---:|---:|---:|---:|
-| Factory migrant | 0.45 | 0.30 | 0 | 0.10 | 0.15 |
-| Construction migrant | 0.50 | 0.30 | 0 | 0.10 | 0.10 |
-| Villager | 0.30 | 0.10 | 0.25 | 0.20 | 0.15 |
-| Urban resident | 0.25 | 0.20 | 0.25 | 0.15 | 0.15 |
-| Skilled household (new, §6) | 0.25 | 0.25 | 0.20 | 0.10 | 0.20 |
+**Children are part of `size`,** never extra people. Three stages: below school age, pupil, adult.
 
-- **Children** are a share of a group's `size`, by kind (`children_share`), never extra people. Population stays conserved.
-- Hong Kong managers have no needs here.
-- A need with no demand scores 1.
-- Food, water, prices and safety stay out. They belong to the consumption loop (PLAN §3.14).
+- **Step 1:** `households.small_children` and `households.pupils` give each kind's share. The counts are derived (`households.ts`) and not saved.
+- **Step 2:** the stages become state on each group. Births add small children, small children become pupils, and pupils become adults who can work. Every change is an explicit flow, so population stays conserved. The labour force then comes from adults: `adults × adult_participation`, where `adult_participation` is today's rate ÷ the adult share, so the 1979 labour force doesn't move.
+- **Leaving:** children leave with their parents, in proportion.
+- **New children always add to `size`** (a birth or an arrival). A worker is never turned into a child.
 
-## 4. Coverage
+## 4. Homes and jobs for families
 
-Each month, for school, health and leisure:
+- **Bed pool.** `skilled` uses `local` beds, so it is not one of `MIGRANT_KINDS`: every migrant kind sleeps in the `rental` pool. It gets its own arrival rule in the migration step.
+- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds.
+- **Arrivals.** Families come for an open post they can fill and a free local bed. From step 4 mood also counts.
+- **Posts.** Public buildings open real posts for their `staff`, and office posts grow with the people present. A post that also has a payroll obligation is paid once.
 
-1. Each area's own capacity serves its own demand first.
-2. Spare capacity goes to other areas in the same reach class (`reach.ts`), shared by largest remainder, and counts at `away_value` (0.6) because it is a trip.
-3. An area's `serviceGap` is the demand-weighted unmet share of the three. The existing map layer then works.
+## 5. Needs
 
-Stage 2 replaces step 2's reach class with travel time. Coverage therefore goes through one function, `coverage(state, params, need)`, so only that function changes.
+Six needs, each scored 0 to 1 for a group in its area. A need the group has no demand for is left out, and its weight is shared among the others.
 
-**1979 must start fair.** The town had a middle school and a hospital (`site.shenzhen_middle_school`, `site.peoples_hospital_inpatient`). Their real capacity isn't known, so start capacity is a share of start demand (`start_coverage`), marked as a placeholder.
+| Need | Score from | Source |
+|---|---|---|
+| Work | Employment rate, and wage against what the kind expects | labour step |
+| Housing | Crowding, rent against wage, and whether the home suits the kind | housing step |
+| School | Places reached ÷ pupils | new |
+| Health | Visits reached ÷ visits needed | new |
+| Leisure | Park, market and shop capacity reached ÷ demand | new |
+| Culture | Library, cultural centre and campus capacity reached ÷ demand | new |
 
-## 5. Mood
+| Kind | Work | Housing | School | Health | Leisure | Culture |
+|---|---:|---:|---:|---:|---:|---:|
+| Factory migrant | 0.45 | 0.30 | 0 | 0.10 | 0.15 | 0 |
+| Construction migrant | 0.50 | 0.30 | 0 | 0.10 | 0.10 | 0 |
+| Villager | 0.30 | 0.10 | 0.25 | 0.20 | 0.10 | 0.05 |
+| Urban resident | 0.25 | 0.20 | 0.25 | 0.15 | 0.10 | 0.05 |
+| Skilled | 0.20 | 0.25 | 0.20 | 0.10 | 0.10 | 0.15 |
+| Settled worker | 0.30 | 0.25 | 0.20 | 0.15 | 0.10 | 0 |
+
+**The curve** for the four service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
+
+**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Travel cost is 0 at home, the road distance between areas in the same reach class, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
+
+`serviceGap` is 1 − the people-weighted mean of the four service scores.
+
+**Who may use services.** A policy lever, `serviceAccess` (`local_only`, `permit_holders`, `all_residents`), decides whether settled workers' children get school places. An excluded child still counts as unmet for their own group. It arrives with settled workers (step 6), because nobody else is excluded before then.
+
+**1979 must start fair.** The town had a middle school and a hospital (`site.shenzhen_middle_school`, `site.peoples_hospital_inpatient`). Their capacity isn't known, so start capacity is a share of start demand (`start_coverage`), marked as a placeholder.
+
+## 6. Mood
 
 ```
-target = Σ weight[kind][need] × score[need]
+mean   = Σ weight[kind][need] × score[need]
+worst  = the lowest score among needs weighted 0.10 or more
+target = (1 − bottleneck) × mean + bottleneck × worst
 mood  += mood_speed × (target − mood)
 ```
 
-- `mood_speed` is about 0.15 a month, so a new clinic is felt within a few months and a sweep's penalty heals.
-- Start mood is the start target, so 1979 is at rest.
+`bottleneck` is about 0.3, so one glaring gap hurts even when wages are high. `mood_speed` is about 0.15 a month. Start mood is the start target, so 1979 is at rest. A sweep's penalty then heals. Austerity lowers what the city's own facilities can serve. Stage 2 takes a commute penalty off the target.
 
-**Effects, in the order to add them:**
+**Effects:**
 
-1. **Leaving.** Monthly outflow gains `mood_push × max(0, neutral_mood − mood)`, beside unemployment and crowding.
-2. **Coming.** Inflow is multiplied by a factor of last month's mean migrant mood, bounded to 0.7–1.2. Word gets home.
-3. **Judging.** A review indicator, `service_coverage`, enters at a small weight. Content decides which review first uses it. No code reads a year.
+1. **Families** (`urban_resident`, `skilled`, `settled_worker`): arrivals scale with mood, and below `neutral_mood` some leave each month.
+2. **Migrants** quit more often. New hires replace them, but a firm's output falls with the share of its workers who are new. The city's size holds and its income falls.
+3. **Reviews:** `service_coverage` enters at a small weight. Content decides which review first uses it.
 
-Mood never ends a run by itself in this stage. Strikes and petitions wait.
-
-## 6. Skilled households
-
-A sixth group kind, `skilled_household`: technicians, teachers and cadres who move in with their families.
-
-- They arrive only when an area has free `state_flats`, open state or service posts, and mood above a threshold. They leave like migrants do.
-- They are registered locals, so they raise the registered count and the school demand.
-- In this stage they fill state and service posts. In 1984–87, electronics firms and offices will need them. That is the pay-off for schools and culture.
-
-This needs its own step because today no player action builds `state_flats` for newcomers. Decide that rule in the step's own change, before coding it.
+Mood never ends a run by itself. Strikes and petitions wait.
 
 ## 7. Buildings
 
-All use the facility path that schools use today (`works.facilities`, placed on a cell with a road). Each adds wages, service and maintenance obligations.
+All use the facility path that schools use today. Each adds wages, service and maintenance obligations.
 
 | Facility | Feeds | Character |
 |---|---|---|
@@ -98,46 +114,65 @@ All use the facility path that schools use today (`works.facilities`, placed on 
 | Hospital | Health | Large, slow to build, high wages |
 | Park | Leisure | Cheap to run, takes land |
 | Market | Leisure | Pays a little back in fees |
-| Library or culture palace | Leisure | Expensive. Raises skilled arrivals |
+| Library | Culture | Modest upkeep |
+| Cultural centre | Culture | Expensive. Raises skilled arrivals and leader standing |
+| University (step 8) | Culture, skilled people | Very expensive, and optional |
 
-- Lizhi Park, when set aside, feeds leisure. Its event stops being decoration.
-- **Culture isn't a mood button.** Its leisure per yuan is worse than a park's on purpose. It pays through skilled arrivals and leader standing, so a flagship opera house in 1984–87 is a real decision.
+Lizhi Park, when set aside, feeds leisure. Completed shops add a little leisure. **Culture isn't a general mood button:** most people barely weigh it. It pays through skilled families and leader standing.
+
+**The university** (step 8) is an optional decision. It costs millions to build and a heavy monthly bill. It draws skilled people as soon as it opens, and after four years its graduates join `skilled`. More of them stay in a city with good jobs and high skilled mood. It never opens by date in code: a card with cited claims offers it.
 
 ## 8. What the player sees
 
-- **Area panel:** one mood word and the single worst need, such as "Uneasy: no clinic nearby".
+- **Population panel:** adults, pupils and small children (step 1); one mood word and the worst need (step 3).
 - **Map:** the service-gap layer, with a choice of need.
+- **Zoning housing:** dormitories or family flats, with the cost.
 - **Placing a facility:** how many people gain cover, and the monthly cost, before confirming.
-- **Quarter report:** people who left because of mood, as its own line.
+- **Quarter report:** families who came and left, and why.
 
 All text is in English and Simplified Chinese.
 
-## 9. State and rules
+## 9. State, saves and tests
 
-- `SliceArea.facilities` gains `leisurePlaces`. `serviceGap` becomes live.
-- `History` gains `moodMean` and `leftByMood`.
-- Parameters live under `needs:` in `params/slice.yaml`. Without that block the step does nothing, and every current run stays byte-identical.
-- The save version goes up once, when mood first acts. Older saves load with start coverage filled in.
-
-**Tests:** population stays conserved; scores and mood stay in 0–1; served never exceeds capacity or demand; the 1979 start holds still for a quarter; the same seed gives the same run; the two plans in §2 end as described.
+- Parameters live under `households:` and `needs:` in `params/slice.yaml`. Without a block, its step does nothing.
+- A run with the blocks left out matches the runs from before them.
+- The save version (9 today) goes up in step 2 and whenever stored state changes. Older saves get estimated children and start coverage.
+- **Tests:** population stays conserved; children and adults sum to `size`; scores and mood stay in 0–1; served never exceeds capacity or demand; the 1979 start holds still for a quarter; the same seed gives the same run; ten parks can't lift a skilled group past its missing clinic or culture; the two plans in §2 end as described.
 
 ## 10. Build order
 
 One change each, and each leaves the game playable.
 
-1. **Coverage only.** Compute scores and the service gap, show them, change nothing else.
-2. **Mood moves,** still with no effect. Check that it reads sensibly over the scripted runs.
-3. **Leaving and coming.** Recalibrate against the 20 checks, and explain every golden run that moves.
-4. **Clinic, hospital, park, market, library,** with previews.
-5. **The review indicator.**
-6. **Skilled households.**
-7. **Play on after the visit,** marked as unfinished.
-
-Start step 3 only after the money for zones across roads is tuned (Stage 0). Otherwise two changes move the same numbers and neither can be judged.
+1. **Count children** and show them. No balance change. *Built.*
+2. **Flats, posts, births, and families who come and leave.** Recalibrate against the 20 checks and explain every golden run that moves.
+3. **Scores, coverage and mood,** shown but without effect.
+4. **Mood acts** on families and on factory output.
+5. **Clinic, hospital, park, market, library, cultural centre,** with previews.
+6. **Workers settle** and bring families, with the service-access lever.
+7. **The review indicator, and play on after the visit,** marked as unfinished.
+8. **The university.** Its graduates arrive after four years, so it needs step 7 first.
 
 ## 11. Research needed before content
 
 - School places, clinics and hospital beds in the town, 1979–84.
 - Children among registered residents, 1979–84.
 - How many technicians and cadres were transferred in each year, and what housing they were offered.
+- When and how far long-staying workers brought families before 1992.
 - Cost and opening dates of the eight cultural facilities. A press account says they took 30% of 1984 revenue; that is a lead with no claim yet.
+- When the university was approved and opened, what it cost, and its first intakes.
+
+## 12. What came from `population-and-needs.md`
+
+**Kept:** culture as its own need, the satisfaction curve, the bottleneck penalty, the distance-based catchment and its hand-off to traffic, the service-access lever, the output loss from unhappy workers, the university, and the optional-block rule.
+
+**Changed, with the reason:**
+
+| In the proposal | Here | Why |
+|---|---|---|
+| Unhappy migrants leave faster, which shrinks the city | Their output falls; families do the leaving | §1: extra exits of 3–6% a month moved the final population by 2% at most |
+| `skilled` is a migrant kind | It has its own arrival rule and uses `local` beds | Migrant kinds sleep in dormitories and village rooms, so skilled families could never use flats |
+| Nothing builds family flats | The player zones them and the city pays | The user's choice, 2026-12-24 |
+| One `children` stock that never grows up | Small children, pupils, adults | The user's choice, 2026-12-24 |
+| Settled workers turn into children inside a fixed `size` | Births and arrivals add to `size` | Otherwise every new child removes a worker |
+| Labour force = (size − children) × today's participation | Participation is restated per adult | At a 0.24 child share the town would lose 24% of its workers on the first day |
+| Townspeople stay fixed | They come and leave too | The SEZ's non-agricultural residents grew more than four times by 1984 (§1) |
