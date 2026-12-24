@@ -361,6 +361,11 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   for (const h of city.houses) if (h.market) occupied.add(h.cell);
   trees.plant(slice, sc.state.grid, cells, occupied, [...city.plots,
     ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);
+  // The green in the middle of a court, once a block stands beside it.
+  for (const cell of new Set(city.plots.filter(p => p.court && p.stage !== 'yard' && p.stage !== 'frame').map(p => p.cell))) {
+    const [x, z] = centre(sc, cell);
+    for (let i = 0; i < 5; i++) trees.add(x - 15 + 30 * noise(cell, 360 + i), z - 13 + 26 * noise(cell, 370 + i), 2.8 + 1.8 * noise(cell, 380 + i));
+  }
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);

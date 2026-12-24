@@ -680,6 +680,15 @@ The traced market and the four settlements beside it are drawn in both views fro
 - `LivePlot` gains `form?: 'block' | 'podium' | 'rental'` (a rebuilt village house of four storeys or more) and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
 - They are illustrative. No building stands for a real one, apart from the municipal compound under *Public places*; landmarks follow `special-buildings-policy.md`.
 
+**Layouts (3D and the 2D footprints).** Formed squares follow one of four plans, so districts differ from each other. Each patch of 3 × 3 squares keeps one plan, the way one developer would build it.
+
+- **Scattered plots**: the original loose lanes. All shops use it, and so does the rest of any use below.
+- **Rows**: long parallel blocks facing south, all one height, for about four in ten housing patches. These read as dormitories or work-unit housing.
+- **Court**: four blocks round a planted green, for about a quarter of housing patches.
+- **Sheds**: three long, low factory halls side by side, for about half of industrial patches.
+- Dense squares use the same plans for blocks. Towers and squares shared with a road keep their own lots.
+- The plan never changes as a zone grows. The zone's floor, its density and its rules are the same whatever the plan. The plans and their shares are illustrative, with no claim behind them.
+
 **Fields give way (3D and 2D).** A field with city around it stops looking like a field. The test counts the 24 squares within two of it that the player has formed or paved: up to 5 it stays a field, from 12 it is town ground, and it fades between. No calendar year is involved.
 
 - Only farmland and upland change, and only as drawn. The land keeps its cover, its cost and its rules, and the Land layer still marks it as farmland.
@@ -690,7 +699,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 
 **Public places (3D).** Land an event sets aside, and a finished school, are drawn as what they are. The drawing follows the protected zone or the structure in the save, never a date. Rules and saves don't change, and the flat map keeps its colours.
 
-- **Lizhi Park**: rows of lychee trees, a lake and footpaths. The orchard, and the hollow turned into a lake, follow `phase1.site.municipal_government.site_choice`. The lake's outline is simplified from the 2025 OpenStreetMap shape and cut to the park's own squares; its original shape is unknown, so it stays at `lead`. Paths and tree spacing are illustrative.
+- **Lizhi Park**: rows of lychee trees, a lake and footpaths. The orchard, and the hollow turned into a lake, follow `phase1.site.municipal_government.site_choice`. The lake's outline is simplified from the 2025 OpenStreetMap shape and cut to the park's own squares; its original shape is unknown, so it stays at `lead`. Paths and tree spacing are illustrative. Parks elsewhere, which only the 2025 test has, get grass and loose trees.
 - **Municipal compound**: a *named building* in the policy's terms, not a measured landmark.
   - The six-storey block follows `phase1.site.municipal_government.1981_form`. Its flat roof, window bands, lower wing, canopy on columns and low planted wall follow `phase1.photo.1984.municipal_government_form`.
   - The five six-storey dormitory blocks behind it follow `phase1.site.municipal_government.1981_dorms`. The 1982 map puts them north of the compound; they are drawn at the back of its own squares.

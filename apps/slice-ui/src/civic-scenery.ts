@@ -36,6 +36,7 @@ export function facing(x: number, z: number, [fx, fz]: Pair) {
 export function civicPlaces(s: GameState, slice: Slice, noise: (x: number, z: number) => number): CivicPlaces {
   const out: CivicPlaces = { park: new Set(), civic: new Set(), boxes: [], paving: [], paths: [], trees: [] };
   const { width } = s.grid, roads = new Set([...s.roads, ...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)]);
+  const orchard = new Set(slice.tick.landmarks?.find(l => l.id === 'lizhi-park')?.cells ?? []);
   const taken = new Set([...roads, ...s.structures.map(x => x.cell), ...s.cellWorks.map(w => w.cell)]);
   // World metres start at the middle of the first square, so square `i` runs from 100i - 50 to 100i + 50.
   const cellAt = (x: number, z: number) => Math.round(z / 100) * width + Math.round(x / 100);
@@ -47,9 +48,16 @@ export function civicPlaces(s: GameState, slice: Slice, noise: (x: number, z: nu
     const inside = (x: number, z: number, r = 0) => [[-r, -r], [r, -r], [r, r], [-r, r]].every(([a, b]) => cells.has(cellAt(x + a!, z + b!)));
     if (zone.use === 'park') {
       out.paths.push(...parkPaths.map(p => [...p]));
-      // Orchard rows, with the lake, the paths and a few glades left open.
+      // Orchard rows, with the lake, the paths and a few glades left open. Other parks get loose trees.
       for (const c of cells) {
         const [i, j] = cellFromIndex(c, s.grid);
+        if (!orchard.has(c)) {
+          for (let k = 0; k < 9; k++) {
+            const x = i * 100 - 44 + 88 * noise(c, 400 + k), z = j * 100 - 44 + 88 * noise(c, 420 + k), radius = 3 + 2.4 * noise(c, 440 + k);
+            if (inside(x, z, radius) && !insideRing([x, z], lake) && !near(x, z, lake, radius + 5, true)) out.trees.push({ x, z, radius, lychee: false });
+          }
+          continue;
+        }
         for (let a = 0; a < 6; a++) for (let b = 0; b < 5; b++) {
           const x = i * 100 - 42 + a * 16.6 + noise(c + a, b) * 4, z = j * 100 - 40 + b * 20 + noise(b, c + a) * 3;
           if (noise(Math.floor(x / 70), Math.floor(z / 60)) < .22 || noise(c * 7 + a, 31 + b) < .12) continue;

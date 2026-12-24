@@ -15,6 +15,8 @@ export interface LivePlot extends FabricPlot {
   /** A dense cell's building. Its height comes from the zone's density (city-building.md, "Height from density"). */
   form?: 'block' | 'podium' | 'rental';
   tower?: { width: number; depth: number; height: number };
+  /** Stands round a shared green in the middle of its cell. */
+  court?: true;
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
 export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[] }
@@ -133,24 +135,49 @@ function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, sign
 }
 
 /** Put a building on a plot once the zone has grown enough for it. */
-function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, signal: number) {
+function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, signal: number, layout: Layout = 'plots') {
   // Signals are area floor ratios or total zone m², never a per-cell
   // allocation. Stagger starts and durations even along the same bank.
   const phase = sample(id + ':start'), pace = .5 + sample(id + ':pace');
   const start = 1 + phase ** 3 * 40_000 / (1 - phase);
   const progress = (signal - start) / (pace * (5_000 + start * .5));
   if (progress < 0) return;
-  const factory = use === 'industrial', roof = sample(id + ':roof'), h = sample(id + ':height');
+  const factory = use === 'industrial', roof = sample(id + ':roof');
+  // A planned group is built to one height.
+  const h = layout === 'plots' ? sample(id + ':height') : .35 + .5 * sample(`${cell}:${layout}:height`);
   city.plots.push({ ...box, id, cell,
     stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
-    roof: factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < .36 ? 'gable' : 'terrace',
+    roof: layout === 'sheds' ? 'monitor' : layout !== 'plots' ? 'terrace' : factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < .36 ? 'gable' : 'terrace',
     height: factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((use === 'commercial' ? 10 : 7) * h ** 1.6)),
-    palette: Math.floor(6 * sample(id + ':paint')),
+    palette: Math.floor(6 * sample(layout === 'plots' ? id + ':paint' : `${cell}:${layout}:paint`)),
+    ...(layout === 'court' ? { court: true as const } : {}),
   });
 }
 
 const TOWERS = 4, STOREY = 3.2;
 type Lot = Box & { id: string };
+type Layout = 'plots' | 'rows' | 'court' | 'sheds';
+
+/** One plan for each 3 × 3 patch of a zone (city-building.md, "Layouts"). */
+function layoutOf(zone: number, [x, y]: XY, use: Use): Layout {
+  const pick = sample(`layout:${zone}:${Math.floor(x / 3)}:${Math.floor(y / 3)}`);
+  if (use === 'residential') return pick < .4 ? 'rows' : pick < .65 ? 'court' : 'plots';
+  return use === 'industrial' && pick < .5 ? 'sheds' : 'plots';
+}
+
+/** The lots of a planned layout, in metres inside the cell. Long sides run east to west, except a court's two ends. */
+function planned(xy: XY, key: string, layout: Layout, dense: boolean): Lot[] {
+  const [x, y] = planToWorld(cellCentrePlan(...xy), SHENZHEN.cell_m);
+  const lot = (i: number, u: number, v: number, width: number, depth: number, yaw = 0): Lot =>
+    ({ id: `${key}:${layout}:${i}`, centre: [x + u, y + v], width, depth, yaw });
+  if (layout === 'court') {
+    const d = dense ? 14 : 18;
+    return [lot(0, 0, -39, 62, d), lot(1, 0, 39, 62, d, Math.PI), lot(2, -39, 0, 46, d, -Math.PI / 2), lot(3, 39, 0, 46, d, Math.PI / 2)];
+  }
+  const shift = 5 * (sample(key + ':shift') - .5);
+  if (layout === 'sheds') return [-32, 0, 32].map((v, i) => lot(i, shift, v, 88, dense ? 20 : 28));
+  return (dense ? [-33, 0, 33] : [-36, -12, 12, 36]).map((v, i) => lot(i, shift, v, dense ? 76 : 88, dense ? 14 : 19));
+}
 
 /** Four large lots on a cell with no road. */
 function lots(xy: XY, key: string, towers: boolean): Lot[] {
@@ -164,7 +191,7 @@ function lots(xy: XY, key: string, towers: boolean): Lot[] {
 }
 
 /** Share a cell's floor between its lots, as blocks or as towers on podiums. */
-function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean) {
+function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean, court = false) {
   const base = use === 'commercial' ? 3 : 2, slab = floor > 80_000 ? .88 : .72;   // the densest towers get wider floors, not just more of them
   const plan = plots.map(p => {
     const width = p.width * slab, depth = p.depth * slab;
@@ -176,7 +203,7 @@ function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, flo
     const storeys = Math.max(towers ? 6 : 3, Math.min(cap, Math.round(unit * pull)));
     const height = (towers ? base : storeys) * STOREY;
     city.plots.push({ ...box, id, cell, stage: 'settled', roof: 'terrace', height, palette: Math.floor(6 * sample(id + ':paint')),
-      form: towers ? 'podium' : 'block', ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
+      form: towers ? 'podium' : 'block', ...(court && !towers ? { court: true as const } : {}), ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
   }
 }
 
@@ -265,8 +292,10 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
       }
       if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
       const start = city.plots.length;
-      if (dense) rise(city, cell, lots(xy, key, towers), z.use, share * land(cell), towers);
-      else group(city, cell, xy, key, z.use, floor);
+      const layout = layoutOf(z.id, xy, z.use);
+      if (dense) rise(city, cell, towers || layout === 'plots' ? lots(xy, key, towers) : planned(xy, key, layout, true), z.use, share * land(cell), towers, layout === 'court');
+      else if (layout === 'plots') group(city, cell, xy, key, z.use, floor);
+      else for (const { id, ...box } of planned(xy, key, layout, false)) raise(city, cell, id, box, z.use, floor, layout);
       // Growth steps off the channel too, but a developed cell never looks empty because of scenery.
       const grown = city.plots.splice(start), banked = grown.filter(dry);
       city.plots.push(...(banked.length ? banked : grown));
