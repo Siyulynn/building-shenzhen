@@ -126,7 +126,10 @@ export function prepareAtlas(scene, slice, modern) {
         if (!plots.has(id)) {
             let map = new Map(), city = deriveLiveCity(scene, slice, [25 * a + 12, 25 * b + 12]);
             map.entrances = city.entrances;
-            for (let plot of city.plots) {
+            // On the sheet a landmark is its footprint, turned to its road.
+            const named = city.landmarks.filter(l => l.size).map(l => ({ cell: l.cell, id: `landmark:${l.id}`, centre: l.centre, yaw: -l.yaw,
+                width: l.size.width, depth: l.size.depth, height: l.size.height, palette: 2, stage: 'settled', roof: 'terrace', form: 'block' }));
+            for (let plot of [...city.plots, ...named]) {
                 if (!map.has(plot.cell))
                     map.set(plot.cell, []);
                 map.get(plot.cell).push(plot);
@@ -504,10 +507,10 @@ export function prepareAtlas(scene, slice, modern) {
                                 line(g, [[-rw / 2, -rd / 2], [rw / 2, rd / 2]], '#b4803d', .8 * px);
                             }
                             else {
-                                const live = b.id.startsWith('zone:');
-                                g.fillStyle = live ? '#6c4b36' : '#90765e';
+                                const live = b.id.startsWith('zone:'), named = b.id.startsWith('landmark:');
+                                g.fillStyle = named ? '#7d2a1f' : live ? '#6c4b36' : '#90765e';
                                 g.fillRect(-rw / 2, -rd / 2, rw, rd);
-                                g.fillStyle = live ? '#9b795e' : '#b79a78';
+                                g.fillStyle = named ? '#b0503c' : live ? '#9b795e' : '#b79a78';
                                 g.fillRect(-rw / 2, -rd / 2, rw, rd / 2);
                             }
                             g.strokeStyle = '#78654a';

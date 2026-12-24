@@ -12,9 +12,10 @@ import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
 import { spareLand } from './spare-land.js';
 import { civicPlaces, facing } from './civic-scenery.js';
+import type { LandmarkSite } from './landmark-sites.js';
+import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { houseModel } from './campaign-houses.js';
-import { developedCells, marketTheatre } from './old-town.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
@@ -331,6 +332,21 @@ function entrance(kit: Kit, trees: Trees, e: Entrance, city: LiveCity) {
   }
 }
 
+/** Named buildings (docs/design/landmarks.md). They join the ordinary batch, so they add no draw of their own. */
+function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
+  for (const l of sites) {
+    const [x, z] = l.centre, bridge = l.kit.startsWith('luohu-');
+    if (!lod.includes(l.centre, bridge ? 60 : 45 + (l.size?.height ?? 22))) continue;
+    if (l.size) {
+      const turned = Math.abs(Math.sin(l.yaw)) > .5;
+      plinth(kit, x, z, turned ? l.size.depth : l.size.width, turned ? l.size.width : l.size.depth, 0);
+    } else kit.sit(surface(x, z));
+    const plain = lod.band === 'far' && /^(watchtower|shenzhen-theatre)/.test(l.kit);
+    for (const p of landmarkParts(plain ? `${l.kit}-overview` : l.kit)) kit.piece(p, x, z, l.yaw);
+  }
+  kit.sit(null);
+}
+
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
@@ -340,6 +356,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   publicPlaces(sc, slice, lod, kit, trees, occupied);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
+  landmarks(kit, city.landmarks, lod);
+  for (const l of city.landmarks) occupied.add(l.cell);
   for (const s of sc.structures) {
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;
@@ -434,9 +452,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   }
   kit.sit(null);
   faces.finish(model);
-  const stage = marketTheatre[0]!, developed = developedCells(sc.state);
-  const theatre = !developed.has(Math.floor(stage[1]) * sc.state.grid.width + Math.floor(stage[0]));
-  return model.add(kit.finish(), fabricModel([...near], p => levels.get(p)!), trees.finish(), houseModel(city.houses, lod, theatre));
+  return model.add(kit.finish(), fabricModel([...near], p => levels.get(p)!), trees.finish(), houseModel(city.houses, lod));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

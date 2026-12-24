@@ -1,5 +1,8 @@
 // Local dimensions are art parameters in metres. Origin is the centre of the ground contact.
-type Form='box'|'roof'|'tree';
+import {landmarkKit} from './landmark-kits';
+
+// A drum is an upright cylinder; `w` and `d` are its diameters.
+type Form='box'|'roof'|'tree'|'drum';
 export interface Piece {form:Form; color:string; x:number;y:number;z:number;w:number;h:number;d:number; tilt:number; yaw?:number; ground?:'base'|'tangent'|'footing'}
 
 type TowerProfile={side:number;storeys:number;height:number;top:'plain'|'box-panel'|'slot-band'};
@@ -180,20 +183,6 @@ export function kit(kind:string):Piece[] {
       watchtower(part,profile,kind.endsWith('-overview'));
       break;
     }
-    case 'electronics-proxy': {
-      const w=53,d=23,h=36,n=9;
-      shell(w,h,d,'#d3cfbe');
-      // The 1983 street frame suggests a darker blind end and continuous glazing.
-      part('#929287',w/2+.025,h/2,0,.06,h,d);
-      for(const side of [-1,1])for(let f=0;f<n;f++){
-        const y=2.25+f*3.72;
-        part('#4e6061',-2,y,side*(d/2+.08),45,1.68,.18);
-        for(let x=-23;x<=20;x+=2.9)part('#969b90',x,y,side*(d/2+.17),.17,1.68,.10);
-      }
-      for(let f=0;f<n;f++)part('#495854',w/2+.08,2.25+f*3.72,2,.19,.75,4.6);
-      part('#bcb7a6',0,3.95,d/2+1,13,.35,2.4);
-      part('#a29e8f',0,h+.22,0,w+.25,.44,d+.25);break;
-    }
     case 'civic-slab': case 'civic-wing': {
       // The storey count is evidence-informed; all spans, bays and heights are illustrative.
       const wing=kind==='civic-wing',w=wing?18:78,d=wing?14:19,n=wing?2:6,bay=3.2;
@@ -241,26 +230,6 @@ export function kit(kind:string):Piece[] {
         tree(x,-15);
         for(const piece of p.slice(-2))piece.ground='base';
       }
-      break;
-    }
-    case 'guoshang-proxy': {
-      shell(44,7.1,30,'#bcb6a5');
-      part('#cecbbd',0,31.2,-2,31.8,49,21);
-      part('#d9d4c3',0,7.33,0,44.4,.46,30.4);
-      part('#9f9a8e',0,55.9,-2,32.1,.72,21.3);
-      part('#b8b3a4',4,57,-4,10,2.3,8);
-      for(const side of [-1,1]){
-        for(let f=0;f<15;f++)for(let b=0;b<8;b++)
-          part('#53635f',-13.6+3.88*b,9.2+3.08*f,-2+side*10.57,2.2,1.42,.16);
-        for(let f=0;f<15;f++)for(let b=0;b<5;b++)
-          part('#68736a',side*15.98,9.2+3.08*f,-10+4*b,.16,1.42,2);
-      }
-      part('#d6cbb6',0,5.8,15.65,43,.28,1.5);
-      for(let b=0;b<9;b++)part('#50605d',-18+4.5*b,3.2,15.08,3.15,4.1,.16);
-      part('#77766a',0,3.1,15.27,6.3,3.9,.28);
-      part('#bbb4a3',0,5.13,16.3,10,.30,2.9);
-      part('#50605d',0,2.67,-15.09,7.8,3.5,.19);
-      part('#bbb4a3',0,4.55,-15.9,11,.31,2.7);
       break;
     }
     case 'villa': case 'store': case 'factory': case 'dorm': case 'station': {
@@ -331,7 +300,11 @@ export function kit(kind:string):Piece[] {
       part('#747769',-13,73.5,0,.25,14,.25);
       break;
     }
-    default:throw Error('Unknown kit part: '+kind);
+    default:{
+      const landmark=landmarkKit(kind);
+      if(!landmark)throw Error('Unknown kit part: '+kind);
+      return landmark;
+    }
   }
   return p;
 }

@@ -289,7 +289,7 @@
       "claims":["phase1.zoning.electronics_building.completed","atlas.photo.electronics_section.caption_1983","core_basin.photo.electronics.shennan","atlas.photo.huaqiang_section.caption_1985"],
       "states":{
         "visit":{"status":"proxy","note":{"en":"Completed before the cutoff. The register's site point puts the model east of Huaqiang North and north of Shennan, as supported by the two Shennan photos. Strip windows and the solid end wall are photo-informed; footprint and parcel geometry remain illustrative.","zh":"目标日期前已经竣工。按地点登记，模型在华强北路东侧、深南路北侧，符合两幅深南路照片的地物关系。横向带窗及实墙端部参照照片，楼宇及地块轮廓仍为示意。"},
-           "model":{"at":[199976,2495932],"clear":[199939,2495900,200013,2495964],"surface":"settlement","parts":[{"kit":"electronics-proxy","offset":[0,0],"yaw":0}],"coarse":[56,25,38]}}
+           "model":{"at":[199976,2495932],"clear":[199939,2495900,200013,2495964],"surface":"settlement","parts":[{"kit":"electronics-proxy","offset":[0,0],"yaw":0}],"coarse":[47,25,69]}}
       }
     },
     {
@@ -396,7 +396,7 @@
       "claims": ["core_basin.guoshang.site", "phase1.guoshang.commercial_building_completed", "phase1.guomao.construction_visible_january_visit"],
       "states": {
         "visit": {"status":"proxy","note":{"en":"Completed building and January viewpoint, separate from Guomao. Offset the illustrative finished slab and base from the September road rather than asserting the footprint at the Jiabin Road address. The podium and elevations are not surveyed.","zh":"独立于国贸的已竣工建筑及一月观景点。将示意楼体与基座避开九月道路描线，不在嘉宾路地址上宣称具体轮廓。裙房及立面未经测绘。"},
-          "model":{"at":[203280,2495682],"clear":[203248,2495649,203312,2495715],"parts":[{"kit":"guoshang-proxy","offset":[0,0],"yaw":0}],"coarse":[46,32,58]}}
+          "model":{"at":[203280,2495682],"clear":[203248,2495649,203312,2495715],"parts":[{"kit":"guoshang-proxy","offset":[0,0],"yaw":0}],"coarse":[61,49,67]}}
       }
     },
     {

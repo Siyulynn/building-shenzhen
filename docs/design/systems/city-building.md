@@ -679,7 +679,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 - A road's shared cell does the same along the road, off the pavement.
 - The rules stop at 2.7 (commercial or housing, high intensity), so a campaign can reach blocks but not towers until later-era density exists. The modern save shows towers.
 - `LivePlot` gains `form?: 'block' | 'podium' | 'rental'` (a rebuilt village house of four storeys or more) and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
-- They are illustrative. No building stands for a real one, apart from the municipal compound under *Public places*; landmarks follow `special-buildings-policy.md`.
+- They are illustrative. No building stands for a real one, apart from the municipal compound under *Public places* and the named buildings in [`landmarks.md`](../landmarks.md).
 
 **Layouts (3D and the 2D footprints).** Formed squares follow one of four plans, so districts differ from each other. Each patch of 3 × 3 squares keeps one plan, the way one developer would build it.
 

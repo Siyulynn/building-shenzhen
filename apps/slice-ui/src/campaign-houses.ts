@@ -1,8 +1,7 @@
 import * as T from 'three';
-import { SHENZHEN, planToWorld, type Pair } from '@sz/spatial';
 import { eye, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
-import { marketTheatre, type OldHouse } from './old-town.js';
+import type { OldHouse } from './old-town.js';
 
 // Dense old fabric: a few shared shapes, one instance per house. Lime-washed and brick walls under grey tile.
 const walls = ['#d9c8a8', '#c9b390', '#e0d3b8', '#b98d70', '#cfc0a2', '#c2a582', '#d4c5a6'];
@@ -49,7 +48,7 @@ class Batch {
   }
 }
 
-export function houseModel(houses: readonly OldHouse[], lod: CampaignLod, theatre: boolean) {
+export function houseModel(houses: readonly OldHouse[], lod: CampaignLod) {
   const group = new T.Group(), walling = new Batch(body), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
   for (const p of houses) {
@@ -87,18 +86,6 @@ export function houseModel(houses: readonly OldHouse[], lod: CampaignLod, theatr
         const e = d / 2 + 1.4;
         trim.add('#e2d5ba', x + c * w * u - s * e, floor - .2, z + s * w * u + c * e, .45, storey, .45, p.yaw);
       }
-    }
-  }
-  if (theatre) {
-    // The two solids of the atlas model, from the outline drawn on the planning sheet.
-    const at = (i: number) => planToWorld(marketTheatre[i]!, SHENZHEN.cell_m) as Pair;
-    for (const [i, j, k, h] of [[0, 1, 2, 11], [6, 5, 4, 7]] as const) {
-      const [a, b, e] = [at(i), at(j), at(k)], x = (a[0] + e[0]) / 2, z = (a[1] + e[1]) / 2;
-      if (!lod.includes([x, z], 40)) continue;
-      const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(e[0] - b[0], e[1] - b[1]);
-      const yaw = Math.atan2(b[1] - a[1], b[0] - a[0]), y = surface(x, z) - 1.5;
-      walling.add('#dccdb0', x, y, z, w, h + 1.5, d, yaw);
-      trim.add('#8d7f6d', x, y + h + 1.5, z, w + .8, .6, d + .8, yaw);
     }
   }
   const material = new T.MeshStandardMaterial({ roughness: .92 });

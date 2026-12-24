@@ -36,7 +36,7 @@ function roofGeometry(){
 }
 export function models(g:Grid,placed:Placement[],at=(x:number,z:number)=>ground(g,x,z),anchorToGrade=false) {
   const boxes=new T.BoxGeometry(), roof=roofGeometry(), canopy=new T.IcosahedronGeometry(1,0);
-  const geos={box:boxes,roof,tree:canopy}, cache=new Map<string,Piece[]>();
+  const geos={box:boxes,roof,tree:canopy,drum:new T.CylinderGeometry(.5,.5,1,20)}, cache=new Map<string,Piece[]>();
   const buckets=new Map<Piece['form'],{matrix:T.Matrix4;color:T.Color}[]>();
   const o=new T.Object3D();
   for(const item of placed){

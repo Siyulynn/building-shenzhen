@@ -9,6 +9,7 @@ import { sampleLine } from './road-geometry.js';
 import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
+import { landmarkSites, type LandmarkSite } from './landmark-sites.js';
 
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot {
@@ -20,7 +21,7 @@ export interface LivePlot extends FabricPlot {
   court?: true;
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
-export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[]; entrances: Entrance[] }
+export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[]; entrances: Entrance[]; landmarks: LandmarkSite[] }
 
 // Local illustration noise: dropping one candidate never advances another's sequence.
 function sample(key: string): number {
@@ -250,7 +251,7 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
 
 export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
   const { state } = scene, { grid } = state, { landcover, buildable } = slice.tick;
-  const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [] };
+  const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
   for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
     for (let x = Math.max(0, focus[0] - LIVE_RADIUS); x <= Math.min(grid.width - 1, focus[0] + LIVE_RADIUS); x++) {
       city.cells.push(cellIndex(x, y, grid));
@@ -342,6 +343,15 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
   city.houses = oldHouses(scene, slice, new Set(city.cells));
+  // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
+  const window = new Set(city.cells);
+  city.landmarks = landmarkSites(state, slice).filter(l => window.has(l.cell));
+  const squares = new Set(city.landmarks.filter(l => l.size).map(l => l.cell)), towers = city.landmarks.filter(l => !l.size);
+  if (squares.size) city.plots = city.plots.filter(p => !squares.has(p.cell));
+  city.houses = city.houses.filter(h => !towers.some(({ centre: [x, z] }) => {
+    const dx = x - h.centre[0], dz = z - h.centre[1], c = Math.cos(h.yaw), s = Math.sin(h.yaw);
+    return Math.abs(c * dx + s * dz) < h.width / 2 + 3.6 && Math.abs(c * dz - s * dx) < h.depth / 2 + 3.6;
+  }));
   city.entrances = entrances(scene, slice, city);
   return city;
 }

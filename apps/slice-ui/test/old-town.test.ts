@@ -16,7 +16,8 @@ const all = oldHouses(scene, slice);
 
 it('stands the whole market in the 3D city and carries houses across its outline', () => {
   const city = deriveLiveCity(scene, slice, [388, 375]);
-  expect(city.houses.filter(h => h.market)).toHaveLength(1785 - clearedRoofs(slice).size);
+  // Five more make room for the three watchtowers (landmarks.md).
+  expect(city.houses.filter(h => h.market)).toHaveLength(1785 - clearedRoofs(slice).size - 5);
   expect(city.houses.filter(h => !h.market).length).toBeGreaterThan(1500);
   expect(new Set(all.map(h => h.id)).size).toBe(all.length);
   for (const h of all.filter(h => !h.market)) expect(inMarket(h.plan)).toBe(false);
