@@ -678,7 +678,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 - A road's shared cell does the same along the road, off the pavement.
 - The rules stop at 2.7 (commercial or housing, high intensity), so a campaign can reach blocks but not towers until later-era density exists. The modern save shows towers.
 - `LivePlot` gains `form?: 'block' | 'podium' | 'rental'` (a rebuilt village house of four storeys or more) and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
-- They are illustrative. No building stands for a real one; landmarks follow `special-buildings-policy.md`.
+- They are illustrative. No building stands for a real one, apart from the municipal compound under *Public places*; landmarks follow `special-buildings-policy.md`.
 
 **Fields give way (3D and 2D).** A field with city around it stops looking like a field. The test counts the 24 squares within two of it that the player has formed or paved: up to 5 it stays a field, from 12 it is town ground, and it fades between. No calendar year is involved.
 
@@ -687,6 +687,18 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Formed squares draw worked ground, whether or not the save kept their works record.
 - Once any zone passes a density of 1.5, paved streets at least half closed in carry cars instead of handcarts. 1984 hasn't reached that. Dirt opening roads keep their carts.
 - Village houses stay, and rebuild themselves as village floor grows (*R21*).
+
+**Public places (3D).** Land an event sets aside, and a finished school, are drawn as what they are. The drawing follows the protected zone or the structure in the save, never a date. Rules and saves don't change, and the flat map keeps its colours.
+
+- **Lizhi Park**: rows of lychee trees, a lake and footpaths. The orchard, and the hollow turned into a lake, follow `phase1.site.municipal_government.site_choice`. The lake's outline is simplified from the 2025 OpenStreetMap shape and cut to the park's own squares; its original shape is unknown, so it stays at `lead`. Paths and tree spacing are illustrative.
+- **Municipal compound**: a *named building* in the policy's terms, not a measured landmark.
+  - The six-storey block follows `phase1.site.municipal_government.1981_form`. Its flat roof, window bands, lower wing, canopy on columns and low planted wall follow `phase1.photo.1984.municipal_government_form`.
+  - The five six-storey dormitory blocks behind it follow `phase1.site.municipal_government.1981_dorms`. The 1982 map puts them north of the compound; they are drawn at the back of its own squares.
+  - No source gives a plan, so every position and size is illustrative. The front faces the side with the most road. A part that would leave the compound's squares isn't drawn.
+  - The 孺子牛 sculpture is left out: its earliest claim is a 1986 photograph.
+- **School**: a generic teaching block with open corridors, a side wing and a ball court, facing its road. It rises with the works. No claim describes it. Other facility types would keep the plain box.
+- These squares lose the zone colour in 3D, because the drawing says what they are. Selection still marks them.
+- Where ground works are ordered under a finished structure, the progress bar shows once work starts, without the hatching. The flat map marks the order from the start.
 
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled

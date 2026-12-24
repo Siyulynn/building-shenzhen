@@ -58,7 +58,7 @@ function clear(x: number, z: number, radius: number, plots: Yard[]) {
   });
 }
 
-interface Tree { x: number; z: number; radius: number; damp: boolean }
+interface Tree { x: number; z: number; radius: number; damp: boolean; lychee?: boolean }
 
 export class Trees {
   private broad: Tree[] = [];
@@ -80,6 +80,11 @@ export class Trees {
     if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;
     const batch = noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;
     batch.push({ x, z, radius, damp });
+  }
+
+  /** An orchard tree: a low, wide, dark crown. */
+  lychee(x: number, z: number, radius: number) {
+    if (this.lod.includes([x, z], 2 * radius)) this.broad.push({ x, z, radius, damp: false, lychee: true });
   }
 
   plant(slice: Slice, grid: GridSize, cells: Set<number>, occupied: Set<number>, plots: Yard[]) {
@@ -147,15 +152,15 @@ export class Trees {
       if (!batch.length) continue;
       const geometry = treeGeometry(batch === this.tall, this.lod.band === 'far');
       const mesh = new T.InstancedMesh(geometry, new T.MeshLambertMaterial({ vertexColors: true }), batch.length);
-      batch.forEach(({ x, z, radius, damp }, i) => {
+      batch.forEach(({ x, z, radius, damp, lychee }, i) => {
         transform.position.set(x, surface(x, z), z);
         transform.rotation.y = noise(z, x) * Math.PI * 2;
-        transform.scale.set(radius, radius * (.77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
+        transform.scale.set(radius, radius * (lychee ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
         transform.updateMatrix();
         mesh.setMatrixAt(i, transform.matrix);
-        const warmth = noise(x - 3, z) * (damp ? .5 : 1);
+        const warmth = noise(x - 3, z) * (lychee ? .25 : damp ? .5 : 1);
         mesh.setColorAt(i, tint.setRGB(.42 + warmth, .95, 1.46 - warmth * .84)
-          .multiplyScalar(.67 + .58 * noise(z - 4, x)));
+          .multiplyScalar(lychee ? .72 + .22 * noise(z - 4, x) : .67 + .58 * noise(z - 4, x)));
       });
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);

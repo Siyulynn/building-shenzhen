@@ -1,14 +1,15 @@
 import * as T from 'three';
-import { isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
+import { cellsOfRuns, isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
-import { powerView } from './views.js';
+import { powerView, USE_COLOR } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import { eye, behindRidge, LATTICE, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
+import { civicPlaces, facing } from './civic-scenery.js';
 import { Trees } from './campaign-trees.js';
 import { houseModel } from './campaign-houses.js';
 import { developedCells, marketTheatre } from './old-town.js';
@@ -184,12 +185,80 @@ function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
   }
 }
 
+// The park's orchard and the municipal compound (city-building.md, "Public places").
+function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees: Trees, occupied: Set<number>) {
+  const places = civicPlaces(sc.state, slice, noise);
+  for (const cells of [places.park, places.civic]) for (const cell of cells) occupied.add(cell);
+  places.trees.forEach((t, i) => {
+    if (lod.band === 'far' && i % 2) return;
+    if (t.lychee) trees.lychee(t.x, t.z, t.radius); else trees.add(t.x, t.z, t.radius);
+  });
+  for (const b of places.boxes) {
+    if (!lod.includes([b.x, b.z], Math.hypot(b.w, b.d) / 2 + b.to)) continue;
+    const long = b.w >= b.d, h = b.to - b.from;
+    const small = b.part === 'wall' || b.part === 'hedge' || b.part === 'post' || b.part === 'canopy';
+    if (small) kit.sit(null); else plinth(kit, b.x, b.z, b.w, b.d, 0);
+    const wall = { office: '#e6e0d2', wing: '#ded6c4', dorm: '#c9bda8', canopy: '#eee9dd', post: '#d8d2c4', wall: '#ddd5c3', hedge: '#5f7f45' }[b.part];
+    kit.box(wall, b.x, b.from + h / 2, b.z, b.w, h, b.d);
+    if (small) continue;
+    kit.box('#b3aa97', b.x, b.to + .35, b.z, b.w + .9, .7, b.d + .9);
+    const floors = Math.round(h / 3.3);
+    for (let i = 0; i < floors; i++) {
+      const y = (i + .56) * h / floors;
+      // One unbroken band on the office. The dormitories show walls between their windows.
+      if (b.part !== 'dorm') kit.box('#4d6468', b.x, y, b.z, long ? b.w - 3 : b.w + .3, 1.5, long ? b.d + .3 : b.d - 3);
+      else for (let k = 0; k < 5; k++) {
+        const t = ((k + .5) / 5 - .5) * Math.max(b.w, b.d);
+        kit.box('#5a6a68', b.x + (long ? t : 0), y, b.z + (long ? 0 : t), long ? 6 : b.w + .3, 1.3, long ? b.d + .3 : 6);
+      }
+    }
+  }
+  kit.sit(null);
+}
+
+/** A generic school. It rises with the works and faces the road it is attached to. */
+function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
+  const { at, size } = facing(x, z, front);
+  const box = (color: string, u: number, y: number, v: number, w: number, h: number, d: number) => {
+    const [bx, bz] = at(u, v), [bw, bd] = size(w, d);
+    kit.box(color, bx, y, bz, bw, h, bd);
+  };
+  // The yard is level with the highest corner, so the slope never breaks through it.
+  const { level, drop } = footing(x, z, 82, 74, 0), rise = Math.max(0, level - surface(x, z));
+  kit.sit(level + rise);
+  kit.box('#928977', x, -(drop + rise) / 2, z, 82, drop + rise, 74);
+  box('#c2ac84', 0, .25, 0, 82, .5, 74);
+  // Blocks: middle, length, depth, storeys. Open corridors face the yard.
+  for (const [u, v, w, d, storeys] of [[-4, -26, 62, 11, 4], [32, 2, 11, 36, 3]] as const) {
+    const h = Math.max(1, storeys * 3.5 * progress), floors = Math.max(1, Math.round(h / 3.5)), side = w < d;
+    box('#e2d3ae', u, h / 2, v, w, h, d);
+    if (progress < 1) continue;
+    box('#a89f8c', u, h + .3, v, w + 1, .6, d + 1);
+    for (let i = 0; i < floors; i++) {
+      const y = i * 3.5;
+      if (side) { box('#56635f', u - w / 2, y + 2, v, .5, 1.9, d - 3); box('#f0e6cc', u - w / 2 - .5, y + .7, v, .6, 1.1, d); }
+      else { box('#56635f', u, y + 2, v + d / 2, w - 3, 1.9, .5); box('#f0e6cc', u, y + .7, v + d / 2 + .5, w, 1.1, .6); }
+      box('#5d706f', u, y + 2, side ? v : v - d / 2, side ? w + .3 : w - 6, 1.4, side ? d - 6 : .4);
+    }
+  }
+  if (progress < 1) return;
+  box('#b5775a', -14, .56, 8, 34, .14, 20);
+  for (const u of [-31, -14, 3]) box('#efe4cd', u, .66, 8, .5, .08, 20);
+  for (const v of [-2, 18]) box('#efe4cd', -14, .66, v, 34, .08, .5);
+  for (const u of [-30, 2]) { box('#6b6f6c', u, 2.2, 8, .4, 3.6, .4); box('#efe4cd', u, 3.7, 8, .3, 1.5, 2.4); }
+  box('#c9ccc8', 14, 6, -14, .35, 12, .35);
+  box('#b8332a', 15.4, 11, -14, 2.6, 1.7, .15);
+  for (const [u, w] of [[-24, 34], [24, 34]] as const) box('#d9cba9', u, 1.2, 36.4, w, 1.6, .6);
+  for (const u of [-6.4, 6.4]) box('#cdbb94', u, 2, 36.4, 1.6, 3.2, 1.6);
+}
+
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const trees = new Trees(lod, city.plots);
   const occupied = transport(sc, slice, cells, kit, trees, noise);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
+  publicPlaces(sc, slice, lod, kit, trees, occupied);
   for (const s of sc.structures) {
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;
@@ -216,6 +285,12 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
         }
       }
       model.add(station);
+      continue;
+    }
+    if (s.kind === 'facility' && (order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility) === 'school') {
+      const attach = order?.placement?.attach ?? sc.state.structures.find(q => q.cell === s.cell)?.attach;
+      const [ax, az] = attach === undefined || attach === s.cell ? [x, z + size] : centre(sc, attach);
+      school(kit, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress);
       continue;
     }
     plinth(kit, x, z, 68, 58, 0);
@@ -308,12 +383,16 @@ class Ink {
 export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: boolean, zoning: boolean,
   ghost: Parameters<SliceMap['setGhost']>[0]) {
   const pen = new Ink(), wash = new Ink(true), cover = slice.tick.landcover;
+  // Public places and schools are drawn as what they are, so the plain land-use colour would only veil them.
+  const drawn = new Set([...sc.structures.filter(x => x.kind === 'facility').map(x => x.cell),
+    ...sc.state.zones.filter(z => z.protected && (z.use === 'park' || z.use === 'civic')).flatMap(z => cellsOfRuns(z.runs, sc.state.grid))]);
+  const landUse = (px: Uint8ClampedArray, p: number) => Object.values(USE_COLOR).some(c => c.every((v, i) => px[p + i] === v));
   for (const cell of cells) {
     const [x, z] = centre(sc, cell), p = cell * 4;
     // Marks ignore depth so roofs never cover them; the area wash stays on the ground. Ground behind a ridge must not show through.
     if (behindRidge(x, z)) continue;
     const px = sc.overlay;
-    if (px?.[p + 3]) wash.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
+    if (px?.[p + 3] && !(drawn.has(cell) && landUse(px, p))) wash.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
       [x - 50, z], [x + 50, z], 100, px[p + 3]! / 480);
     if (draw || zoning) {
       pen.line(ink, [x - 50, z - 50], [x + 50, z - 50], 1.2, .4);
@@ -341,10 +420,13 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
     }
   }
   const orders = new Map(sc.state.worksOrders.filter(liveOrder).map(o => [o.id, o]));
+  const standing = new Set(sc.structures.filter(x => x.built).map(x => x.cell));
   for (const w of sc.state.cellWorks) {
     if (!cells.has(w.cell) || w.stage === 'serviced') continue;
     const [x, z] = centre(sc, w.cell);
-    for (let i = -2; i <= 2; i++) {
+    // Under a finished building, show the bar once work starts, and never hatch its roofs.
+    if (standing.has(w.cell) && !w.workDone) continue;
+    if (!standing.has(w.cell)) for (let i = -2; i <= 2; i++) {
       pen.line(w.stage === 'planned' ? ink : '#efb04d', [x - 35, z + i * 10], [x + 35, z + i * 10 - 15], 4, .56);
     }
     progress(w.cell, w.workDone / w.workTotal, w.order === undefined ? undefined : orders.get(w.order));

@@ -8,6 +8,7 @@ import { wild } from './campaign-horizon.js';
 import { verges } from './campaign-streets.js';
 import { paintRivers } from './campaign-river.js';
 import { cityAround } from './town-ground.js';
+import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
 import { developedCells, marketLanes, marketRing, marketStreets, settlementRings } from './old-town.js';
 
 type Brush = CanvasRenderingContext2D;
@@ -285,6 +286,50 @@ function settled(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) =
   ctx.restore();
 }
 
+// Lawn, lake and paths on the land set aside for the park and the compound, over the fields that were there.
+function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
+  const { width } = sc.state.grid;
+  const line = (points: readonly Pair[]) => { ctx.beginPath(); for (const p of points) ctx.lineTo(...p); };
+  const soft = (points: readonly Pair[]) => {
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      const q = points[(i + 1) % points.length]!, m: Pair = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (i) ctx.quadraticCurveTo(...p, ...m); else ctx.moveTo(...m);
+    });
+    ctx.quadraticCurveTo(...points[0]!, (points[0]![0] + points[1]![0]) / 2, (points[0]![1] + points[1]![1]) / 2);
+    ctx.closePath();
+  };
+  for (const cells of [places.park, places.civic]) {
+    const here = city.cells.filter(c => cells.has(c));
+    if (!here.length) continue;
+    ctx.save();
+    ctx.beginPath();
+    for (const c of here) ctx.rect(c % width * size - 50, Math.floor(c / width) * size - 50, size, size);
+    ctx.clip();
+    for (const c of here) {
+      const x0 = c % width * size - 50, z0 = Math.floor(c / width) * size - 50;
+      for (let x = x0; x < x0 + size; x += 5) for (let z = z0; z < z0 + size; z += 5) {
+        const n = noise(x, z) * 8 + 10 * noise(Math.floor(x / 25), Math.floor(z / 25));
+        ctx.fillStyle = cells === places.park ? `rgb(${112 + n},${138 + n},${76 + n * .6})` : `rgb(${134 + n},${152 + n},${92 + n * .6})`;
+        ctx.fillRect(x, z, 5.6, 5.6);
+      }
+    }
+    ctx.lineCap = ctx.lineJoin = 'round';
+    if (cells === places.park) {
+      for (const path of places.paths) { line(path); stroke(ctx, '#a08a62', 5.4); stroke(ctx, '#d8c49a', 3.8); }
+      soft(lake);
+      stroke(ctx, '#b9a878', 9);
+      ctx.fillStyle = '#4f8d8a';
+      ctx.fill();
+      stroke(ctx, '#7fb0a2', 2.4);
+    } else for (const p of places.paving) {
+      ctx.fillStyle = '#c3b99f';
+      ctx.fillRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d);
+    }
+    ctx.restore();
+  }
+}
+
 export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const centre = (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
   const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
@@ -304,6 +349,8 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   alleys(ctx, city.plots, centre);
   verges(ctx, sc, slice, city.cells, noise);
   settled(ctx, sc, city, centre, true);
+  const places = civicPlaces(sc.state, slice, noise);
+  setAside(ctx, sc, places, city);
   outside(ctx, slice, city, centre);
   paintRivers(ctx, left, top, w, h, noise);
 
@@ -325,7 +372,7 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   for (const cell of city.cells) {
     const [x, z] = centre(cell);
     const p = cell * 4, a = sc.zones[p + 3]!;
-    if (!a) continue;
+    if (!a || places.park.has(cell) || places.civic.has(cell)) continue;
     ctx.fillStyle = `rgba(${sc.zones[p]},${sc.zones[p + 1]},${sc.zones[p + 2]},${.15 + a / 340})`;
     ctx.fillRect(x - 50, z - 50, size, size);
     ctx.strokeStyle = '#563a32bd';
