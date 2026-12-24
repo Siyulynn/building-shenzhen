@@ -34,6 +34,7 @@ type PlanningGesture = Gesture & { path?: readonly XY[]; attach?: XY };
 export interface GesturePreview {
   area: number; cells: number; orders: number; bridges: number; units: number; budget: number; forexUsd: number;
   crewPerMonth: number; months: number; note?: L;
+  joins?: boolean;          // b&c §13.5: the drag adds no road, it only joins two that ran apart
   placements?: Placement[];
   pace?: { monthsSaved: number; extraYuan: number };   // R9 (§5.6): against the same orders at normal pace
   compensation: number;                       // R8a (§5.5): land compensation owed next month
@@ -249,7 +250,9 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
     case 'road': {
       const path = g.path?.map(([cx, cy]): [number, number] => [cx, cy]) ?? roadWaypoints(g.from, g.to);
       const cls = o.roadClass && o.roadClass !== 'street' ? { class: o.roadClass } : {};
-      return tryActions(x, [{ type: 'build_road', path, ...cls }], playableAreaOf(s, idx(s, g.from)));
+      const plan = tryActions(x, [{ type: 'build_road', path, ...cls }], playableAreaOf(s, idx(s, g.from)));
+      if (plan.kind === 'actions' && !plan.preview.orders) plan.preview.joins = true;   // b&c §13.5
+      return plan;
     }
     case 'power': case 'station': case 'facility': {
       const attach: [number, number] = g.attach ? [...g.attach] : attachFor(x, g.to).attach;

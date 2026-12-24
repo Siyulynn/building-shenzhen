@@ -435,7 +435,7 @@ function joinsAfter(s: GameState, drag: readonly number[], segments: readonly nu
   const deadEnd = (n: number, c: number) => roadJoins({ has: isRoad }, n, W, before).every((x) => x === 2 * n - c);
   for (const c of fresh) for (const n of neighbours(c, W, s.grid.height)) {
     if (!isRoad(n) && !fresh.has(n)) continue;
-    if (along.has(pairKey(c, n)) || ends.has(c) || (fresh.has(n) ? ends.has(n) : deadEnd(n, c))) continue;
+    if (along.has(pairKey(c, n)) || ends.has(c) || (fresh.has(n) ? ends.has(n) : deadEnd(n, c))) { after.delete(pairKey(c, n)); continue; }
     after.add(pairKey(c, n));
   }
   return after;

@@ -383,6 +383,7 @@ export const T = {
   temporaryAlignments: l('临时走线', 'Temporary alignments'),
   temporaryAlignmentHint: l('临时道路走线可接新路，也能为相邻区块提供临路条件，但不计入新建市政道路。',
     'Temporary road alignments give zones access and let you extend roads. They do not count as new roads.'),
+  roadsJoin: l('接通这两条路，不花钱', 'Joins these two roads, at no cost'),
   roadAccess: l('道路可达', 'Road access'), freeLand: l('道路以外的可用地', 'Land beside the road'),
   noRoadAccess: l('无道路连接', 'No road access'), language: l('语言', 'Language'),
   // R5 (§11.2)

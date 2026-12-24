@@ -1,6 +1,6 @@
 # Plan: smooth roads, circles and overpasses
 
-Status: direction agreed 2026-12-23 (pieces on the grid). Nothing here is built. It says what to add, in what order, and what the 2D redesign should leave room for.
+Status: direction agreed 2026-12-23 (pieces on the grid). Step 1's smooth drawing and the shared joins function are built; junction pieces are not. It says what to add, in what order, and what the 2D redesign should leave room for.
 
 ## The short version
 
@@ -54,7 +54,7 @@ Click an existing crossing and choose the piece. The preview shows cost, land, t
 
 ### Order of work
 
-1. The shared road-links function. Every golden run must stay the same.
+1. The shared road-links function. Every golden run must stay the same. **Done 2026-12-24:** `roadJoins` in `packages/sim-core/src/network.ts`, with the pairs kept apart ([§13.5](systems/buildings-and-construction.md)).
 2. Junction capacity and its calibration.
 3. Circles.
 4. Overpasses, then interchanges.

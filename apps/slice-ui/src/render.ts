@@ -565,6 +565,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   if (plan.kind === 'dequeue') return `<div>${t(S.T.remove)}${colon(v.lang)}${t(plan.label)}</div>
     ${plan.impact ? `<div class="down">${esc(removalWarning(v.x, plan.impact, v.lang))}</div>` : ''}`;
   const p = plan.preview;
+  if (p.joins) return `<div>${t(S.T.roadsJoin)}</div>`;
   // R13 B3: the active zone type, and the pre-flight check before the mouse comes up
   const zoneAction = plan.actions.find((a) => a.type === 'create_zone');
   const use = zoneAction?.type === 'create_zone' ? S.LAND_USE[zoneAction.use] : undefined;
@@ -623,7 +624,7 @@ export function renderReview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>, 
       ${!road && info.attach ? `${t(S.T.attachedRoad)} ${info.attach} · ` : ''}${t(road ? R.fixRoad : R.fixStation)}`;
   } else {
     const p = plan.preview, tr = row(v.lang);
-    body = `<b>${t(R.total)} · ${yuan(p.budget)} + $${num(p.forexUsd)}</b>
+    body = p.joins ? `<b>${t(S.T.roadsJoin)}</b>` : `<b>${t(R.total)} · ${yuan(p.budget)} + $${num(p.forexUsd)}</b>
       <div>${t(R.orders)} ${num(p.orders)} · ${t(R.cells)} ${num(p.cells)} · ${num(p.bridges)} ${t(S.T.bridges)}</div>
       ${p.placements?.map((s) => reviewSupport(s, v.lang)).join('') ?? ''}
       <table>${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(crewPool(v.x.state, v.slice.params))}`)}

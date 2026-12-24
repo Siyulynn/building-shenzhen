@@ -92,6 +92,7 @@ describe('roads kept apart', () => {
     const pairs = JSON.stringify(s0.roadsApart), rng = new Rng(1);
     const go = (s: GameState, n: number, r: Rng) => walk(s, n, r, steps, (b, a, e) => { checkInvariants(b, a, e); checkLedger(b, a); valid(a); });
     const mid = go(s0, 6, rng), back = loadGame(saveFromJson(saveToJson(saveGame(mid, rng, content))));
+    expect(back.state.roadsApart).toEqual(s0.roadsApart);
     const a = go(mid, 8, rng), b = go(back.state, 8, back.rng);
     expect(saveToJson(saveGame(b, back.rng, content))).toBe(saveToJson(saveGame(a, rng, content)));
     expect(a.roads).toContain(at(354, 374));
