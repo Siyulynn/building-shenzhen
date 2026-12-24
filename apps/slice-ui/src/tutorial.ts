@@ -1,8 +1,8 @@
 /**
  * The guided opening (R11.1 playtest revision): a small, deterministic set of UI-only steps. It never
  * changes the session; main.ts advances it when the player actually does the step. The suggested
- * block is just south of the town west approach outside the protected Shenzhenxu old town (cells
- * 384,377 and 385,377): buildable, in area 1, and fronting the road at depth 1.
+ * block is just south of the market on Jianshe Road outside the protected Shenzhenxu old town (cells
+ * 387,380 and 387,381): buildable, in area 2, and fronting the road at depth 1.
  *
  * R13 C1: the same panel carries Old Liang's one-time dialogues for the rest of the run. They are
  * purely state-driven (unlocks, the SEZ, the power pool, stalled works, credit, imports, intensity and
@@ -16,9 +16,9 @@ import { realIllegalShare, roadClasses, type GameState, type Slice } from '@sz/s
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
-export const STARTER_CELLS: readonly (readonly [number, number])[] = [[384, 377], [385, 377]];
-export const STARTER_FROM: readonly [number, number] = [384, 377];
-export const STARTER_TO: readonly [number, number] = [385, 377];
+export const STARTER_CELLS: readonly (readonly [number, number])[] = [[387, 380], [387, 381]];
+export const STARTER_FROM: readonly [number, number] = [387, 380];
+export const STARTER_TO: readonly [number, number] = [387, 381];
 export const WENJINDU_ROAD_ID = 'site.dongmen_wenjindu_road';
 
 /** Cells on the opening Dongmen–Wenjindu sand track that are still track-class. */
@@ -168,7 +168,7 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
     const lead = met ? S.T.sezResultMet : S.T.sezResultMissed;
     const wave = x.state.sez.waveCards ?? r.forecast;
     const body: L = {
-      zh: `${lead.zh}特区成立时准备程度 ${pct(r.bar)}，目标 ${pct(r.targetBar)}；首批投资 ${wave} 张。商业区、大道、电厂、基建贷款和投资者意向都开了。右下角的准备程度条到这里收尾，往后看城市瓶颈条和年度考核。`,
+      zh: `${lead.zh}特区成立时准备程度 ${pct(r.bar)}，目标 ${pct(r.targetBar)}；首批投资 ${wave} 张。商业区、大道、电厂、基建贷款和投资者意向都开了。上方的准备程度条到这里收尾，往后看城市瓶颈条和年度考核。`,
       en: `${lead.en} Readiness when the zone opened: ${pct(r.bar)}; target ${pct(r.targetBar)}; first wave ${wave} cards. Commercial zones, avenues, power stations, construction credit and investor offers are open. The readiness bar retires here; the city bottleneck strip and the annual review carry on from now.`,
     };
     return { step: 0, kind: 'sez', title: S.T.sezResultTitle, body, waiting: false, action: 'sez', helper: 'economy' };

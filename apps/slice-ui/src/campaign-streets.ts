@@ -1,4 +1,5 @@
-import { liveOrder, type Slice } from '@sz/sim-core';
+import { liveOrder, roadClasses, type Slice } from '@sz/sim-core';
+import { currentJoins, roadPieces, sampleLine, trackJoins, type RoadPiece } from './road-geometry.js';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import type { Trees } from './campaign-trees.js';
@@ -10,17 +11,9 @@ const centre = (sc: Scene, cell: number) =>
 type Noise = (a: number, b: number) => number;
 
 function streets(sc: Scene, slice: Slice) {
-  const opening = new Set<number>(), rail = new Map<number, Set<number>>();
+  const opening = new Set<number>(), rail = trackJoins(slice.startNetwork.routes);
   for (const route of slice.startNetwork.routes) {
-    route.cells.forEach((c, i) => {
-      if (route.kind === 'road') opening.add(c);
-      else {
-        const links = rail.get(c) ?? new Set<number>();
-        if (i) links.add(route.cells[i - 1]!);
-        if (i + 1 < route.cells.length) links.add(route.cells[i + 1]!);
-        rail.set(c, links);
-      }
-    });
+    if (route.kind === 'road') for (const c of route.cells) opening.add(c);
   }
   const building = new Map(sc.building.map(b => [b.cell, b.bridge]));
   const roads = new Set([...opening, ...sc.roads]), network = new Set([...roads, ...building.keys()]);
@@ -141,19 +134,62 @@ function workfronts(sc: Scene, cells: Set<number>, kit: Kit, index: ReturnType<t
   }
 }
 
-/** One centre and one half-link per connected side; sleepers follow route order only. */
+/** Follow the same centreline as the atlas. Slight overlap closes wedges between slabs. */
+function surface(kit: Kit, piece: RoadPiece, pavement: string, y: number, bridge: boolean, dirt: boolean) {
+  const rail = piece.kind === 'railway';
+  for (const line of piece.lines) {
+    const points = sampleLine(line).map(p => planToWorld(p, SHENZHEN.cell_m));
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]!, b = points[i]!;
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length;
+      const stripe = (color: string, h: number, span: number, offset = 0, dash = 0) => {
+        const overlap = line.length === 4 ? Math.max(1, span * .15) : 0;
+        // Endpoints and intersections have a separate centre slab. Terminate
+        // each half-link at that slab to avoid coincident pavement faces.
+        const centre = !rail && line.length === 2 && length === SHENZHEN.cell_m / 2;
+        const u = centre ? -(span === 16 ? 8 : 10) : i > 1 ? overlap : 0;
+        const v = i + 1 < points.length ? overlap : 0;
+        kit.stripe(color, [a[0] - dz * offset - dx * u, a[1] + dx * offset - dz * u],
+          [b[0] - dz * offset + dx * v, b[1] + dx * offset + dz * v], h, span, dash);
+      };
+      if (rail) {
+        stripe('#433e3b', .85, 13);
+        stripe('#b6b4a5', 1, 11, 0, 3);
+        for (const side of [-3, 3]) stripe('#333d42', 1.12, 1.3, side);
+      } else {
+        stripe(bridge ? '#ded6bc' : '#aa9779', y, 22);
+        stripe(pavement, y + .16, 16);
+        stripe(dirt ? '#ffce77' : '#fff6d6', y + .28, 1.6, 0, dirt ? 10 : 0);
+        if (bridge) for (const side of [-9, 9]) stripe('#fff1cb', y + 1.3, 1.6, side);
+      }
+    }
+  }
+}
+
+/** Completed pavement and rails use the atlas geometry. Workfronts retain path progress. */
 export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise) {
   const index = streets(sc, slice);
   const { opening, rail, building, roads, network } = index;
   workfronts(sc, cells, kit, index);
   const width = sc.state.grid.width;
+  const classes = roadClasses(sc.state, slice.startNetwork);
+  const links = currentJoins(roads, width);
+  const pieces = roadPieces(links, width, c => classes.get(c) ?? 'street', 0, cells);
+  const bends = new Set(pieces.filter(p => p.lines[0]?.length === 4).map(p => p.cell));
+  for (const piece of pieces) {
+    const bridge = sc.bridges.has(piece.cell), dirt = opening.has(piece.cell);
+    surface(kit, piece, dirt ? '#97724e' : '#495354', bridge ? 2.6 : .37, bridge, dirt);
+  }
+  for (const piece of roadPieces(rail, width, () => 'railway', 0, cells))
+    surface(kit, piece, '', 0, false, false);
   for (const cell of cells) {
     if (!rail.has(cell) && !network.has(cell)) continue;
     const [x, z] = centre(sc, cell);
     const bridge = sc.bridges.has(cell) || building.get(cell);
     const built = roads.has(cell), y = bridge ? 2.6 : .37;
     const pavement = !built ? '#d0954e' : opening.has(cell) ? '#97724e' : '#495354';
-    if (network.has(cell)) {
+    if (network.has(cell) && links.get(cell)?.length !== 2) {
       kit.lay(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, 23, y, 23);
       // Match the half-link stripe thickness and elevation through the junction.
       kit.lay(pavement, x, y + .16, z, 16, .07, 16);
@@ -165,16 +201,18 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
         kit.stripe(color, [x + start * dx - offset * dz, z + start * dz + offset * dx],
           [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash);
       if (network.has(cell) && network.has(n)) {
-        strip(bridge ? '#ded6bc' : '#aa9779', y, 22, 0, 0, 10);
-        strip(pavement, y + .16, 16, 0, 0, 8);
-        strip(!built ? '#74401d' : opening.has(cell) ? '#ffce77' : '#fff6d6', y + .28, !built ? 7 : 1.6,
-          0, !built ? 6 : opening.has(cell) ? 10 : 0, 10);
+        if (!built || !roads.has(n)) {
+          strip(bridge ? '#ded6bc' : '#aa9779', y, 22, 0, 0, 10);
+          strip(pavement, y + .16, 16, 0, 0, 8);
+          strip(!built ? '#74401d' : opening.has(cell) ? '#ffce77' : '#fff6d6', y + .28, !built ? 7 : 1.6,
+            0, !built ? 6 : opening.has(cell) ? 10 : 0, 10);
+        }
         if (bridge) {
-          for (const side of [-9, 9]) strip('#fff1cb', y + 1.3, 1.6, side);
+          if (!built || !roads.has(n)) for (const side of [-9, 9]) strip('#fff1cb', y + 1.3, 1.6, side);
           kit.box('#887e70', x + 27 * dx, y / 2, z + 27 * dz, 5 + 16 * Math.abs(dz), y, 5 + 16 * Math.abs(dx));
-        } else if (built && !rail.has(cell)) {
+        } else if (built && !rail.has(cell) && !bends.has(cell)) {
           // One owner per complete link. Keep both the junction and centre ink clear.
-          if (cell < n && roads.has(n) && !rail.has(n) && !sc.bridges.has(n)
+          if (cell < n && roads.has(n) && !bends.has(n) && !rail.has(n) && !sc.bridges.has(n)
             && !building.has(cell) && !building.has(n) && noise(cell, n) < .35) {
             const pose = noise(n, cell + sc.state.date);
             const u = 19 + 62 * pose, sign = pose < .5 ? -1 : 1;
@@ -196,11 +234,6 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
             } else if (noise(key, cell) > .31) trees.add(tx, tz, 3.8 + 1.8 * noise(cell, key));
           }
         }
-      }
-      if (rail.get(cell)?.has(n)) {
-        strip('#433e3b', .85, 13);
-        strip('#b6b4a5', 1, 11, 0, 3);
-        for (const side of [-3, 3]) strip('#333d42', 1.12, 1.3, side);
       }
     }
   }

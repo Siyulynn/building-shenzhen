@@ -654,6 +654,8 @@ CPU-backed Canvas 2D; all four now fit the 3500 ms target.
 
 ## R21 — the opening view
 
+The same scenery permission applies to the 2D planning sheet. Generalized Copernicus relief, USGS Landsat 3 MSS water with modern fallback, river traces and the atlas's reconstructed market fabric are illustrative only. Preserve source credits. Campaign cells and orders alone control water crossings, eligibility, cost and inspection. In Land and while drawing, show the simulated water boundary. Suppress roofs where the player develops land. The guided opening points to the fields in area 2 at (387,380) and (387,381), outside the traced market.
+
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.

@@ -1,0 +1,133 @@
+/* Keep gaps between the plates transparent to map input. */
+#right-hud > #overlay {
+  display: contents;
+  --atlas-y: var(--dock-y);
+  --atlas-right: var(--edge);
+  --atlas-left: var(--dock-x);
+  --atlas-space: calc(100vw - var(--atlas-left) - 128px);
+}
+#overlay :is(.subjects, .viewbar, .atlas-zoom, .map-locate, .atlas-key, .atlas-status, .city-draft) {
+  position: fixed;
+  z-index: 3;
+  top: var(--atlas-y);
+  right: var(--atlas-right);
+  pointer-events: auto;
+}
+#overlay :is(.subjects, .camera-pair, .atlas-zoom, .map-locate, .atlas-key summary, .atlas-key section, .atlas-status, .city-draft, #locations, [data-act="jump"]) {
+  background: var(--guilloche), var(--paper);
+  box-shadow: 0 2px 0 #4125154d, 0 3px 6px #30140932;
+  border: 1px solid var(--maroon);
+  box-sizing: border-box;
+  padding: 3px;
+}
+#overlay :is(.subjects, .camera-pair) { display:flex; }
+#overlay .subjects {
+  left:var(--atlas-left); right:auto;
+  max-width:var(--atlas-space);
+  overflow-x:auto;
+  scrollbar-width:thin;
+}
+#overlay :is(.subjects, .camera-pair, .atlas-zoom) button, #overlay .atlas-key > summary, #overlay #locations button {
+  border:none;
+  box-shadow:none;
+  background:transparent;
+  font:600 13px/1.25 var(--prose);
+  color:var(--ink);
+  padding:5px 10px;
+  margin:0;
+  white-space:nowrap;
+  cursor:pointer;
+}
+#overlay .camera-pair button[disabled] { opacity:1; cursor:default; }
+#overlay [data-act="mapPlan"] { color:var(--blue); border-left:1px solid var(--rule); }
+#overlay button[aria-pressed=true] { background:var(--maroon); color:#fff8df; }
+#overlay [data-act="mapPlan"][aria-pressed=true] { background:var(--blue); }
+#overlay :is(.subjects, .camera-pair, .atlas-zoom, #locations) button:hover:enabled { background:var(--paper-3); color:var(--maroon); }
+#overlay .atlas-zoom { top:calc(var(--atlas-y) + 42px); padding:0; }
+#overlay .atlas-zoom button, #overlay button.map-locate {
+  display:block;
+  font:18px/1 var(--prose);
+  padding:0;
+  width:36px;
+  height:32px;
+}
+#overlay .atlas-zoom button + button { border-top:1px solid var(--rule); }
+#overlay button.map-locate { top:calc(var(--atlas-y) + 107px); width:38px; cursor:pointer; }
+#overlay #locations {
+  position:fixed; inset:calc(var(--atlas-y) + 42px) calc(var(--atlas-right) + 44px) auto auto;
+  margin:0;
+}
+#overlay #locations button { display:block; text-align:left; width:100%; min-height:32px; }
+#overlay .atlas-key { top:calc(var(--atlas-y) + 148px); z-index:4; pointer-events:none; }
+#overlay .atlas-key > summary {
+  margin-left:auto;
+  width:max-content;
+  border:1px solid var(--maroon);
+  box-shadow:0 2px 3px #4125154d;
+  background:var(--guilloche), var(--paper);
+  list-style:none;
+  padding:7px 10px;
+  pointer-events:auto;
+}
+#overlay .atlas-key[open] > summary { color:var(--paper); background:var(--maroon); }
+#overlay .atlas-key section {
+  margin-top:4px;
+  width:min(310px, 83vw);
+  max-height:calc(100vh - var(--atlas-y) - 212px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:9px 13px;
+  background:var(--paper);
+  pointer-events:auto;
+}
+#overlay .atlas-key .key summary { background:none; border:none; box-shadow:none; cursor:pointer; }
+#overlay .atlas-key .key > b { display:block; margin:8px 0 3px; font:700 14px var(--prose); color:var(--maroon); }
+#overlay .atlas-key .key div { font-size:13px; }
+#overlay .atlas-key select { width:100%; padding:4px; font:13px var(--prose); }
+#overlay .key i.sw { box-shadow:none; margin:0 3px 0 0; width:25px; }
+#overlay .key :is(.track, .street, .avenue, .railway) { --pen:#513e30; background:var(--pen); height:2px; border:none; }
+#overlay .key .planned { --pen:#245592; }
+#overlay .key .street, #overlay .key .avenue { border-block:1px solid var(--pen); background:#fff7dc; height:3px; }
+#overlay .key .avenue { height:5px; background:linear-gradient(#fff7dc 40%,var(--pen) 40% 60%,#fff7dc 60%); }
+#overlay .key .railway { height:8px; background:linear-gradient(transparent 38%,#382c22 38% 62%,transparent 62%),repeating-linear-gradient(90deg,#382c22 0 1px, transparent 1px 5px); }
+#overlay .key .works { background:repeating-linear-gradient(45deg,#b66b13 0 1px,#ecaa3766 1px 4px); }
+#overlay .key .queue-mark { border:2px dashed var(--red); background:transparent; }
+#overlay .key .proposal { background:#aec7da; border:1px solid #245592; }
+#overlay .key .reference { background:#b8c2d8; border:1px dashed #245592; }
+#overlay .atlas-status, #overlay .city-draft {
+  right:calc(var(--atlas-right) + 46px);
+  top:calc(var(--atlas-y) + 40px);
+  max-width:calc(100vw - 145px);
+  width:320px;
+  max-height:calc(100vh - var(--atlas-y) - 170px);
+  overflow:auto;
+  padding:9px 12px;
+  background:var(--paper);
+}
+#overlay .atlas-credit {
+  position:fixed;
+  inset:auto 3px 1px auto;
+  max-width:100%;
+  font:9px/1.1 "Segoe UI", sans-serif;
+  color:#564633;
+  background:#f9efd6b8;
+  pointer-events:none;
+}
+@media (max-width:930px) {
+  #overlay .viewbar [data-act="jump"] { position:absolute; right:46px; top:42px; white-space:nowrap; }
+  #overlay .atlas-credit { font-size:7px; }
+}
+@media (max-width:650px) {
+  #right-hud > #overlay { --atlas-space:calc(100vw - 160px); }
+  #overlay :is(.subjects, .camera-pair) button { font:600 12px/1.25 var(--prose); padding:5px; }
+  #overlay .atlas-credit { font-size:6px; }
+}
+@media (max-width:418px) {
+  #overlay :is(.subjects, .camera-pair) button { font-size:11px; padding-inline:3px; }
+  #right-hud > #overlay { --atlas-space:calc(100vw - 144px); }
+}
+
+#overlay .atlas-zoom {padding:0;width:38px}
+#overlay .atlas-zoom button {width:36px;height:31px;display:block}
+#overlay .subjects button[aria-pressed=true]:hover {background:var(--maroon);color:#fff8df}
+#overlay .subjects button[data-act="mapPlan"][aria-pressed=true] {background:#245592;color:#fff8df}
