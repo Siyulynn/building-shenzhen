@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
@@ -7,6 +7,7 @@ import { surface, LATTICE } from './campaign-relief.js';
 import { wild } from './campaign-horizon.js';
 import { verges } from './campaign-streets.js';
 import { paintRivers } from './campaign-river.js';
+import { cityAround } from './town-ground.js';
 import { developedCells, marketLanes, marketRing, marketStreets, settlementRings } from './old-town.js';
 
 type Brush = CanvasRenderingContext2D;
@@ -92,11 +93,11 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number, sl
 
 // RGB, opacity over the fields, relative relief, wet. Values are paint, not elevations.
 type Tone = readonly [number, number, number, number, number, number];
-const tones: Record<LandCoverClass | 'unknown' | 'worked', Tone> = {
+const tones: Record<LandCoverClass | 'unknown' | 'worked' | 'city', Tone> = {
   unknown: [179, 183, 171, 0, 0, 0], hill: [82, 116, 70, 255, 0, 0],
   upland: [130, 150, 84, 190, 0, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
   town: [176, 158, 112, 225, 0, 0], village: [150, 152, 94, 190, 0, 0],
-  transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0],
+  transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0], city: [147, 166, 113, 240, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
   tidal_flat: [144, 158, 132, 255, 0, 1],
 };
@@ -110,11 +111,16 @@ function smooth(t: number) {
 // slopes and shores so a recentered window never becomes a new coastline.
 function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
   const { width, height } = sc.state.grid, lc = slice.tick.landcover;
-  const worked = new Set(sc.state.cellWorks.map(c => c.cell));
+  const worked = new Set([...sc.state.cellWorks.map(c => c.cell), ...cellsOfRuns(sc.state.servicedLand, sc.state.grid)]);
+  const around = cityAround(sc.state);
   const at = (x: number, z: number) => {
     if (!lc || x < 0 || z < 0 || x >= width || z >= height) return tones.unknown;
     const cell = z * width + x;
-    return tones[worked.has(cell) ? 'worked' : landCoverAt(lc, cell) ?? 'unknown'];
+    const cover = landCoverAt(lc, cell) ?? 'unknown';
+    if (worked.has(cell)) return tones.worked;
+    const town = cover === 'lowland_farm' || cover === 'upland' ? around(cell) : 0;
+    // Fields fade into town ground as the city closes in.
+    return town ? tones[cover].map((v, n) => v + town * (tones.city[n]! - v)) as unknown as Tone : tones[cover];
   };
   const layer = document.createElement('canvas');
   layer.width = w / 5;

@@ -673,6 +673,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - `LivePlot` gains `form?: 'block' | 'podium'` and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
 - They are illustrative. No building stands for a real one; landmarks follow `special-buildings-policy.md`.
 
+**Fields give way (3D and 2D).** A field with city around it stops looking like a field. The test counts the 24 squares within two of it that the player has formed or paved: up to 5 it stays a field, from 12 it is town ground, and it fades between. No calendar year is involved.
+
+- Only farmland and upland change, and only as drawn. The land keeps its cover, its cost and its rules, and the Land layer still marks it as farmland.
+- Opening roads don't count, so the 1979 opening looks the same.
+- Formed squares draw worked ground, whether or not the save kept their works record.
+- A paved street at least half closed in carries cars instead of handcarts. Dirt opening roads keep their carts.
+- Village houses stay, and thicken as village floor grows (*R21*).
+
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.

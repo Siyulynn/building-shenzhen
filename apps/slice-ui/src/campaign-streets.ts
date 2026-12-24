@@ -4,6 +4,7 @@ import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from 
 import type { Scene } from './map.js';
 import type { Trees } from './campaign-trees.js';
 import { marketAt } from './old-town.js';
+import { cityAround } from './town-ground.js';
 import type { Kit } from './pilot/station-kit.js';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
@@ -128,6 +129,14 @@ function handcart(kit: Kit, x: number, z: number, dx: number, dz: number, pose: 
   figure(kit, at(3, 0), '#387689');
 }
 
+function car(kit: Kit, x: number, z: number, dx: number, dz: number, pose: number) {
+  const yaw = Math.atan2(dx, dz);
+  const paint = ['#b8483c', '#e4e0d4', '#3f6687', '#4a4f52', '#d9a53f'][Math.floor(pose * 97) % 5]!;
+  kit.box('#2f3131', x, .7, z, 2.7, .7, 5.2, yaw);
+  kit.box(paint, x, 1.35, z, 2.6, .9, 6, yaw);
+  kit.box('#3a4a52', x - dx * .4, 2.15, z - dz * .4, 2.3, .8, 3.1, yaw);
+}
+
 // Only the first uncompleted path cell gets a face. At an exact unit boundary
 // the cut starts on the incoming edge of the next cell, even if work then stalls.
 function workfronts(sc: Scene, cells: Set<number>, kit: Kit, index: ReturnType<typeof streets>) {
@@ -231,6 +240,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
   const index = streets(sc, slice);
   const { opening, rail, building, roads, network, meets } = index;
   workfronts(sc, cells, kit, index);
+  const around = cityAround(sc.state);
   const width = sc.state.grid.width;
   const { links, kind, pieces } = centrelines(sc, slice, roads, cells);
   const rank = ['track', 'street', 'avenue'];
@@ -309,7 +319,8 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
             && !building.has(cell) && !building.has(n) && noise(cell, n) < .35) {
             const pose = noise(n, cell + sc.state.date);
             const u = 19 + 62 * pose, sign = pose < .5 ? -1 : 1;
-            handcart(kit, x + dx * u - dz * sign * 4, z + dz * u + dx * sign * 4,
+            const ride = !opening.has(cell) && around(cell) >= .5 ? car : handcart;
+            ride(kit, x + dx * u - dz * sign * 4, z + dz * u + dx * sign * 4,
               dx * sign, dz * sign, pose);
           }
           const dirt = opening.has(cell);

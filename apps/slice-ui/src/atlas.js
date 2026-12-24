@@ -6,6 +6,7 @@ import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT
 import { deriveLiveCity } from './live-city.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
+import { cityAround } from './town-ground.js';
 import { developedCells, inTraced, oldHouses, settlementRings } from './old-town.js';
 import { readBundled } from './load.js';
 import xu from './xu.json';
@@ -109,6 +110,8 @@ export function prepareAtlas(scene, slice, modern) {
     const rectPath = (cells) => { const p = new Path2D(); for (let c of cells)
         p.rect(c % W, Math.floor(c / W), 1, 1); return p; };
     const region = rectPath(all), districts = areas.map(a => rectPath(a.cells)), farms = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c)));
+    // Field strips stop where the city has closed in. The Land layer still marks the farmland.
+    const around = cityAround(s), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5));
     const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
     const backdrop = new Path2D();
     backdrop.rect(-W, -W, 3 * W, 3 * W);
@@ -328,7 +331,7 @@ export function prepareAtlas(scene, slice, modern) {
         }
         if (!wide) {
             g.save();
-            g.clip(farms);
+            g.clip(fields);
             // Group field parcels into broad, lightly tilted strips, independent of the cell grid.
             g.translate(380, 372);
             g.rotate(-.108);
