@@ -118,6 +118,12 @@ describe('R13 B3 — tool flyouts, pre-flight and hover', () => {
     const f = renderFlyout(view(fac, { tool: 'facility' }));
     expect(f).toContain('400');
     expect(f).toContain('¥300,000');
+    for (const [type, unit] of [['clinic', '2,500 visits a month'], ['park', '2,500 people'], ['library', '8,000 people']] as const) {
+      const html = renderFlyout(view(fac, { tool: 'facility', opts: { ...view(fac, {}).ui.opts, facility: type } }));
+      expect(html).toContain(unit);
+      expect(html).toContain(S.T.monthlyCost.en);
+      expect(html).toContain(S.FACILITY[type]!.en);
+    }
   });
 
   it('warns before mouse-up when a zone has no cell with road access', () => {

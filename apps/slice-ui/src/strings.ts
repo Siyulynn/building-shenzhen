@@ -168,7 +168,11 @@ export const STRUCTURE: Readonly<Record<string, L>> = {
   water_source: l('水源', 'Water source'), power_source: l('电源', 'Power source'), facility: l('公共设施', 'Facility'),
   power_substation: l('变电站', 'Substation'), power_station: l('电厂', 'Power station'),
 };
-export const FACILITY: Readonly<Record<string, L>> = { school: l('学校', 'School') };
+export const FACILITY: Readonly<Record<string, L>> = { school: l('学校', 'School'), clinic: l('诊所', 'Clinic'), hospital: l('医院', 'Hospital'),
+  park: l('小公园', 'Small park'), library: l('图书馆', 'Library'), cultural_centre: l('文化中心', 'Cultural centre') };
+/** needs-and-mood §7: what a facility's capacity counts. */
+export const FACILITY_UNIT: Readonly<Record<string, L>> = { school: l('个学位', 'places'), clinic: l('人次/月', 'visits a month'), hospital: l('人次/月', 'visits a month'),
+  park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people') };
 /** needs-and-mood §4: who a residential zone is for. */
 export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
 /** R8d (§5.12): the road tiers. */
@@ -327,7 +331,10 @@ export const T = {
   organisationPosts: l('迁入单位的岗位', 'Posts of state organisations'), organisationsWaiting: l('等住房的单位岗位（全市）', 'Organisation posts waiting for flats (whole city)'),
   flatCost: l('市里每人造价', 'City cost per person housed'), dormHint: l('单位出钱盖宿舍，市里不花钱。', 'Employers pay for the dormitories; the city does not.'),
   noFamiliesWaiting: l('没有等房的家庭或单位', 'no families or organisations are waiting'),
-  facilities: l('公共设施', 'Facilities'), schoolPlaces: l('新增学位（不含1979年已有学校）', 'School places added since 1979'), clinicVisits: l('门诊量', 'Clinic visits'),
+  facilities: l('公共设施', 'Facilities'), schoolPlaces: l('新增学位（不含1979年已有学校）', 'School places added since 1979'), clinicVisits: l('新增门诊（人次/月）', 'Clinic visits added a month'),
+  leisurePlaces: l('新增公园可容人数', 'People new parks have room for'), culturePlaces: l('新增文化设施可容人数', 'People new cultural buildings have room for'),
+  monthlyCost: l('每月运行费', 'Running cost a month'), peopleGain: l('新增受益人数', 'People who gain'),
+  noGain: l('这一带的需求已经满足，建了也没人受益', 'This need is already met around here: nobody would gain'),
   policePosts: l('派出所', 'Police posts'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
   firms: l('企业', 'Firms'), pickArea: l('点击地图上的片区', 'Click an area on the map'),
   rapport: l('默契', 'Rapport'), standing: l('省里的信任', "Province's trust"), disciplineRisk: l('纪律风险', 'Discipline risk'),
@@ -656,7 +663,7 @@ export const T = {
   migrantsMood: l('外来人口情绪', "Migrants' mood"),
   jobsShort: l('岗位', 'Jobs'),
   needsTitle: l('心情与最缺的', 'Mood, and what is missing most'), cityMood: l('全市', 'Whole city'), notJudged: l('第一个月后才有结果', 'Known after the first month'),
-  needsHint: l('目前只作显示，还不影响游戏。学校、公园和商铺能改善服务；诊所、医院和文化设施以后才能建。', 'For now this only informs you; it does not change the game yet. Schools, parks and shops improve services. Clinics, hospitals and cultural buildings come later.'),
+  needsHint: l('目前只作显示，还不影响游戏。用“公共设施”工具建学校、诊所、医院、公园和文化设施；商铺和村里的摊贩也能满足休闲需要。', 'For now this only informs you; it does not change the game yet. Build schools, clinics, hospitals, parks and cultural buildings with the Facilities tool. Shops and village stalls cover leisure too.'),
   serviceGap: l('服务缺口', 'Service gap'),
   areaHeld: l('受制', 'Held'),
   // R13 B3/B4: verdict margins and the annual review definition
@@ -674,8 +681,8 @@ export const T = {
   tipWenjinduRoadBody: l('东门往东通向口岸的那条还是土路，运力很低。趁早用道路工具顺着原路拖一遍，升成街道或大道，往后出口货运才不会卡在半道上。',
     'The road running east from the market town to the border crossing is still a narrow track with low freight capacity. Drag along it with the Roads tool to upgrade it to a street or avenue before export traffic bottlenecks there.'),
   tipCorpsTitle: l('人要来了', 'People are coming'),
-  tipCorpsBody: l('居住区、公共设施和施工队都开放了。先盖住房，再接工人——人口面板里的“缺住房”往上走，就是有人被挡在城外。学校、诊所这类公共设施也别落下，企业招工看的就是这些。',
-    'Residential zones, facilities and contracting teams are open. Build housing before you bring in more workers: when Turned away rises in Population, people are being stopped at the gate. Do not skip facilities such as schools and clinics; firms look at them when they hire.'),
+  tipCorpsBody: l('居住区、公共设施和施工队都开放了。先盖住房，再接工人——人口面板里的“缺住房”往上走，就是有人被挡在城外。学校、诊所这类公共设施也别落下，人口面板会告诉你大家最缺什么。',
+    'Residential zones, facilities and contracting teams are open. Build housing before you bring in more workers: when Turned away rises in Population, people are being stopped at the gate. Do not skip facilities such as schools and clinics; the Population panel shows what people miss most.'),
   tipPowerTitle: l('电从哪里来', 'Where the power comes from'),
   tipPowerBody: l('购电和变电站开放了。城市只有一个电力池：买来的电、电厂和本地电源都汇进去，变电站再把电送到附近片区。留一点余量，新企业接进来才不会把老企业压低。',
     'Buying power and substations are open. The city runs one power pool: purchased power, stations and local plant all feed it, and substations deliver it to the areas nearby. Keep a spare margin so a new firm does not throttle the ones already running.'),

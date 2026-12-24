@@ -259,6 +259,8 @@ function spareGround(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, 
   }
 }
 
+/** Metres of the plain block that stands for each other facility. */
+const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital: 26, library: 14, cultural_centre: 20 };
 /** A generic school. It rises with the works and faces the road it is attached to. */
 function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
   const { at, size } = facing(x, z, front);
@@ -372,19 +374,36 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       school(kit, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress);
       continue;
     }
+    const type = s.kind === 'facility' ? order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility : undefined;
+    if (type === 'park') {
+      plinth(kit, x, z, 84, 84, 0);
+      kit.box('#8fa66a', x, .3, z, 84, .6, 84);
+      for (const [w, d] of [[84, 5], [5, 84]] as const) kit.box('#d9cba9', x, .62, z, w, .1, d);
+      if (progress === 1) {
+        kit.box('#b8332a', x, 4.6, z, 9, .8, 9);
+        for (const u of [-3.4, 3.4]) for (const w of [-3.4, 3.4]) kit.box('#c9ccc8', x + u, 2.4, z + w, .5, 4, .5);
+        for (let i = 0; i < 12; i++) {
+          const [sx, sz] = [i % 2 ? 1 : -1, i % 4 < 2 ? 1 : -1];
+          trees.add(x + sx * (10 + 26 * noise(s.cell, 500 + i)), z + sz * (10 + 26 * noise(s.cell, 520 + i)), 3 + 2 * noise(s.cell, 540 + i));
+        }
+      }
+      continue;
+    }
     plinth(kit, x, z, 68, 58, 0);
     kit.box('#a68d70', x, .25, z, 68, .5, 58);
-    const facility = s.kind === 'facility', h = 1 + progress * (facility ? 14 : 8);
-    const accent = facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
+    const facility = s.kind === 'facility', h = 1 + progress * (facility ? FACILITY_HEIGHT[type ?? ''] ?? 14 : 8);
+    const health = type === 'clinic' || type === 'hospital';
+    const accent = health ? '#a89f8c' : facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
     for (const side of [-1, 1]) {
       const bx = x + side * 16;
       if (s.kind === 'water_source') {
         kit.drum('#e1d0af', bx, h / 2, z, 13, h);
         kit.drum(accent, bx, h, z, 12, 1);
       } else {
-        kit.box('#e2c9a4', bx, h / 2, z, 25, h, 34);
+        kit.box(health ? '#e6e0d2' : '#e2c9a4', bx, h / 2, z, 25, h, 34);
         kit.box(accent, bx, h, z, 26, .9, 35);
         for (let level = 3; level < h; level += 4) kit.box(ink, bx, level, z, 20, 1.5, 34.4);
+        if (health && progress === 1) for (const [w, d] of [[9, 3], [3, 9]] as const) kit.box('#b8332a', bx, h + .7, z, w, .6, d);
         if (!facility) for (let i = -1; i <= 1; i++) {
           kit.drum(ink, bx + i * 7, h + 2, z, 1.7, 4);
           kit.box('#b9aca1', bx + i * 7, h + 4, z, .6, .6, 24);

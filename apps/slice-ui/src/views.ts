@@ -794,6 +794,17 @@ function peopleMean(s: GameState, of: (g: GameState['pops'][number]) => number |
 }
 const moodBand = (m: number): 'low' | 'mid' | 'high' => (m < 0.45 ? 'low' : m < 0.65 ? 'mid' : 'high');
 
+/** needs-and-mood §7: a facility's capacity in its own unit. */
+export function facilityCapacity(facility: string | undefined, capacity: number): L {
+  const unit = S.FACILITY_UNIT[facility ?? ''] ?? S.T.places;
+  return { zh: `${num(capacity)} ${unit.zh}`, en: `${num(capacity)} ${unit.en}` };
+}
+/** §8: what a facility costs a month once it opens: pay, service and upkeep. */
+export function facilityMonthly(s: GameState, slice: Slice, facility: string): number {
+  const W = slice.params.works, f = W?.facilities[facility];
+  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) + (f.yuan * W.maint_rate_year) / 12) : 0;
+}
+
 export interface MoodRow { label: L; mood: number; word: L; worst?: L }
 /** needs-and-mood §8: the city's mood, and each group's of an area with the need it misses most. Undefined before the first month. */
 export function moodView(s: GameState, slice: Slice, area: number): { city: MoodRow; groups: MoodRow[] } | undefined {
@@ -1382,10 +1393,9 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   const kindLabel = (kind: string, facility?: string): L => kind === 'facility'
     ? (S.FACILITY[facility ?? ''] ?? S.STRUCTURE.facility!)
     : (S.STRUCTURE[kind] ?? raw(kind));
-  const places = (cap: number): L => ({ zh: `${num(cap)} ${S.T.places.zh}`, en: `${num(cap)} ${S.T.places.en}` });
   if (builtSt) {
     const cap = builtSt.kind === 'power_substation' || builtSt.kind === 'power_station'
-      ? raw(`${num(builtSt.capacity)} kW`) : builtSt.capacity > 0 ? places(builtSt.capacity) : undefined;
+      ? raw(`${num(builtSt.capacity)} kW`) : builtSt.capacity > 0 ? facilityCapacity(builtSt.facility, builtSt.capacity) : undefined;
     v.structure = {
       kind: kindLabel(builtSt.kind, builtSt.facility), status: S.T.structureBuilt,
       ...(cap ? { capacity: cap } : {}),
@@ -1399,7 +1409,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
       : pl.kind === 'power_station' ? works?.power_station.capacity
       : pl.facility ? slice.params.works?.facilities?.[pl.facility]?.capacity : undefined;
     const capacity = cap === undefined ? undefined
-      : pl.kind === 'power_substation' || pl.kind === 'power_station' ? raw(`${num(cap)} kW`) : places(cap);
+      : pl.kind === 'power_substation' || pl.kind === 'power_station' ? raw(`${num(cap)} kW`) : facilityCapacity(pl.facility, cap);
     v.structure = {
       kind: kindLabel(pl.kind, pl.facility), status: S.T.structureBuilding,
       ...(capacity ? { capacity } : {}),
