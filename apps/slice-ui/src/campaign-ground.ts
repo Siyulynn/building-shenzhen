@@ -7,6 +7,7 @@ import { surface, LATTICE } from './campaign-relief.js';
 import { wild } from './campaign-horizon.js';
 import { verges } from './campaign-streets.js';
 import { paintRivers } from './campaign-river.js';
+import { developedCells, marketLanes, marketRing, marketStreets, settlementRings } from './old-town.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
@@ -239,6 +240,45 @@ function outside(ctx: Brush, slice: Slice, city: LiveCity, centre: (cell: number
   }
 }
 
+// Trodden earth under the traced settlements. Its edge fades into the fields. Developed cells keep their own ground.
+function settled(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) => Pair, market: boolean) {
+  const trace = (points: readonly Pair[]) => { for (const p of points) ctx.lineTo(...planToWorld(p, size)); };
+  const developed = developedCells(sc.state);
+  ctx.save();
+  ctx.beginPath();
+  for (const cell of city.cells) if (!developed.has(cell)) {
+    const [x, z] = centre(cell);
+    ctx.rect(x - 50, z - 50, size, size);
+  }
+  ctx.clip();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const ring of market ? [marketRing] : settlementRings) {
+    ctx.beginPath();
+    trace(ring);
+    ctx.closePath();
+    const earth = market ? '#b59d77' : '#b8a57a';
+    for (const [w, a] of [[34, '30'], [20, '48'], [8, '70']] as const) stroke(ctx, earth + a, w);
+    ctx.fillStyle = earth + (market ? 'ff' : 'd8');
+    ctx.fill();
+  }
+  if (market) {
+    ctx.fillStyle = '#d3bf98';
+    for (const lane of marketLanes) {
+      ctx.beginPath();
+      trace(lane);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (const street of marketStreets) {
+      ctx.beginPath();
+      trace(street);
+      stroke(ctx, '#8f7a5b', 10);
+      stroke(ctx, '#d9c7a1', 7.6);
+    }
+  }
+  ctx.restore();
+}
+
 export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const centre = (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
   const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
@@ -253,9 +293,11 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   ctx.translate(-left, -top);
   paddies(ctx, left, top, w, h, slice);
   wash(ctx, sc, slice, city, left, top, w, h);
+  settled(ctx, sc, city, centre, false);
   for (const plot of city.plots) yard(ctx, plot);
   alleys(ctx, city.plots, centre);
   verges(ctx, sc, slice, city.cells, noise);
+  settled(ctx, sc, city, centre, true);
   outside(ctx, slice, city, centre);
   paintRivers(ctx, left, top, w, h, noise);
 

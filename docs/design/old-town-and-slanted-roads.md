@@ -1,13 +1,31 @@
 # Plan: the old town in 3D, its edges, and slanted roads
 
 **Date:** 2026-12-24
-**Status:** plan. Nothing is built yet. It extends the order of work in [shared-road-cells.md](shared-road-cells.md).
+**Status:** steps 1 and 2 of the order below are built. Steps 3 to 6 are still a plan. It extends the order of work in [shared-road-cells.md](shared-road-cells.md).
 **Checked on:** the 2D rework now in `main` (202e8ba), at the start of a new game (January 1979). The empty old town was seen in 3D and the kinked roads in the wide 2D view. Slanted roads in 3D and close up in 2D have not been looked at yet; both views share the same curve code.
 **Earlier plans:** Part 4 of the [Shenzhenxu 3D plan](shenzhenxu-fabric-and-3d-plan.md) expects the atlas generators to move into a shared package later. This plan copies their output as scenery and doesn't replace that decision.
 
-## Why the market town disappears in 3D
+## Result
 
-It isn't drawn. The centre of 深圳墟 is [fields with a game road crossing them](modern-gap/old-town-3d-1979-before.jpg).
+The market town now stands in [3D](modern-gap/old-town-3d-1979-after.jpg) with its traced streets, and its neighbours carry on past the old edge in [2D](modern-gap/old-town-2d-1979-after.jpg) too.
+
+| 3D view at the old town, new game | Triangles before | After | Draw calls before | After |
+|---|---|---|---|---|
+| Default zoom | 132,670 | 194,416 | 6 | 11 |
+| Close | 101,690 | 117,028 | 9 | 14 |
+| Zoomed right out | 284,946 | 371,384 | 6 | 11 |
+
+Median frame times on Senpai's laptop were 6 to 15 ms before and 9 to 21 ms after. They vary between runs, so treat them as a rough guide. The widest zoom was already over the 250,000 triangle target and is now further over it.
+
+What differs from the plan:
+
+- The settlements' own fields and the pond strip weren't copied. The 3D view already paints fields there.
+- Four whole settlements were copied (3,217 houses) instead of a 400 m ring, which would have made a new hard edge.
+- A road that steps sideways by two squares at once still shows a bend. The road (广深公路, the Guangzhou–Shenzhen road) in the north-west does this three times. A smoother line would cut across land beside the road.
+
+## Why the market town disappeared in 3D
+
+It wasn't drawn. The centre of 深圳墟 is [fields with a game road crossing them](modern-gap/old-town-3d-1979-before.jpg).
 
 - The 2D map draws 1,785 old-town houses from the atlas (`apps/slice-ui/src/xu.json`). No 3D file reads that data.
 - `live-city.ts` places generic houses in a 3 × 3 patch around each named site and on squares whose 1979 land cover is town or village. It skips squares with a road. Of the 23 squares at least half inside the old town's outline, 10 carry an opening road, and of the other 13 only 1 is classed as town. The named site sits on the town's southern edge, so its patch barely helps. Only 3 squares get houses, 39 houses in all. No zone protection is involved.

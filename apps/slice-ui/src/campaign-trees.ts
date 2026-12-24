@@ -7,6 +7,8 @@ import { riverClearance } from './campaign-river.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { LivePlot } from './live-city.js';
 
+type Yard = Pick<LivePlot, 'id' | 'cell' | 'centre' | 'yaw' | 'width' | 'depth'>;
+
 // One instance includes the bole and all lobes. Tint the lower facets independently
 // of the sun, so even a crown seen against another crown has a dark skirt.
 function treeGeometry(tall: boolean, far: boolean) {
@@ -47,7 +49,7 @@ function fieldEdge(x: number, z: number, cell: number): [Pair, Pair] {
   return [knot(a, b), noise(cell, 115) < .58 ? knot(a + sign, b) : knot(a, b + sign)];
 }
 
-function clear(x: number, z: number, radius: number, plots: LivePlot[]) {
+function clear(x: number, z: number, radius: number, plots: Yard[]) {
   return plots.every(p => {
     const dx = x - p.centre[0], dz = z - p.centre[1], c = Math.cos(p.yaw), s = Math.sin(p.yaw);
     const u = c * dx + s * dz, v = -s * dx + c * dz;
@@ -69,10 +71,10 @@ export class Trees {
     batch.push({ x, z, radius, damp });
   }
 
-  plant(slice: Slice, grid: GridSize, cells: Set<number>, occupied: Set<number>, plots: LivePlot[]) {
+  plant(slice: Slice, grid: GridSize, cells: Set<number>, occupied: Set<number>, plots: Yard[]) {
     const cover = slice.tick.landcover;
     if (!cover) return;
-    const yards = new Map<number, LivePlot[]>();
+    const yards = new Map<number, Yard[]>();
     for (const plot of plots) {
       const row = yards.get(plot.cell) ?? [];
       row.push(plot);

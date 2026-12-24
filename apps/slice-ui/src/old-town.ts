@@ -1,0 +1,123 @@
+import { cellsOfRuns, landCoverAt, type GameState, type Slice } from '@sz/sim-core';
+import { planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
+import { riverClearance } from './campaign-river.js';
+import type { Scene } from './map.js';
+import { currentJoins, roadPieces, sampleLine, trackJoins } from './road-geometry.js';
+import market from './xu.json';
+import around from './xu-around.json';
+
+// Scenery only (city-building.md R21). The market town and the settlements beside it come from the
+// atlas at `lead`. They never reach the sim, land cover, costs, picks or saves.
+
+const metre = SHENZHEN.cell_m, width = SHENZHEN.width;
+const world = (p: readonly number[]) => planToWorld([p[0]!, p[1]!], metre) as Pair;
+const cellOf = (p: readonly number[]) => Math.floor(p[1]!) * width + Math.floor(p[0]!);
+
+/** One house. Width runs along the ridge and the front faces local +depth. Metres, except `plan`. */
+export interface OldHouse {
+  id: string; cell: number; plan: Pair; centre: Pair; yaw: number; width: number; depth: number;
+  floors: number; palette: number; market: boolean; arcade: boolean;
+}
+
+type Row = readonly (number | string)[];
+function house(id: string, i: number, row: Row, floors: number, isMarket: boolean): OldHouse {
+  const [x, y, yaw, w, d] = row as readonly number[], plan: Pair = [x!, y!];
+  return { id: `${id}:${i}`, cell: cellOf(plan), plan, centre: world(plan), yaw: yaw!, width: w! * metre, depth: d! * metre,
+    floors, palette: i % 7, market: isMarket, arcade: row[5] === 'frontage_main' };
+}
+const marketHouses = (market.roofs as Row[]).map((r, i) => house('market', i, r, r[6] as number, true));
+const nearby = around.settlements.flatMap(s =>
+  (s.houses as Row[]).map((r, i) => house(s.id, i, r, r[5] as number, false)));
+
+export const marketRing = market.ring as unknown as Pair[];
+export const settlementRings = around.settlements.map(s => s.ring as unknown as Pair[]);
+export const marketLanes = market.lanes as unknown as Pair[][];
+export const marketTheatre = market.theatre as unknown as Pair[];
+/** The two main streets, with 解放路 carried out to the western approach. */
+export const marketStreets = market.main.map((s, i) =>
+  [...(i ? [] : [[384.5, 376.5]]), ...s.points] as unknown as Pair[]);
+
+export function insideRing([x, y]: Pair, ring: readonly Pair[]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [a, b] = ring[i]!, [c, d] = ring[j]!;
+    if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a) inside = !inside;
+  }
+  return inside;
+}
+export const inMarket = (p: Pair) => insideRing(p, marketRing);
+/** The same test for a position in world metres. */
+export const marketAt = (x: number, z: number) => inMarket(worldToPlan([x, z], metre));
+
+/** Cells at least half covered by the traced settlements. Generic village houses stay off them. */
+export const tracedCells = (() => {
+  const cells = new Set<number>(), rings = [marketRing, ...settlementRings], n = 5;
+  const xs = rings.flat().map(p => p[0]), ys = rings.flat().map(p => p[1]);
+  for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) for (let x = Math.floor(Math.min(...xs)); x <= Math.max(...xs); x++) {
+    let hits = 0;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      if (rings.some(r => insideRing([x + (i + .5) / n, y + (j + .5) / n], r))) hits++;
+    }
+    if (hits * 2 >= n * n) cells.add(y * width + x);
+  }
+  return cells;
+})();
+export const inTraced = (p: Pair) => inMarket(p) || settlementRings.some(r => insideRing(p, r));
+
+/** Ground the player has zoned, formed or paved. Scenery gives way there. */
+export function developedCells(s: GameState) {
+  return new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.roads, ...s.zones.flatMap(z => cellsOfRuns(z.runs, s.grid))]);
+}
+
+/** Houses beside the market that stand clear of the opening roads, the railway and water. */
+const standing = new WeakMap<Slice['startNetwork'], OldHouse[]>();
+function clearOfRoutes(slice: Slice) {
+  const known = standing.get(slice.startNetwork);
+  if (known) return known;
+  const { routes } = slice.startNetwork, lines = new Map<number, [Pair, Pair][]>();
+  const roads = new Set(routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
+  for (const links of [currentJoins(roads, width), trackJoins(routes)]) {
+    for (const piece of roadPieces(links, width, () => 'street')) for (const line of piece.lines) {
+      const points = sampleLine(line).map(world), row = lines.get(piece.cell) ?? [];
+      for (let i = 1; i < points.length; i++) row.push([points[i - 1]!, points[i]!]);
+      lines.set(piece.cell, row);
+    }
+  }
+  const cover = slice.tick.landcover;
+  const houses = nearby.filter(h => {
+    const land = cover && landCoverAt(cover, h.cell);
+    if (land === 'pond' || land === 'water' || inMarket(h.plan)) return false;
+    const [x, z] = h.centre, reach = Math.hypot(h.width, h.depth) / 2;
+    if (riverClearance(x, z) <= reach) return false;
+    for (const dy of [-width, 0, width]) for (const dx of [-1, 0, 1]) for (const [a, b] of lines.get(h.cell + dx + dy) ?? []) {
+      const u = b[0] - a[0], v = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1)));
+      if (Math.hypot(x - a[0] - t * u, z - a[1] - t * v) < 11 + reach) return false;
+    }
+    return true;
+  });
+  standing.set(slice.startNetwork, houses);
+  return houses;
+}
+
+// Village plots carry about 1.6 floors when the game starts. Floors added since show as storeys.
+const OPENING_FLOORS = 1.65;
+function lifted(h: OldHouse, signal: number): OldHouse {
+  const extra = signal - OPENING_FLOORS;
+  if (extra <= 0) return h;
+  let k = 7;
+  for (const c of h.id) k = Math.imul(k ^ c.charCodeAt(0), 16777619);
+  const floors = Math.min(6, h.floors + Math.floor(extra + ((k >>> 0) % 997) / 997));
+  return floors === h.floors ? h : { ...h, floors };
+}
+
+/** The traced houses still standing, in the whole basin or in a window of cells. */
+export function oldHouses(scene: Scene, slice: Slice, window?: ReadonlySet<number>): OldHouse[] {
+  const s = scene.state, gone = developedCells(s);
+  for (const { cell } of [...scene.building, ...scene.structures, ...s.cellWorks]) gone.add(cell);
+  const stands = (h: OldHouse) => !gone.has(h.cell) && (!window || window.has(h.cell));
+  const area = new Map<number, number>();
+  for (const a of s.areas) for (const c of a.cells) if (tracedCells.has(c)) area.set(c, a.id);
+  return [...marketHouses.filter(stands),
+    ...clearOfRoutes(slice).filter(stands).map(h => lifted(h, scene.villages.get(area.get(h.cell) ?? -1) ?? 0))];
+}

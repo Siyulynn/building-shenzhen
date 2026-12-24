@@ -656,6 +656,14 @@ CPU-backed Canvas 2D; all four now fit the 3500 ms target.
 
 The same scenery permission applies to the 2D planning sheet. Generalized Copernicus relief, USGS Landsat 3 MSS water with modern fallback, river traces and the atlas's reconstructed market fabric are illustrative only. Preserve source credits. Campaign cells and orders alone control water crossings, eligibility, cost and inspection. In Land and while drawing, show the simulated water boundary. Suppress roofs where the player develops land. The guided opening points to the fields in area 2 at (387,380) and (387,381), outside the traced market.
 
+The traced market and the four settlements beside it are drawn in both views from one list (`old-town.ts`), on the same terms. `export-xu.mjs` copies them from the atlas: the market into `xu.json`, its neighbours into `xu-around.json`. The neighbours' outlines are September 1980 image picks with no claims, and their houses are generated, so all of it stays at `lead`.
+
+- A traced house gives way when its cell is zoned, formed, paved, under works or holds a structure. Generic village houses stay off the traced ground.
+- Inside the market the opening roads' strips are hidden and the traced streets drawn. The roads still count in the rules.
+- Neighbouring houses gain storeys as the area's village floor space grows. The market doesn't change.
+- **Slants.** `road-geometry.ts` eases a road that steps sideways by one or two cells and then runs on. Single corners, junctions, bridges and straight streets keep their centrelines. The widest pavement stays inside the road's own cells. Rules and saves don't change.
+- **3D widths.** Pavement is 9 m for a track, 16 m for a street and 30 m for an avenue. An arm at a junction takes the narrower of the two classes it joins.
+
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.

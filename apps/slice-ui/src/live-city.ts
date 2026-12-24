@@ -1,13 +1,15 @@
 import { cellsOfRuns, developableCells, isFormable, landCoverAt, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
-import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
+import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
+import { inTraced, oldHouses, type OldHouse } from './old-town.js';
 import type { XY } from './tools.js';
 
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot { cell: number }
-export interface LiveCity { cells: number[]; plots: LivePlot[] }
+/** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
+export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[] }
 
 // Local illustration noise: dropping one candidate never advances another's sequence.
 function sample(key: string): number {
@@ -129,7 +131,7 @@ function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, sign
 
 export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
   const { state } = scene, { grid } = state, { landcover, buildable } = slice.tick;
-  const city: LiveCity = { cells: [], plots: [] };
+  const city: LiveCity = { cells: [], plots: [], houses: [] };
   for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
     for (let x = Math.max(0, focus[0] - LIVE_RADIUS); x <= Math.min(grid.width - 1, focus[0] + LIVE_RADIUS); x++) {
       city.cells.push(cellIndex(x, y, grid));
@@ -192,5 +194,8 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), `cover-${area}`,
       `site:cover-${area}:${cell}`, core + near * .1 + (area === undefined ? 0 : scene.villages.get(area) ?? 0));
   }
+  // The traced town and its neighbours replace the generic houses wherever they stand.
+  city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
+  city.houses = oldHouses(scene, slice, new Set(city.cells));
   return city;
 }

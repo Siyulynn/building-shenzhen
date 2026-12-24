@@ -28,7 +28,7 @@ it('draws houses on open town and village land, once each, in every opening view
   const taken = new Set([...slice.startNetwork.routes.flatMap(r => r.cells), ...scene.roads]);
   for (const city of views) {
     expect(new Set(city.plots.map(p => p.id)).size).toBe(city.plots.length);
-    const housed = new Set(city.plots.map(p => p.cell));
+    const housed = new Set([...city.plots, ...city.houses].map(p => p.cell));
     const built = city.cells.filter(c => ['town', 'village'].includes(landCoverAt(slice.tick.landcover!, c) ?? '')
       && !taken.has(c) && playableAreaOf(scene.state, c) !== undefined);
     const empty = built.filter(c => !housed.has(c));

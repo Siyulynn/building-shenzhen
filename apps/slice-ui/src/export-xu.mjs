@@ -51,3 +51,24 @@ for (const row of roofs) assert(row.length===7&&row.every((n,i)=>i===5?typeof n=
 assert.equal(roofs.length,1785);assert.equal(names.length,27);assert.equal(streets.length,78)
 console.log({lanePolygons:lanes.length,main,namedStreets:names.length,claims,theatre})
 writeFileSync(new URL('xu.json',import.meta.url),JSON.stringify(data))
+
+// The settlements around the market, so the old town doesn't stop at its own outline. The envelopes
+// are September 1980 image picks. The atlas generator fills them, so no single house is a trace.
+const AROUND=['rail-market-edge','town-north-fabric','hubei-candidate-fabric','xiangxi-fabric']
+const settlements=AROUND.map(id=>{
+  const cover=plan.basin.cover.filter(a=>a.parent===id)
+  assert.equal(cover.length,1)
+  const pick=map.layers.area_picks.find(a=>a.id===id)
+  assert.deepEqual(pick.claims,[])
+  return {id,name:{zh:pick.name_zh,en:pick.name_en},date:pick.date,source:pick.source,locator:pick.locator,basis:pick.basis,
+    ring:cover[0].poly.rings[0].map(point),
+    houses:plan.buildings.filter(b=>b.parent===cover[0].id).map(b=>[...point([b.x,b.z]),Number(b.a.toFixed(4)),
+      Number((b.w/100).toFixed(4)),Number((b.d/100).toFixed(4)),b.floors])}
+})
+for(const s of settlements){
+  assert(s.houses.length>400&&s.houses.every(h=>h.length===6&&h.every(Number.isFinite)))
+  console.log(s.id,s.houses.length)
+}
+writeFileSync(new URL('xu-around.json',import.meta.url),JSON.stringify({status:'lead',claims:[],settlements,
+  note:{en:'Illustrative atlas scenery. The settlement outlines are read from a September 1980 image. The houses inside them are generated.',
+    zh:'图集示意景观。聚落范围按一九八〇年九月影像判读，范围内的房屋为程序生成。'}}))

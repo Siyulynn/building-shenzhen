@@ -6,6 +6,7 @@ import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT
 import { deriveLiveCity } from './live-city.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
+import { developedCells, inTraced, oldHouses, settlementRings } from './old-town.js';
 import { readBundled } from './load.js';
 import xu from './xu.json';
 import geo from './terrain.json';
@@ -58,6 +59,25 @@ export function prepareAtlas(scene, slice, modern) {
         const pt = (u, v) => [x + c * w * u - s * d * v, y + s * w * u + c * d * v];
         return { p: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5)]), ridge: path([pt(-.5, 0), pt(.5, 0)], false), shade: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, 0), pt(-.5, 0)]), role, arcade: path([pt(-.48, .4), pt(.48, .4)], false), color: ['#664f3f', '#604837', '#574236', '#745340', '#644537', '#664b3c', '#765c47'][i % 7] };
     });
+    // The settlements beside the market, in the same print as its roofs. One path per tint keeps panning light.
+    const nearRoofs = new Map(), nearShade = new Path2D(), nearEdge = new Path2D();
+    for (const h of oldHouses(scene, slice)) {
+        if (h.market) continue;
+        const c = Math.cos(h.yaw), n = Math.sin(h.yaw), w = h.width / 200, d = h.depth / 200;
+        const pt = (u, v) => [h.plan[0] + c * w * u - n * d * v, h.plan[1] + n * w * u + c * d * v];
+        const colour = ['#7a604c', '#735845', '#6a5141', '#86634e', '#775444', '#785b49', '#876b54'][h.palette];
+        if (!nearRoofs.has(colour)) nearRoofs.set(colour, new Path2D());
+        const roof = path([pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)]);
+        nearRoofs.get(colour).addPath(roof);
+        nearEdge.addPath(roof);
+        nearShade.addPath(path([pt(-1, -1), pt(1, -1), pt(1, 0), pt(-1, 0)]));
+    }
+    const nearGround = joined(settlementRings);
+    const roofTints = new Map();
+    for (const r of roofs) {
+        if (!roofTints.has(r.color)) roofTints.set(r.color, new Path2D());
+        roofTints.get(r.color).addPath(r.p);
+    }
     function edge(cells, same) {
         let p = new Path2D();
         for (let c of cells) {
@@ -79,13 +99,13 @@ export function prepareAtlas(scene, slice, modern) {
         path.rect(x - .5, y - .5, 1, 1);
     } return { ...a, path, outline: edge(a.cells, (_, n) => set.has(n)) }; });
     const formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
-    const developed = new Set([...formed, ...s.roads, ...s.zones.flatMap(q => cellsOfRuns(q.runs, s.grid))]);
+    const developed = developedCells(s);
     const openingFabric = new Path2D();
     openingFabric.rect(0, 0, W, s.grid.height);
     for (let c of developed)
         openingFabric.rect(c % W, Math.floor(c / W), 1, 1);
     const working = new Set(s.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell));
-    const built = all.filter(c => ['town', 'village', 'transport_yard'].includes(cover(c)) && !road.has(c) && !working.has(c) && !developed.has(c));
+    const built = all.filter(c => ['town', 'village', 'transport_yard'].includes(cover(c)) && !road.has(c) && !working.has(c) && !developed.has(c) && !inTraced(cell(c)));
     const rectPath = (cells) => { const p = new Path2D(); for (let c of cells)
         p.rect(c % W, Math.floor(c / W), 1, 1); return p; };
     const region = rectPath(all), districts = areas.map(a => rectPath(a.cells)), farms = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c)));
@@ -153,7 +173,7 @@ export function prepareAtlas(scene, slice, modern) {
         return paths;
     }
     const streetLinks = currentJoins(road, W);
-    const roadPrint = roadPaths(roadPieces(streetLinks, W, roadStyle));
+    const roadPrint = roadPaths(roadPieces(streetLinks, W, roadStyle, 0, undefined, scene.bridges));
     const planPrint = roadPaths(roadPieces(currentJoins(new Set(targetRoads.keys()), W), W, c => targetRoads.get(c).class));
     const railPrint = roadPaths(roadPieces(trackJoins(routes), W, () => 'rail')).get('rail');
     const bridgeBars = new Path2D();
@@ -474,7 +494,21 @@ export function prepareAtlas(scene, slice, modern) {
             g.save();
             g.clip(openingFabric, 'evenodd');
             if (!survey) {
-                fill(g, outline, wide ? '#382c21' : close ? '#d9c5a1' : '#493627');
+                // Trodden ground runs past the outline, so only the density of roofs marks the old town's edge.
+                for (const [w, a] of [[.5, '38'], [.24, '5c']]) {
+                    stroke(g, nearGround, '#d9c5a1' + a, w);
+                    stroke(g, outline, '#d9c5a1' + a, w);
+                }
+                fill(g, nearGround, wide ? '#a98f6fb0' : '#d9c5a1');
+                if (!wide) {
+                    for (const [colour, p] of nearRoofs)
+                        fill(g, p, colour);
+                    if (close)
+                        fill(g, nearShade, '#fce5b92b');
+                    if (scale > 78)
+                        stroke(g, nearEdge, '#4a392c', .5 * px);
+                }
+                fill(g, outline, wide ? '#5a4635' : close ? '#d9c5a1' : '#b89f7c');
                 if (close) {
                     fill(g, passages, '#fffae8');
                     for (let r of roofs) {
@@ -492,8 +526,8 @@ export function prepareAtlas(scene, slice, modern) {
                     g.save();
                     g.clip(outline);
                     fill(g, passages, '#decb9b9c');
-                    for (let r of roofs)
-                        fill(g, r.p, r.color);
+                    for (const [colour, p] of roofTints)
+                        fill(g, p, colour);
                     g.restore();
                 }
                 if (!wide) {

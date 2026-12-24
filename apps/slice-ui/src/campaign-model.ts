@@ -10,6 +10,8 @@ import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
 import { Trees } from './campaign-trees.js';
+import { houseModel } from './campaign-houses.js';
+import { developedCells, marketTheatre } from './old-town.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
@@ -196,7 +198,10 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     }
   }
   kit.sit(null);
-  trees.plant(slice, sc.state.grid, cells, occupied, city.plots);
+  // Nothing grows in the packed market. Its neighbours keep trees between their houses.
+  for (const h of city.houses) if (h.market) occupied.add(h.cell);
+  trees.plant(slice, sc.state.grid, cells, occupied, [...city.plots,
+    ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
   const near = lod.detailed(plots);
   windowLight(sc, slice, plots, kit);
@@ -209,7 +214,9 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   }
   kit.sit(null);
   faces.finish(model);
-  return model.add(kit.finish(), fabricModel([...near], p => levels.get(p)!), trees.finish());
+  const stage = marketTheatre[0]!, developed = developedCells(sc.state);
+  const theatre = !developed.has(Math.floor(stage[1]) * sc.state.grid.width + Math.floor(stage[0]));
+  return model.add(kit.finish(), fabricModel([...near], p => levels.get(p)!), trees.finish(), houseModel(city.houses, lod, theatre));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,
