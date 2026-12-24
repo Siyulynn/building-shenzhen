@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { addServicedLand, applyTurnAction, cellsOfRuns, roadJoins, zoneBuiltM2 } from '@sz/sim-core';
+import { addServicedLand, applyTurnAction, cellsOfRuns, netLand, roadClasses, roadJoins, roadLandM2, zoneBuiltM2 } from '@sz/sim-core';
 import { newSession } from '../src/controller.js';
 import { planGesture } from '../src/tools.js';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -56,7 +56,12 @@ it('lines the modern roads with buildings that stay in their cell and off the pa
   const roads = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...scene.roads]);
   const city = deriveLiveCity(scene, slice, [378, 376]), beside = city.plots.filter(p => roads.has(p.cell));
   expect(beside.length).toBeGreaterThan(200);
-  const { pieces } = centrelines(scene, slice, roads, new Set(beside.map(p => p.cell)));
+  const { pieces, links } = centrelines(scene, slice, roads, roads);
+  const { state } = session, land = netLand(state, slice.startNetwork), classes = roadClasses(state, slice.startNetwork);
+  expect(state.roadsApart!.length).toBeGreaterThan(100);
+  for (const [a, b] of state.roadsApart!) expect(links.get(a)!.includes(b) || links.get(b)!.includes(a)).toBe(false);
+  // the rules take one arm of land for every join drawn
+  for (const [c, ns] of links) expect(land(c)).toBe(10000 - roadLandM2(slice.startNetwork.roadWidthM![classes.get(c)!], ns.length));
   const lines = new Map(pieces.map(p => [p.cell, p]));
   for (const plot of beside) {
     const [ox, oz] = planToWorld(cellCentrePlan(...cellFromIndex(plot.cell, scene.state.grid)), SHENZHEN.cell_m);

@@ -11,10 +11,12 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
   Rng, addServicedLand, createInitialState, designateZone, isFormable, parseYM, runsOfCells,
-  saveGame, saveToJson, setRoadClass, type Intensity, type LandUse,
+  saveGame, saveToJson, setApart, setRoadClass, type Intensity, type LandUse,
 } from '@sz/sim-core';
+import { modernRoads, type MappedRoad } from './modernRoads.js';
 import { loadSlice, ROOT } from './slice.js';
 
+const ROADS_PATH = join(ROOT, 'apps/slice-ui/public/modern/core-basin-modern.json');
 const RASTER_PATH = join(ROOT, 'build/modern-core/core-basin-100m-raster.json');
 const OUT_PATH = join(ROOT, 'apps/slice-ui/public/modern/shenzhen-modern-100m-stress.json');
 const UI_SAVE_FORMAT = 'sz-slice-ui-save';
@@ -25,7 +27,7 @@ interface RasterCell {
 }
 
 export function buildModern100mStressSave(): {
-  json: string; roads: number; zones: number; formedCells: number; sharedCells: number; droppedBldgCellsOnRoad: number;
+  json: string; roads: number; folded: number; apart: number; zones: number; formedCells: number; sharedCells: number; droppedBldgCellsOnRoad: number;
 } {
   const slice = loadSlice();
   const raw = JSON.parse(readFileSync(RASTER_PATH, 'utf8')) as { cells: RasterCell[] };
@@ -45,13 +47,19 @@ export function buildModern100mStressSave(): {
   // 1. Roads: project modern arterials (rank 3 -> avenue, rank 2 -> street) onto the 100 m orthogonal grid
   const newRoads = new Set<number>();
   let sharedCells = 0, droppedBldgCellsOnRoad = 0;
+  const ranks = new Map(raw.cells.filter((c) => c.r >= 2 || startRoadSet.has(c.c)).map((c) => [c.c, Math.max(2, c.r)]));
+  for (const c of startRoadSet) if (!ranks.has(c)) ranks.set(c, 2);
+  // which cells a mapped road really connects, with two carriageways folded into one line (b&c §13.5)
+  const mapped = JSON.parse(readFileSync(ROADS_PATH, 'utf8')) as { roads: MappedRoad[] };
+  const main = modernRoads(mapped.roads, ranks, startRoadSet, W);
   for (const cell of raw.cells) {
-    if (cell.r < 2) continue;
+    if (cell.r < 2 || !main.cells.has(cell.c)) continue;
     const cls = cell.r >= 3 ? 'avenue' : 'street';
     if (!startRoadSet.has(cell.c)) newRoads.add(cell.c);
     setRoadClass(s, cell.c, cls);
   }
   s.roads = [...newRoads].sort((a, b) => a - b);
+  setApart(s, main.apart);
   const allRoads = new Set([...startRoadSet, ...s.roads]);
 
   // 2. Partition playable cells into parks, civic, and zoned urban blocks. A block may share its cell with a road
@@ -157,6 +165,8 @@ export function buildModern100mStressSave(): {
   return {
     json: JSON.stringify(body),
     roads: s.roads.length,
+    folded: main.folded,
+    apart: main.apart.size,
     zones: s.zones.length,
     formedCells: formedAll.length,
     sharedCells,
@@ -169,7 +179,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   mkdirSync(dirname(OUT_PATH), { recursive: true });
   writeFileSync(OUT_PATH, built.json + '\n', 'utf8');
   console.log(
-    `wrote ${OUT_PATH} (${built.roads} road cells, ${built.zones} zones, ${built.formedCells} formed cells, `
+    `wrote ${OUT_PATH} (${built.roads} road cells, ${built.folded} folded into a twin, ${built.apart} pairs kept apart, ${built.zones} zones, ${built.formedCells} formed cells, `
     + `${built.sharedCells} of them shared with a road, ${built.droppedBldgCellsOnRoad} building hectares still lost to roads, ${(built.json.length / 1024).toFixed(1)} kB)`,
   );
 }
