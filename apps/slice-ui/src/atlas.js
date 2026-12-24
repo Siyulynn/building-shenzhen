@@ -1,5 +1,5 @@
 // Read-only planning sheet. Cache geometry per game state, not per pointer event.
-import { deadEnds } from './road-tails.js';
+import { deadEnds } from './entrances.js';
 import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
 import { apartOf, openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
@@ -8,7 +8,7 @@ import { deriveLiveCity } from './live-city.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
 import { cityAround } from './town-ground.js';
-import { developedCells, inTraced, oldHouses, settlementRings } from './old-town.js';
+import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMouths, marketStreets, oldHouses, onMainStreet, settlementRings } from './old-town.js';
 import { readBundled } from './load.js';
 import xu from './xu.json';
 import geo from './terrain.json';
@@ -51,12 +51,13 @@ export function prepareAtlas(scene, slice, modern) {
     function stroke(g, p, col, width, dash = []) { g.strokeStyle = col; g.lineWidth = width; g.setLineDash(dash); g.stroke(p); g.setLineDash([]); }
     const hills = [50, 125, 250, 400].map(k => joined(geo.hills.filter(a => a[0] === k).map(a => a[1])));
     const contours = [false, true].map(b => joined(geo.contours.filter(a => (a[0] % 200 === 0) === b).map(a => a[1]), false));
-    const localWater = joined(geo.water.filter(r => !r.every(([x, y]) => x > 362 && x < 383 && y > 386 && y < 401))), outline = path(xu.ring), theatre = path(xu.theatre), passages = joined(xu.lanes), axes = joined(xu.main.map(r => r.points), false);
+    const localWater = joined(geo.water.filter(r => !r.every(([x, y]) => x > 362 && x < 383 && y > 386 && y < 401))), outline = path(xu.ring), theatre = path(xu.theatre), passages = joined(xu.lanes), axes = joined(marketStreets, false), mouths = joined(marketMouths), cleared = clearedRoofs(slice);
     const beyond = new Path2D();
     beyond.rect(0, 0, W, s.grid.height);
     beyond.addPath(outline);
     beyond.addPath(theatre);
-    const roofs = xu.roofs.map(([x, y, a, w, d, role, floors], i) => {
+    const roofs = xu.roofs.flatMap(([x, y, a, w, d, role, floors], i) => {
+        if (cleared.has(i)) return [];
         let c = Math.cos(a), s = Math.sin(a);
         const pt = (u, v) => [x + c * w * u - s * d * v, y + s * w * u + c * d * v];
         return { p: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5)]), ridge: path([pt(-.5, 0), pt(.5, 0)], false), shade: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, 0), pt(-.5, 0)]), role, arcade: path([pt(-.48, .4), pt(.48, .4)], false), color: ['#664f3f', '#604837', '#574236', '#745340', '#644537', '#664b3c', '#765c47'][i % 7] };
@@ -124,7 +125,7 @@ export function prepareAtlas(scene, slice, modern) {
         const x = c % W, y = Math.floor(c / W), a = Math.floor(x / 25), b = Math.floor(y / 25), id = b * 100 + a;
         if (!plots.has(id)) {
             let map = new Map(), city = deriveLiveCity(scene, slice, [25 * a + 12, 25 * b + 12]);
-            map.tails = city.tails;
+            map.entrances = city.entrances;
             for (let plot of city.plots) {
                 if (!map.has(plot.cell))
                     map.set(plot.cell, []);
@@ -134,29 +135,26 @@ export function prepareAtlas(scene, slice, modern) {
         }
         return plots.get(id).get(c) || [];
     }
-    // The earth lanes that carry paved dead ends on (city-building.md, "Where a road ends").
-    // Worked out only for the ends in view, and only when the buildings are drawn.
+    // Village entrances (city-building.md). Worked out only for the road ends in view, and only when the buildings are drawn.
     let deadCells;
-    const tailLines = new Map();
-    function tailLanes(left, top, right, bot) {
-        deadCells ||= [...deadEnds(scene, slice, all).ends.keys()];
-        const path = new Path2D();
+    const doors = new Map();
+    function entrancesIn(left, top, right, bot) {
+        deadCells ||= [...deadEnds(scene, slice, all).keys()];
+        const found = [];
         for (const c of deadCells) {
             const x = c % W, y = Math.floor(c / W);
             if (x < left - 3 || x > right + 3 || y < top - 3 || y > bot + 3) continue;
-            if (!tailLines.has(c)) {
+            if (!doors.has(c)) {
                 neighborhood(c);
                 // The shared block can't see far enough past its own edge.
                 const inside = [x % 25, y % 25].every(v => v > 2 && v < 22);
-                const tails = inside ? plots.get(Math.floor(y / 25) * 100 + Math.floor(x / 25)).tails : deriveLiveCity(scene, slice, [x, y]).tails;
-                tailLines.set(c, tails.filter(t => t[0][0] === x * 100 && t[0][1] === y * 100).map(t => t.map(p => worldToPlan(p, 100))));
+                const list = inside ? plots.get(Math.floor(y / 25) * 100 + Math.floor(x / 25)).entrances : deriveLiveCity(scene, slice, [x, y]).entrances;
+                const e = list.find(e => e.cell === c), plan = p => worldToPlan(p, 100);
+                doors.set(c, e && { street: path(e.path.map(plan), false), court: path(e.court.map(plan)), gate: e.gate && [plan(e.path[0]), e.along] });
             }
-            for (const [a, b, d] of tailLines.get(c)) {
-                path.moveTo(...a);
-                if (d) path.quadraticCurveTo(...b, ...d); else path.lineTo(...b);
-            }
+            if (doors.get(c)) found.push(doors.get(c));
         }
-        return path;
+        return found;
     }
     function curve(pts) {
         let p = new Path2D(), points = pts.filter(([x, y], i) => !i || i === pts.length - 1 || (x - pts[i - 1][0]) * (pts[i + 1][1] - y) !== (y - pts[i - 1][1]) * (pts[i + 1][0] - x));
@@ -201,7 +199,7 @@ export function prepareAtlas(scene, slice, modern) {
         }
         return paths;
     }
-    const streetLinks = currentJoins(road, W, apartOf(s));
+    const held = heldRoads(scene), streetLinks = drawnJoins(currentJoins(road, W, apartOf(s)), held);
     const roadPrint = roadPaths(roadPieces(streetLinks, W, roadStyle, 0, undefined, scene.bridges));
     const planPrint = roadPaths(roadPieces(currentJoins(new Set(targetRoads.keys()), W), W, c => targetRoads.get(c).class));
     const railPrint = roadPaths(roadPieces(trackJoins(routes), W, () => 'rail')).get('rail');
@@ -223,6 +221,8 @@ export function prepareAtlas(scene, slice, modern) {
     // Preserve the traced lanes on untouched parcels. New works that take a
     // sliver of the old-town outline get their road strip drawn over that area.
     const reclaimed = [...developed].filter(c => { const [x, y] = cell(c); return x >= 384 && x < 393 && y >= 371 && y < 380; });
+    // Opening roads that clip the outline are drawn whole. Only a street's own line stays hidden there.
+    for (const c of road) { const [x, y] = cell(c); if (!held.has(c) && !onMainStreet(c) && !developed.has(c) && x >= 384 && x < 393 && y >= 371 && y < 380) reclaimed.push(c); }
     const reclaimedMask = rectPath(reclaimed);
     const tracedMask = new Path2D();
     tracedMask.addPath(outline);
@@ -560,12 +560,10 @@ export function prepareAtlas(scene, slice, modern) {
                     g.restore();
                 }
                 if (!wide) {
-                    // Continue Jiefang to the edge of the western approach, outside the roofs.
-                    const connector = path([[384.5, 376.5], xu.main[0].points[0]], false);
-                    stroke(g, connector, '#584638', Math.max(.08, 2 * px) + 1.35 * px);
-                    stroke(g, connector, '#fff9de', Math.max(.08, 2 * px));
+                    stroke(g, mouths, '#473c2d', 1.3 * px);
                     stroke(g, axes, '#473c2d', Math.max(.07, 1.8 * px) + 1.3 * px);
                     stroke(g, axes, '#fff9de', Math.max(1.9 * px, .07));
+                    fill(g, mouths, '#fff9de');
                 }
                 fill(g, theatre, '#483529');
                 if (close) {
@@ -579,12 +577,20 @@ export function prepareAtlas(scene, slice, modern) {
             }
             g.restore();
         }
-        if (close && !land) {
-            const lanes = tailLanes(left, top, right, bot);
-            stroke(g, lanes, '#82552a', Math.max(2.4, scale * .07) / scale);
-            stroke(g, lanes, '#efdcae', Math.max(1.2, scale * .044) / scale);
+        if (close && !land) for (const e of entrancesIn(left, top, right, bot)) {
+            const w = Math.max(.06, 2 * px);
+            stroke(g, e.court, '#d9c5a15c', .1);
+            stroke(g, e.street, '#a08a66', w + 1.4 * px);
+            stroke(g, e.street, '#e6d6b2', w);
+            fill(g, e.court, '#e6d6b2');
+            if (e.gate) {
+                const [[x, y], [u, v]] = e.gate;
+                line(g, [[x + u * .1 - v * .09, y + v * .1 + u * .09], [x + u * .1 + v * .09, y + v * .1 - u * .09]], '#9c2f25', Math.max(.03, 2.4 * px));
+            }
         }
         drawRoads(g, scale, wide, survey, net);
+        // Open the road's rounded end onto the street that meets it.
+        if (close && !land && held.size) fill(g, mouths, '#fff9de');
         g.globalAlpha = 1;
         if (compare) {
             for (let a of zones) {

@@ -3,7 +3,7 @@ import { CLEARANCE, currentJoins, roadPieces, sampleLine, trackJoins, type RoadP
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import type { Trees } from './campaign-trees.js';
-import { marketAt } from './old-town.js';
+import { drawnJoins, heldRoads, marketAt, onMainStreet } from './old-town.js';
 import { cityAround, DENSE, zoneDensity } from './town-ground.js';
 import type { Kit } from './pilot/station-kit.js';
 
@@ -18,7 +18,8 @@ const pavementOf = (kind: string) => PAVEMENT[kind] ?? PAVEMENT.street!;
 
 /** Drawn centrelines in metres. Bridges keep the middle of their cell, where the piers stand. */
 export function centrelines(sc: Scene, slice: Slice, roads: ReadonlySet<number>, visible: Iterable<number>) {
-  const classes = roadClasses(sc.state, slice.startNetwork), links = currentJoins(roads, sc.state.grid.width, apartOf(sc.state));
+  const classes = roadClasses(sc.state, slice.startNetwork), 
+    links = drawnJoins(currentJoins(roads, sc.state.grid.width, apartOf(sc.state)), heldRoads(sc));
   const kind = (c: number) => classes.get(c) ?? 'street';
   return { links, kind, pieces: roadPieces(links, sc.state.grid.width, kind, 0, visible, sc.bridges) };
 }
@@ -248,11 +249,11 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
   // An arm takes the narrower of the two classes it joins.
   const spansOf = (c: number) => links.get(c)!.map(n =>
     pavementOf(rank.indexOf(kind(n)) < rank.indexOf(kind(c)) ? kind(n) : kind(c)));
-  // The opening roads cross the market on the grid. The traced streets stand in for them there.
-  const laid = new Set(sc.roads);
+  // A main street with only part of its line built on hides the rest of the grid's road among the houses.
+  const laid = new Set(sc.roads), held = heldRoads(sc);
   const traced = (cell: number) => {
     const [x, z] = centre(sc, cell);
-    return opening.has(cell) && !laid.has(cell) &&
+    return onMainStreet(cell) && opening.has(cell) && !laid.has(cell) &&
       [-50, -25, 0, 25, 50].some(u => [-50, -25, 0, 25, 50].some(v => marketAt(x + u, z + v)));
   };
   const straight = new Set<number>();
@@ -284,7 +285,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
   for (const piece of roadPieces(rail, width, () => 'railway', 0, cells))
     surface(kit, piece, null, '', 0, false, false, [0, 0]);
   for (const cell of cells) {
-    if (!rail.has(cell) && !network.has(cell)) continue;
+    if ((!rail.has(cell) && !network.has(cell)) || held.has(cell)) continue;
     const [x, z] = centre(sc, cell);
     const bridge = sc.bridges.has(cell) || building.get(cell);
     const built = roads.has(cell), y = bridge ? 2.6 : .37;
@@ -304,7 +305,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0) =>
         kit.stripe(color, [x + start * dx - offset * dz, z + start * dz + offset * dx],
           [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash);
-      if (network.has(cell) && meets(cell, n)) {
+      if (network.has(cell) && meets(cell, n) && (!held.has(n) || links.get(cell)?.includes(n))) {
         if (!built || !roads.has(n)) {
           strip(bridge ? '#ded6bc' : '#aa9779', y, 22, 0, 0, 10);
           strip(pavement, y + .16, 16, 0, 0, 8);

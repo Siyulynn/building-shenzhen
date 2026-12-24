@@ -659,7 +659,8 @@ The same scenery permission applies to the 2D planning sheet. Generalized Copern
 The traced market and the four settlements beside it are drawn in both views from one list (`old-town.ts`), on the same terms. `export-xu.mjs` copies them from the atlas: the market into `xu.json`, its neighbours into `xu-around.json`. The neighbours' outlines are September 1980 image picks with no claims, and their houses are generated, so all of it stays at `lead`.
 
 - A traced house gives way when its cell is zoned, formed, paved, under works or holds a structure. Generic village houses stay off the traced ground.
-- Inside the market the opening roads' strips are hidden and the traced streets drawn. The roads still count in the rules.
+- Inside the market, 解放路 and 人民北路 stand in for the opening roads on their line, and those strips are hidden. Each street runs on through the houses and widens to meet the road outside, so no road is cut off at the market's outline. Any other opening road that clips the outline is drawn whole.
+- The few traced houses standing on those joins are left out (`old-town.ts`). The atlas data doesn't change. If the player paves or develops a street's squares, their road is drawn instead. The roads still count in the rules throughout.
 - **Villages rebuild themselves.** As an area's village floor grows, its houses are replaced one by one on the same plots and lanes. The market doesn't change. The stage follows the area's floor ratio (village floor ÷ plot footprint), never a year:
   - up to 1.65, the opening's tiled houses;
   - from there to 5, a growing share are rebuilt with flat roofs, in a fixed order. At 3, the most the rules allow at medium enforcement, that is about four in ten, at two or three storeys;
@@ -717,12 +718,12 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Squares with houses, roads, works or structures keep what they have. So does anything beside a drawn river.
 - All of it is illustrative. No claim places any of these, no name is given, and nothing can be selected, bought or saved. Zoning or paving the square replaces it at once.
 
-**Where a road ends (3D and the close 2D map).** A paved road that stops within 200 m of a market or village lane carries on as a worn earth lane, instead of being cut off square. Dead ends away from old streets stay bare.
+**Village entrances (3D and the close 2D map).** A paved road that stops within 200 m of market or village houses ends in an entrance. Dead ends away from old streets stay bare.
 
-- It joins the nearest such lane that isn't back along the road, and a second one if it lies in a clearly different direction. If another road lies ahead across a gap of one or two squares, straight on or one square to the side, a lane crosses to it as well.
-- A lane leaves the pavement wide and narrows to a cart track. In 3D the road's end also gets a worn patch of earth.
-- A lane goes round houses with one gentle bend. If houses, water, a railway or unfinished works block every try, none is drawn.
-- It is drawing only and illustrative. The road still ends where the player stopped it: frontage, reach and cost don't change, and paving the gap replaces the lane.
+- The road keeps its full width to a square end. A narrow village street carries on from there to the nearest old house it can reach without crossing another building, water, a railway or unfinished works. If it can't reach any, nothing is drawn.
+- Where the street meets the houses there is a small forecourt, with a banyan and stalls if there is room. If the houses are within 60 m, the forecourt fills the whole gap.
+- Once the houses around it have mostly been rebuilt (four floors or more on average), an archway stands where the street leaves the road. It follows the houses, never a year, and carries no name. The market never gets one: the project's only notes on its gates are leads.
+- Modern Shenzhen villages suggested this arrangement. It is illustrative, with no claim, and drawing only: frontage, reach and cost don't change.
 
 **Trees (3D).** Besides the two general shapes and the park's lychee trees, there are three kinds, each tied to a place:
 

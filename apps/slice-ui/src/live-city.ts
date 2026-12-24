@@ -7,7 +7,7 @@ import type { FabricPlot } from './pilot/fabric.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { sampleLine } from './road-geometry.js';
 import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
-import { roadTails } from './road-tails.js';
+import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
 
 export const LIVE_RADIUS = 12;
@@ -20,8 +20,7 @@ export interface LivePlot extends FabricPlot {
   court?: true;
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
-/** `tails` are the earth lanes that carry paved dead ends on into the old streets, in world metres. */
-export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[]; tails: Pair[][] }
+export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[]; entrances: Entrance[] }
 
 // Local illustration noise: dropping one candidate never advances another's sequence.
 function sample(key: string): number {
@@ -251,7 +250,7 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
 
 export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
   const { state } = scene, { grid } = state, { landcover, buildable } = slice.tick;
-  const city: LiveCity = { cells: [], plots: [], houses: [], tails: [] };
+  const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [] };
   for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
     for (let x = Math.max(0, focus[0] - LIVE_RADIUS); x <= Math.min(grid.width - 1, focus[0] + LIVE_RADIUS); x++) {
       city.cells.push(cellIndex(x, y, grid));
@@ -343,8 +342,6 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
   city.houses = oldHouses(scene, slice, new Set(city.cells));
-  const sites = new Map(city.plots.filter(p => p.id.startsWith('site:')).map(p => [p.cell, p.id.split(':')[1]!]));
-  city.tails = roadTails(scene, slice, city, [...sites].flatMap(([cell, site]) =>
-    settlementLanes(site, planToWorld(cellCentrePlan(...cellFromIndex(cell, grid)), SHENZHEN.cell_m) as Pair)));
+  city.entrances = entrances(scene, slice, city);
   return city;
 }

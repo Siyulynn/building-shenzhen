@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
+import { STREET } from './entrances.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { surface, LATTICE } from './campaign-relief.js';
@@ -10,7 +11,7 @@ import { paintRivers } from './campaign-river.js';
 import { cityAround } from './town-ground.js';
 import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
-import { developedCells, marketLanes, marketRing, marketStreets, settlementRings } from './old-town.js';
+import { developedCells, marketLanes, marketMouths, marketRing, marketStreets, settlementRings } from './old-town.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
@@ -235,41 +236,33 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
   ctx.restore();
 }
 
-// Where a paved road stops: a worn patch of earth, and the lane that carries on from it.
-function tails(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) => Pair) {
+// Village entrances: a narrow street from the road's square end, and the forecourt it opens into.
+function doorsteps(ctx: Brush, city: LiveCity) {
   ctx.save();
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const cell of new Set(city.tails.map(t => Math.round(t[0]![1] / size) * sc.state.grid.width + Math.round(t[0]![0] / size)))) {
-    const [x, z] = centre(cell);
-    for (const [r, a] of [[26, '38'], [20, '58'], [15, '80']] as const) {
-      ctx.beginPath();
-      for (let i = 0; i < 14; i++) {
-        const t = i / 14 * Math.PI * 2, d = r * (.82 + .36 * noise(cell, i));
-        ctx.lineTo(x + Math.cos(t) * d, z + Math.sin(t) * d);
-      }
-      ctx.closePath();
-      ctx.fillStyle = '#b89f70' + a;
-      ctx.fill();
-    }
-  }
-  ctx.beginPath();
-  for (const [a, b, c] of city.tails) {
-    ctx.moveTo(...a!);
-    if (c) ctx.quadraticCurveTo(...b!, ...c); else ctx.lineTo(...b!);
-  }
-  stroke(ctx, '#a8906070', 15);
-  stroke(ctx, '#a08558', 9.6);
-  stroke(ctx, '#d6bd8e', 7.4);
-  // From the pavement's width down to the lane's.
-  for (const line of city.tails) {
-    const [a, b] = line as [Pair, Pair], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
-    const end = Math.min(l * .6, 48);
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'round';
+  const trace = (points: readonly Pair[], close = false) => {
     ctx.beginPath();
-    for (const [u, v] of [[0, 13], [15, 11], [end, 3.7], [end, -3.7], [15, -11], [0, -13]] as const) ctx.lineTo(a[0] + dx * u - dz * v, a[1] + dz * u + dx * v);
-    ctx.closePath();
-    ctx.fillStyle = '#d6bd8e';
+    for (const p of points) ctx.lineTo(...p);
+    if (close) ctx.closePath();
+  };
+  for (const e of city.entrances) {
+    const [edge, face] = e.gate ? ['#8b8578', '#c5bdab'] : ['#97825d', '#d3be94'];
+    trace(e.court, true);
+    stroke(ctx, edge + '40', 9);
+    stroke(ctx, edge, 1.6);
+    trace(e.path);
+    stroke(ctx, edge, STREET + 1.6);
+    stroke(ctx, face, STREET);
+    trace(e.court, true);
+    ctx.fillStyle = face;
     ctx.fill();
-    stroke(ctx, '#a0855890', 1.6);
+    // Worn paving.
+    for (let i = 0; i < 26; i++) {
+      const u = 26 * (noise(e.cell, i) - .5), v = 16 * (noise(i, e.cell) - .5);
+      ctx.fillStyle = noise(i, i + e.cell) < .5 ? '#fff3d01c' : '#6d5c3c1c';
+      ctx.fillRect(e.centre[0] + u - 2, e.centre[1] + v - 1.5, 4, 3);
+    }
   }
   ctx.restore();
 }
@@ -321,6 +314,13 @@ function settled(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) =
       trace(street);
       stroke(ctx, '#8f7a5b', 10);
       stroke(ctx, '#d9c7a1', 7.6);
+    }
+    for (const mouth of marketMouths) {
+      ctx.beginPath();
+      trace(mouth);
+      ctx.closePath();
+      ctx.fillStyle = '#d9c7a1';
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -442,7 +442,7 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city);
   leftovers(ctx, sc, slice, city, centre);
-  tails(ctx, sc, city, centre);
+  doorsteps(ctx, city);
   outside(ctx, slice, city, centre);
   paintRivers(ctx, left, top, w, h, noise);
 

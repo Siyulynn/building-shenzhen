@@ -35,9 +35,51 @@ export const marketRing = market.ring as unknown as Pair[];
 export const settlementRings = around.settlements.map(s => s.ring as unknown as Pair[]);
 export const marketLanes = market.lanes as unknown as Pair[][];
 export const marketTheatre = market.theatre as unknown as Pair[];
-/** The two main streets, with 解放路 carried out to the western approach. */
-export const marketStreets = market.main.map((s, i) =>
-  [...(i ? [] : [[384.5, 376.5]]), ...s.points] as unknown as Pair[]);
+// Where each main street leaves the houses, and the square side where the road outside begins.
+const joins: { to: Pair; along: Pair; half: number }[] = [{ to: [392, 375.5], along: [1, 0], half: .11 }, { to: [387.5, 377], along: [0, 1], half: .06 }];
+function joinLine(points: readonly Pair[], { to, along }: { to: Pair; along: Pair }): Pair[] {
+  const a = points.at(-1)!, b = points.at(-2)!, l = Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const h = Math.hypot(to[0] - a[0], to[1] - a[1]) * .4;
+  return sampleLine([a, [a[0] + (a[0] - b[0]) / l * h, a[1] + (a[1] - b[1]) / l * h], [to[0] - along[0] * h, to[1] - along[1] * h], to]);
+}
+const mainPoints = market.main.map(s => s.points as unknown as Pair[]);
+const joinLines = mainPoints.map((p, i) => joinLine(p, joins[i]!));
+/** The two main streets, carried out to the roads they join. 解放路 also runs to the western approach. */
+export const marketStreets = mainPoints.map((p, i) => [...(i ? [] : [[384.5, 376.5] as Pair]), ...p, ...joinLines[i]!.slice(1)]);
+/** The last stretch of each street, widening from its own width to the road's, as outlines. */
+export const marketMouths = joinLines.map((line, m) => {
+  const last = line.at(-1)!, left: Pair[] = [], right: Pair[] = [];
+  line.forEach(([x, y], i) => {
+    const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const near = Math.max(0, 1 - Math.hypot(last[0] - x, last[1] - y) / .45), half = .038 + (joins[m]!.half - .038) * near * near;
+    left.push([x - (b[1] - a[1]) / l * half, y + (b[0] - a[0]) / l * half]);
+    right.push([x + (b[1] - a[1]) / l * half, y - (b[0] - a[0]) / l * half]);
+  });
+  return [...left, ...right.reverse()];
+});
+
+// The opening roads these streets stand in for, and the road square that meets each one.
+const at = (x: number, y: number) => y * width + x;
+const standIns = [
+  { cells: [386, 387, 388, 389, 390, 391].map(x => at(x, 375)), entry: at(392, 375) },
+  { cells: [373, 374, 375, 376].map(y => at(387, y)), entry: at(387, 377) },
+];
+const streetCells = new Set(standIns.flatMap(s => s.cells));
+/** Opening road squares whose traced street is drawn instead: all of a street's, or none once any is built on. */
+export function heldRoads(scene: Scene): Set<number> {
+  const built = developedCells(scene.state), taken = (c: number) => built.has(c) || scene.building.some(b => b.cell === c);
+  const [kept, lost] = [standIns.filter(s => !s.cells.some(taken)), standIns.filter(s => s.cells.some(taken))];
+  const gone = new Set(lost.flatMap(s => s.cells));
+  return new Set(kept.flatMap(s => s.cells).filter(c => !gone.has(c)));
+}
+/** Is this an opening road on a traced street's line? */
+export const onMainStreet = (cell: number) => streetCells.has(cell);
+/** Road joins as drawn: held squares drop out, except where the road meets a street's mouth. */
+export function drawnJoins(links: ReadonlyMap<number, readonly number[]>, held: ReadonlySet<number>): ReadonlyMap<number, readonly number[]> {
+  if (!held.size) return links;
+  const meets = (c: number, n: number) => standIns.some(s => s.entry === c && s.cells.includes(n));
+  return new Map([...links].filter(([c]) => !held.has(c)).map(([c, ns]) => [c, ns.filter(n => !held.has(n) || meets(c, n))]));
+}
 
 export function insideRing([x, y]: Pair, ring: readonly Pair[]) {
   let inside = false;
@@ -102,6 +144,31 @@ function clearOfRoutes(slice: Slice) {
   return houses;
 }
 
+/** Traced market houses that stand on a street's join, or on an opening road that clips the outline. */
+const onJoins = new WeakMap<Slice['startNetwork'], Set<number>>();
+export function clearedRoofs(slice: Slice): Set<number> {
+  const known = onJoins.get(slice.startNetwork);
+  if (known) return known;
+  const roads = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
+  const lines: { line: Pair[]; half: (i: number, n: number) => number }[] = joinLines.map(line => ({ line, half: (i, n) => 4.6 + 7 * Math.max(0, i / n - .5) * 2 }));
+  for (const piece of roadPieces(drawnJoins(currentJoins(roads, width), streetCells), width, () => 'street'))
+    for (const line of piece.lines) lines.push({ line: sampleLine(line), half: () => 11.5 });
+  const points = lines.flatMap(({ line, half }) => line.slice(1).flatMap((b, i) => Array.from({ length: 13 }, (_, k) => {
+    const a = line[i]!, t = k / 12;
+    return { x: (a[0] + (b[0] - a[0]) * t) * metre, y: (a[1] + (b[1] - a[1]) * t) * metre, half: half(i + t, line.length - 1) };
+  }))).filter(p => p.x > 38300 && p.x < 39300 && p.y > 37100 && p.y < 37900);
+  const cleared = new Set<number>();
+  marketHouses.forEach((h, i) => {
+    const c = Math.cos(h.yaw), s = Math.sin(h.yaw);
+    if (points.some(p => {
+      const dx = p.x - h.plan[0] * metre, dy = p.y - h.plan[1] * metre;
+      return Math.hypot(Math.max(0, Math.abs(c * dx + s * dy) - h.width / 2), Math.max(0, Math.abs(c * dy - s * dx) - h.depth / 2)) < p.half;
+    })) cleared.add(i);
+  });
+  onJoins.set(slice.startNetwork, cleared);
+  return cleared;
+}
+
 // Village plots carry about 1.6 floors when the game starts.
 const OPENING_FLOORS = 1.65, ALL_REBUILT = 5, MOST_FLOORS = 8;
 /**
@@ -127,6 +194,7 @@ export function oldHouses(scene: Scene, slice: Slice, window?: ReadonlySet<numbe
   const stands = (h: OldHouse) => !gone.has(h.cell) && (!window || window.has(h.cell));
   const area = new Map<number, number>();
   for (const a of s.areas) for (const c of a.cells) if (tracedCells.has(c)) area.set(c, a.id);
-  return [...marketHouses.filter(stands),
+  const cleared = clearedRoofs(slice);
+  return [...marketHouses.filter((h, i) => !cleared.has(i) && stands(h)),
     ...clearOfRoutes(slice).filter(stands).map(h => lifted(h, scene.villages.get(area.get(h.cell) ?? -1) ?? 0))];
 }

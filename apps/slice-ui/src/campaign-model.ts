@@ -1,3 +1,4 @@
+import type { Entrance } from './entrances.js';
 import * as T from 'three';
 import { cellsOfRuns, isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -294,14 +295,49 @@ function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
   for (const u of [-6.4, 6.4]) box('#cdbb94', u, 2, 36.4, 1.6, 3.2, 1.6);
 }
 
+/** An archway where the village street leaves the road, and a banyan and stalls on the forecourt (city-building.md, "Village entrances"). */
+function entrance(kit: Kit, trees: Trees, e: Entrance, city: LiveCity) {
+  const [ax, az] = e.along, yaw = Math.atan2(-ax, -az), boxes = [...city.plots, ...city.houses];
+  const at = ([x, z]: Pair, ahead: number, side: number): Pair => [x + ax * ahead - az * side, z + az * ahead + ax * side];
+  const free = ([x, z]: Pair, room: number) => boxes.every(b => {
+    const dx = x - b.centre[0], dz = z - b.centre[1], c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+    return Math.abs(c * dx + s * dz) > b.width / 2 + room || Math.abs(c * dz - s * dx) > b.depth / 2 + room;
+  });
+  if (e.gate) {
+    const [a, b] = e.path as [Pair, Pair], here = at(a, Math.min(10, Math.hypot(b[0] - a[0], b[1] - a[1]) / 2), 0);
+    for (const side of [-7.6, -4.2, 4.2, 7.6]) {
+      const [x, z] = at(here, 0, side), tall = Math.abs(side) < 5 ? 9 : 6.6;
+      kit.box('#cfc6b2', x, tall / 2, z, 1, tall, 1, yaw);
+      kit.box('#a79d88', x, .6, z, 1.7, 1.2, 2.2, yaw);
+    }
+    kit.box('#b3392c', here[0], 7.4, here[1], 8.4, 1.5, .7, yaw);
+    // Three roofs, the middle one highest.
+    for (const [side, w, y] of [[0, 11, 9.4], [-6.4, 5, 7], [6.4, 5, 7]] as const) {
+      const [x, z] = at(here, 0, side);
+      kit.box('#3f6b52', x, y, z, w, .6, 3.4, yaw);
+      kit.box('#4d7d61', x, y + .6, z, w * .82, .7, 1.8, yaw);
+      kit.box('#c9a24a', x, y + 1.1, z, w * .74, .3, .5, yaw);
+    }
+  }
+  const shade = [-12, 12].map(side => at(e.centre, -2, side)).find(p => free(p, 4));
+  if (shade) trees.add(...shade, 5.6, false, 'banyan');
+  for (const [i, side] of [-8.5, 8.5].entries()) {
+    const p = at(e.centre, 2, side);
+    if (!free(p, 2.4) || (shade && Math.hypot(p[0] - shade[0], p[1] - shade[1]) < 5)) continue;
+    kit.box('#7a5a3c', p[0], .9, p[1], 2, .9, 3.4, yaw);
+    kit.box(i ? '#c4553f' : '#4a7d8c', p[0], 2.7, p[1], 3, .2, 4.2, yaw);
+  }
+}
+
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
-  const trees = new Trees(lod, city.plots, city.tails);
+  const trees = new Trees(lod, city.plots, city.entrances);
   const occupied = transport(sc, slice, cells, kit, trees, noise);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
+  for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   for (const s of sc.structures) {
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;
