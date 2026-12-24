@@ -1215,3 +1215,25 @@ No balance number moves: a test plays the same run with and without the `living`
 - **Rent is shared.** Market rent per m² rises about tenfold by 1984 in the historical run, but 2.5 people share each bed, so a
   migrant pays about ¥39 of the ¥84 they bring in. The housing score from step 3 charged each of them the whole bed; it now
   divides by crowding. That lifts migrants' shown mood only.
+
+## Pay and output reconciled
+
+The living-city review found pay above output. Cause: wages follow a dated path (up about 2.4 times by 1984), while a
+job outside the firms kept adding ¥50 a month (farming ¥30). Such jobs now add what they cost, at the start and as wages rise.
+
+| January 1984, seed 1 | Historical | Aggressive | Cautious |
+|---|---:|---:|---:|
+| Pay ÷ output, before | 1.34 | 1.55 | 2.10 |
+| Pay ÷ output, after | 0.95 | 1.07 | 1.07 |
+
+| Historical, end 1983 | Before | After | City record |
+|---|---:|---:|---:|
+| GDP, times 1979, seeds 1–4 | 6.1–6.8 | 7.5–8.0 | 6.7 |
+| Spending ÷ revenue, seeds 1–4 | 1.11–1.18 | 0.95–0.96 | 0.96 |
+| Yearly trade-off check, seeds 1–4 | 4, 4, 2, 3 of 4 | 4, 4, 3, 3 of 4 | |
+
+- All 22 checks pass on seeds 1 to 4. Every golden run moves: GDP, its sectors and, through the service and organisation
+  taxes, revenue. The richer historical run builds a little differently.
+- Loan repayments leave less money for projects in 16 of the 32 months checked, down from 21, because revenue is higher.
+- **Left open:** the processing factories. Their fee per job is fixed in yuan, so by 1984 it no longer covers the wage
+  (about ¥104 against ¥135). That is the remaining 7%. Raising it moves exports and the reviews, so it gets its own step.

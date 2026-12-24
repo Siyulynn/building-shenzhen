@@ -246,4 +246,4 @@ The user's [population spec v0.4](population-and-needs.md) and [review](../livin
 | University | After slice A's 1984–86 play works, since its first graduates take four years |
 | Save versions | The spec's v10 and v11 are taken; the next free number after 13 applies |
 
-**Order:** pay reconciled with output; the 1–30 scale and shadow budgets; rehousing before departure; then the feedback switch. Traffic and the playable neighbourhood test follow.
+**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets; rehousing before departure; then the feedback switch. Traffic and the playable neighbourhood test follow.

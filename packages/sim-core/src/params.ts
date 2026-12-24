@@ -110,7 +110,7 @@ export interface SliceParams {
   construction: { cost_per_m2: { standard_factory: number; dormitory: number; state_flats: number; shop_market: number } };
   projects: Record<string, ProjectParams>;
   teams: Record<string, { crew: number; mobilization_months: number; duration_months: number; cost_per_month: number }>;
-  gdp: { base_va_per_job_month: Record<Sector, number>; construction_va_ratio: number };
+  gdp: { base_va_per_job_month: Record<Sector, number>; construction_va_ratio: number; follows_wages?: boolean };   // follows_wages: a job's value rises with its sector's wage (phase1-slice §5.14)
   works?: WorksParams;                   // R2 (buildings-and-construction §13.2): absent = no works actions
   growth?: GrowthParams;                 // R3 (buildings-and-construction §13.3): absent = no organic growth
   power: { consumption: { hours_month: number; firm_load_factor: number; kwh_person_month: number; kwh_job_month: number } };

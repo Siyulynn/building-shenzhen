@@ -92,7 +92,10 @@ describe('R7 Turn 1 tells the truth: GDP', () => {
     // an idle first month: no work, every base job held but one, whose holder in a one-post-spare area died that month
     const empty = r.state.labour.jobs.filter((j) => j.filled < j.jobs);
     expect(empty.map((j) => j.jobs - j.filled)).toEqual([1]);
-    expect(r.state.history.gdp[0]).toBe(g0 - slice.params.gdp.base_va_per_job_month[empty[0]!.sector]);
+    // each held job at its value, which rises with its sector's wage (phase1-slice §5.14)
+    const { gdp, labour } = slice.params;
+    const held = r.state.labour.jobs.reduce((n, j) => n + j.filled * gdp.base_va_per_job_month[j.sector] * r.state.labour.wage[j.sector] / labour.wage_start[j.sector], 0);
+    expect(r.state.history.gdp[0]).toBeCloseTo(held, 4);
     expect(gdpNow(r.state, slice.params)).toBe(r.state.history.gdp[0]);
   });
 

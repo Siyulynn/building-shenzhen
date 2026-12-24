@@ -3,6 +3,7 @@
  * service, paid from the reserve, with the deficit rule for any shortfall; the state-bank project loan's card.
  * The month always closes with a balanced ledger before any card is answered.
  */
+import { valuePerJob } from './common.js';
 import {
   DEFICIT_CARD, DEFICIT_OPTIONS, LOAN_CARD, addObligation, baselineDue, borrowingCapacity, debtServiceAt,
   drawConstructionCredit, grantFactor, isLive, landFeeRate, loanSchedule, moneyForProjects, obligationDue, post,
@@ -83,7 +84,7 @@ export function finance(p: SliceParams, fc: FiscalContent) {
         const row = s.labour.jobs.find((x) => x.area === sp.area && x.sector === 'services');
         if (row && row.jobs > 0) staffed += sp.formal * (row.filled / row.jobs);
       }
-      revenue += post(s, 'tax', 'general', staffed * p.gdp.base_va_per_job_month.services * p.growth.services.tax_rate
+      revenue += post(s, 'tax', 'general', staffed * valuePerJob(s, p, 'services') * p.growth.services.tax_rate
         * P.collection_efficiency * r.tax.local_share, 'tax.services');
     }
     const orgs = s.labour.organisations, orgTax = p.households?.families?.organisations?.tax_rate ?? 0;   // needs-and-mood §4
@@ -93,7 +94,7 @@ export function finance(p: SliceParams, fc: FiscalContent) {
         const row = s.labour.jobs.find((x) => x.area === o.area && x.sector === 'state');
         if (row && row.jobs > 0) staffed += o.posts * (row.filled / row.jobs);
       }
-      revenue += post(s, 'tax', 'general', staffed * p.gdp.base_va_per_job_month.state * orgTax * P.collection_efficiency * r.tax.local_share, 'tax.organisations');
+      revenue += post(s, 'tax', 'general', staffed * valuePerJob(s, p, 'state') * orgTax * P.collection_efficiency * r.tax.local_share, 'tax.organisations');
     }
     revenue += post(s, 'tax', 'general', P.county_base_revenue_per_month, 'tax.county_base');
     revenue += post(s, 'grant', 'general', (P.provincial_base_grant_per_year / 12) * grantFactor(r, s.date)
