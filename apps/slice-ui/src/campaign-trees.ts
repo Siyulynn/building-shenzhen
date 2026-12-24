@@ -1,3 +1,4 @@
+import { onTail } from './road-tails.js';
 import * as T from 'three';
 import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type GridSize, type Pair } from '@sz/spatial';
@@ -91,7 +92,7 @@ export class Trees {
   private tall: Tree[] = [];
   private palms: Tree[] = [];
   private built = new Map<number, Yard[]>();
-  constructor(private lod: CampaignLod, plots: readonly Yard[] = []) {
+  constructor(private lod: CampaignLod, plots: readonly Yard[] = [], private lanes: readonly (readonly Pair[])[] = []) {
     for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
   }
 
@@ -104,6 +105,7 @@ export class Trees {
   }
 
   add(x: number, z: number, radius: number, damp = false, kind?: TreeKind) {
+    if (onTail(this.lanes, x, z, 1)) return;
     if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;
     const batch = kind === 'palm' ? this.palms : !kind && noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;
     batch.push({ x, z, radius, damp, ...(kind ? { kind } : {}) });

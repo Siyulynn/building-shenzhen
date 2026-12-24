@@ -1,3 +1,4 @@
+import { tailCells } from './road-tails.js';
 import { cellsOfRuns, landCoverAt, type Slice } from '@sz/sim-core';
 import type { LiveCity } from './live-city.js';
 import type { Scene } from './map.js';
@@ -16,7 +17,7 @@ export function spareLand(sc: Scene, slice: Slice, city: LiveCity, noise: (x: nu
   if (!cover) return out;
   const zones = new Map(state.zones.flatMap(z => cellsOfRuns(z.runs, state.grid).map(c => [c, z] as const)));
   const formed = new Set(cellsOfRuns(state.servicedLand, state.grid)), around = cityAround(state);
-  const taken = new Set([...city.plots.map(p => p.cell), ...city.houses.map(h => h.cell), ...slice.startNetwork.routes.flatMap(r => r.cells),
+  const taken = new Set([...city.plots.map(p => p.cell), ...city.houses.map(h => h.cell), ...tailCells(city.tails, state.grid.width), ...slice.startNetwork.routes.flatMap(r => r.cells),
     ...sc.roads, ...sc.building.map(b => b.cell), ...sc.structures.map(s => s.cell),
     ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell)]);
   for (const cell of city.cells) {

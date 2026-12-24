@@ -297,7 +297,7 @@ function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
-  const trees = new Trees(lod, city.plots);
+  const trees = new Trees(lod, city.plots, city.tails);
   const occupied = transport(sc, slice, cells, kit, trees, noise);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied);

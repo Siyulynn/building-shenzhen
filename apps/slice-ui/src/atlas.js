@@ -1,4 +1,5 @@
 // Read-only planning sheet. Cache geometry per game state, not per pointer event.
+import { deadEnds } from './road-tails.js';
 import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
 import { apartOf, openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
@@ -122,8 +123,9 @@ export function prepareAtlas(scene, slice, modern) {
     function neighborhood(c) {
         const x = c % W, y = Math.floor(c / W), a = Math.floor(x / 25), b = Math.floor(y / 25), id = b * 100 + a;
         if (!plots.has(id)) {
-            let map = new Map();
-            for (let plot of deriveLiveCity(scene, slice, [25 * a + 12, 25 * b + 12]).plots) {
+            let map = new Map(), city = deriveLiveCity(scene, slice, [25 * a + 12, 25 * b + 12]);
+            map.tails = city.tails;
+            for (let plot of city.plots) {
                 if (!map.has(plot.cell))
                     map.set(plot.cell, []);
                 map.get(plot.cell).push(plot);
@@ -131,6 +133,30 @@ export function prepareAtlas(scene, slice, modern) {
             plots.set(id, map);
         }
         return plots.get(id).get(c) || [];
+    }
+    // The earth lanes that carry paved dead ends on (city-building.md, "Where a road ends").
+    // Worked out only for the ends in view, and only when the buildings are drawn.
+    let deadCells;
+    const tailLines = new Map();
+    function tailLanes(left, top, right, bot) {
+        deadCells ||= [...deadEnds(scene, slice, all).ends.keys()];
+        const path = new Path2D();
+        for (const c of deadCells) {
+            const x = c % W, y = Math.floor(c / W);
+            if (x < left - 3 || x > right + 3 || y < top - 3 || y > bot + 3) continue;
+            if (!tailLines.has(c)) {
+                neighborhood(c);
+                // The shared block can't see far enough past its own edge.
+                const inside = [x % 25, y % 25].every(v => v > 2 && v < 22);
+                const tails = inside ? plots.get(Math.floor(y / 25) * 100 + Math.floor(x / 25)).tails : deriveLiveCity(scene, slice, [x, y]).tails;
+                tailLines.set(c, tails.filter(t => t[0][0] === x * 100 && t[0][1] === y * 100).map(t => t.map(p => worldToPlan(p, 100))));
+            }
+            for (const [a, b, d] of tailLines.get(c)) {
+                path.moveTo(...a);
+                if (d) path.quadraticCurveTo(...b, ...d); else path.lineTo(...b);
+            }
+        }
+        return path;
     }
     function curve(pts) {
         let p = new Path2D(), points = pts.filter(([x, y], i) => !i || i === pts.length - 1 || (x - pts[i - 1][0]) * (pts[i + 1][1] - y) !== (y - pts[i - 1][1]) * (pts[i + 1][0] - x));
@@ -552,6 +578,11 @@ export function prepareAtlas(scene, slice, modern) {
                 stroke(g, outline, '#48342f', 1.15 * px);
             }
             g.restore();
+        }
+        if (close && !land) {
+            const lanes = tailLanes(left, top, right, bot);
+            stroke(g, lanes, '#82552a', Math.max(2.4, scale * .07) / scale);
+            stroke(g, lanes, '#efdcae', Math.max(1.2, scale * .044) / scale);
         }
         drawRoads(g, scale, wide, survey, net);
         g.globalAlpha = 1;

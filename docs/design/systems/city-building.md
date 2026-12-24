@@ -717,6 +717,13 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Squares with houses, roads, works or structures keep what they have. So does anything beside a drawn river.
 - All of it is illustrative. No claim places any of these, no name is given, and nothing can be selected, bought or saved. Zoning or paving the square replaces it at once.
 
+**Where a road ends (3D and the close 2D map).** A paved road that stops within 200 m of a market or village lane carries on as a worn earth lane, instead of being cut off square. Dead ends away from old streets stay bare.
+
+- It joins the nearest such lane that isn't back along the road, and a second one if it lies in a clearly different direction. If another road lies ahead across a gap of one or two squares, straight on or one square to the side, a lane crosses to it as well.
+- A lane leaves the pavement wide and narrows to a cart track. In 3D the road's end also gets a worn patch of earth.
+- A lane goes round houses with one gentle bend. If houses, water, a railway or unfinished works block every try, none is drawn.
+- It is drawing only and illustrative. The road still ends where the player stopped it: frontage, reach and cost don't change, and paving the gap replaces the lane.
+
 **Trees (3D).** Besides the two general shapes and the park's lychee trees, there are three kinds, each tied to a place:
 
 - **Banyans**, wide and low, among village houses: at most one to a square.

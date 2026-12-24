@@ -235,6 +235,45 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
   ctx.restore();
 }
 
+// Where a paved road stops: a worn patch of earth, and the lane that carries on from it.
+function tails(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) => Pair) {
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const cell of new Set(city.tails.map(t => Math.round(t[0]![1] / size) * sc.state.grid.width + Math.round(t[0]![0] / size)))) {
+    const [x, z] = centre(cell);
+    for (const [r, a] of [[26, '38'], [20, '58'], [15, '80']] as const) {
+      ctx.beginPath();
+      for (let i = 0; i < 14; i++) {
+        const t = i / 14 * Math.PI * 2, d = r * (.82 + .36 * noise(cell, i));
+        ctx.lineTo(x + Math.cos(t) * d, z + Math.sin(t) * d);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#b89f70' + a;
+      ctx.fill();
+    }
+  }
+  ctx.beginPath();
+  for (const [a, b, c] of city.tails) {
+    ctx.moveTo(...a!);
+    if (c) ctx.quadraticCurveTo(...b!, ...c); else ctx.lineTo(...b!);
+  }
+  stroke(ctx, '#a8906070', 15);
+  stroke(ctx, '#a08558', 9.6);
+  stroke(ctx, '#d6bd8e', 7.4);
+  // From the pavement's width down to the lane's.
+  for (const line of city.tails) {
+    const [a, b] = line as [Pair, Pair], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+    const end = Math.min(l * .6, 48);
+    ctx.beginPath();
+    for (const [u, v] of [[0, 13], [15, 11], [end, 3.7], [end, -3.7], [15, -11], [0, -13]] as const) ctx.lineTo(a[0] + dx * u - dz * v, a[1] + dz * u + dx * v);
+    ctx.closePath();
+    ctx.fillStyle = '#d6bd8e';
+    ctx.fill();
+    stroke(ctx, '#a0855890', 1.6);
+  }
+  ctx.restore();
+}
+
 // Outside playable coverage: scrub or water by the modern relief, with no crop or house implied.
 function outside(ctx: Brush, slice: Slice, city: LiveCity, centre: (cell: number) => Pair) {
   const cover = slice.tick.landcover;
@@ -403,6 +442,7 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city);
   leftovers(ctx, sc, slice, city, centre);
+  tails(ctx, sc, city, centre);
   outside(ctx, slice, city, centre);
   paintRivers(ctx, left, top, w, h, noise);
 
