@@ -3,6 +3,7 @@
  * the start network's `roadWidthM`; never saved. Without widths a road takes its whole cell.
  */
 import { roadClasses } from './freight.js';
+import { roadJoins } from './network.js';
 import { ROAD_CLASSES, type RoadClass } from './params.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState } from './state.js';
@@ -12,12 +13,6 @@ export const CELL_M = 100;
 export const CELL_M2 = CELL_M * CELL_M;
 /** The m² of a cell that can be zoned, formed and built on. */
 export type CellLand = (cell: number) => number;
-
-/** The road cells each road cell joins. Today every pair of touching road cells joins. */
-export function roadJoins(cells: { has(cell: number): boolean }, cell: number, width: number): number[] {
-  const x = cell % width;
-  return [cell - width, cell + width, ...(x > 0 ? [cell - 1] : []), ...(x + 1 < width ? [cell + 1] : [])].filter((n) => cells.has(n));
-}
 
 /** The m² a road `w` metres wide takes in a cell where it joins `joins` sides: the middle square and an arm to each side. */
 export const roadLandM2 = (w: number, joins: number) => Math.round(w * w + joins * (CELL_M / 2 - w / 2) * w);

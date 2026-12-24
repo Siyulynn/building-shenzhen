@@ -9,6 +9,7 @@ import {
 import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type RoadClass, type SliceParams, type StructureWorksParams, type WorksParams } from './params.js';
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
 import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
+import { roadJoins } from './network.js';
 import { zoneBuiltM2 } from './growth.js';
 import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
@@ -387,7 +388,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
   if (run.length) segments.push(run);
   if (!segments.length) throw new SimValidationError('road_no_new', 'that drag adds no new road');
   // either end of each segment may touch the network (R4.5): one drawn toward it is reversed, so it is built outward
-  const touches = (c: number) => neighbours(c, s.grid.width, s.grid.height).some((n) => roads.has(n) || queued.has(n));
+  const touches = (c: number) => roadJoins({ has: (n) => roads.has(n) || queued.has(n) }, c, s.grid.width).length > 0;
   const oriented = segments.map((seg) => {
     if (upgrades.has(seg[0]!) || touches(seg[0]!)) return seg;
     if (upgrades.has(seg[seg.length - 1]!) || touches(seg[seg.length - 1]!)) return [...seg].reverse();
@@ -643,7 +644,7 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       if (i >= o.path!.length) return 0;
       const next = o.path![i]!.cell;
       const started = i > 0 || o.unitsDone > 0 || o.path![i]!.upgrade === true;
-      return started || neighbours(next, s.grid.width, s.grid.height).some((n) => roads.has(n)) ? left : 0;
+      return started || roadJoins(roads, next, s.grid.width).length ? left : 0;
     }
     const pl = o.placement!;
     // R13.1: a road built beside a waiting structure attaches it without re-issuing the order

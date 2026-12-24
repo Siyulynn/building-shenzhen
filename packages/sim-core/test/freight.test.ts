@@ -28,12 +28,12 @@ describe('R8d widest paths', () => {
     // a track runs along row 0 and a street along row 2, each joined to both ends
     const cap = new Map<number, number>([[5, C.avenue.capacity_t_month], [9, C.avenue.capacity_t_month]]);
     for (let x = 0; x < 5; x++) { cap.set(x, C.track.capacity_t_month); cap.set(10 + x, C.street.capacity_t_month); }
-    const { width, via } = widestPaths(5, 3, cap, [5]);
+    const { width, via } = widestPaths(5, cap, [5]);
     expect(width.get(9)).toBe(C.street.capacity_t_month);                    // along the street, not the track
     expect(cap.get(via.get(9)!)).toBe(C.street.capacity_t_month);            // the weakest cell is a street cell
     // without the street, the track is the only way
     for (let x = 0; x < 5; x++) cap.delete(10 + x);
-    expect(widestPaths(5, 3, cap, [5]).width.get(9)).toBe(C.track.capacity_t_month);
+    expect(widestPaths(5, cap, [5]).width.get(9)).toBe(C.track.capacity_t_month);
   });
 });
 

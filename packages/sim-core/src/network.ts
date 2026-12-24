@@ -15,6 +15,19 @@ function neighbours(cell: number, { width, height }: Grid): number[] {
   return out;
 }
 
+/**
+ * The road cells that `cell` joins (b&c §13.5). The one answer for reach, utilities, freight, works, net land and
+ * both drawings. A building or zone beside a road doesn't join it: that is frontage. Today every touching pair joins.
+ */
+export function roadJoins(roads: { has(cell: number): boolean }, cell: number, width: number): number[] {
+  const x = cell % width, out: number[] = [];
+  if (roads.has(cell - width)) out.push(cell - width);
+  if (roads.has(cell + width)) out.push(cell + width);
+  if (x > 0 && roads.has(cell - 1)) out.push(cell - 1);
+  if (x + 1 < width && roads.has(cell + 1)) out.push(cell + 1);
+  return out;
+}
+
 function checkCell(cell: number, grid: Grid) {
   if (!Number.isSafeInteger(cell) || cell < 0 || cell >= grid.width * grid.height) throw new Error(`invalid network cell ${cell}`);
 }
@@ -27,8 +40,8 @@ export function roadNetwork(grid: Grid, roadCells: Iterable<number>): RoadNetwor
     if (component.has(first)) continue;
     const queue = [first];
     component.set(first, first);
-    for (let i = 0; i < queue.length; i++) for (const c of neighbours(queue[i]!, grid)) {
-      if (roads.has(c) && !component.has(c)) { component.set(c, first); queue.push(c); }
+    for (let i = 0; i < queue.length; i++) for (const c of roadJoins(roads, queue[i]!, grid.width)) {
+      if (!component.has(c)) { component.set(c, first); queue.push(c); }
     }
   }
   return { grid, component };

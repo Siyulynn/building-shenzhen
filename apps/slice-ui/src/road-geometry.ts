@@ -1,3 +1,4 @@
+import { roadJoins } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 
 type Links = ReadonlyMap<number, readonly number[]>;
@@ -14,16 +15,9 @@ export interface RoadPiece {
 /** Half the widest drawn road, in cells. A slant keeps this far inside its own cells. */
 export const CLEARANCE = .18;
 
-/** Replace this adapter when the save records explicit road connections. */
+/** Every road cell's joins, as the rules have them. */
 export function currentJoins(cells: ReadonlySet<number>, width: number): Links {
-  const links = new Map<number, number[]>();
-  for (const c of cells) {
-    const neighbours = [c - width, c + width];
-    if (c % width > 0) neighbours.push(c - 1);
-    if (c % width < width - 1) neighbours.push(c + 1);
-    links.set(c, neighbours.filter(n => cells.has(n)));
-  }
-  return links;
+  return new Map([...cells].map(c => [c, roadJoins(cells, c, width)]));
 }
 
 /** Rail connections follow the ordered tracks, including when two tracks touch. */

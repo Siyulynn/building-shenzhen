@@ -4,6 +4,7 @@
  * each area's flow is the lower of its demand, its path's weakest cell and its pro-rata share of the gateway.
  * Everything here is recomputed from state and content, never stored.
  */
+import { roadJoins } from './network.js';
 import { ROAD_CLASSES, type FreightParams, type RoadClass, type RoadClassParams, type SliceParams } from './params.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork, StartSite } from './sites.js';
@@ -87,15 +88,6 @@ export function setRoadClass(s: GameState, cell: number, k: RoadClass): void {
 
 // ---- the widest path ----
 
-const neighbours = (c: number, w: number, h: number) => {
-  const out: number[] = [], x = c % w;
-  if (x > 0) out.push(c - 1);
-  if (x + 1 < w) out.push(c + 1);
-  if (c >= w) out.push(c - w);
-  if (c < w * (h - 1)) out.push(c + w);
-  return out;
-};
-
 /** A max-heap of [width, cell]: widest first, then the lower cell, so the search is deterministic. */
 class Heap {
   private a: [number, number][] = [];
@@ -127,7 +119,7 @@ class Heap {
  * Widest paths from `sources` over the cells of `cap` (4-connected): each reached cell's width is the largest, over
  * paths from a source, of the path's weakest cell; `via` is the weakest cell on that path.
  */
-export function widestPaths(width: number, height: number, cap: ReadonlyMap<number, number>, sources: Iterable<number>):
+export function widestPaths(width: number, cap: ReadonlyMap<number, number>, sources: Iterable<number>):
   { width: Map<number, number>; via: Map<number, number> } {
   const best = new Map<number, number>(), via = new Map<number, number>(), heap = new Heap(), done = new Set<number>();
   for (const c of [...sources].sort((a, b) => a - b)) {
@@ -139,9 +131,9 @@ export function widestPaths(width: number, height: number, cap: ReadonlyMap<numb
     const [w, c] = heap.pop();
     if (done.has(c) || w !== best.get(c)) continue;
     done.add(c);
-    for (const n of neighbours(c, width, height)) {
-      const k = cap.get(n);
-      if (k === undefined || done.has(n)) continue;
+    for (const n of roadJoins(cap, c, width)) {
+      const k = cap.get(n)!;
+      if (done.has(n)) continue;
       const nw = Math.min(w, k);
       if (nw > (best.get(n) ?? -1)) { best.set(n, nw); via.set(n, k < w ? n : via.get(c)!); heap.push([nw, n]); }
     }
@@ -193,11 +185,11 @@ export function freightNetwork(s: GameState, fc: FreightContent): FreightNetwork
   const classes = roadClasses(s, fc.network), cap = new Map<number, number>();
   for (const [c, k] of classes) cap.set(c, fc.classes[k].capacity_t_month);
   const access = areaAccess(s, classes.keys(), fc.network.maxFrontageDepth);
-  const W = s.grid.width, H = s.grid.height, R = fc.freight.yard_cells;
+  const W = s.grid.width, R = fc.freight.yard_cells;
   const reach = fc.gateways.map((g): GatewayReach => {
     const gx = g.cell % W, gy = Math.floor(g.cell / W);
     const yard = [...cap.keys()].filter((c) => Math.abs((c % W) - gx) + Math.abs(Math.floor(c / W) - gy) <= R);
-    return { gateway: g, ...widestPaths(W, H, cap, yard) };
+    return { gateway: g, ...widestPaths(W, cap, yard) };
   });
   return {
     reach, access,
