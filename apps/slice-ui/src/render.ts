@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, areaLifeStages, crewPool, formatYM, landCoverAt, sweepActive, zoneFrontage,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, formatYM, landCoverAt, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -482,7 +482,14 @@ export function renderFlyout(v: View): string {
     const cellUnits = (svc?.units_per_cell ?? 0) * (intensity?.formation_work ?? 1);
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
     const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' || ui.opts.use === 'civic' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
-    body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}
+    // needs-and-mood §4: a residential zone is for workers or for families; the city pays for family flats
+    const forWhom = ui.opts.housing ?? 'workers', perPerson = slice.params.construction.cost_per_m2.state_flats * slice.params.housing.m2_per_bed.state_flats;
+    const homes = ui.opts.use !== 'residential' || !slice.params.households?.families ? '' : `<div class="muted">${t(S.T.housingFor)}</div>
+      <div class="opts">${HOUSING_FOR.map((k) => `<button data-act="housingFor" data-for="${k}" class="${forWhom === k ? 'sel' : ''}"
+        title="${esc(k === 'family' ? `${t(S.T.flatsHint)} ${t(S.T.flatCost)}: ${yuan(perPerson)}` : t(S.T.dormHint))}">${t(S.HOUSING_FOR[k]!)}</button>`).join('')}</div>
+      <div class="hint">${t(forWhom === 'family' ? S.T.flatsHint : S.T.dormHint)}</div>
+      ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}</table>` : ''}`;
+    body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}${homes}
       <div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
@@ -887,14 +894,15 @@ function drawerPopulation(v: View): string {
   const pickArea = `<select data-ui="area">${s.areas.filter((q) => q.access === 'playable').map((q) =>
     `<option value="${q.id}" ${q.id === v.ui.area ? 'selected' : ''}>${t(areaName(s, q.id))}</option>`).join('')}</select>`;
   if (!a) return pickArea;
-  const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area);
+  const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area), flats = flatBeds(s, v.ui.area ?? 0, v.slice.params);
   return `${pickArea}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
     <h2>${t(S.T.lifeStages)}</h2><table>${tr(S.T.adults, num(stages.adults))}${tr(S.T.pupils, num(stages.pupils))}
       ${tr(S.T.smallChildren, num(stages.smallChildren))}</table><div class="muted">${t(S.T.childrenHint)}</div>
     ${h ? `<h2>${t(S.T.beds)}</h2><table>${tr(S.T.localBeds, `${num(h.occupants.local)} / ${num(h.beds.local)}`)}
-      ${tr(S.T.rentalBeds, `${num(h.occupants.rental)} / ${num(h.beds.rental)}`)}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
+      ${tr(S.T.rentalBeds, `${num(h.occupants.rental)} / ${num(h.beds.rental)}`)}${tr(S.T.flats, `${num(flats.people)} / ${num(flats.beds)}`)}
+      ${tr(S.T.familiesWaiting, num(s.housing.find((q) => q.area === v.ui.area)?.waiting ?? 0))}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
       ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${upgradeBlock(v)}`;

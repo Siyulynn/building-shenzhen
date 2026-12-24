@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { areaLifeStages } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { newSession } from '../src/controller.js';
-import { initialUi, renderDrawer } from '../src/render.js';
+import { initialUi, renderDrawer, renderFlyout } from '../src/render.js';
 import * as S from '../src/strings.js';
 
 describe('the Population panel', () => {
@@ -15,6 +15,31 @@ describe('the Population panel', () => {
       expect(html).toContain(S.T.pupils[lang]);
       expect(html).toContain(want.toLocaleString('en-US'));
       expect(html).toContain(S.T.childrenHint[lang]);
+    }
+  });
+
+  it('shows the family flats and who is waiting for one', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    x.state.housing.find((m) => m.area === 1)!.waiting = 321;
+    for (const lang of ['en', 'zh'] as const) {
+      const html = renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
+      expect(html).toContain(S.T.familiesWaiting[lang]);
+      expect(html).toContain('321');
+    }
+  });
+});
+
+describe('the zone tool', () => {
+  const ui = (slice: ReturnType<typeof loadSlice>, opts: object) => ({ ...initialUi(slice), tool: 'zone' as const, opts: { ...initialUi(slice).opts, ...opts } });
+  it('asks who a housing zone is for, starting with workers, and names what flats cost', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    for (const lang of ['en', 'zh'] as const) {
+      const html = renderFlyout({ slice, x, lang, ui: ui(slice, { use: 'residential' }) });
+      expect(html).toMatch(/data-for="workers" class="sel"/);
+      expect(html).toContain(S.T.flatsHint[lang]);
+      expect(html).toContain('1,540');
+      expect(renderFlyout({ slice, x, lang, ui: ui(slice, { use: 'residential', housing: 'family' }) })).toMatch(/data-for="family" class="sel"/);
+      expect(renderFlyout({ slice, x, lang, ui: ui(slice, { use: 'industrial' }) })).not.toContain('housingFor');
     }
   });
 });

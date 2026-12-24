@@ -18,7 +18,7 @@ import type { TickContext } from '../step.js';
 
 type PoolContext = Pick<TickContext, 'state' | 'events'>;
 
-/** Cohorts whose work comes from the pool (§5.6): firms', and private and work-unit builds (b&c §13.3). */
+/** Cohorts whose work comes from the pool (§5.6): firms', and private and work-unit builds (b&c §13.3). The city's flats come with their own contractors (needs-and-mood §4). */
 export const pooledCohort = (c: Cohort) => c.firm !== undefined || c.builder === 'private' || c.builder === 'work_unit';
 
 /** A firm cohort's crew at full pace (§5.6). */

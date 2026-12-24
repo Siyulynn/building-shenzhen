@@ -41,7 +41,10 @@ export function checkInvariants(before: GameState, s: GameState, events: SimEven
     }
     expect(g.present).toBeLessThanOrEqual(g.size);
     expect(Object.values(g.employed).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(labourForce(g, params));
-    if (!isMigrant(g.kind)) expect(g.size).toBe(was);              // births and deaths are zero in M2
+    // needs-and-mood §3: only family flows change the other kinds, and children are part of the group
+    if (!isMigrant(g.kind) && !events.some((e) => e.kind === 'flow' && e.detail!.pop === g.kind && 'reason' in e.detail!)) expect(g.size).toBe(was);
+    const kids = (g.smallChildren ?? 0) + (g.pupils ?? 0);
+    expect(Number.isInteger(kids) && kids >= 0 && kids <= g.size).toBe(true);
   }
   for (const r of s.labour.jobs) expect(r.jobs >= 0 && r.filled >= 0 && r.filled <= r.jobs).toBe(true);
   for (const sec of Object.keys(s.labour.wage) as (keyof typeof s.labour.wage)[]) {

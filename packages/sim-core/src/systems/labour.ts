@@ -10,6 +10,7 @@ import { largestRemainder, stochRound } from '../round.js';
 import { labourForce, removeNewestFirst, sortHeld, underConstructionM2 } from './common.js';
 import { modifierFactor } from '../modifiers.js';
 import { firmPosts, isOpen, postFirmJobs, staffFirms } from './industry.js';
+import { publicPosts } from '../households.js';
 import { placedSupply, servicePosts } from '../growth.js';
 
 export { labourForce };
@@ -171,9 +172,11 @@ export function labour(p: SliceParams, network?: StartNetwork, buildable?: { cel
     }
     // service posts from last month's spending (§5.11), with the growth params and the start network
     s.labour.servicePosts = p.growth && network ? servicePosts(s, p) : [];
+    const publicWork = publicPosts(s, p);                 // needs-and-mood §4
     const jobs: JobRow[] = s.labour.baseJobs.map((j) => {
       // R10c (§5.13): services firms post in the services row, factories in the factory row
       let n = j.jobs + (j.sector === 'factory' || j.sector === 'services' ? firmPosts(s, j.area, j.sector) : 0);
+      if (j.sector === 'state') n += publicWork.get(j.area) ?? 0;
       if (j.sector === 'services') {
         const sp = s.labour.servicePosts.find((x) => x.area === j.area);
         if (sp) n += sp.formal + sp.informal;

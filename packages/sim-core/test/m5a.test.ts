@@ -117,8 +117,8 @@ describe('M5a: the guaranteed first contract', () => {
     expect(() => compile('    - { kind: unlock, key: x, interrupting: true }\n')).toThrow(/only an offer/);
   });
 
-  it('pauses after April, saves (v9) and resumes the same quarter, and replays without a duplicate contract', () => {
-    expect(SAVE_VERSION).toBe(9);
+  it('pauses after April, saves and resumes the same quarter, and replays without a duplicate contract', () => {
+    expect(SAVE_VERSION).toBe(10);
     const rng = new Rng(1);
     const q0 = runQuarter(initial(), [], rng, STEPS);
     if (q0.status !== 'turn_end') throw new Error(q0.status);
@@ -131,7 +131,7 @@ describe('M5a: the guaranteed first contract', () => {
     expect(card.options).toContain('accept:premises:1');
 
     const saved = saveGame(q1.state, rng, content);
-    expect(saved.header.version).toBe(9);
+    expect(saved.header.version).toBe(10);
     const loaded = loadGame(saveFromJson(saveToJson(saved)));
     expect(loaded.state).toEqual(q1.state);
     const resumed = runQuarter(loaded.state, [{ type: 'answer_card', instance: card.id, option: 'accept:premises:1' }],

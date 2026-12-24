@@ -50,10 +50,10 @@ describe('M6a: the CLI', () => {
     expect(first.series.moneyForProjects).toHaveLength(60);
     rec.quarterEnds.forEach((s, i) => expect(first.series.moneyForProjects[i * 3 + 2]).toBe(moneyForProjects(s, slice.params)));
     const { c2, c4 } = first.checks;
-    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-11'), minMoneyForProjects: -457152 });
+    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-11'), minMoneyForProjects: -461489 });
     expect(c2.years.filter((y) => y.tradeoff)).toHaveLength(3);
     expect(c2.years[3]).toMatchObject({ pass: true, close: true, tight: false, tradeoff: false });
-    expect(c2.loan).toMatchObject({ status: 'pass', recurringSqueezed: true, worst: { difference: -484575 } });
+    expect(c2.loan).toMatchObject({ status: 'pass', recurringSqueezed: true, worst: { difference: -313894 } });
     expect(c4).toMatchObject({ everyTurn: true, firstContract: { timing: 'on_time', at: '1979-05', turn: 1 } });
     expect(c4.turns[1]!.cards.map((c) => c.card)).toEqual(['fiscal.project_loan', 'investor.hk_processing', 'event.escapes', 'leader.shortcut']);
   });
@@ -61,16 +61,16 @@ describe('M6a: the CLI', () => {
     const { a } = analyse(slice, { ...o, policy: 'historical_prologue' }, claims, bands);
     const { c2 } = a.checks;
     expect(a.checks.c3.passed).toBe(20);
-    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: -8409, tight: true, close: true });
-    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 4636 });
+    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: -8424, tight: true, close: true });
+    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 4694 });
     const eligible = c2.loan.years.flatMap((y) => y.months);
     expect(eligible).toHaveLength(32);
     expect(formatYM(eligible[0]!.date)).toBe('1981-05');
-    expect(eligible.filter((m) => m.difference < 0)).toHaveLength(15);
-    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-01'), difference: -529069 });
+    expect(eligible.filter((m) => m.difference < 0)).toHaveLength(16);
+    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-02'), difference: -578185 });
     expect(c2).toMatchObject({ result: 'pass', everyYear: true, loan: { squeezed: true } });
     const html = reportHtml(a, 0);
-    for (const text of ['-8,409', '1980-10', '-529,069', 'First contract: on_time']) expect(html).toContain(text);
+    for (const text of ['-8,424', '1980-10', '-578,185', 'First contract: on_time']) expect(html).toContain(text);
     expect(exitFindings(a.checks)).toContain('C2 PASS');
   }, 20_000);
   it('does not promote a pending end-of-run card, an acknowledgement or missing years into evidence', () => {

@@ -6,7 +6,7 @@
 import {
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
   isFormable, netLand, spatialViews, zoneFrontage,
-  type CellRuns, type GameState, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
+  type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
 import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, type Placement, type RemovalImpact } from './placement.js';
@@ -23,6 +23,7 @@ export interface ToolOptions {
   use: LandUse; planOnly: boolean; facility: string;
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
+  housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
   pace?: WorksPace;         // R9 (§5.6): absent = normal
 }
 export type XY = readonly [number, number];
@@ -245,7 +246,8 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
         return refused(S.VALIDATION_ERROR.cell_protected_site);
       }
       return zonePlan(x, o, { type: 'create_zone', use: o.use, runs,
-        ...(o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}) });
+        ...(o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}),
+        ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const } : {}) });
     }
     case 'road': {
       const path = g.path?.map(([cx, cy]): [number, number] => [cx, cy]) ?? roadWaypoints(g.from, g.to);

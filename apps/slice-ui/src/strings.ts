@@ -97,7 +97,7 @@ export const PRIORITY: Readonly<Record<string, L>> = { high: l('优先', 'High')
 export const POP_KIND: Readonly<Record<string, L>> = {
   villager: l('村民', 'Villagers'), urban_resident: l('城镇居民', 'Town residents'),
   migrant_factory: l('外来工人', 'Factory migrants'), migrant_construction: l('建筑工人', 'Construction migrants'),
-  hk_manager: l('港方管理人员', 'Hong Kong managers'),
+  hk_manager: l('港方管理人员', 'Hong Kong managers'), skilled: l('技术人员家庭', 'Skilled families'),
 };
 export const SECTOR: Readonly<Record<string, L>> = {
   state: l('国营单位', 'State units'), farming_fishing: l('农渔业', 'Farming and fishing'), factory: l('工厂', 'Factories'),
@@ -163,6 +163,8 @@ export const STRUCTURE: Readonly<Record<string, L>> = {
   power_substation: l('变电站', 'Substation'), power_station: l('电厂', 'Power station'),
 };
 export const FACILITY: Readonly<Record<string, L>> = { school: l('学校', 'School') };
+/** needs-and-mood §4: who a residential zone is for. */
+export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
 /** R8d (§5.12): the road tiers. */
 /** R8b (§5.3): zone intensity tiers. */
 export const INTENSITY: Readonly<Record<string, L>> = { low: l('低', 'Low'), standard: l('标准', 'Standard'), high: l('高', 'High') };
@@ -311,7 +313,11 @@ export const T = {
   offMap: l('所选位置超出了地图范围', 'Outside the map'),
   lifeStages: l('大人与孩子', 'Adults and children'), adults: l('成年人', 'Adults'),
   smallChildren: l('学龄前儿童', 'Children below school age'), pupils: l('学龄儿童', 'School-age children'),
-  childrenHint: l('儿童人数为估算，暂不影响经营', 'Children are an estimate and do not affect the game yet'),
+  childrenHint: l('儿童人数由估算推演，长大后会找工作', 'Children start from an estimate; they look for work when they grow up'),
+  housingFor: l('住给谁', 'Homes for'), flats: l('家庭住宅（人/床位）', 'Family flats (people / beds)'), familiesWaiting: l('等房的家属人数', 'Family members waiting for a flat'),
+  flatsHint: l('市里只为等房的家庭盖楼，每月最多动用建设资金的5%。', 'The city builds only for families who are waiting, and spends at most 5% of its project money a month.'),
+  flatCost: l('每人造价', 'Cost per person housed'), dormHint: l('单位出钱盖宿舍，市里不花钱。', 'Employers pay for the dormitories; the city does not.'),
+  noFamiliesWaiting: l('没有等房的家庭', 'no families are waiting'),
   facilities: l('公共设施', 'Facilities'), schoolPlaces: l('新增学位（不含1979年已有学校）', 'School places added since 1979'), clinicVisits: l('门诊量', 'Clinic visits'),
   policePosts: l('派出所', 'Police posts'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
   firms: l('企业', 'Firms'), pickArea: l('点击地图上的片区', 'Click an area on the map'),

@@ -1,4 +1,5 @@
 /** The tick pipeline with the systems filled in from validated params (phase1-slice.md §5.2, §6). */
+import { households } from './households.js';
 import { applyFiscalAction, isFiscalAction, refreshServicedShares, type FiscalContent } from './fiscal.js';
 import { worksHooks, type WorksContent } from './orders.js';
 import type { GrowthContent } from './growth.js';
@@ -75,6 +76,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     labour: labour(params, content.network, content.buildable, freight),
     housing: housing(params),
     migration: migration(params, content.network),
+    ...(params.households?.families ? { needs: households(params, content.network) } : {}),
     production: production(params),
     ...(fc ? { finance: finance(params, fc) } : {}),
     statistics: statistics(params, content.network, freight?.gateways),
