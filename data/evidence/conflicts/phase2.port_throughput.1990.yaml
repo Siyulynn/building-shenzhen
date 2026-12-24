@@ -1,0 +1,10 @@
+id: "conflict.phase2.port_throughput.1990"
+subject: "Shenzhen total port cargo throughput in 1990"
+claims:
+  - "phase2.freight.port_throughput.1990"
+  - "phase2.freight.port_throughput.1990.roadmap_lead"
+diagnosis: "1,292.49万吨 (sz_stats_1986_1990 p.251, published Aug 1991) vs 12.1 million tonnes (Roadmap to 1992 lead from 1990 gazette summary, from the government work report printed in the gazette dated 1990-12-31, https://www.sz.gov.cn/zfgb/1900/gb12/content/post_10034189.html, so written before the year was counted). The same report puts the population at 2.1 million against 2,019,400 in the book."
+resolution:
+  calibration: "Prefer Tier-A sz_stats_1986_1990 (1,292.49万吨) once human-verified, as it provides the full 1986-1990 consistent series including Shekou and Chiwan sub-totals."
+  encyclopedia: "Note preliminary vs final compiled figure if citing 1990 port totals."
+status: "open"

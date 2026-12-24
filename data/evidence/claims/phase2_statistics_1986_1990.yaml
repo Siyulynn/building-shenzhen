@@ -1,0 +1,2541 @@
+# Figures read from the page images of sz_stats_1986_1990 (1986–1990 book), one claim per year. Two passes: a transcription, then a
+# comparison with the scan. The rest of the series, first registered by Gemini, is in phase2_gemini_statistics.yaml.
+# Status stays 'sourced' until a person checks the page. Context: docs/research/phase2-statistics-check.md.
+
+# ---- Population: 常住 = registered, 暂住 = temporary (1991 vintage) ----
+
+- id: phase2.pop.sez.total.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1986年, 特区 年末总人口数"
+  quote: "48.87"
+  value_raw: "48.87 万人"
+  value: 488700
+  unit: persons
+  definition: "Year-end total population, registered plus temporary"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.total.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1987年, 特区 年末总人口数"
+  quote: "59.96"
+  value_raw: "59.96 万人"
+  value: 599600
+  unit: persons
+  definition: "Year-end total population, registered plus temporary"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.total.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1988年, 特区 年末总人口数"
+  quote: "78.40"
+  value_raw: "78.40 万人"
+  value: 784000
+  unit: persons
+  definition: "Year-end total population, registered plus temporary"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.total.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1989年, 特区 年末总人口数"
+  quote: "102.69"
+  value_raw: "102.69 万人"
+  value: 1026900
+  unit: persons
+  definition: "Year-end total population, registered plus temporary"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.registered.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1986年, 特区 常住人口"
+  quote: "25.74"
+  value_raw: "25.74 万人"
+  value: 257400
+  unit: persons
+  definition: "Year-end registered (常住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.registered.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1987年, 特区 常住人口"
+  quote: "28.69"
+  value_raw: "28.69 万人"
+  value: 286900
+  unit: persons
+  definition: "Year-end registered (常住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.registered.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1988年, 特区 常住人口"
+  quote: "32.19"
+  value_raw: "32.19 万人"
+  value: 321900
+  unit: persons
+  definition: "Year-end registered (常住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.registered.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1989年, 特区 常住人口"
+  quote: "36.20"
+  value_raw: "36.20 万人"
+  value: 362000
+  unit: persons
+  definition: "Year-end registered (常住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.registered.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1990年, 特区 常住人口"
+  quote: "39.53"
+  value_raw: "39.53 万人"
+  value: 395300
+  unit: persons
+  definition: "Year-end registered (常住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1986年, 特区 暂住人口"
+  quote: "23.13"
+  value_raw: "23.13 万人"
+  value: 231300
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1987年, 特区 暂住人口"
+  quote: "31.27"
+  value_raw: "31.27 万人"
+  value: 312700
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1988年, 特区 暂住人口"
+  quote: "46.21"
+  value_raw: "46.21 万人"
+  value: 462100
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1989年, 特区 暂住人口"
+  quote: "66.49"
+  value_raw: "66.49 万人"
+  value: 664900
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.17 (PDF p.25), 户数、人口、出生、死亡、自然增长（一）, 1990年, 特区 暂住人口"
+  quote: "61.45"
+  value_raw: "61.45 万人"
+  value: 614500
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+# ---- Output, budget and wages ----
+
+- id: phase2.gdp.city.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1986年, 九、国内生产总值"
+  quote: "354971"
+  value_raw: "354971 万元"
+  value: 3549710000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen citywide
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.city.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1987年, 九、国内生产总值"
+  quote: "474912"
+  value_raw: "474912 万元"
+  value: 4749120000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.city.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1988年, 九、国内生产总值"
+  quote: "737533"
+  value_raw: "737533 万元"
+  value: 7375330000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.city.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1989年, 九、国内生产总值"
+  quote: "978141"
+  value_raw: "978141 万元"
+  value: 9781410000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.total.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1986年, 九、国内生产总值 特区"
+  quote: "275645"
+  value_raw: "275645 万元"
+  value: 2756450000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.total.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1987年, 九、国内生产总值 特区"
+  quote: "358930"
+  value_raw: "358930 万元"
+  value: 3589300000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.total.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1988年, 九、国内生产总值 特区"
+  quote: "570867"
+  value_raw: "570867 万元"
+  value: 5708670000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.total.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1989年, 九、国内生产总值 特区"
+  quote: "754327"
+  value_raw: "754327 万元"
+  value: 7543270000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.total.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1990年, 九、国内生产总值 特区"
+  quote: "1071967"
+  value_raw: "1071967 万元"
+  value: 10719670000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.primary.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1986年, 第一产业 特区"
+  quote: "5061"
+  value_raw: "5061 万元"
+  value: 50610000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.primary.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1987年, 第一产业 特区"
+  quote: "9657"
+  value_raw: "9657 万元"
+  value: 96570000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.primary.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1988年, 第一产业 特区"
+  quote: "10892"
+  value_raw: "10892 万元"
+  value: 108920000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.primary.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1989年, 第一产业 特区"
+  quote: "7001"
+  value_raw: "7001 万元"
+  value: 70010000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.primary.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1990年, 第一产业 特区"
+  quote: "3974"
+  value_raw: "3974 万元"
+  value: 39740000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.secondary.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1986年, 第二产业 特区"
+  quote: "128523"
+  value_raw: "128523 万元"
+  value: 1285230000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.secondary.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1987年, 第二产业 特区"
+  quote: "155259"
+  value_raw: "155259 万元"
+  value: 1552590000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.secondary.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1988年, 第二产业 特区"
+  quote: "258258"
+  value_raw: "258258 万元"
+  value: 2582580000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.secondary.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1989年, 第二产业 特区"
+  quote: "367777"
+  value_raw: "367777 万元"
+  value: 3677770000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.secondary.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1990年, 第二产业 特区"
+  quote: "568805"
+  value_raw: "568805 万元"
+  value: 5688050000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.tertiary.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1986年, 第三产业 特区"
+  quote: "142061"
+  value_raw: "142061 万元"
+  value: 1420610000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.tertiary.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1987年, 第三产业 特区"
+  quote: "194014"
+  value_raw: "194014 万元"
+  value: 1940140000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.tertiary.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1988年, 第三产业 特区"
+  quote: "301717"
+  value_raw: "301717 万元"
+  value: 3017170000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.tertiary.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1989年, 第三产业 特区"
+  quote: "379549"
+  value_raw: "379549 万元"
+  value: 3795490000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.gdp.sez.tertiary.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.10–11 (PDF pp.18–19), 国民经济和社会主要指标（二）, 1990年, 第三产业 特区"
+  quote: "499188"
+  value_raw: "499188 万元"
+  value: 4991880000
+  unit: yuan
+  definition: "Gross domestic product at current prices"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.fiscal.budget_revenue.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.390–391 (PDF pp.398–399), 地方财政预算收支, 1986年, 财政预算收入合计"
+  quote: "74160"
+  value_raw: "74160 万元"
+  value: 741600000
+  unit: yuan
+  definition: "Local budgetary revenue"
+  geography: Shenzhen citywide
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+  notes: "1990 leaves out revenue collected by customs and kept locally, so 1989 to 1990 is not like for like."
+
+- id: phase2.fiscal.budget_revenue.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.390–391 (PDF pp.398–399), 地方财政预算收支, 1987年, 财政预算收入合计"
+  quote: "76921"
+  value_raw: "76921 万元"
+  value: 769210000
+  unit: yuan
+  definition: "Local budgetary revenue"
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+  notes: "1990 leaves out revenue collected by customs and kept locally, so 1989 to 1990 is not like for like."
+
+- id: phase2.fiscal.budget_revenue.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.390–391 (PDF pp.398–399), 地方财政预算收支, 1988年, 财政预算收入合计"
+  quote: "124429"
+  value_raw: "124429 万元"
+  value: 1244290000
+  unit: yuan
+  definition: "Local budgetary revenue"
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+  notes: "1990 leaves out revenue collected by customs and kept locally, so 1989 to 1990 is not like for like."
+
+- id: phase2.fiscal.budget_revenue.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.390–391 (PDF pp.398–399), 地方财政预算收支, 1989年, 财政预算收入合计"
+  quote: "187696"
+  value_raw: "187696 万元"
+  value: 1876960000
+  unit: yuan
+  definition: "Local budgetary revenue"
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+  notes: "1990 leaves out revenue collected by customs and kept locally, so 1989 to 1990 is not like for like."
+
+- id: phase2.wage.sez.annual.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1986年, 总计 特区"
+  quote: "2568"
+  value_raw: "2568 元/人"
+  value: 2568
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.sez.annual.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1987年, 总计 特区"
+  quote: "2798"
+  value_raw: "2798 元/人"
+  value: 2798
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.sez.annual.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1988年, 总计 特区"
+  quote: "3543"
+  value_raw: "3543 元/人"
+  value: 3543
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.sez.annual.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1989年, 总计 特区"
+  quote: "3919"
+  value_raw: "3919 元/人"
+  value: 3919
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.sez.annual.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1990年, 总计 特区"
+  quote: "4397"
+  value_raw: "4397 元/人"
+  value: 4397
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.city.annual.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1986年, 总计 全市"
+  quote: "2452"
+  value_raw: "2452 元/人"
+  value: 2452
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen citywide
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.city.annual.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1987年, 总计 全市"
+  quote: "2677"
+  value_raw: "2677 元/人"
+  value: 2677
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.city.annual.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1988年, 总计 全市"
+  quote: "3388"
+  value_raw: "3388 元/人"
+  value: 3388
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.city.annual.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1989年, 总计 全市"
+  quote: "3858"
+  value_raw: "3858 元/人"
+  value: 3858
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.wage.city.annual.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.446–447 (PDF pp.454–455), 全部职工年平均工资, 1990年, 总计 全市"
+  quote: "4304"
+  value_raw: "4304 元/人"
+  value: 4304
+  unit: yuan_per_person_year
+  definition: "Average annual wage of staff and workers"
+  geography: Shenzhen citywide
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+# ---- Prices, previous year = 100 ----
+
+- id: phase2.cpi.food.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1986年, 食品类"
+  quote: "108.1"
+  value_raw: "108.1 (上年=100)"
+  value: 108.1
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, food item"
+  geography: Shenzhen
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.food.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1987年, 食品类"
+  quote: "118.7"
+  value_raw: "118.7 (上年=100)"
+  value: 118.7
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, food item"
+  geography: Shenzhen
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.food.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1988年, 食品类"
+  quote: "133.7"
+  value_raw: "133.7 (上年=100)"
+  value: 133.7
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, food item"
+  geography: Shenzhen
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.food.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1989年, 食品类"
+  quote: "126.6"
+  value_raw: "126.6 (上年=100)"
+  value: 126.6
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, food item"
+  geography: Shenzhen
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.food.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1990年, 食品类"
+  quote: "95.4"
+  value_raw: "95.4 (上年=100)"
+  value: 95.4
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, food item"
+  geography: Shenzhen
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.grain.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1986年, 粮食"
+  quote: "117.0"
+  value_raw: "117.0 (上年=100)"
+  value: 117
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, grain item"
+  geography: Shenzhen
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.grain.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1987年, 粮食"
+  quote: "113.7"
+  value_raw: "113.7 (上年=100)"
+  value: 113.7
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, grain item"
+  geography: Shenzhen
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.grain.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1988年, 粮食"
+  quote: "129.4"
+  value_raw: "129.4 (上年=100)"
+  value: 129.4
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, grain item"
+  geography: Shenzhen
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.grain.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1989年, 粮食"
+  quote: "156.9"
+  value_raw: "156.9 (上年=100)"
+  value: 156.9
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, grain item"
+  geography: Shenzhen
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.grain.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1990年, 粮食"
+  quote: "83.5"
+  value_raw: "83.5 (上年=100)"
+  value: 83.5
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, grain item"
+  geography: Shenzhen
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.clothing.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1986年, 衣着类"
+  quote: "99.3"
+  value_raw: "99.3 (上年=100)"
+  value: 99.3
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, clothing item"
+  geography: Shenzhen
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.clothing.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1987年, 衣着类"
+  quote: "106.0"
+  value_raw: "106.0 (上年=100)"
+  value: 106
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, clothing item"
+  geography: Shenzhen
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.clothing.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1988年, 衣着类"
+  quote: "117.8"
+  value_raw: "117.8 (上年=100)"
+  value: 117.8
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, clothing item"
+  geography: Shenzhen
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.clothing.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1989年, 衣着类"
+  quote: "120.6"
+  value_raw: "120.6 (上年=100)"
+  value: 120.6
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, clothing item"
+  geography: Shenzhen
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.clothing.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1990年, 衣着类"
+  quote: "110.4"
+  value_raw: "110.4 (上年=100)"
+  value: 110.4
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, clothing item"
+  geography: Shenzhen
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.daily_goods.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1986年, 日用品类"
+  quote: "103.2"
+  value_raw: "103.2 (上年=100)"
+  value: 103.2
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, daily_goods item"
+  geography: Shenzhen
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.daily_goods.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1987年, 日用品类"
+  quote: "113.1"
+  value_raw: "113.1 (上年=100)"
+  value: 113.1
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, daily_goods item"
+  geography: Shenzhen
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.daily_goods.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1988年, 日用品类"
+  quote: "122.2"
+  value_raw: "122.2 (上年=100)"
+  value: 122.2
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, daily_goods item"
+  geography: Shenzhen
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.daily_goods.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1989年, 日用品类"
+  quote: "121.6"
+  value_raw: "121.6 (上年=100)"
+  value: 121.6
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, daily_goods item"
+  geography: Shenzhen
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.daily_goods.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1990年, 日用品类"
+  quote: "99.8"
+  value_raw: "99.8 (上年=100)"
+  value: 99.8
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, daily_goods item"
+  geography: Shenzhen
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.services.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1986年, 服务项目"
+  quote: "106.9"
+  value_raw: "106.9 (上年=100)"
+  value: 106.9
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, services item"
+  geography: Shenzhen
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.services.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1987年, 服务项目"
+  quote: "107.4"
+  value_raw: "107.4 (上年=100)"
+  value: 107.4
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, services item"
+  geography: Shenzhen
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.services.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1988年, 服务项目"
+  quote: "112.2"
+  value_raw: "112.2 (上年=100)"
+  value: 112.2
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, services item"
+  geography: Shenzhen
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.services.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1989年, 服务项目"
+  quote: "125.7"
+  value_raw: "125.7 (上年=100)"
+  value: 125.7
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, services item"
+  geography: Shenzhen
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.cpi.services.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.378–381 (PDF pp.386–389), 职工生活费用价格总指数, 1990年, 服务项目"
+  quote: "127.7"
+  value_raw: "127.7 (上年=100)"
+  value: 127.7
+  unit: index_prev_year_100
+  definition: "Worker cost-of-living index, services item"
+  geography: Shenzhen
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+# ---- 100 urban worker households (staff families only, no migrants) ----
+
+- id: phase2.sol.urban_living_income.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1986年, 平均每人每月生活费收入"
+  quote: "140.23"
+  value_raw: "140.23 元/人/月"
+  value: 140.23
+  unit: yuan_per_person_month
+  definition: "Living income (生活费收入) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_income.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1987年, 平均每人每月生活费收入"
+  quote: "160.57"
+  value_raw: "160.57 元/人/月"
+  value: 160.57
+  unit: yuan_per_person_month
+  definition: "Living income (生活费收入) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_income.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1989年, 平均每人每月生活费收入"
+  quote: "286.17"
+  value_raw: "286.17 元/人/月"
+  value: 286.17
+  unit: yuan_per_person_month
+  definition: "Living income (生活费收入) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_spending.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1986年, 平均每人每月生活费支出"
+  quote: "134.82"
+  value_raw: "134.82 元/人/月"
+  value: 134.82
+  unit: yuan_per_person_month
+  definition: "Living spending (生活费支出) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_spending.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1987年, 平均每人每月生活费支出"
+  quote: "159.30"
+  value_raw: "159.30 元/人/月"
+  value: 159.3
+  unit: yuan_per_person_month
+  definition: "Living spending (生活费支出) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_spending.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1988年, 平均每人每月生活费支出"
+  quote: "195.45"
+  value_raw: "195.45 元/人/月"
+  value: 195.45
+  unit: yuan_per_person_month
+  definition: "Living spending (生活费支出) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_spending.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1989年, 平均每人每月生活费支出"
+  quote: "256.59"
+  value_raw: "256.59 元/人/月"
+  value: 256.59
+  unit: yuan_per_person_month
+  definition: "Living spending (生活费支出) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_living_spending.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.503 (PDF p.511), 100户职工家庭生活抽样调查基本情况, 1990年, 平均每人每月生活费支出"
+  quote: "305.92"
+  value_raw: "305.92 元/人/月"
+  value: 305.92
+  unit: yuan_per_person_month
+  definition: "Living spending (生活费支出) per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_food_spending.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1986年, 食品"
+  quote: "72.69"
+  value_raw: "72.69 元/人/月"
+  value: 72.69
+  unit: yuan_per_person_month
+  definition: "Food spending per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_food_spending.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1987年, 食品"
+  quote: "86.42"
+  value_raw: "86.42 元/人/月"
+  value: 86.42
+  unit: yuan_per_person_month
+  definition: "Food spending per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_food_spending.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1988年, 食品"
+  quote: "109.79"
+  value_raw: "109.79 元/人/月"
+  value: 109.79
+  unit: yuan_per_person_month
+  definition: "Food spending per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_food_spending.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1989年, 食品"
+  quote: "139.10"
+  value_raw: "139.10 元/人/月"
+  value: 139.1
+  unit: yuan_per_person_month
+  definition: "Food spending per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_food_spending.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1990年, 食品"
+  quote: "144.24"
+  value_raw: "144.24 元/人/月"
+  value: 144.24
+  unit: yuan_per_person_month
+  definition: "Food spending per person per month, urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_rent.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1986年, 房租"
+  quote: "1.33"
+  value_raw: "1.33 元/人/月"
+  value: 1.33
+  unit: yuan_per_person_month
+  definition: "Rent per person per month in allocated housing; not a private or village rent"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_rent.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1987年, 房租"
+  quote: "1.69"
+  value_raw: "1.69 元/人/月"
+  value: 1.69
+  unit: yuan_per_person_month
+  definition: "Rent per person per month in allocated housing; not a private or village rent"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_rent.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1988年, 房租"
+  quote: "1.25"
+  value_raw: "1.25 元/人/月"
+  value: 1.25
+  unit: yuan_per_person_month
+  definition: "Rent per person per month in allocated housing; not a private or village rent"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_rent.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1989年, 房租"
+  quote: "2.82"
+  value_raw: "2.82 元/人/月"
+  value: 2.82
+  unit: yuan_per_person_month
+  definition: "Rent per person per month in allocated housing; not a private or village rent"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.urban_rent.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.504 (PDF p.512), 100户职工家庭人均生活费用支出情况, 1990年, 房租"
+  quote: "2.11"
+  value_raw: "2.11 元/人/月"
+  value: 2.11
+  unit: yuan_per_person_month
+  definition: "Rent per person per month in allocated housing; not a private or village rent"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_bicycle.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1986年, 自行车"
+  quote: "172"
+  value_raw: "172 /百户"
+  value: 172
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_bicycle.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1987年, 自行车"
+  quote: "182"
+  value_raw: "182 /百户"
+  value: 182
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_bicycle.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1988年, 自行车"
+  quote: "184"
+  value_raw: "184 /百户"
+  value: 184
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_bicycle.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1989年, 自行车"
+  quote: "194"
+  value_raw: "194 /百户"
+  value: 194
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_bicycle.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1990年, 自行车"
+  quote: "220"
+  value_raw: "220 /百户"
+  value: 220
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fan.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1986年, 电风扇"
+  quote: "245"
+  value_raw: "245 /百户"
+  value: 245
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fan.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1987年, 电风扇"
+  quote: "259"
+  value_raw: "259 /百户"
+  value: 259
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fan.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1988年, 电风扇"
+  quote: "300"
+  value_raw: "300 /百户"
+  value: 300
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fan.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1989年, 电风扇"
+  quote: "313"
+  value_raw: "313 /百户"
+  value: 313
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fan.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1990年, 电风扇"
+  quote: "330"
+  value_raw: "330 /百户"
+  value: 330
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_colour_tv.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1986年, 彩色电视机"
+  quote: "83"
+  value_raw: "83 /百户"
+  value: 83
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_colour_tv.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1987年, 彩色电视机"
+  quote: "86"
+  value_raw: "86 /百户"
+  value: 86
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_colour_tv.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1988年, 彩色电视机"
+  quote: "99"
+  value_raw: "99 /百户"
+  value: 99
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_colour_tv.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1989年, 彩色电视机"
+  quote: "102"
+  value_raw: "102 /百户"
+  value: 102
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_colour_tv.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1990年, 彩色电视机"
+  quote: "109"
+  value_raw: "109 /百户"
+  value: 109
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fridge.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1986年, 电冰箱"
+  quote: "77"
+  value_raw: "77 /百户"
+  value: 77
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fridge.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1987年, 电冰箱"
+  quote: "87"
+  value_raw: "87 /百户"
+  value: 87
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fridge.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1988年, 电冰箱"
+  quote: "93"
+  value_raw: "93 /百户"
+  value: 93
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fridge.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1989年, 电冰箱"
+  quote: "96"
+  value_raw: "96 /百户"
+  value: 96
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_fridge.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1990年, 电冰箱"
+  quote: "97"
+  value_raw: "97 /百户"
+  value: 97
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_washer.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1986年, 洗衣机"
+  quote: "73"
+  value_raw: "73 /百户"
+  value: 73
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_washer.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1987年, 洗衣机"
+  quote: "83"
+  value_raw: "83 /百户"
+  value: 83
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_washer.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1988年, 洗衣机"
+  quote: "84"
+  value_raw: "84 /百户"
+  value: 84
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_washer.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1989年, 洗衣机"
+  quote: "87"
+  value_raw: "87 /百户"
+  value: 87
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_washer.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1990年, 洗衣机"
+  quote: "88"
+  value_raw: "88 /百户"
+  value: 88
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_ac.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1988年, 空调机"
+  quote: "9"
+  value_raw: "9 台/百户"
+  value: 9
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.sol.durables_ac.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.505 (PDF p.513), 100户职工家庭拥有耐用消费品, 1989年, 空调机"
+  quote: "18"
+  value_raw: "18 台/百户"
+  value: 18
+  unit: units_per_100_households
+  definition: "Owned per 100 urban worker households"
+  geography: Shenzhen urban
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+# ---- SEZ schools and health services ----
+
+- id: phase2.school.sez.primary_pupils.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.494 (PDF p.502), 教育事业（二）, 1986年, 小学 在校学生数 特区"
+  quote: "36977"
+  value_raw: "36977 人"
+  value: 36977
+  unit: persons
+  definition: "Pupils enrolled at year end, primary schools"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.primary_pupils.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.494 (PDF p.502), 教育事业（二）, 1987年, 小学 在校学生数 特区"
+  quote: "41026"
+  value_raw: "41026 人"
+  value: 41026
+  unit: persons
+  definition: "Pupils enrolled at year end, primary schools"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.primary_pupils.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.494 (PDF p.502), 教育事业（二）, 1988年, 小学 在校学生数 特区"
+  quote: "45973"
+  value_raw: "45973 人"
+  value: 45973
+  unit: persons
+  definition: "Pupils enrolled at year end, primary schools"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.primary_pupils.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.494 (PDF p.502), 教育事业（二）, 1989年, 小学 在校学生数 特区"
+  quote: "54778"
+  value_raw: "54778 人"
+  value: 54778
+  unit: persons
+  definition: "Pupils enrolled at year end, primary schools"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.primary_pupils.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.494 (PDF p.502), 教育事业（二）, 1990年, 小学 在校学生数 特区"
+  quote: "56300"
+  value_raw: "56300 人"
+  value: 56300
+  unit: persons
+  definition: "Pupils enrolled at year end, primary schools"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.middle_pupils.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1986年, 普通中学 在校学生数 特区"
+  quote: "19447"
+  value_raw: "19447 人"
+  value: 19447
+  unit: persons
+  definition: "Pupils enrolled at year end, ordinary middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.middle_pupils.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1987年, 普通中学 在校学生数 特区"
+  quote: "22659"
+  value_raw: "22659 人"
+  value: 22659
+  unit: persons
+  definition: "Pupils enrolled at year end, ordinary middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.middle_pupils.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1988年, 普通中学 在校学生数 特区"
+  quote: "24265"
+  value_raw: "24265 人"
+  value: 24265
+  unit: persons
+  definition: "Pupils enrolled at year end, ordinary middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.middle_pupils.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1989年, 普通中学 在校学生数 特区"
+  quote: "27159"
+  value_raw: "27159 人"
+  value: 27159
+  unit: persons
+  definition: "Pupils enrolled at year end, ordinary middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.middle_pupils.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1990年, 普通中学 在校学生数 特区"
+  quote: "27272"
+  value_raw: "27272 人"
+  value: 27272
+  unit: persons
+  definition: "Pupils enrolled at year end, ordinary middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.vocational_pupils.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1986年, 职业中学 在校学生数 特区"
+  quote: "2363"
+  value_raw: "2363 人"
+  value: 2363
+  unit: persons
+  definition: "Pupils enrolled at year end, vocational middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.vocational_pupils.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1987年, 职业中学 在校学生数 特区"
+  quote: "2986"
+  value_raw: "2986 人"
+  value: 2986
+  unit: persons
+  definition: "Pupils enrolled at year end, vocational middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.vocational_pupils.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1988年, 职业中学 在校学生数 特区"
+  quote: "3618"
+  value_raw: "3618 人"
+  value: 3618
+  unit: persons
+  definition: "Pupils enrolled at year end, vocational middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.vocational_pupils.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1989年, 职业中学 在校学生数 特区"
+  quote: "3628"
+  value_raw: "3628 人"
+  value: 3628
+  unit: persons
+  definition: "Pupils enrolled at year end, vocational middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.school.sez.vocational_pupils.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1990年, 职业中学 在校学生数 特区"
+  quote: "4623"
+  value_raw: "4623 人"
+  value: 4623
+  unit: persons
+  definition: "Pupils enrolled at year end, vocational middle schools"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_enrolled.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1986年, 高等学校 在校学生数"
+  quote: "3478"
+  value_raw: "3478 人"
+  value: 3478
+  unit: persons
+  definition: "Students enrolled in higher education"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_enrolled.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1987年, 高等学校 在校学生数"
+  quote: "4330"
+  value_raw: "4330 人"
+  value: 4330
+  unit: persons
+  definition: "Students enrolled in higher education"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_enrolled.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1988年, 高等学校 在校学生数"
+  quote: "4710"
+  value_raw: "4710 人"
+  value: 4710
+  unit: persons
+  definition: "Students enrolled in higher education"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_enrolled.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1989年, 高等学校 在校学生数"
+  quote: "4419"
+  value_raw: "4419 人"
+  value: 4419
+  unit: persons
+  definition: "Students enrolled in higher education"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_enrolled.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1990年, 高等学校 在校学生数"
+  quote: "3964"
+  value_raw: "3964 人"
+  value: 3964
+  unit: persons
+  definition: "Students enrolled in higher education"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_graduates.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1988年, 高等学校 毕业生数"
+  quote: "828"
+  value_raw: "828 人"
+  value: 828
+  unit: persons
+  definition: "Higher-education graduates in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_graduates.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1989年, 高等学校 毕业生数"
+  quote: "1491"
+  value_raw: "1491 人"
+  value: 1491
+  unit: persons
+  definition: "Higher-education graduates in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.education.higher_ed_graduates.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.493 (PDF p.501), 教育事业（一）, 1990年, 高等学校 毕业生数"
+  quote: "1334"
+  value_raw: "1334 人"
+  value: 1334
+  unit: persons
+  definition: "Higher-education graduates in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.hospitals.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1986年, 医院 特区"
+  quote: "13"
+  value_raw: "13 个"
+  value: 13
+  unit: facilities
+  definition: "Hospitals at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.hospitals.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1987年, 医院 特区"
+  quote: "14"
+  value_raw: "14 个"
+  value: 14
+  unit: facilities
+  definition: "Hospitals at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.hospitals.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1988年, 医院 特区"
+  quote: "15"
+  value_raw: "15 个"
+  value: 15
+  unit: facilities
+  definition: "Hospitals at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.hospitals.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1989年, 医院 特区"
+  quote: "16"
+  value_raw: "16 个"
+  value: 16
+  unit: facilities
+  definition: "Hospitals at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.hospitals.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1990年, 医院 特区"
+  quote: "19"
+  value_raw: "19 个"
+  value: 19
+  unit: facilities
+  definition: "Hospitals at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.beds.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1986年, 床位数 特区"
+  quote: "1465"
+  value_raw: "1465 张"
+  value: 1465
+  unit: beds
+  definition: "Hospital beds at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.beds.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1987年, 床位数 特区"
+  quote: "1599"
+  value_raw: "1599 张"
+  value: 1599
+  unit: beds
+  definition: "Hospital beds at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.beds.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1988年, 床位数 特区"
+  quote: "1847"
+  value_raw: "1847 张"
+  value: 1847
+  unit: beds
+  definition: "Hospital beds at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.beds.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1989年, 床位数 特区"
+  quote: "2110"
+  value_raw: "2110 张"
+  value: 2110
+  unit: beds
+  definition: "Hospital beds at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.beds.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1990年, 床位数 特区"
+  quote: "2244"
+  value_raw: "2244 张"
+  value: 2244
+  unit: beds
+  definition: "Hospital beds at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.doctors.1986
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1986年, 医生 特区"
+  quote: "1800"
+  value_raw: "1800 人"
+  value: 1800
+  unit: persons
+  definition: "Doctors at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.doctors.1987
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1987年, 医生 特区"
+  quote: "1969"
+  value_raw: "1969 人"
+  value: 1969
+  unit: persons
+  definition: "Doctors at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.doctors.1988
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1988年, 医生 特区"
+  quote: "2183"
+  value_raw: "2183 人"
+  value: 2183
+  unit: persons
+  definition: "Doctors at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.doctors.1989
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1989年, 医生 特区"
+  quote: "2501"
+  value_raw: "2501 人"
+  value: 2501
+  unit: persons
+  definition: "Doctors at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.health.sez.doctors.1990
+  source: sz_stats_1986_1990
+  locator: "Book pp.12–13 (PDF pp.20–21), 国民经济和社会主要指标（三）, 1990年, 医生 特区"
+  quote: "2764"
+  value_raw: "2764 人"
+  value: 2764
+  unit: persons
+  definition: "Doctors at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+# ---- Transport and power ----
+
+- id: phase2.transit.sez_buses.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1987年, 年末公共汽车数"
+  quote: "239"
+  value_raw: "239 辆"
+  value: 239
+  unit: vehicles
+  definition: "Public buses in the SEZ at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_buses.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1988年, 年末公共汽车数"
+  quote: "280"
+  value_raw: "280 辆"
+  value: 280
+  unit: vehicles
+  definition: "Public buses in the SEZ at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_passengers.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1986年, 公共汽车客运总人数"
+  quote: "5695"
+  value_raw: "5695 万人次"
+  value: 56950000
+  unit: passenger_trips
+  definition: "Public bus trips in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_passengers.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1987年, 公共汽车客运总人数"
+  quote: "9068"
+  value_raw: "9068 万人次"
+  value: 90680000
+  unit: passenger_trips
+  definition: "Public bus trips in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_passengers.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1988年, 公共汽车客运总人数"
+  quote: "16336"
+  value_raw: "16336 万人次"
+  value: 163360000
+  unit: passenger_trips
+  definition: "Public bus trips in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_passengers.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1989年, 公共汽车客运总人数"
+  quote: "16747"
+  value_raw: "16747 万人次"
+  value: 167470000
+  unit: passenger_trips
+  definition: "Public bus trips in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_passengers.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1990年, 公共汽车客运总人数"
+  quote: "20905"
+  value_raw: "20905 万人次"
+  value: 209050000
+  unit: passenger_trips
+  definition: "Public bus trips in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_routes.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1986年, 年末公共汽车营运线路"
+  quote: "24"
+  value_raw: "24 条"
+  value: 24
+  unit: routes
+  definition: "Public bus routes in the SEZ"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_routes.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1987年, 年末公共汽车营运线路"
+  quote: "24"
+  value_raw: "24 条"
+  value: 24
+  unit: routes
+  definition: "Public bus routes in the SEZ"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_routes.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1988年, 年末公共汽车营运线路"
+  quote: "24"
+  value_raw: "24 条"
+  value: 24
+  unit: routes
+  definition: "Public bus routes in the SEZ"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_routes.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1989年, 年末公共汽车营运线路"
+  quote: "27"
+  value_raw: "27 条"
+  value: 27
+  unit: routes
+  definition: "Public bus routes in the SEZ"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transit.sez_bus_routes.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1990年, 年末公共汽车营运线路"
+  quote: "30"
+  value_raw: "30 条"
+  value: 30
+  unit: routes
+  definition: "Public bus routes in the SEZ"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.municipal.sez.paved_roads.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1986年, 年末实有道路长度"
+  quote: "202"
+  value_raw: "202 公里"
+  value: 202
+  unit: kilometres
+  definition: "Paved road length at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.municipal.sez.paved_roads.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1987年, 年末实有道路长度"
+  quote: "208"
+  value_raw: "208 公里"
+  value: 208
+  unit: kilometres
+  definition: "Paved road length at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.municipal.sez.paved_roads.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1988年, 年末实有道路长度"
+  quote: "247"
+  value_raw: "247 公里"
+  value: 247
+  unit: kilometres
+  definition: "Paved road length at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.municipal.sez.paved_roads.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1989年, 年末实有道路长度"
+  quote: "257"
+  value_raw: "257 公里"
+  value: 257
+  unit: kilometres
+  definition: "Paved road length at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.municipal.sez.paved_roads.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.499 (PDF p.507), 经济特区绿化、市政工程设施及公共交通, 1990年, 年末实有道路长度"
+  quote: "275"
+  value_raw: "275 公里"
+  value: 275
+  unit: kilometres
+  definition: "Paved road length at year end"
+  geography: Shenzhen SEZ
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.freight.port_throughput.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1986年, 五、港口货物吞吐量"
+  quote: "305.97"
+  value_raw: "305.97 万吨"
+  value: 3059700
+  unit: tonnes
+  definition: "Port cargo throughput in the year"
+  geography: Shenzhen citywide
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.freight.port_throughput.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1987年, 五、港口货物吞吐量"
+  quote: "485.40"
+  value_raw: "485.40 万吨"
+  value: 4854000
+  unit: tonnes
+  definition: "Port cargo throughput in the year"
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.freight.port_throughput.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1988年, 五、港口货物吞吐量"
+  quote: "733.80"
+  value_raw: "733.80 万吨"
+  value: 7338000
+  unit: tonnes
+  definition: "Port cargo throughput in the year"
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.freight.port_throughput.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1989年, 五、港口货物吞吐量"
+  quote: "956.02"
+  value_raw: "956.02 万吨"
+  value: 9560200
+  unit: tonnes
+  definition: "Port cargo throughput in the year"
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.rail_passengers.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1986年, 三、客运量 1.铁路"
+  quote: "491"
+  value_raw: "491 万人"
+  value: 4910000
+  unit: passengers
+  definition: "Rail passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.rail_passengers.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1987年, 三、客运量 1.铁路"
+  quote: "604"
+  value_raw: "604 万人"
+  value: 6040000
+  unit: passengers
+  definition: "Rail passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.rail_passengers.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1988年, 三、客运量 1.铁路"
+  quote: "768"
+  value_raw: "768 万人"
+  value: 7680000
+  unit: passengers
+  definition: "Rail passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.rail_passengers.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1989年, 三、客运量 1.铁路"
+  quote: "757"
+  value_raw: "757 万人"
+  value: 7570000
+  unit: passengers
+  definition: "Rail passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.road_passengers.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1986年, 三、客运量 2.公路"
+  quote: "3435"
+  value_raw: "3435 万人"
+  value: 34350000
+  unit: passengers
+  definition: "Road passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.road_passengers.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1987年, 三、客运量 2.公路"
+  quote: "3592"
+  value_raw: "3592 万人"
+  value: 35920000
+  unit: passengers
+  definition: "Road passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.road_passengers.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1988年, 三、客运量 2.公路"
+  quote: "4958"
+  value_raw: "4958 万人"
+  value: 49580000
+  unit: passengers
+  definition: "Road passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.road_passengers.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1989年, 三、客运量 2.公路"
+  quote: "5442"
+  value_raw: "5442 万人"
+  value: 54420000
+  unit: passengers
+  definition: "Road passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.transport.road_passengers.1990
+  source: sz_stats_1986_1990
+  locator: "Book p.251 (PDF p.259), 全社会客货运输（吞吐）量, 1990年, 三、客运量 2.公路"
+  quote: "7845"
+  value_raw: "7845 万人"
+  value: 78450000
+  unit: passengers
+  definition: "Road passenger volume in the year"
+  geography: Shenzhen citywide
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.power.sez_electricity.1986
+  source: sz_stats_1986_1990
+  locator: "Book p.500 (PDF p.508), 经济特区居住水平、自来水和液化石油气, 1986年, 全年用电量"
+  quote: "5.54"
+  value_raw: "5.54 亿千瓦小时"
+  value: 554000000
+  unit: kwh
+  definition: "Electricity used in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.power.sez_electricity.1987
+  source: sz_stats_1986_1990
+  locator: "Book p.500 (PDF p.508), 经济特区居住水平、自来水和液化石油气, 1987年, 全年用电量"
+  quote: "9.23"
+  value_raw: "9.23 亿千瓦小时"
+  value: 923000000
+  unit: kwh
+  definition: "Electricity used in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.power.sez_electricity.1988
+  source: sz_stats_1986_1990
+  locator: "Book p.500 (PDF p.508), 经济特区居住水平、自来水和液化石油气, 1988年, 全年用电量"
+  quote: "13.36"
+  value_raw: "13.36 亿千瓦小时"
+  value: 1336000000
+  unit: kwh
+  definition: "Electricity used in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.power.sez_electricity.1989
+  source: sz_stats_1986_1990
+  locator: "Book p.500 (PDF p.508), 经济特区居住水平、自来水和液化石油气, 1989年, 全年用电量"
+  quote: "17.28"
+  value_raw: "17.28 亿千瓦小时"
+  value: 1728000000
+  unit: kwh
+  definition: "Electricity used in the year"
+  geography: Shenzhen SEZ
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-statistics-check

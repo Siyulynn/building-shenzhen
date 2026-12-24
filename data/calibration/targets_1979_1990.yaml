@@ -1,0 +1,183 @@
+# What the record says the game's numbers should look like, 1979 to 1990. Reference targets, not pass or fail checks:
+# the checks a run must pass are in content/slice/. This file holds no figures, only the names of the claims that do.
+# packages/evidence/test/targets.test.ts fails if a named claim is missing.
+#
+# series    claim prefix; the year is added to it. A list is tried in order for each year.
+# per       divide by this series, same year. scale multiplies the result.
+# compare   level   the value itself, already per person or per job, so the game's smaller area doesn't matter
+#           growth  only the change between years; the area or the group counted differs from the game's
+# game      what to read in the game, or null when the game has nothing like it yet
+# Every claim is `sourced`. Moving one into content/slice needs a person to check its page and set `verified`.
+
+- id: target.prices.food
+  name: { en: "Food prices (previous year = 100)", zh: "食品价格（上年=100）" }
+  series: phase2.cpi.food
+  years: [1981, 1990]
+  compare: level
+  game: living.price_growth_month.food, compounded over twelve months
+  caution: The book has no figure for 1980. Jumps in 1985, 1988 and 1989 mean one steady monthly rate can't follow it.
+- id: target.prices.clothing
+  name: { en: "Clothing prices (previous year = 100)", zh: "衣着价格（上年=100）" }
+  series: phase2.cpi.clothing
+  years: [1981, 1990]
+  compare: level
+  game: living.price_growth_month.goods, compounded over twelve months
+- id: target.prices.daily_goods
+  name: { en: "Daily goods prices (previous year = 100)", zh: "日用品价格（上年=100）" }
+  series: phase2.cpi.daily_goods
+  years: [1981, 1990]
+  compare: level
+  game: living.price_growth_month.goods, compounded over twelve months
+- id: target.prices.services
+  name: { en: "Service prices (previous year = 100)", zh: "服务价格（上年=100）" }
+  series: phase2.cpi.services
+  years: [1981, 1990]
+  compare: level
+  game: living.price_growth_month.services, compounded over twelve months
+
+- id: target.pay.month
+  name: { en: "Average pay a month in the SEZ", zh: "特区职工月平均工资" }
+  series: phase2.wage.sez.annual
+  scale: 0.0833333
+  years: [1979, 1990]
+  compare: level
+  game: labour.wage, averaged over filled jobs and over the year
+  caution: Staff on a payroll only. Piece-rate migrants and stallholders are not in it.
+- id: target.households.income
+  name: { en: "Living income a person a month, urban worker families", zh: "城市职工家庭人均月生活费收入" }
+  series: phase2.sol.urban_living_income
+  years: [1985, 1990]
+  compare: level
+  game: income a person of the townspeople and skilled groups
+  caution: 100 worker families, no migrants. For 1984 use phase2.survey1984.income_living.families, a survey of 1,000.
+- id: target.households.food_share
+  name: { en: "Share of spending that goes on food", zh: "食品支出占生活费支出比重" }
+  series: phase2.sol.urban_food_spending
+  per: phase2.sol.urban_living_spending
+  years: [1985, 1990]
+  compare: level
+  game: food's share of the monthly budget of the townspeople and skilled groups
+
+- id: target.people.temporary_share
+  name: { en: "Temporary people as a share of everyone in the SEZ", zh: "特区暂住人口比重" }
+  series: [phase2.pop.sez.temporary, phase1.pop.sez.period_temporary]
+  per: phase2.pop.sez.total
+  years: [1983, 1990]
+  compare: level
+  game: people present from outside, over everyone present
+- id: target.people.total
+  name: { en: "People in the SEZ", zh: "特区年末总人口" }
+  series: phase2.pop.sez.total
+  years: [1979, 1990]
+  compare: growth
+  game: pops, everyone present
+  caution: The SEZ is larger than the playable area. Never join these to the later population series.
+
+- id: target.services.pupils
+  name: { en: "Primary and middle pupils per 100 registered residents", zh: "每百名常住人口中小学在校生" }
+  series: phase2.school.sez.primary_pupils
+  plus: phase2.school.sez.middle_pupils
+  per: [phase2.pop.sez.registered, phase1.pop.sez.period_resident]
+  scale: 100
+  years: [1979, 1990]
+  compare: level
+  game: lifeStages(...).pupils of settled groups, per 100 of them
+  caution: Vocational schools are left out. Temporary residents' children may be missing from the count.
+- id: target.services.beds
+  name: { en: "Hospital beds per 1,000 people", zh: "每千人病床数" }
+  series: phase2.health.sez.beds
+  per: phase2.pop.sez.total
+  scale: 1000
+  years: [1979, 1990]
+  compare: level
+  game: null
+  caution: The game counts clinic visits, not beds. Use the shape (roughly level through the boom), not the figure.
+- id: target.services.doctors
+  name: { en: "Doctors per 1,000 people", zh: "每千人医生数" }
+  series: phase2.health.sez.doctors
+  per: phase2.pop.sez.total
+  scale: 1000
+  years: [1979, 1990]
+  compare: level
+  game: null
+
+- id: target.economy.services_share
+  name: { en: "Services as a share of SEZ output", zh: "特区第三产业占比" }
+  series: phase2.gdp.sez.tertiary
+  per: phase2.gdp.sez.total
+  years: [1981, 1990]
+  compare: level
+  game: services' share of a year of history.gdp
+- id: target.economy.industry_share
+  name: { en: "Industry and construction as a share of SEZ output", zh: "特区第二产业占比" }
+  series: phase2.gdp.sez.secondary
+  per: phase2.gdp.sez.total
+  years: [1981, 1990]
+  compare: level
+  game: manufacturing's and construction's share of a year of history.gdp
+
+- id: target.power.per_person
+  name: { en: "Electricity a year per person in the SEZ (kWh)", zh: "特区人均年用电量" }
+  series: [phase2.municipal.sez.electricity_supplied, phase2.power.sez_electricity]
+  per: phase2.pop.sez.total
+  years: [1979, 1990]
+  compare: level
+  game: a year of electricity used, over everyone present
+  caution: Electricity supplied to 1985, electricity used from 1986. The two may not be the same measure.
+- id: target.buildings.housing_cost
+  name: { en: "Cost of a square metre of housing", zh: "住宅每平方米造价" }
+  series: phase2.build_cost.housing
+  years: [1979, 1985]
+  compare: level
+  game: the city's cost of family flats per square metre
+- id: target.buildings.factory_cost
+  name: { en: "Cost of a square metre of factory", zh: "厂房每平方米造价" }
+  series: phase2.build_cost.factory
+  years: [1979, 1985]
+  compare: level
+  game: null
+- id: target.buildings.floor
+  name: { en: "Building floor area in the SEZ", zh: "特区房屋建筑面积" }
+  series: phase2.municipal.sez.floor_total
+  years: [1979, 1985]
+  compare: growth
+  game: blocks, floor area completed
+
+- id: target.traffic.bus_trips
+  name: { en: "Bus trips a year per person in the SEZ", zh: "特区人均年乘公共汽车次数" }
+  series: phase2.transit.sez_bus_passengers
+  per: phase2.pop.sez.total
+  years: [1986, 1990]
+  compare: level
+  game: null
+- id: target.traffic.buses
+  name: { en: "Buses per 10,000 people in the SEZ", zh: "特区每万人公共汽车数" }
+  series: phase2.transit.sez_buses
+  per: phase2.pop.sez.total
+  scale: 10000
+  years: [1986, 1990]
+  compare: level
+  game: null
+- id: target.traffic.taxi_minibus_trips
+  name: { en: "Taxi and minibus trips a year per person", zh: "人均年乘出租车和中小巴次数" }
+  series: phase2.transit.sez_taxi_minibus_passengers
+  per: phase2.pop.sez.total
+  years: [1979, 1985]
+  compare: level
+  game: null
+- id: target.traffic.roads
+  name: { en: "Metres of paved road per person in the SEZ", zh: "特区人均铺装道路长度（米）" }
+  series: phase2.municipal.sez.paved_roads
+  per: phase2.pop.sez.total
+  scale: 1000
+  years: [1979, 1990]
+  compare: growth
+  game: s.roads, cells of 100 m
+  caution: The first book says paved road, the second only road. The 1985 to 1986 step may be a change in what is counted.
+- id: target.traffic.port
+  name: { en: "Port cargo a year", zh: "港口货物吞吐量" }
+  series: phase2.freight.port_throughput
+  years: [1979, 1990]
+  compare: growth
+  game: null
+  caution: The first book counts professional carriers' ports and the second all of society's, so 1985 to 1986 is not like for like.
