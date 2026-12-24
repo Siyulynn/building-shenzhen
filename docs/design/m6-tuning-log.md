@@ -1186,3 +1186,17 @@ Mood by the end of 1983, seed 1 (it starts at about 0.72 to 0.81):
   against these figures as if the player could answer them; do step 5's clinic and market first, or tune both together.
 - The service cut in review years (0.20) lowers cover by about a fifth, which shows as a dip in the historical and cautious runs.
 - `per_person`, `start_coverage`, `beta_per_km`, `expected_wage` and the weights are placeholders without a source.
+
+## Needs and mood, step 5 (clinics, hospitals, parks, libraries, a cultural centre)
+
+- **Merchants instead of a city market** (the user, 2026-12-24). A trader at work serves 5 people (`leisure.per_trader`, a
+  placeholder), in place of 0.05 people per m² of shop. Leisure at the end of 1983, historical seed 1: about 0.66 to 0.67.
+- **The scripted plans now build health care,** so their golden runs move. Historical: a school, two clinics and a hospital.
+  Aggressive: a school, a clinic and a hospital. Cautious: one clinic.
+- **The hospital is slow and costs ¥1.0M** (720 crew units, 18 months at full crew). At ¥1.2M in 12 months the 1983 spending
+  to revenue check failed on seed 3 (1.26). Both are placeholders, set so that the check holds; it now gives 1.11 to 1.18, where
+  it was 1.00 to 1.07. The historical hospital is still being built at the visit, so health stays low (0.15 to 0.22).
+- **Dropped from the scripted plans:** a library and a second clinic in the aggressive plan. The clinic cost it about 1,000 jobs.
+- **Fixed on the way:** a scripted plan could put a facility on the only free square its substation needed. In the cautious run
+  that left the factories without power and ended the run in 1982. Facilities now leave that square free, and use another
+  roadside square in the area when there is none beside the zone.
