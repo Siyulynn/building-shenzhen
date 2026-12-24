@@ -281,10 +281,14 @@ export class SliceMap {
     const w=this.canvas.width/this.dpr,h=this.canvas.height/this.dpr;
     this.paint ??= prepareAtlas(sc,this.slice,this.modern);
     this.paint(ctx,w,h,this.cellPx,(this.canvas.width/2-view.ox)/view.scale,(this.canvas.height/2-view.oy)/view.scale,
-      this.subject,!!sc.historical,this.drawMode || this.zoneMode,sc.selected,this.overlay);
+      this.subject,!!sc.historical,this.drawMode || this.zoneMode,sc.selected,this.overlay,() => {
+        ctx.save();
+        ctx.setTransform(view.scale,0,0,view.scale,view.ox,view.oy);
+        this.drawNonFormable();
+        ctx.restore();
+      });
     ctx.setTransform(view.scale,0,0,view.scale,view.ox,view.oy);
     if (this.cellPx < 4.4) this.drawCityBorder();
-    this.drawNonFormable();
     const at = (c: number) => cellFromIndex(c, sc.state.grid);
     if (this.cellPx >= 5) {                                    // planned cells hatched
       ctx.strokeStyle = 'rgba(20,30,60,.7)'; ctx.lineWidth = Math.max(px, 0.06);

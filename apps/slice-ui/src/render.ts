@@ -398,7 +398,7 @@ export function renderRail(v: View): string {
     ${lock ? `title="${esc(why)}"` : ''}>${toolIcon(k)}<span>${k === 'erase' && v.lang === 'en' ? 'Erase' : t(S.TOOL[k]!)}</span></button>`;
   });
   const utility = (k: Tool) => k === 'power' || k === 'station' || k === 'facility';
-  const group = `<details class="utilities"><summary class="tool${utility(v.ui.tool) ? ' sel' : ''}">${toolIcon('power')}${v.lang === 'zh' ? '水电设施' : 'Utilities'} ▸</summary>
+  const group = `<details class="utilities"><summary class="tool${utility(v.ui.tool) ? ' sel' : ''}">${toolIcon('power')}${v.lang === 'zh' ? '水电设施' : 'Utilities'}<i class="more" aria-hidden="true">▸</i></summary>
     <div>${tools.filter((_, i) => utility(TOOLS[i]!)).join('')}</div></details>`;
   return tools.map((item, i) => TOOLS[i] === 'erase' ? group + item : utility(TOOLS[i]!) ? '' : item).join('');
 }

@@ -1,7 +1,7 @@
 // Publish the atlas to the gh-pages branch that GitHub Pages serves.
 // Ships the prepared grid only: the reference photographs stay out of the site.
 import {execFileSync, execSync} from 'node:child_process';
-import {cpSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {cpSync, mkdtempSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 
@@ -17,19 +17,36 @@ const dist=join(app,'dist');
 rmSync(join(dist,'photo-review'),{recursive:true,force:true});
 writeFileSync(join(dist,'.nojekyll'),'');
 
-// 3. Commit dist to an orphan gh-pages branch from a scratch repository.
+// 3. Replace the atlas's own top-level files on gh-pages. The branch also holds the playable game
+// (play/) and the review pages (review/), so everything the atlas does not ship stays as it is.
+const entries=readdirSync(dist);
+const clash=entries.filter(name=>['play','review','.git'].includes(name));
+if(clash.length)throw Error(`dist must not contain ${clash.join(', ')}: those paths on the site are not the atlas's.`);
 const origin=capture('git',['remote','get-url','origin'],root);
 if(!origin)throw Error('Add a git remote named origin before publishing.');
 const scratch=mkdtempSync(join(tmpdir(),'bs-pages-'));
 try{
-  run('git',['init','-q'],scratch);
-  run('git',['checkout','-q','-b','gh-pages'],scratch);
-  cpSync(dist,scratch,{recursive:true});
+  if(capture('git',['ls-remote','--heads','origin','gh-pages'],root)){
+    // Keep line endings as stored, so files the atlas does not own never show up as changed.
+    run('git',['clone','-q','--depth','1','--single-branch','--branch','gh-pages','-c','core.autocrlf=false',origin,scratch]);
+  }else{
+    run('git',['init','-q'],scratch);
+    run('git',['checkout','-q','-b','gh-pages'],scratch);
+    run('git',['remote','add','origin',origin],scratch);
+  }
+  for(const name of entries){
+    rmSync(join(scratch,name),{recursive:true,force:true});
+    cpSync(join(dist,name),join(scratch,name),{recursive:true});
+  }
   run('git',['add','-A'],scratch);
-  run('git',['-c','user.name=atlas','-c','user.email=atlas@localhost','commit','-q','-m','Publish the January 1984 atlas'],scratch);
-  run('git',['remote','add','origin',origin],scratch);
-  run('git',['push','-f','origin','gh-pages'],scratch);
-  console.log('Published',dist,'to',origin,'gh-pages');
+  if(!capture('git',['status','--porcelain'],scratch)){
+    console.log('The published atlas is already up to date.');
+  }else{
+    run('git',['-c','user.name=atlas','-c','user.email=atlas@localhost','commit','-q','-m','Publish the January 1984 atlas'],scratch);
+    // Never force: if someone else published meanwhile, git refuses and a second run picks up their version.
+    run('git',['push','origin','gh-pages'],scratch);
+    console.log('Published',dist,'to',origin,'gh-pages');
+  }
 }finally{
   rmSync(scratch,{recursive:true,force:true});
 }
