@@ -1,12 +1,21 @@
 /** Helpers shared by the M2 systems (phase1-slice.md §5.2). */
 import {
-  BUILDING_ARCHETYPES, HOUSING_ARCHETYPES, POOL, POP_KINDS, SECTORS, VILLAGE_ARCHETYPES, type BuildingArchetype, type PopKind,
+  BUILDING_ARCHETYPES, HOUSING_ARCHETYPES, POOL, POP_KINDS, SECTORS, VILLAGE_ARCHETYPES, type BuildingArchetype, type PopKind, type Sector,
 } from '../enums.js';
 import { largestRemainder } from '../round.js';
 import { staffFirms } from './industry.js';
 import type { SliceParams } from '../params.js';
 import { REGISTRATION } from '../enums.js';
 import type { BlockStock, Cohort, GameState, HeldJobs, JobRow, PopGroup, Queue6, Stage } from '../state.js';
+
+/**
+ * What a job outside the firms adds in a month (phase1-slice §5.6, §5.14). With `gdp.follows_wages` it rises with the
+ * sector's wage: these jobs are valued at what they cost, so pay cannot outgrow them.
+ */
+export function valuePerJob(s: GameState, p: SliceParams, sector: Sector): number {
+  const base = p.gdp.base_va_per_job_month[sector];
+  return p.gdp.follows_wages ? (base * s.labour.wage[sector]) / p.labour.wage_start[sector] : base;
+}
 
 export function m2ByArchetype(b: BlockStock, stages: readonly Stage[]): Record<BuildingArchetype, number> {
   const out = Object.fromEntries(BUILDING_ARCHETYPES.map((a) => [a, 0])) as Record<BuildingArchetype, number>;

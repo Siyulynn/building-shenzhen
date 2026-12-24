@@ -1,6 +1,6 @@
 # Needs and mood
 
-**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build steps 1 and 2, with 2b, (§10) are built; nothing else is. The numbers of step 2 are tuned against the historical checks; the rest are placeholders.
+**Status:** the record of what is built. New work follows [population-and-needs.md](population-and-needs.md), with the differences in §15. Slice A, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. §10 marks what is built. The numbers of step 2 are tuned against the historical checks; the rest are placeholders.
 
 **The rule it adds:** families judge the city by what they can get, and they come, stay or leave because of it.
 
@@ -228,3 +228,22 @@ expects += (expect_up if rising, else expect_down) × (level + neighbours × (ar
 **Later uses:** mood reads level against expectation (step 4b); better services and private chains read the share above a level (§13); appliances raise household power; savings feed private homes after 1988.
 
 **To compare with:** registered residents had ¥1,915 a year each to spend in 1985, 47.5% of it on food, and 80 colour televisions and 69 fridges for every 100 households ([National Bureau of Statistics, 2010](http://www.stats.gov.cn/ztjc/ztfx/dfxx/201009/t20100929_35223.html); a lead, no claim yet). The game's townspeople bring in about ¥64 a month each in January 1984, against about ¥160 there, so their income needs a check before mood reads it.
+
+## 15. How this fits the population spec
+
+The user's [population spec v0.4](population-and-needs.md) and [review](../living-city-review.md) were written against `f2aa4e5`, before families, state organisations, needs, clinics and living levels were built. Settled on 2026-12-24:
+
+| Topic | What holds |
+|---|---|
+| Living standard | The spec's 1–30 scale replaces §14's 0–5. The five baskets of §14 fall at about 3, 6, 9, 13 and 16 on it |
+| Monthly budget | The spec's order: bills, minimum food, remittances, then the rest. Savings, hunger and arrears are tracked |
+| Children | §3's small children, pupils, births and family arrivals stay; the spec's yearly cohorts are added to them |
+| Skilled people | One group today; the spec's split into locals and newcomers is still to build |
+| Markets | No city-built market. Merchants serve that need (the user, 2026-12-24) |
+| State organisations | §4 stays. The spec does not mention them |
+| Mood | The spec's weighting of the worst need by the people it affects replaces §6's |
+| Mood and migration | §1's test stands: extra exits alone barely move the total. The spec's living-standard pull is new and gets its own test |
+| University | After slice A's 1984–86 play works, since its first graduates take four years |
+| Save versions | The spec's v10 and v11 are taken; the next free number after 13 applies |
+
+**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets; rehousing before departure; then the feedback switch. Traffic and the playable neighbourhood test follow.

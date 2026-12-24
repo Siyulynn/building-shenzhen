@@ -5,6 +5,7 @@
 This is the plan for building the game with AI coding agents. It covers the design, the architecture, the research and data pipeline, the AI workflow and a phased roadmap. It is written so it can later become the project's `docs/` folder: each section can grow into its own spec file.
 
 ### Since v0.3
+- **Current development scope.** The [two-slice roadmap](#two-playable-slices-to-january-1992) sets the next simulation gates. The rest of the plan includes longer-term ambitions through 2009.
 - **Sources checked.** The figures cited by the v0.3 review have been checked against their sources. Most of the figures held up and one citation was wrong. Four items were seen only in search summaries or could not be opened at all: the Yumin article, the 2014 yearbook figure, the NASA scenes and the GAIA licence. The results are in `docs/research/verification-log-2026-11.md`, and the plan below is updated to match.
 - **New: the historical evidence protocol** (`docs/research/evidence-protocol.md`). It covers how to collect and verify figures, events, reports, maps, aerial imagery, GIS data and photographs, the status of each fact, and the minimum status required for each use in the game.
 - **New: three system specs** in `docs/design/systems/`: `fiscal-and-macro.md`, `buildings-and-construction.md` and `leadership-and-reviews.md`.
@@ -119,7 +120,7 @@ What was changed from the review:
 - Whether their plan is obeyed. Enforcement capacity limits that.
 
 ### Cadence: quarterly turns, monthly simulation
-The player takes one turn per quarter, which gives 120 turns for 1979–2009. Inside each quarter the sim runs three monthly sub-steps, so dated events, seasonal effects and monthly statistics still work. A crisis (a fire, a typhoon, a protest, a directive with a deadline) can interrupt mid-quarter with a card.
+The player takes one turn per quarter. The two planned slices reach January 1987 after 32 turns and January 1992 after 52 turns from January 1979. The longer 120-turn horizon reaches the January 2009 boundary. Inside each quarter the sim runs three monthly sub-steps, so dated events, seasonal effects and monthly statistics still work. A crisis (a fire, a typhoon, a protest, a directive with a deadline) can interrupt mid-quarter with a card.
 
 Each quarter has its own character:
 - **Q1:** migrants leave and return for the Spring Festival, and the annual budget is adopted.
@@ -183,10 +184,10 @@ Pops are sparse groups per area. The attributes below are **independent of each 
 
 **Demand comes from attributes, not from a label:**
 - **School places** come from eligible children.
-- **Beds** come from the people who sleep somewhere that night.
+- **Occupied beds** count sleepers. **Reserved beds** also include those temporarily away, so a holiday absence creates no new letting.
 - **Daytime water and transport demand** come from where people are during the day, at home or at work.
 
-So a Spring Festival departure frees a dormitory bed for a while, but the worker's usual residence stays the same.
+Spring Festival travel changes presence. The worker keeps their usual residence and reserved bed during a temporary absence.
 
 **Needs:** housing, food, water, power, transport, healthcare, schooling, safety, leisure, consumer goods and status. Access to schools and healthcare is filtered by hukou status, which is a source of both realism and tension.
 
@@ -200,14 +201,14 @@ The gaps between the three counts are a story in themselves: a city that officia
 **How the counts are derived:** each count is a filtered sum over the group attributes.
 - **Registered** = everyone holding a local hukou, wherever they usually live. The statistics bureau separates this total from the subset who actually live in the city, so the game tracks both.
 - **Resident** = everyone whose usual residence is in Shenzhen and who has stayed six months or more, whatever their registration.
-- **Present** = resident, plus everyone staying under six months or unregistered.
+- **Present** = everyone actually here, including short stays and unregistered residents, counting each person once and excluding temporary absences.
 
 Any change of attribute (getting a residence permit or a hukou, staying past six months, being repatriated) is an explicit flow, so all three counts stay conserved. Record which **statistical vintage and geography** each target series uses (§7).
 
 ### 3.3 Labour, migration and hukou
-- **Inflow** depends on the wage gap with inland regions, vacancies and migrant networks (a lagged "word of mouth" stock), less the barriers: border passes, checkpoint strictness, residence permit cost and the risk of detention and repatriation.
-- **Outflow** happens through unemployment, unaffordable housing, the Spring Festival (not everyone comes back), crackdowns and economic shocks.
-- **Labour matching:** a gravity model on the area-to-area commute-time matrix, split by sector and skill.
+- **Inflow** combines reachable vacancies and a real purchasing-power advantage over the origin in one bounded pull. Lagged word of mouth, pass rules, checkpoint strictness, permit costs and repatriation risk shape arrivals. Retain the opening wage-gap rule only in the legacy path.
+- **Outflow** follows unemployment, unaffordable housing, holiday non-return, crackdowns and economic shocks. Displaced renters first try reachable, suitable housing within Shenzhen.
+- **Labour matching** uses feasible door-to-door costs by mode, sector and skill. Recheck incumbent journeys when connections break.
 - **Player levers:** hukou quotas (the higher authority sets the ceiling), the temporary-permit regime, checkpoint policy, dormitory standards, minimum wage once it exists, and repatriation policy. Repatriation is a historical system and a morally loaded choice.
 - **Emigration to Hong Kong** matters in the early years: escapes across the border are an early-game pressure that eases as Shenzhen's own opportunities grow.
 
@@ -300,7 +301,7 @@ The headline split (VAT 75/25 and so on) is not enough to tell the player what S
   - SEZ tax holidays and a reduced corporate rate for foreign firms.
 
   The tax base is tiny, so the city lives on loans, processing fees and early land-use fees.
-- **From 1987:** paid land transfer opens up land receipts as a source of project money. From 1990 the stock exchange brings in revenue from securities trading. The 1993 decision text assigns *securities trading tax* 50/50 to the centre and the city, and lists ordinary stamp duty as local (V10). What was actually levied and shared in practice (securities trading stamp duty, 证券交易印花税, and any later shift of its split toward the centre) is `lead`.
+- **From 1987:** paid land transfer opens up land receipts as a source of project money. Treat trial trading, the exchange's formal opening and the first municipal securities receipts as separate research questions. Neither exchange milestone automatically generates revenue. The 1993 decision text assigns *securities trading tax* 50/50 to the centre and the city, and lists ordinary stamp duty as local (V10). What was actually levied and shared in practice (securities trading stamp duty, 证券交易印花税, and any later shift of its split toward the centre) is `lead`.
 - **The 1994 tax-sharing reform (分税制):**
   - VAT is split 75% central, 25% local;
   - consumption tax and customs duties go 100% to the centre;
@@ -445,24 +446,15 @@ Hong Kong is a persistent actor with its own simplified economy:
 - **Practical integration:** border crossing capacity is something you build, and congestion at crossings is something you manage.
 
 ### 3.14 Consumption, supply and prices
-This is where "needs must be met" and "income and spending" are actually calculated.
-- **Monthly pop budget**, in order:
-  1. income (wages, rents for villager landlords, profits for entrepreneurs);
-  2. minus taxes and fees;
-  3. minus rent;
-  4. minus food;
-  5. other needs, by priority and price sensitivity;
-  6. remittances home;
-  7. whatever is left goes to savings.
-
-  Needs that go unmet lower satisfaction. The size of the gap is shown per pop and per area.
+The [population and needs spec](docs/design/systems/population-and-needs.md) owns the household calculation.
+- **Monthly budget.** Start with opening savings and income received. Pay unavoidable bills including rent, then buy minimum food quantities at current prices. Meet the remittance target from what remains, then allocate discretionary spending and savings. Track unpaid needs separately. Each group must balance `opening savings + income = bills paid + consumption paid + remittances + closing savings`. Food belongs in consumption, rent in bills.
 - **What supplies each need:**
   - *Public services* (schools, clinics, hospitals, transit): capacity per area, with access rules that depend on hukou status.
   - *Commercial floor space* (markets, shops, restaurants, entertainment): built by private actors in response to local spending, so demand creates retail jobs.
   - *Utilities*: network capacity for water and power.
   - *Informal supply*: street vendors, unlicensed clinics and vice, which fill gaps cheaply and add risk.
   - *Imports*: Hong Kong goods through border shopping streets and smuggling.
-- **Money flows:** pop spending becomes revenue for the industry blocks that supply it. That revenue becomes jobs, wages and tax. This loop is what makes consumer growth matter alongside exports.
+- **Money flows.** Allocate last month's locally captured spending once between formal shops and flexible work through the existing service posts. Reconcile pay with service value added before turning spending into jobs. Report shortfalls by group and area.
 - **Prices and wages:**
   - A local price index responds to supply bottlenecks (housing, food, power), local credit and investment booms, and an exogenous national inflation series.
   - Early on, dual-track prices apply: planned prices and ration coupons alongside market prices, phased out by policy.
@@ -509,21 +501,15 @@ graph TD
   Reviews --> Leadership
 ```
 
-**Tick order (one monthly sub-step; there are three per quarterly turn):**
-1. external and national state;
-2. events;
-3. investment decisions;
-4. construction progress and changes to buildings;
-5. labour market;
-6. production (orders, staff, floor space and utilities);
-7. housing market;
-8. migration;
-9. needs and consumption;
-10. informal economy;
-11. finance (ledger postings and obligations);
-12. stability;
-13. statistics;
-14. performance reviews, title reviews and leader rotation (when due).
+**Monthly order for the two slices.** Keep the numbered [engine steps](packages/sim-core/src/step.ts). The [traffic spec](docs/design/systems/traffic-and-logistics.md) owns transport allocation and the cost matrices.
+
+| Phase | Steps | What happens |
+|---|---|---|
+| Open | 1–2 | Apply external conditions and events, invalidate closed paths and allocate holiday seats before setting presence. |
+| Plan / Reserve | 3 | Plan investment and service posts using lagged access and sales. Reserve physical freight jointly for construction and industry within this month's gateway caps. |
+| Work / Pay | 4–6 | Advance construction, recheck incumbent routes, match labour and produce. Record work attendance, pay earned and actual dispatches before people move. |
+| House / Serve | 7–9 | Try rehousing before external departures. Settle migration, household budgets, school places and visits. Freeze the realised trips and shipments. |
+| Assign / Report | End of 9, then 10–14 | Assign traffic once at the end of 9. Report experienced journeys and retain costs for next month. Keep 10 for informal activity, followed by finance, stability, statistics and scheduled reviews, titles and leader rotation. |
 
 ---
 
@@ -590,13 +576,13 @@ This split gives several features almost for free:
 - 1979-03: the city is founded;
 - 1980-08: the SEZ is established;
 - 1984-01: first visit by Deng;
-- 1992-01: the Southern Tour;
+- 1992-01: handoff before the Southern Tour;
 - 1997-07: the Hong Kong handover;
 - 2001-12: WTO accession;
-- 2009-12: end of the base game;
+- 2009-12: candidate year-end snapshot. Decide whether to play the additional four quarters when planning the later campaign.
 - later, 2019.
 
-Start with **1979 and 1992 only**.
+Start with **1979 and 1992 only**. The January 1987 handoff is a campaign save. The January 1992 snapshot precedes that month's events.
 
 ### Evidence and compile pipeline (Python, in `pipeline/`)
 1. **Base geography:** a digital elevation model, rivers, reservoirs and hills. The coastline, reclamation and major earthworks are recorded as **dated terrain changes**.
@@ -733,6 +719,8 @@ interface GameState { date: YM;
 ```
 
 ### 6.4 Performance check (order of magnitude)
+
+The table describes the eventual full map. Benchmark the two playable slices at the smaller [§10 scale](#two-playable-slices-to-january-1992) first.
 
 | Item | Estimate | Note |
 |---|---|---|
@@ -937,7 +925,41 @@ Research is a deliverable in its own right and runs alongside all the build phas
 
 ## 10. Roadmap
 
-There are no calendar promises here. **Exit criteria** guide phase decisions, with an explicit exception for Phase 1.5 below. Honestly, the full scope is a multi-year project for one person even with AI. AI speeds up the coding a lot, but not the design, research or playtesting. Phase 1 is the real test of whether the game is fun.
+### Two playable slices to January 1992
+
+These are the next simulation deliverables. The stages below cut across the longer project phases. The [living-city review](docs/design/living-city-review.md) records the opening probes that motivated the changes. Both system specs describe planned work.
+
+| Slice | Months simulated, inclusive | Turns / months added | Save boundary |
+|---|---|---:|---|
+| A · Settling in the city | January 1979 – December 1986 | 32 / 96 | January 1987, before events |
+| B · Expanding across the city | January 1987 – December 1991 | 20 / 60 | January 1992, before events |
+
+**Agreed with the user, 2026-12-24.** The playable neighbourhood test stays after both big systems. Two fixes open Stage 1: pay reconciled with output, and rehousing before departure. Where the [population spec](docs/design/systems/population-and-needs.md) was written before the code it extends, the built game wins on the points listed in [needs-and-mood §15](docs/design/systems/needs-and-mood.md#15-how-this-fits-the-population-spec).
+
+**52 quarters / 156 months total.** The extended campaign treats the January 1984 visit as a checkpoint and continues. Preserve the standalone prologue's original ending and golden runs. Verify that loading the January 1987 save and continuing produces the same January 1992 state as uninterrupted play, with no skipped or repeated monthly postings. A story or conversion dated in 1992 belongs to the continuation.
+
+**Slice A**
+
+1. **Stage 1 · [Population and needs](docs/design/systems/population-and-needs.md).** Turn on `params.sol` alone for observation with separate diagnostic savings. Require identical baseline gameplay and RNG. Test subsistence-first budgets, price scaling, and one funded split of service work including `servicePosts.informal`. Only then enable `params.needs.enable_feedback` with `params.sol` for mood, migration and exits. Keep children and working-age adults, annual cohort ageing and family formation. Account for enrolled students and distinguish local from migrant skilled workers. Test moves with savings, continued pupil seats, monthly clinic visits and one payroll per facility.
+2. **Stage 2 · [Traffic and logistics](docs/design/systems/traffic-and-logistics.md).** Test `params.traffic` independently and with feedback. Compare local walks and routed journeys within and between areas. Verify door-to-door labour access, bus seat limits, peak and off-peak competition, and current freight caps under disconnection. Keep static access for the population-only run.
+3. **Stage 3 · Playable neighbourhood test.** Show the same causes in the map, inspector and live city view. At equal starting cash, compare leaving a village alone, upgrading it, clearing it, and rehousing first with a bus connection. Follow renters, retained jobs, school access, shipments and public obligations for eight quarters. Account for every displaced household and every occupied seat. Explain the trade-offs on the map before extending the run.
+
+**Slice B**
+
+4. **Stage 4 · Growth under pressure.** Stress the same rules with price and order shocks, skilled hiring, ordinary retail growth at living-standard thresholds, and changing policy permissions. Check that nominal inflation alone leaves real living standards, jobs and freight unchanged. Compare cautious, expansion and welfare-first policies through the annual reviews.
+5. **Stage 5 · Wider corridors.** Expand from seven playable areas toward about twenty, including western districts and external hubs as content permits. Account for people, jobs and obligations already there when areas open. Prove that widening a road, adding buses and changing factory siting each win in a different test city. Test a closed bridge and a full terminal separately. Benchmark roughly 1,500–2,000 road cells, compare five versus twenty traffic assignment passes on identical parallel links with reversed IDs, and record both cost and flow differences.
+
+**Both gates** require deterministic replay, save/load parity including disconnected routes, and monthly checks for conserved people and money, non-negative stocks, service capacity and freight throughput. Use draft scenarios for development. Historical calibration retains the evidence requirements of Phase 3.
+
+**Deferred to the 1993–2009 build**
+
+- Detailed age bands, mortality and retired dependants. Add private-car adoption, metro or urban rail, environmental needs and downstream water pollution, key schools and branded retail chains here.
+- Developer parcel bargaining, firm bankruptcy and floor reuse, the 2004 collective-to-state land conversion and full-map optimisation at about 120 areas and 10,000 road edges.
+- A dedicated enterprise system after the player achieves the formal exchange-opening milestone (§4). Let local firms grow from accumulated skills, supplier networks, retained earnings and access to finance. Aim for a home-grown company of Tencent's stature without scripting a winner. Keep the formal opening's proposed 1991 reference date as a research lead (Appendix A).
+
+### Longer project phases
+
+Exit criteria guide phase decisions, with the approved exception for Phase 1.5 below.
 
 ### Phase 0: Foundations and spikes
 - **Repo setup:** the repo, `CLAUDE.md`, the pillars document and the skeleton bibliography.
@@ -986,7 +1008,7 @@ Phase 1 tests the game's core triangle: **growth vs fiscal survival vs politics 
   - The headless run takes seconds, and the invariant tests pass.
   - You want to play it again.
 
-### Phase 1.5: City building (closing with Phase 2, Stage 0)
+### Phase 1.5: City building (closing with Phase 2)
 
 The user approved starting now despite the [R14 baseline](docs/design/r14-exit-assessment.md). Replay interest supports another iteration. Phase 1 has not passed: keep testing annual trade-offs, later loan pressure and prologue choices.
 
@@ -999,52 +1021,35 @@ Switch freely between high-level planning on the 2D Canvas map and active city b
 
 ### Phase 2: The road to 1992
 
-Agreed 2026-12-24: finish the 1979–84 game, then make people's needs matter, then traffic, and only then add land and years. The order matters because traffic is people going somewhere, and a scripted run of today's game to 1992 levels off near 80,000 residents from 1985 (the scripts barely build after 1984). Each stage ends in a playable build.
+The [two slices](#two-playable-slices-to-january-1992) are this phase's plan and order. They replace the stages agreed on the morning of 2026-12-24, whose remaining content is placed here:
 
-- **Stage 0, wrap up 1979–84.**
-  - Tune the money for zones that reach across roads; bring the zoomed-out 3D view inside its triangle limit; update the public build.
-  - **Exit:** a person has played one full campaign.
-- **Stage 1, needs and mood.** Spec: [needs-and-mood.md](docs/design/systems/needs-and-mood.md).
-  - Families whose children grow up; work, housing, school, health and leisure; mood that changes which families come and stay, and what factories make; family flats; clinics, hospitals, parks, markets and libraries; play on after the 1984 visit, marked as unfinished.
-  - **Exit:** a city that skips schools and parks loses people, and one that overbuilds them runs out of money.
-- **Stage 2, traffic and goods.**
-  - Monthly trip flows between areas, never individuals; goods and people share road space; seaports as a third kind of gateway; junction limits, buses, circles and overpasses ([junctions plan](docs/design/road-junctions-plan.md)). Futian opens.
-  - **Exit:** wider roads, a bus line and moving the factories are each the best answer in a different test city.
-- **Stage 3, visible movement.**
-  - Coloured silhouettes of people and vehicles, drawn from the traffic results. They change nothing in the sim, and their number on screen is capped.
-  - **Exit:** the worst road can be spotted by eye, inside the 3D limits.
-- **Stage 4, 1984–87.**
-  - The rest of Futian and the Overseas Chinese Town area; offices, warehouses and a science park; electronics, inland partner firms and trading houses; the eight cultural facilities; land sales.
-  - From the authority layer: policy tiers, political climate and capital, leader rotation, investor proposal cards.
-  - **Exit:** a finished 1984 save plays through to the December 1987 land auction, and two strategies end in clearly different cities.
-- **Stage 5, 1988 to January 1992.**
-  - Shekou as a full actor with its own reforms, then Nantou and Shekou joining the city in 1990; western ports, the Huanggang crossing and the airport; bonded zones and the stock exchange.
-  - The 1988 price crisis and 1989. Write `docs/design/sensitive-content.md` (§11) first.
-  - **Exit:** a full run from 1979 to January 1992 works, a cautious and an aggressive playthrough diverge, and both 1989 and 1992 play out with real local decisions.
+- **Before slice A:** a person plays one full 1979–84 campaign; the zoomed-out 3D view comes inside its triangle limit.
+- **With slice A's Stage 3:** coloured silhouettes of people and vehicles, drawn from the traffic results. They change nothing in the sim, and their number on screen is capped. The worst road can be spotted by eye.
+- **With slice B:**
+  - the rest of Futian and the Overseas Chinese Town area, then Nantou and Shekou joining the city in 1990; the western ports, the Huanggang crossing and the airport;
+  - offices, warehouses and a science park; electronics, inland partner firms and trading houses; the eight cultural facilities; land sales, bonded zones and the stock exchange;
+  - the Shekou enclave as a full actor, with its own reforms and its rivalry with the city;
+  - from the authority layer: policy tiers, political climate and capital, leader rotation and falls from grace, investor proposal cards;
+  - the event engine with national anchors through December 1991, with the 1988 price crisis and 1989. Write `docs/design/sensitive-content.md` (§11) first.
+- **Exit:** cautious and aggressive playthroughs produce meaningfully different local responses to 1989 and reach distinct January 1992 handoff states.
 
 The dates above are leads until their claims are in the evidence store.
 
 ### Phase 3: The real Shenzhen
 - **Content:**
-  - the full map from the pipeline, beyond the areas Phase 2 opened;
+  - the playable areas for the two slices from the map pipeline;
   - the full evidence tooling (intake with hashed copies, validation, status), the observation store, and the compiler that turns it into start saves. **Strict gating starts here:** Historical mode and calibration refuse `[UNVERIFIED]` data;
   - 1979 and 1992 compiled starts;
   - the ghost overlay;
-  - calibration harness v1 (1979–1992).
-- **Exit:** the historical autopilot stays within tolerance on population and GDP from 1979 to 1992, and the 1992 snapshot loads as a start point.
+  - calibration harness v1 with separate January 1987 and January 1992 checkpoints.
+- **Exit:** the historical autopilot stays within tolerance on population and GDP for comparable dates and coverage through December 1991. The January 1992 snapshot loads as a start point.
 
-### Phase 4: Depth systems
+### Phase 4: Depth systems after the January 1992 handoff
 - **Content:**
   - the first honorary-title campaign (National Sanitary City), with the one-vote veto, and the rest of the 40 or so policies;
-  - urban villages, village joint-stock companies, and the 1992 and 2004 conversions;
-  - the fiscal regimes up to 2008, borrowing capacity and off-budget debt;
-  - the full construction economy: developers, block assembly, title vs rights, vacancy;
-  - the informal economy;
-  - hukou, permits and the second line;
-  - utilities;
-  - the Hong Kong actor;
-  - disasters and accidents;
-  - rail transit, and the ports and airport beyond their Phase 2 form.
+  - continue into the 1992 events and first village conversions with existing rights and housing preserved;
+  - deepen the informal economy, hukou, permits, the second line, utilities, Hong Kong, disasters and accidents;
+  - extend the two slices' working ports, airport and transit systems.
 - **Exit:** every system has a spec and tests, and shows up in the calibration report.
 
 ### Phase 5: City mode, postcards and the first route
@@ -1062,6 +1067,7 @@ The dates above are leads until their claims are in the evidence store.
 ### Phase 6: To 2009
 - **Content:**
   - content for 1993–2009;
+  - the deferred systems above, the full map, fiscal regimes up to 2008, borrowing capacity and off-budget debt;
   - the Environmental Model City and Civilized City campaigns;
   - compiled starts for 1997, 2001 and 2009;
   - the Shekou route, plus whatever further routes the measured cost allows;
@@ -1130,7 +1136,7 @@ Write `docs/design/sensitive-content.md` early. Agents will read it every time t
 | 3D asset burden | Procedural buildings, a stylised low-poly look, few hand-made landmarks, live building view in Phase 1.5; detailed streets in Phase 5 |
 | Thin data for the 1980s | Lower-detail data early on, interpolation between snapshots, and transparent "estimated" flags in the encyclopedia |
 | Sensitivity and distribution problems | Content packs, a sensitive-content guide, an early decision on how you publish |
-| Phase 1 is now bigger (budget, leaders, a review) | Build the simplest version of each new piece. The authority layer waits for Phase 2, Stage 4, and the informal economy for Phase 4 |
+| Phase 1 is now bigger (budget, leaders, a review) | Build the simplest version of each new piece. The authority layer waits for Phase 2. Slice A funds informal work once, with wider enforcement dynamics in Phase 4 |
 | Balance numbers from reviews or memory get treated as fact | Every percentage lives in a parameter file and is tuned by calibration |
 | Walkable routes eat the research budget | Measure authoring hours per street from Spike B onward, and fix the number of routes from that measurement |
 | Too many building records | Tiered records: full records only where they matter, block stocks elsewhere, demolished records shrunk; the scale check in Spike B |
@@ -1190,7 +1196,8 @@ The system specs and the evidence protocol already exist (see "Since v0.3").
 | 1987-12 | First public auction of land-use rights | verify |
 | 1988 | Price-reform panic buying; national retrenchment begins | verify |
 | 1989 | National political crisis; investor flight and scrutiny | verify local details |
-| 1990-12 | Shenzhen Stock Exchange begins operating | verify |
+| 1990-12 | Shenzhen Stock Exchange trial trading | lead, verify separately from formal opening and tax receipts |
+| 1991 | Shenzhen Stock Exchange formal opening | lead, verify before use as a reference date for the player-timed milestone |
 | 1992-01 | Southern Tour | verify |
 | 1992 | Shenzhen granted local legislative power; share-subscription riot in August | verify |
 | 1992 | Yumin Village shareholding company (渔丰实业股份有限公司) founded | ✓ (search summary only; V18) |

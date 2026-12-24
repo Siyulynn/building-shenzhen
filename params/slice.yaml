@@ -338,8 +338,9 @@ growth:                                  # R3 organic growth (buildings-and-cons
     town:         { cost: 1.2, compensation: 1.5 }   # the town fringe; existing users move
 
 gdp:                                     # nominal value added (fiscal §8.2)
-  base_va_per_job_month: { farming_fishing: 30, factory: 50, construction: 50, services: 50, state: 50 }   # R10b: services 40, state 45
+  base_va_per_job_month: { farming_fishing: 40, factory: 60, construction: 70, services: 50, state: 55 }   # what the job costs: the opening wages
   construction_va_ratio: 0.35            # fiscal §12's starting guess
+  follows_wages: true                    # §5.14: a job outside the firms adds more as its wage rises
 
 # ---- M5a (§5.7): events, readiness, the SEZ's priorities, Shekou and the shortcut. Placeholder design guesses ----
 events:                                  # by event id (content/slice/events.yaml)

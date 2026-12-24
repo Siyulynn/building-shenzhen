@@ -2,7 +2,7 @@
 
 A historical city-builder: Shenzhen, 1979–2009. Master plan: `PLAN.md`. Pillars: `docs/design/pillars.md`. System specs: `docs/design/systems/*.md`. Research rules: `docs/research/evidence-protocol.md`.
 
-**Next: Phase 2, the road to 1992** (`PLAN.md` §10; order agreed 2026-12-24): wrap up 1979–84, then needs and mood ([spec](docs/design/systems/needs-and-mood.md)), traffic, silhouettes, 1984–87, 1988–January 1992.
+**Next: Phase 2, two slices to January 1992** (`PLAN.md` §10; order agreed 2026-12-24): [population](docs/design/systems/population-and-needs.md) (built so far, and where it differs: [needs-and-mood](docs/design/systems/needs-and-mood.md) §15), then [traffic](docs/design/systems/traffic-and-logistics.md), then the playable neighbourhood test, on to January 1987, then 1992.
 
 **Current phase: 1.5 (city building), wrapping up.** The user approved proceeding with [R14 gaps](docs/design/r14-exit-assessment.md) open. Follow the [city-building spec](docs/design/systems/city-building.md): R15 shared coordinates and selection first, then the road-to-power vector pilot and UX; R16 persistence, R17 live view, R18 tools. Canvas planning and reversible Three.js building share one headless sim, controller, queue and inspector. R22 (failed reviews cost money and can end the run; village upgrades and early loan repayment) is in `phase1-slice.md` §5.6 and §5.8.
 
