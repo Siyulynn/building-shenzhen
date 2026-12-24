@@ -68,7 +68,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
   const gc: GrowthContent | undefined = params.growth && content.network
     ? { network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}), ...(freight ? { freight } : {}) }
     : undefined;
-  const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params), travel = traffic(params, freight);   // needs-and-mood §3 to §6, §14
+  const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params), travel = traffic(params, freight, content.landcover);   // needs-and-mood §3 to §6, §14
   const impl: Record<string, (ctx: TickContext) => void> = {
     ...(content.events?.length ? {
       events: events(params, content),

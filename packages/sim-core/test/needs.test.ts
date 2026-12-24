@@ -44,7 +44,7 @@ describe('over a whole run', () => {
     }
   });
   it('changes nothing else: the same run without needs ends in the same city', () => {
-    const { feedback: _f, ...off } = P, { needs: _needs, ...rest } = off;      // shown only, with §17 off
+    const { felt: _t, ...traffic } = P.traffic!, { feedback: _f, ...off } = { ...P, traffic }, { needs: _needs, ...rest } = off;      // shown only, with §17 off
     const bare = (s: GameState) => { const x = cloneState(s); delete x.needs; delete x.traffic;   // no needs, no journeys to school or the clinic
       for (const g of x.pops) { delete g.needs; g.mood = 0; } for (const a of x.areas) a.serviceGap = 0; return x; };
     expect(bare(play(rest, 8).final)).toEqual(bare(play(off, 8).final));

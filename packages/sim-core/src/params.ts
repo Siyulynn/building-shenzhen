@@ -353,6 +353,15 @@ export interface TrafficParams {
   trips_month: Record<ServiceNeed, number>;                           // round trips per person served
   work_decay_per_km: number;
   passes: number; delay: { alpha: number; beta: number; vc_max: number };
+  /** §8 step 2: what travel does to the city. Absent = journeys are shown only. */
+  felt?: {
+    budget_min: number;              // the longest journey to work anyone takes a job for, one way
+    quit_far: number;                // the share of workers past it who give up the job each month
+    decay_per_min: number;           // how much less likely a job is for each minute it is away
+    tired_from_min: number; tired_per_min: number; tired_max: number;   // what a long journey takes off the work need
+    late_per_min: number; late_max: number;                             // firms' output lost for each minute jams add to the way to work
+    delivery_kappa: number;          // goods held up on a road over its capacity: share = 1 / (1 + kappa × the excess)
+  };
 }
 export interface FreightParams {
   yard_cells: number;                // a gateway's yard: road cells within this Manhattan distance of its cell
@@ -517,6 +526,10 @@ export function validateParams(raw: unknown): SliceParams {
       ...ROAD_CLASSES.flatMap((k): [string, number][] => [[`capacity_pcu_hour.${k}`, TR.capacity_pcu_hour[k]], [`speed_kmh.motor.${k}`, TR.speed_kmh.motor[k]]]),
       ...PERIODS.map((k): [string, number] => [`hours_day.${k}`, TR.hours_day[k]])];
     for (const [k, v] of above) if (!(v > 0 && Number.isFinite(v))) throw new Error(`params: traffic.${k} must be positive`);
+    const F = TR.felt;
+    if (F && !(F.budget_min > 0 && F.quit_far >= 0 && F.quit_far <= 1 && F.decay_per_min >= 0 && F.tired_from_min >= 0 && F.tired_per_min >= 0 && F.tired_max >= 0 && F.tired_max <= 1 && F.late_per_min >= 0 && F.late_max >= 0 && F.late_max < 1 && F.delivery_kappa >= 0)) {
+      throw new Error('params: traffic.felt needs a positive budget, shares in [0, 1] and nothing below 0');
+    }
     for (const k of TRIP_PURPOSES) if (!(TR.peak_share[k] >= 0 && TR.peak_share[k] <= 1)) throw new Error(`params: traffic.peak_share.${k} must be between 0 and 1`);
     if (!(Number.isSafeInteger(TR.passes) && TR.passes >= 1) || !(Number.isSafeInteger(TR.access_reach_cells) && TR.access_reach_cells >= 1)) throw new Error('params: traffic: passes and access_reach_cells must be whole numbers from 1');
     for (const v of [TR.pcu.bike, TR.pcu.motor, TR.pcu.truck, TR.ride.wait_min, TR.ride.yuan_per_km, TR.crossing.delay_min, TR.bike_from_km, TR.bike_comfort_km, TR.bike_tired_min_per_km, TR.work_decay_per_km, TR.delay.alpha,

@@ -4,7 +4,9 @@ import type { SliceParams } from '../params.js';
 import { reachClasses } from '../reach.js';
 import type { StartNetwork } from '../sites.js';
 import type { Firm, GameState, HeldJobs, JobRow, PopGroup } from '../state.js';
-import { allocateFreight, areaShare, firmDemands, firmFreight, freightEvents, freightNetwork, type FreightContent } from '../freight.js';
+import { allocateFreight, areaShare, firmDemands, firmFreight, freightEvents, freightNetwork, gatewayFor, type FreightContent } from '../freight.js';
+import { travelDistances, type ByArea } from '../needs.js';
+import { deliveryShare } from '../traffic-state.js';
 import type { TickContext } from '../step.js';
 import { largestRemainder, stochRound } from '../round.js';
 import { labourForce, removeNewestFirst, sortHeld, underConstructionM2 } from './common.js';
@@ -55,6 +57,8 @@ function springFestival(ctx: TickContext, p: SliceParams): void {
 }
 
 type Held = Map<string, HeldJobs>;
+/** Minutes to work between two areas by bicycle, one way; Infinity when no road joins them. */
+type Minutes = (home: number, work: number) => number;
 const hkey = (home: number, kind: PopKind, area: number, sector: Sector) => `${home}|${kind}|${area}|${sector}`;
 
 /** Cut `total` holders off some holdings, by largest remainder over them (layoffs and turnover, §5.11). */
@@ -67,7 +71,7 @@ function cutHolders(hs: HeldJobs[], total: number): void {
  * Incumbents first (§5.11): last month's holders keep their jobs, less layoffs where a row has fewer jobs than
  * holders, and less the month's turnover, who quit to idle. No draw: both are largest-remainder splits.
  */
-function keepIncumbents(s: GameState, p: SliceParams, jobs: JobRow[], force: Map<PopGroup, number>): Held {
+function keepIncumbents(s: GameState, p: SliceParams, jobs: JobRow[], force: Map<PopGroup, number>, minutes?: Minutes): Held {
   const held: Held = new Map();
   const groups = new Set(s.pops.map((g) => `${g.area}|${g.kind}`));
   const unhappy = (h: HeldJobs) => { const g = s.pops.find((x) => x.area === h.home && x.kind === h.kind); return g?.needs ? unhappiness(g.mood, p) : 0; };
@@ -78,6 +82,12 @@ function keepIncumbents(s: GameState, p: SliceParams, jobs: JobRow[], force: Map
     }
   }
   const all = [...held.values()];
+  // traffic-and-logistics §8: nobody keeps a job no road leads to, and some give up one that has become too far
+  const F = p.traffic?.felt;
+  if (F && minutes) for (const h of all) if (h.home !== h.area) {
+    const m = minutes(h.home, h.area);
+    if (m > F.budget_min) h.n -= m === Infinity ? h.n : Math.min(h.n, Math.ceil(h.n * F.quit_far));
+  }
   // a group never holds more than its labour force: trimEmployed keeps this as people leave, and this guards the
   // rest (the Spring Festival's non-returners)
   for (const g of s.pops) {
@@ -105,8 +115,8 @@ function keepIncumbents(s: GameState, p: SliceParams, jobs: JobRow[], force: Map
  * area is staffed first because of its id.
  */
 function match(s: GameState, p: SliceParams, jobs: JobRow[], avail: Map<PopGroup, number>, held: Held,
-  classOf: Map<number, number>): void {
-  const L = p.labour;
+  classOf: Map<number, number>, minutes?: Minutes): void {
+  const L = p.labour, F = p.traffic?.felt;
   const playable = s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
   const rowOf = (area: number, sec: Sector) => jobs.find((r) => r.area === area && r.sector === sec);
   const give = (row: JobRow, g: PopGroup, t: number) => {
@@ -134,6 +144,22 @@ function match(s: GameState, p: SliceParams, jobs: JobRow[], avail: Map<PopGroup
       const sources = s.pops.filter((g) => g.kind === kind && members.includes(g.area) && avail.get(g)! > 0);
       const vac = rows.map((r) => r.jobs - r.filled);
       const idle = sources.map((g) => avail.get(g)!);
+      if (F && minutes) {
+        // traffic-and-logistics §8: nearer jobs first in every worker's mind, none past the budget, no post filled twice
+        for (let more = true; more;) {
+          more = false;
+          const asks = sources.map((g) => largestRemainder(avail.get(g)!, rows.map((r) => {
+            const m = g.area === r.area ? 0 : minutes(g.area, r.area);
+            return m > F.budget_min ? 0 : (r.jobs - r.filled) * Math.exp(-F.decay_per_min * m);
+          })));
+          rows.forEach((r, j) => {
+            const want = asks.map((a) => a[j]!), open = r.jobs - r.filled;
+            const got = want.reduce((a, b) => a + b, 0) <= open ? want : largestRemainder(open, want);
+            got.forEach((n, i) => { if (n > 0) { give(r, sources[i]!, n); more = true; } });
+          });
+        }
+        continue;
+      }
       const take = Math.min(vac.reduce((a, b) => a + b, 0), idle.reduce((a, b) => a + b, 0));
       if (take <= 0) continue;
       const toRow = largestRemainder(take, vac);
@@ -163,10 +189,12 @@ export function labour(p: SliceParams, network?: StartNetwork, buildable?: { cel
     // floor under construction and, from R4 (§5.11), the crew units projects and works orders used this month
     // R8d (§5.12): exports and inputs through the Hong Kong gateways, from the posts before freight
     const freight = fc ? (pre: ReadonlyMap<Firm, number>) => {
-      const a = allocateFreight(fc, freightNetwork(s, fc), firmDemands(s, p, fc, pre));
+      const net = freightNetwork(s, fc), a = allocateFreight(fc, net, firmDemands(s, p, fc, pre));
+      // traffic-and-logistics §8: last month's jams hold back a share of what the firm sends and needs
+      const through = (f: Firm) => { const g = p.traffic?.felt && gatewayFor(fc, net, f.area, 'hong_kong', firmFreight(f, fc.freight)!.mode); return g ? deliveryShare(s.traffic, f.area, f.zone, g.id) : 1; };
       ctx.events.push(...freightEvents('labour', a));
       return (f: Firm) => firmFreight(f, fc.freight)
-        ? Math.min(areaShare(a, f.area, 'out', 'hong_kong'), areaShare(a, f.area, 'in', 'hong_kong')) : 1;
+        ? Math.min(areaShare(a, f.area, 'out', 'hong_kong'), areaShare(a, f.area, 'in', 'hong_kong')) * through(f) : 1;
     } : undefined;
     postFirmJobs(s, p, network ? placedSupply(s, { network, ...(buildable ? { buildable } : {}) }, (f) => isOpen(f, s.date)) : undefined, freight);
     const crew = new Map<number, number>();
@@ -198,14 +226,16 @@ export function labour(p: SliceParams, network?: StartNetwork, buildable?: { cel
     // labour force per group, from usual residents: away workers keep their jobs (§5.2)
     const force = new Map<PopGroup, number>();
     for (const g of s.pops) force.set(g, labourForce(g, p));
-    const held = keepIncumbents(s, p, jobs, force);
+    const far: Map<number, ByArea> | undefined = p.traffic?.felt && network ? travelDistances(s, p, network, 'work') : undefined;
+    const minutes: Minutes | undefined = far && ((a, b) => (60 * (far.get(a)?.get(b) ?? Infinity)) / p.traffic!.speed_kmh.bike);
+    const held = keepIncumbents(s, p, jobs, force, minutes);
     const avail = new Map<PopGroup, number>();
     for (const g of s.pops) {
       let n = 0;
       for (const h of held.values()) if (h.home === g.area && h.kind === g.kind) n += h.n;
       avail.set(g, force.get(g)! - n);
     }
-    match(s, p, jobs, avail, held, reachClasses(s, network));
+    match(s, p, jobs, avail, held, reachClasses(s, network), minutes);
     s.labour.jobs = jobs;
     s.labour.held = sortHeld(s, [...held.values()]);
     const groups = new Map(s.pops.map((g) => [`${g.area}|${g.kind}`, g]));
