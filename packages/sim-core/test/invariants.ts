@@ -26,11 +26,23 @@ export function walk(s0: GameState, months: number, rng: Rng, steps: readonly Ti
 }
 
 export function checkInvariants(before: GameState, s: GameState, events: SimEvent[]): void {
+  checkPeople(before, s, events);
+  checkFirms(s);
+}
+
+/** People and jobs alone, for a full game, where firms also have works under way. */
+export function checkPeople(before: GameState, s: GameState, events: SimEvent[]): void {
   const flows = new Map<string, number>();
   for (const e of events) if (e.kind === 'flow') {
     const d = e.detail as { area: number; pop: string; inflow: number; outflow: number };
     const k = `${d.area}:${d.pop}`;
     flows.set(k, (flows.get(k) ?? 0) + d.inflow - d.outflow);
+  }
+  // needs-and-mood §16: moving home inside the city takes people from one area and gives them to another
+  for (const e of events) if (e.kind === 'move') {
+    const d = e.detail as { from: number; to: number; pop: string; n: number };
+    flows.set(`${d.from}:${d.pop}`, (flows.get(`${d.from}:${d.pop}`) ?? 0) - d.n);
+    flows.set(`${d.to}:${d.pop}`, (flows.get(`${d.to}:${d.pop}`) ?? 0) + d.n);
   }
   for (const g of s.pops) {
     const was = before.pops.find((x) => x.area === g.area && x.kind === g.kind)?.size ?? 0;
@@ -72,7 +84,6 @@ export function checkInvariants(before: GameState, s: GameState, events: SimEven
     const startVillage = villageM2(initial().blocks.find((x) => x.area === b.area)!, ['completed']);
     expect(villageM2(b, ['completed', 'under_construction'])).toBeLessThanOrEqual(Math.max(startVillage, plot.footprintM2 * maxFloors));
   }
-  checkFirms(s);
 }
 
 /** M3b (§5.5): firm floor is the block's, staffing is whole and within the posts and the rows. */

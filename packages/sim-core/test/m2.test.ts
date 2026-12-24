@@ -243,7 +243,9 @@ describe('M2 invariants', () => {
     const stayed = g.stayedSixMonths;
     const extra = cap + 200 - migrants(s0).reduce((a, x) => a + x.size, 0);
     g.size += extra; g.underSix[0] += extra; g.present += extra;      // newcomers, well over the cap
-    const r = step(s0, [], new Rng(3), STEPS);
+    // with no search for another room first (needs-and-mood §16, rehousing.test.ts)
+    const { rehousing: _r, ...housing } = params.housing;
+    const r = step(s0, [], new Rng(3), createTickSteps({ ...params, housing }));
     if (r.status !== 'advanced') throw new Error(r.status);
     expect(r.events.some((e) => e.kind === 'flow' && e.detail?.reason === 'crowding_cap')).toBe(true);
     checkInvariants(s0, r.state, r.events);

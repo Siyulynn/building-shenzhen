@@ -5,6 +5,7 @@
 import { FAMILY_KINDS, FLAT_KINDS, SECTORS, type FlatKind, type PopKind } from './enums.js';
 import type { SliceParams } from './params.js';
 import { reachClasses } from './reach.js';
+import { countLeft } from './rehousing.js';
 import { largestRemainder, stochRound } from './round.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState, PopGroup } from './state.js';
@@ -100,7 +101,9 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
     if (!isFlatKind(g.kind) || g.size === 0) continue;
     const force = labourForce(g, p), idle = Math.max(0, force - SECTORS.reduce((n, sec) => n + g.employed[sec], 0));
     if (idle === 0) continue;
-    flow(g, 0, leave(s, g, stochRound((g.size * F.unemployment_push * idle) / force, ctx.rng), p), 'no_work');
+    const gone = leave(s, g, stochRound((g.size * F.unemployment_push * idle) / force, ctx.rng), p);
+    countLeft(s, g.area, 'leftNoWork', gone, p);
+    flow(g, 0, gone, 'no_work');
   }
 
   // 3. arrivals: open posts draw families, who come only where a road-linked area has a free flat

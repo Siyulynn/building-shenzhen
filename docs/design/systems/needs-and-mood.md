@@ -255,4 +255,18 @@ The user's [population spec v0.4](population-and-needs.md) and [review](../livin
 | University | After slice A's 1984–86 play works, since its first graduates take four years |
 | Save versions | The spec's v10 and v11 are taken; 14 is the current one |
 
-**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets (*built,* §14); rehousing before departure; then the feedback switch. Traffic and the playable neighbourhood test follow.
+**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets (*built,* §14); rehousing before departure (*built,* §16); then the feedback switch. Traffic and the playable neighbourhood test follow.
+
+## 16. Another home before leaving
+
+From the population spec's §5.3. Before this, renters pushed out by crowding, or whose rooms were gone, left Shenzhen at once even when another area had space. Parameters are under `housing.rehousing` in `params/slice.yaml`, and both are placeholders. Without them everyone leaves at once, as before.
+
+1. **Who looks:** migrants above `crowding_max` in their area (step 7), then the share of each month's leavers whom crowding pushes (step 8). People who leave because they have no work still leave.
+2. **Where:** another area joined by road, so they keep their jobs, with rent of at most `rent_share` of an average pay in their group. Those who are only crowded move if the room is at least `less_crowded` people per bed roomier than home. Those whose room is gone take any room under the cap.
+3. **Who chooses first:** those whose room is gone, then the most crowded.
+4. **What moves with them:** jobs, time in the city, savings, living level and expectations. The move is a `move` event, not an arrival or a departure, so it never changes the city's totals.
+5. **Who finds none** leaves the city, as before.
+
+The Population panel counts last month's moves in and out of the area, and who left the city because it was too crowded or for want of work, there and in the whole city.
+
+**Simplified for now:** people move alone or in a group, with no moving cost and no preference for a shorter trip to work; the trip comes with traffic. Families in flats and villagers are never pushed out by crowding, so they do not look. Dormitories count as rooms for anyone in the area, as they did before.

@@ -165,7 +165,9 @@ describe('R3: shops, dormitories and villages', () => {
     g.size += crowd; g.stayedSixMonths += crowd; g.present += crowd;
     const before = (t: GameState, a: number) => t.blocks.find((b) => b.area === a)!.cohorts
       .reduce((n, c) => n + (c.archetype === 'village_rental' ? c.m2 : 0), 0);
-    const end = run(s, 12);
+    // everyone stays put, so the quiet village stays quiet (needs-and-mood §16 lets the crowded move there)
+    const { rehousing: _r, ...housing } = params.housing;
+    const end = run(s, 12, createTickSteps({ ...params, housing }, TICK));
     const quietArea = 4;
     expect(before(end, area)).toBeGreaterThan(before(s, area));
     expect(before(end, quietArea)).toBe(before(s, quietArea));

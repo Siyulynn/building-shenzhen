@@ -10,6 +10,7 @@ import { largestRemainder, stochRound } from '../round.js';
 import { labourForce, removeNewestFirst, sortHeld, underConstructionM2 } from './common.js';
 import { modifierFactor } from '../modifiers.js';
 import { firmPosts, isOpen, postFirmJobs, staffFirms } from './industry.js';
+import { clearMoves, countLeft } from '../rehousing.js';
 import { publicPosts } from '../households.js';
 import { placedSupply, servicePosts } from '../growth.js';
 
@@ -31,6 +32,7 @@ function springFestival(ctx: TickContext, p: SliceParams): void {
   const s = ctx.state;
   const S = p.migration.spring;
   const cur = s.date % 12, prev = (s.date + 11) % 12;
+  clearMoves(s);
   const nowAway = S.away_months.includes(cur), wasAway = S.away_months.includes(prev);
   for (const g of s.pops) {
     if (!isMigrant(g.kind) || g.size === 0) { g.present = g.size; continue; }
@@ -43,6 +45,7 @@ function springFestival(ctx: TickContext, p: SliceParams): void {
       const share = Math.min(1, S.nonreturn + S.nonreturn_unemployment * unemploymentRate(g, p));
       const n = removeNewestFirst(g, Math.min(gone, stochRound(gone * share, ctx.rng)));
       g.present = g.size;
+      countLeft(s, g.area, 'leftNoWork', n, p);
       if (n > 0) ctx.events.push({ step: 'labour', kind: 'flow', detail: { area: g.area, pop: g.kind, inflow: 0, outflow: n, reason: 'spring_nonreturn' } });
     } else {
       g.present = g.size;

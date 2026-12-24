@@ -37,6 +37,8 @@ export interface SliceParams {
     base_rent: number; rent_elasticity: number; crowding_floor: number; rent_speed: number; crowding_max: number;
     /** R11c (§5.14): worksite sheds, derived from construction jobs; absent = none. */
     sheds?: { beds_per_construction_job: number; scrutiny_per_1000: number };
+    /** needs-and-mood §16: look for another room before leaving the city; absent = leave at once. */
+    rehousing?: { less_crowded: number; rent_share: number };
   };
   village_build: {
     build_cost_per_m2: number; horizon_months: number; hurdle: number;
@@ -525,6 +527,10 @@ export function validateParams(raw: unknown): SliceParams {
     throw new Error('params: migration.network_lag_months must be a positive integer');
   }
   if (!(p.housing.crowding_max >= 1)) throw new Error('params: housing.crowding_max must be >= 1');
+  const rh = p.housing.rehousing;
+  if (rh && !(rh.less_crowded >= 0 && rh.rent_share > 0 && rh.rent_share <= 1)) {
+    throw new Error('params: housing.rehousing needs less_crowded >= 0 and rent_share in (0, 1]');
+  }
   if (!Number.isInteger(p.village_build.duration_months) || p.village_build.duration_months < 1) {
     throw new Error('params: village_build.duration_months must be a positive integer');
   }

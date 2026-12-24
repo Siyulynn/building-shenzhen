@@ -92,6 +92,8 @@ export interface HousingMarket {
   crowding: number;
   rent: number;
   turnedAway: number;         // R4 (§5.11): this month's arrivals who found no bed, split by vacancies; not people
+  // §16 there: last month's moves between areas, and who left the city from here and why; absent = none
+  movedIn?: number; movedOut?: number; leftNoRoom?: number; leftNoWork?: number;
   waiting?: number;           // needs-and-mood §4: people whose family would come for an open post here if it had a flat; not people yet
 }
 export interface MigrationState { stockLag: Record<MigrantKind, number[]> }

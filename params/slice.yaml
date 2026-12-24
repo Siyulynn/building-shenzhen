@@ -110,7 +110,10 @@ housing:
   rent_elasticity: 2
   crowding_floor: 0.5                    # below this, crowding no longer lowers the target rent
   rent_speed: 0.15                       # share of the gap to the target closed each month
-  crowding_max: 2.5                      # above this, the excess migrants leave
+  crowding_max: 2.5                      # above this, the excess migrants must find another room or leave
+  rehousing:                             # needs-and-mood §16: another room in the city before leaving. Placeholders
+    less_crowded: 0.25                   # people move for a room at least this much less crowded (people per bed)
+    rent_share: 0.5                      # and only if its rent is at most this share of a person's pay
   sheds:                                 # R11c (§5.14): worksite sheds derived from construction jobs. Placeholders
     beds_per_construction_job: 1.0       # a bed for each construction post on the sites
     scrutiny_per_1000: 0.5               # scrutiny points a month per 1,000 shed beds
