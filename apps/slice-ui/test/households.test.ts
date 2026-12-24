@@ -69,11 +69,14 @@ describe('standard of living in the Population panel', () => {
     const slice = loadSlice(), x = newSession(slice);
     const html = (lang: 'en' | 'zh') => renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
     expect(html('en')).toContain(S.T.livingTitle.en);
-    for (const g of x.state.pops) g.living = { level: 3.4, expects: 2.6, size: g.size };
+    for (const g of x.state.pops) g.living = { level: 9.4, expects: 7.6, size: g.size,
+      month: { opening: 0, income: 9000 * g.size, rent: 1500 * g.size, food: 1200 * g.size, home: 0, other: 5300 * g.size, closing: 1000 * g.size, unpaid: 0, hungry: 0 } };
     for (const lang of ['en', 'zh'] as const) {
-      expect(html(lang)).toContain(`${S.LIVING[3]![lang]} 3.4`);
-      expect(html(lang)).toContain('2.6');
+      expect(html(lang)).toContain(`${S.LIVING[2]!.word[lang]} 9.4`);
+      expect(html(lang)).toContain('7.6');
       expect(html(lang)).toContain(S.T.livingHint[lang]);
+      for (const x of [S.T.budgetIn, S.T.budgetRent, S.T.budgetSaved]) expect(html(lang)).toContain(x[lang]);
+      expect(html(lang)).not.toContain(S.T.budgetHungry[lang]);        // empty lines stay out
     }
   });
 });

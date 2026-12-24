@@ -4,7 +4,7 @@
  * and never re-derive them. main.ts only renders what these return.
  */
 import {
-  FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
+  FEN, FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
@@ -818,11 +818,20 @@ export function moodView(s: GameState, slice: Slice, area: number): { city: Mood
     groups: s.pops.filter((g) => g.area === area && g.needs).map((g) => line(S.POP_KIND[g.kind] ?? raw(g.kind), g.mood, worstNeed(g, slice.params))) };
 }
 
-export interface LivingRow { label: L; level: number; word: L; expects: number }
-/** needs-and-mood §14: how an area's groups live and what they have come to expect. Empty before the first month. */
+export interface LivingRow {
+  label: L; level: number; word: L; expects: number;
+  month: { label: L; perHead: number }[];        // yuan a person this month, without the empty lines
+}
+/** needs-and-mood §14: how an area's groups live, what they expect and where their money goes. Empty before the first month. */
 export function livingView(s: GameState, area: number): LivingRow[] {
-  return s.pops.flatMap((g) => (g.area === area && g.living ? [{ label: S.POP_KIND[g.kind] ?? raw(g.kind), level: g.living.level,
-    word: S.LIVING[Math.min(S.LIVING.length - 1, Math.floor(g.living.level))]!, expects: g.living.expects }] : []));
+  return s.pops.flatMap((g) => {
+    if (g.area !== area || !g.living) return [];
+    const { level, expects, size, month: b } = g.living, saved = b.closing - b.opening;
+    const lines: [L, number][] = [[S.T.budgetIn, b.income], [S.T.budgetDrawn, -saved], [S.T.budgetRent, b.rent], [S.T.budgetFood, b.food], [S.T.budgetHome, b.home],
+      [S.T.budgetOther, b.other], [S.T.budgetSaved, saved], [S.T.budgetHungry, b.hungry], [S.T.budgetUnpaid, b.unpaid]];
+    return [{ label: S.POP_KIND[g.kind] ?? raw(g.kind), level, expects, word: S.LIVING.filter((w) => level >= w.from).at(-1)!.word,
+      month: lines.map(([label, fen]) => ({ label, perHead: fen / FEN / size })).filter((x) => x.perHead >= 0.5) }];
+  });
 }
 
 /** The per-area value a layer shows, 0..1 (rental crowding is shown as occupants ÷ beds, capped at 1.5). */

@@ -137,7 +137,7 @@ All text is in English and Simplified Chinese.
 
 - Parameters live under `households:` and `needs:` in `params/slice.yaml`. Without a block, its step does nothing.
 - A run with the blocks left out matches the runs from before them.
-- The save version went to 10 in step 2 11 in step 3 and 12 in step 5 and 13 with living levels, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
+- The save version went to 10 in step 2 11 in step 3 and 12 in step 5, 13 with living levels and 14 with the budgets, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
 - **Tests:** population stays conserved; children and adults sum to `size`; scores and mood stay in 0–1; served never exceeds capacity or demand; the 1979 start holds still for a quarter; the same seed gives the same run; ten parks can't lift a skilled group past its missing clinic or culture; the two plans in §2 end as described.
 
 ## 10. Build order
@@ -204,30 +204,39 @@ Not built. The user asked on 2026-12-24 what a chain supermarket or the first Mc
 
 ## 14. Living levels
 
-The user asked on 2026-12-24 for people who earn more to demand more, along the lines of Victoria 3's standard of living, and chose **levels and expectations only**: no goods with stocks and prices. The readable draft is [here](https://claude.ai/artifact/LM7oXD2RUjm6nnS5fCQq6S). Parameters are under `living:` in `params/slice.yaml`, and all are placeholders.
+The user asked on 2026-12-24 for people who earn more to demand more, along the lines of Victoria 3's standard of living, and chose **levels and expectations only**: no goods with stocks and prices. The first version ran from 0 to 5; the user's population spec replaced it with a 1–30 scale and a strict monthly budget. Built as a **shadow account**: nothing in the sim reads it. Parameters are under `living:` in `params/slice.yaml`, and all are placeholders.
 
-| Level | From, a person a month after rent | What people buy |
-|---|---:|---|
-| 1 Poor 贫困 | ¥18 | Grain, vegetables, fuel |
-| 2 Fed and clothed 温饱 | ¥32 | New clothes, some meat |
-| 3 Comfortable 宽裕 | ¥55 | A bicycle, a watch, a radio, a meal out |
-| 4 Well-off 小康 | ¥100 | A colour television, a fridge |
-| 5 Rich 富裕 | ¥180 | Imported goods, a private home |
+**The month's budget**, for a whole group, in whole fen (`MonthBudget`):
 
 ```
-spending = (wages × (1 − sent_home) + in_kind − rent paid + rent kept) ÷ people ÷ prices
-level   += level_speed × (level spending buys − level)
-expects  = average of the group's own and newcomers' (what they were used to at home)
-expects += (expect_up if rising, else expect_down) × (level + neighbours × (area average − level, if above) − expects)
+opening savings + income = rent + basic food + money home + other spending + closing savings
 ```
 
-- **Rent moves money from migrants to villagers.** Tenants pay for the rooms they fill, and people who share a room share its rent. Dormitories and worksite sheds come with the job. Villagers keep what is left after upkeep.
-- **Prices** grow at a steady placeholder rate. The real series replaces it as content once it is sourced.
-- **One group, one number.** People in a group spread around its average; the step that needs the share above a level (§13) works it out from the average and a fixed spread.
+1. **Income:** wages, rations and subsidies, and for villagers the rent that tenants really paid, less upkeep.
+2. **Rent, then basic food, then money home,** each paid as far as the money goes. What is missing is recorded as `unpaid` and `hungry`; savings never go below zero.
+3. **The rest:** opening savings are kept, except a share released to soften a fall below last month's level. Of new money, `save_share` is saved and the rest is spent.
+4. Newcomers bring no savings, and whoever leaves takes a share of the group's.
+
+**The level:** `1 + log(real money ÷ scale.first) ÷ log(scale.step)`, held between 1 and 30, so each level costs 20% more than the last. Real money is income and savings used, less rent and money home, per person, divided by the price of what people at that level buy. Food, goods and services each have their own price growth, and food weighs most on the poor.
+
+| Levels | Name | The old 0–5 basket near it |
+|---|---|---|
+| 1–4 | Poor 贫困 | Grain, vegetables, fuel (3) |
+| 5–8 | Fed and clothed 温饱 | New clothes, some meat (6) |
+| 9–12 | Comfortable 宽裕 | A bicycle, a watch, a radio (9) |
+| 13–16 | Well-off 小康 | A colour television, a fridge (13); imported goods (16) |
+| 17–20 | Prosperous 殷实 | |
+| 21–24 | Rich 富裕 | |
+| 25–30 | Very rich 豪富 | |
+
+**What people expect** follows their own level (faster up than down) and looks up at richer neighbours. Newcomers start from what they were used to at home, which also improves with time.
+
+- **Rent moves money from migrants to villagers.** Tenants pay for the rooms they fill, and people who share a room share its rent. Dormitories and worksite sheds come with the job.
+- **Simplified for now:** rent reaches the villagers in the month it is paid; whoever left during the month is not in the budget; there are no utility bills, fares or debts carried forward. These come with rehousing, services and traffic.
 
 **Later uses:** mood reads level against expectation (step 4b); better services and private chains read the share above a level (§13); appliances raise household power; savings feed private homes after 1988.
 
-**To compare with:** registered residents had ¥1,915 a year each to spend in 1985, 47.5% of it on food, and 80 colour televisions and 69 fridges for every 100 households ([National Bureau of Statistics, 2010](http://www.stats.gov.cn/ztjc/ztfx/dfxx/201009/t20100929_35223.html); a lead, no claim yet). The game's townspeople bring in about ¥64 a month each in January 1984, against about ¥160 there, so their income needs a check before mood reads it.
+**To compare with:** registered residents had ¥1,915 a year each to spend in 1985, 47.5% of it on food, and 80 colour televisions and 69 fridges for every 100 households ([National Bureau of Statistics, 2010](http://www.stats.gov.cn/ztjc/ztfx/dfxx/201009/t20100929_35223.html); a lead, no claim yet). The game's townspeople bring in about ¥69 a month each in January 1984, against about ¥160 there, so their income still needs a check before mood reads it.
 
 ## 15. How this fits the population spec
 
@@ -235,8 +244,8 @@ The user's [population spec v0.4](population-and-needs.md) and [review](../livin
 
 | Topic | What holds |
 |---|---|
-| Living standard | The spec's 1–30 scale replaces §14's 0–5. The five baskets of §14 fall at about 3, 6, 9, 13 and 16 on it |
-| Monthly budget | The spec's order: bills, minimum food, remittances, then the rest. Savings, hunger and arrears are tracked |
+| Living standard | The spec's 1–30 scale replaces the first 0–5 scale (*built*, §14) |
+| Monthly budget | The spec's order: bills, minimum food, remittances, then the rest. Savings, hunger and unpaid rent are tracked (*built* as a shadow account, §14) |
 | Children | §3's small children, pupils, births and family arrivals stay; the spec's yearly cohorts are added to them |
 | Skilled people | One group today; the spec's split into locals and newcomers is still to build |
 | Markets | No city-built market. Merchants serve that need (the user, 2026-12-24) |
@@ -244,6 +253,6 @@ The user's [population spec v0.4](population-and-needs.md) and [review](../livin
 | Mood | The spec's weighting of the worst need by the people it affects replaces §6's |
 | Mood and migration | §1's test stands: extra exits alone barely move the total. The spec's living-standard pull is new and gets its own test |
 | University | After slice A's 1984–86 play works, since its first graduates take four years |
-| Save versions | The spec's v10 and v11 are taken; the next free number after 13 applies |
+| Save versions | The spec's v10 and v11 are taken; 14 is the current one |
 
-**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets; rehousing before departure; then the feedback switch. Traffic and the playable neighbourhood test follow.
+**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets (*built,* §14); rehousing before departure; then the feedback switch. Traffic and the playable neighbourhood test follow.

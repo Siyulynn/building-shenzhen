@@ -1,71 +1,112 @@
 /**
- * Living levels (needs-and-mood.md §14): what a group's money buys once rent is paid, and the level its people have
- * come to expect. Shown only: nothing in the sim reads either yet.
+ * Living standard (needs-and-mood.md §14; population-and-needs.md §4): each group's monthly budget, the level on the
+ * 1 to 30 scale its money buys, and the level its people have come to expect. A shadow account: it reads the month and
+ * nothing in the sim reads it back. Money here is in fen, whole numbers, so every month balances exactly.
  */
 import { SECTORS, isMigrant } from './enums.js';
-import type { LivingParams, SliceParams } from './params.js';
+import { SPENDING, type LivingParams, type SliceParams, type SpendingKind } from './params.js';
+import { largestRemainder } from './round.js';
 import { m2ByArchetype } from './systems/common.js';
-import type { GameState, PopGroup } from './state.js';
+import type { GameState, MonthBudget, PopGroup } from './state.js';
 import type { TickContext } from './step.js';
 
-/** The level a month's spending per head buys, 0 to 5: each basket cost reaches the next whole level. */
-export function levelOf(spending: number, baskets: readonly number[]): number {
-  let below = 0;
-  for (const [i, cost] of baskets.entries()) {
-    if (spending < cost) return i + Math.max(0, spending - below) / (cost - below);
-    below = cost;
-  }
-  return baskets.length;
+export const FEN = 100;
+export const TOP_LEVEL = 30;
+
+/** What a level costs a person a month, in yuan at opening prices, once bills and the money sent home are paid. */
+export const costOf = (level: number, L: LivingParams): number => L.scale.first * Math.pow(L.scale.step, level - 1);
+
+/** The level a month's real money per person buys, 1 to 30: each step costs the same share more (spec §4.1). */
+export function levelOf(real: number, L: LivingParams): number {
+  return Math.min(TOP_LEVEL, 1 + Math.log(Math.max(L.scale.first, real) / L.scale.first) / Math.log(L.scale.step));
 }
 
-/** Prices now against the opening's. */
-export const priceIndex = (s: GameState, L: LivingParams) => Math.pow(1 + L.price_growth_month, s.date - s.scenario.start);
+/** One kind of price now against the opening's. */
+export const priceOf = (s: GameState, L: LivingParams, kind: SpendingKind): number => Math.pow(1 + L.price_growth_month[kind], s.date - s.scenario.start);
+
+/** The price of what people at a level buy, against the opening's: poorer people feel food prices more (spec §4.2). */
+export function pricesAt(s: GameState, L: LivingParams, level: number): number {
+  const B = L.baskets, hi = B.findIndex((b) => b.level >= level);
+  const b = B[hi < 0 ? B.length - 1 : hi]!, a = B[Math.max(0, hi < 0 ? B.length - 1 : hi - 1)]!;
+  const t = b.level > a.level ? Math.max(0, Math.min(1, (level - a.level) / (b.level - a.level))) : 0;
+  return SPENDING.reduce((n, k) => n + (a.shares[k] + t * (b.shares[k] - a.shares[k])) * priceOf(s, L, k), 0);
+}
+
+const migrantsIn = (s: GameState, area: number) => s.pops.reduce((n, g) => n + (g.area === area && isMigrant(g.kind) ? g.size : 0), 0);
+const jobsOf = (g: PopGroup) => SECTORS.reduce((n, k) => n + g.employed[k], 0);
 
 /**
- * What an area's migrants pay for village rooms in a month: the floor they fill, at the market rent. People who share
- * a room share its rent; dormitories and worksite sheds come with the job.
+ * What an area's migrants owe for village rooms in a month, in yuan: the floor they fill, at the market rent. People
+ * who share a room share its rent; dormitories and worksite sheds come with the job.
  */
 export function villageRent(s: GameState, area: number, p: SliceParams): number {
   const m = s.housing.find((x) => x.area === area), b = s.blocks.find((x) => x.area === area);
   if (!m || !b) return 0;
   const perBed = p.housing.m2_per_bed.village_rental, rooms = Math.floor(m2ByArchetype(b, ['completed']).village_rental / perBed);
   const withJob = Math.max(0, m.beds.rental - rooms);
-  const tenants = Math.max(0, migrantsIn(s, area) - withJob);
-  return m.rent * perBed * Math.min(rooms, tenants);
-}
-const migrantsIn = (s: GameState, area: number) => s.pops.reduce((n, g) => n + (g.area === area && isMigrant(g.kind) ? g.size : 0), 0);
-const jobsOf = (g: PopGroup) => SECTORS.reduce((n, k) => n + g.employed[k], 0);
-
-/** What one person of a group has to spend in a month, at opening prices: income less money sent home and rent. */
-export function spendingPerHead(s: GameState, g: PopGroup, p: SliceParams): number {
-  const L = p.living!;
-  if (g.size <= 0) return 0;
-  let money = jobsOf(g) * g.wage * (1 - L.sent_home[g.kind]) + g.size * L.in_kind[g.kind];
-  if (isMigrant(g.kind)) money -= villageRent(s, g.area, p) * (g.size / migrantsIn(s, g.area));
-  else if (g.kind === 'villager') money += villageRent(s, g.area, p) * L.landlords_keep;     // one villager group per area
-  return Math.max(0, money / g.size / priceIndex(s, L));
+  return m.rent * perBed * Math.min(rooms, Math.max(0, migrantsIn(s, area) - withJob));
 }
 
-/** The month's levels and expectations. No draws. */
+/**
+ * One group's month (spec §4.3), in fen: bills first, then basic food, then money home, then the rest, part of it
+ * saved. Savings are only drawn on for what those first three need, or to soften a fall below `usual`.
+ */
+export function settleMonth(x: { opening: number; income: number; rent: number; food: number; home: number; usual: number },
+  L: Pick<LivingParams, 'save_share' | 'buffer_release'>): MonthBudget {
+  let left = x.opening + x.income;
+  const pay = (due: number) => { const n = Math.min(left, due); left -= n; return n; };
+  const rent = pay(x.rent), food = pay(x.food), home = pay(x.home);
+  const kept = Math.min(x.opening, left), fresh = left - kept, saved = Math.floor(fresh * L.save_share);
+  const short = Math.max(0, x.usual - food - (fresh - saved));
+  const other = fresh - saved + Math.min(short, Math.floor(kept * L.buffer_release));
+  return { opening: x.opening, income: x.income, rent, food, home, other, closing: left - other,
+    unpaid: x.rent - rent, hungry: x.food - food };
+}
+
+/** The month's budgets, levels and expectations. No draws. */
 export const judgeLiving = (p: SliceParams) => (ctx: TickContext): void => {
   const L = p.living, s = ctx.state;
   if (!L) return;
-  for (const g of s.pops) {
-    // people who only came this month have not been through the job market yet
-    if (g.size === 0 || g.kind === 'hk_manager') { delete g.living; continue; }
-    if (g.underSix[0] >= g.size) continue;
-    const now = levelOf(spendingPerHead(s, g, p), L.baskets), was = g.living;
-    if (!was) { g.living = { level: now, expects: isMigrant(g.kind) ? L.newcomers_expect[g.kind] : now, size: g.size }; continue; }
-    was.level += L.level_speed * (now - was.level);
+  const fen = (yuan: number) => Math.round(yuan * FEN), foodPrice = priceOf(s, L, 'food');
+  for (const g of s.pops) if (g.size === 0 || g.kind === 'hk_manager') delete g.living;
+  // people who only came this month have not been through the job market yet
+  const judged = s.pops.filter((g) => g.size > 0 && g.kind !== 'hk_manager' && g.underSix[0] < g.size);
+
+  const settle = (g: PopGroup, rent: number, dividend: number) => {
+    const was = g.living, came = Math.min(g.size, g.underSix[0]);
+    // newcomers bring nothing, and whoever left took their share of the savings
+    const opening = was ? Math.floor(was.month.closing * Math.min(1, (g.size - came) / was.size)) : 0;
+    const pay = fen(jobsOf(g) * g.wage);
+    const month = settleMonth({ opening, rent, income: pay + dividend + fen(g.size * L.in_kind[g.kind] * foodPrice),
+      food: fen(g.size * L.food_min * foodPrice), home: Math.floor(pay * L.sent_home[g.kind]),
+      usual: was ? fen(g.size * costOf(was.level, L) * pricesAt(s, L, was.level)) : 0 }, L);
+    const spare = month.income + Math.max(0, month.opening - month.closing) - month.rent - month.home;
+    const buys = (at: number) => levelOf(Math.max(0, spare) / FEN / g.size / pricesAt(s, L, at), L);
+    const origin = Math.min(TOP_LEVEL, L.newcomers_expect[g.kind] + L.home_growth_month * (s.date - s.scenario.start));
+    if (!was) {
+      const level = buys(L.newcomers_expect[g.kind]);
+      g.living = { level, expects: isMigrant(g.kind) ? origin : level, size: g.size, month };
+      return;
+    }
+    was.level += L.level_speed * (buys(was.level) - was.level);
     // newcomers compare with home, so they lower what the group expects on average
-    const came = Math.max(0, g.size - was.size);
-    was.expects = (was.expects * (g.size - came) + L.newcomers_expect[g.kind] * came) / g.size;
+    was.expects = (was.expects * (g.size - came) + origin * came) / g.size;
     was.size = g.size;
-  }
+    was.month = month;
+  };
+
   for (const a of s.areas) {
-    const here = s.pops.filter((g) => g.area === a.id && g.living), n = here.reduce((x, g) => x + g.size, 0);
-    if (!n) continue;
-    const around = here.reduce((x, g) => x + g.size * g.living!.level, 0) / n;
+    const here = judged.filter((g) => g.area === a.id), tenants = here.filter((g) => isMigrant(g.kind)), people = migrantsIn(s, a.id);
+    if (here.length === 0) continue;
+    const owed = people > 0 ? fen(villageRent(s, a.id, p) * (tenants.reduce((n, g) => n + g.size, 0) / people)) : 0;
+    largestRemainder(owed, tenants.map((g) => g.size)).forEach((rent, i) => settle(tenants[i]!, rent, 0));
+    // the villagers share the rent that was really paid, less upkeep
+    const paid = tenants.reduce((n, g) => n + g.living!.month.rent, 0), hosts = here.filter((g) => g.kind === 'villager');
+    const shares = largestRemainder(Math.floor(paid * L.landlords_keep), hosts.map((g) => g.size));
+    hosts.forEach((g, i) => settle(g, 0, shares[i]!));
+    for (const g of here) if (!isMigrant(g.kind) && g.kind !== 'villager') settle(g, 0, 0);
+
+    const n = here.reduce((x, g) => x + g.size, 0), around = here.reduce((x, g) => x + g.size * g.living!.level, 0) / n;
     for (const g of here) {
       const v = g.living!, aim = v.level + L.neighbours * Math.max(0, around - v.level);
       v.expects += (aim > v.expects ? L.expect_up : L.expect_down) * (aim - v.expects);

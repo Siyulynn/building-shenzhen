@@ -130,8 +130,10 @@ export const MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = {
 };
 /** needs-and-mood §6, §8: a group's mood in one word, and the six needs. */
 export const PEOPLE_MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = { low: l('不满', 'Unhappy'), mid: l('凑合', 'Getting by'), high: l('满意', 'Content') };
-/** needs-and-mood §14: the living levels, 0 to 5. */
-export const LIVING: readonly L[] = [l('吃不饱', 'Going short'), l('贫困', 'Poor'), l('温饱', 'Fed and clothed'), l('宽裕', 'Comfortable'), l('小康', 'Well-off'), l('富裕', 'Rich')];
+/** needs-and-mood §14: what the living scale's bands are called, by the level each starts at. */
+export const LIVING: readonly { from: number; word: L }[] = [
+  { from: 1, word: l('贫困', 'Poor') }, { from: 5, word: l('温饱', 'Fed and clothed') }, { from: 9, word: l('宽裕', 'Comfortable') },
+  { from: 13, word: l('小康', 'Well-off') }, { from: 17, word: l('殷实', 'Prosperous') }, { from: 21, word: l('富裕', 'Rich') }, { from: 25, word: l('豪富', 'Very rich') }];
 export const NEED: Readonly<Record<string, L>> = {
   work: l('工作', 'Work'), housing: l('住房', 'Housing'), school: l('上学', 'Schools'), health: l('看病', 'Health care'),
   leisure: l('休闲', 'Leisure'), culture: l('文化', 'Culture'),
@@ -665,7 +667,10 @@ export const T = {
   migrantsMood: l('外来人口情绪', "Migrants' mood"),
   jobsShort: l('岗位', 'Jobs'),
   livingTitle: l('生活水平', 'Standard of living'), livingNow: l('现在', 'Now'), livingExpects: l('期望', 'Expect'),
-  livingHint: l('按付完房租后的钱能买到什么来算，1 级贫困，5 级富裕。新来的人期望低，过惯了好日子就会要求更多。目前只作显示。', 'From what people can buy after rent: 1 is poor, 5 is rich. Newcomers expect little, and ask for more once they are used to a better life. For now this only informs you.'),
+  livingHint: l('按 1 到 30 级算，每高一级大约要多花两成的钱。新来的人期望低，过惯了好日子就会要求更多。目前只作显示。', 'From 1 to 30: each level costs about a fifth more. Newcomers expect little, and ask for more once they are used to a better life. For now this only informs you.'),
+  budgetTitle: l('每人每月的钱', 'A person’s month'), budgetIn: l('收入', 'Income'), budgetRent: l('房租', 'Rent'), budgetFood: l('基本口粮', 'Basic food'),
+  budgetHome: l('寄回家', 'Sent home'), budgetOther: l('其他开销', 'Other spending'), budgetSaved: l('存下', 'Saved'), budgetDrawn: l('动用存款', 'From savings'),
+  budgetHungry: l('缺的口粮', 'Food they can’t afford'), budgetUnpaid: l('付不起的房租', 'Rent they can’t pay'),
   needsTitle: l('心情与最缺的', 'Mood, and what is missing most'), cityMood: l('全市', 'Whole city'), notJudged: l('第一个月后才有结果', 'Known after the first month'),
   needsHint: l('目前只作显示，还不影响游戏。用“公共设施”工具建学校、诊所、医院、公园和文化设施；商铺和村里的摊贩也能满足休闲需要。', 'For now this only informs you; it does not change the game yet. Build schools, clinics, hospitals, parks and cultural buildings with the Facilities tool. Shops and village stalls cover leisure too.'),
   serviceGap: l('服务缺口', 'Service gap'),
