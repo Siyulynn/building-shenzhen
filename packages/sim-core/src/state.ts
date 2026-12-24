@@ -12,6 +12,7 @@ import { openingBeats } from './opening.js';
 import type { EventContent } from './events.js';
 import type { PowerState } from './power.js';
 import type { Modifier } from './modifiers.js';
+import { cloneTraffic, type TrafficState } from './traffic-state.js';
 import { cloneOrder, type CellWork, type WorksPace, type PlacedStructure, type StructureKind, type WorksOrder } from './works.js';
 
 export interface LocalizedString { zh: string; en: string }
@@ -236,6 +237,7 @@ export interface GameState {
   firms: Firm[];              // id order
   nextFirmId: number;
   needs?: NeedsState;         // needs-and-mood §5; absent until the first month, and in older saves
+  traffic?: TrafficState;     // traffic-and-logistics §8: last month's journeys; absent until the first month, and in older saves
   fiscal: FiscalState;        // M4 (§5.6)
   servicedLand: CellRuns;     // serviced cells (三通一平), sorted runs
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
@@ -510,6 +512,7 @@ export function cloneState(s: GameState): GameState {
     pops: s.pops.map((p) => ({ ...p, underSix: [...p.underSix] as Queue6, employed: { ...p.employed }, ...(p.needs ? { needs: { ...p.needs } } : {}),
       ...(p.living ? { living: { ...p.living, month: { ...p.living.month } } } : {}) })),
     ...(s.needs ? { needs: { start: s.needs.start.map((x) => ({ ...x })) } } : {}),
+    ...(s.traffic ? { traffic: cloneTraffic(s.traffic) } : {}),
     blocks: s.blocks.map((b) => ({ ...b, cohorts: b.cohorts.map((c) => ({ ...c })), events: [...b.events],
       rightsSummary: b.rightsSummary.map((r) => ({ ...r })) })),
     villagePlots: s.villagePlots.map((v) => ({ ...v })),

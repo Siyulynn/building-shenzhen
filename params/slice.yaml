@@ -302,6 +302,27 @@ freight:
     investor.overseas_chinese:  { t_per_yuan: 0.003, mode: road, input_ratio: 0.3 }   # fresh food and light goods by lorry
     organic.trading_company:    { t_per_yuan: 0.001, mode: road, input_ratio: 0 }     # R10c: imports for resale by lorry
 
+traffic:                                 # traffic-and-logistics.md §8. Placeholder design guesses, not sourced. Shown only: nothing in the city reads it yet
+  access_reach_cells: 10                 # a zone's road may be a kilometre from its middle
+  local_km: 0.4                          # home and work in the same place: a short walk
+  bike_from_km: 1                        # people walk shorter trips and cycle longer ones
+  speed_kmh: { walk: 4.5, bike: 11, motor: { track: 15, street: 25, avenue: 40 } }
+  capacity_pcu_hour: { track: 150, street: 500, avenue: 1600 }   # one direction; pcu = the room a car takes
+  crossing: { share: 0.6, delay_min: 0.3 }                       # a plain crossing passes 60% of what its roads could bring
+  pcu: { bike: 0.2, motor: 1.5, truck: 2.5 }
+  ride: { seats: 10, wait_min: 10, yuan_per_km: 0.02, time_value: 0.5 }   # a work-unit van or a hired ride
+  bike_comfort_km: 4                     # past this every km feels bike_tired_min_per_km longer
+  bike_tired_min_per_km: 4
+  theta: 0.12                            # how sharply people take the quicker way, per minute
+  truck_t: 4                             # a lorry's load; it comes back empty
+  days_month: 26
+  hours_day: { peak: 3, off_peak: 11 }
+  peak_share: { work: 0.85, school: 0.9, goods: 0.2, leisure: 0.2 }       # the rest travels off peak
+  trips_month: { school: 26, health: 1, leisure: 4, culture: 1 }          # round trips for each person served
+  work_decay_per_km: 0.3                 # within a pair of areas, people live nearer their own work
+  passes: 5
+  delay: { alpha: 0.25, beta: 4, vc_max: 3 }
+
 growth:                                  # R3 organic growth (buildings-and-construction §13.3). Placeholder design guesses,
                                          # not sourced. None of these is a growth multiplier; R6 measures what they give
   pool_priority: low                     # private and work-unit builds take the pool after the city's normal work
