@@ -9,6 +9,7 @@ import { eye, behindRidge, LATTICE, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
+import { spareLand } from './spare-land.js';
 import { civicPlaces, facing } from './civic-scenery.js';
 import { Trees } from './campaign-trees.js';
 import { houseModel } from './campaign-houses.js';
@@ -216,6 +217,47 @@ function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees
   kit.sit(null);
 }
 
+// Trees and small things on spare land (city-building.md, "Spare land"). The ground texture carries the rest.
+function spareGround(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, kit: Kit, trees: Trees, occupied: Set<number>) {
+  const far = lod.band === 'far';
+  for (const [cell, use] of spareLand(sc, slice, city, noise)) {
+    occupied.add(cell);
+    const [x, z] = centre(sc, cell), r = (k: number) => noise(cell, 330 + k);
+    if (!lod.includes([x, z], 71)) continue;
+    const count = { garden: 13, court: 9, nursery: 0, yard: 2, green: 8 }[use];
+    for (let i = 0; i < count; i += far && use === 'green' ? 2 : 1) {
+      // Gardens and courts are planted round the edge, open grass anywhere.
+      const a = (i + r(i) * .8) / count * Math.PI * 2, d = use === 'green' ? 12 + 30 * r(i + 20) : 33 + 9 * r(i + 20);
+      trees.add(x + Math.cos(a) * d, z + Math.sin(a) * d, 2.8 + 2.4 * r(i + 40));
+    }
+    if (use === 'nursery') for (let i = 0; i < 24; i += far ? 3 : 1) {
+      trees.add(x - 36 + i % 6 * 14.4 + 2 * r(i), z - 32 + Math.floor(i / 6) * 16, 1.3 + .8 * r(i + 40));
+    }
+    if (use === 'garden' && r(1) < .6) {
+      // A small pavilion inside the ring path.
+      kit.drum('#cfc3a8', x, .2, z, 4.6, .4);
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) kit.box('#8c3b2c', x + a * 2.6, 1.9, z + b * 2.6, .4, 3.2, .4);
+      kit.drum('#5f6d62', x, 4.4, z, 5, 1.8, .28);
+    } else if (use === 'court' && !far) {
+      for (const side of [-1, 1]) for (const end of [-1, 1]) {
+        kit.box('#6b6f6c', x + side * 18, 1.9, z + end * 13.4, .3, 3.8, .3);
+        kit.box('#efe4cd', x + side * 18, 3.6, z + end * 13, 1.9, 1.2, .2);
+      }
+    } else if (use === 'nursery') {
+      kit.box('#b9a27c', x + 40, 1.5, z + 41, 9, 3, 6);
+      kit.box('#7d6a57', x + 40, 3.2, z + 41, 10, .5, 7);
+    } else if (use === 'yard') {
+      for (let i = 0; i < 5; i++) {
+        const u = x - 30 + 60 * r(i), v = z - 30 + 60 * r(i + 20);
+        if (i % 2) kit.box(i === 1 ? '#a5583f' : '#a08a6a', u, 1.1, v, 7, 2.2, 3.4, r(i + 9) * 3);
+        else kit.drum(i ? '#c7b48c' : '#a49a88', u, 1.5, v, 5 + 2 * r(i + 3), 3, .28);
+      }
+      kit.box('#8f9a94', x + 28, 1.6, z - 34, 14, 3.2, 6);
+      kit.box('#5e7f8c', x + 28, 3.4, z - 34, 15, .4, 7);
+    }
+  }
+}
+
 /** A generic school. It rises with the works and faces the road it is attached to. */
 function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
   const { at, size } = facing(x, z, front);
@@ -259,6 +301,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const occupied = transport(sc, slice, cells, kit, trees, noise);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied);
+  spareGround(sc, slice, city, lod, kit, trees, occupied);
   for (const s of sc.structures) {
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;

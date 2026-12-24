@@ -8,6 +8,7 @@ import { wild } from './campaign-horizon.js';
 import { verges } from './campaign-streets.js';
 import { paintRivers } from './campaign-river.js';
 import { cityAround } from './town-ground.js';
+import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
 import { developedCells, marketLanes, marketRing, marketStreets, settlementRings } from './old-town.js';
 
@@ -330,6 +331,56 @@ function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
   }
 }
 
+// The ground of gardens, courts, nurseries and yards on spare land. Their edges stay ragged against the fields.
+function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: (cell: number) => Pair) {
+  const spare = spareLand(sc, slice, city, noise), { width } = sc.state.grid;
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [cell, use] of spare) {
+    const [x, z] = centre(cell);
+    const [r, g, b] = use === 'yard' ? [178, 156, 118] : use === 'nursery' ? [138, 142, 88] : [128, 152, 92];
+    for (let u = -50; u < 50; u += 5) for (let v = -50; v < 50; v += 5) {
+      const edge = Math.min(50 - Math.abs(u + 2.5), 50 - Math.abs(v + 2.5));
+      if (edge < 5 && noise(x + u, z + v) < .4) continue;
+      const n = 9 * noise(x + u, z + v) + 9 * noise(Math.floor((x + u) / 20), Math.floor((z + v) / 20));
+      ctx.fillStyle = `rgb(${r! + n},${g! + n},${b! + n * .7})`;
+      ctx.fillRect(x + u, z + v, 5.6, 5.6);
+    }
+    if (use === 'garden') {
+      // Paths lead from the middle to the sides that have a street or another garden.
+      const ways = ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const).filter(([dx, dz]) => {
+        const c = cell + dx + dz * width;
+        return spare.get(c) === 'garden' || sc.roads.includes(c);
+      });
+      for (const [w, color] of [[4.6, '#a08a62'], [3.2, '#d8c49a']] as const) {
+        ctx.beginPath();
+        ctx.ellipse(x, z, 17, 13, 0, 0, Math.PI * 2);
+        for (const [dx, dz] of ways) {
+          ctx.moveTo(x + dx * 17, z + dz * 13);
+          ctx.lineTo(x + dx * 49, z + dz * 49);
+        }
+        stroke(ctx, color, w);
+      }
+    } else if (use === 'court') {
+      for (const side of [-1, 1]) {
+        ctx.fillStyle = side < 0 ? '#b27a5c' : '#9aa08c';
+        ctx.fillRect(x + side * 18 - 8, z - 14, 16, 28);
+        ctx.beginPath();
+        ctx.rect(x + side * 18 - 7, z - 13, 14, 26);
+        ctx.moveTo(x + side * 18 - 7, z);
+        ctx.lineTo(x + side * 18 + 7, z);
+        stroke(ctx, '#efe6d2', 1);
+      }
+    } else if (use === 'nursery') {
+      ctx.beginPath();
+      for (let v = -40; v <= 40; v += 8) { ctx.moveTo(x - 42, z + v); ctx.lineTo(x + 42, z + v); }
+      stroke(ctx, '#8b7a51', 5);
+      stroke(ctx, '#6f8f49', 2.6);
+    }
+  }
+  ctx.restore();
+}
+
 export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const centre = (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
   const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
@@ -351,6 +402,7 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   settled(ctx, sc, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city);
+  leftovers(ctx, sc, slice, city, centre);
   outside(ctx, slice, city, centre);
   paintRivers(ctx, left, top, w, h, noise);
 

@@ -700,6 +700,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - These squares lose the zone colour in 3D, because the drawing says what they are. Selection still marks them.
 - Where ground works are ordered under a finished structure, the progress bar shows once work starts, without the hatching. The flat map marks the order from the start.
 
+**Spare land (3D).** A field or upland square that the city has closed in on, and that nobody has zoned, is put to small everyday uses instead of standing empty.
+
+- It counts as spare once 9 of the 24 squares around it are formed or paved, the same count as *Fields give way*. The 1979 opening therefore has none.
+- What it becomes follows its eight neighbours, then a fixed draw for each square: a **garden** or open grass by homes and shops, a **ball court** by homes, a **materials yard** or a **nursery** by factories, and a nursery or grass where neither is near.
+- Formed, zoned ground that has no building yet holds a materials yard. Reserve land is left as it is.
+- Squares with houses, roads, works or structures keep what they have. So does anything beside a drawn river.
+- All of it is illustrative. No claim places any of these, no name is given, and nothing can be selected, bought or saved. Zoning or paving the square replaces it at once.
+
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.
