@@ -4,6 +4,7 @@ import { areaLifeStages } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { newSession } from '../src/controller.js';
 import { initialUi, renderDrawer, renderFlyout } from '../src/render.js';
+import { areaValue } from '../src/views.js';
 import * as S from '../src/strings.js';
 
 describe('the Population panel', () => {
@@ -43,5 +44,22 @@ describe('the zone tool', () => {
       expect(renderFlyout({ slice, x, lang, ui: ui(slice, { use: 'residential', housing: 'family' }) })).toMatch(/data-for="family" class="sel"/);
       expect(renderFlyout({ slice, x, lang, ui: ui(slice, { use: 'industrial' }) })).not.toContain('housingFor');
     }
+  });
+});
+
+describe('mood in the Population panel and on the map', () => {
+  it('waits for the first month, then names each group’s mood and what it misses most', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    const html = (lang: 'en' | 'zh') => renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
+    expect(html('en')).toContain(S.T.notJudged.en);
+    for (const g of x.state.pops) { g.mood = 0.3; g.needs = { work: 0.9, housing: 0.9, school: 0.8, health: 0.1, leisure: 0.7, culture: 0.6 }; }
+    for (const lang of ['en', 'zh'] as const) {
+      expect(html(lang)).toContain(`${S.PEOPLE_MOOD.low[lang]} 30`);
+      expect(html(lang)).toContain(S.NEED.health![lang]);
+      expect(html(lang)).toContain(S.T.needsHint[lang]);
+    }
+    expect(areaValue(x.state, 'mood', 1)).toBeCloseTo(0.7);
+    expect(areaValue(x.state, 'gap_health', 1)).toBeCloseTo(0.9);
+    expect(areaValue(x.state, 'gap_school', 1)).toBeCloseTo(0.2);
   });
 });

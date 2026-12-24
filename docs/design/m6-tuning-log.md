@@ -1169,3 +1169,20 @@ Historical passes all 22 on seeds 1 to 4. Aggressive fails the two new ones: it 
 
 **Weaker than before.** The yearly trade-off check passes on seeds 1 and 2, still gives 3 of 4 years on seed 4, and drops from
 3 to 2 on seed 3: the organisations' taxes make a year easier.
+
+## Needs and mood, step 3 (scores shown, no effect)
+
+No balance number moves: a test plays the same run with and without the `needs` block and compares the two cities.
+The golden files change only because the params do.
+
+Mood by the end of 1983, seed 1 (it starts at about 0.72 to 0.81):
+
+| Run | Villagers | Town residents | Factory migrants | Skilled |
+|---|---:|---:|---:|---:|
+| Historical | 0.45 | 0.41 | 0.32 | 0.39 |
+
+- **Health is the worst need nearly everywhere** (0.07 to 0.14), then leisure. The town about triples while its clinics stay
+  as they opened, and there is no clinic, hospital or market to build before step 5. So step 4 (mood acts) must not be tuned
+  against these figures as if the player could answer them; do step 5's clinic and market first, or tune both together.
+- The service cut in review years (0.20) lowers cover by about a fifth, which shows as a dip in the historical and cautious runs.
+- `per_person`, `start_coverage`, `beta_per_km`, `expected_wage` and the weights are placeholders without a source.

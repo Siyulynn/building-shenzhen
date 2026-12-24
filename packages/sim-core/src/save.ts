@@ -7,7 +7,7 @@ import type { GameState } from './state.js';
 import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -104,6 +104,7 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
   },
   // Families (needs-and-mood §9): every new field is optional, and children start from the params' shares
   9: (s) => ({ ...s, header: { ...s.header, version: 10 } }),
+  10: (s) => ({ ...s, header: { ...s.header, version: 11 } }),   // needs-and-mood §5: organisations and needs are absent until the next month
 };
 
 /** JSON turns NaN and Infinity into null without a word: a save must fail instead. */

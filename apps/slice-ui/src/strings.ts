@@ -128,6 +128,12 @@ export const GDP_SECTOR: Readonly<Record<string, L>> = {
 export const MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = {
   low: l('低落', 'low'), mid: l('一般', 'fair'), high: l('稳定', 'steady'),
 };
+/** needs-and-mood §6, §8: a group's mood in one word, and the six needs. */
+export const PEOPLE_MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = { low: l('不满', 'Unhappy'), mid: l('凑合', 'Getting by'), high: l('满意', 'Content') };
+export const NEED: Readonly<Record<string, L>> = {
+  work: l('工作', 'Work'), housing: l('住房', 'Housing'), school: l('上学', 'Schools'), health: l('看病', 'Health care'),
+  leisure: l('休闲', 'Leisure'), culture: l('文化', 'Culture'),
+};
 export const ROLE: Readonly<Record<string, L>> = { secretary: l('书记', 'Secretary'), mayor: l('市长', 'Mayor') };
 export const TRAIT: Readonly<Record<string, L>> = { deal_maker: l('善于谈判', 'Deal-maker'), cautious: l('谨慎', 'Cautious') };
 export const RISK: Readonly<Record<'low' | 'medium' | 'high', L>> = { low: l('低', 'low'), medium: l('中', 'medium'), high: l('高', 'high') };
@@ -239,6 +245,8 @@ export const LAND_COVER: Readonly<Record<string, L>> = {
 export const OVERLAYS: Readonly<Record<string, L>> = {
   areas: l('片区', 'Areas'), land_use: l('用地规划', 'Land use'), plan_1984: l('1984年规划', '1984 plan'), illegal: l('违建比例', 'Illegal floor share'),
   occupancy: l('出租屋拥挤度', 'Rental crowding'), service_gap: l('公共服务缺口', 'Service gap'),
+  mood: l('居民心情', 'Mood'), gap_school: l('缺口：上学', 'Gap: schools'), gap_health: l('缺口：看病', 'Gap: health care'),
+  gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'),
   buildable: l('可建设用地与已平整土地', 'Buildable and formed land'), land_cover: l('1979年土地覆盖', 'Land cover, 1979'),
   stages: l('工程阶段', 'Works stages'), network: l('路网与临路深度', 'Road network and frontage'),
   utilities: l('水电供应', 'Utility supply'), held: l('受制约因素', 'Held back by'), demand: l('需求', 'Demand'),
@@ -647,6 +655,8 @@ export const T = {
   quotaHint: l('审批越宽，贸易公司越活跃、用汇越多；外汇下降时上级关注上升。', 'A looser approval keeps trading companies busier and spends more forex; scrutiny rises while forex falls.'),
   migrantsMood: l('外来人口情绪', "Migrants' mood"),
   jobsShort: l('岗位', 'Jobs'),
+  needsTitle: l('心情与最缺的', 'Mood, and what is missing most'), cityMood: l('全市', 'Whole city'), notJudged: l('第一个月后才有结果', 'Known after the first month'),
+  needsHint: l('目前只作显示，还不影响游戏。学校、公园和商铺能改善服务；诊所、医院和文化设施以后才能建。', 'For now this only informs you; it does not change the game yet. Schools, parks and shops improve services. Clinics, hospitals and cultural buildings come later.'),
   serviceGap: l('服务缺口', 'Service gap'),
   areaHeld: l('受制', 'Held'),
   // R13 B3/B4: verdict margins and the annual review definition

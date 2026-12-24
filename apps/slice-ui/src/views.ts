@@ -13,7 +13,7 @@ import {
   firmFreight, freightContent, freightNetwork, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
-  type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, type ValidationCode, type ValidationMeta,
+  type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
@@ -762,7 +762,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
 // ---- map overlays (§11): one RGBA pixel per cell ----
 
 export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'stages', 'network', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
-  'service_gap', 'buildable', 'land_cover'] as const;
+  'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'buildable', 'land_cover'] as const;
 export type OverlayLayer = (typeof OVERLAY_LAYERS)[number];
 export type RGBA = [number, number, number, number];
 
@@ -783,13 +783,40 @@ export const LAND_COVER_COLOR: Record<LandCoverClass, RGBA> = {
   transport_yard: [120, 112, 104, 210],
 };
 
+/** The mean of a value over the people it is known for, in an area or the whole slice. */
+function peopleMean(s: GameState, of: (g: GameState['pops'][number]) => number | undefined, area?: number): number | undefined {
+  let total = 0, n = 0;
+  for (const g of s.pops) {
+    const v = area === undefined || g.area === area ? of(g) : undefined;
+    if (v !== undefined) { total += v * g.size; n += g.size; }
+  }
+  return n > 0 ? total / n : undefined;
+}
+const moodBand = (m: number): 'low' | 'mid' | 'high' => (m < 0.45 ? 'low' : m < 0.65 ? 'mid' : 'high');
+
+export interface MoodRow { label: L; mood: number; word: L; worst?: L }
+/** needs-and-mood §8: the city's mood, and each group's of an area with the need it misses most. Undefined before the first month. */
+export function moodView(s: GameState, slice: Slice, area: number): { city: MoodRow; groups: MoodRow[] } | undefined {
+  const mood = peopleMean(s, (g) => (g.needs ? g.mood : undefined));
+  if (mood === undefined) return undefined;
+  const missing = new Map<NeedKind, number>();                 // people, by the need they miss most
+  for (const g of s.pops) { const w = worstNeed(g, slice.params); if (w) missing.set(w, (missing.get(w) ?? 0) + g.size); }
+  const top = [...missing].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const line = (label: L, m: number, w?: NeedKind): MoodRow => ({ label, mood: m, word: S.PEOPLE_MOOD[moodBand(m)], ...(w ? { worst: S.NEED[w]! } : {}) });
+  return { city: line(S.T.cityMood, mood, top),
+    groups: s.pops.filter((g) => g.area === area && g.needs).map((g) => line(S.POP_KIND[g.kind] ?? raw(g.kind), g.mood, worstNeed(g, slice.params))) };
+}
+
 /** The per-area value a layer shows, 0..1 (rental crowding is shown as occupants ÷ beds, capped at 1.5). */
 export function areaValue(s: GameState, layer: OverlayLayer, area: number): number {
   const a = s.areas.find((x) => x.id === area);
   if (!a) return 0;
   if (layer === 'illegal') return a.illegalFloorShare;
   if (layer === 'occupancy') return Math.min(1, (s.housing.find((h) => h.area === area)?.crowding ?? 0) / 1.5);
-  if (layer === 'service_gap') return a.serviceGap;      // never set in Phase 1: reads 0 (§11.1)
+  if (layer === 'service_gap') return a.serviceGap;
+  // needs-and-mood §8: red where people are unhappy, or go without a service
+  if (layer === 'mood') return 1 - (peopleMean(s, (g) => (g.needs ? g.mood : undefined), area) ?? 1);
+  if (layer.startsWith('gap_')) return 1 - (peopleMean(s, (g) => g.needs?.[layer.slice(4) as NeedKind], area) ?? 1);
   return 0;
 }
 

@@ -41,6 +41,7 @@ export { offerProjectLoan } from './systems/finance.js';
 export { crewPool } from './systems/projects.js';
 export * from './reach.js';
 export * from './households.js';
+export * from './needs.js';
 export * from './mapPlan.js';
 export * from './designPlan.js';
 export * from './pilot/contract.js';

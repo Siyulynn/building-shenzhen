@@ -1,0 +1,193 @@
+/**
+ * Needs and mood (needs-and-mood.md §5, §6): how well each group's six needs are met, and how content that leaves it.
+ * It reads the month and writes scores, moods and each area's service gap. Nothing in the sim reads them back yet.
+ */
+import { NEEDS, SECTORS, SERVICE_NEEDS, isMigrant, type NeedKind, type ServiceNeed } from './enums.js';
+import { flatBeds, lifeStages } from './households.js';
+import { apartOf, roadJoins } from './network.js';
+import type { NeedsParams, SliceParams } from './params.js';
+import type { StartNetwork } from './sites.js';
+import type { GameState, PopGroup } from './state.js';
+import type { TickContext } from './step.js';
+import { labourForce } from './systems/common.js';
+
+/** The curve for a cover ratio: steep to half cover, straight to full cover, then a little more for plenty (§5). */
+export function needCurve(r: number, C: NeedsParams['curve']): number {
+  if (!(r > 0)) return 0;
+  if (r < 0.5) return C.half * Math.pow(r / 0.5, C.steepness);
+  if (r < 1) return C.half + (C.full - C.half) * ((r - 0.5) / 0.5);
+  return C.full + (1 - C.full) * (1 - Math.exp(-2 * (r - 1)));
+}
+
+const playableIds = (s: GameState) => s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
+export type ByArea = Map<number, number>;
+
+/** What an area's people ask of a service in a month: pupils, clinic visits, or people weighted by kind. */
+export function serviceDemand(s: GameState, p: SliceParams, need: ServiceNeed): ByArea {
+  return new Map(playableIds(s).map((a) => [a, s.pops.reduce((n, g) => n + (g.area === a ? groupDemand(g, p, need) : 0), 0)]));
+}
+export function groupDemand(g: PopGroup, p: SliceParams, need: ServiceNeed): number {
+  const N = p.needs!;
+  if (!N.weights[g.kind][need]) return 0;
+  return need === 'school' ? lifeStages(g, p).pupils : g.size * N.per_person[need];
+}
+
+/** What each area can serve in a month: its share of the opening services, and what the city has added since. */
+export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed): ByArea {
+  const N = p.needs!, cut = 1 - (s.fiscal.austerity ?? 0);
+  return new Map(playableIds(s).map((id) => {
+    const a = s.areas.find((x) => x.id === id)!;
+    const start = s.needs?.start.find((x) => x.area === id)?.[need] ?? 0;
+    let added = 0;
+    if (need === 'school') added = a.facilities.schoolPlaces;
+    else if (need === 'health') added = a.facilities.clinicVisits;
+    else if (need === 'leisure') {
+      const park = s.zones.reduce((n, z) => n + (z.area === id && z.use === 'park' && z.protected ? z.cellCount : 0), 0);
+      const shops = (s.blocks.find((b) => b.area === id)?.cohorts ?? [])
+        .reduce((n, c) => n + (c.stage === 'completed' && c.archetype === 'shop_market' ? c.m2 : 0), 0);
+      // shops are private, so the city's austerity never cuts them
+      return [id, (start + park * N.leisure.per_park_cell) * cut + shops * N.leisure.per_shop_m2];
+    }
+    return [id, (start + added) * cut];
+  }));
+}
+
+/**
+ * The road distance in km between the playable areas, from the road cell nearest each area's middle. Areas no road
+ * joins are absent. Stage 2 replaces this with travel time.
+ */
+export function areaDistances(s: GameState, network?: StartNetwork): Map<number, ByArea> {
+  const w = s.grid.width, km = 0.1;                  // 100 m cells
+  const roads = new Set([...(network?.routes ?? []).filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...s.roads]);
+  const gate = new Map<number, number>();
+  for (const a of s.areas) {
+    if (a.access !== 'playable') continue;
+    let sx = 0, sy = 0;
+    for (const c of a.cells) { sx += c % w; sy += Math.floor(c / w); }
+    const mx = sx / a.cells.length, my = sy / a.cells.length;
+    let best = Infinity;
+    for (const c of a.cells) {
+      if (!roads.has(c)) continue;
+      const d = Math.abs((c % w) - mx) + Math.abs(Math.floor(c / w) - my);
+      if (d < best) { best = d; gate.set(a.id, c); }
+    }
+  }
+  const out = new Map<number, ByArea>(), apart = apartOf(s);
+  for (const id of playableIds(s)) {
+    const row: ByArea = new Map([[id, 0]]), from = gate.get(id);
+    out.set(id, row);
+    if (from === undefined) continue;
+    const steps = new Map([[from, 0]]), queue = [from];
+    for (let i = 0; i < queue.length; i++) for (const n of roadJoins(roads, queue[i]!, w, apart)) {
+      if (!steps.has(n)) { steps.set(n, steps.get(queue[i]!)! + 1); queue.push(n); }
+    }
+    for (const [other, cell] of gate) if (other !== id && steps.has(cell)) row.set(other, steps.get(cell)! * km);
+  }
+  return out;
+}
+
+export interface Catchment {
+  /** Per area: what it asks for, what it gets (never above either side), and its cover ratio, which can pass 1. */
+  demand: ByArea; served: ByArea; ratio: ByArea;
+  /** Who goes where: the served amount from one area to another (Stage 2's school, health and leisure trips). */
+  flows: { from: number; to: number; n: number }[];
+}
+
+/** One service need over the slice (§5): demand splits by capacity and distance, then each host serves what it can. */
+export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, distances: ReadonlyMap<number, ByArea>): Catchment {
+  const beta = p.needs!.beta_per_km[need], demand = serviceDemand(s, p, need), capacity = serviceCapacity(s, p, need);
+  const wants: { from: number; to: number; n: number }[] = [], asked: ByArea = new Map();
+  for (const [from, d] of demand) {
+    if (d <= 0) continue;
+    const hosts = [...(distances.get(from) ?? new Map([[from, 0]]))].map(([to, km]) => ({ to, w: (capacity.get(to) ?? 0) * Math.exp(-beta * km) }));
+    const all = hosts.reduce((n, h) => n + h.w, 0);
+    if (all <= 0) continue;
+    for (const h of hosts) if (h.w > 0) {
+      const n = (d * h.w) / all;
+      wants.push({ from, to: h.to, n });
+      asked.set(h.to, (asked.get(h.to) ?? 0) + n);
+    }
+  }
+  const served: ByArea = new Map(), reach: ByArea = new Map();
+  const flows = wants.map((x) => {
+    const fill = capacity.get(x.to)! / asked.get(x.to)!, n = x.n * Math.min(1, fill);
+    served.set(x.from, (served.get(x.from) ?? 0) + n);
+    reach.set(x.from, (reach.get(x.from) ?? 0) + x.n * fill);
+    return { ...x, n };
+  });
+  return { demand, served, flows, ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, (reach.get(a) ?? 0) / d])) };
+}
+
+/** Work (§5): the employed share, times the wage against what the kind expects that month. */
+export function workScore(s: GameState, g: PopGroup, p: SliceParams): number {
+  const N = p.needs!, force = labourForce(g, p);
+  if (force <= 0) return 0;
+  const employed = Math.min(1, SECTORS.reduce((n, sec) => n + g.employed[sec], 0) / force);
+  const expected = N.expected_wage[g.kind] * Math.pow(1 + (p.migration.inland_wage_growth_month ?? 0), s.date - s.scenario.start);
+  return employed * needCurve(g.wage / expected, N.curve);
+}
+
+/** Housing (§5): beds for the people who share them; for renters, half of it is the rent against the wage. */
+export function housingScore(s: GameState, g: PopGroup, p: SliceParams): number {
+  const N = p.needs!, m = s.housing.find((x) => x.area === g.area);
+  if (!m) return 0;
+  if (!isMigrant(g.kind)) {
+    const flats = flatBeds(s, g.area, p), inFlats = g.kind !== 'villager';
+    const beds = inFlats ? flats.beds : Math.max(0, m.beds.local - flats.beds), people = inFlats ? flats.people : Math.max(0, m.occupants.local - flats.people);
+    return needCurve(people > 0 ? beds / people : 1, N.curve);
+  }
+  const space = needCurve(m.crowding > 0 ? 1 / m.crowding : 1, N.curve);
+  const burden = g.wage > 0 ? (m.rent * p.housing.m2_per_bed.village_rental) / g.wage : 1;
+  return (space + needCurve(burden > 0 ? N.fair_rent_share / burden : 2, N.curve)) / 2;
+}
+
+/** The need that weighs most on a group: its lowest score among those that matter to it (§6). */
+export function worstNeed(g: Pick<PopGroup, 'kind' | 'needs'>, p: SliceParams): NeedKind | undefined {
+  const N = p.needs;
+  if (!N || !g.needs) return undefined;
+  return NEEDS.filter((k) => g.needs![k] !== undefined && N.weights[g.kind][k] >= N.matters_from)
+    .sort((a, b) => g.needs![a]! - g.needs![b]!)[0];
+}
+
+/** Where a group's mood is heading (§6): the weighted mean, pulled toward its worst need. */
+export function targetMood(g: Pick<PopGroup, 'kind' | 'needs'>, p: SliceParams): number {
+  const N = p.needs!, w = N.weights[g.kind], active = NEEDS.filter((k) => g.needs?.[k] !== undefined && w[k] > 0);
+  const total = active.reduce((n, k) => n + w[k], 0);
+  if (total <= 0) return 0.5;
+  const mean = active.reduce((n, k) => n + w[k] * g.needs![k]!, 0) / total, worst = worstNeed(g, p);
+  return (1 - N.bottleneck) * mean + N.bottleneck * (worst ? g.needs![worst]! : mean);
+}
+
+/** The month's scores and moods, after families have moved. No draws. */
+export const scoreNeeds = (p: SliceParams, network?: StartNetwork) => (ctx: TickContext): void => {
+  const N = p.needs, s = ctx.state;
+  if (!N) return;
+  if (!s.needs) {
+    // the opening services (§5): a share of what the start's people ask for, where they live
+    const by = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, serviceDemand(s, p, k)])) as Record<ServiceNeed, ByArea>;
+    s.needs = { start: playableIds(s).map((area) => ({ area,
+      ...Object.fromEntries(SERVICE_NEEDS.map((k) => [k, Math.round(by[k].get(area)! * N.start_coverage[k])])) as Record<ServiceNeed, number> })) };
+  }
+  const distances = areaDistances(s, network);
+  const cover = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, catchment(s, p, k, distances).ratio])) as Record<ServiceNeed, ByArea>;
+  for (const g of s.pops) {
+    const first = g.needs === undefined;
+    if (g.size === 0 || g.kind === 'hk_manager') { delete g.needs; continue; }
+    const needs: Partial<Record<NeedKind, number>> = { housing: housingScore(s, g, p) };
+    // a group that only came this month has not been through the job market yet
+    if (g.underSix[0] < g.size) needs.work = workScore(s, g, p);
+    for (const k of SERVICE_NEEDS) if (groupDemand(g, p, k) > 0) needs[k] = needCurve(cover[k].get(g.area) ?? 0, N.curve);
+    g.needs = needs;
+    const target = targetMood(g, p);
+    g.mood = first ? target : g.mood + N.mood_speed * (target - g.mood);
+  }
+  for (const a of s.areas) {
+    if (a.access !== 'playable') continue;
+    let sum = 0, n = 0;
+    for (const g of s.pops) if (g.area === a.id && g.needs) {
+      const xs = SERVICE_NEEDS.flatMap((k) => (g.needs![k] === undefined ? [] : [g.needs![k]!]));
+      if (xs.length) { sum += (g.size * xs.reduce((x, y) => x + y, 0)) / xs.length; n += g.size; }
+    }
+    a.serviceGap = n > 0 ? 1 - sum / n : 0;
+  }
+};
