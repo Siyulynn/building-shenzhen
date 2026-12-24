@@ -52,13 +52,13 @@
   height:32px;
 }
 #overlay .atlas-zoom button + button { border-top:1px solid var(--rule); }
-#overlay button.map-locate { top:calc(var(--atlas-y) + 107px); width:38px; cursor:pointer; }
+#overlay button.map-locate { top:calc(var(--atlas-y) + 113px); width:38px; cursor:pointer; }
 #overlay #locations {
   position:fixed; inset:calc(var(--atlas-y) + 42px) calc(var(--atlas-right) + 44px) auto auto;
   margin:0;
 }
 #overlay #locations button { display:block; text-align:left; width:100%; min-height:32px; }
-#overlay .atlas-key { top:calc(var(--atlas-y) + 148px); z-index:4; pointer-events:none; }
+#overlay .atlas-key { top:calc(var(--atlas-y) + 154px); z-index:4; pointer-events:none; }
 #overlay .atlas-key > summary {
   margin-left:auto;
   width:max-content;
@@ -128,6 +128,7 @@
 }
 
 #overlay .atlas-zoom {padding:0;width:38px}
-#overlay .atlas-zoom button {width:36px;height:31px;display:block}
+#overlay .atlas-zoom button {width:36px;height:32px;display:block}
+#overlay .viewbar [data-act="jump"] {font:600 13px/1.25 var(--prose);padding:7px 9px;white-space:nowrap}
 #overlay .subjects button[aria-pressed=true]:hover {background:var(--maroon);color:#fff8df}
 #overlay .subjects button[data-act="mapPlan"][aria-pressed=true] {background:#245592;color:#fff8df}
