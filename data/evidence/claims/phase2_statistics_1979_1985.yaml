@@ -6,7 +6,7 @@
 
 - id: phase2.pop.sez.total.1979
   source: sz_stats_1979_1985
-  locator: "Book p.25 (PDF p.42), 户数、人口、出生、死亡、自然增长, 1979年, 其中：特区"
+  locator: "Book p.24 (PDF p.41), 户数、人口、出生、死亡、自然增长, 1979年, 其中：特区"
   quote: "7.14"
   value_raw: "7.14 万人"
   value: 71400
@@ -19,7 +19,7 @@
 
 - id: phase2.pop.sez.total.1980
   source: sz_stats_1979_1985
-  locator: "Book p.25 (PDF p.42), 户数、人口、出生、死亡、自然增长, 1980年, 其中：特区"
+  locator: "Book p.24 (PDF p.41), 户数、人口、出生、死亡、自然增长, 1980年, 其中：特区"
   quote: "9.41"
   value_raw: "9.41 万人"
   value: 94100
@@ -92,6 +92,58 @@
   definition: "Year-end registered (常住) population"
   geography: Shenzhen SEZ
   reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1979
+  source: sz_stats_1979_1985
+  locator: "Book p.24 (PDF p.41), 户数、人口、出生、死亡、自然增长, 1979年, 3.暂住人口数 其中：特区"
+  quote: "0.05"
+  value_raw: "0.05 万人"
+  value: 500
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1979"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1980
+  source: sz_stats_1979_1985
+  locator: "Book p.24 (PDF p.41), 户数、人口、出生、死亡、自然增长, 1980年, 3.暂住人口数 其中：特区"
+  quote: "1.00"
+  value_raw: "1.00 万人"
+  value: 10000
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1980"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1981
+  source: sz_stats_1979_1985
+  locator: "Book p.25 (PDF p.42), 户数、人口、出生、死亡、自然增长, 1981年, 3.暂住人口数 其中：特区"
+  quote: "3.30"
+  value_raw: "3.30 万人"
+  value: 33000
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1981"
+  status: sourced
+  extracted_by: ai:claude-statistics-check
+
+- id: phase2.pop.sez.temporary.1982
+  source: sz_stats_1979_1985
+  locator: "Book p.25 (PDF p.42), 户数、人口、出生、死亡、自然增长, 1982年, 3.暂住人口数 其中：特区"
+  quote: "7.00"
+  value_raw: "7.00 万人"
+  value: 70000
+  unit: persons
+  definition: "Year-end temporary (暂住) population"
+  geography: Shenzhen SEZ
+  reference_period: "1982"
   status: sourced
   extracted_by: ai:claude-statistics-check
 
