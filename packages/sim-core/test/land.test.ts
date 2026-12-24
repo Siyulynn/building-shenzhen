@@ -1,10 +1,11 @@
 /** A road shares its cell with a zone (buildings-and-construction §13.4). */
 import { describe, expect, it } from 'vitest';
 import {
-  CELL_M2, applyTurnAction, addServicedLand, cellsOfRuns, createTickSteps, developableCells, developableLand, netLand, post,
+  CELL_M2, Rng, loadGame, saveFromJson, saveGame, saveToJson, applyTurnAction, addServicedLand, cellsOfRuns, createTickSteps, developableCells, developableLand, netLand, post,
   refreshServicedShares, roadLandM2, zoneBuiltM2, zoneCapacityM2, zoneRoomM2, type CellRuns, type GameState, type PlayerAction,
 } from '../src/index.js';
-import { initial, params, slice, UNGATED } from './fixtures.js';
+import { checkInvariants, checkLedger, walk } from './invariants.js';
+import { content, initial, params, slice, UNGATED } from './fixtures.js';
 
 const STEPS = createTickSteps(params, UNGATED), NET = slice.startNetwork, G = params.growth!;
 const W = slice.init.areas.grid.width, at = (x: number, y: number) => y * W + x;
@@ -30,6 +31,11 @@ describe('net land', () => {
       expect(Number.isInteger(roadLandM2(w, n)), k).toBe(true);
       expect(roadLandM2(w, n)).toBeGreaterThan(0);
       expect(roadLandM2(w, n)).toBeLessThan(CELL_M2);
+    }
+    const s = field(true), land = netLand(s, NET), roads = new Set(s.roads);
+    for (const c of cellsOfRuns(FIELD, s.grid)) {
+      const n = [1, -1, W, -W].filter((d) => roads.has(c + d)).length;
+      expect(land(c)).toBe(CELL_M2 - (roads.has(c) ? roadLandM2(NET.roadWidthM!.street, n) : 0));
     }
     expect(roadLandM2(22, 2)).toBe(2200);          // a straight street: 22 m × 100 m
     expect(roadLandM2(36, 4)).toBe(2 * 3600 - 36 * 36);   // a crossing: two avenues less their overlap
@@ -74,6 +80,26 @@ describe('zones, forming and growth on a shared cell', () => {
     expect(developableLand(s, g).get(z.id)).toBe(m2);
     expect(zoneRoomM2(s, z, m2, G)).toBe(m2 * G.far.industrial);
     expect(zoneCapacityM2(s, z, params, slice.tick.buildable)).toBeCloseTo(m2 * params.industry.max_far, 6);
+  });
+});
+
+describe('a shared cell, month by month', () => {
+  it('forms and fills within its net land, keeps the invariants, and continues the same after a save', () => {
+    const steps = createTickSteps(params, { ...UNGATED, events: [] }), s0 = field(true), g = { network: NET, buildable: slice.tick.buildable! };
+    apply(s0, { type: 'commit_works', zone: s0.zones[0]!.id });
+    const months = (s: GameState, n: number, rng: Rng) => walk(s, n, rng, steps, (b, a, e) => {
+      checkInvariants(b, a, e); checkLedger(b, a);
+      const z = a.zones[0]!, land = developableLand(a, g).get(z.id) ?? 0;
+      expect(zoneBuiltM2(a, z.id)).toBeLessThanOrEqual(land * G.far.industrial + 1e-6);
+      for (const o of a.worksOrders) { expect(o.unitsDone).toBeLessThanOrEqual(o.unitsTotal); expect(o.spent).toBeLessThanOrEqual(o.budget); }
+    });
+    const rng = new Rng(1), mid = months(s0, 12, rng);
+    const loaded = loadGame(saveFromJson(saveToJson(saveGame(mid, rng, content))));
+    const a = months(mid, 24, rng), b = months(loaded.state, 24, loaded.rng);
+    expect(saveToJson(saveGame(b, loaded.rng, content))).toBe(saveToJson(saveGame(a, rng, content)));
+    const served = new Set(cellsOfRuns(a.servicedLand, a.grid));
+    expect(cellsOfRuns(FIELD, a.grid).every((c) => served.has(c))).toBe(true);
+    expect(zoneBuiltM2(a, a.zones[0]!.id)).toBeGreaterThan(0);
   });
 });
 

@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { roadJoins } from '@sz/sim-core';
+import { addServicedLand, applyTurnAction, cellsOfRuns, roadJoins, zoneBuiltM2 } from '@sz/sim-core';
+import { newSession } from '../src/controller.js';
+import { planGesture } from '../src/tools.js';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { loadSlice } from '../src/load.js';
 import { sessionFromSave } from '../src/saves.js';
@@ -12,6 +14,32 @@ import { centrelines, PAVEMENT } from '../src/campaign-streets.js';
 import { currentJoins, sampleLine } from '../src/road-geometry.js';
 
 const slice = loadSlice();
+/** A straight line samples to its two ends, so fill in between. */
+const dense = (ps: Pair[]) => ps.slice(1).flatMap((b, i) => Array.from({ length: 21 }, (_, k): Pair =>
+  [ps[i]![0] + (b[0] - ps[i]![0]) * k / 20, ps[i]![1] + (b[1] - ps[i]![1]) * k / 20]));
+
+it('tells the player at the road tool when buildings need the land', () => {
+  const opts = { use: 'industrial', planOnly: false, facility: '', roadClass: 'street' } as const;
+  const x = newSession(slice, 1), state = structuredClone(x.state);
+  const zone = planGesture(x, opts, { tool: 'zone', from: [384, 384], to: [388, 386] });
+  if (zone.kind !== 'actions') throw new Error('no zone');
+  for (const a of zone.actions) applyTurnAction(state, a, x.steps);
+  const z = state.zones[0]!;
+  state.worksOrders = []; state.cellWorks = [];
+  addServicedLand(state, z.runs);
+  const road = (m2: number) => {
+    const s = structuredClone(state);
+    s.blocks.find(b => b.area === z.area)!.cohorts.push({ era: 0, use: 'factory', archetype: 'standard_factory', m2,
+      stage: 'completed', legality: 'permitted', zone: z.id, builder: 'private' });
+    expect(zoneBuiltM2(s, z.id)).toBe(m2);
+    return planGesture({ ...x, state: s, turnStart: s, queue: [] }, opts, { tool: 'road', from: [385, 385], to: [383, 385] });
+  };
+  expect(road(1000)).toMatchObject({ kind: 'actions' });
+  const no = road(cellsOfRuns(z.runs, state.grid).length * 10000);
+  expect(no.kind).not.toBe('actions');
+  expect(JSON.stringify(no)).toMatch(/buildings/i);
+  expect(JSON.stringify(no)).toMatch(/建筑|房/);
+});
 
 it('draws the width the rules take', () => {
   for (const [k, w] of Object.entries(slice.startNetwork.roadWidthM!)) expect(PAVEMENT[k]! + 6).toBeCloseTo(w, 9);
@@ -38,7 +66,7 @@ it('lines the modern roads with buildings that stay in their cell and off the pa
       const x = plot.centre[0] + c * plot.width * u - s * plot.depth * v, z = plot.centre[1] + s * plot.width * u + c * plot.depth * v;
       expect(Math.max(Math.abs(x - ox), Math.abs(z - oz))).toBeLessThanOrEqual(50);
     }
-    for (const line of piece.lines) for (const p of sampleLine(line)) {
+    for (const line of piece.lines) for (const p of dense(sampleLine(line))) {
       const [u, v] = local(planToWorld(p, SHENZHEN.cell_m) as Pair);
       const gap = Math.hypot(Math.max(0, Math.abs(u) - plot.width / 2), Math.max(0, Math.abs(v) - plot.depth / 2));
       expect(gap).toBeGreaterThanOrEqual(PAVEMENT[piece.kind]! / 2);

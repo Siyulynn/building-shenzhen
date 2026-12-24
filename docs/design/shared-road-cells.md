@@ -1,6 +1,6 @@
 # Plan: a cell that holds a road and buildings
 
-Status: the rules (steps 1 to 3) were built on 2026-12-24. The spec is [§13.4 of buildings and construction](systems/buildings-and-construction.md), which replaces the widths and details below. Steps 4 and 5 are done too: buildings line [both sides of the road](modern-gap/shared-squares-3d.jpg) in their shared square, and the modern save has been rebuilt. Of its 785 built-up squares that carry a road, 706 now keep their buildings. The other 79 are land that can't be formed, civic sites or railway. This is the first of the four engine gaps Senpai agreed to close, in [the modern gap review](modern-gap-review.md). The goal is a recognisable modern city on the grid, not a copy of the real roads.
+Status: the rules (steps 1 to 3) were built on 2026-12-24. The spec is [§13.4 of buildings and construction](systems/buildings-and-construction.md), which replaces the widths and details below. Steps 4 and 5 are done too: buildings line both sides of the road in their shared square, in [3D](modern-gap/shared-squares-3d.jpg) and [2D](modern-gap/shared-squares-2d.jpg), and the modern save has been rebuilt. Of its 785 built-up squares that carry a road, 706 now keep their buildings. The other 79 are land that can't be formed, civic sites or railway. This is the first of the four engine gaps Senpai agreed to close, in [the modern gap review](modern-gap-review.md). The goal is a recognisable modern city on the grid, not a copy of the real roads.
 
 ## The rule
 
@@ -31,7 +31,9 @@ For width `w` and `n` joined sides, the road takes `w² + n × (50 − w/2) × w
 | Room is cells × 10,000 m² (`zoneRoomM2`, investor capacity, `floorSpread`) | Room is the sum of net land |
 | A new road is refused on a cell with works | Unchanged at first |
 
-Roads still join and carry freight as now. Which cells join comes from one shared function that takes the list of joins as an input. That prepares gap 2, roads that touch without joining.
+Roads still join and carry freight as now. Which cells join is still worked out in several places: `roadJoins` for land, `roadNetwork` for reach and freight, and `currentJoins` for drawing. A test holds land and drawing to the same answer. Gap 2, roads that touch without joining, has to bring them into one shared function first.
+
+**Not calibrated.** The scripted plans and zone templates still leave road cells out, so no scripted game uses the new rule. Its effect on balance is untested beyond the unit tests and one played game.
 
 ## Old saves
 
