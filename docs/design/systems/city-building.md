@@ -678,7 +678,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Only farmland and upland change, and only as drawn. The land keeps its cover, its cost and its rules, and the Land layer still marks it as farmland.
 - Opening roads don't count, so the 1979 opening looks the same.
 - Formed squares draw worked ground, whether or not the save kept their works record.
-- A paved street at least half closed in carries cars instead of handcarts. Dirt opening roads keep their carts.
+- Once any zone passes a density of 1.5, paved streets at least half closed in carry cars instead of handcarts. 1984 hasn't reached that. Dirt opening roads keep their carts.
 - Village houses stay, and thicken as village floor grows (*R21*).
 
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.

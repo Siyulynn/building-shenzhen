@@ -1,6 +1,13 @@
-import { cellsOfRuns, type GameState } from '@sz/sim-core';
+import { cellsOfRuns, netLand, sumLand, zoneBuiltM2, type GameState, type Slice } from '@sz/sim-core';
 
-const memo = new WeakMap<GameState, (cell: number) => number>();
+/** Floor per m² of land above which a zone is drawn as blocks (city-building.md, "Height from density"). */
+export const DENSE = 1.5;
+
+/** Each zone's floor space over the net land of its formed cells. */
+export function zoneDensity(s: GameState, slice: Slice): Map<number, number> {
+  const land = netLand(s, slice.startNetwork), formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  return new Map(s.zones.map(z => [z.id, zoneBuiltM2(s, z.id) / Math.max(1, sumLand(cellsOfRuns(z.runs, s.grid).filter(c => formed.has(c)), land))]));
+}
 
 /**
  * How far the city has closed in on a cell, from 0 (open country) to 1 (city-building.md, "Fields give way").
@@ -8,10 +15,8 @@ const memo = new WeakMap<GameState, (cell: number) => number>();
  * so the opening map is all 0. Drawing only: the land keeps its cover and its rules.
  */
 export function cityAround(s: GameState): (cell: number) => number {
-  let at = memo.get(s);
-  if (at) return at;
   const built = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.roads]), { width } = s.grid, known = new Map<number, number>();
-  at = cell => {
+  return cell => {
     let v = known.get(cell);
     if (v === undefined) {
       let n = 0;
@@ -23,6 +28,4 @@ export function cityAround(s: GameState): (cell: number) => number {
     }
     return v;
   };
-  memo.set(s, at);
-  return at;
 }

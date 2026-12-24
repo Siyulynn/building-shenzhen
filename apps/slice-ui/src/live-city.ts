@@ -1,6 +1,7 @@
-import { cellsOfRuns, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, sumLand, zoneBuiltM2, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
+import { DENSE, zoneDensity } from './town-ground.js';
 import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
@@ -140,7 +141,7 @@ function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, sig
   });
 }
 
-const DENSE = 1.5, TOWERS = 4, STOREY = 3.2;
+const TOWERS = 4, STOREY = 3.2;
 type Lot = Box & { id: string };
 
 /** Four large lots on a cell with no road. */
@@ -235,11 +236,11 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   for (const { cell } of scene.building) free.delete(cell);
   for (const { cell } of scene.structures) free.delete(cell);
   for (const w of state.cellWorks) if (w.stage !== 'serviced') free.delete(w.cell);
-  const land = netLand(state, slice.startNetwork), served = new Set(cellsOfRuns(state.servicedLand, grid));
+  const land = netLand(state, slice.startNetwork), densities = zoneDensity(state, slice);
   for (const z of state.zones) {
     if (z.protected || (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential')) continue;
     const floor = zoneBuiltM2(state, z.id);
-    const formed = cellsOfRuns(z.runs, grid).filter(c => served.has(c)), density = floor / Math.max(1, sumLand(formed, land));
+    const density = densities.get(z.id)!;
     for (const cell of eligible.get(z.id) ?? []) {
       const piece = shared.has(cell) ? pieces.get(cell) : undefined;
       const key = `zone:${z.id}:${cell}`, xy = cellFromIndex(cell, grid);
