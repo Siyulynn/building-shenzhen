@@ -34,6 +34,9 @@ $env:VITE_PHOTO_REVIEW = '0'
 npm run build:atlas
 ```
 
+`npm run publish:atlas` builds the atlas and updates only its own files on the `gh-pages` branch. The
+playable game (`play/`) and the review pages (`review/`) on the same site are left alone.
+
 Run `npm run dev -w @sz/snapshot-3d` for local viewing. The public-mode flag hides the photo
 selector; Vite still copies `public/` and retains earlier `dist/` files. Use a clean checkout
 without private review material. A successful Vite build alone does not verify the runtime data.
