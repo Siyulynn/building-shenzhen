@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Slice } from '@sz/sim-core';
-import { cellCentrePlan, pickWorld, planToWorld, SHENZHEN, type GridSize } from '@sz/spatial';
+import { cellCentrePlan, pickWorld, planToWorld, worldToPlan, SHENZHEN, type GridSize } from '@sz/spatial';
+import { createInset } from './campaign-inset.js';
 import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } from './map.js';
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
@@ -58,6 +59,17 @@ export class CampaignCamera {
   private world([x, y]: XY) {
     this.ray.setFromCamera(new T.Vector2(2 * x / this.width - 1, 1 - 2 * y / this.height), this.camera);
     return strike(this.ray.ray.origin, this.ray.ray.direction, this.ground);
+  }
+  /** Plan positions of the viewport corners on the same surface used for picking. */
+  footprint(): XY[] {
+    const corners: XY[] = [[0, 0], [this.width, 0], [this.width, this.height], [0, this.height]];
+    const points: XY[] = [];
+    for (const corner of corners) {
+      const hit = this.world(corner);
+      if (!hit) return [];
+      points.push(worldToPlan([hit.x, hit.z], metre));
+    }
+    return points;
   }
   pick(point: XY, grid: GridSize, window: XY) {
     const p = this.world(point);
@@ -190,6 +202,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         dirty = false;
       }
       renderer.render(world, view.camera);
+      inset.paint(scene, centre, view.footprint());
     } catch (error) {
       console.error(error);
       fail();
@@ -287,6 +300,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     if (enabled() && !pointer) handlers.hover(null, { x: 0, y: 0 });
   }, options);
   observer.observe(canvas);
+  function jump(target: XY) { points.invalidate(); view.jump(target); request(); }
+  const inset = createInset(canvas, slice, target => {
+    if (enabled() && !pointer) jump(target);
+  });
   resize();
   return {
     setScene(next) { scene = next; dirty = true; request(); },
@@ -299,9 +316,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setGhost(next) { if (ghost !== next) { ghost = next; dirty = true; request(); } },
     isDragging: () => !!pointer, cancelDrag,
     zoomBy(factor) { if (enabled() && scene) { points.invalidate(); view.zoom(factor, scene.state.grid); request(); } },
-    jump(target) { points.invalidate(); view.jump(target); request(); },
+    jump,
     setActive(on) {
       active = on;
+      inset.setActive(on);
       if (on) resize();
       else {
         cancelDrag();
@@ -315,6 +333,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (disposed) return;
       disposed = true;
       events.abort();
+      inset.dispose();
       observer.disconnect();
       cancelDrag();
       cancelAnimationFrame(frame);

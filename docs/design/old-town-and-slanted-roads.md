@@ -2,14 +2,15 @@
 
 **Date:** 2026-12-24
 **Status:** plan. Nothing is built yet. It extends the order of work in [shared-road-cells.md](shared-road-cells.md).
-**Checked on:** the uncommitted 2D rework in the main folder, game start (January 1979), both views.
+**Checked on:** the 2D rework now in `main` (202e8ba), at the start of a new game (January 1979). The empty old town was seen in 3D and the kinked roads in the wide 2D view. Slanted roads in 3D and close up in 2D have not been looked at yet; both views share the same curve code.
+**Earlier plans:** Part 4 of the [Shenzhenxu 3D plan](shenzhenxu-fabric-and-3d-plan.md) expects the atlas generators to move into a shared package later. This plan copies their output as scenery and doesn't replace that decision.
 
 ## Why the market town disappears in 3D
 
-It isn't drawn. The centre of 深圳墟 is [rice fields and a dirt crossroads](modern-gap/old-town-3d-1979-before.jpg).
+It isn't drawn. The centre of 深圳墟 is [fields with a game road crossing them](modern-gap/old-town-3d-1979-before.jpg).
 
 - The 2D map draws 1,785 old-town houses from the atlas (`apps/slice-ui/src/xu.json`). No 3D file reads that data.
-- The 3D view places houses only on squares whose 1979 land cover is town or village (`live-city.ts`). Of the 23 squares at least half inside the old town's outline, 13 are farmland, 9 upland and 1 town. Only 3 get any houses, and 39 houses in all fall inside the outline.
+- `live-city.ts` places generic houses in a 3 × 3 patch around each named site and on squares whose 1979 land cover is town or village. It skips squares with a road. Of the 23 squares at least half inside the old town's outline, 10 carry an opening road, and of the other 13 only 1 is classed as town. The named site sits on the town's southern edge, so its patch barely helps. Only 3 squares get houses, 39 houses in all. No zone protection is involved.
 - The land-cover grid is a coarse satellite reading that the rules use. Changing it could move the balance, so this plan leaves it alone.
 
 ## Why the edge looks cut out
@@ -30,11 +31,13 @@ The atlas also has fields and a pond strip within 30 m of the outline. So the mi
 
 ### 1. Old town and surroundings, both views
 
-1. Extend `export-xu.mjs` to include the neighbouring houses, lanes, fields and pond, tagged by settlement.
+0. Spec first: `city-building.md` (R21) allows the market fabric as scenery on the 2D sheet. Extend that to the 3D view and to the neighbouring settlements, on the same terms.
+1. Extend `export-xu.mjs` to include the neighbouring houses, lanes, fields and pond, tagged by settlement and carrying their claim IDs.
 2. Build one shared list of scenery houses for both views. Where it applies, the generic village houses step aside, so nothing is drawn twice.
 3. 3D: draw each house as a simple block with a pitched roof in one batch, with the traced lanes and the two main streets. Arcades and finer detail appear only close up.
 4. 2D: drop the hard outline fill and draw the same houses across it.
-5. A scenery house disappears once its square is formed, zoned for building or given a road, as the 2D map already does. The old town itself stays protected from zoning.
+5. Inside the outline, 3D hides the opening roads' strips and draws the traced streets instead, as 2D does. Those roads still work in the rules. They must meet the traced streets at the edge.
+6. A scenery house disappears once the player forms its square, zones it or builds a road there, as the 2D map already does. The opening roads don't count. Outside the outline, houses that overlap an opening road's pavement are left out.
 
 **Cost.** A block with a pitched roof is about 16 to 18 triangles, so 1,785 houses are about 30,000 and all 3,523 about 60,000, before shadows. The limit for the view is 250,000, and the modern save already exceeds it. Distant houses must therefore merge into simpler blocks. Measure before and after.
 
@@ -42,16 +45,18 @@ The atlas also has fields and a pond strip within 30 m of the outline. So the mi
 
 ### 2. Slanted roads, both views
 
-The rework smooths a road that steps on every square. The opening roads run straight for many squares, step sideways by one or two, then run straight again. Those still show as separate kinks.
+The rework smooths a road that steps on every square. The opening roads run straight for many squares, step sideways by one or two, then run straight again. Those still show as separate kinks. Senpai asked for plan roads as long straight runs with few corners, and that stays. This step only softens the sideways steps left between those runs.
 
-- Treat the road's squares as a corridor and pull the line tight through it wherever the road steps one way and then back. It becomes a gentle slant that never leaves its own squares.
+- Treat the road's squares as a corridor and pull the line tight through it wherever the road steps one way and then back. It becomes a gentle slant. The corridor is narrowed by half the road's drawn width, so the pavement stays inside the road's own squares too.
 - Leave single corners, junctions and straight grid streets as they are.
 - Apply it in the shared drawing function (`road-geometry.ts`), so both views match. The rules and saves don't change.
 - A road that makes one large sideways move will still bend. Real diagonal roads stay out, as [decided](road-junctions-plan.md).
 
-3D also paves every road class 16 m wide. Give track, street and avenue their own widths in the same step.
+3D also paves every road class 16 m wide. Give track, street and avenue their own widths in the same step. A wide avenue leaves less room to slant.
 
-**Done when:** the road from the west to the railway reads as slants instead of steps; tests show every line stays inside its squares; grid streets don't move.
+A slanted road no longer runs through the middle of its square. When squares later hold a road and buildings, the buildings must follow the drawn line.
+
+**Done when:** the road from the west to the railway reads as slants instead of steps; tests show both pavement edges stay inside the squares; grid streets don't move.
 
 ## Order
 

@@ -16,7 +16,7 @@ import { liveFeedback, queueFeedback, queueEstimate, type Placement, type Remova
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
-  DRAWERS, LAND_COVER_COLOR, powerView, freightView, OVERLAY_LAYERS, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
+  DRAWERS, LAND_COVER_COLOR, powerView, freightView, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
@@ -26,6 +26,7 @@ import {
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
 export interface UiState {
+  subject?: 'city' | 'land' | 'net' | 'area';
   layer: OverlayLayer;
   tool: Tool;
   reviewMode?: boolean;
@@ -49,7 +50,7 @@ export interface UiState {
   toast?: L;                                   // R13 A3: immediate confirmation feedback (e.g. buy power)
 }
 export const initialUi = (slice: Slice): UiState => ({
-  layer: 'areas', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
+  subject: 'city', layer: 'land_use', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
   tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
   scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false,
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
@@ -105,11 +106,15 @@ export function renderQuarter(v: View): string {
   const { x } = v, s = x.state, t = tx(v.lang);
   const turn = Math.min(s.turn + 1, s.scenario.turns);
   const full = v.ui.guidanceMode === 'full';
-  return `${renderLangSwitch(v.lang)}<div class="when">${esc(formatYM(s.date))}</div>
+  const year = Math.floor(s.date / 12), month = s.date % 12;
+  const stamp = v.lang === 'zh' ? `${year}年${month + 1}月` : `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[month]} ${year}`;
+  return `<b class="office">★ ${v.lang === 'zh' ? '深圳市 · 规划办' : 'Shenzhen · Planning'}</b><div class="when">${stamp}</div>
     <div class="muted">${t(S.T.turn)} ${turn} / ${s.scenario.turns}${x.mode === 'paused' ? ` · ${t(S.T.paused)}` : ''}</div>
+    <div id="cue">${renderCue(v)}</div><div id="signals"></div>
     <span class="quarteracts">
-      <button class="guidebtn" data-act="guidance" title="${esc(t(full ? S.T.guidanceFullTitle : S.T.guidanceLowTitle))}">${t(S.T.guidance)} · ${t(full ? S.T.guidanceFull : S.T.guidanceLow)}</button>
-      <button class="gamebtn" data-act="gameMenu">${t(S.MENU.game)}</button>
+      <button class="guidebtn" data-act="guidance" aria-pressed="${full}" title="${t(full ? S.T.guidanceFull : S.T.guidanceLow)} · ${t(full ? S.T.guidanceFullTitle : S.T.guidanceLowTitle)}">${t(S.T.tutorialSpeaker)}</button>
+      ${renderLangSwitch(v.lang)}
+      <button class="gamebtn" data-act="gameMenu">${v.lang === 'zh' ? '菜单' : 'Menu'}</button>
     </span>`;
 }
 
@@ -136,12 +141,65 @@ export function renderOverlaySelect(v: View): string {
   const cardOnly = s.areas.filter((a) => a.access !== 'playable').map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(areaName(s, a.id))} · ${t(S.T.focusArea)}`)}">${a.id}</button>
     <span class="muted">${esc(t(areaName(s, a.id)))} · ${t(S.T.cardsOnly)}</span></div>`).join('');
-  return `<label class="muted">${t(S.T.overlay)} <select data-ui="layer">${OVERLAY_LAYERS.map((k) =>
-    `<option value="${k}" ${v.ui.layer === k ? 'selected' : ''}>${t(S.OVERLAYS[k]!)}</option>`).join('')}</select></label>
-    <div class="mapctl"><button data-act="mapFitPlayable">${t(S.T.fitPlayable)}</button><button data-act="mapFitAll">${t(S.T.fitAll)}</button>
-      <span class="zoom"><button data-act="mapZoomOut" aria-label="${esc(t(S.T.zoomOut))}" title="${esc(t(S.T.zoomOut))}">−</button>
-      <button data-act="mapZoomIn" aria-label="${esc(t(S.T.zoomIn))}" title="${esc(t(S.T.zoomIn))}">+</button></span></div>
-    <details class="key" open><summary>${t(S.T.mapKey)}</summary>
+  const tr = (en: string, zh: string) => v.lang === 'zh' ? zh : en;
+  const subject = v.ui.subject ?? 'city';
+  const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');
+  const names = { city: tr('City', '城区'), land: tr('Land', '地类'), net: tr('Access', '通达'), area: tr('Districts', '片区') };
+  const layers: Record<keyof typeof names, OverlayLayer[]> = {
+    city: ['land_use', 'stages'], land: ['buildable', 'land_cover'], net: ['network', 'utilities', 'held', 'demand'], area: ['areas', 'occupancy', 'illegal'],
+  };
+  const layer = v.ui.layer;
+  const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
+  const rgb = (color: readonly number[]) => `rgba(${color.slice(0, 3).join(',')},.75)`;
+  const shades = (colors: Record<string, readonly number[]>, labels: Readonly<Record<string, L>>) =>
+    Object.entries(colors).map(([k, c]) => sample(rgb(c), t(labels[k]!))).join('');
+  const detail = () => {
+    switch (layer) {
+      case 'land_cover': return shades(LAND_COVER_COLOR, S.LAND_COVER);
+      case 'held': return shades(RUNG_COLOR, S.RUNG);
+      case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
+      case 'network': return sample('linear-gradient(to right,#1e6ed2,#8cdcff)', tr('Shallow to deep frontage', '临路由近至远')) + sample('#be141e', tr('No frontage', '不临路'));
+      case 'utilities':
+      case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
+      case 'illegal':
+      case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));
+      default: return '';
+    }
+  };
+  const pin = (action: string, name: string) => `<button data-act="${action}" popovertarget="locations" popovertargetaction="hide">${name}</button>`;
+  const zoneTints = { industrial: '#966341', residential: '#c08c2f', commercial: '#856178' };
+  return `<nav class="subjects" aria-label="${t(S.T.overlay)}">${Object.entries(names).map(([id, label]) =>
+    `<button data-act="mapSubject" data-id="${id}" aria-pressed="${subject === id}">${label}</button>`).join('')}
+    <button data-act="mapPlan" aria-pressed="${plan}" ${v.historical ? '' : 'disabled'}>${t(S.OVERLAYS.plan_1984!)}</button>
+  </nav>
+  <button class="map-locate" popovertarget="locations" aria-label="${tr('Map locations', '地图定位')}" title="${tr('Map locations', '地图定位')}">⌖</button>
+  <div id="locations" popover>
+    ${pin('mapFitOld', tr('Old town', '老城区'))}${pin('mapFitBasin', tr('Basin', '盆地'))}
+    ${pin('mapFitPlayable', t(S.T.fitPlayable))}${pin('mapFitAll', t(S.T.fitAll))}
+    ${plan ? pin('mapExample', '华强北 · Huaqiang N.') : ''}
+  </div>
+  <details class="atlas-key"><summary>${tr('☷ Key', '☷ 图例')}${layer !== 'land_use' ? ' · ' + t(S.OVERLAYS[layer]!) : ''}</summary>
+    <section class="key">
+      <label>${t(S.T.overlay)} <select data-ui="layer">
+        ${layer === 'land_use' && subject !== 'city' ? `<option selected value="land_use">${names[subject]}</option>` : ''}
+        ${(Object.keys(names) as (keyof typeof names)[]).map(k =>
+          `<optgroup label="${names[k]}">${layers[k].map(l =>
+            `<option value="${l}" ${layer === l && (l !== 'land_use' || subject === 'city') ? 'selected' : ''}>${t(S.OVERLAYS[l]!)}</option>`).join('')}</optgroup>`).join('')}
+      </select></label>
+      ${detail()}
+      ${plan ? `<b>${t(S.T.historicalPlan)}</b>
+        <div><i class="sw proposal"></i>${t(S.T.historicalProposal)}</div>
+        ${sample('repeating-linear-gradient(45deg,#245592 0 1px,#cadaee 1px 4px)', t(S.T.historicalWorks))}
+        <div><i class="sw reference"></i>${t(S.T.historicalReference)}</div>
+        <div><i class="sw avenue planned"></i>${t(S.T.historicalRoadAvenue)}</div>
+        <div><i class="sw street planned"></i>${t(S.T.historicalRoadStreet)}</div>
+        <div><i class="sw track planned"></i>${t(S.T.historicalRoadTrack)}</div>
+        <button data-act="mapExample">华强北 · Huaqiang N. ↗</button>` : ''}
+      <b>${names[subject]}</b>
+      ${sample('#594335', tr('Protected old town', '受保护的老城区'))}
+      ${subject === 'net' ? sample('#af9239', tr('Next to road', '临路')) : ''}
+      ${subject === 'land' ? sample('#879a59', tr('Formable', '可平整')) + sample('#71644a', t(S.WORK_STAGE.serviced!)) + sample('#928270', t(S.T.notFormable)) : ''}
+      ${subject === 'land' || v.ui.tool !== 'select' ? sample('#85ab94', tr('Water cells', '水域网格')) : ''}
       <div><i class="sw playable"></i>${t(S.T.playableArea)}</div>
       <div><i class="sw card"></i>${t(S.T.cardOnlyArea)}</div>
       <div><i class="sw border"></i>${t(S.T.cityBorder)}</div>
@@ -149,30 +207,43 @@ export function renderOverlaySelect(v: View): string {
       ${v.ui.tool === 'zone' ? `<div class="muted">${t(S.T.notFormable)}</div>
         <div><i class="sw villageNoform"></i>${t(S.T.notFormableVillage)}</div>
         <div><i class="sw hillNoform"></i>${t(S.T.notFormableHill)}</div>` : ''}
-      <div class="muted">${t(S.T.zoneKey)}</div>
-      ${['industrial', 'residential', 'commercial'].map((k) => `<div><i class="sw" style="background:rgba(${USE_COLOR[k]!.slice(0, 3).join(',')},.7)"></i>${t(S.LAND_USE[k]!)}</div>`).join('')}
-      ${v.historical ? `<div><i class="sw" style="border:1px dashed #24476b"></i>${t(S.T.historicalProposal)}</div>
-        <div><i class="sw" style="border:1px dashed #5c1f24;background:rgba(196,120,60,.25)"></i>${t(S.T.historicalWorks)}</div>
-        <div><i class="sw" style="border:1px solid #3a5a32;background:rgba(96,150,84,.4)"></i>${t(S.T.historicalReference)}</div>
-        <div><i class="sw" style="border:0;height:3px;border:solid #1d4e89;border-width:2px 0;background:#cfe0f2"></i>${t(S.T.historicalRoadAvenue)}</div>
-        <div><i class="sw" style="border:0;height:2px;border:solid #1d4e89;border-width:1px 0;background:#e8f0f8"></i>${t(S.T.historicalRoadStreet)}</div>
-        <div><i class="sw" style="border:0;height:2px;background:#1d4e89"></i>${t(S.T.historicalRoadTrack)}</div>` : ''}
-      <div><i class="sw road"></i>${t(S.T.startRoutes)}</div>
-    </details>
+      ${subject === 'city' || v.ui.tool === 'zone' ? `<b>${t(S.T.zoneKey)}</b>
+        ${Object.entries(zoneTints).map(([k, color]) => sample(color, t(S.LAND_USE[k]!))).join('')}
+        ${sample('#657f3f', t(S.LAND_USE.park!))}${sample('#947343', t(S.LAND_USE.civic!))}` : ''}
+      <div><i class="sw works"></i>${t(S.STAGE.building!)}</div>
+      <div><i class="sw queue-mark"></i>${t(S.ORDER_STAGE.queued!)}</div>
+      <div><i class="sw railway"></i>${tr('Railway', '铁路')}</div>
+      ${['track','street','avenue'].map(k => `<div><i class="sw ${k}"></i>${t(S.ROAD_CLASS[k]!)}</div>`).join('')}
     <details class="key"><summary>${t(S.T.areasLegend)} (${status.length + s.areas.filter((a) => a.access !== 'playable').length})</summary>${areas}${cardOnly}</details>
     <details class="key"><summary>${t(S.T.temporaryAlignments)}</summary><div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${v.slice.startNetwork.routes.map((r) =>
-      `<div><i class="${r.kind}"></i>${esc(bi(r.name))}</div>`).join('')}</details>
-    ${v.ui.layer === 'land_cover' ? `<details class="key" open><summary>${t(S.OVERLAYS.land_cover!)}</summary>${Object.entries(LAND_COVER_COLOR)
-      .map(([k, c]) => `<div style="border-left:10px solid rgba(${c.slice(0, 3).join(',')})">&nbsp;${t(S.LAND_COVER[k]!)}</div>`).join('')}</details>` : ''}`;
+      `<div><i class="sw ${r.kind === 'road' ? 'street' : 'railway'}"></i>${esc(bi(r.name))}</div>`).join('')}</details>
+    </section>
+  </details>`;
 }
 
-/** The chip strip (bottom): five chips of two stats each, each stat under a visible caption; each opens its drawer. */
+/** Keep the signed balance legible even when the headline has to be abbreviated. */
+function compactMoney(value: string, lang: Lang): string {
+  const amount = Number(value.replace(/[¥,]/g, ''));
+  if (!Number.isFinite(amount)) return value;
+  const unit = lang === 'zh' ? 10_000 : Math.abs(amount) >= 1e6 ? 1e6 : 1_000;
+  const suffix = lang === 'zh' ? '万' : unit === 1e6 ? 'M' : 'k';
+  return Math.abs(amount) < unit ? value : `¥${Number((amount / unit).toPrecision(4))}${suffix}`;
+}
+
+/** Five headlines. Hover or focus for both full readings before opening a report. */
 export function renderChips(v: View): string {
   const t = tx(v.lang);
+  const queued = queuedBudget(v.x), balance = commitments(v.x.state, v.slice, queued).projected;
   const stat = (c: ReturnType<typeof chipsView>[number], k: 0 | 1) =>
-    `<span><small>${t(c.captions[k])}</small><span class="tip">${t(c.hints[k])}</span>${esc(c.values[k])}</span>`;
-  return chipsView(v.x.state, v.slice, queuedBudget(v.x)).map((c) => `<button class="chip${v.ui.drawer === c.id ? ' sel' : ''}" data-act="drawer" data-drawer="${c.id}">
-    <b>${t(c.label)}</b>${stat(c, 0)}${stat(c, 1)}</button>`).join('');
+    `<small>${t(c.captions[k])}</small>${esc(c.values[k])}<em>${t(c.hints[k])}</em>`;
+  return chipsView(v.x.state, v.slice, queued).map((c) => {
+    const headline = c.id === 'budget' ? compactMoney(yuan(balance), v.lang) : c.id === 'building' ? c.values[0].split(' · ')[0]!
+      : c.id === 'economy' ? compactMoney(c.values[0], v.lang) : c.id === 'politics' ? c.values[1] : c.values[0];
+    const label = c.id === 'budget' ? (v.lang === 'zh' ? '预算余额' : 'Budget left') : t(c.label);
+    return `<button class="chip${v.ui.drawer === c.id ? ' sel' : ''}" data-act="drawer" data-drawer="${c.id}">
+      <b>${label}</b><strong class="${c.id === 'budget' && balance < 0 ? 'down' : ''}">${esc(headline)}</strong>
+      <span class="tip">${stat(c, 0)}${stat(c, 1)}</span></button>`;
+  }).join('');
 }
 
 /** R11.1: the readiness strip in the lower-right stack; the details open as a drawer. R13 B1: it stacks above the bottleneck strip. */
@@ -181,7 +252,7 @@ export function renderReadinessStrip(v: View): string {
   if (x.state.sez.opened || x.mode === 'over') return '';
   const r = readinessView(x.state, slice);
   const weakest = r.weakest === 'servicedLand' ? S.T.readyLand : r.weakest === 'waterPower' ? S.T.readyWaterPower : S.T.readyRoads;
-  return `<button class="readystrip${v.ui.drawer === 'readiness' ? ' sel' : ''}" data-act="drawer" data-drawer="readiness">
+  return `<button class="readystrip${v.ui.drawer === 'readiness' ? ' sel' : ''}" data-act="drawer" data-drawer="readiness" title="${t(S.T.readinessTarget)} ${pct(r.targetBar)} · ${t(S.T.weakestPart)} · ${t(weakest)}">
     <span class="readyrow"><b>${t(S.T.bar)}</b><span>${pct(r.bar)}</span><small>${t(S.T.readinessTarget)} ${pct(r.targetBar)}</small></span>
     <span class="bar readibar"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, r.bar)))}%"></i><b class="mark" style="left:${Math.round(100 * r.targetBar)}%"></b></span>
     <small class="readyweak">${t(S.T.weakestPart)}${colon(v.lang)}${t(weakest)}</small>
@@ -227,21 +298,41 @@ export function renderStack(v: View): string {
   const estimate = queued ? queueEstimate(x) : undefined;
   const invalid = estimate && !estimate.ok && estimate.code === 'road_needs_connection'
     ? `<div class="down">${t(S.PLACEMENT.invalid)}</div>` : '';
-  const queue = queued || answered ? `<div class="queue"><div class="muted">${t(S.T.queue)}</div>${invalid}${queued}${answered}</div>` : '';
+  const queue = queued || answered ? `<details class="queue"${invalid ? ' open' : ''}><summary>${t(S.T.queue)} · ${x.queue.length + answeredCards.length}</summary>${invalid}${queued}${answered}</details>` : '';
   const cards = cardStack(s, slice).length, must = unanswered(x).length;
   const error = x.error ? `<div class="err" role="alert">${x.error.what === S.T.error ? '' : `${t(S.T.error)}${colon(v.lang)}`}${t(x.error.what)}${x.error.detail !== undefined ? `${colon(v.lang)}${diag(x.error.detail)}` : ''}</div>` : '';
   const committed = commitments(s, slice, queuedBudget(x));
   const over = committed.projected < 0 ? `<div class="warn">${t(S.T.overspend)}${colon(v.lang)}${yuan(-committed.projected)}</div>` : '';
-  const go = x.mode === 'over' ? '' : `<button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(x.mode === 'paused' ? S.T.continue : S.T.endQuarter)}</button>`;
+  const go = x.mode === 'over' ? '' : quarterSeal(v.lang, must, t(x.mode === 'paused' ? S.T.continue : S.T.endQuarter));
   const showVerdict = x.mode === 'over' && v.ui.inspectVerdict ? `<button class="go" data-act="showVerdict">${t(S.T.showVerdict)}</button>` : '';
   const decide = answeredCards.length
     ? `${t(S.T.pendingDecisions)} ${cards} · ${answeredCards.length} ${t(S.T.chosenCount)} · ${must} ${t(S.T.toAnswer)}`
     : `${t(S.T.pendingDecisions)} ${cards} · ${must} ${t(S.T.toAnswer)}`;
   const toast = v.ui.toast ? `<div class="toast" role="status">${t(v.ui.toast)}</div>` : '';
-  return `${toast}${error}${over}${renderReadinessStrip(v)}${renderUnlocks(v)}${renderBottlenecks(v)}${queue}
-    <button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
-    <button data-act="decisions" class="${must ? 'must' : cards ? 'answered' : ''}">${decide}</button>
-    ${go}${showVerdict}`;
+  const trust = trustView(s, slice), holds = bottlenecks(s, slice);
+  const problem = holds[0];
+  return `<div class="updates">${toast}${error}${over}${renderUnlocks(v)}${queue}</div>
+    <div id="indicators">${renderReadinessStrip(v)}
+    <details class="problems"><summary>${problem ? t(problem.label) : t(S.T.cityBottlenecks)} · ${holds.length}</summary>${renderBottlenecks(v)}</details>
+    <button class="standing${trust.last ? ' danger' : ''}" data-act="drawer" data-drawer="politics" title="${t(trust.last ? S.T.lastWarning : S.T.trustRule)}">${trust.last ? '⚠ ' : ''}${v.lang === 'zh' ? '信任' : 'Trust'} ${trust.trust}</button></div>
+    <div class="turn-actions"><button data-act="briefing" ${x.mode !== 'turn' ? 'disabled' : ''}>${t(S.T.briefing)}</button>
+    <button data-act="decisions" title="${decide}" class="${must ? 'must' : cards ? 'answered' : ''}">${v.lang === 'zh' ? '待批示' : 'Decisions'} · ${must || cards}</button>${showVerdict}</div>
+    ${go}`;
+}
+
+function quarterSeal(lang: Lang, pending: number, title: string): string {
+  const zh = lang === 'zh';
+  const status = pending ? (zh ? `${pending}件待批` : `${pending} pending`) : zh ? '可提交' : 'Ready';
+  return `<button id="stamp" data-act="${pending ? 'decisions' : 'submit'}" aria-label="${title} · ${status}">
+    <svg viewBox="0 0 120 120" aria-hidden="true" stroke="currentColor" fill="none">
+      <defs><path id="rim" d="M15 62 A45 45 0 0 1 105 62"/></defs>
+      <circle cx="60" cy="60" r="58" fill="#fcf2d9" stroke-width="2"/><circle cx="60" cy="60" r="54.5" stroke-width="2.5"/>
+      <circle cx="60" cy="60" r="51.5" stroke-width=".8" stroke-dasharray="5 1.4 8 1.8"/>
+      <text class="rim" text-anchor="middle"><textPath href="#rim" startOffset="50%">${zh ? '深圳市规划办 · 季度审阅' : 'SHENZHEN · PLANNING'}</textPath></text>
+      <path class="star" d="M60 26 L65 41 L81 41 L68 51 L73 67 L60 57 L47 67 L52 51 L39 41 L55 41 Z M16 69H104V87H16Z"/>
+      <text x="60" y="82.6" text-anchor="middle" class="stampword">${title}</text>
+      <path d="M28 90H92"/><text x="60" y="100.5" class="sealnote" text-anchor="middle">${status}</text>
+    </svg></button>`;
 }
 
 /** R11.1/R13 C1: Old Liang's dialogue: the opening steps, the scrutiny/SEZ panels and the one-time tips. */
@@ -262,6 +353,7 @@ export function renderTutorial(v: View): string {
   const step = sez ? t(S.T.sezResult) : scrutiny ? t(S.T.scrutiny) : tip ? t(S.T.guidance) : `${tut.step + 1} / 6`;
   return `<div class="tuthead"><span class="grip" aria-hidden="true">⠿</span><b>${t(S.T.tutorialSpeaker)}</b>
       <small>${t(S.T.tutorialRole)}</small><span class="tutstep">${step}</span>
+      <button class="tutmode" data-act="dockGuide" title="${v.lang === 'zh' ? '移回印章上方' : 'Return above seal'}" aria-label="${v.lang === 'zh' ? '移回印章上方' : 'Return above seal'}">↘</button>
       <button class="tutmode" data-act="guidance" title="${esc(t(S.T.guidanceToLow))}">${t(S.T.guidanceToLow)}</button></div>
     <div class="tutbody"><img class="tutportrait" src="${esc(LAOLIANG)}" alt="" width="76" height="96">
       <div class="tutsay"><h3>${t(tut.title)}</h3><p>“${t(tut.body)}”</p>
@@ -271,7 +363,17 @@ export function renderTutorial(v: View): string {
 
 // ---- the tool rail and its flyout ----
 
-const GLYPH: Readonly<Record<Tool, string>> = { select: '◎', road: '═', zone: '▦', service: '⚒', erase: '⌫', power: 'ϟ', station: '⌁', facility: '⌂' };
+const GLYPH: Readonly<Record<Tool, string>> = {
+  select: 'M16 10A6.5 6.5 0 1 1 3 10A6.5 6.5 0 1 1 16 10M14 15L21 22',
+  road: 'M3 21L8 3M21 21L16 3M12 4V7M12 11V14M12 18V21',
+  zone: 'M3 3H21V21H3ZM3 12H21M12 3V21M5 10L10 5M15 19L19 15',
+  service: 'M3 6H20M5 10H17M2 15H22M6 18L3 21M12 18L9 21M18 18L15 21',
+  erase: 'M3 14L14 3L21 10L10 21H8ZM9 8L16 15M10 21H22',
+  power: 'M14 2L4 14H11L9 22L20 9H13Z',
+  station: 'M2 21V4H6V13L13 8V13L21 8V21ZM6 17H9M14 17H17',
+  facility: 'M3 21H21M3 9L12 3L21 9ZM6 9V21M12 9V21M18 9V21',
+};
+const toolIcon = (tool: Tool) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[tool]}"/></svg>`;
 
 /** R9 (§11.2): the gate a whole tool needs; its zone uses, road classes and tiers are gated inside the flyout. */
 const TOOL_GATE: Partial<Record<Tool, string>> = { power: 'structure.power_substation', station: 'structure.power_station', facility: 'structure.facility' };
@@ -288,13 +390,17 @@ const lockNote = (locks: readonly (L | undefined)[], lang: Lang) => {
 
 export function renderRail(v: View): string {
   const t = tx(v.lang), s = v.x.state;
-  return TOOLS.map((k) => {
+  const tools = TOOLS.map((k) => {
     const lock = TOOL_GATE[k] ? gateLock(s, v.slice, TOOL_GATE[k]!) : undefined;
     const dis = (BUILD_TOOLS.includes(k) && v.x.mode !== 'turn') || lock ? 'disabled' : '';
     const why = lock ? pick(lock, v.lang) : '';
     return `<button class="tool${v.ui.tool === k ? ' sel' : ''}${lock ? ' locked' : ''}" data-act="tool" data-tool="${k}" ${dis}
-    ${lock ? `title="${esc(why)}"` : ''}><i>${GLYPH[k]}</i><span>${t(S.TOOL[k]!)}</span></button>`;
-  }).join('');
+    ${lock ? `title="${esc(why)}"` : ''}>${toolIcon(k)}<span>${k === 'erase' && v.lang === 'en' ? 'Erase' : t(S.TOOL[k]!)}</span></button>`;
+  });
+  const utility = (k: Tool) => k === 'power' || k === 'station' || k === 'facility';
+  const group = `<details class="utilities"><summary class="tool${utility(v.ui.tool) ? ' sel' : ''}">${toolIcon('power')}${v.lang === 'zh' ? '水电设施' : 'Utilities'} ▸</summary>
+    <div>${tools.filter((_, i) => utility(TOOLS[i]!)).join('')}</div></details>`;
+  return tools.map((item, i) => TOOLS[i] === 'erase' ? group + item : utility(TOOLS[i]!) ? '' : item).join('');
 }
 
 /** R9 (§5.6): the works pace, for the tools that order works; greyed until works.priority opens. */
