@@ -24,7 +24,7 @@
 #quarter .quarteracts button{background:transparent;box-shadow:none;border:1px solid #e1c2a67a;color:var(--paper);font:600 13px var(--type);padding:5px 8px}
 #quarter button:hover,#quarter .guidebtn[aria-pressed=false]{background:#ffffff20}
 #quarter .lang .sel{display:none}
-#cue{position:static;transform:none;gap:8px;margin-left:auto}
+#cue{position:static;transform:none;border:0;background:none;box-shadow:none;padding:0;gap:8px;margin-left:auto}
 #cue .cue .bar{width:clamp(30px,2.6vw,44px)}
 #cue .cue.low b:after{content:none}
 #indicators{display:flex;align-items:center;gap:8px}
@@ -51,7 +51,8 @@
 #rail svg{height:19px;stroke:currentColor;stroke-width:1.7;fill:none;pointer-events:none}
 #rail .tool.sel{background:var(--maroon);color:var(--paper);box-shadow:inset 0 0 0 1px #f9edd466}
 #rail .tool.sel:after{content:none}
-#rail .utilities summary{list-style:none}
+#rail .utilities summary{list-style:none;position:relative;white-space:nowrap}
+#rail .utilities .more{position:absolute;right:4px;top:4px;font:10px/1 var(--type)}
 .utilities>div{position:absolute;left:calc(100% + 4px);bottom:0;width:95px;display:grid;gap:3px}
 #flyout,#drawer,#right-hud #inspector,#tutorial{
   border:1px solid var(--maroon);border-top:4px solid var(--maroon);box-shadow:var(--lift);
@@ -75,7 +76,7 @@
 #flyout:has([data-ui=details]:not(:checked)) > .opts{border-left:1px solid var(--rule);padding-left:6px}
 .utilities[open]{z-index:1}
 #rail:has(.utilities[open]){z-index:4}
-#right-hud #inspector{right:calc(var(--edge) + 46px);bottom:calc(var(--foot) + var(--seal) + 10px);max-height:calc(100% - var(--dock-y) - var(--seal) - 72px);width:min(310px,75vw);z-index:3}
+#right-hud #inspector{right:calc(var(--edge) + 58px);bottom:calc(var(--foot) + var(--seal) + 10px);max-height:calc(100% - var(--dock-y) - var(--seal) - 72px);width:min(310px,75vw);z-index:3}
 #tutorial,#flyout:not(:empty) ~ #tutorial{
   top:auto;left:auto;right:var(--edge);bottom:calc(var(--seal) + 28px);
   height:auto;width:min(365px,calc(100vw - var(--dock-x) - 10px));max-height:calc(100vh - var(--seal) - 105px);overflow:auto
@@ -149,6 +150,16 @@
   .turn-actions{flex-direction:column;gap:2px;padding:3px}
   .turn-actions button{font-size:12px;padding:4px}
   .updates{bottom:67px}
+  /* Small windows: Old Liang sits in a low strip beside the seal, so the town stays in view. */
+  #tutorial,#flyout:not(:empty) ~ #tutorial{
+    right:calc(var(--edge) + var(--seal) + 8px);bottom:calc(var(--foot) + var(--tabs) + 14px);
+    width:min(560px,calc(100vw - var(--dock-x) - var(--seal) - 24px));padding:4px 10px 8px;border-top-width:2px
+  }
+  #tutorial .tuthead{top:-4px;margin-bottom:4px}
+  #tutorial .tutportrait{width:46px;height:60px}
+  #tutorial h3{font-size:13px}
+  #drawer{width:370px}
+  #right-hud #inspector{width:min(250px,75vw)}
 }
 @media(max-width:800px){
   :root{--edge:8px;--dock-x:76px;--dock-y:58px;--rail-w:60px}

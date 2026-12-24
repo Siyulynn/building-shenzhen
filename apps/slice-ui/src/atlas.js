@@ -278,7 +278,7 @@ export function prepareAtlas(scene, slice, modern) {
         g.stroke();
         g.restore();
     }
-    return function drawMap(g, width, height, scale, u, v, layer, planOn, grid, selected, overlay) {
+    return function drawMap(g, width, height, scale, u, v, layer, planOn, grid, selected, overlay, beforeLabels) {
         const px = 1 / scale, subject = layer, compare = planOn, net = subject === 'net', land = subject === 'land', dist = subject === 'area', survey = grid || net || land, wide = scale < 4.4, close = scale > 33;
         const pos = ([x, y]) => [(x - u) * scale + width / 2, (y - v) * scale + height / 2];
         const left = u - width * px / 2, top = v - height * px / 2, right = u + width * px / 2, bot = v + height * px / 2;
@@ -568,6 +568,7 @@ export function prepareAtlas(scene, slice, modern) {
             g.strokeRect(0, 0, W, s.grid.height);
         }
         g.restore();
+        beforeLabels?.();
         const used = [[width/2-60,height-120,width/2+60,height-87]];
         for (let el of document.querySelectorAll('#quarter,#rail,#chips,#stack,#flyout,#inspector,#drawer,#tutorial,#overlay > *')) {
             let b = el.getBoundingClientRect(), dy = 0;
