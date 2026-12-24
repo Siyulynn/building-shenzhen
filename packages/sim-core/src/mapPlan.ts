@@ -592,7 +592,11 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     if (!gateAllows(s, tick, { type: 'place_structure', kind: 'facility', facility, cell: [0, 0], attach: [0, 0] })) break;
     const z = s.zones.find((x) => x.area === area);
     if (!z || sp.yuan > money + credit || (sp.forex_usd ?? 0) > forex) break;
-    const site = structureSite(s, tick, new Set(cellsOfRuns(z.runs, s.grid)), used);
+    // the first free cell beside the zone is where a power source would go: leave it, or a clinic there could block the power
+    const zoneCells = new Set(cellsOfRuns(z.runs, s.grid)), kept = structureSite(s, tick, zoneCells, used);
+    const taken = kept ? new Set([...used, kept[0]]) : used;
+    const site = structureSite(s, tick, zoneCells, taken)
+      ?? structureSite(s, tick, new Set(s.areas.find((x) => x.id === area)!.cells), taken);   // no room beside the zone: any road in the area
     if (!site) continue;
     const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility, cell: xy(site[0], w), attach: xy(site[1], w) };
     const acts = spend(sp.yuan, a);

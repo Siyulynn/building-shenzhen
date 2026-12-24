@@ -107,7 +107,7 @@ describe('R4.5 a placed school feeds its area as an M4 school does', () => {
   });
 
   it('refuses a facility type with no area stock to feed', () => {
-    const bad = { ...params, works: { ...params.works!, facilities: { ...params.works!.facilities, clinic: params.works!.facilities.school! } } };
+    const bad = { ...params, works: { ...params.works!, facilities: { ...params.works!.facilities, zoo: params.works!.facilities.school! } } };
     expect(() => validateParams(bad)).toThrow(/no area stock/);
   });
 });

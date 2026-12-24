@@ -92,7 +92,7 @@ describe('R2 placement validates the map', () => {
     const forex = s.fiscal.balances.forex;
     expect(() => apply(s, { type: 'place_structure', kind: 'power_substation', cell: [356, 345], attach: [358, 345] })).toThrow(/does not touch/);
     expect(() => apply(s, { type: 'place_structure', kind: 'power_substation', cell: [356, 346], attach: [356, 346] })).toThrow(/a road/);
-    expect(() => apply(s, { type: 'place_structure', kind: 'facility', facility: 'clinic', cell: [356, 345], attach: [356, 346] }))
+    expect(() => apply(s, { type: 'place_structure', kind: 'facility', facility: 'zoo', cell: [356, 345], attach: [356, 346] }))
       .toThrow(/no facility type/);
     apply(s, { type: 'place_structure', kind: 'power_substation', cell: [356, 345], attach: [356, 346] });
     expect(s.fiscal.balances.forex).toBe(forex - WORKS.structures.power_substation.forex_usd!);

@@ -22,7 +22,7 @@ export interface SliceArea {
   access: 'playable' | 'card_only';
   flag?: 'shekou_enclave';
   utilities: { waterCap: number; powerCap: number };
-  facilities: { schoolPlaces: number; clinicVisits: number; policePosts: number };
+  facilities: { schoolPlaces: number; clinicVisits: number; leisurePlaces: number; culturePlaces: number; policePosts: number };
   illegalFloorShare: number;
   serviceGap: number;
   roadKm: number;              // completed city roads in the area (M4, §5.6)
@@ -364,7 +364,7 @@ export function createInitialState(content: {
       id: a.id, key: a.key, name: { zh: a.name.zh, en: a.name.en }, cells, access: a.access,
       ...(a.flag ? { flag: a.flag } : {}),
       utilities: { waterCap: 0, powerCap: 0 },
-      facilities: { schoolPlaces: 0, clinicVisits: 0, policePosts: 0 },
+      facilities: { schoolPlaces: 0, clinicVisits: 0, leisurePlaces: 0, culturePlaces: 0, policePosts: 0 },
       illegalFloorShare: 0,
       serviceGap: 0,
       roadKm: 0,

@@ -5,7 +5,7 @@
 import { NEEDS, SECTORS, SERVICE_NEEDS, isMigrant, type NeedKind, type ServiceNeed } from './enums.js';
 import { flatBeds, lifeStages } from './households.js';
 import { apartOf, roadJoins } from './network.js';
-import type { NeedsParams, SliceParams } from './params.js';
+import { FACILITY_STOCK, type FacilityType, type NeedsParams, type SliceParams } from './params.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState, PopGroup } from './state.js';
 import type { TickContext } from './step.js';
@@ -19,6 +19,7 @@ export function needCurve(r: number, C: NeedsParams['curve']): number {
   return C.full + (1 - C.full) * (1 - Math.exp(-2 * (r - 1)));
 }
 
+const NEED_STOCK = { school: 'schoolPlaces', health: 'clinicVisits', leisure: 'leisurePlaces', culture: 'culturePlaces' } as const;
 const playableIds = (s: GameState) => s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
 export type ByArea = Map<number, number>;
 
@@ -38,15 +39,13 @@ export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed)
   return new Map(playableIds(s).map((id) => {
     const a = s.areas.find((x) => x.id === id)!;
     const start = s.needs?.start.find((x) => x.area === id)?.[need] ?? 0;
-    let added = 0;
-    if (need === 'school') added = a.facilities.schoolPlaces;
-    else if (need === 'health') added = a.facilities.clinicVisits;
-    else if (need === 'leisure') {
+    const added = a.facilities[NEED_STOCK[need]];
+    if (need === 'leisure') {
       const park = s.zones.reduce((n, z) => n + (z.area === id && z.use === 'park' && z.protected ? z.cellCount : 0), 0);
-      const shops = (s.blocks.find((b) => b.area === id)?.cohorts ?? [])
-        .reduce((n, c) => n + (c.stage === 'completed' && c.archetype === 'shop_market' ? c.m2 : 0), 0);
-      // shops are private, so the city's austerity never cuts them
-      return [id, (start + park * N.leisure.per_park_cell) * cut + shops * N.leisure.per_shop_m2];
+      // merchants already live off the villages, homes and shop zones: private, so the city's austerity never cuts them
+      const posts = s.labour.servicePosts.find((x) => x.area === id), row = s.labour.jobs.find((x) => x.area === id && x.sector === 'services');
+      const traders = posts && row && row.jobs > 0 ? (posts.formal + posts.informal) * (row.filled / row.jobs) : 0;
+      return [id, (start + added + park * N.leisure.per_park_cell) * cut + traders * N.leisure.per_trader];
     }
     return [id, (start + added) * cut];
   }));
@@ -116,6 +115,16 @@ export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, dista
     return { ...x, n };
   });
   return { demand, served, flows, ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, (reach.get(a) ?? 0) / d])) };
+}
+
+/** What one more facility in an area would do (§8): the people who would gain a place somewhere, and the need it serves. */
+export function facilityGain(s: GameState, p: SliceParams, facility: string, area: number, network?: StartNetwork): { need: ServiceNeed; people: number } | undefined {
+  const stock = FACILITY_STOCK[facility as FacilityType], spec = p.works?.facilities[facility];
+  if (!p.needs || !s.needs || !stock || !spec || !playableIds(s).includes(area)) return undefined;
+  const need = SERVICE_NEEDS.find((k) => NEED_STOCK[k] === stock)!, distances = areaDistances(s, network);
+  const more = { ...s, areas: s.areas.map((a) => (a.id === area ? { ...a, facilities: { ...a.facilities, [stock]: a.facilities[stock] + spec.capacity } } : a)) };
+  const served = (x: GameState) => [...catchment(x, p, need, distances).served.values()].reduce((n, v) => n + v, 0);
+  return { need, people: Math.max(0, Math.round((served(more) - served(s)) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
 }
 
 /** Work (§5): the employed share, times the wage against what the kind expects that month. */

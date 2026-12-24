@@ -155,7 +155,9 @@ describe('a save from before families', () => {
   it('loads, and its children start from the shares', () => {
     const save = saveGame(fresh(), new Rng(1), content);
     save.header.version = 9;
+    for (const a of (save.body.state as GameState).areas) { delete (a.facilities as Partial<typeof a.facilities>).leisurePlaces; delete (a.facilities as Partial<typeof a.facilities>).culturePlaces; }
     const { state } = loadGame(save);
+    expect(state.areas.every((a) => a.facilities.leisurePlaces === 0 && a.facilities.culturePlaces === 0)).toBe(true);
     expect(state.pops.every((g) => g.smallChildren === undefined)).toBe(true);
     month(state, 0);
     expect(state.pops.filter((g) => g.kind === 'villager').every((g) => (g.pupils ?? 0) > 0)).toBe(true);

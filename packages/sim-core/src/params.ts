@@ -123,7 +123,7 @@ export interface NeedsParams {
   curve: { half: number; full: number; steepness: number };   // the score at half and at full cover, and the bend below half
   per_person: Record<Exclude<ServiceNeed, 'school'>, number>;   // asked for in a month by one person; schools count pupils
   start_coverage: Record<ServiceNeed, number>;          // what the opening services cover of the start's demand
-  leisure: { per_park_cell: number; per_shop_m2: number };
+  leisure: { per_park_cell: number; per_trader: number };
   beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
   expected_wage: Record<PopKind, number>;               // yuan a month at the start; grows with the inland wage
   fair_rent_share: number;                              // a renter's rent ÷ wage that counts as full cover
@@ -294,7 +294,10 @@ export interface StructureWorksParams {
   staff?: number; service_per_place_month?: number;   // facilities only (R4.5): as project.school's
 }
 /** The facility types a placed facility can be, and the area stock each feeds (b&c §13.2, R4.5). */
-export const FACILITY_STOCK = { school: 'schoolPlaces' } as const;
+export const FACILITY_STOCK = { school: 'schoolPlaces', clinic: 'clinicVisits', hospital: 'clinicVisits', park: 'leisurePlaces',
+  library: 'culturePlaces', cultural_centre: 'culturePlaces' } as const;
+export type FacilityType = keyof typeof FACILITY_STOCK;
+
 export interface CellWorksParams { units_per_cell: number; yuan_per_cell: number }
 /** R8d (§5.12): the road tiers, cheapest first. */
 export const ROAD_CLASSES = ['track', 'street', 'avenue'] as const;
@@ -449,7 +452,7 @@ export function validateParams(raw: unknown): SliceParams {
     for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
     for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
-    if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_shop_m2 >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
+    if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
     for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);
   }
   need(p.labour.wage_start, SECTORS, 'labour.wage_start');
