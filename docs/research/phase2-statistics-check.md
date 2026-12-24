@@ -32,7 +32,7 @@ The 1979–1985 book also covers the years the game already plays, so its tables
 | Average pay a month in the SEZ | 69.4 | 94.4 | 99.7 | 117.3 | 134.2 | 188.8 | 210.3 | 214.0 | 233.2 | 295.2 | 326.6 | 366.4 |
 | Living income a person a month, urban worker families | – | – | – | – | – | – | 147.8 | 140.2 | 160.6 | 198.6 | 286.2 | 319.2 |
 | Share of spending that goes on food | – | – | – | – | – | – | 0.48 | 0.54 | 0.54 | 0.56 | 0.54 | 0.47 |
-| Temporary people as a share of everyone in the SEZ | – | – | – | – | 0.42 | 0.43 | 0.51 | 0.47 | 0.52 | 0.59 | 0.65 | 0.61 |
+| Temporary people as a share of everyone in the SEZ | 0.01 | 0.11 | 0.25 | 0.35 | 0.42 | 0.43 | 0.51 | 0.47 | 0.52 | 0.59 | 0.65 | 0.61 |
 | People in the SEZ | 71,400 | 94,100 | 131,300 | 198,600 | 285,000 | 337,500 | 469,800 | 488,700 | 599,600 | 784,000 | 1,026,900 | 1,009,800 |
 | Primary and middle pupils per 100 registered residents | 18.1 | 17.4 | 18.5 | 17.8 | 16.9 | 19.7 | 21.2 | 21.9 | 22.2 | 21.8 | 22.6 | 21.1 |
 | Hospital beds per 1,000 people | 3.61 | 2.70 | 3.06 | 1.85 | 2.50 | 3.39 | 2.76 | 3.00 | 2.67 | 2.36 | 2.05 | 2.22 |
