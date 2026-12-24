@@ -2,7 +2,7 @@
 import {
   HOUSING_ARCHETYPES, POP_KINDS, REGISTRATION, SECTORS, USE_OF, isMigrant,
   type BuildingArchetype, type Enforcement, type HousingArchetype, type HousingFor, type ImportQuota, type Intensity, type LandUse, type MigrantKind, type Ownership,
-  type PermitRegime, type PopKind, type Sector,
+  type PermitRegime, type PopKind, type Sector, type NeedKind, type ServiceNeed,
 } from './enums.js';
 import { cloneFiscal, initialFiscal, type FiscalState, type Priority, type TeamMode } from './fiscal.js';
 import type { RoadClass, SliceParams } from './params.js';
@@ -35,7 +35,10 @@ export interface PopGroup {
   size: number; stayedSixMonths: number; underSix: Queue6; present: number;
   employed: Record<Sector, number>; wage: number; savings: number; mood: number;
   smallChildren?: number; pupils?: number;   // needs-and-mood §3: part of size, never extra; absent = estimated from the params' shares
+  needs?: Partial<Record<NeedKind, number>>;   // needs-and-mood §5: this month's scores, 0..1; absent = not judged yet
 }
+/** needs-and-mood §5: what the opening services can serve in a month, by area; fixed on the first month. */
+export interface NeedsState { start: ({ area: number } & Record<ServiceNeed, number>)[] }
 
 // buildings §2.2, with the cohort's archetype and due month (M2), and its work counters and firm (M3b, §5.5)
 export type FloorUse = 'residential_rental' | 'residential_owner' | 'dormitory' | 'shop' | 'workshop' | 'factory'
@@ -222,6 +225,7 @@ export interface GameState {
   nextZoneId: number;
   firms: Firm[];              // id order
   nextFirmId: number;
+  needs?: NeedsState;         // needs-and-mood §5; absent until the first month, and in older saves
   fiscal: FiscalState;        // M4 (§5.6)
   servicedLand: CellRuns;     // serviced cells (三通一平), sorted runs
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
@@ -493,7 +497,8 @@ export function cloneState(s: GameState): GameState {
     scenario: { ...s.scenario },
     grid: { ...s.grid },
     areas: s.areas.map((a) => ({ ...a, name: { ...a.name }, utilities: { ...a.utilities }, facilities: { ...a.facilities } })),
-    pops: s.pops.map((p) => ({ ...p, underSix: [...p.underSix] as Queue6, employed: { ...p.employed } })),
+    pops: s.pops.map((p) => ({ ...p, underSix: [...p.underSix] as Queue6, employed: { ...p.employed }, ...(p.needs ? { needs: { ...p.needs } } : {}) })),
+    ...(s.needs ? { needs: { start: s.needs.start.map((x) => ({ ...x })) } } : {}),
     blocks: s.blocks.map((b) => ({ ...b, cohorts: b.cohorts.map((c) => ({ ...c })), events: [...b.events],
       rightsSummary: b.rightsSummary.map((r) => ({ ...r })) })),
     villagePlots: s.villagePlots.map((v) => ({ ...v })),

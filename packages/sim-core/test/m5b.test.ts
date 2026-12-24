@@ -254,7 +254,8 @@ describe('M5b: each year\'s review forces a trade-off', () => {
     edit: (s, m) => { if (m === october - 1) makeIllegal(s, 0.3); } });
 
   it('the sweep lowers the visible share and migrant mood, at a cost', () => {
-    const r = sweepRun(params);
+    const { needs: _needs, ...unjudged } = params;     // so that the sweep alone moves the mood
+    const r = sweepRun(unjudged);
     const before = r.states[october]!, after = r.states[october + 1]!;
     expect(sweepActive(before)).toBe(false);
     expect(sweepActive(after)).toBe(true);

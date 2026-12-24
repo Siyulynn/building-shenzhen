@@ -1,6 +1,6 @@
 /** params/slice.yaml, parsed (phase1-slice.md §5.2, §8). Validated once; never stored in GameState. */
-import type { Enforcement, HousingArchetype, ImportQuota, Intensity, MigrantKind, Ownership, PermitRegime, PopKind, Sector } from './enums.js';
-import { ENFORCEMENT_LEVELS, HOUSING_ARCHETYPES, IMPORT_QUOTAS, MIGRANT_KINDS, OWNERSHIPS, PERMIT_REGIMES, POP_KINDS, SECTORS } from './enums.js';
+import type { Enforcement, HousingArchetype, ImportQuota, Intensity, MigrantKind, Ownership, PermitRegime, PopKind, NeedKind, Sector, ServiceNeed } from './enums.js';
+import { ENFORCEMENT_LEVELS, HOUSING_ARCHETYPES, IMPORT_QUOTAS, MIGRANT_KINDS, OWNERSHIPS, PERMIT_REGIMES, POP_KINDS, SECTORS, NEEDS, SERVICE_NEEDS } from './enums.js';
 
 export interface SliceParams {
   eras: { id: string; structural_max_floors: number }[];
@@ -18,6 +18,8 @@ export interface SliceParams {
   };
   /** needs-and-mood.md §3: the share of a kind's people who are children, by stage. Absent = no children are counted. */
   households?: HouseholdParams;
+  /** needs-and-mood.md §5, §6. Absent = no group is judged. */
+  needs?: NeedsParams;
   migration: {
     inland_wage: number;
     inland_wage_growth_month?: number;   // R11b (§5.14): the outside benchmark's slower growth, so the gap widens
@@ -113,6 +115,20 @@ export interface SliceParams {
   power: { consumption: { hours_month: number; firm_load_factor: number; kwh_person_month: number; kwh_job_month: number } };
   freight?: FreightParams;               // R8d (§5.12): absent, or without works.roads or gateways, = no freight limit
   trade?: TradeParams;                   // R10c (§5.13): absent = no customs
+}
+
+/** needs-and-mood.md §5, §6. Placeholders, not sourced. */
+export interface NeedsParams {
+  weights: Record<PopKind, Record<NeedKind, number>>;   // each kind's sum to 1; hk_manager's are all 0
+  curve: { half: number; full: number; steepness: number };   // the score at half and at full cover, and the bend below half
+  per_person: Record<Exclude<ServiceNeed, 'school'>, number>;   // asked for in a month by one person; schools count pupils
+  start_coverage: Record<ServiceNeed, number>;          // what the opening services cover of the start's demand
+  leisure: { per_park_cell: number; per_shop_m2: number };
+  beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
+  expected_wage: Record<PopKind, number>;               // yuan a month at the start; grows with the inland wage
+  fair_rent_share: number;                              // a renter's rent ÷ wage that counts as full cover
+  matters_from: number;                                 // a need with at least this weight can be a group's worst
+  bottleneck: number; mood_speed: number;
 }
 
 /** needs-and-mood.md §3, §4. Placeholders, not sourced. */
@@ -416,6 +432,25 @@ export function validateParams(raw: unknown): SliceParams {
       }
     }
     for (const k of fam.pull_sectors) if (!(SECTORS as readonly string[]).includes(k)) throw new Error(`params: households.families.pull_sectors names ${k}`);
+  }
+  const N = p.needs;
+  if (N) {
+    if (!p.households) throw new Error('params: needs requires households');
+    need(N.weights, POP_KINDS, 'needs.weights');
+    need(N.expected_wage, POP_KINDS, 'needs.expected_wage');
+    for (const k of POP_KINDS) {
+      need(N.weights[k], NEEDS, `needs.weights.${k}`);
+      const sum = NEEDS.reduce((n, x) => n + N.weights[k][x], 0);
+      if (NEEDS.some((x) => N.weights[k][x] < 0) || !(Math.abs(sum - 1) < 1e-9 || (k === 'hk_manager' && sum === 0))) throw new Error(`params: needs.weights.${k} must sum to 1`);
+      if (!(N.expected_wage[k] > 0)) throw new Error(`params: needs.expected_wage.${k} must be positive`);
+    }
+    need(N.start_coverage, SERVICE_NEEDS, 'needs.start_coverage');
+    need(N.beta_per_km, SERVICE_NEEDS, 'needs.beta_per_km');
+    for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
+    for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
+    if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
+    if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_shop_m2 >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
+    for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);
   }
   need(p.labour.wage_start, SECTORS, 'labour.wage_start');
   need(p.labour.wage_floor, SECTORS, 'labour.wage_floor');
