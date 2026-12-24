@@ -17,7 +17,7 @@
 - It takes that whole square from the zone's ordinary buildings and faces a road beside it. The flat map shows its footprint in red.
 - **Guomao** goes up between August 1983 and April 1984 (main tower topped) and is finished from December 1985. The even climb between those dates is a simplification.
 
-This is an interim rule. The policy's aim stays: later landmarks should become offers and projects the player can accept, refuse or move.
+This is an interim rule, chosen by the author on 2026-12-24. The policy's aim stays: later landmarks should become offers and projects the player can accept, refuse or move.
 
 ## 2. What is known and what is a guess
 

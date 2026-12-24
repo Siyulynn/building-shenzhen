@@ -57,7 +57,7 @@ Pillar 3 says that history is the tide, not the script. A landmark finished afte
 
 Pre-1979 landmarks are part of the start state.
 
-**Interim rule, 2026-12-24 (proposed, not yet confirmed by the author).** Until offers and project cards for them exist, the game's
+**Interim rule, 2026-12-24 (chosen by the author).** Until offers and project cards for them exist, the game's
 3D view draws a few post-1979 landmarks as scenery, and only on land the player has already built up. The rule and its
 limits are in [`landmarks.md`](landmarks.md).
 
