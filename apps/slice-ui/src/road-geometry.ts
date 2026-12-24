@@ -1,4 +1,4 @@
-import { roadJoins } from '@sz/sim-core';
+import { roadJoins, type RoadsApart } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 
 type Links = ReadonlyMap<number, readonly number[]>;
@@ -16,8 +16,8 @@ export interface RoadPiece {
 export const CLEARANCE = .18;
 
 /** Every road cell's joins, as the rules have them. */
-export function currentJoins(cells: ReadonlySet<number>, width: number): Links {
-  return new Map([...cells].map(c => [c, roadJoins(cells, c, width)]));
+export function currentJoins(cells: ReadonlySet<number>, width: number, apart?: RoadsApart): Links {
+  return new Map([...cells].map(c => [c, roadJoins(cells, c, width, apart)]));
 }
 
 /** Rail connections follow the ordered tracks, including when two tracks touch. */

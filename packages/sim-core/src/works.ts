@@ -4,7 +4,7 @@
  * that R2's placement actions and crews will drive. Work is in integer units; money stays in the ledger (R2).
  */
 import { addServicedLand } from './fiscal.js';
-import { allocateUtility, roadNetwork, zoneFrontage, type Frontage, type RoadNetwork } from './network.js';
+import { allocateUtility, apartOf, roadNetwork, zoneFrontage, type Frontage, type RoadNetwork } from './network.js';
 import type { Priority } from './fiscal.js';
 import type { RoadClass } from './params.js';
 import type { StartNetwork } from './sites.js';
@@ -190,7 +190,7 @@ const sortedMap = (m: Map<number, number>) => new Map([...m].sort((a, b) => a[0]
 /** The derived views (§13.1), from loaded state and content alone. Never saved; equal for equal inputs. */
 export function spatialViews(s: GameState, network: StartNetwork, inputs: SpatialInputs = {}): SpatialViews {
   const roadCells = network.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells);
-  const roads = roadNetwork(s.grid, [...roadCells, ...s.roads, ...(inputs.roads ?? [])]);
+  const roads = roadNetwork(s.grid, [...roadCells, ...s.roads, ...(inputs.roads ?? [])], apartOf(s));
   const frontage = new Map<number, Frontage>();
   for (const z of s.zones) {
     for (const [c, f] of zoneFrontage(roads, cellsOfRuns(z.runs, s.grid), network.maxFrontageDepth)) if (!frontage.has(c)) frontage.set(c, f);

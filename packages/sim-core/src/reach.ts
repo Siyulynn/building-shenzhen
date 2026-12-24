@@ -3,7 +3,7 @@
  * (start or built roads; rails excluded) has cells in both. An area no road touches reaches only itself. Without the
  * start network every playable area reaches every other, as in M2.
  */
-import { roadNetwork } from './network.js';
+import { apartOf, roadNetwork } from './network.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState } from './state.js';
 
@@ -26,7 +26,7 @@ export function reachClasses(s: GameState, network?: StartNetwork): Map<number, 
     for (const a of playable) out.set(a.id, first);
     return out;
   }
-  const roads = roadNetwork(s.grid, [...network.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...s.roads]);
+  const roads = roadNetwork(s.grid, [...network.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...s.roads], apartOf(s));
   // union-find over area ids, joined through the components that touch them
   const parent = new Map<number, number>(playable.map((a) => [a.id, a.id]));
   const find = (x: number): number => { let r = x; while (parent.get(r)! !== r) r = parent.get(r)!; parent.set(x, r); return r; };

@@ -17,15 +17,34 @@ function neighbours(cell: number, { width, height }: Grid): number[] {
 
 /**
  * The road cells that `cell` joins (b&c §13.5). The one answer for reach, utilities, freight, works, net land and
- * both drawings. A building or zone beside a road doesn't join it: that is frontage. Today every touching pair joins.
+ * both drawings. A building or zone beside a road doesn't join it: that is frontage. `apart` holds the pairs kept apart.
  */
-export function roadJoins(roads: { has(cell: number): boolean }, cell: number, width: number): number[] {
+export function roadJoins(roads: { has(cell: number): boolean }, cell: number, width: number, apart: RoadsApart = NONE): number[] {
   const x = cell % width, out: number[] = [];
-  if (roads.has(cell - width)) out.push(cell - width);
-  if (roads.has(cell + width)) out.push(cell + width);
-  if (x > 0 && roads.has(cell - 1)) out.push(cell - 1);
-  if (x + 1 < width && roads.has(cell + 1)) out.push(cell + 1);
+  const add = (n: number) => { if (roads.has(n) && !(apart.size && apart.has(pairKey(cell, n)))) out.push(n); };
+  add(cell - width);
+  add(cell + width);
+  if (x > 0) add(cell - 1);
+  if (x + 1 < width) add(cell + 1);
   return out;
+}
+
+/** Pairs of touching road cells that don't join, by `pairKey`. */
+export type RoadsApart = ReadonlySet<number>;
+const NONE: RoadsApart = new Set();
+/** One number for two touching cells: the lower cell, and whether the other is beside or below it. */
+export const pairKey = (a: number, b: number) => 2 * Math.min(a, b) + (Math.abs(a - b) === 1 ? 0 : 1);
+const APART = new WeakMap<object, RoadsApart>();
+export function apartOf(s: Pick<GameState, 'roadsApart'>): RoadsApart {
+  if (!s.roadsApart) return NONE;
+  let keys = APART.get(s.roadsApart);
+  if (!keys) APART.set(s.roadsApart, keys = new Set(s.roadsApart.map(([a, b]) => pairKey(a, b))));
+  return keys;
+}
+/** Record the pairs kept apart. The list is replaced, never edited, so `apartOf` can cache it. */
+export function setApart(s: GameState, keys: RoadsApart): void {
+  if (!keys.size) { delete s.roadsApart; return; }
+  s.roadsApart = [...keys].sort((a, b) => a - b).map((k): [number, number] => [k >> 1, (k >> 1) + (k & 1 ? s.grid.width : 1)]);
 }
 
 function checkCell(cell: number, grid: Grid) {
@@ -33,14 +52,14 @@ function checkCell(cell: number, grid: Grid) {
 }
 
 /** Connected components of completed road cells. Minimum cell index is stable under input reordering. */
-export function roadNetwork(grid: Grid, roadCells: Iterable<number>): RoadNetwork {
+export function roadNetwork(grid: Grid, roadCells: Iterable<number>, apart?: RoadsApart): RoadNetwork {
   const roads = new Set(roadCells), component = new Map<number, number>();
   for (const first of [...roads].sort((a, b) => a - b)) {
     checkCell(first, grid);
     if (component.has(first)) continue;
     const queue = [first];
     component.set(first, first);
-    for (let i = 0; i < queue.length; i++) for (const c of roadJoins(roads, queue[i]!, grid.width)) {
+    for (let i = 0; i < queue.length; i++) for (const c of roadJoins(roads, queue[i]!, grid.width, apart)) {
       if (!component.has(c)) { component.set(c, first); queue.push(c); }
     }
   }

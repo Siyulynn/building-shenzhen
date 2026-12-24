@@ -228,6 +228,7 @@ export interface GameState {
   power: PowerState;          // R8c (§5.5): the city's purchased power; required from save v6
   crew: CrewArrival[];        // R9 (§5.6): permanent crew arrivals, sorted by from, then team; required from save v7
   roadClass?: Record<RoadClass, number[]>;   // R8d (§5.12): class overrides, sorted cells; absent: start route class, else street
+  roadsApart?: [number, number][];           // b&c §13.5: touching road cells that don't join, low cell first, sorted; absent: none
   // R3 (b&c §13.3): m² of industrial demand banked toward the next organic firm; R10b (§5.13): the collectives' bank, absent = 0
   growth: { carry: number; collectiveCarry?: number; commercialCarry?: number };   // R10c: the trading firms' bank
   events: EventsState;        // M5a (§5.7)
@@ -508,6 +509,7 @@ export function cloneState(s: GameState): GameState {
     power: { purchases: s.power.purchases.map((x) => ({ ...x })) },
     crew: s.crew.map((x) => ({ ...x })),
     ...(s.roadClass ? { roadClass: { track: [...s.roadClass.track], street: [...s.roadClass.street], avenue: [...s.roadClass.avenue] } } : {}),
+    ...(s.roadsApart ? { roadsApart: s.roadsApart.map(([a, b]): [number, number] => [a, b]) } : {}),
     growth: { ...s.growth },
     events: { fired: [...s.events.fired], unlocked: [...s.events.unlocked],   // fired entries are never changed
       ...(s.events.modifiers ? { modifiers: s.events.modifiers.map((m) => ({ ...m })) } : {}) },

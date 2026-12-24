@@ -1,6 +1,6 @@
 // Read-only planning sheet. Cache geometry per game state, not per pointer event.
 import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
-import { openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
+import { apartOf, openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
 import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
 import { deriveLiveCity } from './live-city.js';
@@ -172,7 +172,7 @@ export function prepareAtlas(scene, slice, modern) {
         }
         return paths;
     }
-    const streetLinks = currentJoins(road, W);
+    const streetLinks = currentJoins(road, W, apartOf(s));
     const roadPrint = roadPaths(roadPieces(streetLinks, W, roadStyle, 0, undefined, scene.bridges));
     const planPrint = roadPaths(roadPieces(currentJoins(new Set(targetRoads.keys()), W), W, c => targetRoads.get(c).class));
     const railPrint = roadPaths(roadPieces(trackJoins(routes), W, () => 'rail')).get('rail');

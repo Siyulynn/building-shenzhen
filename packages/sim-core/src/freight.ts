@@ -4,7 +4,7 @@
  * each area's flow is the lower of its demand, its path's weakest cell and its pro-rata share of the gateway.
  * Everything here is recomputed from state and content, never stored.
  */
-import { roadJoins } from './network.js';
+import { apartOf, roadJoins, type RoadsApart } from './network.js';
 import { ROAD_CLASSES, type FreightParams, type RoadClass, type RoadClassParams, type SliceParams } from './params.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork, StartSite } from './sites.js';
@@ -119,7 +119,7 @@ class Heap {
  * Widest paths from `sources` over the cells of `cap` (4-connected): each reached cell's width is the largest, over
  * paths from a source, of the path's weakest cell; `via` is the weakest cell on that path.
  */
-export function widestPaths(width: number, cap: ReadonlyMap<number, number>, sources: Iterable<number>):
+export function widestPaths(width: number, cap: ReadonlyMap<number, number>, sources: Iterable<number>, apart?: RoadsApart):
   { width: Map<number, number>; via: Map<number, number> } {
   const best = new Map<number, number>(), via = new Map<number, number>(), heap = new Heap(), done = new Set<number>();
   for (const c of [...sources].sort((a, b) => a - b)) {
@@ -131,7 +131,7 @@ export function widestPaths(width: number, cap: ReadonlyMap<number, number>, sou
     const [w, c] = heap.pop();
     if (done.has(c) || w !== best.get(c)) continue;
     done.add(c);
-    for (const n of roadJoins(cap, c, width)) {
+    for (const n of roadJoins(cap, c, width, apart)) {
       const k = cap.get(n)!;
       if (done.has(n)) continue;
       const nw = Math.min(w, k);
@@ -189,7 +189,7 @@ export function freightNetwork(s: GameState, fc: FreightContent): FreightNetwork
   const reach = fc.gateways.map((g): GatewayReach => {
     const gx = g.cell % W, gy = Math.floor(g.cell / W);
     const yard = [...cap.keys()].filter((c) => Math.abs((c % W) - gx) + Math.abs(Math.floor(c / W) - gy) <= R);
-    return { gateway: g, ...widestPaths(W, cap, yard) };
+    return { gateway: g, ...widestPaths(W, cap, yard, apartOf(s)) };
   });
   return {
     reach, access,

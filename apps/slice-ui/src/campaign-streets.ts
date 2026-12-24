@@ -1,4 +1,4 @@
-import { liveOrder, roadClasses, type Slice } from '@sz/sim-core';
+import { apartOf, liveOrder, roadClasses, roadJoins, type Slice } from '@sz/sim-core';
 import { CLEARANCE, currentJoins, roadPieces, sampleLine, trackJoins, type RoadPiece } from './road-geometry.js';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
@@ -17,7 +17,7 @@ const pavementOf = (kind: string) => PAVEMENT[kind] ?? PAVEMENT.street!;
 
 /** Drawn centrelines in metres. Bridges keep the middle of their cell, where the piers stand. */
 export function centrelines(sc: Scene, slice: Slice, roads: ReadonlySet<number>, visible: Iterable<number>) {
-  const classes = roadClasses(sc.state, slice.startNetwork), links = currentJoins(roads, sc.state.grid.width);
+  const classes = roadClasses(sc.state, slice.startNetwork), links = currentJoins(roads, sc.state.grid.width, apartOf(sc.state));
   const kind = (c: number) => classes.get(c) ?? 'street';
   return { links, kind, pieces: roadPieces(links, sc.state.grid.width, kind, 0, visible, sc.bridges) };
 }
@@ -29,13 +29,14 @@ function streets(sc: Scene, slice: Slice) {
   }
   const building = new Map(sc.building.map(b => [b.cell, b.bridge]));
   const roads = new Set([...opening, ...sc.roads]), network = new Set([...roads, ...building.keys()]);
-  return { opening, rail, building, roads, network };
+  const meets = (a: number, b: number) => roadJoins(network, a, sc.state.grid.width, apartOf(sc.state)).includes(b);
+  return { opening, rail, building, roads, network, meets };
 }
 
 // Paint the soft edge into the ground before the grain pass. At a shared boundary
 // both halves end at the same bank; at a junction leave room to turn or enter a gate.
 export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, cells: readonly number[], noise: Noise) {
-  const { roads, network, rail, building } = streets(sc, slice);
+  const { roads, network, rail, building, meets } = streets(sc, slice);
   const width = sc.state.grid.width;
   const soft = (cell: number) => network.has(cell) && !sc.bridges.has(cell) && !building.get(cell) && !rail.has(cell);
   // Both sides of one centreline. Bands wander a little, but meet at the shared ends.
@@ -97,7 +98,7 @@ export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, c
     const [x, z] = centre(sc, cell);
     for (const [dx, dz] of directions) {
       const n = cell + dx + dz * width;
-      if (cell % width + dx < 0 || cell % width + dx >= width || !network.has(n)) continue;
+      if (cell % width + dx < 0 || cell % width + dx >= width || !meets(cell, n)) continue;
       if (roads.has(cell) && roads.has(n)) continue;
       bank([[x, z], [x + 50 * dx, z + 50 * dz]], cell, n, 11, roads.has(cell), true);
     }
@@ -130,7 +131,7 @@ function handcart(kit: Kit, x: number, z: number, dx: number, dz: number, pose: 
 // Only the first uncompleted path cell gets a face. At an exact unit boundary
 // the cut starts on the incoming edge of the next cell, even if work then stalls.
 function workfronts(sc: Scene, cells: Set<number>, kit: Kit, index: ReturnType<typeof streets>) {
-  const { rail, roads, network } = index;
+  const { rail, roads, meets } = index;
   const width = sc.state.grid.width;
   const active = sc.state.worksOrders.find(o => o.path && o.stage === 'working'
     && o.unitsDone > 0 && !o.paused && !o.waiting);
@@ -142,7 +143,7 @@ function workfronts(sc: Scene, cells: Set<number>, kit: Kit, index: ReturnType<t
       const cell = p.cell;
       if (!cells.has(cell) || p.bridge || rail.has(cell)) break;
       const links = directions.filter(([dx, dz]) => cell % width + dx >= 0 && cell % width + dx < width
-        && network.has(cell + dx + dz * width));
+        && meets(cell, cell + dx + dz * width));
       const before = order.path[i - 1]?.cell, after = order.path[i + 1]?.cell;
       const incoming = links.find(([dx, dz]) => cell + dx + dz * width === before)
         ?? links.find(([dx, dz]) => roads.has(cell + dx + dz * width));
@@ -228,7 +229,7 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
 /** Completed pavement and rails use the atlas geometry. Workfronts retain path progress. */
 export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise) {
   const index = streets(sc, slice);
-  const { opening, rail, building, roads, network } = index;
+  const { opening, rail, building, roads, network, meets } = index;
   workfronts(sc, cells, kit, index);
   const width = sc.state.grid.width;
   const { links, kind, pieces } = centrelines(sc, slice, roads, cells);
@@ -292,7 +293,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0) =>
         kit.stripe(color, [x + start * dx - offset * dz, z + start * dz + offset * dx],
           [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash);
-      if (network.has(cell) && network.has(n)) {
+      if (network.has(cell) && meets(cell, n)) {
         if (!built || !roads.has(n)) {
           strip(bridge ? '#ded6bc' : '#aa9779', y, 22, 0, 0, 10);
           strip(pavement, y + .16, 16, 0, 0, 8);

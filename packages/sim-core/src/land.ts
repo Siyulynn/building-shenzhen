@@ -3,7 +3,7 @@
  * the start network's `roadWidthM`; never saved. Without widths a road takes its whole cell.
  */
 import { roadClasses } from './freight.js';
-import { roadJoins } from './network.js';
+import { apartOf, roadJoins, type RoadsApart } from './network.js';
 import { ROAD_CLASSES, type RoadClass } from './params.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState } from './state.js';
@@ -18,7 +18,8 @@ export type CellLand = (cell: number) => number;
 export const roadLandM2 = (w: number, joins: number) => Math.round(w * w + joins * (CELL_M / 2 - w / 2) * w);
 
 /** Every cell's net land. A live road order takes its land when it is committed; `extra` adds roads not yet ordered. */
-export function netLand(s: GameState, network: StartNetwork, extra: ReadonlyMap<number, RoadClass> = new Map()): CellLand {
+export function netLand(s: GameState, network: StartNetwork, extra: ReadonlyMap<number, RoadClass> = new Map(),
+  apart: RoadsApart = apartOf(s)): CellLand {
   const classes = roadClasses(s, network);
   const add = (c: number, k: RoadClass) => {
     const now = classes.get(c);
@@ -30,7 +31,7 @@ export function netLand(s: GameState, network: StartNetwork, extra: ReadonlyMap<
   return (c) => {
     const k = classes.get(c);
     if (k === undefined) return CELL_M2;
-    return widths ? CELL_M2 - roadLandM2(widths[k], roadJoins(classes, c, s.grid.width).length) : 0;
+    return widths ? CELL_M2 - roadLandM2(widths[k], roadJoins(classes, c, s.grid.width, apart).length) : 0;
   };
 }
 export const sumLand = (cells: readonly number[], land: CellLand) => cells.reduce((n, c) => n + land(c), 0);

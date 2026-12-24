@@ -196,8 +196,8 @@ export const TOOL: Readonly<Record<string, L>> = {
 /** What each tool does, shown in its flyout. */
 export const TOOL_HINT: Readonly<Record<string, L>> = {
   select: l('点击地块查看', 'Click a cell to inspect it'),
-  road: l('拖画道路（先横后竖）。新路须与原路共边，不能只接角。可接在建或已排队的道路，待接点建成后开工。',
-    'Drag across, then vertically. Connect by a side, not a corner. You can extend even a queued or unfinished road. Crews wait for the connection to be built.'),
+  road: l('拖画道路（先横后竖）。新路须与原路共边，不能只接角。可接在建或已排队的道路，待接点建成后开工。与旧路并排时只在两端相接；从一条路拖到旁边那条，即可接通。',
+    'Drag across, then vertically. Connect by a side, not a corner. You can extend even a queued or unfinished road. Crews wait for the connection to be built. A road drawn beside another joins it only at the two ends. Drag from one to the other to join them.'),
   zone: l('拖出一个矩形：划区并安排三通一平', 'Drag a rectangle: zone it and order its site formation'),
   service: l('点击区块安排三通一平；拖动只平整拖过的格', 'Click a zone to order its site formation; drag to form only the cells you drag over'),
   erase: l('点击撤销未开工的工程或本回合的指令', "Click to cancel unstarted work or this turn's orders"),

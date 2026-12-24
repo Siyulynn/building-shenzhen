@@ -450,6 +450,31 @@ A road takes only the land it covers. The rest of its 100 m cell is **net land**
 
 Invariants: road land plus net land is always 10,000 m², and a road never removes floor.
 
+### 13.5 Roads that touch without joining
+
+Two road cells that share a side join unless the game state keeps them apart. `roadJoins` (`packages/sim-core/src/network.ts`) is the one answer. Reach, utilities, freight, works, net land and both drawings use it.
+
+```ts
+// GameState gains `roadsApart?: [number, number][]`: touching road cells that don't join, each pair low cell first, sorted.
+```
+
+Absent means every touching pair joins, so older saves load unchanged and the save version stays the same. Start-network roads always join each other.
+
+A road order decides its joins when it is committed, because net land counts the road from then. A new road cell joins:
+
+- **along the drag:** the cells before and after it, including a road the drag crosses;
+- **at an end:** every road beside either end of the new stretch;
+- **past a dead end:** a road whose last cell points straight at it.
+
+It stays apart from any other road beside it. So a road drawn alongside another meets it only at the two ends.
+
+- **Joining later.** A drag from one road into the one beside it joins them. When the drag adds no road it makes no order and costs nothing. The §13.4 squeeze check still applies, because a join adds an arm.
+- **Cancelling** drops the pairs of the cancelled cells.
+- **Frontage doesn't change.** A zone, structure or yard beside a road reaches it whatever the road joins.
+- **Not here:** levels, overpasses, and a way to part two roads that already join.
+
+Invariant: every pair in `roadsApart` is two touching cells that are roads or in a live road order.
+
 ## 14. Open questions
 - How large the tracked tier needs to be, and whether block stocks are fine-grained enough for postcards (measured in Spike B).
 - How to source m² per bed for dormitories and urban-village rentals by era.

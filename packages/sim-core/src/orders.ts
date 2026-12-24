@@ -9,7 +9,7 @@ import {
 import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type RoadClass, type SliceParams, type StructureWorksParams, type WorksParams } from './params.js';
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
 import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
-import { roadJoins } from './network.js';
+import { apartOf, pairKey, roadJoins, setApart, type RoadsApart } from './network.js';
 import { zoneBuiltM2 } from './growth.js';
 import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
@@ -386,7 +386,14 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
     run.push(c);
   }
   if (run.length) segments.push(run);
-  if (!segments.length) throw new SimValidationError('road_no_new', 'that drag adds no new road');
+  const apart = joinsAfter(s, cells, segments, upgrades, (c) => roads.has(c) || queued.has(c));
+  if (!segments.length) {
+    // a drag between two roads kept apart only joins them (§13.5)
+    if (apart.size === apartOf(s).size) throw new SimValidationError('road_no_new', 'that drag adds no new road');
+    checkSqueeze(s, wc, new Map(), apart);
+    setApart(s, apart);
+    return [];
+  }
   // either end of each segment may touch the network (R4.5): one drawn toward it is reversed, so it is built outward
   const touches = (c: number) => roadJoins({ has: (n) => roads.has(n) || queued.has(n) }, c, s.grid.width).length > 0;
   const oriented = segments.map((seg) => {
@@ -394,7 +401,8 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
     if (upgrades.has(seg[seg.length - 1]!) || touches(seg[seg.length - 1]!)) return [...seg].reverse();
     throw new SimValidationError('road_needs_connection', 'a new road must start or end next to a road');
   });
-  checkSqueeze(s, wc, new Map(segments.flat().map((c) => [c, k])));
+  checkSqueeze(s, wc, new Map(segments.flat().map((c) => [c, k])), apart);
+  setApart(s, apart);
   const W = wc.works;
   return oriented.map((seg) => {
     const path: PathCell[] = seg.map((cell) => {
@@ -414,13 +422,33 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
 }
 
 /**
+ * b&c §13.5: the pairs kept apart once this drag is built. A new cell joins along the drag, at either end of its
+ * stretch, and past a dead end pointing at it. Any other road beside it stays apart.
+ */
+function joinsAfter(s: GameState, drag: readonly number[], segments: readonly number[][], upgrades: ReadonlySet<number>,
+  isRoad: (c: number) => boolean): RoadsApart {
+  const W = s.grid.width, before = apartOf(s), after = new Set(before);
+  const along = new Set(drag.slice(1).map((c, i) => pairKey(drag[i]!, c)));
+  for (const k of along) after.delete(k);
+  const ends = new Set(segments.flatMap((seg) => [seg[0]!, seg[seg.length - 1]!]));
+  const fresh = new Set(segments.flat().filter((c) => !upgrades.has(c)));
+  const deadEnd = (n: number, c: number) => roadJoins({ has: isRoad }, n, W, before).every((x) => x === 2 * n - c);
+  for (const c of fresh) for (const n of neighbours(c, W, s.grid.height)) {
+    if (!isRoad(n) && !fresh.has(n)) continue;
+    if (along.has(pairKey(c, n)) || ends.has(c) || (fresh.has(n) ? ends.has(n) : deadEnd(n, c))) continue;
+    after.add(pairKey(c, n));
+  }
+  return after;
+}
+
+/**
  * b&c §13.4: refuse roads that take formed land a zone's buildings need. It covers every cell that loses land: the
  * new cells, the upgraded ones, and a shared cell beside them whose road gains an arm.
  */
-function checkSqueeze(s: GameState, wc: WorksContent, added: ReadonlyMap<number, RoadClass>): void {
+function checkSqueeze(s: GameState, wc: WorksContent, added: ReadonlyMap<number, RoadClass>, apart: RoadsApart): void {
   const G = wc.params.growth;
   if (!G || !wc.network.roadWidthM) return;
-  const before = netLand(s, wc.network), after = netLand(s, wc.network, added);
+  const before = netLand(s, wc.network), after = netLand(s, wc.network, added, apart);
   const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
   for (const z of s.zones) {
     if (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential') continue;
@@ -574,6 +602,10 @@ function cancelWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   }
   if (units === 0) throw new SimValidationError('cancel_no_unstarted', `works order ${o.id} has no unstarted work to cancel there`, { order: o.id });
   shrink(s, o, wc.works, units);
+  if (o.kind === 'road' && s.roadsApart) {
+    const roads = roadSet(s, wc.network), queued = queuedPath(s), live = (c: number) => roads.has(c) || queued.has(c);
+    setApart(s, new Set(s.roadsApart.filter(([a, b]) => live(a) && live(b)).map(([a, b]) => pairKey(a, b))));
+  }
   afterCancel(s, wc.params);
 }
 
@@ -644,7 +676,7 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       if (i >= o.path!.length) return 0;
       const next = o.path![i]!.cell;
       const started = i > 0 || o.unitsDone > 0 || o.path![i]!.upgrade === true;
-      return started || roadJoins(roads, next, s.grid.width).length ? left : 0;
+      return started || roadJoins(roads, next, s.grid.width, apartOf(s)).length ? left : 0;
     }
     const pl = o.placement!;
     // R13.1: a road built beside a waiting structure attaches it without re-issuing the order
