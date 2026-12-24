@@ -60,12 +60,12 @@ Six needs, each scored 0 to 1 for a group in its area. A need the group has no d
 
 | Need | Score from | Source |
 |---|---|---|
-| Work | Employment rate, and wage against what the kind expects | labour step |
-| Housing | Crowding, rent against wage, and whether the home suits the kind | housing step |
+| Work | Employment rate, and wage against what the kind expects (not scored in a group's first month) | labour step |
+| Housing | Beds for everyone, and rent against wage | housing step |
 | School | Places reached ÷ pupils | new |
 | Health | Visits reached ÷ visits needed | new |
-| Leisure | Park, market and shop capacity reached ÷ demand | new |
-| Culture | Library, cultural centre and campus capacity reached ÷ demand | new |
+| Leisure | Park and shop capacity reached ÷ demand; markets from step 5 | new |
+| Culture | Start capacity reached ÷ demand; libraries, the cultural centre and the campus from step 5 | new |
 
 | Kind | Work | Housing | School | Health | Leisure | Culture |
 |---|---:|---:|---:|---:|---:|---:|
@@ -78,13 +78,13 @@ Six needs, each scored 0 to 1 for a group in its area. A need the group has no d
 
 **The curve** for the four service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
 
-**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Travel cost is 0 at home, the road distance between areas in the same reach class, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
+**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Travel cost is 0 at home, the road distance between areas joined by finished roads, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
 
 `serviceGap` is 1 − the people-weighted mean of the four service scores.
 
 **Who may use services.** A policy lever, `serviceAccess` (`local_only`, `permit_holders`, `all_residents`), decides whether settled workers' children get school places. An excluded child still counts as unmet for their own group. It arrives with settled workers (step 6), because nobody else is excluded before then.
 
-**1979 must start fair.** The town had a middle school and a hospital (`site.shenzhen_middle_school`, `site.peoples_hospital_inpatient`). Their capacity isn't known, so start capacity is a share of start demand (`start_coverage`), marked as a placeholder.
+**1979 must start fair.** The town had a middle school and a hospital (`site.shenzhen_middle_school`, `site.peoples_hospital_inpatient`). Their capacity isn't known, so start capacity is a share of start demand (`start_coverage`), marked as a placeholder. Hong Kong managers live outside this and are not judged.
 
 ## 6. Mood
 
@@ -95,7 +95,7 @@ target = (1 − bottleneck) × mean + bottleneck × worst
 mood  += mood_speed × (target − mood)
 ```
 
-`bottleneck` is about 0.3, so one glaring gap hurts even when wages are high. `mood_speed` is about 0.15 a month. Start mood is the start target, so 1979 is at rest. A sweep's penalty then heals. Austerity lowers what the city's own facilities can serve. Stage 2 takes a commute penalty off the target.
+`bottleneck` is about 0.3, so one glaring gap hurts even when wages are high. `mood_speed` is about 0.15 a month. Start mood is the start target, so 1979 is at rest. A sweep's penalty then heals. Austerity, including the yearly service cut in review years, lowers what the city's own facilities can serve; shops are not cut. Stage 2 takes a commute penalty off the target.
 
 **Effects:**
 
@@ -127,7 +127,7 @@ Lizhi Park, when set aside, feeds leisure. Completed shops add a little leisure.
 ## 8. What the player sees
 
 - **Population panel:** adults, pupils and small children (step 1); one mood word and the worst need (step 3).
-- **Map:** the service-gap layer, with a choice of need.
+- **Map:** mood, the service gap, and the gap for each service alone (step 3).
 - **Zoning housing:** dormitories or family flats, with the cost.
 - **Placing a facility:** how many people gain cover, and the monthly cost, before confirming.
 - **Quarter report:** families who came and left, and why.
@@ -138,7 +138,7 @@ All text is in English and Simplified Chinese.
 
 - Parameters live under `households:` and `needs:` in `params/slice.yaml`. Without a block, its step does nothing.
 - A run with the blocks left out matches the runs from before them.
-- The save version went to 10 in step 2, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
+- The save version went to 10 in step 2 and 11 in step 3, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
 - **Tests:** population stays conserved; children and adults sum to `size`; scores and mood stay in 0–1; served never exceeds capacity or demand; the 1979 start holds still for a quarter; the same seed gives the same run; ten parks can't lift a skilled group past its missing clinic or culture; the two plans in §2 end as described.
 
 ## 10. Build order
@@ -148,7 +148,7 @@ One change each, and each leaves the game playable.
 1. **Count children** and show them. No balance change. *Built.*
 2. **Flats, posts, births, and families who come and leave.** Recalibrate against the 20 checks and explain every golden run that moves. *Built;* figures in the [tuning log](../m6-tuning-log.md).
    - **2b. State organisations move in,** so that the settled town grows as the record says. *Built.*
-3. **Scores, coverage and mood,** shown but without effect.
+3. **Scores, coverage and mood,** shown but without effect. *Built;* figures in the [tuning log](../m6-tuning-log.md).
 4. **Mood acts** on families and on factory output.
 5. **Clinic, hospital, park, market, library, cultural centre,** with previews.
 6. **Workers settle** and bring families, with the service-access lever.

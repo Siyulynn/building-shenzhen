@@ -21,7 +21,7 @@ import {
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
-  type DrawerId, type OverlayLayer, type WorkRow,
+  moodView, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
@@ -146,7 +146,7 @@ export function renderOverlaySelect(v: View): string {
   const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');
   const names = { city: tr('City', '城区'), land: tr('Land', '地类'), net: tr('Access', '通达'), area: tr('Districts', '片区') };
   const layers: Record<keyof typeof names, OverlayLayer[]> = {
-    city: ['land_use', 'stages'], land: ['buildable', 'land_cover'], net: ['network', 'utilities', 'held', 'demand'], area: ['areas', 'occupancy', 'illegal'],
+    city: ['land_use', 'stages'], land: ['buildable', 'land_cover'], net: ['network', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
   };
   const layer = v.ui.layer;
   const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
@@ -161,6 +161,9 @@ export function renderOverlaySelect(v: View): string {
       case 'network': return sample('linear-gradient(to right,#1e6ed2,#8cdcff)', tr('Shallow to deep frontage', '临路由近至远')) + sample('#be141e', tr('No frontage', '不临路'));
       case 'utilities':
       case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
+      case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
+      case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture':
+        return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Well served to unserved', '服务充足至没有服务'));
       case 'illegal':
       case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));
       default: return '';
@@ -895,9 +898,13 @@ function drawerPopulation(v: View): string {
     `<option value="${q.id}" ${q.id === v.ui.area ? 'selected' : ''}>${t(areaName(s, q.id))}</option>`).join('')}</select>`;
   if (!a) return pickArea;
   const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area), flats = flatBeds(s, v.ui.area ?? 0, v.slice.params);
+  const moods = v.slice.params.needs ? moodView(s, v.slice, v.ui.area) : undefined;
   return `${pickArea}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
+    <h2>${t(S.T.needsTitle)}</h2>${moods ? `<table class="multi">${[moods.city, ...moods.groups].map((m) =>
+      `<tr><td>${t(m.label)}</td><td class="n">${t(m.word)} ${pct(m.mood)}</td><td class="n">${m.worst ? t(m.worst) : ''}</td></tr>`).join('')}</table>
+      <div class="muted">${t(S.T.needsHint)}</div>` : `<div class="muted">${t(S.T.notJudged)}</div>`}
     <h2>${t(S.T.lifeStages)}</h2><table>${tr(S.T.adults, num(stages.adults))}${tr(S.T.pupils, num(stages.pupils))}
       ${tr(S.T.smallChildren, num(stages.smallChildren))}</table><div class="muted">${t(S.T.childrenHint)}</div>
     ${h ? `<h2>${t(S.T.beds)}</h2><table>${tr(S.T.localBeds, `${num(h.occupants.local)} / ${num(h.beds.local)}`)}
