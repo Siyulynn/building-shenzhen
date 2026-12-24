@@ -1,6 +1,6 @@
 # Needs and mood
 
-**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, `population-and-needs.md` (a local draft): §12 says what was kept and what changed. Build step 1 (§10) is built; nothing else is. Every number is a placeholder until calibration.
+**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build step 1 (§10) is built; nothing else is. Every number is a placeholder until calibration.
 
 **The rule it adds:** families judge the city by what they can get, and they come, stay or leave because of it.
 
