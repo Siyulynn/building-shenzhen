@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket,
+  type HousingMarket, type CellTraffic, type CommuteRow, PERIODS, TRIP_PURPOSES, cellTraffic,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -22,7 +22,7 @@ import {
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
-  facilityCapacity, facilityMonthly, livingView, moodView, type DrawerId, type OverlayLayer, type WorkRow,
+  facilityCapacity, facilityMonthly, livingView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
@@ -147,7 +147,7 @@ export function renderOverlaySelect(v: View): string {
   const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');
   const names = { city: tr('City', '城区'), land: tr('Land', '地类'), net: tr('Access', '通达'), area: tr('Districts', '片区') };
   const layers: Record<keyof typeof names, OverlayLayer[]> = {
-    city: ['land_use', 'stages'], land: ['buildable', 'land_cover'], net: ['network', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
+    city: ['land_use', 'stages'], land: ['buildable', 'land_cover'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
   };
   const layer = v.ui.layer;
   const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
@@ -160,6 +160,7 @@ export function renderOverlaySelect(v: View): string {
       case 'held': return shades(RUNG_COLOR, S.RUNG);
       case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
       case 'network': return sample('linear-gradient(to right,#1e6ed2,#8cdcff)', tr('Shallow to deep frontage', '临路由近至远')) + sample('#be141e', tr('No frontage', '不临路'));
+      case 'traffic': return shades(TRAFFIC_COLOR, S.TRAFFIC);
       case 'utilities':
       case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
       case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
@@ -676,7 +677,19 @@ export function renderInspector(v: View): string {
       ${c.villageFloorM2 !== undefined ? tr(S.T.villageFloor, `${num(c.villageFloorM2)} m²`) : ''}
       ${c.areaShare !== undefined ? tr(S.T.areaShare, pct(c.areaShare)) : ''}
       ${tr(S.T.jobs, `${num(c.jobs.filled)} / ${num(c.jobs.posted)}`)}${tr(S.T.beds, `${num(c.beds.occupants)} / ${num(c.beds.beds)}`)}</table>
+    ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
+}
+
+/** traffic-and-logistics §5: how full the selected road cell was last month, and who filled it. */
+function trafficBlock(v: View, cell: number): string {
+  const t = tx(v.lang), s = v.x.state, by = PERIODS.map((k) => cellTraffic(s, v.slice.params, cell, k));
+  if (!by[0] || !by[1]) return '';
+  const line = (label: L, of: (c: CellTraffic) => number | undefined) => `<tr><td>${t(label)}</td>${by.map((c) => { const n = of(c!); return `<td class="n">${n === undefined ? '' : pct(n)}</td>`; }).join('')}</tr>`;
+  return `<div class="muted">${t(S.T.trafficTitle)}</div><table class="multi"><tr><td></td><td class="n">${t(S.T.trafficPeak)}</td><td class="n">${t(S.T.trafficOff)}</td></tr>
+    ${line(S.T.trafficFull, (c) => c.ratio)}${by[0].crossing ? line(S.T.trafficCrossing, (c) => c.crossing?.ratio) : ''}
+    ${TRIP_PURPOSES.map((q) => line(S.TRIP[q]!, (c) => c.byPurpose[q] / c.capacity)).join('')}</table>
+    <div class="muted">${t(S.T.trafficHint)}</div>`;
 }
 
 // ---- the briefing ----
@@ -905,6 +918,19 @@ function movesBlock(v: View): string {
     <div class="muted">${t(S.T.movesHint)}</div>`;
 }
 
+/** traffic-and-logistics §5: how long the area's people and the whole city's take to work, and how they get there. */
+function commuteBlock(v: View): string {
+  const t = tx(v.lang), all = v.x.state.traffic?.commute;
+  if (!all) return '';
+  const cols = [all.filter((c) => c.area === v.ui.area), all].map((rows) => ({ rows, n: rows.reduce((n, c) => n + c.workers, 0) }));
+  const line = (label: L, of: (c: CommuteRow) => number, show: (n: number, workers: number) => string) => `<tr><td>${t(label)}</td>${cols.map(({ rows, n }) =>
+    `<td class="n">${n > 0 ? show(rows.reduce((m, c) => m + of(c), 0), n) : ''}</td>`).join('')}</tr>`;
+  const share = (n: number, workers: number) => pct(n / workers);
+  return `<h2>${t(S.T.commuteTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
+    ${line(S.T.commuteMinutes, (c) => c.minutes * c.workers, (n, w) => num(n / w))}${line(S.T.commuteWalk, (c) => c.by.walk, share)}${line(S.T.commuteBike, (c) => c.by.bike, share)}
+    ${line(S.T.commuteRide, (c) => c.by.ride, share)}${all.some((c) => c.cutOff > 0) ? line(S.T.commuteCut, (c) => c.cutOff, (n) => num(n)) : ''}</table>`;
+}
+
 /** needs-and-mood §17: what people's spending, prospects and mood do to the city this month. */
 function effectsBlock(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state, p = v.slice.params;
@@ -942,6 +968,7 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.familiesWaiting, num(s.housing.find((q) => q.area === v.ui.area)?.waiting ?? 0))}
       ${tr(S.T.organisationPosts, num(s.labour.organisations?.posts.find((q) => q.area === v.ui.area)?.posts ?? 0))}${tr(S.T.organisationsWaiting, num(s.labour.organisations?.waiting ?? 0))}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
+    ${commuteBlock(v)}
     ${v.slice.params.housing.rehousing ? movesBlock(v) : ''}
     ${v.slice.params.feedback ? effectsBlock(v) : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}

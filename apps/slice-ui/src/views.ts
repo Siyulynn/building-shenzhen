@@ -10,7 +10,7 @@ import {
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
-  firmFreight, freightContent, freightNetwork, crewPool, modifierLive,
+  firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
@@ -761,7 +761,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
 
 // ---- map overlays (§11): one RGBA pixel per cell ----
 
-export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'stages', 'network', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
+export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'stages', 'network', 'traffic', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
   'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'buildable', 'land_cover'] as const;
 export type OverlayLayer = (typeof OVERLAY_LAYERS)[number];
 export type RGBA = [number, number, number, number];
@@ -860,6 +860,8 @@ export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Ui
   } else if (layer === 'buildable') {
     paint(slice.tick.buildable?.cells ?? [], [150, 190, 120, 110]);
     paint(cellsOfRuns(s.servicedLand, s.grid), [60, 200, 120, 220]);
+  } else if (layer === 'traffic') {
+    for (const [c, x] of trafficByCell(s, slice.params, 'peak')) px.set(TRAFFIC_COLOR[trafficBand(Math.max(x.ratio, x.crossing?.ratio ?? 0))], c * 4);
   } else if (layer === 'stages' || layer === 'network' || layer === 'utilities' || layer === 'held' || layer === 'demand') {
     const k = constraintContext(s, slice);
     const zoned = [...k.zoneAt.keys()];
@@ -899,6 +901,9 @@ export function stageColor(w: Pick<CellWork, 'stage' | 'workDone' | 'workTotal'>
   const t = w.workDone / Math.max(1, w.workTotal);
   return [Math.round(120 - 60 * t), Math.round(160 + 40 * t), Math.round(255 - 135 * t), 200];
 }
+/** traffic-and-logistics §5: how full a road or crossing is. */
+export const TRAFFIC_COLOR = { free: [70, 160, 90, 235] as RGBA, busy: [235, 170, 40, 240] as RGBA, jammed: [205, 40, 35, 245] as RGBA };
+export const trafficBand = (ratio: number): keyof typeof TRAFFIC_COLOR => (ratio < 0.7 ? 'free' : ratio <= 1 ? 'busy' : 'jammed');
 const ROAD_COLOR: RGBA = [24, 40, 56, 245], NO_REACH: RGBA = [190, 20, 30, 225], NO_DEMAND: RGBA = [40, 70, 90, 160];
 const POWER_COLOR: RGBA = [255, 220, 60, 255], WATER_COLOR: RGBA = [80, 170, 255, 255], FACILITY_COLOR: RGBA = [200, 120, 255, 255];
 const STATION_COLOR: RGBA = [255, 150, 60, 255];

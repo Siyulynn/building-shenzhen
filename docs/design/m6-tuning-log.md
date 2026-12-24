@@ -1287,3 +1287,29 @@ January 1979 to the 1984 visit. "Enough services" gives every area full cover of
 - **Pay ÷ output** at most 1.12 (it was under 1.10): unhappy factory workers are paid the same and make less.
 - **`opening_share` is 1.12** so that a city left alone stays at rest for five years. Even there, spending creeps up from 0.99 to 1.12 of the opening pay as savings fill and rations follow food prices.
 - **Not yet tested:** whether paying for enough services earns its cost, and whether overbuilding them breaks the budget.
+
+## Do paid services earn their cost? (needs-and-mood §17)
+
+Historical policy, January 1979 to the 1984 visit. From the 19th month a script buys facilities where they are most needed, at the real price, with their real staff, running and upkeep costs, until the city's capacity meets demand or money for projects runs low. It skips the crews and building time.
+
+| Bought, seed 1 | Capital, ¥M | Running a year, ¥M | Mood | Families | 1983 output, ¥M | 1983 revenue, ¥M | Final reserve, ¥M |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Nothing | 0 | 0 | 0.448 | 60,137 | 89.8 | 7.89 | 5.25 |
+| 11 clinics | 1.32 | 0.21 | 0.526 | 60,994 | 90.7 | 7.97 | 5.14 |
+| 13 schools | 3.90 | 0.34 | 0.475 | 60,634 | 90.0 | 7.90 | 5.10 |
+| 18 parks | 1.08 | 0.12 | 0.456 | 60,260 | 90.0 | 7.91 | 5.17 |
+| 8 libraries | 3.20 | 0.28 | 0.463 | 60,421 | 89.9 | 7.89 | 5.10 |
+| Clinics, schools and parks | 5.04 | 0.55 | 0.567 | 61,324 | 90.9 | 7.98 | 4.97 |
+
+"Families" here counts everyone who is not a migrant, villagers included. Seed 2 gives the same picture.
+
+- **None pays for itself in cash.** Clinics come nearest: about ¥80,000 more revenue in 1983 against ¥210,000 to run them. That is left as it is: a public service is a cost, and it buys mood, families and output.
+- **Clinics are by far the best first buy.** Schools and libraries do little for their price in this period.
+- **Overbuilding wasn't really tested:** money for projects runs out first, so asking for twice the need bought almost the same.
+
+## Traffic, shown only (traffic-and-logistics §8, step 1)
+
+- **Nothing moved.** With traffic on or off the rest of the state is equal in the historical and aggressive runs. In the golden runs only the params hash changes.
+- **Historical, seed 1, busiest road in the rush hour:** 60% of capacity after one quarter, 137% after nine, 404% after fifteen. After its widening to an avenue the busiest road is at 199% after twenty.
+- **Nearly all of it is people on bicycles** going to work. Lorries are at most a few per cent of the rush hour, except on the aggressive run's busiest avenue (about a tenth).
+- **Cost:** the 60-month historical run takes about 1.4 to 1.6 s instead of 1.1 s, and the saved traffic is about 13 KB.

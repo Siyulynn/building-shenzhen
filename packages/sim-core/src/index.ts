@@ -45,6 +45,8 @@ export * from './needs.js';
 export * from './living.js';
 export * from './feedback.js';
 export * from './rehousing.js';
+export * from './traffic-state.js';
+export * from './traffic.js';
 export * from './mapPlan.js';
 export * from './designPlan.js';
 export * from './pilot/contract.js';
