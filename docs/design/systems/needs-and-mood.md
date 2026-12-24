@@ -150,7 +150,7 @@ One change each, and each leaves the game playable.
 3. **Scores, coverage and mood,** shown but without effect. *Built;* figures in the [tuning log](../m6-tuning-log.md).
 4. **Mood acts** on families and on factory output. After step 5 (the user's choice, 2026-12-24), so that players can answer it, and after living levels.
    - **4a. Living levels** ([§14](#14-living-levels)), shown but without effect. *Built.*
-   - **4b. Mood uses them,** in place of the wage part of work and the rent part of housing, and then acts.
+   - **4b. Mood uses them,** in place of the wage part of work and the rent part of housing, and then acts. *Built* ([§17](#17-how-people-change-the-city)).
 5. **Clinic, hospital, park, library, cultural centre,** with previews. *Built.*
 6. **Workers settle** and bring families, with the service-access lever.
 7. **Better services** ([§13](#13-better-services-draft)): what a hospital, a key school, a supermarket or a restaurant chain gives that the plain kind can't. Draft.
@@ -204,7 +204,7 @@ Not built. The user asked on 2026-12-24 what a chain supermarket or the first Mc
 
 ## 14. Living levels
 
-The user asked on 2026-12-24 for people who earn more to demand more, along the lines of Victoria 3's standard of living, and chose **levels and expectations only**: no goods with stocks and prices. The first version ran from 0 to 5; the user's population spec replaced it with a 1–30 scale and a strict monthly budget. Built as a **shadow account**: nothing in the sim reads it. Parameters are under `living:` in `params/slice.yaml`, and all are placeholders.
+The user asked on 2026-12-24 for people who earn more to demand more, along the lines of Victoria 3's standard of living, and chose **levels and expectations only**: no goods with stocks and prices. The first version ran from 0 to 5; the user's population spec replaced it with a 1–30 scale and a strict monthly budget. Built as a shadow account; since §17 it changes the city. Parameters are under `living:` in `params/slice.yaml`, and all are placeholders.
 
 **The month's budget**, for a whole group, in whole fen (`MonthBudget`):
 
@@ -250,12 +250,12 @@ The user's [population spec v0.4](population-and-needs.md) and [review](../livin
 | Skilled people | One group today; the spec's split into locals and newcomers is still to build |
 | Markets | No city-built market. Merchants serve that need (the user, 2026-12-24) |
 | State organisations | §4 stays. The spec does not mention them |
-| Mood | The spec's weighting of the worst need by the people it affects replaces §6's |
+| Mood | The spec's weighting of the worst need by the people it affects replaces §6's. Still to build |
 | Mood and migration | §1's test stands: extra exits alone barely move the total. The spec's living-standard pull is new and gets its own test |
 | University | After slice A's 1984–86 play works, since its first graduates take four years |
 | Save versions | The spec's v10 and v11 are taken; 14 is the current one |
 
-**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets (*built,* §14); rehousing before departure (*built,* §16); then the feedback switch. Traffic and the playable neighbourhood test follow.
+**Order:** pay reconciled with output (*built:* phase1-slice §5.14, [tuning log](../m6-tuning-log.md)); the 1–30 scale and shadow budgets (*built,* §14); rehousing before departure (*built,* §16); then the feedback switch (*built,* §17). Traffic and the playable neighbourhood test follow.
 
 ## 16. Another home before leaving
 
@@ -270,3 +270,17 @@ From the population spec's §5.3. Before this, renters pushed out by crowding, o
 The Population panel counts last month's moves in and out of the area, and who left the city because it was too crowded or for want of work, there and in the whole city.
 
 **Simplified for now:** people move alone or in a group, with no moving cost and no preference for a shorter trip to work; the trip comes with traffic. Families in flats and villagers are never pushed out by crowding, so they do not look. Dormitories count as rooms for anyone in the area, as they did before.
+
+## 17. How people change the city
+
+The feedback switch of the population spec (its §5 and §6). Parameters are under `feedback:` in `params/slice.yaml`, and all are placeholders. Without the block, budgets, levels and moods are shown and change nothing. Everything reads last month's figures, so no month depends on itself.
+
+1. **Spending makes service jobs.** New spending is what every group spent last month on food and everything else, above `opening_share` of the opening economy's own pay at today's wages. `local_share` of it stays in the city's shops and stalls, and supports jobs at the cost already used (`spend_per_job_month`, indexed to wages). Service workers' own spending now counts, and since each job costs more than it returns, the rounds die out.
+2. **A better life draws newcomers.** The bare wage gap is replaced by how much more a newcomer could buy here than at home: the pay of the work they come for, less the rent people really pay and the money sent home, at today's prices, against the level they were used to. The pull is `weight × gain ÷ (gain + half_gain)`, so each further gain counts for less. High rents now slow arrivals.
+3. **Low mood costs people and output.** Work satisfaction is now the employed share times `0.5 + 0.12 × (level − expected)`, and renters' housing score is space alone, since the rent is already in their level. Below `neutral`:
+   - fewer waiting families come, and up to `family_exit` of families leave each month;
+   - workers quit up to `quit` times more often on top of the usual, and factories lose up to `output_loss` of their output, because new workers are slower. Trading firms are not affected.
+
+**Where it departs from the spec.** People still come only where there is a vacancy. The spec would let a good life alone draw people to a city with no open jobs; in this game they would find no work and leave the next month (§1's test). It can be added when casual work has its own pool.
+
+**Still to build from the spec:** the wage floor for casual work, the shift from stalls to shops as people get richer, and the worst-need weighting by the people affected.

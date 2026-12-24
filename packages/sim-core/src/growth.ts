@@ -4,6 +4,7 @@
  * paid from the city's ledger. Run inside tick step 4, after the month's cohort work and the village rental starts.
  * Deterministic: no draw.
  */
+import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
 import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OrganicStream, type SliceParams } from './params.js';
 import { largestRemainder } from './round.js';
@@ -113,6 +114,20 @@ export function zoneRoomM2(s: GameState, z: Zone, landM2: number, G: GrowthParam
  */
 export function inducedServiceJobs(s: GameState, p: SliceParams): Map<number, number> {
   const G = p.growth!;
+  // R11b (§5.14): the service job's threshold follows the wage level (Phase 1 has no price level), so nominal drift
+  // alone does not invent service jobs; real spending above the start's reference still does
+  const scale = p.labour.wage_start.services > 0 ? Math.max(0.01, s.labour.wage.services / p.labour.wage_start.services) : 1;
+  const areas = s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
+  const jobsFrom = (yuan: number, by: ReadonlyMap<number, number>) => {
+    const jobs = Math.floor(yuan / (G.services.spend_per_job_month * scale) + 1e-9);
+    const split = largestRemainder(jobs, areas.map((a) => Math.max(0, by.get(a) ?? 0)));
+    return new Map(areas.map((a, i) => [a, split[i]!]));
+  };
+  // needs-and-mood §17: what people really spent last month, as far as it stays in the city
+  if (p.feedback) {
+    const x = newSpending(s, p);
+    return jobsFrom(x.total * p.feedback.spending.local_share, x.byArea);
+  }
   const spend = new Map<number, number>();
   let total = 0, ref = 0;
   // wages earned outside services only (the basic-sector rule, R4): service posts come from this spending
@@ -124,13 +139,7 @@ export function inducedServiceJobs(s: GameState, p: SliceParams): Map<number, nu
   }
   // the base economy's own spending at today's wages: it creates no service jobs, only real growth above it does
   for (const j of s.labour.baseJobs) if (j.sector !== 'services') ref += j.jobs * s.labour.wage[j.sector] * G.spend_share;
-  // R11b (§5.14): the service job's threshold follows the wage level (Phase 1 has no price level), so nominal drift
-  // alone does not invent service jobs; real spending above the start's reference still does
-  const scale = p.labour.wage_start.services > 0 ? Math.max(0.01, s.labour.wage.services / p.labour.wage_start.services) : 1;
-  const jobs = Math.floor(Math.max(0, total - ref) / (G.services.spend_per_job_month * scale) + 1e-9);
-  const areas = s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
-  const split = largestRemainder(jobs, areas.map((a) => Math.max(0, spend.get(a) ?? 0)));
-  return new Map(areas.map((a, i) => [a, split[i]!]));
+  return jobsFrom(Math.max(0, total - ref), spend);
 }
 
 const sumM2 = (b: BlockStock, f: (c: Cohort) => boolean) => b.cohorts.reduce((n, c) => n + (f(c) ? c.m2 : 0), 0);

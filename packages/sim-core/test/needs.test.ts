@@ -44,13 +44,13 @@ describe('over a whole run', () => {
     }
   });
   it('changes nothing else: the same run without needs ends in the same city', () => {
-    const { needs: _needs, ...rest } = P;
+    const { feedback: _f, ...off } = P, { needs: _needs, ...rest } = off;      // shown only, with §17 off
     const bare = (s: GameState) => { const x = cloneState(s); delete x.needs; for (const g of x.pops) { delete g.needs; g.mood = 0; } for (const a of x.areas) a.serviceGap = 0; return x; };
-    expect(bare(play(rest, 8).final)).toEqual(bare(play(P, 8).final));
+    expect(bare(play(rest, 8).final)).toEqual(bare(play(off, 8).final));
   });
   it('starts close to rest and falls as the city outgrows the services of 1979', () => {
     const mood = (s: GameState) => { const gs = s.pops.filter((g) => g.kind === 'villager'); return gs.reduce((n, g) => n + g.mood * g.size, 0) / gs.reduce((n, g) => n + g.size, 0); };
-    expect(mood(full.quarterEnds[0]!)).toBeGreaterThan(0.65);
+    expect(mood(full.quarterEnds[0]!)).toBeGreaterThan(0.58);
     expect(Math.abs(mood(full.quarterEnds[1]!) - mood(full.quarterEnds[0]!))).toBeLessThan(0.03);
     expect(mood(full.quarterEnds.at(-1)!)).toBeLessThan(mood(full.quarterEnds[0]!) - 0.1);
   });
@@ -88,12 +88,13 @@ describe('what a building can do', () => {
   });
   it('merchants at work serve leisure, and austerity does not touch them', () => {
     const at = (s: GameState) => serviceCapacity(s, P, 'leisure').get(1)!;
-    const s = settled(), before = at(s);
+    const busy = () => { const s = cloneState(full.quarterEnds[11]!); s.fiscal.austerity = 0; return s; };
+    const s = busy(), before = at(s);
     s.labour.servicePosts.find((x) => x.area === 1)!.informal = 0;
     s.labour.servicePosts.find((x) => x.area === 1)!.formal = 0;
     const alone = at(s);
     expect(before).toBeGreaterThan(alone);
-    const cut = settled(); cut.fiscal.austerity = 0.2;
+    const cut = busy(); cut.fiscal.austerity = 0.2;
     expect(at(cut)).toBeCloseTo(alone * 0.8 + (before - alone));
   });
   it('ten parks cannot make up for the rest', () => {

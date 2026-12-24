@@ -82,6 +82,20 @@ living:                                  # needs-and-mood.md §14: what money bu
   newcomers_expect: { villager: 5, urban_resident: 6.5, skilled: 6.5, migrant_factory: 3.5, migrant_construction: 3.8, hk_manager: 20 }   # what they were used to at home
   home_growth_month: 0.033               # life at home improves too: two levels in five years
 
+feedback:                                # needs-and-mood.md §17: what people's lives change in the city. Placeholders, not sourced
+  spending:
+    opening_share: 1.12                  # the opening economy's own pay already supports its shops: this much of it
+    local_share: 0.47                    # of new spending, what stays in the city's shops and stalls
+  migration:
+    weight: 1                            # how strongly a better life than at home draws newcomers
+    half_gain: 0.5                       # and the gain (share more they can buy) at which the pull is half its most
+  mood:
+    neutral: 0.55                        # below this people are unhappy enough to act
+    family_arrival: 0.8                  # share of arriving families put off when everyone here is as unhappy as can be
+    family_exit: 0.05                    # share of such families who leave in a month
+    quit: 3                              # such workers quit this many more times as often
+    output_loss: 0.4                     # and this share of a factory's output is lost
+
 migration:
   inland_wage: 45                        # the reference wage migrants compare with
   inland_wage_growth_month: 0.004        # R11b: the outside benchmark grows more slowly, so the gap widens in the boom

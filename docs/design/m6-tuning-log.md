@@ -1264,3 +1264,26 @@ Renters pushed out by crowding look for a roomier, affordable room in a road-lin
 - **Fewer leave, and fewer come.** Arrivals in the historical run fall from 84,889–103,493 to 61,665–67,827. The likely reason: people who move keep their jobs, so fewer posts fall open to draw newcomers. The city makes the same with fewer people: 1983 output and the final reserve move by 2% at most.
 - **The history checks hold:** 22 of 22 on seeds 1–4. The separate "hard yearly choice" check still passes on seeds 1 and 2; on seed 4 it goes from 3 of 4 years to 2, and on seed 3 it stays at 3.
 - With the search on but no room ever good enough, the historical run on seed 1 matches the old one to within three people away for the festival.
+
+## People change the city (needs-and-mood §17)
+
+January 1979 to the 1984 visit. "Enough services" gives every area full cover of schools, clinics, leisure and culture from the third year, for free, to measure what mood is worth.
+
+| Run | Families | 1983 output, ¥M | 1983 revenue, ¥M | Final reserve, ¥M |
+|---|---:|---:|---:|---:|
+| Historical, seed 1, before | 50,442 | 92.4 | 8.26 | 5.52 |
+| with feedback | 47,280 | 89.8 | 7.89 | 5.25 |
+| with feedback and enough services | 50,269 | 92.4 | 8.14 | 5.48 |
+| Historical, seed 2, before | 50,201 | 93.6 | 8.33 | 5.79 |
+| with feedback | 47,408 | 91.4 | 8.14 | 5.56 |
+| with feedback and enough services | 50,612 | 94.0 | 8.42 | 5.81 |
+| Aggressive, seed 1, before | 20,152 | 51.4 | 4.39 | 2.60 |
+| with feedback | 20,106 | 48.0 | 4.30 | 2.51 |
+| with feedback and enough services | 20,106 | 48.8 | 4.37 | 2.62 |
+
+- **What it means:** the scripted historical run adds no clinics or parks, and now pays for it with about 6% fewer families and 3% less output. A small, slow city stays content on the opening services.
+- **The history checks hold:** 22 of 22 on seeds 1–4. Output in 1983 is 7.3 to 7.9 times 1979's; the record says 6.7. Spending ÷ revenue in 1983 is 0.98 to 1.01, against 0.96 in the record. The hard yearly choice check gives 4, 4, 3 and 3 years of 4 on seeds 1–4 (it was 4, 4, 3 and 2).
+- **Fewer shop jobs in the aggressive run,** by about a fifth, and fewer migrants with them: the old rule ignored the money migrants send home and save.
+- **Pay ÷ output** at most 1.12 (it was under 1.10): unhappy factory workers are paid the same and make less.
+- **`opening_share` is 1.12** so that a city left alone stays at rest for five years. Even there, spending creeps up from 0.99 to 1.12 of the opening pay as savings fill and rations follow food prices.
+- **Not yet tested:** whether paying for enough services earns its cost, and whether overbuilding them breaks the budget.

@@ -5,7 +5,7 @@
  */
 import {
   type HousingMarket,
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, formatYM, landCoverAt, sweepActive, zoneFrontage,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -900,8 +900,19 @@ function movesBlock(v: View): string {
     `<td class="n">${num(ms.reduce((n, m) => n + of(m), 0))}</td>`).join('')}</tr>`;
   return `<h2>${t(S.T.movesTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
     ${line(S.T.movedIn, (m) => m.movedIn ?? 0)}${line(S.T.movedOut, (m) => m.movedOut ?? 0)}
-    ${line(S.T.leftNoRoom, (m) => m.leftNoRoom ?? 0)}${line(S.T.leftNoWork, (m) => m.leftNoWork ?? 0)}</table>
+    ${line(S.T.leftNoRoom, (m) => m.leftNoRoom ?? 0)}${line(S.T.leftNoWork, (m) => m.leftNoWork ?? 0)}${
+      v.slice.params.feedback ? line(S.T.leftUnhappy, (m) => m.leftUnhappy ?? 0) : ''}</table>
     <div class="muted">${t(S.T.movesHint)}</div>`;
+}
+
+/** needs-and-mood §17: what people's spending, prospects and mood do to the city this month. */
+function effectsBlock(v: View): string {
+  const t = tx(v.lang), tr = row(v.lang), s = v.x.state, p = v.slice.params;
+  const jobs = [...inducedServiceJobs(s, p).values()].reduce((a, b) => a + b, 0);
+  const works = s.labour.jobs.filter((r) => r.sector === 'factory' && r.filled > 0), hands = works.reduce((n, r) => n + r.filled, 0);
+  const lost = hands > 0 ? works.reduce((n, r) => n + r.filled * factoryLoss(s, p, r.area), 0) / hands : 0;
+  return `<h2>${t(S.T.effectsTitle)}</h2><table>${tr(S.T.spendingJobs, num(jobs))}${tr(S.T.newcomerGain, `+${pct(newcomerGain(s, p, 'migrant_factory'))}`)}
+    ${tr(S.T.moodLoss, `${lost > 0 ? '−' : ''}${pct(lost)}`)}</table><div class="muted">${t(S.T.effectsHint)}</div>`;
 }
 
 function drawerPopulation(v: View): string {
@@ -932,6 +943,7 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.organisationPosts, num(s.labour.organisations?.posts.find((q) => q.area === v.ui.area)?.posts ?? 0))}${tr(S.T.organisationsWaiting, num(s.labour.organisations?.waiting ?? 0))}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
     ${v.slice.params.housing.rehousing ? movesBlock(v) : ''}
+    ${v.slice.params.feedback ? effectsBlock(v) : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
       ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
       ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${upgradeBlock(v)}`;

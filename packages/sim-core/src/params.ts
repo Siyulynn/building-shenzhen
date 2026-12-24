@@ -21,6 +21,8 @@ export interface SliceParams {
   /** needs-and-mood.md §5, §6. Absent = no group is judged. */
   needs?: NeedsParams;
   living?: LivingParams;
+  /** needs-and-mood §17: what people's lives change in the city; needs `living` and `needs`. Absent = shown only. */
+  feedback?: FeedbackParams;
   migration: {
     inland_wage: number;
     inland_wage_growth_month?: number;   // R11b (§5.14): the outside benchmark's slower growth, so the gap widens
@@ -138,6 +140,11 @@ export interface NeedsParams {
 export const SPENDING = ['food', 'goods', 'services'] as const;
 export type SpendingKind = (typeof SPENDING)[number];
 /** needs-and-mood.md §14. Placeholders, not sourced. */
+export interface FeedbackParams {
+  spending: { opening_share: number; local_share: number };
+  migration: { weight: number; half_gain: number };
+  mood: { neutral: number; family_arrival: number; family_exit: number; quit: number; output_loss: number };
+}
 export interface LivingParams {
   scale: { first: number; step: number };       // yuan a person a month at opening prices for level 1, and how much more each level costs
   baskets: { level: number; shares: Record<SpendingKind, number> }[];   // what people at a level spend on, by rising level
@@ -477,6 +484,16 @@ export function validateParams(raw: unknown): SliceParams {
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
     if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
     for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);
+  }
+  const FB = p.feedback;
+  if (FB) {
+    if (!p.living || !p.needs) throw new Error('params: feedback needs the living and needs blocks');
+    const { spending: sp, mood: md } = FB;
+    if (!(sp.opening_share > 0 && sp.local_share >= 0 && sp.local_share < 1)) throw new Error('params: feedback.spending needs opening_share > 0 and local_share in [0, 1)');
+    if (!(FB.migration.weight >= 0 && FB.migration.half_gain > 0)) throw new Error('params: feedback.migration needs weight >= 0 and half_gain > 0');
+    if (!(md.neutral > 0 && md.neutral <= 1) || ![md.family_arrival, md.family_exit, md.output_loss].every((x) => x >= 0 && x <= 1) || !(md.quit >= 0)) {
+      throw new Error('params: feedback.mood needs neutral in (0, 1], shares in [0, 1] and quit >= 0');
+    }
   }
   const LV = p.living;
   if (LV) {
