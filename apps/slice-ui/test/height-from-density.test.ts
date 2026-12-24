@@ -47,13 +47,22 @@ describe('height from density', () => {
         const { plots, ratio } = draw(q, d), at = `${use} at ${d}`;
         expect(cellsOf(plots), at).toBe(q.cells.length);
         expect(ratio * d, at).toBeGreaterThan(last); last = ratio * d;
-        if (d > 1.5) expect(Math.abs(ratio - 1), at).toBeLessThan(.12);
-        expect(plots.some(p => p.form), at).toBe(d > 1.5);
+        // Between 1.5 and 2 some cells still hold the older small rows, which run thin.
+        if (d > 1.5) expect(Math.abs(ratio - 1), at).toBeLessThan(d < 2 ? .25 : .12);
+        if (d < 1.5 || d >= 2) expect(plots.some(p => p.form), at).toBe(d > 1.5);
         // 2.7 is the densest a campaign zone can be, and its towers wait for later-era density.
         expect(plots.some(p => p.tower), at).toBe(d >= 4);
       }
     }
   }, 30_000);
+
+  it('turns a zone into blocks cell by cell, not all in one turn', () => {
+    const q = pick('residential'), turned = (d: number) => cellsOf(draw(q, d).plots.filter(p => p.form)) / q.cells.length;
+    expect(turned(1.49)).toBe(0);
+    expect(turned(1.55)).toBeLessThan(.2);
+    expect(turned(1.8)).toBeLessThan(turned(2.7));
+    expect(turned(2.7)).toBeGreaterThan(.8);
+  });
 
   it('keeps factories to twelve storeys', () => {
     const { plots } = draw(pick('industrial'), 6);

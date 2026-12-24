@@ -243,7 +243,8 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     for (const cell of eligible.get(z.id) ?? []) {
       const piece = shared.has(cell) ? pieces.get(cell) : undefined;
       const key = `zone:${z.id}:${cell}`, xy = cellFromIndex(cell, grid);
-      const share = density > DENSE ? density * (.6 + .8 * sample(key + ':share')) : 0;
+      // Cells with the largest share turn first, so a zone changes over many turns instead of one.
+      const rank = sample(key + ':share'), share = density > DENSE * (1.4 - .4 * rank) ? density * (.6 + .8 * rank) : 0;
       const dense = share > DENSE, towers = share >= TOWERS && z.use !== 'industrial';
       if (piece) {
         const arms = piece.lines.map(line => sampleLine(line).map((p): Pair => [...planToWorld(p, SHENZHEN.cell_m)]));
