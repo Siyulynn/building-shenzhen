@@ -96,7 +96,9 @@ export function buildModern100mStressSave(): {
         : cell.k === 'i' ? 'industrial'
           : 'residential';
     const intensity: Intensity = cell.mh >= 60 ? 'high' : cell.mh >= 24 ? 'standard' : 'low';
-    const key = `${cell.a}:${use}:${intensity}`;
+    // one zone for each density band, so the tall buildings stand where the mapped floor space is
+    const far = cell.f / 10_000, band = far < 1.5 ? 0 : far < 4 ? 1 : far < 9 ? 2 : 3;
+    const key = `${cell.a}:${use}:${intensity}:${band}`;
     let g = zoneGroups.get(key);
     if (!g) {
       g = { area: cell.a, use, intensity, cells: [], floorM2: 0 };
@@ -142,7 +144,7 @@ export function buildModern100mStressSave(): {
         era: 1,
         use: floorUse,
         archetype,
-        m2: Math.max(g.cells.length * 10_000, Math.round(g.floorM2)),
+        m2: Math.max(1, Math.round(g.floorM2)),
         stage: 'completed',
         legality: 'permitted',
         zone: id,

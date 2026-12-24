@@ -5,7 +5,7 @@ import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
 import { powerView } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
-import { behindRidge, LATTICE, surface } from './campaign-relief.js';
+import { eye, behindRidge, LATTICE, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
@@ -122,6 +122,38 @@ function silhouette(kit: Kit, faces: Facades, p: LivePlot, level: number) {
   }
 }
 
+const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#78908c'];
+const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
+/** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
+function tall(kit: Kit, faces: Facades, p: LivePlot, level: number) {
+  const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
+  const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number, upright: boolean) => {
+    kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
+    kit.box('#aaa28f', x, to + .3, z, w + .8, .7, d + .8, -p.yaw);
+    const tint = faces.tint.set(ink);
+    // Along each face: its outward normal, its half length and its distance from the middle.
+    for (const [nx, nz, half, out] of [[0, 1, w / 2, d / 2], [0, -1, w / 2, d / 2], [1, 0, d / 2, w / 2], [-1, 0, d / 2, w / 2]] as const) {
+      const ax = c * nx - s * nz, az = s * nx + c * nz;             // the normal in the world
+      if (ax * eye[0] + az * eye[2] <= 0) continue;
+      const at = (t: number, y: number) => faces.positions.push(x + ax * (out + .12) + az * t, level + y, z + az * (out + .12) - ax * t);
+      for (let i = 0; i < strips; i++) {
+        const base = faces.positions.length / 3;
+        const low = from + 1.4, high = to - 1.4, a = upright ? half * (2 * (i + .2) / strips - 1) : half * .92 * -1, b = upright ? half * (2 * (i + .8) / strips - 1) : half * .92;
+        const y0 = upright ? low : low + (high - low) * (i + .25) / strips, y1 = upright ? high : low + (high - low) * (i + .75) / strips;
+        at(a, y0); at(b, y0); at(b, y1); at(a, y1);
+        for (let k = 0; k < 4; k++) faces.colors.push(tint.r, tint.g, tint.b);
+        faces.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+  };
+  const office = p.palette % 2 === 0, storeys = (h: number, most: number) => Math.min(most, Math.max(2, Math.round(h / 3.2)));
+  shaft(p.width, p.depth, 0, p.height, paint[p.palette]!, '#4b5c60', storeys(p.height, 10), false);
+  if (!p.tower) return;
+  const { width, depth, height } = p.tower;
+  shaft(width, depth, p.height, height, office ? glass[p.palette]! : paint[p.palette]!, office ? '#4f6a78' : '#55676b', office ? 6 : storeys(height - p.height, 14), office);
+  if (height > 90) kit.box('#8c9494', x, height + 2.4, z, width * .5, 4, depth * .5, -p.yaw);
+}
+
 // Borrow the Economy drawer's area-level delivery signal, not individual connections.
 // One warm pair of side windows fits the same bays on the detailed and coarse shells.
 function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
@@ -129,7 +161,7 @@ function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
   const areas = new Set(powerView(sc.state, slice).areas.filter(a => a.delivered > 0 && a.share > 0).map(a => a.id));
   if (!areas.size) return;
   for (const p of plots) {
-    if (p.stage !== 'settled' && p.stage !== 'extended') continue;
+    if (p.form || (p.stage !== 'settled' && p.stage !== 'extended')) continue;
     const area = playableAreaOf(sc.state, p.cell);
     if (area === undefined || !areas.has(area)) continue;
     const layout = fabricLayout(p.id);
@@ -202,15 +234,16 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   for (const h of city.houses) if (h.market) occupied.add(h.cell);
   trees.plant(slice, sc.state.grid, cells, occupied, [...city.plots,
     ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);
-  const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2));
-  const near = lod.detailed(plots);
+  const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
+  const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
   const faces = new Facades();
   const levels = new Map<LivePlot, number>();
   for (const p of plots) {
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, lod.band === 'far' ? 1.8 : .5);
     levels.set(p, level);
-    if (!near.has(p)) silhouette(kit, faces, p, level);
+    if (p.form) tall(kit, faces, p, level);
+    else if (!near.has(p)) silhouette(kit, faces, p, level);
   }
   kit.sit(null);
   faces.finish(model);
@@ -225,6 +258,8 @@ class Ink {
   private positions: number[] = [];
   private colors: number[] = [];
   private tint = new T.Color();
+  /** `ground` ink is a wash just above the ground: buildings stand in front of it. */
+  constructor(private ground = false) {}
   line(color: string | number, a: Pair, b: Pair, width: number, opacity = 1) {
     const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
     if (!length) return;
@@ -236,7 +271,7 @@ class Ink {
       for (const corner of [0, 1, 2, 2, 1, 3]) {
         const t = (i + (corner < 2 ? 0 : 1)) / steps, sign = 2 * (j + corner % 2) / lanes - 1;
         const x = a[0] + dx * t + sign * u, z = a[1] + dz * t + sign * v;
-        this.positions.push(x, surface(x, z), z);
+        this.positions.push(x, surface(x, z) + (this.ground ? 1.5 : 0), z);
         this.colors.push(r, g, blue, opacity);
       }
     }
@@ -255,7 +290,7 @@ class Ink {
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 4));
     const material = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide,
-      depthTest: false, depthWrite: false, fog: false });
+      depthTest: this.ground, depthWrite: false, fog: false });
     material.forceSinglePass = true;
     return group.add(new T.Mesh(geometry, material));
   }
@@ -263,13 +298,13 @@ class Ink {
 
 export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: boolean, zoning: boolean,
   ghost: Parameters<SliceMap['setGhost']>[0]) {
-  const pen = new Ink(), cover = slice.tick.landcover;
+  const pen = new Ink(), wash = new Ink(true), cover = slice.tick.landcover;
   for (const cell of cells) {
     const [x, z] = centre(sc, cell), p = cell * 4;
-    // Ink ignores depth so roofs never cover it. Ground behind a ridge must not show through.
+    // Marks ignore depth so roofs never cover them; the area wash stays on the ground. Ground behind a ridge must not show through.
     if (behindRidge(x, z)) continue;
     const px = sc.overlay;
-    if (px?.[p + 3]) pen.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
+    if (px?.[p + 3]) wash.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
       [x - 50, z], [x + 50, z], 100, px[p + 3]! / 480);
     if (draw || zoning) {
       pen.line(ink, [x - 50, z - 50], [x + 50, z - 50], 1.2, .4);
@@ -349,5 +384,5 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
   if (sc.review) drawReview(sc.state, sc.review, (a, b, width, color) => {
     pen.line(color, planToWorld(a, size), planToWorld(b, size), width * size);
   }, cells);
-  return pen.finish();
+  return wash.finish().add(pen.finish());
 }

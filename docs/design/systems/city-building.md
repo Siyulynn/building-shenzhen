@@ -664,6 +664,15 @@ The traced market and the four settlements beside it are drawn in both views fro
 - **Slants.** `road-geometry.ts` eases a road that steps sideways by one or two cells and then runs on. Single corners, junctions, bridges and straight streets keep their centrelines. The widest pavement stays inside the road's own cells. Rules and saves don't change.
 - **3D widths.** Pavement is 9 m for a track, 16 m for a street and 30 m for an avenue. An arm at a junction takes the narrower of the two classes it joins.
 
+**Height from density (3D and the 2D footprints).** A zone's density is its floor space ÷ the net land of its formed cells (b&c §13.4). The game stores floor by zone, not by cell, so nothing finer is implied.
+
+- **Up to 1.5** the massing is unchanged: rows of small buildings that appear as the zone's floor grows. No zone in the 1984 save is above this (highest 1.45).
+- **Above 1.5** each cell gets a share of the density, 0.6 to 1.4 times the zone's, fixed by its hash. A cell whose share is above 1.5 is redrawn with fewer, larger buildings whose floors add up to that share: **blocks** of 3 to 33 storeys (industrial at most 12), and from 4 up, **towers on podiums** of up to 95 storeys.
+- A road's shared cell does the same along the road, off the pavement.
+- The rules stop at 2.7 (commercial or housing, high intensity), so a campaign can reach blocks but not towers until later-era density exists. The modern save shows towers.
+- `LivePlot` gains `form?: 'block' | 'podium'` and `tower?: { width, depth, height }` (metres, centred on the podium, height from the ground). These buildings stay on the plain silhouette path at every zoom, with windows drawn as a fixed number of strips.
+- They are illustrative. No building stands for a real one; landmarks follow `special-buildings-policy.md`.
+
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.
@@ -708,7 +717,7 @@ Wutong keeps roughly its true height. This is the pick/ink/drape design R19 aske
   height, so it stays under the cursor. The view is lower (`eye` 1560 instead of 1960) so slopes show.
 - **Drape.** Roads, rail and junctions lie on the slope. A building sits on one level with a plinth on the
   downhill side. Trees and small props stand on the ground beneath them.
-- **Ink.** Marks are split at the lattice. Ink ignores depth so roofs never cover it; overlay, grid and zoning
+- **Ink.** Marks are split at the lattice. Marks (selection, works, routes) ignore depth so roofs never cover them; the area wash lies on the ground behind buildings; overlay, grid and zoning
   hatches are skipped on cells behind a ridge. Selection, previews, queues and progress always show.
 - **Horizon.** One coarse mesh reaches 3.6 km around the centre, with no picks, houses, ink or river.
 - **No sim meaning.** Drawn slope is not the cost rule: cost and formability still come from land cover.

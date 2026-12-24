@@ -1,4 +1,4 @@
-import { cellsOfRuns, developableCells, isFormable, landCoverAt, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, sumLand, zoneBuiltM2, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import { riverClearance } from './campaign-river.js';
@@ -9,7 +9,12 @@ import { inTraced, oldHouses, type OldHouse } from './old-town.js';
 import type { XY } from './tools.js';
 
 export const LIVE_RADIUS = 12;
-export interface LivePlot extends FabricPlot { cell: number }
+export interface LivePlot extends FabricPlot {
+  cell: number;
+  /** A dense cell's building. Its height comes from the zone's density (city-building.md, "Height from density"). */
+  form?: 'block' | 'podium';
+  tower?: { width: number; depth: number; height: number };
+}
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
 export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[] }
 
@@ -135,8 +140,40 @@ function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, sig
   });
 }
 
-/** Buildings on both sides of a road that shares their cell. They follow the drawn centreline and stay off every arm. */
-function frontages(city: LiveCity, cell: number, xy: XY, key: string, use: Use, signal: number, arms: Pair[][], half: number) {
+const DENSE = 1.5, TOWERS = 4, STOREY = 3.2;
+type Lot = Box & { id: string };
+
+/** Four large lots on a cell with no road. */
+function lots(xy: XY, key: string, towers: boolean): Lot[] {
+  const [x, y] = planToWorld(cellCentrePlan(...xy), SHENZHEN.cell_m);
+  const angle = Math.floor(sample(key + ':axis') * 2) * Math.PI / 2, c = Math.cos(angle), s = Math.sin(angle);
+  return [0, 1, 2, 3].map(i => {
+    const id = `${key}:lot:${i}`, u = (i % 2 ? 22 : -22) + 3 * (sample(id + ':u') - .5), v = (i < 2 ? -22 : 22) + 3 * (sample(id + ':v') - .5);
+    return { id, width: 34 + 6 * sample(id + ':width'), depth: towers ? 30 + 6 * sample(id + ':depth') : 14 + 4 * sample(id + ':depth'),
+      centre: [x + c * u - s * v, y + s * u + c * v], yaw: angle + (i < 2 ? Math.PI : 0) };
+  });
+}
+
+/** Share a cell's floor between its lots, as blocks or as towers on podiums. */
+function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean) {
+  const base = use === 'commercial' ? 3 : 2, slab = floor > 80_000 ? .88 : .72;   // the densest towers get wider floors, not just more of them
+  const plan = plots.map(p => {
+    const width = p.width * slab, depth = p.depth * slab;
+    return { p, width, depth, plate: towers ? width * depth : p.width * p.depth, pull: .7 + .6 * sample(p.id + ':pull') };
+  });
+  const above = towers ? floor - plan.reduce((n, { p }) => n + base * p.width * p.depth, 0) : floor;
+  const unit = above / plan.reduce((n, l) => n + l.plate * l.pull, 0), cap = use === 'industrial' ? 12 : towers ? 95 : 33;
+  for (const { p: { id, ...box }, width, depth, pull } of plan) {
+    const storeys = Math.max(towers ? 6 : 3, Math.min(cap, Math.round(unit * pull)));
+    const height = (towers ? base : storeys) * STOREY;
+    city.plots.push({ ...box, id, cell, stage: 'settled', roof: 'terrace', height, palette: Math.floor(6 * sample(id + ':paint')),
+      form: towers ? 'podium' : 'block', ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
+  }
+}
+
+/** Lots on both sides of a road that shares their cell. They follow the drawn centreline and stay off every arm. */
+function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], half: number, large = false): Lot[] {
+  const found: Lot[] = [];
   const [ox, oz] = planToWorld(cellCentrePlan(...xy), SHENZHEN.cell_m);
   const taken: Box[] = arms.flatMap(points => points.slice(1).map((q, i): Box => {
     const p = points[i]!, dx = q[0] - p[0], dz = q[1] - p[1];
@@ -154,11 +191,11 @@ function frontages(city: LiveCity, cell: number, xy: XY, key: string, use: Use, 
     };
     const length = points.slice(1).reduce((n, q, i) => n + Math.hypot(q[0] - points[i]![0], q[1] - points[i]![1]), 0);
     // The front row is laid first on both sides, so it keeps the street; the back row fills what is left.
-    for (const row of [0, 1]) for (const side of [-1, 1]) {
+    for (const row of large ? [0] : [0, 1]) for (const side of [-1, 1]) {
       let d = 1 + 3 * sample(`${key}:${a}:${side}:${row}:offset`);
       for (let slot = 0; d < length - 6; slot++) {
         const id = `${key}:${a}:${side}:${row}:${slot}`;
-        const width = (use === 'industrial' ? 20 : 13) + 7 * sample(id + ':width'), depth = 11 + 4 * sample(id + ':depth');
+        const width = (large ? 24 : use === 'industrial' ? 20 : 13) + 7 * sample(id + ':width'), depth = (large ? 18 : 11) + 4 * sample(id + ':depth');
         const { p, yaw } = at(d + width / 2), v = side * (half + 2 + row * 17 + depth / 2 + sample(id + ':setback'));
         const c = Math.cos(yaw), s = Math.sin(yaw);
         const box: Box = { centre: [p[0] - s * v, p[1] + c * v], width, depth, yaw: yaw + (side > 0 ? Math.PI : 0) };
@@ -167,10 +204,11 @@ function frontages(city: LiveCity, cell: number, xy: XY, key: string, use: Use, 
         if (outside || taken.some(t => overlaps(box, t))) { d += 3; continue; }
         taken.push(box);
         d += width + 1.5 + 3 * sample(id + ':gap');
-        raise(city, cell, id, box, use, signal);
+        found.push({ ...box, id });
       }
     }
   }
+  return found;
 }
 
 export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
@@ -197,19 +235,28 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   for (const { cell } of scene.building) free.delete(cell);
   for (const { cell } of scene.structures) free.delete(cell);
   for (const w of state.cellWorks) if (w.stage !== 'serviced') free.delete(w.cell);
+  const land = netLand(state, slice.startNetwork), served = new Set(cellsOfRuns(state.servicedLand, grid));
   for (const z of state.zones) {
     if (z.protected || (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential')) continue;
     const floor = zoneBuiltM2(state, z.id);
+    const formed = cellsOfRuns(z.runs, grid).filter(c => served.has(c)), density = floor / Math.max(1, sumLand(formed, land));
     for (const cell of eligible.get(z.id) ?? []) {
       const piece = shared.has(cell) ? pieces.get(cell) : undefined;
+      const key = `zone:${z.id}:${cell}`, xy = cellFromIndex(cell, grid);
+      const share = density > DENSE ? density * (.6 + .8 * sample(key + ':share')) : 0;
+      const dense = share > DENSE, towers = share >= TOWERS && z.use !== 'industrial';
       if (piece) {
         const arms = piece.lines.map(line => sampleLine(line).map((p): Pair => [...planToWorld(p, SHENZHEN.cell_m)]));
-        frontages(city, cell, cellFromIndex(cell, grid), `zone:${z.id}:${cell}`, z.use, floor, arms, (PAVEMENT[piece.kind] ?? PAVEMENT.street!) / 2 + 3);
+        const half = (PAVEMENT[piece.kind] ?? PAVEMENT.street!) / 2 + 3;
+        const large = dense ? frontages(cell, xy, key + ':large', z.use, arms, half, true) : [];
+        if (large.length) rise(city, cell, large, z.use, share * land(cell), towers);
+        else for (const { id, ...box } of frontages(cell, xy, key, z.use, arms, half)) raise(city, cell, id, box, z.use, floor);
         continue;
       }
       if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
       const start = city.plots.length;
-      group(city, cell, cellFromIndex(cell, grid), `zone:${z.id}:${cell}`, z.use, floor);
+      if (dense) rise(city, cell, lots(xy, key, towers), z.use, share * land(cell), towers);
+      else group(city, cell, xy, key, z.use, floor);
       // Growth steps off the channel too, but a developed cell never looks empty because of scenery.
       const grown = city.plots.splice(start), banked = grown.filter(dry);
       city.plots.push(...(banked.length ? banked : grown));
