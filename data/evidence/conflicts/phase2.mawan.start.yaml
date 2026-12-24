@@ -1,0 +1,10 @@
+id: conflict.phase2.mawan.start
+subject: When construction of Mawan port began
+claims:
+  - phase2.event.mawan_port.1990
+  - atlas.photo.szlzp.1469
+diagnosis: >-
+  A search summary says ground was broken in December 1987. A photograph caption says construction formally began on
+  13 April 1985. They may describe different works, such as site formation and the berths; no source read so far says so.
+resolution: {}
+status: open

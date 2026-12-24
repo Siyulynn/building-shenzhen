@@ -1,0 +1,21 @@
+id: conflict.phase2.pop.city.1987_1990
+subject: Shenzhen year-end population, 1987 to 1990
+claims:
+  - phase2.pop.city.total.1987
+  - phase2.pop.city.later_series.1987
+  - phase2.pop.city.total.1988
+  - phase2.pop.city.later_series.1988
+  - phase2.pop.city.total.1989
+  - phase2.pop.city.later_series.1989
+  - phase2.pop.city.total.1990
+  - phase2.pop.city.later_series.1990
+diagnosis: >-
+  The statistical bureau's 1991 book counts registered plus temporary people: 115.44, 153.14, 191.60 and 201.94万. A later
+  series, read only from an aggregator, gives 105.44, 120.14, 141.60 and 167.78万. They agree to 1986. The later series is
+  lower, not higher, so the note that yearbooks revised 1990 upward to about 303.7万 has no support found. The likely cause
+  is a change in who counts as resident, not yet confirmed from a yearbook.
+resolution:
+  calibration: >-
+    Use the 1991 book for 1987 to 1990, because only it splits the SEZ, registered and temporary people. Use the later
+    series only against itself. Never join 201.94万 (1990, book) to 226.76万 (1991, later series) as one year's growth.
+status: open
