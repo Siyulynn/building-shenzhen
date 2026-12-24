@@ -1,0 +1,37 @@
+{
+  "note": "Scenery only (docs/design/landmarks.md). `at` is UTM zone 50N in metres; `from` is a dated claim, not a balance rule.",
+  "standing": [
+    { "id": "luohu-rail-bridge", "name": { "zh": "罗湖铁路桥", "en": "Luohu Railway Bridge" }, "kit": "luohu-rail-bridge",
+      "at": [202950, 2494330], "claims": ["site.luohu_crossing.exists_1979", "phase2.landmark.luohu_rail_bridge.size"] },
+    { "id": "luohu-footbridge", "name": { "zh": "罗湖行人桥", "en": "Luohu Footbridge" }, "kit": "luohu-footbridge", "from": "1981-01",
+      "at": [202961, 2494330], "claims": ["core_basin.luohu.pedestrian_bridge_opened_1981_01_15", "core_basin.luohu.bridge_parallel_deck_offset"] },
+    { "id": "wenjindu-crossing", "name": { "zh": "文锦渡口岸", "en": "Wenjindu Crossing" }, "kit": "wenjindu-crossing", "yaw": 3.14159,
+      "at": [204450, 2495706], "claims": ["site.wenjindu_crossing.exists_1979", "site.wenjindu_crossing.location"] },
+    { "id": "shenzhen-theatre", "name": { "zh": "深圳戏院", "en": "Shenzhen Theatre" }, "kit": "shenzhen-theatre", "yaw": 0.40143,
+      "at": [202952, 2496382], "claims": ["site.shenzhen_theatre.exists_1979", "atlas.shenzhenxu.theatre_1970s_he_huangyou_photo", "phase1.map.1984.dongmen_frontage"] },
+    { "id": "watchtower-near", "name": { "zh": "炮楼", "en": "Watchtower" }, "kit": "watchtower",
+      "at": [203169, 2496391], "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"] },
+    { "id": "watchtower-far", "name": { "zh": "炮楼", "en": "Watchtower" }, "kit": "watchtower-box-panel",
+      "at": [203174, 2496403], "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"] },
+    { "id": "watchtower-west", "name": { "zh": "炮楼", "en": "Watchtower" }, "kit": "watchtower-slot-band",
+      "at": [203053, 2496328], "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"] }
+  ],
+  "earned": [
+    { "id": "guomao", "name": { "zh": "国贸大厦", "en": "Guomao Tower" }, "kit": "guomao-tower", "from": "1985-12",
+      "works": { "kit": "guomao-works", "from": "1983-08", "topped": "1984-04" },
+      "uses": ["commercial"], "floor_m2": 100000, "size": [74, 58, 160], "at": [203231, 2495802],
+      "claims": ["core_basin.guomao.site", "phase1.guomao.standard_floors_started", "phase1.guomao.main_tower_topped", "phase1.guomao.completed_floor", "phase2.landmark.guomao.form"] },
+    { "id": "guoshang", "name": { "zh": "国际商业大厦", "en": "International Commercial Building" }, "kit": "guoshang-proxy", "from": "1983-04",
+      "uses": ["commercial"], "floor_m2": 52000, "size": [60, 46, 67.5], "at": [203280, 2495682],
+      "claims": ["core_basin.guoshang.site", "phase1.guoshang.commercial_building_completed"], "awaiting": ["phase2.landmark.guoshang.specs"] },
+    { "id": "haifengyuan", "name": { "zh": "海丰苑", "en": "Haifengyuan" }, "kit": "haifengyuan", "from": "1984-01",
+      "uses": ["residential", "commercial"], "floor_m2": 31311, "size": [62, 34, 94.8], "at": [203230, 2495560],
+      "claims": ["atlas.photo.szlzp.1523"], "awaiting": ["phase2.landmark.haifengyuan.specs"] },
+    { "id": "electronics-building", "name": { "zh": "电子大厦", "en": "Electronics Building" }, "kit": "electronics-proxy", "from": "1982-08",
+      "uses": ["industrial", "commercial"], "floor_m2": 14455, "size": [46, 20, 69.4], "at": [199976, 2495932],
+      "claims": ["phase1.zoning.electronics_building.completed", "atlas.photo.electronics_section.caption_1983"], "awaiting": ["phase2.landmark.electronics_building.specs"] },
+    { "id": "shanghai-hotel", "name": { "zh": "上海宾馆", "en": "Shanghai Hotel" }, "kit": "shanghai-hotel", "from": "1985-10",
+      "uses": ["commercial", "industrial", "residential"], "floor_m2": 10000, "size": [60, 30, 42], "at": [199339, 2495969],
+      "claims": ["phase1.historic.shanghai_hotel.built_1983", "phase2.landmark.shanghai_hotel.opened_1985"] }
+  ]
+}

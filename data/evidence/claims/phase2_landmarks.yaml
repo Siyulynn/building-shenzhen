@@ -1,0 +1,48 @@
+# Form and opening dates used by the landmark models (docs/design/landmarks.md). None is verified by a person.
+
+- id: "phase2.landmark.shanghai_hotel.opened_1985"
+  source: "phase2_2023_sz_archive_shanghai_hotel"
+  locator: "Main text, dates and storeys"
+  quote: "始建于1983年，1985年10月28日开业"
+  summary: "The Shanghai Hotel was begun in 1983 and opened on 28 October 1985. The same page gives it 12 floors."
+  date: { value: "1985-10-28", precision: day }
+  geography: "Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-landmarks"
+  notes: "The 1983 in phase1.historic.shanghai_hotel.built_1983 is therefore read as the start. No height is given."
+
+- id: "phase2.landmark.luohu_rail_bridge.size"
+  source: "phase2_2019_sina_luohu_bridge"
+  locator: "Paragraph on the railway bridge as rebuilt in the 1950s"
+  quote: "这座仅有32米长、12米宽的桥"
+  summary: "The iron railway bridge at Luohu, rebuilt in the 1950s, was 32 m long and 12 m wide."
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-landmarks"
+  notes: "The article also dates its tin roof, railings and walkway to 1962. A single journalistic source."
+
+- id: "phase2.landmark.guomao.form"
+  source: "phase2_jiemian_shenzhen_towers"
+  locator: "国贸大厦 paragraph"
+  quote: "国贸大厦以方形塔楼为主体，共有53层，楼高160米"
+  summary: "Guomao is a square tower of 53 floors and 160 m. The same page puts a revolving restaurant on floor 49 and a helicopter pad on floor 50."
+  value_raw: "160米"
+  value: 160
+  unit: "m"
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-landmarks"
+  notes: "Other accounts count 50 floors above ground and 3 below. The side of the square is not given."
+
+- id: "phase2.landmark.electronics_building.height_secondary"
+  source: "phase2_jiemian_shenzhen_towers"
+  locator: "电子大厦 paragraph"
+  quote: "楼高70.3米，一共20层"
+  summary: "A news retrospective gives the Electronics Building 70.3 m and 20 floors, with a standard floor of 901 m2."
+  value_raw: "70.3米"
+  value: 70.3
+  unit: "m"
+  geography: "Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-landmarks"
+  notes: "It dates completion to August 1983, a year later than phase1.zoning.electronics_building.completed."

@@ -1,6 +1,18 @@
 import * as T from 'three';
 import { PILOT } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
+import type { Piece } from '../../../snapshot-3d/src/parts.js';
+
+// A unit gable roof on y = 0 with its ridge along x.
+function pitched() {
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute([-.5, 0, -.5, .5, 0, -.5, .5, 0, .5, -.5, 0, .5, -.5, 1, 0, .5, 1, 0], 3));
+  g.setIndex([0, 4, 5, 0, 5, 1, 3, 2, 5, 3, 5, 4, 0, 3, 4, 1, 5, 2]);
+  const flat = g.toNonIndexed();
+  g.dispose();
+  flat.computeVertexNormals();
+  return flat;
+}
 
 // Instance the small architectural details together, including the repeating window bays.
 export class Kit {
@@ -17,7 +29,7 @@ export class Kit {
     w: number, h: number, d: number, yaw = 0, pitch = 0, roll = 0) {
     let batch = this.parts.get(shape);
     if (!batch) {
-      const geometry = shape === 'box' ? new T.BoxGeometry()
+      const geometry = shape === 'box' ? new T.BoxGeometry() : shape === 'roof' ? pitched()
         : new T.CylinderGeometry(Number(shape), 1, 1, 16);
       batch = { geometry, matrices: [], colors: [] };
       this.parts.set(shape, batch);
@@ -36,6 +48,13 @@ export class Kit {
 
   drum(color: string, x: number, y: number, z: number, radius: number, height: number, taper = 1) {
     this.add(String(taper), color, x, y, z, radius, height, radius);
+  }
+
+  /** One piece of a landmark kit, turned with its building. */
+  piece(p: Piece, x: number, z: number, yaw: number) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), drum = p.form === 'drum';
+    this.add(drum ? '1' : p.form, p.color, x + c * p.x + s * p.z, p.y, z - s * p.x + c * p.z,
+      drum ? p.w / 2 : p.w, p.h, drum ? p.d / 2 : p.d, yaw + (p.yaw ?? 0), 0, p.tilt);
   }
 
   stripe(color: string, a: Pair, b: Pair, y: number, width: number, dash = 0) {
