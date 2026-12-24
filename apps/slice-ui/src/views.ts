@@ -818,6 +818,13 @@ export function moodView(s: GameState, slice: Slice, area: number): { city: Mood
     groups: s.pops.filter((g) => g.area === area && g.needs).map((g) => line(S.POP_KIND[g.kind] ?? raw(g.kind), g.mood, worstNeed(g, slice.params))) };
 }
 
+export interface LivingRow { label: L; level: number; word: L; expects: number }
+/** needs-and-mood §14: how an area's groups live and what they have come to expect. Empty before the first month. */
+export function livingView(s: GameState, area: number): LivingRow[] {
+  return s.pops.flatMap((g) => (g.area === area && g.living ? [{ label: S.POP_KIND[g.kind] ?? raw(g.kind), level: g.living.level,
+    word: S.LIVING[Math.min(S.LIVING.length - 1, Math.floor(g.living.level))]!, expects: g.living.expects }] : []));
+}
+
 /** The per-area value a layer shows, 0..1 (rental crowding is shown as occupants ÷ beds, capped at 1.5). */
 export function areaValue(s: GameState, layer: OverlayLayer, area: number): number {
   const a = s.areas.find((x) => x.id === area);

@@ -20,6 +20,7 @@ export interface SliceParams {
   households?: HouseholdParams;
   /** needs-and-mood.md §5, §6. Absent = no group is judged. */
   needs?: NeedsParams;
+  living?: LivingParams;
   migration: {
     inland_wage: number;
     inland_wage_growth_month?: number;   // R11b (§5.14): the outside benchmark's slower growth, so the gap widens
@@ -129,6 +130,18 @@ export interface NeedsParams {
   fair_rent_share: number;                              // a renter's rent ÷ wage that counts as full cover
   matters_from: number;                                 // a need with at least this weight can be a group's worst
   bottleneck: number; mood_speed: number;
+}
+
+/** needs-and-mood.md §14. Placeholders, not sourced. */
+export interface LivingParams {
+  baskets: number[];                       // yuan a person a month, at opening prices and after rent, that reaches levels 1 to 5
+  in_kind: Record<PopKind, number>;        // yuan a person a month from allocated housing, rations and subsidies
+  sent_home: Record<PopKind, number>;      // share of wages
+  landlords_keep: number;                  // share of the village rent left after upkeep
+  price_growth_month: number;
+  level_speed: number; expect_up: number; expect_down: number;   // shares of the gap closed a month
+  neighbours: number;                      // how far a poorer group looks up at the area's average
+  newcomers_expect: Record<PopKind, number>;   // the level they were used to at home
 }
 
 /** needs-and-mood.md §3, §4. Placeholders, not sourced. */
@@ -454,6 +467,17 @@ export function validateParams(raw: unknown): SliceParams {
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
     if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
     for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);
+  }
+  const LV = p.living;
+  if (LV) {
+    if (LV.baskets.length !== 5 || LV.baskets.some((x, i) => !(x > (LV.baskets[i - 1] ?? 0)))) throw new Error('params: living.baskets must be five rising costs');
+    need(LV.in_kind, POP_KINDS, 'living.in_kind');
+    need(LV.sent_home, POP_KINDS, 'living.sent_home');
+    need(LV.newcomers_expect, POP_KINDS, 'living.newcomers_expect');
+    for (const k of POP_KINDS) if (!(LV.newcomers_expect[k] >= 0 && LV.newcomers_expect[k] <= 5)) throw new Error(`params: living.newcomers_expect.${k} must be between 0 and 5`);
+    for (const k of POP_KINDS) if (!(LV.in_kind[k] >= 0 && LV.sent_home[k] >= 0 && LV.sent_home[k] <= 1)) throw new Error(`params: living: ${k} needs in_kind >= 0 and sent_home between 0 and 1`);
+    for (const k of ['landlords_keep', 'level_speed', 'expect_up', 'expect_down', 'neighbours'] as const) if (!(LV[k] >= 0 && LV[k] <= 1)) throw new Error(`params: living.${k} must be between 0 and 1`);
+    if (!(LV.price_growth_month > -1)) throw new Error('params: living.price_growth_month must be above -1');
   }
   need(p.labour.wage_start, SECTORS, 'labour.wage_start');
   need(p.labour.wage_floor, SECTORS, 'labour.wage_floor');

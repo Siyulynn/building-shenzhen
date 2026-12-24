@@ -7,7 +7,7 @@ import type { GameState } from './state.js';
 import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -111,6 +111,7 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
     return { ...s, header: { ...s.header, version: 12 }, body: { ...s.body, state: { ...st,
       areas: st.areas.map((a) => ({ ...a, facilities: { ...a.facilities, leisurePlaces: 0, culturePlaces: 0 } })) } } };
   },
+  12: (s) => ({ ...s, header: { ...s.header, version: 13 } }),   // needs-and-mood §14: living levels are absent until the next month
 };
 
 /** JSON turns NaN and Infinity into null without a word: a save must fail instead. */

@@ -62,6 +62,18 @@ needs:                                   # needs-and-mood.md §5, §6: what each
   bottleneck: 0.3
   mood_speed: 0.15
 
+living:                                  # needs-and-mood.md §14: what money buys, and what people expect. Placeholders, not sourced
+  baskets: [18, 32, 55, 100, 180]        # yuan a person a month, at opening prices and after rent, that reaches levels 1 to 5
+  in_kind:   { villager: 0, urban_resident: 4, skilled: 4, migrant_factory: 0, migrant_construction: 0, hk_manager: 0 }
+  sent_home: { villager: 0, urban_resident: 0, skilled: 0, migrant_factory: 0.3, migrant_construction: 0.3, hk_manager: 0 }
+  landlords_keep: 0.7                    # of the rent, after building and upkeep
+  price_growth_month: 0.004              # about 5% a year
+  level_speed: 0.15
+  expect_up: 0.04                        # most of a rise is taken for granted within two or three years
+  expect_down: 0.015
+  neighbours: 0.2
+  newcomers_expect: { villager: 1.5, urban_resident: 2, skilled: 2, migrant_factory: 1, migrant_construction: 1, hk_manager: 5 }   # what they were used to at home
+
 migration:
   inland_wage: 45                        # the reference wage migrants compare with
   inland_wage_growth_month: 0.004        # R11b: the outside benchmark grows more slowly, so the gap widens in the boom

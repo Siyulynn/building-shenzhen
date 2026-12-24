@@ -146,7 +146,7 @@ export function housingScore(s: GameState, g: PopGroup, p: SliceParams): number 
     return needCurve(people > 0 ? beds / people : 1, N.curve);
   }
   const space = needCurve(m.crowding > 0 ? 1 / m.crowding : 1, N.curve);
-  const burden = g.wage > 0 ? (m.rent * p.housing.m2_per_bed.village_rental) / g.wage : 1;
+  const burden = g.wage > 0 ? (m.rent * p.housing.m2_per_bed.village_rental) / Math.max(1, m.crowding) / g.wage : 1;   // people who share a bed share its rent
   return (space + needCurve(burden > 0 ? N.fair_rent_share / burden : 2, N.curve)) / 2;
 }
 

@@ -1200,3 +1200,18 @@ Mood by the end of 1983, seed 1 (it starts at about 0.72 to 0.81):
 - **Fixed on the way:** a scripted plan could put a facility on the only free square its substation needed. In the cautious run
   that left the factories without power and ended the run in 1982. Facilities now leave that square free, and use another
   roadside square in the area when there is none beside the zone.
+
+## Living levels (shown, no effect)
+
+No balance number moves: a test plays the same run with and without the `living` block. Levels, seed 1 (level / expected):
+
+| Run, January 1984 | Villagers | Town residents | Skilled | Factory migrants | Construction migrants |
+|---|---:|---:|---:|---:|---:|
+| Historical | 3.4 / 2.5 | 2.8 / 2.3 | 3.0 / 2.3 | 1.7 / 1.4 | 3.1 / 2.0 |
+| Aggressive | 3.0 / 2.3 | 2.9 / 2.4 | 3.1 / 2.6 | 2.4 / 1.5 | 3.1 / 2.0 |
+| Cautious | 2.5 / 2.2 | 2.8 / 2.4 | 3.0 / 2.5 | 2.9 / 2.1 | 3.0 / 2.1 |
+
+- They open between 1.3 and 2.2. Villagers pull ahead as landlords, most in the run with the most migrants.
+- **Rent is shared.** Market rent per m² rises about tenfold by 1984 in the historical run, but 2.5 people share each bed, so a
+  migrant pays about ¥39 of the ¥84 they bring in. The housing score from step 3 charged each of them the whole bed; it now
+  divides by crowding. That lifts migrants' shown mood only.

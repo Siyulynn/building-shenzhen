@@ -137,7 +137,7 @@ All text is in English and Simplified Chinese.
 
 - Parameters live under `households:` and `needs:` in `params/slice.yaml`. Without a block, its step does nothing.
 - A run with the blocks left out matches the runs from before them.
-- The save version went to 10 in step 2 11 in step 3 and 12 in step 5, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
+- The save version went to 10 in step 2 11 in step 3 and 12 in step 5 and 13 with living levels, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
 - **Tests:** population stays conserved; children and adults sum to `size`; scores and mood stay in 0–1; served never exceeds capacity or demand; the 1979 start holds still for a quarter; the same seed gives the same run; ten parks can't lift a skilled group past its missing clinic or culture; the two plans in §2 end as described.
 
 ## 10. Build order
@@ -148,7 +148,9 @@ One change each, and each leaves the game playable.
 2. **Flats, posts, births, and families who come and leave.** Recalibrate against the 20 checks and explain every golden run that moves. *Built;* figures in the [tuning log](../m6-tuning-log.md).
    - **2b. State organisations move in,** so that the settled town grows as the record says. *Built.*
 3. **Scores, coverage and mood,** shown but without effect. *Built;* figures in the [tuning log](../m6-tuning-log.md).
-4. **Mood acts** on families and on factory output. After step 5 (the user's choice, 2026-12-24), so that players can answer it.
+4. **Mood acts** on families and on factory output. After step 5 (the user's choice, 2026-12-24), so that players can answer it, and after living levels.
+   - **4a. Living levels** ([§14](#14-living-levels)), shown but without effect. *Built.*
+   - **4b. Mood uses them,** in place of the wage part of work and the rent part of housing, and then acts.
 5. **Clinic, hospital, park, library, cultural centre,** with previews. *Built.*
 6. **Workers settle** and bring families, with the service-access lever.
 7. **Better services** ([§13](#13-better-services-draft)): what a hospital, a key school, a supermarket or a restaurant chain gives that the plain kind can't. Draft.
@@ -157,6 +159,7 @@ One change each, and each leaves the game playable.
 
 ## 11. Research needed before content
 
+- Prices in Shenzhen, 1979–92, with the 1988 jump; what families spent on food, clothes and appliances before 1985; village rents; how much migrants sent home.
 - School places, clinics and hospital beds in the town, 1979–84.
 - Children among registered residents, 1979–84.
 - How many technicians and cadres were transferred in each year, and what housing they were offered.
@@ -185,7 +188,7 @@ One change each, and each leaves the game playable.
 
 Not built. The user asked on 2026-12-24 what a chain supermarket or the first McDonald's gives that a street stall doesn't, and what a better school or hospital is worth. More capacity can't be the answer, because ten clinics would then equal a hospital.
 
-**The rule: plain services meet a need up to a point, and people who earn more expect more.** Each kind has a share of its demand that only a better service can meet. The share is near zero for a new factory worker and high for skilled families, and it rises with real wages. So stalls and clinics carry a poor, fast-growing town, and stop being enough as it gets richer.
+**The rule: plain services meet a need up to a point, and people who earn more expect more.** The share of a group's demand that only a better service can meet comes from its living level (§14): near zero for a new factory worker, and higher as people get richer. So stalls and clinics carry a poor, fast-growing town, and stop being enough as it gets richer.
 
 | Better service | What the plain kind can't do | What it asks of the city |
 |---|---|---|
@@ -198,3 +201,30 @@ Not built. The user asked on 2026-12-24 what a chain supermarket or the first Mc
 **Private ones aren't built by the player.** Supermarkets and chains come as offers, like factories, once enough well-paid people live within reach and the site has floor and power. The player's part is making the place they want, and saying yes or no. Dates stay in content that cites claims, never in code.
 
 **Order:** after mood acts, because "expects more" means nothing until unhappiness has a cost. The hospital's serious cases can come first, since both buildings exist.
+
+## 14. Living levels
+
+The user asked on 2026-12-24 for people who earn more to demand more, along the lines of Victoria 3's standard of living, and chose **levels and expectations only**: no goods with stocks and prices. The readable draft is [here](https://claude.ai/artifact/LM7oXD2RUjm6nnS5fCQq6S). Parameters are under `living:` in `params/slice.yaml`, and all are placeholders.
+
+| Level | From, a person a month after rent | What people buy |
+|---|---:|---|
+| 1 Poor 贫困 | ¥18 | Grain, vegetables, fuel |
+| 2 Fed and clothed 温饱 | ¥32 | New clothes, some meat |
+| 3 Comfortable 宽裕 | ¥55 | A bicycle, a watch, a radio, a meal out |
+| 4 Well-off 小康 | ¥100 | A colour television, a fridge |
+| 5 Rich 富裕 | ¥180 | Imported goods, a private home |
+
+```
+spending = (wages × (1 − sent_home) + in_kind − rent paid + rent kept) ÷ people ÷ prices
+level   += level_speed × (level spending buys − level)
+expects  = average of the group's own and newcomers' (what they were used to at home)
+expects += (expect_up if rising, else expect_down) × (level + neighbours × (area average − level, if above) − expects)
+```
+
+- **Rent moves money from migrants to villagers.** Tenants pay for the rooms they fill, and people who share a room share its rent. Dormitories and worksite sheds come with the job. Villagers keep what is left after upkeep.
+- **Prices** grow at a steady placeholder rate. The real series replaces it as content once it is sourced.
+- **One group, one number.** People in a group spread around its average; the step that needs the share above a level (§13) works it out from the average and a fixed spread.
+
+**Later uses:** mood reads level against expectation (step 4b); better services and private chains read the share above a level (§13); appliances raise household power; savings feed private homes after 1988.
+
+**To compare with:** registered residents had ¥1,915 a year each to spend in 1985, 47.5% of it on food, and 80 colour televisions and 69 fridges for every 100 households ([National Bureau of Statistics, 2010](http://www.stats.gov.cn/ztjc/ztfx/dfxx/201009/t20100929_35223.html); a lead, no claim yet). The game's townspeople bring in about ¥64 a month each in January 1984, against about ¥160 there, so their income needs a check before mood reads it.

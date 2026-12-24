@@ -21,7 +21,7 @@ import {
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
-  facilityCapacity, facilityMonthly, moodView, type DrawerId, type OverlayLayer, type WorkRow,
+  facilityCapacity, facilityMonthly, livingView, moodView, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
@@ -899,10 +899,14 @@ function drawerPopulation(v: View): string {
     `<option value="${q.id}" ${q.id === v.ui.area ? 'selected' : ''}>${t(areaName(s, q.id))}</option>`).join('')}</select>`;
   if (!a) return pickArea;
   const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area), flats = flatBeds(s, v.ui.area ?? 0, v.slice.params);
+  const living = v.slice.params.living ? livingView(v.x.state, v.ui.area ?? 0) : undefined;
   const moods = v.slice.params.needs ? moodView(s, v.slice, v.ui.area) : undefined;
   return `${pickArea}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
+    ${living ? `<h2>${t(S.T.livingTitle)}</h2>${living.length ? `<table class="multi"><tr><td></td><td class="n">${t(S.T.livingNow)}</td><td class="n">${t(S.T.livingExpects)}</td></tr>${living.map((m) =>
+      `<tr><td>${t(m.label)}</td><td class="n">${t(m.word)} ${m.level.toFixed(1)}</td><td class="n">${m.expects.toFixed(1)}</td></tr>`).join('')}</table>
+      <div class="muted">${t(S.T.livingHint)}</div>` : `<div class="muted">${t(S.T.notJudged)}</div>`}` : ''}
     <h2>${t(S.T.needsTitle)}</h2>${moods ? `<table class="multi">${[moods.city, ...moods.groups].map((m) =>
       `<tr><td>${t(m.label)}</td><td class="n">${t(m.word)} ${pct(m.mood)}</td><td class="n">${m.worst ? t(m.worst) : ''}</td></tr>`).join('')}</table>
       <div class="muted">${t(S.T.needsHint)}</div>` : `<div class="muted">${t(S.T.notJudged)}</div>`}
