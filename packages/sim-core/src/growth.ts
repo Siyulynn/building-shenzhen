@@ -14,7 +14,7 @@ import { bedsByPool, villageM2 } from './systems/common.js';
 import { createFirm, orderFactor, prospectiveShare, sizeOffer } from './systems/industry.js';
 import { ACTIVE_UTILITIES, SOURCE_KINDS, spatialViews } from './works.js';
 import { cellsOfRuns } from './zones.js';
-import { flatBeds } from './households.js';
+import { flatBeds, organisationPeople } from './households.js';
 import { moneyForProjects, payProject } from './fiscal.js';
 import { reachClasses } from './reach.js';
 import { netLand, sumLand } from './land.js';
@@ -309,6 +309,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   }
 
   cityFlats(ctx, p, g, room);
+  organisationFlats(ctx, p, room);
 
   // 4. village shops: informal floor where the spenders live, under the village cap and the M2 legality rule
   const vb = p.village_build;
@@ -339,8 +340,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
 function cityFlats(ctx: TickContext, p: SliceParams, g: GrowthContent, room: (z: Zone) => number): void {
   const s = ctx.state, F = p.households?.families?.flats;
   if (!F || (s.fiscal.frozenUntil !== undefined && s.date <= s.fiscal.frozenUntil)) return;
-  const zones = s.zones.filter((z) => z.use === 'residential' && z.housing === 'family' && s.blocks.some((b) => b.area === z.area))
-    .map((z) => ({ z, room: room(z) })).filter((x) => x.room > 0);
+  const zones = familyZones(s, room);
   if (!zones.length) return;
   const classOf = reachClasses(s, g.network), perBed = p.housing.m2_per_bed.state_flats, cost = p.construction.cost_per_m2.state_flats;
   let money = Math.max(0, moneyForProjects(s, p)) * F.budget_share;            // one month's budget, over every town
@@ -351,7 +351,7 @@ function cityFlats(ctx: TickContext, p: SliceParams, g: GrowthContent, room: (z:
       if (classOf.get(m.area) !== c) continue;
       const x = flatBeds(s, m.area, p), b = s.blocks.find((q) => q.area === m.area);
       missing += (m.waiting ?? 0) + Math.max(0, x.people - x.beds)
-        - (b ? Math.floor(sumM2(b, (k) => k.stage === 'under_construction' && k.archetype === 'state_flats') / perBed) : 0);
+        - (b ? Math.floor(sumM2(b, (k) => k.stage === 'under_construction' && k.builder === 'city') / perBed) : 0);
     }
     const m2 = Math.floor(Math.min(Math.max(0, missing) * perBed * F.response, here.reduce((n, x) => n + x.room, 0), cost > 0 ? money / cost : Infinity));
     if (m2 < perBed) continue;
@@ -359,6 +359,26 @@ function cityFlats(ctx: TickContext, p: SliceParams, g: GrowthContent, room: (z:
     money = Math.max(0, money - m2 * cost);
     startInZones(ctx, here, m2, 'state_flats', 'city', F.build_months);
   }
+}
+
+const familyZones = (s: GameState, room: (z: Zone) => number) => s.zones
+  .filter((z) => z.use === 'residential' && z.housing === 'family' && s.blocks.some((b) => b.area === z.area))
+  .map((z) => ({ z, room: room(z) })).filter((x) => x.room > 0);
+
+/**
+ * State organisations' own flats (needs-and-mood.md §4): those waiting to come build for their staff and families in
+ * the family zones, with their own money and contractors, on the land the city's own flats leave.
+ */
+function organisationFlats(ctx: TickContext, p: SliceParams, room: (z: Zone) => number): void {
+  const s = ctx.state, O = p.households?.families?.organisations, waiting = s.labour.organisations?.waiting ?? 0;
+  if (!O || waiting === 0) return;
+  const zones = familyZones(s, room);
+  if (!zones.length) return;
+  const perBed = p.housing.m2_per_bed.state_flats, people = organisationPeople(waiting, p);
+  const building = s.blocks.reduce((n, b) => n + sumM2(b, (c) => c.stage === 'under_construction' && c.builder === 'organisation'), 0);
+  const missing = Math.max(0, (people.urban_resident + people.skilled) * perBed - building);
+  const m2 = Math.floor(Math.min(missing * O.flats_response, zones.reduce((n, x) => n + x.room, 0)));
+  if (m2 >= perBed) startInZones(ctx, zones, m2, 'state_flats', 'organisation', O.build_months);
 }
 
 /** Rental beds under construction in a block, over every rental archetype (§5.2, §13.3). */

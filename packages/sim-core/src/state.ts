@@ -52,7 +52,7 @@ export interface Cohort { era: number; use: FloorUse; stage: Stage; legality: Le
   builder?: OrganicBuilder;                // R3 (b&c §13.3): an organic cohort's builder; absent: BUILDER_OF[archetype]
   zone?: number }                          // R3: the zone an organic cohort was built in, kept if the zone is edited
 /** R3 (b&c §13.3): who built an organic cohort. Private and work-unit builds draw on the pool; village ones never do. */
-export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city';   // city: family flats (needs-and-mood §4)
+export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city' | 'organisation';   // the last two: family flats (needs-and-mood §4)
 export interface BlockEvent { date: YM; kind: BlockEventKind; use?: FloorUse; m2: number; builder: string }
 export interface BlockStock {
   blockId: number; cell: number; area: number; village?: number;
@@ -68,7 +68,10 @@ export interface LabourMarket {
   baseJobs: { area: number; sector: Sector; jobs: number }[];
   held: HeldJobs[];
   servicePosts: ServicePosts[];   // R4 (§5.11): this month's service posts by area, in area order
+  organisations?: Organisations;  // needs-and-mood §4: absent = none has come or wants to
 }
+/** needs-and-mood §4: state organisations: the posts of those that moved in, by area, and of those waiting for flats. */
+export interface Organisations { posts: { area: number; posts: number }[]; waiting: number }
 /** R4 (§5.11): service posts from spending, added to an area's services row. */
 export interface ServicePosts { area: number; formal: number; informal: number }
 export interface HousingMarket {
@@ -494,7 +497,8 @@ export function cloneState(s: GameState): GameState {
     blocks: s.blocks.map((b) => ({ ...b, cohorts: b.cohorts.map((c) => ({ ...c })), events: [...b.events],
       rightsSummary: b.rightsSummary.map((r) => ({ ...r })) })),
     villagePlots: s.villagePlots.map((v) => ({ ...v })),
-    labour: { wage: { ...s.labour.wage }, jobs: s.labour.jobs.map((j) => ({ ...j })), baseJobs: s.labour.baseJobs.map((j) => ({ ...j })),
+    labour: { wage: { ...s.labour.wage }, jobs: s.labour.jobs.map((j) => ({ ...j })), ...(s.labour.organisations ? { organisations: { waiting: s.labour.organisations.waiting, posts: s.labour.organisations.posts.map((x) => ({ ...x })) } } : {}),
+      baseJobs: s.labour.baseJobs.map((j) => ({ ...j })),
       held: s.labour.held.map((h) => ({ ...h })), servicePosts: s.labour.servicePosts.map((x) => ({ ...x })) },
     housing: s.housing.map((m) => ({ ...m, beds: { ...m.beds }, occupants: { ...m.occupants } })),
     migration: { stockLag: { migrant_factory: [...s.migration.stockLag.migrant_factory],

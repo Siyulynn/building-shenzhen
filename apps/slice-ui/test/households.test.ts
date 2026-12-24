@@ -21,10 +21,12 @@ describe('the Population panel', () => {
   it('shows the family flats and who is waiting for one', () => {
     const slice = loadSlice(), x = newSession(slice);
     x.state.housing.find((m) => m.area === 1)!.waiting = 321;
+    x.state.labour.organisations = { posts: [{ area: 1, posts: 654 }], waiting: 987 };
     for (const lang of ['en', 'zh'] as const) {
       const html = renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
       expect(html).toContain(S.T.familiesWaiting[lang]);
-      expect(html).toContain('321');
+      for (const n of ['321', '654', '987']) expect(html).toContain(n);
+      expect(html).toContain(S.T.organisationsWaiting[lang]);
     }
   });
 });

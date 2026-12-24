@@ -1129,3 +1129,43 @@ residents grew more than four times (needs-and-mood §1). Money and the late hou
 
 **Not new.** The yearly trade-off check (C2) passes on seeds 1 and 2 and gives 3 of 4 years on seeds 3 and 4, as it did
 before this change. Aggressive misses the 1979 spending check by about the same as before.
+
+## State organisations and the population curve (needs-and-mood.md, step 2b, 2026-12-24)
+
+**Problem.** People came only to fill open jobs, and jobs fill within a month, so population copied factory building.
+Halving the migrants' arrival rate cut the 1983 total by only 11% and left 1980 where it was. The settled town grew 9%.
+
+**Change.** State organisations bring posts, staff, families and their own flats. The record is the SEZ's usual residents
+(`phase1.pop.sez.period_resident.*`, sourced, not verified). Year-ends, 1979 = 100, historical plan, seeds 1 to 4:
+
+| | 1980 | 1981 | 1982 | 1983 |
+|---|---:|---:|---:|---:|
+| Record, usual residents | 119 | 139 | 181 | 233 |
+| Game, settled people, before | 102 | 104 | 105 | 109 |
+| Game, settled people, now | 101 | 132 to 133 | 157 to 159 | 199 to 201 |
+| Game, everyone, before (seed 1) | 111 | 141 | 210 | 297 |
+| Game, everyone, now | 116 to 121 | 166 to 175 | 245 to 253 | 345 to 375 |
+
+Temporary people for each settled one in 1983: 0.86 to 1.03 now, about 1.8 before. The record gives 0.73. 1980 stays flat
+for the settled because housing can't be zoned until the end of 1979 and the first flats take most of a year.
+
+**Numbers that changed**
+- `organisations`: 3% a month, 24 months' waiting, a 10% tax on their posts' value. Placeholders.
+- `flats.budget_share` 5% to 2%: the organisations build most flats, and at 5% the 1983 spending check failed.
+- `spend_per_job_month` 25 to 60, its value before R10b. The larger settled town spends more, and at 25 the extra service
+  jobs drew too many migrants.
+- State posts added since 1979 now count in GDP, as the first ones always did.
+- The historical plan zones its housing from turn 4, when it can (turn 8 for Hubei), all of it for families, with twice
+  the weight in site formation. The avenue link to the old town moved up one place so that it is still done by the visit.
+
+**Checks that changed: 20 before, 22 now**
+- *Replaced:* `village_outgrows_planned` had no source and could not hold beside a settled town that grows as recorded. Its
+  successor `village_outgrows_dormitories` keeps the point: migrants live mostly in the villages.
+- *Loosened above, tightened below:* `city_residents_growth` used 0.5 to 1.5 times the citywide multiple. Rural Bao'an holds
+  that multiple down, and the slice is the urban core, so it is now 1 to 2 times. The runs give about 1.5 to 1.6 times.
+- *New, sourced:* `town_residents_growth` (the SEZ's non-agricultural residents) and `temporary_to_settled`.
+
+Historical passes all 22 on seeds 1 to 4. Aggressive fails the two new ones: it zones no family housing, which is the point.
+
+**Weaker than before.** The yearly trade-off check passes on seeds 1 and 2, still gives 3 of 4 years on seed 4, and drops from
+3 to 2 on seed 3: the organisations' taxes make a year easier.

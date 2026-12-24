@@ -1209,9 +1209,9 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility' };
   const G = slice.params.growth;
   const room = G ? zoneRoomM2(s, z, sumLand(k.developable.get(z.id) ?? [], k.land), G) : 0;
-  // needs-and-mood §4: a family zone grows for waiting families, not for crowded workers
+  // needs-and-mood §4: a family zone grows for waiting families and organisations, not for crowded workers
   const family = z.housing === 'family';
-  if (room > 0 && family && !k.building.has(z.id) && !s.housing.some((m) => (m.waiting ?? 0) > 0)) return { rung: 'low_demand', why: S.T.noFamiliesWaiting };
+  if (room > 0 && family && !k.building.has(z.id) && !s.housing.some((m) => (m.waiting ?? 0) > 0) && !s.labour.organisations?.waiting) return { rung: 'low_demand', why: S.T.noFamiliesWaiting };
   if (room > 0 && !family) {
     const cue = z.use === 'industrial' ? k.cue.i : z.use === 'commercial' ? k.cue.c : k.cue.r;
     if (cue.low) return { rung: 'low_demand', why: cue.inputs[0].level <= cue.inputs[1].level ? cue.inputs[0].label : cue.inputs[1].label };

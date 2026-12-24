@@ -28,12 +28,24 @@ export function gdpNow(s: GameState, p: SliceParams, work = 0): number {
     if (row && row.jobs > 0) base += j.jobs * (row.filled / row.jobs) * p.gdp.base_va_per_job_month[j.sector];
     else if (!row && unrun) base += j.jobs * p.gdp.base_va_per_job_month[j.sector];
   }
+  base += publicVa(s, p);
   // R4 (§5.11): service posts add value as base jobs do, at the services row's fill
   for (const sp of s.labour.servicePosts) {
     const row = s.labour.jobs.find((r) => r.area === sp.area && r.sector === 'services');
     if (row && row.jobs > 0) base += (sp.formal + sp.informal) * (row.filled / row.jobs) * p.gdp.base_va_per_job_month.services;
   }
   return t.valueAdded + base + work * p.gdp.construction_va_ratio;
+}
+
+/** needs-and-mood §4: the state posts added since the start (public work, organisations) add value as the base ones do. */
+function publicVa(s: GameState, p: SliceParams): number {
+  let va = 0;
+  for (const r of s.labour.jobs) {
+    if (r.sector !== 'state' || r.jobs <= 0) continue;
+    const start = s.labour.baseJobs.reduce((n, j) => n + (j.area === r.area && j.sector === 'state' ? j.jobs : 0), 0);
+    va += Math.max(0, r.jobs - start) * (r.filled / r.jobs) * p.gdp.base_va_per_job_month.state;
+  }
+  return va;
 }
 
 /** R9.3, R10a (§5.6, §5.13): a month's value added by sector; `construction` is a part of `secondary`, not added to it. */
@@ -56,6 +68,7 @@ export function sectorValueAdded(s: GameState, p: SliceParams, firmVa: FirmVa, w
       if (j.sector === 'construction') construction += v;
     } else tertiary += v;
   }
+  tertiary += publicVa(s, p);
   for (const sp of s.labour.servicePosts) {
     const r = find(sp.area, 'services');
     if (!r || r.jobs <= 0) continue;
