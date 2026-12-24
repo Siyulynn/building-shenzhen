@@ -1069,3 +1069,35 @@ The plan's road is now 5 cells long (`[385, 370]` to `[389, 370]`), not 11. Its 
 Seventeen other single and combined tweaks (more cells, crews, room or power, a smaller reserve, road lengths of 3, 7 and
 9 cells, no road) were tried, and every one still lost the run. No review target, pass mark or sim parameter changed. The paired first-contract test runs `cautious`, so its
 pinned money and exports move with the road.
+
+## Zones across roads (2026-12-24)
+
+**Question.** Since roads and buildings share a square (b&c §13.4), a zone can run across a road. No scripted run did
+that, so its effect on money was unknown. The scripted plans can now do it with `zone_roads`.
+
+**Answer.** The money doesn't move enough to need a new price, and none changed. Work, money and compensation already
+follow net land, so a hectare costs about the same either way: ¥24,200 against ¥23,700 for Balanced, seed 1.
+
+Seeds 1 to 4, off the roads → across them (range over the four seeds). Balanced is the historical answers with the
+aggressive plan. Money is what is free for projects at the last checkpoint.
+
+| Plan | GDP, last year | Revenue, last year | Debt | Money for projects | Road squares formed |
+|---|---|---|---|---|---:|
+| Historical | −0.9% to +1.3% | −1.5% to +1.3% | +1.8% to +3.3% | −0.7% to −4.4% | 20 to 25 |
+| Aggressive | −0.2% to +0.5% | 0% | +1.0% to +2.1% | −1.7% to −3.3% | 17 |
+| Balanced | +0.2% to +0.3% | 0% | +3.1% | −1.3% to −1.6% | 17 |
+
+Every yearly review in these runs keeps its result.
+
+**Cautious** gains 12% GDP on seeds 1, 2 and 4, and reaches the visit on seed 3, where it was recalled in December 1982.
+That isn't cheaper land. Its plan places a second substation when the zone includes the road, so its firms fill more
+posts (with one substation allowed, GDP is ¥15.10M against ¥15.09M). The same plan with 14 squares off the road has as much land and gains nothing.
+
+**Trying to abuse it.** Balanced with its zones moved onto the opening roads alone ends within 3% of its usual GDP and
+2% of its usual revenue, with ¥0.5M to ¥0.7M more for projects. Living off the free 1979 roads is not much of a money trick.
+
+**Two things this showed and did not change:**
+- A road through full zones can be refused a widening, because the buildings need the land. A plan that built first and
+  widened later lost one avenue leg on seed 1. The scripted plans now widen first, then form the land.
+- New roads barely pay. Balanced with none of its new roads ends with about ¥5M more for projects, on or off the roads,
+  though off them it fails the 1983 review. It was so before shared squares, and belongs to the traffic stage.

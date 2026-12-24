@@ -33,7 +33,7 @@ For width `w` and `n` joined sides, the road takes `w² + n × (50 − w/2) × w
 
 Roads still join and carry freight as now. Which cells join comes from one function, `roadJoins`, which also knows the pairs kept apart ([§13.5](systems/buildings-and-construction.md)). That closed gap 2, roads that touch without joining, on 2026-12-24. In the modern save, solid 2 × 2 blocks went from 60% of road cells to 23%, in [3D](modern-gap/separate-roads-3d.jpg) and [2D](modern-gap/separate-roads-2d.jpg). `apps/cli/src/modernRoads.ts` reads the mapped lines for real connections and folds two carriageways into one line of cells.
 
-**Not calibrated.** The scripted plans and zone templates still leave road cells out, so no scripted game uses the new rule. Its effect on balance is untested beyond the unit tests and one played game.
+**Calibrated on 2026-12-24.** The scripted plans can now zone across roads (`zone_roads`), and the money comes out the same, so no price changed. The figures are in [the tuning log](m6-tuning-log.md#zones-across-roads-2026-12-24). The golden runs still keep their zones off the roads.
 
 ## Old saves
 
