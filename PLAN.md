@@ -986,7 +986,7 @@ Phase 1 tests the game's core triangle: **growth vs fiscal survival vs politics 
   - The headless run takes seconds, and the invariant tests pass.
   - You want to play it again.
 
-### Phase 1.5: City building (current)
+### Phase 1.5: City building (closing with Phase 2, Stage 0)
 
 The user approved starting now despite the [R14 baseline](docs/design/r14-exit-assessment.md). Replay interest supports another iteration. Phase 1 has not passed: keep testing annual trade-offs, later loan pressure and prologue choices.
 
@@ -997,21 +997,36 @@ Switch freely between high-level planning on the 2D Canvas map and active city b
 - **R17:** add the live Three.js city view.
 - **R18:** add city-building tools to that view.
 
-### Phase 2: The authority layer
-- **Content:**
-  - policy tiers and political climate;
-  - political capital and annual reviews;
-  - leader rotation, the full set of traits, and falls from grace;
-  - the first honorary-title campaign (National Sanitary City), with the one-vote veto;
-  - the Shekou enclave as a full actor, with its own reforms and its rivalry with the city;
-  - investor proposal cards;
-  - about 40 policies;
-  - the full event engine, with national anchors for 1979–1992.
-- **Exit:** two playthroughs, one cautious and one aggressive, diverge in a meaningful way. Both 1989 and 1992 play out with real local decisions.
+### Phase 2: The road to 1992
+
+Agreed 2026-12-24: finish the 1979–84 game, then make people's needs matter, then traffic, and only then add land and years. The order matters because traffic is people going somewhere, and a scripted run of today's game to 1992 levels off near 80,000 residents from 1985 (the scripts barely build after 1984). Each stage ends in a playable build.
+
+- **Stage 0, wrap up 1979–84.**
+  - Tune the money for zones that reach across roads; bring the zoomed-out 3D view inside its triangle limit; update the public build.
+  - **Exit:** a person has played one full campaign.
+- **Stage 1, needs and mood.** Spec: [needs-and-mood.md](docs/design/systems/needs-and-mood.md).
+  - Work, housing, school, health and leisure; mood that changes who comes and who stays; clinics, hospitals, parks, markets and libraries; play on after the 1984 visit, marked as unfinished.
+  - **Exit:** a city that skips schools and parks loses people, and one that overbuilds them runs out of money.
+- **Stage 2, traffic and goods.**
+  - Monthly trip flows between areas, never individuals; goods and people share road space; seaports as a third kind of gateway; junction limits, buses, circles and overpasses ([junctions plan](docs/design/road-junctions-plan.md)). Futian opens.
+  - **Exit:** wider roads, a bus line and moving the factories are each the best answer in a different test city.
+- **Stage 3, visible movement.**
+  - Coloured silhouettes of people and vehicles, drawn from the traffic results. They change nothing in the sim, and their number on screen is capped.
+  - **Exit:** the worst road can be spotted by eye, inside the 3D limits.
+- **Stage 4, 1984–87.**
+  - The rest of Futian and the Overseas Chinese Town area; offices, warehouses and a science park; electronics, inland partner firms and trading houses; the eight cultural facilities; land sales.
+  - From the authority layer: policy tiers, political climate and capital, leader rotation, investor proposal cards.
+  - **Exit:** a finished 1984 save plays through to the December 1987 land auction, and two strategies end in clearly different cities.
+- **Stage 5, 1988 to January 1992.**
+  - Shekou as a full actor with its own reforms, then Nantou and Shekou joining the city in 1990; western ports, the Huanggang crossing and the airport; bonded zones and the stock exchange.
+  - The 1988 price crisis and 1989. Write `docs/design/sensitive-content.md` (§11) first.
+  - **Exit:** a full run from 1979 to January 1992 works, a cautious and an aggressive playthrough diverge, and both 1989 and 1992 play out with real local decisions.
+
+The dates above are leads until their claims are in the evidence store.
 
 ### Phase 3: The real Shenzhen
 - **Content:**
-  - the full map from the pipeline;
+  - the full map from the pipeline, beyond the areas Phase 2 opened;
   - the full evidence tooling (intake with hashed copies, validation, status), the observation store, and the compiler that turns it into start saves. **Strict gating starts here:** Historical mode and calibration refuse `[UNVERIFIED]` data;
   - 1979 and 1992 compiled starts;
   - the ghost overlay;
@@ -1020,6 +1035,7 @@ Switch freely between high-level planning on the 2D Canvas map and active city b
 
 ### Phase 4: Depth systems
 - **Content:**
+  - the first honorary-title campaign (National Sanitary City), with the one-vote veto, and the rest of the 40 or so policies;
   - urban villages, village joint-stock companies, and the 1992 and 2004 conversions;
   - the fiscal regimes up to 2008, borrowing capacity and off-budget debt;
   - the full construction economy: developers, block assembly, title vs rights, vacancy;
@@ -1028,7 +1044,7 @@ Switch freely between high-level planning on the 2D Canvas map and active city b
   - utilities;
   - the Hong Kong actor;
   - disasters and accidents;
-  - ports, the airport and transit.
+  - rail transit, and the ports and airport beyond their Phase 2 form.
 - **Exit:** every system has a spec and tests, and shows up in the calibration report.
 
 ### Phase 5: City mode, postcards and the first route
@@ -1114,7 +1130,7 @@ Write `docs/design/sensitive-content.md` early. Agents will read it every time t
 | 3D asset burden | Procedural buildings, a stylised low-poly look, few hand-made landmarks, live building view in Phase 1.5; detailed streets in Phase 5 |
 | Thin data for the 1980s | Lower-detail data early on, interpolation between snapshots, and transparent "estimated" flags in the encyclopedia |
 | Sensitivity and distribution problems | Content packs, a sensitive-content guide, an early decision on how you publish |
-| Phase 1 is now bigger (budget, leaders, a review) | Build the simplest version of each new piece. The authority layer waits for Phase 2 and the informal economy for Phase 4 |
+| Phase 1 is now bigger (budget, leaders, a review) | Build the simplest version of each new piece. The authority layer waits for Phase 2, Stage 4, and the informal economy for Phase 4 |
 | Balance numbers from reviews or memory get treated as fact | Every percentage lives in a parameter file and is tuned by calibration |
 | Walkable routes eat the research budget | Measure authoring hours per street from Spike B onward, and fix the number of routes from that measurement |
 | Too many building records | Tiered records: full records only where they matter, block stocks elsewhere, demolished records shrunk; the scale check in Spike B |
