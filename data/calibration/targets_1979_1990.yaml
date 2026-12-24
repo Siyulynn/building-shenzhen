@@ -62,7 +62,7 @@
   name: { en: "Temporary people as a share of everyone in the SEZ", zh: "特区暂住人口比重" }
   series: [phase2.pop.sez.temporary, phase1.pop.sez.period_temporary]
   per: phase2.pop.sez.total
-  years: [1983, 1990]
+  years: [1979, 1990]
   compare: level
   game: people present from outside, over everyone present
 - id: target.people.total
