@@ -1,8 +1,11 @@
 /** R12: saving and loading a session (src/saves.ts). */
 import { describe, expect, it } from 'vitest';
-import { policyNamed, saveGame, saveToJson, type GameState } from '@sz/sim-core';
-import { loadSlice } from '../src/load.js';
+import { formatYM, policyNamed, saveGame, saveToJson, type GameState } from '@sz/sim-core';
+import { loadSlice, readBundled } from '../src/load.js';
 import { choose, enqueue, newSession, submit, type Session } from '../src/controller.js';
+import { deriveLiveCity } from '../src/live-city.js';
+import { renderMainMenu } from '../src/menu.js';
+import { sceneOf } from '../src/scene.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave, writeSlot,
 } from '../src/saves.js';
@@ -99,6 +102,21 @@ describe('R12 save and load', () => {
 
   it('names an export by the game date and turn', () => {
     expect(exportName(newSession(slice, 1).state)).toBe('shenzhen-1979-01-turn1.json');
+  });
+
+  it('loads the bundled 1984-01 checkpoint directly and derives live 3D city plots', () => {
+    const text = readBundled('data/saves/shenzhen-1984-01-checkpoint.json');
+    const { session, contentMatches } = sessionFromSave(slice, text);
+    expect(contentMatches).toBe(true);
+    expect(formatYM(session.state.date)).toBe('1984-01');
+    expect(session.mode).toBe('over');
+    expect(session.state.zones.find((z) => z.use === 'park')).toMatchObject({ protected: true, cellCount: 24 });
+    expect(session.state.zones.find((z) => z.use === 'civic')).toMatchObject({ protected: true, cellCount: 20 });
+    const sc = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 379 }, plan: null });
+    expect(deriveLiveCity(sc, slice, [387, 379]).plots.length).toBeGreaterThan(50);
+    expect(deriveLiveCity(sc, slice, [360, 378]).plots.length).toBeGreaterThan(50);
+    expect(renderMainMenu('en', 'home', [])).toContain('menuCheckpoint1984');
+    expect(renderMainMenu('zh', 'load', [])).toContain('1984年1月存档');
   });
 });
 

@@ -16,7 +16,7 @@ their outlines cite claims for the sites, not for the extents.
 | 1984 overlay: reference areas | Done | Lizhi Park, the municipal compound and the three yards are drawn on the 1984 plan (`context` in the overlay file), with their own key entry. No game effect. |
 | Historical run follows the 1984 map | Done | Explicit-cell zone plans (`DesignZonePlan`, §5.9), the switch, the Luohu strip fix and the plan recalibration. The historical run passes all 20 bands; end-1983 GDP is 6% below the old path (see below). |
 | 1984-state calibration | Done | The historical plan follows a dated construction programme, with target-driven multi-front servicing; the run ends at a recognisable January 1984 state. The historical run passes all 20 bands; 129 of 157 formable built cells are formed (see below). |
-| 1984 save state | Next | |
+| 1984 save state | Done | `npm run save:1984` writes `data/saves/shenzhen-1984-01-checkpoint.json` (`sz-slice-ui-save` v2 wrapping `sz-save` v9 from `historical_prologue`, seed 1); directly loadable from the main menu, load screen, or file import into 2D or 3D. |
 
 ## 1979 reconciliation
 

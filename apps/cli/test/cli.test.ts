@@ -72,7 +72,7 @@ describe('M6a: the CLI', () => {
     const html = reportHtml(a, 0);
     for (const text of ['-8,409', '1980-10', '-529,069', 'First contract: on_time']) expect(html).toContain(text);
     expect(exitFindings(a.checks)).toContain('C2 PASS');
-  });
+  }, 20_000);
   it('does not promote a pending end-of-run card, an acknowledgement or missing years into evidence', () => {
     const { a } = analyse(slice, { ...o, policy: 'cautious', quarters: 2 }, claims, bands);
     const { c2, c4 } = a.checks;

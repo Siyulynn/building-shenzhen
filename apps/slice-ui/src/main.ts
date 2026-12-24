@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 /**
  * The slice in the browser (phase1-slice.md §11.1, §11.2): a full-bleed planning map with a HUD floating over it.
  * main.ts only wires the DOM: it puts the renderers' HTML on the page, turns map gestures into the tools' plans and
@@ -32,7 +33,13 @@ import {
   storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
 } from './saves.js';
 import { MENU } from './strings.js';
+import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
 import type { Intensity, LandUse, RoadClass } from '@sz/sim-core';
+
+const CHECKPOINT_1984_PATH = 'data/saves/shenzhen-1984-01-checkpoint.json';
+const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
+const MODERN_100M_URL = modern100mSaveUrl;
+const MODERN_100M_FOCUS: XY = [378, 376];       // KK100 / Caiwuwei core
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -264,6 +271,8 @@ async function switchView(): Promise<void> {
       failed();
       return;
     }
+  } else if (city && focus) {
+    city.jump(focus);
   }
   activate(true);
   render();
@@ -477,7 +486,11 @@ function markTip(id: string): void {
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   resetViews();
   x = next;
-  ui.briefing = true; ui.selected = null; ui.drawer = null; ui.inspectVerdict = false;
+  const loadedOver = !fresh && x.mode === 'over';
+  ui.briefing = !loadedOver;
+  ui.selected = loadedOver ? { x: CHECKPOINT_1984_FOCUS[0], y: CHECKPOINT_1984_FOCUS[1] } : null;
+  ui.drawer = null;
+  ui.inspectVerdict = loadedOver;
   if (fresh) {
     ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
     ui.tutorial = ui.guidanceMode === 'full';
@@ -502,6 +515,29 @@ function loadText(text: string | undefined, source: string): void {
     if (!contentMatches) gameMenu = true;            // show the warning once, in the Game menu
   } catch (e) {
     menuNote = { what: MENU.badFile, detail: e instanceof Error ? e.message : String(e), warn: true };
+  }
+}
+
+/** Load the rasterized modern Core Basin 100 m comparison save and jump straight to 3D at `focus`. */
+async function openModern100m(focus: XY = MODERN_100M_FOCUS): Promise<void> {
+  try {
+    const res = await fetch(MODERN_100M_URL);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    loadText(text, 'shenzhen-modern-100m-stress.json');
+    if (!menu && !gameMenu) {
+      const gx = Math.max(0, Math.min(x.state.grid.width - 1, focus[0]));
+      const gy = Math.max(0, Math.min(x.state.grid.height - 1, focus[1]));
+      ui.selected = { x: gx, y: gy };
+      render();
+      await switchView();
+    } else {
+      render();
+    }
+  } catch (error) {
+    console.error(error);
+    menuNote = { what: MENU.modernError, detail: error instanceof Error ? error.message : String(error), warn: true };
+    render();
   }
 }
 
@@ -577,7 +613,33 @@ document.addEventListener('click', (e) => {
         render();
       }).finally(() => t.removeAttribute('disabled'));
       return;
+    case 'menuModernVector': {
+      t.setAttribute('disabled', '');
+      const initialCell = !menu ? (focusCell() ?? undefined) : undefined;
+      void import('./stress/modern-mount.js').then(({ mountModernStress }) => {
+        if (t.isConnected) mountModernStress({
+          lang,
+          ...(initialCell ? { initialCell } : {}),
+          onCompare100m: (cell) => { void openModern100m(cell); },
+        });
+      }).catch((error) => {
+        console.error(error);
+        menuNote = { what: MENU.modernError, warn: true };
+        render();
+      }).finally(() => t.removeAttribute('disabled'));
+      return;
+    }
+    case 'menuModernRaster':
+      t.setAttribute('disabled', '');
+      void openModern100m(!menu ? (focusCell() ?? MODERN_100M_FOCUS) : MODERN_100M_FOCUS)
+        .finally(() => t.removeAttribute('disabled'));
+      return;
     case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
+    case 'menuCheckpoint1984':
+      loadText(readBundled(CHECKPOINT_1984_PATH), CHECKPOINT_1984_PATH);
+      render();
+      if (d.view === '3d' && !menu && !gameMenu) void switchView();
+      return;
     case 'menuLoadPage': menu = 'load'; menuNote = undefined; break;
     case 'menuHome': resetViews(); menu = 'home'; gameMenu = false; menuNote = undefined; break;
     case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
