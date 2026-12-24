@@ -446,7 +446,7 @@ A road takes only the land it covers. The rest of its 100 m cell is **net land**
 - **Room.** Developable land (§13.3), an investor's zone capacity and `servicedShare` (phase1-slice §5.5, §5.6) all sum net land instead of counting cells.
 - **A road through formed land** is allowed. It is refused (`road_squeezes_buildings`) when a zone that loses formed land could no longer hold its floor, built and building, at its FAR. This includes a zone whose shared cell only gains an arm from a new road beside it. Land still being formed refuses a road, as before.
 - **What shares nothing.** Bridges, because water and tidal flats aren't formable; other unformable cells; and cells with a structure, which still refuse a road.
-- **Scripted plans** don't form road cells on their own. `mapPlan.ts` still leaves them out.
+- **Scripted plans** leave road cells out unless they set `zone_roads` (phase1-slice §5.9). The golden runs don't.
 
 Invariants: road land plus net land is always 10,000 m², and a road never removes floor.
 

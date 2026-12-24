@@ -9,12 +9,15 @@ import { contractLive, constructionCreditRoom, liveProject, moneyForProjects } f
 import { ROAD_CLASSES, intensityOf, type RoadClass, type SliceParams } from './params.js';
 import { roadClasses } from './freight.js';
 import { HIGH_INTENSITY_KEY, type ImportQuota, type Intensity, type LandUse } from './enums.js';
-import type { CellRuns, GameState, PlayerAction, Zone } from './state.js';
+import { cloneState, type CellRuns, type GameState, type PlayerAction, type Zone } from './state.js';
 import type { TickContent } from './ticks.js';
 import { liveOrder, spatialViews } from './works.js';
+import { applyWorksAction } from './orders.js';
+import { SimValidationError } from './validation.js';
 import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
 import { developableLand, zoneRoomM2 } from './growth.js';
+import { CELL_M2, netLand } from './land.js';
 import { coverFactors, needsBridge } from './landcover.js';
 import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerPool } from './power.js';
@@ -93,6 +96,11 @@ export interface MapPlan {
    * orders are never capped by a plan.
    */
   service_crews?: number;
+  /**
+   * b&c §13.4: each zone also takes the road cells beside it, as a player who drags across a road does, and forms the
+   * land those roads leave once they are built. Absent: the plan keeps its zones off the roads.
+   */
+  zone_roads?: boolean;
 }
 
 const neighbours = (c: number, w: number) => [c - w, c - 1, c + 1, c + w];
@@ -148,6 +156,19 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
   const taken = new Set([...s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)), ...prot,
     ...plan.roads.flatMap((r) => pathCells(s.grid.width, r) ?? [])]);
   const out: PlayerAction[] = [];
+  /** §13.4: with `zone_roads`, a zone's cells and the free road cells (standing, queued or planned) beside them. */
+  const withRoads = (runs: CellRuns): CellRuns => {
+    if (!plan.zone_roads) return runs;
+    const own = new Set(cellsOfRuns(runs, s.grid)), zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
+    const corridor = plannedRoads(s, tick);
+    for (const path of plan.roads) for (const c of pathCells(s.grid.width, path) ?? []) corridor.add(c);
+    const beside = [...own].flatMap((c) => neighbours(c, s.grid.width)).filter((c) => corridor.has(c) && !own.has(c)
+      && !zoned.has(c) && !prot.has(c) && !shared.has(c) && (!tick.buildable || inSorted(tick.buildable.cells, c)));
+    const all = zoneCellsAllowed(s, runsOfCells([...new Set([...own, ...beside])].sort((p, q) => p - q), s.grid.width));
+    for (const c of cellsOfRuns(all, s.grid)) if (!own.has(c)) shared.add(c);
+    return all;
+  };
+  const shared = new Set<number>();                    // road cells this call's zones took
   const gated = (use: LandUse) => !!tick.gates?.some((g) => g.gate === `zone.${use}`);
   let roads: Set<number> | undefined;
   for (const [i, z] of plan.zones.entries()) {
@@ -159,7 +180,7 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
       roads ??= plannedRoads(s, tick);
       const runs = zoneCellsAllowed(s, runsOfCells([...own].filter((c) => !taken.has(c) && !roads!.has(c)).sort((p, q) => p - q), s.grid.width));
       if (!runs.length) continue;
-      const a: PlayerAction & { type: 'create_zone' } = { type: 'create_zone', use: z.use, runs, ...(z.intensity ? { intensity: z.intensity } : {}) };
+      const a: PlayerAction & { type: 'create_zone' } = { type: 'create_zone', use: z.use, runs: withRoads(runs), ...(z.intensity ? { intensity: z.intensity } : {}) };
       if (!gateAllows(s, tick, a)) continue;
       if (z.intensity === 'high' && (!s.events.unlocked.includes(HIGH_INTENSITY_KEY) || !besideAvenue(s, tick, cellsOfRuns(a.runs, s.grid)))) continue;   // §5.3: waits for its unlock and avenue
       for (const c of cellsOfRuns(a.runs, s.grid)) taken.add(c);
@@ -177,11 +198,11 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
       if (!p || !p.cells.length) continue;
       const runs = zoneCellsAllowed(s, runsOfCells(p.cells.filter((c) => !taken.has(c)), s.grid.width));
       if (!runs.length) continue;
-      a = { ...templateZoneAction(s, p), runs };
+      a = { ...templateZoneAction(s, p), runs: withRoads(runs) };
     } else {
       const cells = cellsNearRoad(s, tick, z.area, z.cells, taken);
       if (!cells.length) continue;
-      a = { type: 'create_zone', use: z.use, runs: runsOfCells(cells, s.grid.width) };
+      a = { type: 'create_zone', use: z.use, runs: withRoads(runsOfCells(cells, s.grid.width)) };
     }
     if (!gateAllows(s, tick, a)) continue;
     for (const c of cellsOfRuns(a.runs, s.grid)) taken.add(c);
@@ -283,7 +304,9 @@ function designServiceTargets(s: GameState, tick: TickContent, plan: MapPlan): M
     if (!best) continue;
     used.add(best.id);
     const formable = [...best.cells].filter((c) => !roads.has(c));
-    out.set(best.id, { target: Math.min(p.service!, formable.length), stage: p.service_stage ?? 0, order,
+    // §13.4: the target counts the zone's own ground; the road cells it shares come on top
+    const shared = plan.zone_roads && p.service! > 0 ? [...best.cells].filter((c) => roads.has(c)).length : 0;
+    out.set(best.id, { target: Math.min(p.service!, formable.length) + shared, stage: p.service_stage ?? 0, order,
       rate: p.service_rate ?? Infinity, weight: Math.max(0.01, p.service_weight ?? 1) });
   }
   return out;
@@ -403,6 +426,21 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     }
   }
 
+  // §13.4: on shared squares a road can be refused because the buildings need its land: the plan tries each one on a copy
+  // first and goes without a refused one, as a player told so would
+  const trial = plan.zone_roads ? cloneState(s) : undefined;
+  const roadFits = (a: PlayerAction): boolean => {
+    if (!trial) return true;
+    try {
+      applyWorksAction(trial, { params: p, works: W, network: tick.network!, ...(tick.buildable ? { buildable: tick.buildable } : {}),
+        ...(tick.landcover ? { landcover: tick.landcover } : {}) }, a);
+      return true;
+    } catch (e) {
+      if (e instanceof SimValidationError && e.code === 'road_squeezes_buildings') return false;
+      throw e;
+    }
+  };
+
   // 2. outbound roads, `roads_at_once` live road orders at a time (one by default)
   let roadSlots = (plan.roads_at_once ?? 1) - live.filter((o) => o.kind === 'road').length;
   if (roadSlots > 0) {
@@ -412,6 +450,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       if (r === 'built' || r === 'blocked') continue;
       pending = true;
       const a: PlayerAction = { type: 'build_road', path: r.cells.map((c) => xy(c, w)) };
+      if (!roadFits(a)) continue;
       const acts = gateAllows(s, tick, a) ? spend(r.cost, a) : [];
       if (acts.length) {
         out.push(...acts);
@@ -432,6 +471,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       const rate = W.road.yuan_per_cell / W.road.units_per_cell, units = (k: RoadClass) => W.roads!.classes[k].units_per_cell;
       const cost = low.reduce((n, c) => n + rate * (units(u.class) - units(classes.get(c)!)), 0);
       const a: PlayerAction = { type: 'build_road', path: u.path.map((pt) => [pt[0], pt[1]] as [number, number]), class: u.class };
+      if (!roadFits(a)) continue;
       const acts = gateAllows(s, tick, a) ? spend(cost, a) : [];
       if (acts.length) out.push(...acts);
       break;
@@ -449,13 +489,13 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     // R8a (§5.5): a cell's units and money follow its land cover, and an unrequisitioned cell owes compensation
     const capUnits = Math.floor(plan.crew_share * s.scenario.monthsPerTurn * p.capacity.local_crew);
     const rate = W.service.yuan_per_cell / W.service.units_per_cell;
-    const req = new Set(s.requisitioned);
+    const req = new Set(s.requisitioned), land = netLand(s, tick.network);
     // R8b (§5.3): and its zone's tier scales the work, and the money per unit of it
     const cellCost = (z: Zone, c: number) => {
-      const f = coverFactors(p, tick.landcover, c), k = intensityOf(p.growth, z);
-      const u = Math.max(1, Math.round(W.service.units_per_cell * f.cost * k.formation_work));
+      const f = coverFactors(p, tick.landcover, c), k = intensityOf(p.growth, z), net = land(c) / CELL_M2;
+      const u = Math.max(1, Math.round(W.service.units_per_cell * f.cost * k.formation_work * net));
       return { u, yuan: u * rate * (k.formation_cost / k.formation_work)
-        + (tick.landcover && !req.has(c) ? f.compensation * W.service.yuan_per_cell : 0) };
+        + (tick.landcover && !req.has(c) ? f.compensation * W.service.yuan_per_cell * net : 0) };
     };
     if (capUnits >= W.service.units_per_cell && money + credit > 0) {
       const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
@@ -464,7 +504,16 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       const views = spatialViews(s, tick.network);
       const dev = developableLand(s, { network: tick.network, ...(tick.buildable ? { buildable: tick.buildable } : {}) });
       for (const x of s.fiscal.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);
-      const ok = (c: number) => views.frontage.has(c) && !served.has(c) && !works.has(c) && !roads.has(c) && !newRoad.has(c)
+      // §13.4: a built road's cell can be formed; one still queued or planned waits, or its works would block the road
+      const standing = roadClasses(s, tick.network);
+      const queuedRoad = new Set([...live.flatMap((o) => o.path?.map((x) => x.cell) ?? []), ...newRoad]);
+      // and one the plan will still widen waits too: once built on, it may have no land left for the wider road
+      if (plan.zone_roads) for (const u of plan.upgrades ?? []) for (const c of pathCells(w, u.path) ?? []) {
+        if (ROAD_CLASSES.indexOf(standing.get(c) ?? 'track') < ROAD_CLASSES.indexOf(u.class)) queuedRoad.add(c);
+      }
+      const roadFree = (c: number) => (plan.zone_roads ? standing.has(c) ? !queuedRoad.has(c) : !roads.has(c) && !used.has(c)
+        : !roads.has(c)) && !newRoad.has(c);
+      const ok = (c: number) => views.frontage.has(c) && !served.has(c) && !works.has(c) && roadFree(c)
         && (!tick.buildable || inSorted(tick.buildable.cells, c));
       if (targetMode) {
         // Fronts are assigned by need: each turn a zone's share of the crews follows how far it is from its target, so
