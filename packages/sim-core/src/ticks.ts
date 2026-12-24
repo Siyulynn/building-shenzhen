@@ -1,5 +1,6 @@
 /** The tick pipeline with the systems filled in from validated params (phase1-slice.md §5.2, §6). */
 import { households } from './households.js';
+import { judgeLiving } from './living.js';
 import { scoreNeeds } from './needs.js';
 import { applyFiscalAction, isFiscalAction, refreshServicedShares, type FiscalContent } from './fiscal.js';
 import { worksHooks, type WorksContent } from './orders.js';
@@ -66,7 +67,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
   const gc: GrowthContent | undefined = params.growth && content.network
     ? { network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}), ...(freight ? { freight } : {}) }
     : undefined;
-  const move = households(params, content.network), judge = scoreNeeds(params, content.network);   // needs-and-mood §3 to §6
+  const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params);   // needs-and-mood §3 to §6, §14
   const impl: Record<string, (ctx: TickContext) => void> = {
     ...(content.events?.length ? {
       events: events(params, content),
@@ -78,7 +79,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     labour: labour(params, content.network, content.buildable, freight),
     housing: housing(params),
     migration: migration(params, content.network),
-    ...(params.households?.families || params.needs ? { needs: (ctx: TickContext) => { move(ctx); judge(ctx); } } : {}),
+    ...(params.households?.families || params.needs || params.living ? { needs: (ctx: TickContext) => { move(ctx); live(ctx); judge(ctx); } } : {}),
     production: production(params),
     ...(fc ? { finance: finance(params, fc) } : {}),
     statistics: statistics(params, content.network, freight?.gateways),

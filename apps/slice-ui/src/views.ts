@@ -794,6 +794,17 @@ function peopleMean(s: GameState, of: (g: GameState['pops'][number]) => number |
 }
 const moodBand = (m: number): 'low' | 'mid' | 'high' => (m < 0.45 ? 'low' : m < 0.65 ? 'mid' : 'high');
 
+/** needs-and-mood §7: a facility's capacity in its own unit. */
+export function facilityCapacity(facility: string | undefined, capacity: number): L {
+  const unit = S.FACILITY_UNIT[facility ?? ''] ?? S.T.places;
+  return { zh: `${num(capacity)} ${unit.zh}`, en: `${num(capacity)} ${unit.en}` };
+}
+/** §8: what a facility costs a month once it opens: pay, service and upkeep. */
+export function facilityMonthly(s: GameState, slice: Slice, facility: string): number {
+  const W = slice.params.works, f = W?.facilities[facility];
+  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) + (f.yuan * W.maint_rate_year) / 12) : 0;
+}
+
 export interface MoodRow { label: L; mood: number; word: L; worst?: L }
 /** needs-and-mood §8: the city's mood, and each group's of an area with the need it misses most. Undefined before the first month. */
 export function moodView(s: GameState, slice: Slice, area: number): { city: MoodRow; groups: MoodRow[] } | undefined {
@@ -805,6 +816,13 @@ export function moodView(s: GameState, slice: Slice, area: number): { city: Mood
   const line = (label: L, m: number, w?: NeedKind): MoodRow => ({ label, mood: m, word: S.PEOPLE_MOOD[moodBand(m)], ...(w ? { worst: S.NEED[w]! } : {}) });
   return { city: line(S.T.cityMood, mood, top),
     groups: s.pops.filter((g) => g.area === area && g.needs).map((g) => line(S.POP_KIND[g.kind] ?? raw(g.kind), g.mood, worstNeed(g, slice.params))) };
+}
+
+export interface LivingRow { label: L; level: number; word: L; expects: number }
+/** needs-and-mood §14: how an area's groups live and what they have come to expect. Empty before the first month. */
+export function livingView(s: GameState, area: number): LivingRow[] {
+  return s.pops.flatMap((g) => (g.area === area && g.living ? [{ label: S.POP_KIND[g.kind] ?? raw(g.kind), level: g.living.level,
+    word: S.LIVING[Math.min(S.LIVING.length - 1, Math.floor(g.living.level))]!, expects: g.living.expects }] : []));
 }
 
 /** The per-area value a layer shows, 0..1 (rental crowding is shown as occupants ÷ beds, capped at 1.5). */
@@ -1382,10 +1400,9 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   const kindLabel = (kind: string, facility?: string): L => kind === 'facility'
     ? (S.FACILITY[facility ?? ''] ?? S.STRUCTURE.facility!)
     : (S.STRUCTURE[kind] ?? raw(kind));
-  const places = (cap: number): L => ({ zh: `${num(cap)} ${S.T.places.zh}`, en: `${num(cap)} ${S.T.places.en}` });
   if (builtSt) {
     const cap = builtSt.kind === 'power_substation' || builtSt.kind === 'power_station'
-      ? raw(`${num(builtSt.capacity)} kW`) : builtSt.capacity > 0 ? places(builtSt.capacity) : undefined;
+      ? raw(`${num(builtSt.capacity)} kW`) : builtSt.capacity > 0 ? facilityCapacity(builtSt.facility, builtSt.capacity) : undefined;
     v.structure = {
       kind: kindLabel(builtSt.kind, builtSt.facility), status: S.T.structureBuilt,
       ...(cap ? { capacity: cap } : {}),
@@ -1399,7 +1416,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
       : pl.kind === 'power_station' ? works?.power_station.capacity
       : pl.facility ? slice.params.works?.facilities?.[pl.facility]?.capacity : undefined;
     const capacity = cap === undefined ? undefined
-      : pl.kind === 'power_substation' || pl.kind === 'power_station' ? raw(`${num(cap)} kW`) : places(cap);
+      : pl.kind === 'power_substation' || pl.kind === 'power_station' ? raw(`${num(cap)} kW`) : facilityCapacity(pl.facility, cap);
     v.structure = {
       kind: kindLabel(pl.kind, pl.facility), status: S.T.structureBuilding,
       ...(capacity ? { capacity } : {}),

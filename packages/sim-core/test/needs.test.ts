@@ -1,8 +1,8 @@
 /** needs-and-mood.md §5, §6, §9: needs are scored from the month, mood follows them, and nothing else moves. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  NEEDS, Rng, SERVICE_NEEDS, areaDistances, catchment, cloneState, createInitialState, createTickSteps, loadGame, needCurve, playQuarters, policyNamed, saveGame,
-  scoreNeeds, targetMood, validateParams, worstNeed, type GameState, type SliceParams,
+  FACILITY_STOCK, NEEDS, Rng, SERVICE_NEEDS, areaDistances, catchment, cloneState, createInitialState, createTickSteps, facilityGain, loadGame, needCurve, playQuarters, policyNamed, saveGame,
+  scoreNeeds, serviceCapacity, targetMood, validateParams, worstNeed, type GameState, type SliceParams,
 } from '../src/index.js';
 import { content, slice } from './fixtures.js';
 
@@ -68,6 +68,33 @@ describe('what a building can do', () => {
     judge(a); judge(b);
     expect(town(b).needs!.school).toBeGreaterThan(town(a).needs!.school! + 0.05);
     for (const k of NEEDS) if (k !== 'school') expect(town(b).needs![k]).toBe(town(a).needs![k]);
+  });
+  it('every facility type raises its own need, and the preview matches what one brings', () => {
+    for (const [type, spec] of Object.entries(P.works!.facilities)) {
+      const a = settled(), b = settled(), gain = facilityGain(a, P, type, 1, slice.tick.network)!;
+      b.areas.find((x) => x.id === 1)!.facilities[FACILITY_STOCK[type as keyof typeof FACILITY_STOCK]] += spec.capacity;
+      const d = areaDistances(a, slice.tick.network), served = (s: GameState) => [...catchment(s, P, gain.need, d).served.values()].reduce((x, y) => x + y, 0);
+      expect(gain.people).toBe(Math.round((served(b) - served(a)) / (gain.need === 'school' ? 1 : N.per_person[gain.need])));
+      expect(gain.people).toBeGreaterThan(0);
+      judge(a); judge(b);
+      expect(town(b).needs![gain.need]).toBeGreaterThan(town(a).needs![gain.need]!);
+    }
+  });
+  it('gains nobody once the need is met, or outside the playable land', () => {
+    const s = settled();
+    for (const a of s.areas) a.facilities.clinicVisits += 1e6;
+    expect(facilityGain(s, P, 'clinic', 1, slice.tick.network)!.people).toBe(0);
+    expect(facilityGain(s, P, 'clinic', 999, slice.tick.network)).toBeUndefined();
+  });
+  it('merchants at work serve leisure, and austerity does not touch them', () => {
+    const at = (s: GameState) => serviceCapacity(s, P, 'leisure').get(1)!;
+    const s = settled(), before = at(s);
+    s.labour.servicePosts.find((x) => x.area === 1)!.informal = 0;
+    s.labour.servicePosts.find((x) => x.area === 1)!.formal = 0;
+    const alone = at(s);
+    expect(before).toBeGreaterThan(alone);
+    const cut = settled(); cut.fiscal.austerity = 0.2;
+    expect(at(cut)).toBeCloseTo(alone * 0.8 + (before - alone));
   });
   it('ten parks cannot make up for the rest', () => {
     const a = settled(), b = settled();

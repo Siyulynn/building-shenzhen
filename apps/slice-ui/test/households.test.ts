@@ -63,3 +63,17 @@ describe('mood in the Population panel and on the map', () => {
     expect(areaValue(x.state, 'gap_school', 1)).toBeCloseTo(0.2);
   });
 });
+
+describe('standard of living in the Population panel', () => {
+  it('names each group’s level and what it expects, in both languages', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    const html = (lang: 'en' | 'zh') => renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
+    expect(html('en')).toContain(S.T.livingTitle.en);
+    for (const g of x.state.pops) g.living = { level: 3.4, expects: 2.6, size: g.size };
+    for (const lang of ['en', 'zh'] as const) {
+      expect(html(lang)).toContain(`${S.LIVING[3]![lang]} 3.4`);
+      expect(html(lang)).toContain('2.6');
+      expect(html(lang)).toContain(S.T.livingHint[lang]);
+    }
+  });
+});

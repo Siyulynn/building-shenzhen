@@ -21,7 +21,7 @@ import {
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
-  moodView, type DrawerId, type OverlayLayer, type WorkRow,
+  facilityCapacity, facilityMonthly, livingView, moodView, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
@@ -425,10 +425,10 @@ function structureNumbers(v: View, spec: { units: number; yuan: number; capacity
   kind: 'power' | 'station' | 'facility'): string {
   const t = tx(v.lang), tr = row(v.lang), works = v.slice.params.works;
   const months = spec.build_months ?? Math.ceil(spec.units / Math.max(1, works?.crew_per_front ?? 1));
-  const cap = kind === 'facility' ? `${num(spec.capacity)} ${t(S.T.places)}` : `${num(spec.capacity)} kW`;
+  const cap = kind === 'facility' ? t(facilityCapacity(v.ui.opts.facility, spec.capacity)) : `${num(spec.capacity)} kW`;
   return `<div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
     ${tr(S.T.cost, `${yuan(spec.yuan)} · $${num(spec.forex_usd ?? 0)}`)}${tr(S.T.capacityCol, cap)}
-    ${tr(S.T.months, num(months))}</table>`;
+    ${tr(S.T.months, num(months))}${kind === 'facility' ? tr(S.T.monthlyCost, yuan(facilityMonthly(v.x.state, v.slice, v.ui.opts.facility))) : ''}</table>`;
 }
 
 /** The open tool's flyout: what it does, its choices, and R13 B3's pre-commit numbers. */
@@ -585,7 +585,8 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${p.zone.roadAccess === 0 ? `<div class="down">${t(S.T.noAccessWarn)}</div>` : ''}</div>` : '';
   const kind = plan.actions.find((a) => a.type === 'place_structure')?.kind;
   const role = kind === 'power_station' ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
-  const structure = p.structure ? tr(role, t(p.structure.capacity)) : '';
+  const structure = p.structure ? tr(role, t(p.structure.capacity)) + (p.structure.monthly !== undefined ? tr(S.T.monthlyCost, yuan(p.structure.monthly)) : '')
+    + (p.structure.people !== undefined ? tr(S.T.peopleGain, num(p.structure.people)) : '') : '';
   const heading = p.placements ? `<b>${t(S.PLACEMENT.allowed)}</b>${p.structure ? ` · ${p.placements[0]!.start}` : ''}` : '';
   return `${heading}${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${connections(p.placements, v.lang)}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}${colon(v.lang)}${t(use)}</div>` : ''}<table>
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
@@ -596,7 +597,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${structure}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
-    ${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
+    ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
 }
 
 /** Selected support and effective access can differ (another built road or frontage). */
@@ -898,10 +899,14 @@ function drawerPopulation(v: View): string {
     `<option value="${q.id}" ${q.id === v.ui.area ? 'selected' : ''}>${t(areaName(s, q.id))}</option>`).join('')}</select>`;
   if (!a) return pickArea;
   const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area), flats = flatBeds(s, v.ui.area ?? 0, v.slice.params);
+  const living = v.slice.params.living ? livingView(v.x.state, v.ui.area ?? 0) : undefined;
   const moods = v.slice.params.needs ? moodView(s, v.slice, v.ui.area) : undefined;
   return `${pickArea}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
+    ${living ? `<h2>${t(S.T.livingTitle)}</h2>${living.length ? `<table class="multi"><tr><td></td><td class="n">${t(S.T.livingNow)}</td><td class="n">${t(S.T.livingExpects)}</td></tr>${living.map((m) =>
+      `<tr><td>${t(m.label)}</td><td class="n">${t(m.word)} ${m.level.toFixed(1)}</td><td class="n">${m.expects.toFixed(1)}</td></tr>`).join('')}</table>
+      <div class="muted">${t(S.T.livingHint)}</div>` : `<div class="muted">${t(S.T.notJudged)}</div>`}` : ''}
     <h2>${t(S.T.needsTitle)}</h2>${moods ? `<table class="multi">${[moods.city, ...moods.groups].map((m) =>
       `<tr><td>${t(m.label)}</td><td class="n">${t(m.word)} ${pct(m.mood)}</td><td class="n">${m.worst ? t(m.worst) : ''}</td></tr>`).join('')}</table>
       <div class="muted">${t(S.T.needsHint)}</div>` : `<div class="muted">${t(S.T.notJudged)}</div>`}
@@ -913,6 +918,7 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.organisationPosts, num(s.labour.organisations?.posts.find((q) => q.area === v.ui.area)?.posts ?? 0))}${tr(S.T.organisationsWaiting, num(s.labour.organisations?.waiting ?? 0))}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
+      ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
       ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${upgradeBlock(v)}`;
 }
 

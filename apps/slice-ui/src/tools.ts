@@ -5,7 +5,7 @@
  */
 import {
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
-  isFormable, netLand, spatialViews, zoneFrontage,
+  facilityGain, isFormable, netLand, spatialViews, zoneFrontage,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
@@ -13,7 +13,7 @@ import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, ty
 export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { actionLabel, clipZone, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, upgradeM2 } from './views.js';
+import { actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, upgradeM2 } from './views.js';
 
 export const TOOLS = ['select', 'road', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -43,7 +43,7 @@ export interface GesturePreview {
   /** R13 B3: a zone's pre-flight counts: cells zoned, formable, excluded by terrain, and with road access. */
   zone?: { total: number; formable: number; excluded: number; roadAccess: number };
   /** R13 B3: a structure's capacity, road attachment and build months before the click. */
-  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number };
+  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number; people?: number; monthly?: number };   // facilities: who gains, and the running cost
 }
 export type Plan =
   | { kind: 'none' }
@@ -276,10 +276,15 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
         const spec = g.tool === 'facility' ? w?.facilities[o.facility] : g.tool === 'station' ? w?.structures.power_station : w?.structures.power_substation;
         if (spec) {
           const capacity: L = g.tool === 'facility'
-            ? { zh: `${num(spec.capacity)} ${S.T.places.zh}`, en: `${num(spec.capacity)} ${S.T.places.en}` }
+            ? facilityCapacity(o.facility, spec.capacity)
             : { zh: `${num(spec.capacity)} kW`, en: `${num(spec.capacity)} kW` };
           plan.preview.structure = { capacity, attach, attached: plan.preview.placements?.[0]?.source === 'built',
             months: plan.preview.months };
+          const area = playableAreaOf(s, idx(s, g.to));
+          if (g.tool === 'facility' && area !== undefined) {
+            const gain = facilityGain(s, x.slice.params, o.facility, area, x.slice.tick.network);
+            Object.assign(plan.preview.structure, { monthly: facilityMonthly(s, x.slice, o.facility), ...(gain ? { people: gain.people } : {}) });
+          }
         }
       }
       return plan;

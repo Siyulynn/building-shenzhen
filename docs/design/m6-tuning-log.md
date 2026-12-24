@@ -1186,3 +1186,32 @@ Mood by the end of 1983, seed 1 (it starts at about 0.72 to 0.81):
   against these figures as if the player could answer them; do step 5's clinic and market first, or tune both together.
 - The service cut in review years (0.20) lowers cover by about a fifth, which shows as a dip in the historical and cautious runs.
 - `per_person`, `start_coverage`, `beta_per_km`, `expected_wage` and the weights are placeholders without a source.
+
+## Needs and mood, step 5 (clinics, hospitals, parks, libraries, a cultural centre)
+
+- **Merchants instead of a city market** (the user, 2026-12-24). A trader at work serves 5 people (`leisure.per_trader`, a
+  placeholder), in place of 0.05 people per m² of shop. Leisure at the end of 1983, historical seed 1: about 0.66 to 0.67.
+- **The scripted plans now build health care,** so their golden runs move. Historical: a school, two clinics and a hospital.
+  Aggressive: a school, a clinic and a hospital. Cautious: one clinic.
+- **The hospital is slow and costs ¥1.0M** (720 crew units, 18 months at full crew). At ¥1.2M in 12 months the 1983 spending
+  to revenue check failed on seed 3 (1.26). Both are placeholders, set so that the check holds; it now gives 1.11 to 1.18, where
+  it was 1.00 to 1.07. The historical hospital is still being built at the visit, so health stays low (0.15 to 0.22).
+- **Dropped from the scripted plans:** a library and a second clinic in the aggressive plan. The clinic cost it about 1,000 jobs.
+- **Fixed on the way:** a scripted plan could put a facility on the only free square its substation needed. In the cautious run
+  that left the factories without power and ended the run in 1982. Facilities now leave that square free, and use another
+  roadside square in the area when there is none beside the zone.
+
+## Living levels (shown, no effect)
+
+No balance number moves: a test plays the same run with and without the `living` block. Levels, seed 1 (level / expected):
+
+| Run, January 1984 | Villagers | Town residents | Skilled | Factory migrants | Construction migrants |
+|---|---:|---:|---:|---:|---:|
+| Historical | 3.4 / 2.5 | 2.8 / 2.3 | 3.0 / 2.3 | 1.7 / 1.4 | 3.1 / 2.0 |
+| Aggressive | 3.0 / 2.3 | 2.9 / 2.4 | 3.1 / 2.6 | 2.4 / 1.5 | 3.1 / 2.0 |
+| Cautious | 2.5 / 2.2 | 2.8 / 2.4 | 3.0 / 2.5 | 2.9 / 2.1 | 3.0 / 2.1 |
+
+- They open between 1.3 and 2.2. Villagers pull ahead as landlords, most in the run with the most migrants.
+- **Rent is shared.** Market rent per m² rises about tenfold by 1984 in the historical run, but 2.5 people share each bed, so a
+  migrant pays about ¥39 of the ¥84 they bring in. The housing score from step 3 charged each of them the whole bed; it now
+  divides by crowding. That lifts migrants' shown mood only.

@@ -16,7 +16,7 @@ describe('R16 record boundaries', () => {
   it('keeps the campaign version and the two exercise formats separate', () => {
     const campaign = saveToJson(saveGame(initial(), new Rng(42), slice.content));
     const loaded = loadGame(saveFromJson(campaign));
-    expect(loaded.header.version).toBe(11);
+    expect(loaded.header.version).toBe(13);
     expect(saveToJson(saveGame(loaded.state, loaded.rng, slice.content))).toBe(campaign);
     expect(() => loadGame(saveFromJson(save))).toThrow();
     expect(() => loadPilot(slice, campaign)).toThrow();
