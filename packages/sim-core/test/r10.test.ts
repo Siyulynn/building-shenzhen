@@ -107,7 +107,7 @@ const CASES: [string, () => string][] = [['a version-8 save built here', builtV8
   ...(existsSync(FIXTURE) ? [['the version-5 save the pre-R8 code wrote', () => readFileSync(FIXTURE, 'utf8')] as [string, () => string]] : [])];
 
 describe('R10a save version 9 (§5.13)', () => {
-  it('is version 9', () => expect(SAVE_VERSION).toBe(9));
+  it('is version 10 since families', () => expect(SAVE_VERSION).toBe(10));
 
   it.each(CASES)('re-applies the unlock keys of the events already fired (%s)', (_n, text) => {
     const old = saveFromJson(text());

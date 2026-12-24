@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { compileSlice, createInitialState, type GameState } from '../src/index.js';
+import { compileSlice, createInitialState, type GameState, type SliceParams } from '../src/index.js';
 
 export const ROOT = resolve(__dirname, '../../..');
 export const sha256 = (t: string) => createHash('sha256').update(t.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
@@ -14,7 +14,12 @@ export const slice = compileSlice(readRepo, parse, sha256);
 export const areasJson = slice.init.areas;
 export const scenario = slice.init.scenario;
 export const start = slice.init.start;
-export const params = slice.params;
+/**
+ * The shipped params without births, family moves, new public posts and city flats (needs-and-mood §3, §4), so the tests
+ * of the other systems still start from a town at rest. Whole runs (m6a, the goldens) and families.test.ts use `slice.params`.
+ */
+const { families: _families, ...childShares } = slice.params.households!;
+export const params: SliceParams = { ...slice.params, households: childShares };
 export const precedents = slice.tick.precedents!;
 export const investors = slice.tick.investors!;
 export const buildable = slice.tick.buildable!;

@@ -1101,3 +1101,31 @@ posts (with one substation allowed, GDP is ¥15.10M against ¥15.09M). The same 
   widened later lost one avenue leg on seed 1. The scripted plans now widen first, then form the land.
 - New roads barely pay. Balanced with none of its new roads ends with about ¥5M more for projects, on or off the roads,
   though off them it fails the 1983 review. It was so before shared squares, and belongs to the traffic stage.
+
+## Families and flats (needs-and-mood.md, step 2, 2026-12-24)
+
+Families are born, grow up, move in and leave, and the city pays for their flats in the zones the player marks. The
+historical plan now marks its Luohu housing zone for families. Its run passes all 20 checks on seeds 1 to 4.
+
+The same plan with that zone kept for dormitories, against the flats, seeds 1 to 4 at the January 1984 visit:
+
+| | Dormitories only | Family flats |
+|---|---:|---:|
+| Townspeople | 19,551 to 19,577 | 20,081 to 20,133 |
+| Skilled people | 70 to 91 | 339 to 368 |
+| Factory migrants | 43,292 to 46,159 | 49,439 to 53,726 |
+| GDP, last year | ¥47.5M to ¥52.5M | ¥49.3M to ¥54.7M |
+| Money for projects | ¥10.2M to ¥11.0M | ¥6.9M to ¥7.5M |
+
+**What moved in the golden runs, and why.** All five move a little: births and deaths change the headcount, and the posts
+for a larger town open work for more people. The historical run moves most, because it alone builds flats.
+
+**The flats budget.** Flats count as planned housing, so they push against the check that village rental grows faster than
+planned housing (`village_outgrows_planned`). It has always been close: without flats this version misses it on seeds 1, 3
+and 5. At 6% of the money for projects a month seed 4 misses by 581 m²; at 5% seeds 1 to 6 all pass, by 1,380 m² or more.
+
+**Still short of the record.** The game's townspeople grow by about a tenth by 1984. The zone's registered non-agricultural
+residents grew more than four times (needs-and-mood §1). Money and the late housing zone are the limits. Not tuned here.
+
+**Not new.** The yearly trade-off check (C2) passes on seeds 1 and 2 and gives 3 of 4 years on seeds 3 and 4, as it did
+before this change. Aggressive misses the 1979 spending check by about the same as before.

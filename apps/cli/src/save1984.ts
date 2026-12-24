@@ -1,7 +1,7 @@
 /**
  * Deterministically generates the January 1984 checkpoint save (data/saves/shenzhen-1984-01-checkpoint.json)
  * by running `historical_prologue` (seed 1) through sim-core from 1979-01 to 1984-01 and wrapping the canonical
- * sz-save v9 in the slice-ui save envelope (sz-slice-ui-save v2).
+ * sz-save (current version) in the slice-ui save envelope (sz-slice-ui-save v2).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

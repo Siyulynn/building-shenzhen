@@ -17,7 +17,7 @@ export interface SliceParams {
     jobs_per_crew_unit: number;      // R4 (§5.11): construction jobs per crew unit a project or works order uses
   };
   /** needs-and-mood.md §3: the share of a kind's people who are children, by stage. Absent = no children are counted. */
-  households?: { small_children: Record<PopKind, number>; pupils: Record<PopKind, number> };
+  households?: HouseholdParams;
   migration: {
     inland_wage: number;
     inland_wage_growth_month?: number;   // R11b (§5.14): the outside benchmark's slower growth, so the gap widens
@@ -113,6 +113,23 @@ export interface SliceParams {
   power: { consumption: { hours_month: number; firm_load_factor: number; kwh_person_month: number; kwh_job_month: number } };
   freight?: FreightParams;               // R8d (§5.12): absent, or without works.roads or gateways, = no freight limit
   trade?: TradeParams;                   // R10c (§5.13): absent = no customs
+}
+
+/** needs-and-mood.md §3, §4. Placeholders, not sourced. */
+export interface HouseholdParams {
+  small_children: Record<PopKind, number>;          // shares of a kind's people: at the start, and in each arriving family
+  pupils: Record<PopKind, number>;
+  /** Absent: children are counted from the shares, and no family is born, moves in or leaves. */
+  families?: {
+    small_years: number; school_years: number;      // years below school age, and of school age
+    birth_month: number; death_month: number;       // per adult
+    arrival_response: number;                       // share of the families wanted who can come in a month
+    pull_sectors: Sector[];                         // whose vacancies draw families
+    skilled_share: number;                          // of those drawn by state posts
+    unemployment_push: number;                      // share of the unemployed who leave in a month, as a share of the group
+    public_posts: { per_person: number; from_people: number };   // state posts per person present above `from_people`
+    flats: { response: number; budget_share: number; build_months: number };   // what the city starts in a month
+  };
 }
 
 /** R3 organic growth (b&c §13.3). Placeholders, not sourced. */
@@ -371,6 +388,18 @@ export function validateParams(raw: unknown): SliceParams {
         throw new Error(`params: households: ${k}'s children and workers must be shares that sum to at most 1`);
       }
     }
+  }
+  const fam = p.households?.families;
+  if (fam) {
+    for (const [k, v] of [['small_years', fam.small_years], ['school_years', fam.school_years], ['flats.build_months', fam.flats.build_months]] as const) {
+      if (!(v > 0)) throw new Error(`params: households.families.${k} must be positive`);
+    }
+    for (const [k, v] of [['birth_month', fam.birth_month], ['death_month', fam.death_month], ['arrival_response', fam.arrival_response],
+      ['skilled_share', fam.skilled_share], ['unemployment_push', fam.unemployment_push], ['public_posts.per_person', fam.public_posts.per_person],
+      ['flats.response', fam.flats.response], ['flats.budget_share', fam.flats.budget_share]] as const) {
+      if (!(v >= 0 && v <= 1)) throw new Error(`params: households.families.${k} must be between 0 and 1`);
+    }
+    for (const k of fam.pull_sectors) if (!(SECTORS as readonly string[]).includes(k)) throw new Error(`params: households.families.pull_sectors names ${k}`);
   }
   need(p.labour.wage_start, SECTORS, 'labour.wage_start');
   need(p.labour.wage_floor, SECTORS, 'labour.wage_floor');

@@ -36,7 +36,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
-import type { Intensity, LandUse, RoadClass } from '@sz/sim-core';
+import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_1984_PATH = 'data/saves/shenzhen-1984-01-checkpoint.json';
 const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
@@ -713,6 +713,7 @@ document.addEventListener('click', (e) => {
     case 'use': ui.opts.use = d.use as LandUse; break;
     case 'roadClass': ui.opts.roadClass = d.cls as RoadClass; break;
     case 'intensity': ui.opts.intensity = d.tier as Intensity; break;
+    case 'housingFor': ui.opts.housing = d.for as HousingFor; break;
     case 'pace': if (d.pace === 'normal') delete ui.opts.pace; else ui.opts.pace = d.pace as 'push' | 'all_out'; break;   // R9 (§5.6)
     case 'drawer':
       // R13 A2: a locked must-answer modal owns the screen; opening a drawer closes the briefing and decisions

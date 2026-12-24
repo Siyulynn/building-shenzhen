@@ -1,7 +1,7 @@
 /** The slice's game state (phase1-slice.md §5, §5.1, §5.2). Later milestones add modules from their specs. */
 import {
   HOUSING_ARCHETYPES, POP_KINDS, REGISTRATION, SECTORS, USE_OF, isMigrant,
-  type BuildingArchetype, type Enforcement, type HousingArchetype, type ImportQuota, type Intensity, type LandUse, type MigrantKind, type Ownership,
+  type BuildingArchetype, type Enforcement, type HousingArchetype, type HousingFor, type ImportQuota, type Intensity, type LandUse, type MigrantKind, type Ownership,
   type PermitRegime, type PopKind, type Sector,
 } from './enums.js';
 import { cloneFiscal, initialFiscal, type FiscalState, type Priority, type TeamMode } from './fiscal.js';
@@ -34,6 +34,7 @@ export interface PopGroup {
   area: number; kind: PopKind; registration: 'local' | 'nonlocal' | 'hmt';
   size: number; stayedSixMonths: number; underSix: Queue6; present: number;
   employed: Record<Sector, number>; wage: number; savings: number; mood: number;
+  smallChildren?: number; pupils?: number;   // needs-and-mood §3: part of size, never extra; absent = estimated from the params' shares
 }
 
 // buildings §2.2, with the cohort's archetype and due month (M2), and its work counters and firm (M3b, §5.5)
@@ -51,7 +52,7 @@ export interface Cohort { era: number; use: FloorUse; stage: Stage; legality: Le
   builder?: OrganicBuilder;                // R3 (b&c §13.3): an organic cohort's builder; absent: BUILDER_OF[archetype]
   zone?: number }                          // R3: the zone an organic cohort was built in, kept if the zone is edited
 /** R3 (b&c §13.3): who built an organic cohort. Private and work-unit builds draw on the pool; village ones never do. */
-export type OrganicBuilder = 'private' | 'work_unit' | 'village_household';
+export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city';   // city: family flats (needs-and-mood §4)
 export interface BlockEvent { date: YM; kind: BlockEventKind; use?: FloorUse; m2: number; builder: string }
 export interface BlockStock {
   blockId: number; cell: number; area: number; village?: number;
@@ -77,6 +78,7 @@ export interface HousingMarket {
   crowding: number;
   rent: number;
   turnedAway: number;         // R4 (§5.11): this month's arrivals who found no bed, split by vacancies; not people
+  waiting?: number;           // needs-and-mood §4: people whose family would come for an open post here if it had a flat; not people yet
 }
 export interface MigrationState { stockLag: Record<MigrantKind, number[]> }
 export interface PolicyLevers {
@@ -97,6 +99,7 @@ export interface Zone {
   template?: string;          // the precedent it was applied from: a record of what the player did
   intensity?: Intensity;      // R8b (§5.3): absent = standard
   servicedShare?: number;     // §5.5 hook: the share of its buildable cells serviced (三通一平), 0-1; absent = 1. Set by M4
+  housing?: HousingFor;       // needs-and-mood §4: residential zones only; absent = workers' dormitories
   protected?: true;           // R13 C2 (§5.3): a designated park, set aside by an event; absent = an ordinary zone
   name: ZoneName;
 }
@@ -153,8 +156,8 @@ export type PlayerAction =
   | { type: 'set_enforcement'; level: Enforcement }
   | { type: 'set_import_quota'; level: ImportQuota }        // R10d (§5.13)
   | { type: 'set_permit_regime'; regime: PermitRegime }
-  | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity }
-  | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity }
+  | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
+  | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
   | { type: 'remove_zone'; zone: number }
   | { type: 'rename_zone'; zone: number; name: LocalizedString | null }
   // M4 (§5.6): owned by the finance step
@@ -268,7 +271,7 @@ export interface StartContent {
   rights: { title: string; share: number }[];
   areas: {
     area: number;
-    pops: Record<PopKind, number>;
+    pops: Partial<Record<PopKind, number>>;
     base_jobs: Record<Sector, number>;
     housing_m2: Record<HousingArchetype, number>;
     village_footprint_m2: number;
@@ -372,7 +375,7 @@ export function createInitialState(content: {
     if (!s) continue;
     if (area.access !== 'playable') throw new Error(`area ${area.id} is card-only and has no pops (§6.1)`);
     for (const kind of POP_KINDS) {
-      const n = s.pops[kind];
+      const n = s.pops[kind] ?? 0;                           // a start file may leave out a kind nobody belongs to yet
       if (!isCount(n)) throw new Error(`start area ${area.id}: pops.${kind} must be a count`);
       if (n === 0) continue;
       pops.push({ area: area.id, kind, registration: REGISTRATION[kind], size: n, stayedSixMonths: n,

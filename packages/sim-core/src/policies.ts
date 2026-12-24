@@ -185,11 +185,13 @@ const HISTORICAL_DESIGN: readonly (readonly [string, number, number, number, num
   ['luohu-works', 12, 3, 1, 1],                       // Guomao's site, floors starting
   ['bagualing', 18, 6, 2, 1],                         // earthworks begun, named later
   ['shangbu-edge', 0, 0, 0, 0]];                      // retained farm: never formed
+/** The design zones the historical plan builds family flats in (needs-and-mood §4): a design note, not a sourced use. */
+const FAMILY_ZONES: readonly string[] = ['luohu-housing'];
 const designZones = (list: readonly (readonly [string, number, number, number, number])[]): DesignZonePlan[] =>
   list.map(([id, from_turn, service, rate, weight]) => {
     const z = DESIGN_PLAN_ZONES.find((x) => x.id === id);
     if (!z) throw new Error(`no design zone ${id}`);
-    return { id, use: z.use, intensity: z.intensity, runs: z.runs, from_turn, service, service_rate: rate, service_weight: weight };
+    return { id, use: z.use, intensity: z.intensity, ...(FAMILY_ZONES.includes(id) ? { housing: 'family' as const } : {}), runs: z.runs, from_turn, service, service_rate: rate, service_weight: weight };
   });
 /**
  * R12 (§5.9): the design map's roads, as orthogonal paths inside the playable areas, off the design zones, so that

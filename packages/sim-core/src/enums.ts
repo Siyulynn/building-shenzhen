@@ -2,7 +2,7 @@
  * Schema enums for the slice (phase1-slice.md §5, §5.2). Systems iterate over these constant arrays, never over a
  * record's keys: a save sorts keys, and iteration order must not change after a load.
  */
-export const POP_KINDS = ['villager', 'urban_resident', 'migrant_factory', 'migrant_construction', 'hk_manager'] as const;
+export const POP_KINDS = ['villager', 'urban_resident', 'migrant_factory', 'migrant_construction', 'hk_manager', 'skilled'] as const;
 export type PopKind = (typeof POP_KINDS)[number];
 
 export const MIGRANT_KINDS = ['migrant_factory', 'migrant_construction'] as const;
@@ -10,8 +10,17 @@ export type MigrantKind = (typeof MIGRANT_KINDS)[number];
 export const isMigrant = (k: PopKind): k is MigrantKind => k === 'migrant_factory' || k === 'migrant_construction';
 
 export const REGISTRATION: Record<PopKind, 'local' | 'nonlocal' | 'hmt'> = {
-  villager: 'local', urban_resident: 'local', migrant_factory: 'nonlocal', migrant_construction: 'nonlocal', hk_manager: 'hmt',
+  villager: 'local', urban_resident: 'local', migrant_factory: 'nonlocal', migrant_construction: 'nonlocal', hk_manager: 'hmt', skilled: 'local',
 };
+
+/** Kinds that live as families: they have children, live in owner housing and never sleep in the rental pool (needs-and-mood §3). */
+export const FAMILY_KINDS = ['villager', 'urban_resident', 'skilled'] as const;
+/** The family kinds that move for work and need a family flat; villagers stay in their own houses. */
+export const FLAT_KINDS = ['urban_resident', 'skilled'] as const;
+export type FlatKind = (typeof FLAT_KINDS)[number];
+/** Who a residential zone is for (needs-and-mood §4). Absent on a zone means workers. */
+export const HOUSING_FOR = ['workers', 'family'] as const;
+export type HousingFor = (typeof HOUSING_FOR)[number];
 
 /** Job sectors, in the order labour matching fills them. */
 export const SECTORS = ['state', 'farming_fishing', 'factory', 'construction', 'services'] as const;

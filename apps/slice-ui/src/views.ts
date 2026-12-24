@@ -720,7 +720,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
       const cells = a.runs.reduce((t, [, x0, x1]) => t + x1 - x0 + 1, 0);
       const tplName = a.template ? named(slice.tick.precedents, a.template) : undefined;
       const tpl = tplName ? place(tplName) : undefined;
-      return cat(cat(S.LAND_USE[a.use] ?? raw(a.use), tpl ?? raw(`#${queuedZoneIds(s, queue).get(k)}`), ' ', ' '),
+      return cat(cat((a.housing === 'family' ? S.HOUSING_FOR.family : S.LAND_USE[a.use]) ?? raw(a.use), tpl ?? raw(`#${queuedZoneIds(s, queue).get(k)}`), ' ', ' '),
         { zh: `（${cells}${S.T.cells.zh}）`, en: ` (${cells} ${S.T.cells.en})` }, '');
     }
     case 'remove_zone': return cat(S.T.removeZone, zoneName(s, slice, a.zone), ': ');
@@ -1209,7 +1209,10 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility' };
   const G = slice.params.growth;
   const room = G ? zoneRoomM2(s, z, sumLand(k.developable.get(z.id) ?? [], k.land), G) : 0;
-  if (room > 0) {
+  // needs-and-mood §4: a family zone grows for waiting families, not for crowded workers
+  const family = z.housing === 'family';
+  if (room > 0 && family && !k.building.has(z.id) && !s.housing.some((m) => (m.waiting ?? 0) > 0)) return { rung: 'low_demand', why: S.T.noFamiliesWaiting };
+  if (room > 0 && !family) {
     const cue = z.use === 'industrial' ? k.cue.i : z.use === 'commercial' ? k.cue.c : k.cue.r;
     if (cue.low) return { rung: 'low_demand', why: cue.inputs[0].level <= cue.inputs[1].level ? cue.inputs[0].label : cue.inputs[1].label };
     if (z.use === 'residential' && G && (k.crowding.get(z.area) ?? 0) < G.residential.min_crowding) {
@@ -1324,7 +1327,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   };
   if (areaId) v.area = areaName(s, areaId);
   if (lc) v.landCover = S.LAND_COVER[lc] ?? raw(lc);
-  if (z) { v.zone = zoneName(s, slice, z.id); v.use = S.LAND_USE[z.use] ?? raw(z.use); v.zoneFloorM2 = zoneBuiltM2(s, z.id); }
+  if (z) { v.zone = zoneName(s, slice, z.id); v.use = (z.housing === 'family' ? S.HOUSING_FOR.family : S.LAND_USE[z.use]) ?? raw(z.use); v.zoneFloorM2 = zoneBuiltM2(s, z.id); }
   if (z?.protected) {
     const label = z.use === 'civic' ? S.T.protectedCivic : S.T.protectedPark;
     v.protected = label; v.stage = label;

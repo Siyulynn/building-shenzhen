@@ -8,7 +8,7 @@
 import { contractLive, constructionCreditRoom, liveProject, moneyForProjects } from './fiscal.js';
 import { ROAD_CLASSES, intensityOf, type RoadClass, type SliceParams } from './params.js';
 import { roadClasses } from './freight.js';
-import { HIGH_INTENSITY_KEY, type ImportQuota, type Intensity, type LandUse } from './enums.js';
+import { HIGH_INTENSITY_KEY, type HousingFor, type ImportQuota, type Intensity, type LandUse } from './enums.js';
 import { cloneState, type CellRuns, type GameState, type PlayerAction, type Zone } from './state.js';
 import type { TickContent } from './ticks.js';
 import { liveOrder, spatialViews } from './works.js';
@@ -30,6 +30,7 @@ export type ZonePlan = { template: string } | { use: LandUse; area: number; cell
 /** R12 (§5.9): a zone drawn on given cells (the visit's design map, designPlan.ts), once, at the first turn from `from_turn` its gates allow. */
 export interface DesignZonePlan {
   id: string; use: LandUse; intensity?: Intensity; runs: CellRuns; from_turn?: number;
+  housing?: HousingFor;       // needs-and-mood §4: absent = workers
   /**
    * R12 (§5.9): the cells of the zone the plan forms by the visit. Absent: the plan's usual servicing rules (room ahead).
    * 0 leaves the ground unformed (a reserve or retained farm); a design zone's target is its own cells, roads excluded.
@@ -180,7 +181,7 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
       roads ??= plannedRoads(s, tick);
       const runs = zoneCellsAllowed(s, runsOfCells([...own].filter((c) => !taken.has(c) && !roads!.has(c)).sort((p, q) => p - q), s.grid.width));
       if (!runs.length) continue;
-      const a: PlayerAction & { type: 'create_zone' } = { type: 'create_zone', use: z.use, runs: withRoads(runs), ...(z.intensity ? { intensity: z.intensity } : {}) };
+      const a: PlayerAction & { type: 'create_zone' } = { type: 'create_zone', use: z.use, runs: withRoads(runs), ...(z.intensity ? { intensity: z.intensity } : {}), ...(z.housing ? { housing: z.housing } : {}) };
       if (!gateAllows(s, tick, a)) continue;
       if (z.intensity === 'high' && (!s.events.unlocked.includes(HIGH_INTENSITY_KEY) || !besideAvenue(s, tick, cellsOfRuns(a.runs, s.grid)))) continue;   // §5.3: waits for its unlock and avenue
       for (const c of cellsOfRuns(a.runs, s.grid)) taken.add(c);

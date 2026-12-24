@@ -1,6 +1,6 @@
 # Needs and mood
 
-**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build step 1 (§10) is built; nothing else is. Every number is a placeholder until calibration.
+**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build steps 1 and 2 (§10) are built; nothing else is. The numbers of step 2 are tuned against the 20 historical checks; the rest are placeholders.
 
 **The rule it adds:** families judge the city by what they can get, and they come, stay or leave because of it.
 
@@ -41,16 +41,17 @@ Groups stay per area and kind, never individuals. That is under 100 rows.
 **Children are part of `size`,** never extra people. Three stages: below school age, pupil, adult.
 
 - **Step 1:** `households.small_children` and `households.pupils` give each kind's share. The counts are derived (`households.ts`) and not saved.
-- **Step 2:** the stages become state on each group. Births add small children, small children become pupils, and pupils become adults who can work. Every change is an explicit flow, so population stays conserved. The labour force then comes from adults: `adults × adult_participation`, where `adult_participation` is today's rate ÷ the adult share, so the 1979 labour force doesn't move.
+- **Step 2:** the stages become state on each group. Births add small children, small children become pupils, and pupils become adults who can work. Adults die at a small monthly rate. Every change is an explicit flow, so population stays conserved. The labour force then comes from adults: `adults × adult_participation`, where `adult_participation` is today's rate ÷ the adult share, so the 1979 labour force doesn't move.
 - **Leaving:** children leave with their parents, in proportion.
 - **New children always add to `size`** (a birth or an arrival). A worker is never turned into a child.
 
 ## 4. Homes and jobs for families
 
-- **Bed pool.** `skilled` uses `local` beds, so it is not one of `MIGRANT_KINDS`: every migrant kind sleeps in the `rental` pool. It gets its own arrival rule in the migration step.
-- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds.
-- **Arrivals.** Families come for an open post they can fill and a free local bed. From step 4 mood also counts.
-- **Posts.** Public buildings open real posts for their `staff`, and office posts grow with the people present. A post that also has a payroll obligation is paid once.
+- **Bed pool.** `skilled` uses `local` beds, so it is not one of `MIGRANT_KINDS`: every migrant kind sleeps in the `rental` pool. It gets its own arrival rule in the `needs` step, which runs after migration.
+- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (5%) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
+- **Arrivals.** Families come for open state and service posts (`pull_sectors`) and only into a free flat in the same road-linked area. A share of the state posts (`skilled_share`) calls for skilled people. Those without a flat are recorded as `waiting`, which is what the city builds for. From step 4 mood also counts.
+- **Leaving.** A small share of the families of the unemployed leaves each month (`unemployment_push`).
+- **Posts.** Public buildings open real posts for their `staff`. Office posts grow by `public_posts.per_person` for each person above the 1979 town, so the opening adds none. A post that also has a payroll obligation is paid once.
 
 ## 5. Needs
 
@@ -136,7 +137,7 @@ All text is in English and Simplified Chinese.
 
 - Parameters live under `households:` and `needs:` in `params/slice.yaml`. Without a block, its step does nothing.
 - A run with the blocks left out matches the runs from before them.
-- The save version (9 today) goes up in step 2 and whenever stored state changes. Older saves get estimated children and start coverage.
+- The save version went to 10 in step 2, and goes up whenever stored state changes. Older saves load, and their children start from the shares.
 - **Tests:** population stays conserved; children and adults sum to `size`; scores and mood stay in 0–1; served never exceeds capacity or demand; the 1979 start holds still for a quarter; the same seed gives the same run; ten parks can't lift a skilled group past its missing clinic or culture; the two plans in §2 end as described.
 
 ## 10. Build order
@@ -144,7 +145,7 @@ All text is in English and Simplified Chinese.
 One change each, and each leaves the game playable.
 
 1. **Count children** and show them. No balance change. *Built.*
-2. **Flats, posts, births, and families who come and leave.** Recalibrate against the 20 checks and explain every golden run that moves.
+2. **Flats, posts, births, and families who come and leave.** Recalibrate against the 20 checks and explain every golden run that moves. *Built;* figures in the [tuning log](../m6-tuning-log.md).
 3. **Scores, coverage and mood,** shown but without effect.
 4. **Mood acts** on families and on factory output.
 5. **Clinic, hospital, park, market, library, cultural centre,** with previews.

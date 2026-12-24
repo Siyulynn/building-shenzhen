@@ -3,7 +3,7 @@
  * explicit entities with stable ids. A zone close enough to a historical zone (a precedent) in location, purpose and
  * scale takes its name. Names are labels: nothing in the economy reads them.
  */
-import { HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, type Intensity, type LandUse } from './enums.js';
+import { HIGH_INTENSITY_KEY, HOUSING_FOR, INTENSITIES, LAND_USES, type HousingFor, type Intensity, type LandUse } from './enums.js';
 import type { SliceParams } from './params.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction, Zone } from './state.js';
 import type { TickContext } from './step.js';
@@ -161,6 +161,14 @@ export function checkHigh(s: GameState, cells: readonly number[], avenueAt?: Ave
   if (!avenueAt(s, cells)) throw new SimValidationError('high_intensity_needs_avenue', 'high intensity needs an avenue beside the zone');
 }
 
+/** Who a zone houses (needs-and-mood §4): only a residential zone chooses. */
+function checkHousing(h: unknown, use: LandUse): HousingFor | undefined {
+  if (h === undefined) return undefined;
+  if (!(HOUSING_FOR as readonly unknown[]).includes(h)) throw new Error(`unknown housing ${String(h)}`);
+  if (use !== 'residential') throw new Error('only a residential zone chooses who it houses');
+  return h as HousingFor;
+}
+
 /** Whether any of the zone's cells is serviced or has site-formation works (§5.3). */
 function formedIn(s: GameState, zone: number, cells: readonly number[]): boolean {
   if (s.cellWorks.some((w) => w.zone === zone)) return true;
@@ -185,6 +193,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       const k = a.intensity !== undefined ? checkIntensity(s, a.intensity, cells, avenueAt) : undefined;
       const z: Zone = { id: s.nextZoneId, use, runs: [], cellCount: 0, area: 0, created: s.date,
         ...(a.template !== undefined ? { template: a.template } : {}), ...(k && k !== 'standard' ? { intensity: k } : {}),
+        ...(checkHousing(a.housing, use) === 'family' ? { housing: 'family' as const } : {}),
         name: { kind: 'generic' } };
       setCells(s, z, cells);
       s.nextZoneId += 1;
@@ -210,7 +219,9 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       if (rank(k) > rank(z.intensity ?? 'standard') && formedIn(s, z.id, current)) {
         throw new Error(`zone ${z.id} has formed land: its intensity can no longer be raised`);
       }
+      const housing = a.housing !== undefined ? checkHousing(a.housing, use) : use === 'residential' ? z.housing : undefined;
       z.use = use;
+      if (housing === 'family') z.housing = 'family'; else delete z.housing;
       if (k === 'standard') delete z.intensity; else z.intensity = k;
       setCells(s, z, cells);
       return;

@@ -89,7 +89,10 @@ describe('R7 Turn 1 tells the truth: GDP', () => {
     expect(g0).toBeGreaterThan(0);
     const opening = s0.pendingCards.find((c) => c.card === 'event.first_project')!;
     const r = step(s0, [{ type: 'answer_card', instance: opening.id, option: 'noted' }], new Rng(1), newSession(slice).steps);
-    expect(r.state.history.gdp[0]).toBe(g0);                 // an idle first month: no work, every base job held
+    // an idle first month: no work, every base job held but one, whose holder in a one-post-spare area died that month
+    const empty = r.state.labour.jobs.filter((j) => j.filled < j.jobs);
+    expect(empty.map((j) => j.jobs - j.filled)).toEqual([1]);
+    expect(r.state.history.gdp[0]).toBe(g0 - slice.params.gdp.base_va_per_job_month[empty[0]!.sector]);
     expect(gdpNow(r.state, slice.params)).toBe(r.state.history.gdp[0]);
   });
 

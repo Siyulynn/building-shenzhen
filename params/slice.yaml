@@ -10,14 +10,14 @@ eras:
   - { id: slice_early, structural_max_floors: 4 }
 
 labour:
-  participation: { villager: 0.55, urban_resident: 0.5, migrant_factory: 0.95, migrant_construction: 0.95, hk_manager: 1.0 }
+  participation: { villager: 0.55, urban_resident: 0.5, migrant_factory: 0.95, migrant_construction: 0.95, hk_manager: 1.0, skilled: 0.55 }
   # fill order per sector: who may take these jobs, in the order they are offered
   fill_order:
-    state: [urban_resident]
+    state: [skilled, urban_resident]
     farming_fishing: [villager]
     factory: [migrant_factory, villager, urban_resident, hk_manager]
     construction: [migrant_construction, villager, urban_resident]
-    services: [hk_manager, urban_resident, villager, migrant_factory]
+    services: [hk_manager, urban_resident, skilled, villager, migrant_factory]
   wage_start: { farming_fishing: 40, factory: 60, construction: 70, services: 50, state: 55 }
   wage_floor: { farming_fishing: 40, factory: 60, construction: 70, services: 50, state: 55 }
   wage_speed: 0.02                       # share of the wage per month, times (vacancy rate - unemployment rate)
@@ -28,8 +28,19 @@ labour:
   jobs_per_crew_unit: 1                  # R4: a crew unit is one worker-month (§5.6), so one job for the month
 
 households:                              # needs-and-mood.md §3: the share of each kind's people who are children. Placeholders
-  small_children: { villager: 0.13, urban_resident: 0.12, migrant_factory: 0, migrant_construction: 0, hk_manager: 0 }   # below school age
-  pupils: { villager: 0.2, urban_resident: 0.18, migrant_factory: 0, migrant_construction: 0, hk_manager: 0 }            # of school age
+  small_children: { villager: 0.13, urban_resident: 0.12, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.12 }   # below school age
+  pupils: { villager: 0.2, urban_resident: 0.18, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.15 }            # of school age
+  families:                              # needs-and-mood.md §3, §4: births, growing up, moving in and out
+    small_years: 7
+    school_years: 9
+    birth_month: 0.0021                  # per adult
+    death_month: 0.0005                  # per adult
+    arrival_response: 0.25               # share of the families wanted who come in a month, if there is a flat
+    pull_sectors: [state, services]      # whose vacancies draw families
+    skilled_share: 0.4                   # of the families drawn by state posts
+    unemployment_push: 0.02              # per month, times the group's unemployment rate
+    public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
+    flats: { response: 0.5, budget_share: 0.05, build_months: 8 }   # of the missing flats, and of the money for projects, a month
 
 migration:
   inland_wage: 45                        # the reference wage migrants compare with

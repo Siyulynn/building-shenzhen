@@ -103,7 +103,13 @@ export function groupFor(s: GameState, area: number, kind: PopKind): PopGroup {
 }
 
 /** A group's labour force: a stock, so rounded to the nearest person with no draw (§5.2). */
-export const labourForce = (g: PopGroup, p: SliceParams): number => Math.round(g.size * p.labour.participation[g.kind]);
+export const labourForce = (g: PopGroup, p: SliceParams): number => {
+  const share = p.labour.participation[g.kind], H = p.households;
+  if (g.smallChildren === undefined || g.pupils === undefined || !H) return Math.round(g.size * share);
+  // needs-and-mood §3: only adults work, at the rate that gives `participation` when children are at the params' shares
+  const adults = g.size - g.smallChildren - g.pupils;
+  return Math.min(adults, Math.round((adults * share) / (1 - H.small_children[g.kind] - H.pupils[g.kind])));
+};
 
 /** R4 (§5.11): `held` in its state order (home area, kind, work area, sector), with only n > 0 kept. */
 export function sortHeld(s: GameState, held: readonly HeldJobs[]): HeldJobs[] {
@@ -156,6 +162,9 @@ export function leave(s: GameState, g: PopGroup, n: number, p: SliceParams): num
   const out = removeNewestFirst(g, n);
   if (out > 0) {
     g.present = Math.max(0, Math.min(g.size, g.present - Math.round((out * g.present) / before)));
+    // children leave with their parents (needs-and-mood §3); rounded down, so they never exceed the group
+    if (g.smallChildren !== undefined) g.smallChildren = Math.floor((g.smallChildren * g.size) / before);
+    if (g.pupils !== undefined) g.pupils = Math.floor((g.pupils * g.size) / before);
     trimEmployed(s, g, p);
   }
   return out;
