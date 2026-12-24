@@ -31,7 +31,7 @@ it('runs both main streets out to the ends of the roads they stand in for', () =
 it('leaves no market house on a street, or on a road that clips the outline', () => {
   const cleared = clearedRoofs(slice);
   expect(cleared.size).toBeGreaterThan(0);
-  expect(cleared.size).toBeLessThan(120);
+  expect(cleared.size).toBeLessThan(70);
   const houses = oldHouses(sceneAt(old, 388, 375), slice).filter(h => h.market);
   const roads = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
   const scene = sceneAt(old, 388, 375);
@@ -57,6 +57,11 @@ it('ends a road beside the market in a forecourt, with an archway only at rebuil
   expect(e.gate).toBe(false);
   expect(Math.min(...city.houses.map(h => Math.hypot(h.centre[0] - e.path[1]![0], h.centre[1] - e.path[1]![1])))).toBeLessThan(15);
   expect(cityAt(modern, 375, 372).entrances.some(e => e.gate)).toBe(true);
+  // The market never gets one, however far the villages round it have grown.
+  const scene = sceneAt(old, 389, 377), grown = { ...scene, villages: new Map(old.state.areas.map(a => [a.id, 6])) };
+  expect(deriveLiveCity(grown, slice, [389, 377]).entrances.find(e => e.cell === 377 * W + 389)!.gate).toBe(false);
+  // No strips across open ground.
+  expect(cityAt(old, 388, 383).entrances.some(e => e.cell === 383 * W + 388)).toBe(false);
   // Bare ends stay bare.
   expect(cityAt(modern, 375, 328).entrances.some(e => e.cell === 328 * W + 375)).toBe(false);
 }, 20_000);

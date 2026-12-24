@@ -10,7 +10,7 @@ import { currentJoins } from './road-geometry.js';
 /** Metres across an entrance's street. */
 export const STREET = 6;
 /** How far from its end a road looks for a village, and half its square end. */
-const REACH = 200, TIP = 11;
+const REACH = 60, TIP = 11;
 /** Average floors around an entrance once a village has mostly been rebuilt. */
 const REBUILT = 4;
 
@@ -72,23 +72,24 @@ export function entrances(scene: Scene, slice: Slice, city: LiveCity): Entrance[
       const dx = tip[0] - h.centre[0], dz = tip[1] - h.centre[1], c = Math.cos(h.yaw), s = Math.sin(h.yaw);
       const u = Math.max(-h.width / 2, Math.min(h.width / 2, c * dx + s * dz)), v = Math.max(-h.depth / 2, Math.min(h.depth / 2, c * dz - s * dx));
       const x = h.centre[0] + c * u - s * v, z = h.centre[1] + s * u + c * v, l = Math.hypot(x - tip[0], z - tip[1]), d = l - 3;
-      return { p: [tip[0] + (x - tip[0]) * d / (l || 1), tip[1] + (z - tip[1]) * d / (l || 1)] as Pair, d };
+      return { market: 'market' in h && h.market, p: [tip[0] + (x - tip[0]) * d / (l || 1), tip[1] + (z - tip[1]) * d / (l || 1)] as Pair, d };
     })
       .filter(({ p, d }) => d > 9 && d <= REACH && (p[0] - tip[0]) * on[0] + (p[1] - tip[1]) * on[1] > -.6 * d)
       .sort((a, b) => a.d - b.d);
     const goal = near.slice(0, 40).find(({ p, d }) => Array.from({ length: Math.ceil(d / 3) + 1 }, (_, i) => i / Math.ceil(d / 3))
       .every(t => open(tip[0] + (p[0] - tip[0]) * t, tip[1] + (p[1] - tip[1]) * t, STREET / 2 - .5)));
     if (!goal) continue;
-    const { p, d } = goal, along: Pair = [(p[0] - tip[0]) / d, (p[1] - tip[1]) / d];
-    // Close to the houses the forecourt runs all the way from the road to their doors.
-    const deep = d < 60 ? d / 2 + 2 : 13, centre: Pair = [p[0] - along[0] * (deep - 2), p[1] - along[1] * (deep - 2)];
+    const { p, d, market } = goal, along: Pair = [(p[0] - tip[0]) / d, (p[1] - tip[1]) / d];
+    // The forecourt runs all the way from the road to their doors.
+    const deep = d / 2 + 2, centre: Pair = [p[0] - along[0] * (deep - 2), p[1] - along[1] * (deep - 2)];
     // A rectangle with well-rounded corners, square to the street.
     const court = Array.from({ length: 28 }, (_, i): Pair => {
       const a = i / 28 * Math.PI * 2, r = (v: number) => Math.sign(v) * Math.abs(v) ** .45, u = r(Math.cos(a)) * deep, v = r(Math.sin(a)) * 17;
       return [centre[0] + along[0] * u - along[1] * v, centre[1] + along[1] * u + along[0] * v];
     });
-    const around = boxes.filter(b => Math.hypot(b.centre[0] - p[0], b.centre[1] - p[1]) < 80);
-    const gate = around.length > 3 && around.reduce((n, b) => n + ('floors' in b ? b.floors : b.height / 3), 0) / around.length >= REBUILT;
+    // Only the village's own houses count, and the market never gets an archway.
+    const around = old.filter(b => Math.hypot(b.centre[0] - p[0], b.centre[1] - p[1]) < 80);
+    const gate = !market && around.length > 3 && around.reduce((n, b) => n + ('floors' in b ? b.floors : b.height / 3), 0) / around.length >= REBUILT;
     out.push({ cell, path: [tip, p], centre, court, along, gate });
   }
   return out;

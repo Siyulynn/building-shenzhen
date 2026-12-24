@@ -718,11 +718,11 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Squares with houses, roads, works or structures keep what they have. So does anything beside a drawn river.
 - All of it is illustrative. No claim places any of these, no name is given, and nothing can be selected, bought or saved. Zoning or paving the square replaces it at once.
 
-**Village entrances (3D and the close 2D map).** A paved road that stops within 200 m of market or village houses ends in an entrance. Dead ends away from old streets stay bare.
+**Village entrances (3D and the close 2D map).** A paved road that stops within 60 m of market or village houses ends in an entrance. Other dead ends stay bare: a longer link would be a strip across open ground.
 
-- The road keeps its full width to a square end. A narrow village street carries on from there to the nearest old house it can reach without crossing another building, water, a railway or unfinished works. If it can't reach any, nothing is drawn.
-- Where the street meets the houses there is a small forecourt, with a banyan and stalls if there is room. If the houses are within 60 m, the forecourt fills the whole gap.
-- Once the houses around it have mostly been rebuilt (four floors or more on average), an archway stands where the street leaves the road. It follows the houses, never a year, and carries no name. The market never gets one: the project's only notes on its gates are leads.
+- The road keeps its full width to a square end. A small forecourt fills the gap from there to the nearest old house it can reach without crossing another building, water, a railway or unfinished works. If it can't reach any, nothing is drawn.
+- The forecourt has a banyan and stalls if there is room.
+- Once the houses around it have mostly been rebuilt (four floors or more on average), an archway stands where the forecourt leaves the road. It follows the houses, never a year, and carries no name. The market never gets one: the project's only notes on its gates are leads.
 - Modern Shenzhen villages suggested this arrangement. It is illustrative, with no claim, and drawing only: frontage, reach and cost don't change.
 
 **Trees (3D).** Besides the two general shapes and the park's lychee trees, there are three kinds, each tied to a place:
