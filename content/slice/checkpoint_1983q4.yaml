@@ -26,10 +26,29 @@
   measure: slice.resident_pop
   applies_as: growth
   growth: { from: phase1.pop.city.resident.1979, to: phase1.pop.city.resident.1983 }
-  note: A citywide multiple, a looser guide than the SEZ one.
+  growth_band: [1, 2]                       # design_note: the slice is the urban core, so it grows at least as fast as the whole city
+  note: A citywide multiple, held down by rural Bao'an, and a looser guide than the SEZ one.
   claims:
     - { id: phase1.pop.city.resident.1979, use: calibration_target }
     - { id: phase1.pop.city.resident.1983, use: calibration_target }
+
+- id: band.1983q4.town_residents_growth
+  measure: slice.resident_pop.town
+  applies_as: growth
+  growth: { from: phase1.pop.sez.period_nonagricultural.1979, to: phase1.pop.sez.period_nonagricultural.1983 }
+  note: The game's townspeople and skilled families beside the SEZ's non-agricultural residents (needs-and-mood §4).
+  claims:
+    - { id: phase1.pop.sez.period_nonagricultural.1979, use: calibration_target }
+    - { id: phase1.pop.sez.period_nonagricultural.1983, use: calibration_target }
+
+- id: band.1983q4.temporary_to_settled
+  measure: slice.temporary_over_settled
+  applies_as: ratio_band
+  ratio: { numerator: phase1.pop.sez.period_temporary.1983, denominator: phase1.pop.sez.period_resident.1983 }
+  tolerance: [0.5, 1.5]                     # design_note
+  claims:
+    - { id: phase1.pop.sez.period_temporary.1983, use: calibration_target }
+    - { id: phase1.pop.sez.period_resident.1983, use: calibration_target }
 
 - id: band.1983q4.slice_gdp
   measure: slice.gdp_nominal.year
@@ -77,9 +96,9 @@
   factor: 2                                 # exports ÷ GDP at least doubles from the first year to the last
   claims: []
 
-- id: band.1983q4.design.village_outgrows_planned
+- id: band.1983q4.design.village_outgrows_dormitories
   applies_as: design_band
-  check: village_outgrows_planned           # village rental floor grows more than state flats and dormitories
+  check: village_outgrows_dormitories       # migrants live mostly in the villages: their rental floor grows more than dormitories
   claims: []
 
 - id: band.1983q4.design.deficit_before_visit

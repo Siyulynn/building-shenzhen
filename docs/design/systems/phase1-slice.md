@@ -1386,7 +1386,7 @@ The report says pass or fail honestly. A failing band is a finding for M6b, neve
 - **The design bands** of §9.2 are records in `checkpoint_1983q4.yaml` (`applies_as: design_band`, a `check` id and its numbers). They are computed from the run's history:
   - `residents_multiply`: the end-1983 ÷ end-1979 residents multiple lies within `range`;
   - `exports_outgrow_gdp`: the last year's exports ÷ GDP is at least `factor` × the first year's (or the first year's is 0 and the last is above 0);
-  - `village_outgrows_planned`: completed village rental floor grows more than planned housing (state flats and dormitories) between end-1979 and end-1983;
+  - `village_outgrows_dormitories`: completed village rental floor grows more than workers' dormitories between end-1979 and end-1983 (until 2026-12-24 it also counted state flats, needs-and-mood §4);
   - `deficit_before_visit`: some month before the visit has revenue below obligations due. The report names the year;
   - `readiness_moves_wave`: checked across runs. Golden runs whose readiness differs at the SEZ's opening also differ in first-wave cards;
   - `stall_after_credit`: **not checkable** in the slice, because step 1 has no credit series. The report shows it as `not_checkable` with that reason.

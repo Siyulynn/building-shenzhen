@@ -2,6 +2,7 @@
  * Measures, plausibility bands and the exit-criteria checks (phase1-slice.md §5.9, §9). Pure: the caller reads the
  * band files and the claims; a claim's value is resolved here at check time and never copied into content.
  */
+import { FLAT_KINDS } from './enums.js';
 import { DEFICIT_CARD, type Loan } from './fiscal.js';
 import type { SliceParams } from './params.js';
 import type { MeasuredPlay } from './play.js';
@@ -13,6 +14,7 @@ import { formatYM, parseYM, type YM } from './ym.js';
 
 export const MEASURES = [
   'slice.resident_pop', 'slice.resident_pop.nonlocal', 'slice.present_pop.temporary', 'slice.employed',
+  'slice.resident_pop.town', 'slice.temporary_over_settled',
   'slice.gdp_nominal.year', 'slice.gdp_nominal.trailing_4q', 'slice.exports_usd.year', 'slice.exports_usd.trailing_4q',
   'city.general.spending_over_revenue.year', 'city.general.spending_over_revenue.trailing_4q',
 ] as const;
@@ -29,6 +31,12 @@ export function measure(s: GameState, name: string, p: SliceParams): number {
     case 'slice.resident_pop.nonlocal':
       return s.pops.reduce((a, g) => a + (g.registration === 'nonlocal' ? g.stayedSixMonths : 0), 0);
     case 'slice.present_pop.temporary': return s.pops.reduce((a, g) => a + (g.registration === 'nonlocal' ? g.present : 0), 0);
+    // needs-and-mood §4: townspeople and skilled families, and the temporary people beside everyone settled
+    case 'slice.resident_pop.town': return s.pops.reduce((a, g) => a + ((FLAT_KINDS as readonly string[]).includes(g.kind) ? g.stayedSixMonths : 0), 0);
+    case 'slice.temporary_over_settled': {
+      const settled = s.pops.reduce((a, g) => a + (g.registration === 'local' ? g.stayedSixMonths : 0), 0);
+      return settled > 0 ? s.pops.reduce((a, g) => a + (g.registration === 'nonlocal' ? g.present : 0), 0) / settled : 0;
+    }
     case 'slice.employed': return Object.values(h.employed).reduce((a, xs) => a + last(xs), 0);
     case 'slice.gdp_nominal.year': case 'slice.gdp_nominal.trailing_4q': return trailing(h.gdp);
     case 'slice.exports_usd.year': case 'slice.exports_usd.trailing_4q': return trailing(h.exports) / p.fiscal.forex.yuan_per_usd;
@@ -52,7 +60,7 @@ export interface BandRecord {
 export interface ClaimInfo { value?: unknown; status: string }
 export type Claims = ReadonlyMap<string, ClaimInfo>;
 
-export const DESIGN_CHECKS = ['residents_multiply', 'exports_outgrow_gdp', 'village_outgrows_planned', 'deficit_before_visit',
+export const DESIGN_CHECKS = ['residents_multiply', 'exports_outgrow_gdp', 'village_outgrows_dormitories', 'deficit_before_visit',
   'readiness_moves_wave', 'stall_after_credit'] as const;
 export type DesignCheck = (typeof DESIGN_CHECKS)[number];
 
@@ -102,15 +110,15 @@ export interface CheckRun {
 const within = (v: number, [lo, hi]: [number, number]) => v >= lo && v <= hi;
 const res = (ok: boolean): 'pass' | 'fail' => (ok ? 'pass' : 'fail');
 
-/** Village rental floor and planned housing (state flats and dormitories), completed, in m². */
-export function housingFloor(s: GameState): { village: number; planned: number } {
-  let village = 0, planned = 0;
+/** Village rental floor and workers' dormitories, completed, in m². */
+export function housingFloor(s: GameState): { village: number; dormitory: number } {
+  let village = 0, dormitory = 0;
   for (const b of s.blocks) for (const c of b.cohorts) {
     if (c.stage !== 'completed') continue;
     if (c.archetype === 'village_rental') village += c.m2;
-    else if (c.archetype === 'state_flats' || c.archetype === 'dormitory') planned += c.m2;
+    else if (c.archetype === 'dormitory') dormitory += c.m2;
   }
-  return { village, planned };
+  return { village, dormitory };
 }
 
 function designBand(r: BandRecord, run: CheckRun, base: GameState | undefined, end: GameState): Omit<BandResult, 'claims' | 'id' | 'kind'> {
@@ -141,10 +149,10 @@ function designBand(r: BandRecord, run: CheckRun, base: GameState | undefined, e
     return { result: res(s0 === 0 ? s1 > 0 : s1 >= r.factor * s0), value: s0 > 0 ? s1 / s0 : (s1 > 0 ? Infinity : 0),
       range: [r.factor, Infinity], note: `exports ÷ GDP ${s0.toFixed(4)} → ${s1.toFixed(4)}` };
   }
-  if (check === 'village_outgrows_planned') {
+  if (check === 'village_outgrows_dormitories') {
     const a = housingFloor(base), b = housingFloor(end);
-    const dv = b.village - a.village, dp = b.planned - a.planned;
-    return { result: res(dv > dp && dv > 0), value: dv, note: `village rental +${dv} m², planned housing +${dp} m²` };
+    const dv = b.village - a.village, dd = b.dormitory - a.dormitory;
+    return { result: res(dv > dd && dv > 0), value: dv, note: `village rental +${dv} m², dormitories +${dd} m²` };
   }
   throw new Error(`${r.id}: unknown design check ${r.check}`);
 }

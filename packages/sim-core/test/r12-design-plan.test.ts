@@ -139,7 +139,7 @@ describe('R12 the historical plan follows the design map', () => {
     }
   });
 
-  it('recreates the 1984 checkpoint through sim-core and round-trips cleanly as a v9 save', () => {
+  it('recreates the 1984 checkpoint through sim-core and round-trips cleanly as a save', () => {
     const steps = createTickSteps(params, slice.tick);
     const rng = new Rng(1);
     const rec = playQuarters(createInitialState(slice.init), rng, steps, policyNamed('historical_prologue', params, 1, slice.tick));
@@ -166,7 +166,7 @@ describe('R12 the historical plan follows the design map', () => {
     for (const c of wide) for (const n of [c - 1, c + 1, c - w, c + w]) if ((classes.get(n) ?? 'track') !== 'track') wide.add(n);
     expect(wide.has(389 + 377 * w)).toBe(true);
     expect([391, 392, 393, 394, 395, 396].map((x) => classes.get(x + 375 * w))).toEqual(Array(6).fill('avenue'));
-    // The 1984 checkpoint serializes and reloads identically as a v9 save
+    // The 1984 checkpoint serializes and reloads identically as a save
     const saved = saveGame(end, rng, content);
     expect(saved.header.version).toBe(SAVE_VERSION);
     const json = saveToJson(saved);

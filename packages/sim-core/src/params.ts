@@ -129,6 +129,13 @@ export interface HouseholdParams {
     unemployment_push: number;                      // share of the unemployed who leave in a month, as a share of the group
     public_posts: { per_person: number; from_people: number };   // state posts per person present above `from_people`
     flats: { response: number; budget_share: number; build_months: number };   // what the city starts in a month
+    /** Absent: no state organisation moves in. */
+    organisations?: {
+      growth_month: number;                         // posts that want to come in a month, as a share of the state posts here
+      waiting_months: number;                       // at most this many months' posts wait; the rest go to another city
+      tax_rate: number;                             // the city's tax on the value added of their filled posts
+      flats_response: number; build_months: number; // share of their missing flats they start in a month, and how long those take
+    };
   };
 }
 
@@ -398,6 +405,15 @@ export function validateParams(raw: unknown): SliceParams {
       ['skilled_share', fam.skilled_share], ['unemployment_push', fam.unemployment_push], ['public_posts.per_person', fam.public_posts.per_person],
       ['flats.response', fam.flats.response], ['flats.budget_share', fam.flats.budget_share]] as const) {
       if (!(v >= 0 && v <= 1)) throw new Error(`params: households.families.${k} must be between 0 and 1`);
+    }
+    const O = fam.organisations;
+    if (O) {
+      for (const [k, v] of [['growth_month', O.growth_month], ['flats_response', O.flats_response], ['tax_rate', O.tax_rate]] as const) {
+        if (!(v >= 0 && v <= 1)) throw new Error(`params: households.families.organisations.${k} must be between 0 and 1`);
+      }
+      for (const [k, v] of [['waiting_months', O.waiting_months], ['build_months', O.build_months]] as const) {
+        if (!(v > 0)) throw new Error(`params: households.families.organisations.${k} must be positive`);
+      }
     }
     for (const k of fam.pull_sectors) if (!(SECTORS as readonly string[]).includes(k)) throw new Error(`params: households.families.pull_sectors names ${k}`);
   }

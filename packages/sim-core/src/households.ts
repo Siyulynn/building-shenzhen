@@ -41,7 +41,7 @@ export function flatBeds(s: GameState, area: number, p: SliceParams): { beds: nu
     people: s.pops.reduce((n, g) => n + (g.area === area && isFlatKind(g.kind) ? g.size : 0), 0) };
 }
 
-/** State posts beyond the start's (§4): public work grows with the people present, and each facility employs its staff. */
+/** State posts beyond the start's (§4): public work grows with the people present, each facility employs its staff, and organisations bring theirs. */
 export function publicPosts(s: GameState, p: SliceParams): Map<number, number> {
   const F = p.households?.families;
   const out = new Map<number, number>();
@@ -56,7 +56,15 @@ export function publicPosts(s: GameState, p: SliceParams): Map<number, number> {
     const area = staff > 0 ? s.areas.find((a) => a.access === 'playable' && a.cells.includes(x.cell))?.id : undefined;
     if (area !== undefined) out.set(area, (out.get(area) ?? 0) + staff);
   }
+  for (const x of s.labour.organisations?.posts ?? []) out.set(x.area, (out.get(x.area) ?? 0) + x.posts);
   return out;
+}
+
+/** The people a number of an organisation's posts brings: staff and their families, by kind (§4). */
+export function organisationPeople(posts: number, p: SliceParams): Record<FlatKind, number> {
+  const skilled = Math.round(posts * (p.households?.families?.skilled_share ?? 0));
+  return { urban_resident: Math.round((posts - skilled) / p.labour.participation.urban_resident),
+    skilled: Math.round(skilled / p.labour.participation.skilled) };
 }
 
 /** The month's births, growing up, deaths, departures and arrivals (§3, §4). The `needs` tick step, after migration. */
@@ -96,6 +104,15 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
   }
 
   // 3. arrivals: open posts draw families, who come only where a road-linked area has a free flat
+  const move = (area: number, kind: FlatKind, n: number, reason: string) => {
+    if (n <= 0) return;
+    const g = groupFor(s, area, kind), x = lifeStages(g, p), kids = lifeStages({ kind, size: n }, p);
+    g.smallChildren = x.smallChildren + kids.smallChildren;
+    g.pupils = x.pupils + kids.pupils;
+    g.size += n; g.underSix[0] += n; g.present = g.size;
+    flow(g, n, 0, reason);
+  };
+  const spare = new Map<number, number>();                 // flats left when the waiting families have had theirs
   const classOf = reachClasses(s, network);
   const housing = s.housing.map((m) => m.area);
   for (const m of s.housing) delete m.waiting;
@@ -111,9 +128,10 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
       urban_resident: (sum(statePosts) - skilledPosts + sum(otherPosts)) / p.labour.participation.urban_resident,
       skilled: skilledPosts / p.labour.participation.skilled };
     const total = Math.round(wanted.urban_resident + wanted.skilled);
-    if (total === 0) continue;
     const free = members.map((a) => { const x = flatBeds(s, a, p); return Math.max(0, x.beds - x.people); });
     const room = sum(free);
+    largestRemainder(Math.max(0, room - total), free).forEach((n, i) => spare.set(members[i]!, n));
+    if (total === 0) continue;
     // who has no flat to come to: shown where the posts are, and what the city's flats answer next month
     largestRemainder(Math.max(0, total - room), members.map((_, i) => statePosts[i]! + otherPosts[i]!)).forEach((n, i) => {
       if (n > 0) s.housing.find((m) => m.area === members[i])!.waiting = n;
@@ -124,18 +142,33 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
       const split = largestRemainder(byKind[ki]!, free);
       members.forEach((a, i) => {
         const n = Math.min(split[i]!, free[i]!);
-        if (n <= 0) return;
-        const g = groupFor(s, a, kind), x = lifeStages(g, p), kids = lifeStages({ kind, size: n }, p);
         free[i]! -= n;
-        g.smallChildren = x.smallChildren + kids.smallChildren;
-        g.pupils = x.pupils + kids.pupils;
-        g.size += n; g.underSix[0] += n; g.present = g.size;
-        flow(g, n, 0, 'family_arrival');
+        move(a, kind, n, 'family_arrival');
       });
     });
   }
 
-  // 4. the owner-housing count at the end of the month, as migration does for the rental pool
+  // 4. state organisations: they want to come as the state's work here grows, and move in where flats are left over,
+  // each post with its holder and the holder's family
+  const O = F.organisations;
+  if (O) {
+    const org = s.labour.organisations ??= { posts: [], waiting: 0 };
+    const wish = s.labour.jobs.reduce((n, r) => n + (r.sector === 'state' ? r.jobs : 0), 0) * O.growth_month;
+    org.waiting = Math.max(org.waiting, Math.min(org.waiting + stochRound(wish, ctx.rng), Math.ceil(wish * O.waiting_months)));
+    const perPost = F.skilled_share / p.labour.participation.skilled + (1 - F.skilled_share) / p.labour.participation.urban_resident;
+    for (const [area, beds] of [...spare].sort((a, b) => a[0] - b[0])) {
+      let posts = Math.min(org.waiting, Math.floor(beds / perPost));
+      let people = organisationPeople(posts, p);
+      if (posts > 0 && people.urban_resident + people.skilled > beds) people = organisationPeople(--posts, p);   // rounding
+      if (posts <= 0) continue;
+      org.waiting -= posts;
+      const row = org.posts.find((x) => x.area === area);
+      if (row) row.posts += posts; else { org.posts.push({ area, posts }); org.posts.sort((a, b) => a.area - b.area); }
+      for (const kind of FLAT_KINDS) move(area, kind, people[kind], 'organisation');
+    }
+  }
+
+  // 5. the owner-housing count at the end of the month, as migration does for the rental pool
   for (const m of s.housing) {
     m.occupants.local = s.pops.reduce((n, g) => n + (g.area === m.area && (g.registration !== 'nonlocal') ? g.size : 0), 0);
   }

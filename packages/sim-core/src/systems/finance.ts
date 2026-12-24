@@ -86,6 +86,15 @@ export function finance(p: SliceParams, fc: FiscalContent) {
       revenue += post(s, 'tax', 'general', staffed * p.gdp.base_va_per_job_month.services * p.growth.services.tax_rate
         * P.collection_efficiency * r.tax.local_share, 'tax.services');
     }
+    const orgs = s.labour.organisations, orgTax = p.households?.families?.organisations?.tax_rate ?? 0;   // needs-and-mood §4
+    if (orgs && orgTax > 0) {
+      let staffed = 0;
+      for (const o of orgs.posts) {
+        const row = s.labour.jobs.find((x) => x.area === o.area && x.sector === 'state');
+        if (row && row.jobs > 0) staffed += o.posts * (row.filled / row.jobs);
+      }
+      revenue += post(s, 'tax', 'general', staffed * p.gdp.base_va_per_job_month.state * orgTax * P.collection_efficiency * r.tax.local_share, 'tax.organisations');
+    }
     revenue += post(s, 'tax', 'general', P.county_base_revenue_per_month, 'tax.county_base');
     revenue += post(s, 'grant', 'general', (P.provincial_base_grant_per_year / 12) * grantFactor(r, s.date)
       * modifierFactor(s, 'grant'), 'grant.provincial_base');   // R22 (§5.8): cut for a year after a failed review

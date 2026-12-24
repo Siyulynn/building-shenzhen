@@ -1,7 +1,7 @@
 /** needs-and-mood.md §3, §4: families are born, grow up, move in and out, and live in flats the city pays for. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  FLAT_KINDS, POP_KINDS, Rng, households, applyZoneAction, createInitialState, createTickSteps, flatBeds, lifeStages, loadGame, policyNamed, publicPosts,
+  FLAT_KINDS, POP_KINDS, Rng, households, applyZoneAction, createInitialState, createTickSteps, flatBeds, lifeStages, loadGame, policyNamed, publicPosts, organisationPeople,
   saveGame, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent, type SliceParams,
 } from '../src/index.js';
 import { playQuarters } from '../src/index.js';
@@ -30,7 +30,8 @@ function month(s: GameState, openPosts: number, p: SliceParams = P, seed = 1): S
   households(p, slice.tick.network)({ state: s, events, rng: new Rng(seed).stream('needs'), raise: () => { throw new Error('no cards here'); } } as unknown as Parameters<ReturnType<typeof households>>[0]);
   return events;
 }
-const still: SliceParams = { ...P, households: { ...P.households!, families: { ...F, birth_month: 0, death_month: 0, unemployment_push: 0 } } };
+const { organisations: _none, ...without } = F;
+const still: SliceParams = { ...P, households: { ...P.households!, families: { ...without, birth_month: 0, death_month: 0, unemployment_push: 0 } } };
 
 describe('growing up', () => {
   it('leaves the 1979 labour force where it was', () => {
@@ -99,6 +100,9 @@ describe('family zones', () => {
     expect(people(withFlats, FLAT_KINDS)).toBeGreaterThan(people(without, FLAT_KINDS) + 500);
     expect(flatSpend(withFlats)).toBeGreaterThan(0);
     expect(flatSpend(without)).toBe(0);
+    // state organisations build most of the flats, and the city pays for none of theirs
+    const theirs = withFlats.blocks.flatMap((b) => b.cohorts).filter((c) => c.builder === 'organisation');
+    expect(theirs.reduce((n, c) => n + c.m2, 0)).toBeGreaterThan(0);
     const built = withFlats.blocks.flatMap((b) => b.cohorts).filter((c) => c.builder === 'city');
     expect(built.length).toBeGreaterThan(0);
     // each start is paid once, rounded to the yuan
@@ -107,6 +111,43 @@ describe('family zones', () => {
   it('survive a save, with their children and flats', () => {
     const { state } = loadGame(saveGame(withFlats, new Rng(9), content));
     expect(state).toEqual(withFlats);
+  });
+});
+
+describe('state organisations', () => {
+  const O = F.organisations!;
+  const calm: SliceParams = { ...still, households: { ...still.households!, families: { ...still.households!.families!, organisations: O } } };
+  /** A month with the state posts all filled, so only the organisations can bring anyone. */
+  const full = (s: GameState, p = calm) => {
+    s.labour.jobs = [{ area: 1, sector: 'state', jobs: 5000, filled: 5000 }];
+    const events: SimEvent[] = [];
+    households(p, slice.tick.network)({ state: s, events, rng: new Rng(1).stream('needs'), raise: () => { throw new Error('no cards here'); } } as unknown as Parameters<ReturnType<typeof households>>[0]);
+    return events;
+  };
+  const posts = (s: GameState) => s.labour.organisations!.posts.reduce((n, x) => n + x.posts, 0);
+
+  it('bring a post, its holder and the family together, into free flats only', () => {
+    const s = fresh(), town = people(s, FLAT_KINDS);
+    const events = full(s), came = people(s, FLAT_KINDS) - town;
+    expect(posts(s)).toBeGreaterThan(0);
+    expect(events.filter((e) => e.detail!.reason === 'organisation').reduce((n, e) => n + (e.detail!.inflow as number), 0)).toBe(came);
+    const want = organisationPeople(posts(s), P);
+    expect(Math.abs(came - want.urban_resident - want.skilled)).toBeLessThanOrEqual(s.areas.length);
+    for (const m of s.housing) { const x = flatBeds(s, m.area, P); if (events.some((e) => e.detail!.area === m.area && e.detail!.reason === 'organisation')) expect(x.people).toBeLessThanOrEqual(x.beds); }
+    expect([...publicPosts(s, P).values()].reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(posts(s));
+  });
+  it('wait when the flats run out, up to a limit', () => {
+    const s = fresh();
+    for (let i = 0; i < 60; i++) full(s);
+    const arrived = posts(s);
+    expect(s.labour.organisations!.waiting).toBe(Math.ceil(5000 * O.growth_month * O.waiting_months));
+    full(s);
+    expect(posts(s)).toBe(arrived);
+  });
+  it('stay away without their params', () => {
+    const s = fresh();
+    full(s, still);
+    expect(s.labour.organisations).toBeUndefined();
   });
 });
 

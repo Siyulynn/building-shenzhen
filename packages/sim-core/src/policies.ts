@@ -177,16 +177,16 @@ const HISTORICAL_DESIGN: readonly (readonly [string, number, number, number, num
   ['shangbu-factories', 0, 56, 6, 2],                 // from the opening; the first zone's factories
   ['luohu-support', 0, 12, 4, 2],                     // Luohu's trading frontage, from the first servicing package
   ['luohu-high', 0, 12, 4, 2],                        // the commercial core, once its avenue and gate allow
-  ['shangbu-housing', 10, 37, 4, 1],                  // the later programme: the housing blocks
-  ['luohu-housing', 10, 24, 4, 1],                    // the rest of the Luohu package
-  ['hubei-housing', 11, 32, 4, 1],                    // the Hubei frontage
+  ['shangbu-housing', 4, 37, 4, 2],                   // the housing blocks, from when housing can be zoned
+  ['luohu-housing', 4, 24, 4, 2],                     // the rest of the Luohu package
+  ['hubei-housing', 8, 32, 4, 2],                     // the Hubei frontage
   ['shangbu-works', 12, 8, 2, 1],                     // earthworks north of the factories
   ['huangbeiling-works', 12, 15, 3, 1],               // the eastern works
   ['luohu-works', 12, 3, 1, 1],                       // Guomao's site, floors starting
   ['bagualing', 18, 6, 2, 1],                         // earthworks begun, named later
   ['shangbu-edge', 0, 0, 0, 0]];                      // retained farm: never formed
 /** The design zones the historical plan builds family flats in (needs-and-mood §4): a design note, not a sourced use. */
-const FAMILY_ZONES: readonly string[] = ['luohu-housing'];
+const FAMILY_ZONES: readonly string[] = ['luohu-housing', 'shangbu-housing', 'hubei-housing'];
 const designZones = (list: readonly (readonly [string, number, number, number, number])[]): DesignZonePlan[] =>
   list.map(([id, from_turn, service, rate, weight]) => {
     const z = DESIGN_PLAN_ZONES.find((x) => x.id === id);
@@ -223,8 +223,8 @@ const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[396, 376], [400, 376]], class: 'avenue' },
   { path: DESIGN_ROADS[2]!, class: 'avenue' },
   { path: DESIGN_ROADS[4]!, class: 'avenue' },
+  { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link
   { path: [[400, 377], [400, 381]], class: 'street' },
-  { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link, last: earlier, it tips the village-rental band
 ];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);

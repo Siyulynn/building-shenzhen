@@ -1,6 +1,6 @@
 # Needs and mood
 
-**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build steps 1 and 2 (§10) are built; nothing else is. The numbers of step 2 are tuned against the 20 historical checks; the rest are placeholders.
+**Status:** Phase 2, Stage 1 (`PLAN.md` §10). On 2026-12-24 the user chose families whose children grow up, and family flats that the player zones and the city pays for. It also takes in the user's fuller proposal of the same day, [`population-and-needs.md`](../proposals/population-and-needs.md): §12 says what was kept and what changed. Build steps 1 and 2, with 2b, (§10) are built; nothing else is. The numbers of step 2 are tuned against the historical checks; the rest are placeholders.
 
 **The rule it adds:** families judge the city by what they can get, and they come, stay or leave because of it.
 
@@ -48,8 +48,9 @@ Groups stay per area and kind, never individuals. That is under 100 rows.
 ## 4. Homes and jobs for families
 
 - **Bed pool.** `skilled` uses `local` beds, so it is not one of `MIGRANT_KINDS`: every migrant kind sleeps in the `rental` pool. It gets its own arrival rule in the `needs` step, which runs after migration.
-- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (5%) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
+- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (2%) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
 - **Arrivals.** Families come for open state and service posts (`pull_sectors`) and only into a free flat in the same road-linked area. A share of the state posts (`skilled_share`) calls for skilled people. Those without a flat are recorded as `waiting`, which is what the city builds for. From step 4 mood also counts.
+- **State organisations** (step 2b, the user's choice on 2026-12-24). State offices and firms want to come as the state's work here grows: each month new posts worth `growth_month` of the state posts in place, with at most `waiting_months` of them waiting. An organisation needs flats. It builds them in the family zones with its own money and contractors, then moves in with its posts, its staff and their families together. It takes only flats the waiting families leave. Its filled posts add to GDP and pay the city `tax_rate` of their value. This is what makes the settled town grow, so the family land the player zones and forms sets the pace.
 - **Leaving.** A small share of the families of the unemployed leaves each month (`unemployment_push`).
 - **Posts.** Public buildings open real posts for their `staff`. Office posts grow by `public_posts.per_person` for each person above the 1979 town, so the opening adds none. A post that also has a payroll obligation is paid once.
 
@@ -146,6 +147,7 @@ One change each, and each leaves the game playable.
 
 1. **Count children** and show them. No balance change. *Built.*
 2. **Flats, posts, births, and families who come and leave.** Recalibrate against the 20 checks and explain every golden run that moves. *Built;* figures in the [tuning log](../m6-tuning-log.md).
+   - **2b. State organisations move in,** so that the settled town grows as the record says. *Built.*
 3. **Scores, coverage and mood,** shown but without effect.
 4. **Mood acts** on families and on factory output.
 5. **Clinic, hospital, park, market, library, cultural centre,** with previews.
