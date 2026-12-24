@@ -16,6 +16,8 @@ export interface SliceParams {
     turnover_month: number;          // R4 (§5.11): share of each job row's migrant holders who quit to idle each month
     jobs_per_crew_unit: number;      // R4 (§5.11): construction jobs per crew unit a project or works order uses
   };
+  /** needs-and-mood.md §3: the share of a kind's people who are children, by stage. Absent = no children are counted. */
+  households?: { small_children: Record<PopKind, number>; pupils: Record<PopKind, number> };
   migration: {
     inland_wage: number;
     inland_wage_growth_month?: number;   // R11b (§5.14): the outside benchmark's slower growth, so the gap widens
@@ -360,6 +362,16 @@ export function validateParams(raw: unknown): SliceParams {
   if (!p.eras?.length) throw new Error('params: eras is empty');
   need(p.labour.participation, POP_KINDS, 'labour.participation');
   need(p.labour.fill_order, SECTORS, 'labour.fill_order');
+  if (p.households) {
+    const H = p.households;
+    need(H.small_children, POP_KINDS, 'households.small_children');
+    need(H.pupils, POP_KINDS, 'households.pupils');
+    for (const k of POP_KINDS) {
+      if (H.small_children[k] < 0 || H.pupils[k] < 0 || H.small_children[k] + H.pupils[k] + p.labour.participation[k] > 1) {
+        throw new Error(`params: households: ${k}'s children and workers must be shares that sum to at most 1`);
+      }
+    }
+  }
   need(p.labour.wage_start, SECTORS, 'labour.wage_start');
   need(p.labour.wage_floor, SECTORS, 'labour.wage_floor');
   for (const s of SECTORS) for (const k of p.labour.fill_order[s]) {

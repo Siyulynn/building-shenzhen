@@ -1005,7 +1005,7 @@ Agreed 2026-12-24: finish the 1979–84 game, then make people's needs matter, t
   - Tune the money for zones that reach across roads; bring the zoomed-out 3D view inside its triangle limit; update the public build.
   - **Exit:** a person has played one full campaign.
 - **Stage 1, needs and mood.** Spec: [needs-and-mood.md](docs/design/systems/needs-and-mood.md).
-  - Work, housing, school, health and leisure; mood that changes who comes and who stays; clinics, hospitals, parks, markets and libraries; play on after the 1984 visit, marked as unfinished.
+  - Families whose children grow up; work, housing, school, health and leisure; mood that changes which families come and stay, and what factories make; family flats; clinics, hospitals, parks, markets and libraries; play on after the 1984 visit, marked as unfinished.
   - **Exit:** a city that skips schools and parks loses people, and one that overbuilds them runs out of money.
 - **Stage 2, traffic and goods.**
   - Monthly trip flows between areas, never individuals; goods and people share road space; seaports as a third kind of gateway; junction limits, buses, circles and overpasses ([junctions plan](docs/design/road-junctions-plan.md)). Futian opens.
