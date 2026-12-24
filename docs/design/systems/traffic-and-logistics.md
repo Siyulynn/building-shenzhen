@@ -286,18 +286,33 @@ Each step leaves the game playable. A step is shown before it is felt.
 
 | Step | What it adds | State |
 |---|---|---|
-| 1 | Journeys to work, school, services and the gateways on the real roads; rush-hour map; how people get to work | Built, shown only |
-| 2 | Traffic is felt: slow roads limit jobs, services and deliveries; widening and better crossings relieve them | Next |
-| 3 | Bus lines (§3.2, §4.3) | |
+| 1 | Journeys to work, school, services and the gateways on the real roads; rush-hour map; how people get to work | Built |
+| 2 | Traffic is felt: slow roads limit jobs, services and deliveries; widening relieves them | Built |
+| 3 | Bus lines (§3.2, §4.3) and better crossings (§3.1) | Next |
 | 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | |
 
-**Step 1** is [`traffic.ts`](../../../packages/sim-core/src/traffic.ts), gated by `params.traffic`, at the tail of tick step 9. It writes `state.traffic` and nothing else in the city reads it. Next month's choice between bicycle and ride uses last month's times. Every number in `params.traffic` is a placeholder.
+**Step 1** is [`traffic.ts`](../../../packages/sim-core/src/traffic.ts), gated by `params.traffic`, at the tail of tick step 9. It writes `state.traffic`. Next month's choice between bicycle and ride uses last month's times. Every number in `params.traffic` is a placeholder.
 
 Where it differs from the sections above, on purpose:
 
 - **Saved state (§3.4, §6).** It saves each stretch's loads and slowdown, each crossing's delay and each area's commute, not the time matrices, which follow from them. The field is optional, so the save version stays 14.
 - **Access points (§4.1).** One for each area's old settlement, each zone's middle and each gateway. Their cells never move; the road each uses is its nearest, worked out monthly. A facility uses the nearest point in its area.
-- **Barriers.** Inside one area, places whose roads don't join are walked between in a straight line, even across a river. Step 2 must fix this before travel time decides who can take a job.
+- **Barriers.** Inside one area, places whose roads don't join are walked between over dry land. Water and tidal flats stop people, and also stop a place from using a road on the far bank.
 - **Work (§4.2).** Pairs come from the jobs already held. Within a pair of areas, people are spread so homes and jobs keep their proportions and nearer pairs are likelier.
-- **Modes (§4.3).** On foot below 1 km, then bicycle or a ride in a work-unit van. Loads are fractions of a trip; whole trips matter once seats are counted. Traffic doesn't slow bicycles yet, so commute minutes mostly show distance.
+- **Modes (§4.3).** On foot below 1 km, then bicycle or a ride in a work-unit van. Loads are fractions of a trip; whole trips matter once seats are counted.
 - **Not counted yet:** bus vehicles, arriving migrants, Spring Festival travel and unserved trips.
+
+**Step 2** is `params.traffic.felt`; without it traffic is shown only. Last month's jams act on this month:
+
+| What | Rule |
+|---|---|
+| Bicycles | Slowed as vans are until getting off and pushing is quicker (2.4 times). Everyone queues at a crossing |
+| Jobs in other areas | Nearer ones are likelier, and none past `budget_min` (75 minutes). Of workers whose way has grown past it, `quit_far` give up each month. A job no road leads to is lost at once, before pay |
+| Services | Distance counts jammed kilometres as longer, so people use nearer ones or go without |
+| Work need | A mean way to work past 30 minutes takes 1% off per minute, at most 30% |
+| Firms' output | 1% lost for each minute jams add to their workers' way to work, at most a fifth |
+| Exports and inputs | On the way to its gateway, a load meets the fullest road or crossing: `1 / (1 + kappa × excess)` gets through, by period. The firm posts that many fewer jobs, as it does when a gateway is full |
+
+- **Jobs in the same area are still filled first** (§4.3 wants one match for all): that is the local preference, and areas are 2 to 6 km wide.
+- **The area pairs' times** run from the road nearest each area's middle, as the services' distances already did, not between access points.
+- **Building materials** are not held up by jams yet; that belongs with freight reservations in step 4.

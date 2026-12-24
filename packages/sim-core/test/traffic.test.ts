@@ -1,13 +1,14 @@
 /** traffic-and-logistics.md §8, step 1: journeys on the real roads, shown and not yet felt. */
 import { describe, expect, it } from 'vitest';
 import {
-  ROAD_CLASSES, Rng, TRIP_PURPOSES, accessPoints, assign, createInitialState, createTickSteps, freightContent, loadGame, playQuarters, policyNamed,
+  ROAD_CLASSES, Rng, LAND_COVER_CLASSES, areaDistances, bikeSlowness, cloneState, deliveryShare, lateLoss, roadClasses, setRoadClass, travelDistances, workScore, TRIP_PURPOSES, accessPoints, assign, createInitialState, createTickSteps, freightContent, loadGame, playQuarters, policyNamed,
   roadGraph, saveFromJson, saveGame, saveToJson, slowness, spread, trafficByCell, type Flow, type GameState, type RoadClass, type SliceParams,
 } from '../src/index.js';
 import { content, slice } from './fixtures.js';
 
 const P = slice.params, T = P.traffic!, W = 20;
 const off: SliceParams = { ...P }; delete off.traffic;
+const { felt: F, ...quiet } = T, shown: SliceParams = { ...P, traffic: quiet };   // step 1 alone
 const play = (p: SliceParams, policy: string, quarters: number) =>
   playQuarters(createInitialState(slice.init), new Rng(1), createTickSteps(p, slice.tick), policyNamed(policy, p, 1, slice.tick), quarters).quarterEnds.at(-1)!;
 const without = (s: GameState) => { const { traffic: _, ...rest } = s; return rest; };
@@ -74,9 +75,9 @@ describe('spreading people over homes and jobs', () => {
 });
 
 describe('a month of traffic in the slice', () => {
-  it('changes nothing else in the city, for any scripted city', () => {
-    expect(without(run)).toEqual(play(off, 'historical_prologue', 12));
-    expect(without(play(P, 'aggressive', 10))).toEqual(play(off, 'aggressive', 10));
+  it('changes nothing else in the city while it is only shown', () => {
+    expect(without(play(shown, 'historical_prologue', 12))).toEqual(play(off, 'historical_prologue', 12));
+    expect(without(play(shown, 'aggressive', 10))).toEqual(play(off, 'aggressive', 10));
   }, 60_000);
   it('sends every worker to work or says no road leads there', () => {
     const t = run.traffic!, held = (area: number) => run.labour.held.filter((h) => h.home === area).reduce((n, h) => n + h.n, 0);
@@ -117,5 +118,70 @@ describe('a month of traffic in the slice', () => {
     expect(back.state.traffic).toEqual(run.traffic);
     const go = (s: GameState, r: Rng) => playQuarters(s, r, createTickSteps(P, slice.tick), policyNamed('historical_prologue', P, 1, slice.tick), 2).final.traffic;
     expect(go(back.state, back.rng)).toEqual(go(run, rng));
+  });
+});
+
+describe('what travel does to the city (step 2)', () => {
+  const labourOf = (p: SliceParams) => createTickSteps(p, slice.tick).find((x) => x.name === 'labour')!;
+  const travelOf = (p: SliceParams) => createTickSteps(p, slice.tick).find((x) => x.name === 'needs')!;
+  const go = (s: GameState, st: { run(c: any): void }) => { const x = cloneState(s); st.run({ state: x, events: [], rng: new Rng(5).stream('test'), raise: () => { throw new Error('no card'); } }); return x; };
+  /** Every road as slow as it gets, or free. */
+  const jam = (s: GameState, slow: number, delay: number) => { const x = cloneState(s); x.traffic!.roads = x.traffic!.roads.map((r) => ({ ...r, slow: r.slow.map((d) => d.map(() => slow)) })); x.traffic!.crossings = x.traffic!.crossings.map((c) => ({ ...c, delay: c.delay.map(() => delay) })); return x; };
+  const away = (s: GameState) => s.labour.held.filter((h) => h.home !== h.area).reduce((n, h) => n + h.n, 0);
+
+  it('measures free roads by their length, and jammed ones as longer, never slower than pushing the bicycle', () => {
+    const N = slice.tick.network, free = jam(run, 1, T.crossing.delay_min), full = jam(run, 21, T.crossing.delay_min);
+    const km = areaDistances(run, N), a = travelDistances(free, P, N, 'work'), b = travelDistances(full, P, N, 'work'), most = T.speed_kmh.bike / T.speed_kmh.walk;
+    let pairs = 0;
+    for (const [from, row] of km) for (const [to, d] of row) if (to !== from) { pairs++; expect(a.get(from)!.get(to)).toBeCloseTo(d); expect(b.get(from)!.get(to)).toBeCloseTo(d * most); }
+    expect(pairs).toBeGreaterThan(5);
+    expect(bikeSlowness(1.5, T)).toBe(1.5);
+  });
+  it('conserves workers and never fills a post twice, jammed or not', () => {
+    for (const s of [run, jam(run, 21, 6)]) {
+      const x = go(s, labourOf(P));
+      for (const r of x.labour.jobs) {
+        expect(r.filled).toBeLessThanOrEqual(r.jobs);
+        expect(x.labour.held.filter((h) => h.area === r.area && h.sector === r.sector).reduce((n, h) => n + h.n, 0)).toBe(r.filled);
+      }
+      for (const g of x.pops) expect(Object.values(g.employed).reduce((n, k) => n + k, 0)).toBeLessThanOrEqual(g.size);
+    }
+  });
+  it('makes people give up jobs the jams have put out of reach', () => {
+    const near = { ...P, traffic: { ...T, felt: { ...F!, budget_min: 20 } } };
+    expect(away(run)).toBeGreaterThan(0);
+    expect(away(go(jam(run, 21, 6), labourOf(near)))).toBeLessThan(away(go(jam(run, 1, 0.3), labourOf(near))));
+  });
+  it('takes a job no road leads to away before anyone is paid', () => {
+    const x = cloneState(run), h = x.labour.held.find((q) => q.home !== q.area)!;
+    h.area = 6; h.sector = 'services';                           // Huangbeiling: no road at all
+    const y = go(x, labourOf(P));
+    expect(y.labour.held.some((q) => q.home !== 6 && q.area === 6)).toBe(false);
+  });
+  it('tires people whose way to work is long', () => {
+    const g = run.pops.find((q) => q.kind === 'urban_resident' && q.needs)!, at = (minutes: number) => { const x = cloneState(run); x.traffic!.commute = x.traffic!.commute.map((c) => ({ ...c, minutes })); return workScore(x, g, P); };
+    expect(at(F!.tired_from_min)).toBeCloseTo(at(5));
+    expect(at(F!.tired_from_min + 10)).toBeCloseTo(at(5) * (1 - 10 * F!.tired_per_min));
+    expect(at(500)).toBeCloseTo(at(5) * (1 - F!.tired_max));
+  });
+  it('costs firms goods and working time in a jam, and widening the jammed road wins them back', () => {
+    // the historical city jams at the old town by 1983; the same month with that road wide
+    const busy = play(P, 'historical_prologue', 17), wide = cloneState(busy), classes = roadClasses(busy, slice.tick.network!);
+    for (const c of classes.keys()) setRoadClass(wide, c, 'avenue');
+    const a = go(busy, travelOf(P)).traffic!, b = go(wide, travelOf(P)).traffic!;
+    const late = (t: typeof a) => Math.max(0, ...t.late.map((x) => x.minutes)), held = (t: typeof a) => Math.min(1, ...t.delivery.map((x) => x.share));
+    expect(late(a)).toBeGreaterThan(3); expect(late(b)).toBeLessThan(late(a) / 3);
+    expect(held(a)).toBeLessThan(0.95); expect(held(b)).toBeGreaterThan(held(a));
+    const worst = a.late.reduce((x, y) => (y.minutes > x.minutes ? y : x));
+    expect(lateLoss(a, T, worst.area)).toBeCloseTo(Math.min(F!.late_max, F!.late_per_min * worst.minutes));
+    expect(lateLoss(a, quiet, worst.area)).toBe(0);
+    const d = a.delivery[0]!, at = a.access.find((x) => x.id === d.at)!;
+    expect(deliveryShare(a, at.area!, at.zone, d.gateway)).toBe(d.share);
+    expect(deliveryShare(undefined, 1, undefined, d.gateway)).toBe(1);
+  }, 60_000);
+  it('never walks across water: with none but wet land off the roads, more workers are cut off', () => {
+    const lc = slice.tick.landcover!, wet = { ...lc, classOf: lc.classOf.slice().fill(LAND_COVER_CLASSES.indexOf('water')) };
+    const cut = (landcover: typeof lc) => go(run, createTickSteps(P, { ...slice.tick, landcover }).find((x) => x.name === 'needs')!).traffic!.commute.reduce((n, c) => n + c.cutOff, 0);
+    expect(cut(wet)).toBeGreaterThan(cut(lc));
   });
 });

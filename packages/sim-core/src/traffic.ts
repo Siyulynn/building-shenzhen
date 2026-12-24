@@ -1,17 +1,18 @@
 /**
  * Who travels where, how, and how full that leaves the roads (traffic-and-logistics.md §8, step 1). It runs at the tail
- * of tick step 9, reads the finished month and writes only `state.traffic`. Nothing else reads that yet, except next
- * month's own estimate of how long the roads take. No RNG.
+ * of tick step 9, reads the finished month and writes only `state.traffic`. With `params.traffic.felt` (step 2) next
+ * month's jobs, services, moods and deliveries read it; without, only next month's own estimate does. No RNG.
  */
 import { SERVICE_NEEDS, isMigrant, type PopKind, type Sector } from './enums.js';
 import { Heap, areaGrid, firmFreight, freightNetwork, gatewayFor, roadClasses, type FreightContent } from './freight.js';
-import { areaDistances, catchment } from './needs.js';
-import { apartOf, pairKey, roadJoins, type RoadsApart } from './network.js';
+import { needsBridge, type LandCover } from './landcover.js';
+import { catchment, travelDistances } from './needs.js';
+import { apartOf, roadJoins, type RoadsApart } from './network.js';
 import { FACILITY_STOCK, ROAD_CLASSES, type RoadClass, type SliceParams, type TrafficParams } from './params.js';
 import type { GameState, Zone } from './state.js';
 import type { TickContext } from './step.js';
 import { isOpen } from './systems/industry.js';
-import { PERIODS, TRIP_PURPOSES, type AccessPoint, type CommuteRow, type Period, type RoadLoad, type TrafficState, type TravelMode, type TripPurpose } from './traffic-state.js';
+import { PERIODS, TRIP_PURPOSES, bikeSlowness, hopSlowness, queueMinutes, type AccessPoint, type CommuteRow, type Period, type RoadLoad, type TrafficState, type TravelMode, type TripPurpose } from './traffic-state.js';
 import { cellsOfRuns } from './zones.js';
 
 const KM = 0.1;                                              // 100 m cells
@@ -153,14 +154,34 @@ function middle(z: Zone, s: GameState): number {
   return nearest(cells, Math.round(y) * w + Math.round(x), w)!;
 }
 
-/** Each point's nearest road cell: anywhere in its area for an old settlement, within reach for a zone, in the yard for a gateway. */
-function attach(s: GameState, p: TrafficParams, fc: FreightContent, points: readonly AccessPoint[], roads: readonly number[]): (number | undefined)[] {
-  const w = s.grid.width, areaOf = areaGrid(s);
+/** Steps from a cell over dry land, breadth first and lower cells first: up to `reach` steps, inside `inside`, until `stop` says so. */
+function wander(from: number, s: GameState, lc: LandCover | undefined, reach: number, inside: (c: number) => boolean, stop: (c: number) => boolean): Map<number, number> {
+  const W = s.grid.width, H = s.grid.height, steps = new Map([[from, 0]]);
+  for (let ring = [from], n = 0; ring.length; n++) {
+    if (n >= reach || ring.some(stop)) break;
+    const next: number[] = [];
+    for (const c of ring) for (const m of [c - W, c - 1, c + 1, c + W]) {
+      if (m < 0 || m >= W * H || Math.abs((m % W) - (c % W)) > 1 || steps.has(m) || !inside(m) || (!stop(m) && lc && needsBridge(lc, m))) continue;
+      steps.set(m, n + 1); next.push(m);
+    }
+    ring = next.sort((a, b) => a - b);
+  }
+  return steps;
+}
+/** Each point's nearest road over dry land: anywhere in its area for an old settlement, within reach for a zone, in the yard for a gateway. */
+function attach(s: GameState, p: TrafficParams, fc: FreightContent, points: readonly AccessPoint[], roads: ReadonlyMap<number, unknown>, lc?: LandCover): ({ cell: number; km: number } | undefined)[] {
+  const areaOf = areaGrid(s);
   return points.map((x) => {
-    const inArea = x.gateway === undefined && x.zone === undefined;
-    const near = nearest(inArea ? roads.filter((c) => areaOf[c] === x.area) : roads, x.cell, w);
-    const reach = inArea ? Infinity : x.gateway !== undefined ? fc.freight.yard_cells : p.access_reach_cells;
-    return near !== undefined && gap(near, x.cell, w) <= reach ? near : undefined;
+    if (x.gateway !== undefined) {
+      const near = nearest(roads.keys(), x.cell, s.grid.width), n = near === undefined ? Infinity : gap(near, x.cell, s.grid.width);
+      return n <= fc.freight.yard_cells ? { cell: near!, km: n * KM } : undefined;
+    }
+    const old = x.zone === undefined, mine = (c: number) => !old || areaOf[c] === x.area;
+    let found: { cell: number; km: number } | undefined;
+    for (const [cell, n] of wander(x.cell, s, lc, old ? Infinity : p.access_reach_cells, mine, (c) => roads.has(c) && mine(c))) {
+      if (roads.has(cell) && mine(cell) && (!found || n * KM < found.km || (n * KM === found.km && cell < found.cell))) found = { cell, km: n * KM };
+    }
+    return found;
   });
 }
 
@@ -209,33 +230,41 @@ function places(s: GameState, points: readonly AccessPoint[]) {
 const MODE = { walk: 0, bike: 1, ride: 2 } as const satisfies Record<TravelMode, number>;
 
 /** The tail of step 9: the month's journeys, the roads they fill and the time they take. */
-export function traffic(p: SliceParams, fc?: FreightContent) {
+export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
   const T = p.traffic;
   return (ctx: TickContext): void => {
     if (!T || !fc) return;
     const s = ctx.state, w = s.grid.width, apart = apartOf(s);
     const classes = roadClasses(s, fc.network), { access, nextAccessId } = accessPoints(s, fc);
-    const door = attach(s, T, fc, access, [...classes.keys()]);
-    const g = roadGraph(classes, w, apart, door.filter((c): c is number => c !== undefined));
-    const node = door.map((c) => (c === undefined ? undefined : g.at.get(c)!));
+    const door = attach(s, T, fc, access, classes, lc);
+    const g = roadGraph(classes, w, apart, door.flatMap((d) => (d ? [d.cell] : [])));
+    const node = door.map((d) => (d ? g.at.get(d.cell)! : undefined));
     const L = g.stretches.length * 2, hours = PERIODS.map((k) => T.hours_day[k] * T.days_month);
 
     // last month's times on the roads that are still there; a new road starts free (§2)
     const before = PERIODS.map((_, k) => lastTimes(s.traffic, g, T, k));
     const byKm = Float64Array.from({ length: L }, (_, l) => g.stretches[l >> 1]!.km);
     const starts = [...new Set(node.filter((n): n is number => n !== undefined))];
-    const shortWay = new Map(starts.map((n) => [n, shortest(g, byKm, n)])), quickWay = before.map((c) => new Map(starts.map((n) => [n, shortest(g, c, n)])));
+    const shortWay = new Map(starts.map((n) => [n, shortest(g, byKm, n)])), quickWay = before.map((c) => new Map(starts.map((n) => [n, shortest(g, c.cost, n)])));
 
-    const legs = access.map((x, i) => (door[i] === undefined ? 0 : gap(x.cell, door[i]!, w) * KM));
-    /** The way between two points in km, on foot or by bicycle; across the fields inside an area whose roads don't join. */
+    const legs = door.map((d) => d?.km ?? 0);
+    const fields = new Map<number, Map<number, number>>(), areaOf = areaGrid(s);
+    const onFoot = (a: number, b: number) => { if (!fields.has(a)) fields.set(a, wander(access[a]!.cell, s, lc, Infinity, (c) => areaOf[c] === access[a]!.area, () => false)); return fields.get(a)!.get(access[b]!.cell) ?? Infinity; };
+    /** The way between two points in km, on foot or by bicycle; across the fields, never across water, inside an area whose roads don't join. */
     const km = (a: number, b: number): number => {
       if (a === b) return T.local_km;
       const d = node[a] !== undefined && node[b] !== undefined ? shortWay.get(node[a]!)!.dist[node[b]!]! + legs[a]! + legs[b]! : Infinity;
       if (d < Infinity) return Math.max(d, T.local_km);
-      return access[a]!.area !== undefined && access[a]!.area === access[b]!.area ? Math.max(gap(access[a]!.cell, access[b]!.cell, w) * KM, T.local_km) : Infinity;
+      return access[a]!.area !== undefined && access[a]!.area === access[b]!.area ? Math.max(onFoot(a, b) * KM, T.local_km) : Infinity;
     };
     const onRoad = (a: number, b: number) => a !== b && node[a] !== undefined && node[b] !== undefined && shortWay.get(node[a]!)!.dist[node[b]!]! < Infinity;
-    const ownMinutes = (d: number) => (60 * d) / (d < T.bike_from_km ? T.speed_kmh.walk : T.speed_kmh.bike);
+    /** Minutes on foot or by bicycle, slowed by the jams and queues along the shortest road. */
+    const ownMinutes = (a: number, b: number, d: number, was: { slow: Float64Array; delay: Float64Array }) => {
+      if (d < T.bike_from_km) return (60 * d) / T.speed_kmh.walk;
+      let extra = 0, queued = 0;
+      if (T.felt && onRoad(a, b)) walkBack(g, shortWay.get(node[a]!)!, node[b]!, (l) => { extra += byKm[l]! * (bikeSlowness(was.slow[l]!, T) - 1); queued += queueMinutes(was.delay[headOf(g, l)]!, T); });
+      return (60 * (d + extra)) / T.speed_kmh.bike + queued;
+    };
 
     const fixed = PERIODS.map(() => TRIP_PURPOSES.map(() => new Float64Array(L)));
     const flows = PERIODS.map(() => new Map<string, Flow>());
@@ -247,11 +276,11 @@ export function traffic(p: SliceParams, fc?: FreightContent) {
     const peakShare = (purpose: TripPurpose, k: number) => (k === 0 ? T.peak_share[purpose] : 1 - T.peak_share[purpose]);
     /** `n` people make `trips` round trips a month from a to b. Returns how many of them go each way in the period most travel in. */
     const travel = (a: number, b: number, n: number, trips: number, purpose: TripPurpose, wage: number): [number, number, number] => {
-      const d = km(a, b), own = ownMinutes(d), road = onRoad(a, b), q = TRIP_PURPOSES.indexOf(purpose), main = T.peak_share[purpose] >= 0.5 ? 0 : 1;
+      const d = km(a, b), road = onRoad(a, b), q = TRIP_PURPOSES.indexOf(purpose), main = T.peak_share[purpose] >= 0.5 ? 0 : 1;
       const out: [number, number, number] = [0, 0, 0];
       PERIODS.forEach((_, k) => {
         const go = n * trips * peakShare(purpose, k);
-        const ride = road && d >= T.bike_from_km ? rideShare(T, own, d, quickWay[k]!.get(node[a]!)!.dist[node[b]!]! + (60 * (legs[a]! + legs[b]!)) / T.speed_kmh.walk, wage) : 0;
+        const ride = road && d >= T.bike_from_km ? rideShare(T, ownMinutes(a, b, d, before[k]!), d, quickWay[k]!.get(node[a]!)!.dist[node[b]!]! + (60 * (legs[a]! + legs[b]!)) / T.speed_kmh.walk, wage) : 0;
         if (road && d >= T.bike_from_km) for (const [x, y] of [[a, b], [b, a]] as const) {
           walkBack(g, shortWay.get(node[x]!)!, node[y]!, (l) => { fixed[k]![q]![l]! += go * (1 - ride) * T.pcu.bike; });
           drive(k, x, y, q, (go * ride * T.pcu.motor) / T.ride.seats);
@@ -263,20 +292,21 @@ export function traffic(p: SliceParams, fc?: FreightContent) {
 
     // to work: last matched homes and jobs, each area's people spread over where its homes and jobs stand
     const at = places(s, access);
-    const commutes: { area: number; a: number; b: number; by: [number, number, number] }[] = [], cut = new Map<number, number>();
+    const commutes: { area: number; work: number; a: number; b: number; by: [number, number, number] }[] = [], cut = new Map<number, number>();
     const wageOf = new Map(s.pops.map((x) => [`${x.area}|${x.kind}`, x.wage]));
     for (const h of s.labour.held) {
       const pairs = spread(h.n, at.homes(h.home, h.kind), at.jobs(h.area, h.sector), (a, b) => Math.exp(-T.work_decay_per_km * km(a, b)));
       if (!pairs.length) { cut.set(h.home, (cut.get(h.home) ?? 0) + h.n); continue; }
-      for (const x of pairs) commutes.push({ area: h.home, a: x.a, b: x.b, by: travel(x.a, x.b, x.n, T.days_month, 'work', wageOf.get(`${h.home}|${h.kind}`) ?? 0) });
+      for (const x of pairs) commutes.push({ area: h.home, work: h.area, a: x.a, b: x.b, by: travel(x.a, x.b, x.n, T.days_month, 'work', wageOf.get(`${h.home}|${h.kind}`) ?? 0) });
     }
 
     // to school, the clinic, the park and the library: the journeys the services already serve (needs-and-mood §7)
     if (p.needs) {
-      const distances = areaDistances(s, fc.network), wage = s.labour.wage.services;
+      const wage = s.labour.wage.services;
       const people = new Map<number, Weights>();
       for (const x of s.pops) { const all = people.get(x.area) ?? (people.set(x.area, new Map()), people.get(x.area)!), hs = at.homes(x.area, x.kind), n = sum(hs.values()); for (const [i, m] of hs) put(all, i, (x.present * m) / n); }
       for (const need of SERVICE_NEEDS) {
+        const distances = travelDistances(s, p, fc.network, need === 'school' ? 'school' : 'leisure');
         const hosts = new Map<number, Weights>();
         const hostsOf = (area: number) => hosts.get(area) ?? (hosts.set(area, serviceSpots(s, p, need, area, access, at)), hosts.get(area)!);
         for (const f of catchment(s, p, need, distances).flows) for (const x of spread(f.n, people.get(f.from) ?? at.only(f.from), hostsOf(f.to), () => 1)) {
@@ -304,6 +334,28 @@ export function traffic(p: SliceParams, fc?: FreightContent) {
     }
 
     const done = PERIODS.map((_, k) => assign(g, T, hours[k]!, [...flows[k]!.values()], fixed[k]!));
+    /** The fullest road or crossing, either way, on the quickest way from a point to a gateway. */
+    const trees = new Map<string, Tree>();
+    const worst = (k: number, a: number, b: number) => {
+      const key = `${k}:${node[a]}`, d = done[k]!;
+      if (!trees.has(key)) trees.set(key, shortest(g, d.cost, node[a]!));
+      let ratio = 0;
+      walkBack(g, trees.get(key)!, node[b]!, (l) => {
+        const cap = T.capacity_pcu_hour[g.stretches[l >> 1]!.class] * hours[k]!, n = headOf(g, l);
+        ratio = Math.max(ratio, sum(d.load.map((q) => q[l]!)) / cap, sum(d.load.map((q) => q[l ^ 1]!)) / cap, g.degree[n]! < 3 ? 0 : d.crossing[n]! / caps[k]![n]!);
+      });
+      return ratio;
+    };
+    /** How much longer the rush hour is than an empty road, for cyclists; vans are few. */
+    const late = () => {
+      const free = { slow: new Float64Array(L).fill(1), delay: new Float64Array(g.cells.length) }, by = new Map<number, { n: number; minutes: number }>();
+      for (const c of commutes) {
+        const d = km(c.a, c.b), n = sum(c.by), x = by.get(c.work) ?? { n: 0, minutes: 0 };
+        x.n += n; x.minutes += n * (ownMinutes(c.a, c.b, d, done[0]!) - ownMinutes(c.a, c.b, d, free));
+        by.set(c.work, x);
+      }
+      return [...by].sort((a, b) => a[0] - b[0]).map(([area, x]) => ({ area, minutes: round3(x.minutes / Math.max(1, x.n)) })).filter((x) => x.minutes >= 0.1);   // a few seconds make nobody late
+    };
     const round3 = (x: number) => Math.round(x * 1000) / 1000;
     const caps = hours.map((h) => crossingCapacity(g, Float64Array.from({ length: L }, (_, l) => T.capacity_pcu_hour[g.stretches[l >> 1]!.class] * h), T));
     s.traffic = {
@@ -317,7 +369,7 @@ export function traffic(p: SliceParams, fc?: FreightContent) {
         let minutes = 0;
         for (const c of commutes) if (c.area === a.id) {
           c.by.forEach((n, i) => { by[i]! += n; });
-          const own = ownMinutes(km(c.a, c.b));
+          const own = ownMinutes(c.a, c.b, km(c.a, c.b), done[0]!);
           minutes += (c.by[MODE.walk] + c.by[MODE.bike]) * own;
           if (c.by[MODE.ride] > 0) minutes += c.by[MODE.ride] * (T.ride.wait_min + done[0]!.minutes(node[c.a]!, node[c.b]!) + (60 * (legs[c.a]! + legs[c.b]!)) / T.speed_kmh.walk);
         }
@@ -325,6 +377,12 @@ export function traffic(p: SliceParams, fc?: FreightContent) {
         return { area: a.id, workers: Math.round(workers), minutes: workers > 0 ? round3(minutes / workers) : 0,
           by: { walk: Math.round(by[MODE.walk]!), bike: Math.round(by[MODE.bike]!), ride: Math.round(by[MODE.ride]!) }, cutOff: cut.get(a.id) ?? 0 };
       }),
+      late: T.felt ? late() : [],
+      delivery: T.felt ? access.flatMap((x, a) => (x.gateway !== undefined || node[a] === undefined ? [] : [...yard].flatMap(([gateway, b]) => {
+        if (!onRoad(a, b)) return [];
+        const share = round3(sum(PERIODS.map((_, k) => peakShare('goods', k) / (1 + T.felt!.delivery_kappa * Math.max(0, worst(k, a, b) - 1)))));
+        return share < 1 ? [{ at: x.id, gateway, share }] : [];
+      }))) : [],
     };
   };
 }
@@ -337,20 +395,20 @@ function rideShare(T: TrafficParams, own: number, km: number, onRoadMin: number,
   return 1 / (1 + Math.exp(T.theta * (byRide - byBike)));
 }
 
-/** Last month's cost of each directed link, hop by hop, so a stretch that was split or joined keeps its times. */
-function lastTimes(t: TrafficState | undefined, g: RoadGraph, T: TrafficParams, k: number): Float64Array {
-  const hop = new Map<number, number>(), delay = new Map((t?.crossings ?? []).map((c) => [c.cell, c.delay[k]!]));
-  const key = (a: number, b: number) => 2 * pairKey(a, b) + (a < b ? 0 : 1);
-  for (const r of t?.roads ?? []) for (let i = 1; i < r.cells.length; i++) {
-    hop.set(key(r.cells[i - 1]!, r.cells[i]!), r.slow[k]![0]!);
-    hop.set(key(r.cells[i]!, r.cells[i - 1]!), r.slow[k]![1]!);
-  }
-  return Float64Array.from({ length: g.stretches.length * 2 }, (_, l) => {
-    const x = g.stretches[l >> 1]!, n = x.cells.length - 1, head = headOf(g, l);
-    let slow = 0;
-    for (let i = 1; i <= n; i++) slow += hop.get(l & 1 ? key(x.cells[i]!, x.cells[i - 1]!) : key(x.cells[i - 1]!, x.cells[i]!)) ?? 1;
-    return ((60 * x.km) / T.speed_kmh.motor[x.class]) * (slow / n) + (g.degree[head]! < 3 ? 0 : delay.get(g.cells[head]!) ?? T.crossing.delay_min);
+/** Last month's slowness and cost of each directed link, hop by hop, so a stretch that was split or joined keeps its times. */
+function lastTimes(t: TrafficState | undefined, g: RoadGraph, T: TrafficParams, k: number): { slow: Float64Array; delay: Float64Array; cost: Float64Array } {
+  const hop = hopSlowness(t, k), was = new Map((t?.crossings ?? []).map((c) => [c.cell, c.delay[k]!]));
+  const delay = Float64Array.from(g.cells, (c, n) => (g.degree[n]! < 3 ? 0 : was.get(c) ?? T.crossing.delay_min));
+  const slow = Float64Array.from({ length: g.stretches.length * 2 }, (_, l) => {
+    const cells = g.stretches[l >> 1]!.cells, n = cells.length - 1;
+    let all = 0;
+    for (let i = 1; i <= n; i++) all += l & 1 ? hop(cells[i]!, cells[i - 1]!) : hop(cells[i - 1]!, cells[i]!);
+    return all / n;
   });
+  return { slow, delay, cost: slow.map((x, l) => {
+    const road = g.stretches[l >> 1]!;
+    return ((60 * road.km) / T.speed_kmh.motor[road.class]) * x + delay[headOf(g, l)]!;
+  }) };
 }
 
 /** Share `n` people between homes and destinations, so both sides keep their proportions and nearer pairs are likelier. Empty when no way joins them. */

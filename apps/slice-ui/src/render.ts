@@ -22,7 +22,7 @@ import {
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
-  facilityCapacity, facilityMonthly, livingView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
+  facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
@@ -928,7 +928,16 @@ function commuteBlock(v: View): string {
   const share = (n: number, workers: number) => pct(n / workers);
   return `<h2>${t(S.T.commuteTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
     ${line(S.T.commuteMinutes, (c) => c.minutes * c.workers, (n, w) => num(n / w))}${line(S.T.commuteWalk, (c) => c.by.walk, share)}${line(S.T.commuteBike, (c) => c.by.bike, share)}
-    ${line(S.T.commuteRide, (c) => c.by.ride, share)}${all.some((c) => c.cutOff > 0) ? line(S.T.commuteCut, (c) => c.cutOff, (n) => num(n)) : ''}</table>`;
+    ${line(S.T.commuteRide, (c) => c.by.ride, share)}${all.some((c) => c.cutOff > 0) ? line(S.T.commuteCut, (c) => c.cutOff, (n) => num(n)) : ''}</table>${jamBlock(v)}`;
+}
+
+/** traffic-and-logistics §8: what jams cost, here and in the city. */
+function jamBlock(v: View): string {
+  const t = tx(v.lang), here = jamView(v.x.state, v.slice, v.ui.area), city = jamView(v.x.state, v.slice);
+  if (!here || !city) return '';
+  const line = (label: L, of: (j: NonNullable<ReturnType<typeof jamView>>) => string) => `<tr><td>${t(label)}</td><td class="n">${of(here)}</td><td class="n">${of(city)}</td></tr>`;
+  return `<h2>${t(S.T.jamTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
+    ${line(S.T.jamLate, (j) => j.minutes.toFixed(1))}${line(S.T.jamOutput, (j) => pct(j.output))}${line(S.T.jamGoods, (j) => pct(j.goods))}</table><div class="muted">${t(S.T.jamHint)}</div>`;
 }
 
 /** needs-and-mood §17: what people's spending, prospects and mood do to the city this month. */

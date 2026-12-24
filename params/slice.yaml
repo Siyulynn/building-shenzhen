@@ -302,12 +302,12 @@ freight:
     investor.overseas_chinese:  { t_per_yuan: 0.003, mode: road, input_ratio: 0.3 }   # fresh food and light goods by lorry
     organic.trading_company:    { t_per_yuan: 0.001, mode: road, input_ratio: 0 }     # R10c: imports for resale by lorry
 
-traffic:                                 # traffic-and-logistics.md §8. Placeholder design guesses, not sourced. Shown only: nothing in the city reads it yet
+traffic:                                 # traffic-and-logistics.md §8. Placeholder design guesses, not sourced
   access_reach_cells: 10                 # a zone's road may be a kilometre from its middle
   local_km: 0.4                          # home and work in the same place: a short walk
   bike_from_km: 1                        # people walk shorter trips and cycle longer ones
   speed_kmh: { walk: 4.5, bike: 11, motor: { track: 15, street: 25, avenue: 40 } }
-  capacity_pcu_hour: { track: 150, street: 500, avenue: 1600 }   # one direction; pcu = the room a car takes
+  capacity_pcu_hour: { track: 200, street: 900, avenue: 2400 }   # one direction; pcu = the room a car takes
   crossing: { share: 0.6, delay_min: 0.3 }                       # a plain crossing passes 60% of what its roads could bring
   pcu: { bike: 0.2, motor: 1.5, truck: 2.5 }
   ride: { seats: 10, wait_min: 10, yuan_per_km: 0.02, time_value: 0.5 }   # a work-unit van or a hired ride
@@ -322,6 +322,16 @@ traffic:                                 # traffic-and-logistics.md §8. Placeho
   work_decay_per_km: 0.3                 # within a pair of areas, people live nearer their own work
   passes: 5
   delay: { alpha: 0.25, beta: 4, vc_max: 3 }
+  felt:                                  # what travel does to the city (§8, step 2)
+    budget_min: 75                       # nobody takes a job further than this, one way
+    quit_far: 0.1                        # a month, of those whose way to work has grown past it
+    decay_per_min: 0.03                  # a job 23 minutes away is half as likely as one next door
+    tired_from_min: 30                   # past this each minute takes 1% off the work need, to at most 30%
+    tired_per_min: 0.01
+    tired_max: 0.3
+    late_per_min: 0.01                   # firms' output lost for each minute jams add to the way to work, at most a fifth
+    late_max: 0.2
+    delivery_kappa: 1                    # a road at twice its capacity lets half the goods through
 
 growth:                                  # R3 organic growth (buildings-and-construction §13.3). Placeholder design guesses,
                                          # not sourced. None of these is a growth multiplier; R6 measures what they give

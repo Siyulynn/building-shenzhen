@@ -10,7 +10,7 @@ import {
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
-  firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
+  gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
@@ -816,6 +816,23 @@ export function moodView(s: GameState, slice: Slice, area: number): { city: Mood
   const line = (label: L, m: number, w?: NeedKind): MoodRow => ({ label, mood: m, word: S.PEOPLE_MOOD[moodBand(m)], ...(w ? { worst: S.NEED[w]! } : {}) });
   return { city: line(S.T.cityMood, mood, top),
     groups: s.pops.filter((g) => g.area === area && g.needs).map((g) => line(S.POP_KIND[g.kind] ?? raw(g.kind), g.mood, worstNeed(g, slice.params))) };
+}
+
+/** traffic-and-logistics §8: what last month's jams cost the firms of an area, or of the whole city, weighted by who works there. */
+export function jamView(s: GameState, slice: Slice, area?: number): { minutes: number; output: number; goods: number } | undefined {
+  const t = s.traffic, T = slice.params.traffic, fc = freightContent(slice.params, slice.tick.network, slice.tick.gateways);
+  if (!t || !T?.felt || !fc) return undefined;
+  const firms = s.firms.filter((f) => f.staffed > 0 && (area === undefined || f.area === area)), rows = s.labour.jobs.filter((r) => area === undefined || r.area === area);
+  const mean = <X>(xs: readonly X[], weight: (x: X) => number, of: (x: X) => number) => { const n = sum(xs.map(weight)); return n > 0 ? sum(xs.map((x) => weight(x) * of(x))) / n : 0; };
+  const net = freightNetwork(s, fc);
+  return {
+    minutes: mean(rows, (r) => r.filled, (r) => t.late.find((x) => x.area === r.area)?.minutes ?? 0),
+    output: mean(firms, (f) => f.staffed, (f) => lateLoss(t, T, f.area)),
+    goods: mean(firms.filter((f) => firmFreight(f, fc.freight)), (f) => f.staffed, (f) => {
+      const g = gatewayFor(fc, net, f.area, 'hong_kong', firmFreight(f, fc.freight)!.mode);
+      return g ? 1 - deliveryShare(t, f.area, f.zone, g.id) : 0;
+    }),
+  };
 }
 
 export interface LivingRow {

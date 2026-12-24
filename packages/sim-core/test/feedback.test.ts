@@ -88,7 +88,7 @@ describe('the switch', () => {
     expect(() => validateParams(none as SliceParams)).toThrow('feedback needs');
   });
   it('without it, moods and budgets change nothing', () => {
-    const { feedback: _f, ...off } = P, { living: _l, needs: _n, ...bare } = off;
+    const { felt: _t, ...traffic } = P.traffic!, { feedback: _f, ...off } = { ...P, traffic }, { living: _l, needs: _n, ...bare } = off;
     const a = play(off, 8).at(-1)!, b = play(bare, 8).at(-1)!;
     expect(a.history).toEqual(b.history);
   });
