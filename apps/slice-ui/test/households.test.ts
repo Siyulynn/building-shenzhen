@@ -80,3 +80,20 @@ describe('standard of living in the Population panel', () => {
     }
   });
 });
+
+describe('moves in the Population panel', () => {
+  it('counts who moved home and who left, for the area and the whole city', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    Object.assign(x.state.housing.find((m) => m.area === 1)!, { movedOut: 41, leftNoRoom: 7, leftNoWork: 5 });
+    Object.assign(x.state.housing.find((m) => m.area === 2)!, { movedIn: 41, leftNoWork: 618 });
+    for (const lang of ['en', 'zh'] as const) {
+      const html = renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
+      const row = (label: string, here: number, city: number) => `<tr><td>${label}</td><td class="n">${here}</td><td class="n">${city}</td></tr>`;
+      expect(html).toContain(row(S.T.movedIn[lang], 0, 41));
+      expect(html).toContain(row(S.T.movedOut[lang], 41, 41));
+      expect(html).toContain(row(S.T.leftNoRoom[lang], 7, 7));
+      expect(html).toContain(row(S.T.leftNoWork[lang], 5, 623));
+      expect(html).toContain(S.T.movesHint[lang]);
+    }
+  });
+});

@@ -4,6 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
+  type HousingMarket,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, formatYM, landCoverAt, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -892,6 +893,17 @@ function drawerBudget(v: View): string {
       <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('') || `<div class="muted">${t(S.T.noLoans)}</div>`}`;
 }
 
+/** needs-and-mood §16: last month's moves between areas, and who left the city, here and in the whole city. */
+function movesBlock(v: View): string {
+  const t = tx(v.lang), all = v.x.state.housing, here = all.filter((m) => m.area === v.ui.area);
+  const line = (label: L, of: (m: HousingMarket) => number) => `<tr><td>${t(label)}</td>${[here, all].map((ms) =>
+    `<td class="n">${num(ms.reduce((n, m) => n + of(m), 0))}</td>`).join('')}</tr>`;
+  return `<h2>${t(S.T.movesTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
+    ${line(S.T.movedIn, (m) => m.movedIn ?? 0)}${line(S.T.movedOut, (m) => m.movedOut ?? 0)}
+    ${line(S.T.leftNoRoom, (m) => m.leftNoRoom ?? 0)}${line(S.T.leftNoWork, (m) => m.leftNoWork ?? 0)}</table>
+    <div class="muted">${t(S.T.movesHint)}</div>`;
+}
+
 function drawerPopulation(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state;
   const a = areaView(s, v.ui.area);
@@ -919,6 +931,7 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.familiesWaiting, num(s.housing.find((q) => q.area === v.ui.area)?.waiting ?? 0))}
       ${tr(S.T.organisationPosts, num(s.labour.organisations?.posts.find((q) => q.area === v.ui.area)?.posts ?? 0))}${tr(S.T.organisationsWaiting, num(s.labour.organisations?.waiting ?? 0))}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
+    ${v.slice.params.housing.rehousing ? movesBlock(v) : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
       ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
       ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${upgradeBlock(v)}`;

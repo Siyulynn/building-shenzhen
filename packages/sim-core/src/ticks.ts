@@ -77,7 +77,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     investment: investment(params, content),
     construction: construction(params, !!fc, content.buildable, wc, gc),
     labour: labour(params, content.network, content.buildable, freight),
-    housing: housing(params),
+    housing: housing(params, content.network),
     migration: migration(params, content.network),
     ...(params.households?.families || params.needs || params.living ? { needs: (ctx: TickContext) => { move(ctx); live(ctx); judge(ctx); } } : {}),
     production: production(params),

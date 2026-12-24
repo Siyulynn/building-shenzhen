@@ -1250,3 +1250,17 @@ No balance number moves: goldens change by the params hash only. Level / expecte
 
 They open between 4 and 7. In the historical run a factory migrant has ¥83 a month in January 1984: ¥18 rent, ¥14 basic
 food, ¥23 sent home, ¥26 for everything else, and in one area some go short of food.
+
+## Another home before leaving (needs-and-mood §16)
+
+Renters pushed out by crowding look for a roomier, affordable room in a road-linked area before they leave. January 1979 to the 1984 visit, migrants only, without and with it:
+
+| Run | Left the city | Moved home instead | Migrants at the end | Crowding by area at the end |
+|---|---:|---:|---:|---:|
+| Historical, seeds 1–4 | 34,260–46,585 → 19,347–20,273 | 5,924–6,904 | 50,949–57,228 → 42,638–48,327 | 2.19–2.50 → 1.80–2.28 |
+| Aggressive, seeds 1–4 | 17,138–22,426 → 14,909–20,279 | 2,061–3,196 | 20,095–35,091 → 20,963–31,986 | 0.89–1.99 → 1.03–1.81 |
+| Cautious, seeds 1–4 | 3,851–4,479 → 3,372–3,478 | 293–542 | 5,473–5,819 → 5,370–5,635 | 0.68–1.33 → 0.88–1.15 |
+
+- **Fewer leave, and fewer come.** Arrivals in the historical run fall from 84,889–103,493 to 61,665–67,827. The likely reason: people who move keep their jobs, so fewer posts fall open to draw newcomers. The city makes the same with fewer people: 1983 output and the final reserve move by 2% at most.
+- **The history checks hold:** 22 of 22 on seeds 1–4. The separate "hard yearly choice" check still passes on seeds 1 and 2; on seed 4 it goes from 3 of 4 years to 2, and on seed 3 it stays at 3.
+- With the search on but no room ever good enough, the historical run on seed 1 matches the old one to within three people away for the festival.

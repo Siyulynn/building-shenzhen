@@ -438,7 +438,7 @@ interface PolicyLevers { permitRegime: 'loose' | 'standard' | 'strict'; enforcem
 - **Rent moves gradually**, so there is no cobweb:
   - `target = base_rent × max(crowding, crowding_floor)^rent_elasticity`;
   - `rent += rent_speed × (target − rent)`.
-- **Over the cap:** if crowding exceeds `crowding_max`, the excess migrants leave this month as a housing outflow (newest arrivals first). So no one sleeps above the cap, and the people are conserved as an outflow.
+- **Over the cap:** if crowding exceeds `crowding_max`, the excess migrants leave this month as a housing outflow (newest arrivals first). *Since 2026-12-24 they first look for a room in another area ([needs-and-mood §16](needs-and-mood.md#16-another-home-before-leaving)).* So no one sleeps above the cap, and the people are conserved as an outflow.
 - **Locals** are assumed housed in their own pool in M2. Its crowding is reported, not enforced.
 
 **Migration (step 8).** Inflow is slice-level per migrant kind k, then allocated across areas.
