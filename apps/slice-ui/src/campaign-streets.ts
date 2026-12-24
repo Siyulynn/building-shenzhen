@@ -244,6 +244,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
   const width = sc.state.grid.width;
   const { links, kind, pieces } = centrelines(sc, slice, roads, cells);
   const rank = ['track', 'street', 'avenue'];
+  const palms = (c: number) => kind(c) === 'avenue' && !opening.has(c) ? 'palm' as const : undefined;
   // An arm takes the narrower of the two classes it joins.
   const spansOf = (c: number) => links.get(c)!.map(n =>
     pavementOf(rank.indexOf(kind(n)) < rank.indexOf(kind(c)) ? kind(n) : kind(c)));
@@ -276,7 +277,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
         const x = b[0] - (b[1] - a[1]) / l * offset, z = b[1] + (b[0] - a[0]) / l * offset;
         if (!trees.open(cell, x, z, 3)) continue;
         if (side === 1 && !i && noise(cell, 74) > .28) kit.box('#635342', x, 6, z, .72, 12, .72);
-        else if (noise(key, cell) > .31) trees.add(x, z, 3.8 + 1.8 * noise(cell, key));
+        else if (noise(key, cell) > .31) trees.add(x, z, 3.8 + 1.8 * noise(cell, key), false, palms(cell));
       }
     }
   }
@@ -338,7 +339,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
             if (pole) {
               kit.box('#635342', tx, 6, tz, .72, 12, .72);
               kit.box('#55463c', tx, 11, tz, .8 + Math.abs(dz) * 4, .56, .8 + Math.abs(dx) * 4);
-            } else if (noise(key, cell) > .31) trees.add(tx, tz, 3.8 + 1.8 * noise(cell, key));
+            } else if (noise(key, cell) > .31) trees.add(tx, tz, 3.8 + 1.8 * noise(cell, key), false, palms(cell));
           }
         }
       }

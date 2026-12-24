@@ -717,6 +717,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Squares with houses, roads, works or structures keep what they have. So does anything beside a drawn river.
 - All of it is illustrative. No claim places any of these, no name is given, and nothing can be selected, bought or saved. Zoning or paving the square replaces it at once.
 
+**Trees (3D).** Besides the two general shapes and the park's lychee trees, there are three kinds, each tied to a place:
+
+- **Banyans**, wide and low, among village houses: at most one to a square.
+- **Palms** along paved avenues.
+- **Flowering trees**, about one in four in small gardens.
+
+They are illustrative. No claim places a banyan or a palm. `phase1.housing.yumin.site_layout.1984_02` mentions roadside flowering trees, for Yumin only. Village squares keep the number of trees they had.
+
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
 illustrative, stay at `lead`, and never reach the sim, land cover, costs, bridges, picks or saves.

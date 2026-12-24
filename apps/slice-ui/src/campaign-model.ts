@@ -192,7 +192,7 @@ function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees
   for (const cells of [places.park, places.civic]) for (const cell of cells) occupied.add(cell);
   places.trees.forEach((t, i) => {
     if (lod.band === 'far' && i % 2) return;
-    if (t.lychee) trees.lychee(t.x, t.z, t.radius); else trees.add(t.x, t.z, t.radius);
+    trees.add(t.x, t.z, t.radius, false, t.lychee ? 'lychee' : undefined);
   });
   for (const b of places.boxes) {
     if (!lod.includes([b.x, b.z], Math.hypot(b.w, b.d) / 2 + b.to)) continue;
@@ -228,7 +228,7 @@ function spareGround(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, 
     for (let i = 0; i < count; i += far && use === 'green' ? 2 : 1) {
       // Gardens and courts are planted round the edge, open grass anywhere.
       const a = (i + r(i) * .8) / count * Math.PI * 2, d = use === 'green' ? 12 + 30 * r(i + 20) : 33 + 9 * r(i + 20);
-      trees.add(x + Math.cos(a) * d, z + Math.sin(a) * d, 2.8 + 2.4 * r(i + 40));
+      trees.add(x + Math.cos(a) * d, z + Math.sin(a) * d, 2.8 + 2.4 * r(i + 40), false, use === 'garden' && r(i + 60) < .25 ? 'flower' : undefined);
     }
     if (use === 'nursery') for (let i = 0; i < 24; i += far ? 3 : 1) {
       trees.add(x - 36 + i % 6 * 14.4 + 2 * r(i), z - 32 + Math.floor(i / 6) * 16, 1.3 + .8 * r(i + 40));

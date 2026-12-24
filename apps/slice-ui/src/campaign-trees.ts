@@ -41,6 +41,30 @@ function treeGeometry(tall: boolean, far: boolean) {
   return geometry;
 }
 
+// A leaning bole and seven drooping fronds, each a flattened three-sided cone.
+function palmGeometry() {
+  const positions: number[] = [], colors: number[] = [], tint = new T.Color();
+  const part = (shape: T.BufferGeometry, color: string) => {
+    const flat = shape.toNonIndexed(), p = flat.getAttribute('position');
+    tint.set(color);
+    for (let i = 0; i < p.count; i++) {
+      positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      const light = .72 + .28 * T.MathUtils.smoothstep(p.getY(i), 1.9, 2.8);
+      colors.push(tint.r * light, tint.g * light, tint.b * light);
+    }
+    shape.dispose();
+    flat.dispose();
+  };
+  part(new T.CylinderGeometry(.05, .085, 2.7, 4, 1, true).translate(0, 1.35, 0), '#a08a6c');
+  for (let i = 0; i < 7; i++) part(new T.ConeGeometry(.2, 1.25, 3, 1).scale(1, 1, .4).rotateZ(-Math.PI / 2 - .38)
+    .translate(.52, 2.62, 0).rotateY(i / 7 * Math.PI * 2), i % 2 ? '#5d8a45' : '#6f9a4c');
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 function fieldEdge(x: number, z: number, cell: number): [Pair, Pair] {
   const i = Math.round((x - 9) / 56), j = Math.round((z - 6) / 33);
   const [u, v] = knot(i, j);
@@ -58,11 +82,14 @@ function clear(x: number, z: number, radius: number, plots: Yard[]) {
   });
 }
 
-interface Tree { x: number; z: number; radius: number; damp: boolean; lychee?: boolean }
+interface Tree { x: number; z: number; radius: number; damp: boolean; kind?: TreeKind }
+/** Where each stands is in city-building.md, "Trees". */
+export type TreeKind = 'lychee' | 'banyan' | 'flower' | 'palm';
 
 export class Trees {
   private broad: Tree[] = [];
   private tall: Tree[] = [];
+  private palms: Tree[] = [];
   private built = new Map<number, Yard[]>();
   constructor(private lod: CampaignLod, plots: readonly Yard[] = []) {
     for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
@@ -76,15 +103,10 @@ export class Trees {
     });
   }
 
-  add(x: number, z: number, radius: number, damp = false) {
+  add(x: number, z: number, radius: number, damp = false, kind?: TreeKind) {
     if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;
-    const batch = noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;
-    batch.push({ x, z, radius, damp });
-  }
-
-  /** An orchard tree: a low, wide, dark crown. */
-  lychee(x: number, z: number, radius: number) {
-    if (this.lod.includes([x, z], 2 * radius)) this.broad.push({ x, z, radius, damp: false, lychee: true });
+    const batch = kind === 'palm' ? this.palms : !kind && noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;
+    batch.push({ x, z, radius, damp, ...(kind ? { kind } : {}) });
   }
 
   plant(slice: Slice, grid: GridSize, cells: Set<number>, occupied: Set<number>, plots: Yard[]) {
@@ -110,10 +132,14 @@ export class Trees {
       const yard = yards.get(cell);
       if (yard) {
         if (!yard[0]!.id.startsWith('site:')) continue;
+        let old = noise(cell, 129) < .55;            // room for one old banyan
         for (let i = 0; i < 16; i += far ? 2 : 1) {
           const u = x + noise(cell, 130 + i) * 88 - 44, v = z + noise(cell, 150 + i) * 88 - 44;
           const r = 2.2 + 1.9 * noise(cell, 170 + i);
-          if (clear(u, v, r * 1.5, yard)) this.add(u, v, r);
+          if (!clear(u, v, r * 1.5, yard)) continue;
+          const wide = old && clear(u, v, 6.5, yard);
+          if (wide) old = false;
+          this.add(u, v, wide ? 5.4 + r * .3 : r, false, wide ? 'banyan' : undefined);
         }
         continue;
       }
@@ -148,17 +174,23 @@ export class Trees {
 
   finish() {
     const group = new T.Group(), transform = new T.Object3D(), tint = new T.Color();
-    for (const batch of [this.broad, this.tall]) {
+    for (const batch of [this.broad, this.tall, this.palms]) {
       if (!batch.length) continue;
-      const geometry = treeGeometry(batch === this.tall, this.lod.band === 'far');
+      const geometry = batch === this.palms ? palmGeometry() : treeGeometry(batch === this.tall, this.lod.band === 'far');
       const mesh = new T.InstancedMesh(geometry, new T.MeshLambertMaterial({ vertexColors: true }), batch.length);
-      batch.forEach(({ x, z, radius, damp, lychee }, i) => {
+      batch.forEach(({ x, z, radius, damp, kind }, i) => {
+        const lychee = kind === 'lychee';
         transform.position.set(x, surface(x, z), z);
         transform.rotation.y = noise(z, x) * Math.PI * 2;
-        transform.scale.set(radius, radius * (lychee ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
+        transform.scale.set(radius, radius * (lychee || kind === 'banyan' ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
         transform.updateMatrix();
         mesh.setMatrixAt(i, transform.matrix);
         const warmth = noise(x - 3, z) * (lychee ? .25 : damp ? .5 : 1);
+        if (kind === 'palm' || kind === 'flower') {
+          const light = .8 + .3 * noise(z - 4, x);
+          mesh.setColorAt(i, kind === 'palm' ? tint.setRGB(light, light, light) : tint.setRGB(3.6 * light, .42 * light, 3.4 * light));
+          return;
+        }
         mesh.setColorAt(i, tint.setRGB(.42 + warmth, .95, 1.46 - warmth * .84)
           .multiplyScalar(lychee ? .72 + .22 * noise(z - 4, x) : .67 + .58 * noise(z - 4, x)));
       });
