@@ -33,7 +33,7 @@ This is an interim rule, chosen by the author on 2026-12-24. The policy's aim st
 | 文锦渡 Wenjindu | a freight crossing in 1979 | the whole layout |
 | 深圳戏院, 炮楼 Theatre and watchtowers | the atlas models and their claims | see `special-buildings-policy.md` §6a |
 
-The three yearbook heights were read again from the scan by a second AI reader. Their claims (`awaiting` in `landmarks.json`) join `claims` once that evidence file is in the repository.
+The three yearbook heights are claims in `phase2_landmarks.yaml`, read from the scan (book pages 138–139).
 
 **Atlas.** The Electronics Building was drawn at 38 m with 9 floors and Guoshang at 58 m as one slab. Both now use the models above.
 
