@@ -30,13 +30,20 @@ export interface SliceArea {
 
 export type Queue6 = [number, number, number, number, number, number];
 /** phase1-slice.md §5, §5.2. All counts are integers; size === stayedSixMonths + Σ underSix. */
+/** needs-and-mood §14: a group's shadow budget for a month, whole group, in fen. opening + income = rent + food + home + other + closing. */
+export interface MonthBudget {
+  opening: number; income: number;
+  rent: number; food: number; home: number; other: number;   // paid: rent, basic food, money sent home, everything else
+  closing: number;
+  unpaid: number; hungry: number;                            // rent and basic food they could not pay for
+}
 export interface PopGroup {
   area: number; kind: PopKind; registration: 'local' | 'nonlocal' | 'hmt';
   size: number; stayedSixMonths: number; underSix: Queue6; present: number;
   employed: Record<Sector, number>; wage: number; savings: number; mood: number;
   smallChildren?: number; pupils?: number;   // needs-and-mood §3: part of size, never extra; absent = estimated from the params' shares
   needs?: Partial<Record<NeedKind, number>>;   // needs-and-mood §5: this month's scores, 0..1; absent = not judged yet
-  living?: { level: number; expects: number; size: number };   // needs-and-mood §14: levels 0..5, and the size they were last judged at
+  living?: { level: number; expects: number; size: number; month: MonthBudget };   // needs-and-mood §14: levels 1..30, and the size and budget they were last judged at
 }
 /** needs-and-mood §5: what the opening services can serve in a month, by area; fixed on the first month. */
 export interface NeedsState { start: ({ area: number } & Record<ServiceNeed, number>)[] }
@@ -499,7 +506,7 @@ export function cloneState(s: GameState): GameState {
     grid: { ...s.grid },
     areas: s.areas.map((a) => ({ ...a, name: { ...a.name }, utilities: { ...a.utilities }, facilities: { ...a.facilities } })),
     pops: s.pops.map((p) => ({ ...p, underSix: [...p.underSix] as Queue6, employed: { ...p.employed }, ...(p.needs ? { needs: { ...p.needs } } : {}),
-      ...(p.living ? { living: { ...p.living } } : {}) })),
+      ...(p.living ? { living: { ...p.living, month: { ...p.living.month } } } : {}) })),
     ...(s.needs ? { needs: { start: s.needs.start.map((x) => ({ ...x })) } } : {}),
     blocks: s.blocks.map((b) => ({ ...b, cohorts: b.cohorts.map((c) => ({ ...c })), events: [...b.events],
       rightsSummary: b.rightsSummary.map((r) => ({ ...r })) })),

@@ -132,16 +132,24 @@ export interface NeedsParams {
   bottleneck: number; mood_speed: number;
 }
 
+/** What people buy, by kind of price (population-and-needs.md §4.2). */
+export const SPENDING = ['food', 'goods', 'services'] as const;
+export type SpendingKind = (typeof SPENDING)[number];
 /** needs-and-mood.md §14. Placeholders, not sourced. */
 export interface LivingParams {
-  baskets: number[];                       // yuan a person a month, at opening prices and after rent, that reaches levels 1 to 5
-  in_kind: Record<PopKind, number>;        // yuan a person a month from allocated housing, rations and subsidies
-  sent_home: Record<PopKind, number>;      // share of wages
-  landlords_keep: number;                  // share of the village rent left after upkeep
-  price_growth_month: number;
+  scale: { first: number; step: number };       // yuan a person a month at opening prices for level 1, and how much more each level costs
+  baskets: { level: number; shares: Record<SpendingKind, number> }[];   // what people at a level spend on, by rising level
+  price_growth_month: Record<SpendingKind, number>;
+  food_min: number;                             // yuan of basic food a person a month, at opening prices
+  in_kind: Record<PopKind, number>;             // yuan a person a month from rations and subsidies; follows food prices
+  sent_home: Record<PopKind, number>;           // share of wages
+  save_share: number;                           // of what is left after bills, food and money home
+  buffer_release: number;                       // share of the savings a group will use in a month to keep up its usual life
+  landlords_keep: number;                       // share of the village rent left after upkeep
   level_speed: number; expect_up: number; expect_down: number;   // shares of the gap closed a month
-  neighbours: number;                      // how far a poorer group looks up at the area's average
-  newcomers_expect: Record<PopKind, number>;   // the level they were used to at home
+  neighbours: number;                           // how far a poorer group looks up at the area's average
+  newcomers_expect: Record<PopKind, number>;    // the level they were used to at home, at the start
+  home_growth_month: number;                    // levels a month that life at home improves
 }
 
 /** needs-and-mood.md §3, §4. Placeholders, not sourced. */
@@ -470,14 +478,17 @@ export function validateParams(raw: unknown): SliceParams {
   }
   const LV = p.living;
   if (LV) {
-    if (LV.baskets.length !== 5 || LV.baskets.some((x, i) => !(x > (LV.baskets[i - 1] ?? 0)))) throw new Error('params: living.baskets must be five rising costs');
+    if (!(LV.scale.first > 0 && LV.scale.step > 1)) throw new Error('params: living.scale needs first > 0 and step > 1');
+    if (LV.baskets.length === 0 || LV.baskets.some((b, i) => i > 0 && !(b.level > LV.baskets[i - 1]!.level))) throw new Error('params: living.baskets must rise by level');
+    for (const b of LV.baskets) if (SPENDING.some((k) => !(b.shares[k] >= 0)) || Math.abs(SPENDING.reduce((n, k) => n + b.shares[k], 0) - 1) > 1e-9) throw new Error(`params: living.baskets: level ${b.level}'s shares must add up to 1`);
+    for (const k of SPENDING) if (!(LV.price_growth_month[k] > -1)) throw new Error(`params: living.price_growth_month.${k} must be above -1`);
+    if (!(LV.food_min >= 0 && LV.home_growth_month >= 0)) throw new Error('params: living: food_min and home_growth_month must be >= 0');
     need(LV.in_kind, POP_KINDS, 'living.in_kind');
     need(LV.sent_home, POP_KINDS, 'living.sent_home');
     need(LV.newcomers_expect, POP_KINDS, 'living.newcomers_expect');
-    for (const k of POP_KINDS) if (!(LV.newcomers_expect[k] >= 0 && LV.newcomers_expect[k] <= 5)) throw new Error(`params: living.newcomers_expect.${k} must be between 0 and 5`);
+    for (const k of POP_KINDS) if (!(LV.newcomers_expect[k] >= 1 && LV.newcomers_expect[k] <= 30)) throw new Error(`params: living.newcomers_expect.${k} must be between 1 and 30`);
     for (const k of POP_KINDS) if (!(LV.in_kind[k] >= 0 && LV.sent_home[k] >= 0 && LV.sent_home[k] <= 1)) throw new Error(`params: living: ${k} needs in_kind >= 0 and sent_home between 0 and 1`);
-    for (const k of ['landlords_keep', 'level_speed', 'expect_up', 'expect_down', 'neighbours'] as const) if (!(LV[k] >= 0 && LV[k] <= 1)) throw new Error(`params: living.${k} must be between 0 and 1`);
-    if (!(LV.price_growth_month > -1)) throw new Error('params: living.price_growth_month must be above -1');
+    for (const k of ['save_share', 'buffer_release', 'landlords_keep', 'level_speed', 'expect_up', 'expect_down', 'neighbours'] as const) if (!(LV[k] >= 0 && LV[k] <= 1)) throw new Error(`params: living.${k} must be between 0 and 1`);
   }
   need(p.labour.wage_start, SECTORS, 'labour.wage_start');
   need(p.labour.wage_floor, SECTORS, 'labour.wage_floor');

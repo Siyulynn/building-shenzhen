@@ -402,7 +402,9 @@ function render(): void {
   $('signals').append($('indicators'));
   const drawerBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
   const prevDrawerScroll = ui.drawer && ui.drawer === lastDrawer ? drawerBody?.scrollTop : undefined;
+  const openFolds = ui.drawer === lastDrawer ? Array.from($('drawer').querySelectorAll<HTMLDetailsElement>('details[data-key][open]')).map((d) => d.dataset.key) : [];
   show('drawer', renderDrawer(v));
+  $('drawer').querySelectorAll<HTMLDetailsElement>('details[data-key]').forEach((d) => { if (openFolds.includes(d.dataset.key)) d.open = true; });
   if (ui.drawer && prevDrawerScroll !== undefined) {
     const nextBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
     if (nextBody) nextBody.scrollTop = prevDrawerScroll;

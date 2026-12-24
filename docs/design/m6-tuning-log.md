@@ -1237,3 +1237,16 @@ job outside the firms kept adding ¥50 a month (farming ¥30). Such jobs now add
 - Loan repayments leave less money for projects in 16 of the 32 months checked, down from 21, because revenue is higher.
 - **Left open:** the processing factories. Their fee per job is fixed in yuan, so by 1984 it no longer covers the wage
   (about ¥104 against ¥135). That is the remaining 7%. Raising it moves exports and the reviews, so it gets its own step.
+
+## The 1 to 30 scale and monthly budgets (shown, no effect)
+
+No balance number moves: goldens change by the params hash only. Level / expected in January 1984, seed 1:
+
+| Run | Villagers | Town residents | Skilled | Factory migrants | Construction migrants |
+|---|---:|---:|---:|---:|---:|
+| Historical | 10.7 / 8.6 | 9.0 / 8.2 | 9.5 / 8.6 | 6.2 / 6.0 | 9.3 / 7.4 |
+| Aggressive | 9.7 / 8.1 | 9.2 / 8.2 | 10.0 / 8.8 | 7.7 / 6.3 | 9.8 / 7.6 |
+| Cautious | 8.2 / 7.5 | 8.9 / 8.1 | 9.6 / 8.6 | 9.4 / 7.7 | 9.7 / 7.7 |
+
+They open between 4 and 7. In the historical run a factory migrant has ¥83 a month in January 1984: ¥18 rent, ¥14 basic
+food, ¥23 sent home, ¥26 for everything else, and in one area some go short of food.
