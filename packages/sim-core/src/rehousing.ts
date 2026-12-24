@@ -18,13 +18,13 @@ const tenantsIn = (s: GameState, area: number) => s.pops.reduce((n, g) => n + (g
 const NO_MONTH: MonthBudget = { opening: 0, income: 0, rent: 0, food: 0, home: 0, other: 0, closing: 0, unpaid: 0, hungry: 0 };
 
 /** The month's count of people leaving the city from an area, by reason, for the player to see. */
-export function countLeft(s: GameState, area: number, why: 'leftNoRoom' | 'leftNoWork', n: number, p: SliceParams): void {
+export function countLeft(s: GameState, area: number, why: 'leftNoRoom' | 'leftNoWork' | 'leftUnhappy', n: number, p: SliceParams): void {
   const m = p.housing.rehousing && n > 0 ? s.housing.find((x) => x.area === area) : undefined;
   if (m) m[why] = (m[why] ?? 0) + n;
 }
 /** Start the month's counts afresh, before anyone leaves or moves. */
 export function clearMoves(s: GameState): void {
-  for (const m of s.housing) { delete m.movedIn; delete m.movedOut; delete m.leftNoRoom; delete m.leftNoWork; }
+  for (const m of s.housing) { delete m.movedIn; delete m.movedOut; delete m.leftNoRoom; delete m.leftNoWork; delete m.leftUnhappy; }
 }
 
 /** Move n people of a group to the same kind in another area, newest first, with their jobs, time here and savings. */

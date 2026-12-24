@@ -136,6 +136,7 @@ describe('R3: shops, dormitories and villages', () => {
   function spending(s: GameState, wage = 120): GameState {
     const t = run(s, 1);
     t.labour.wage.factory = wage;
+    for (const g of t.pops) if (g.living) g.living.month.other = Math.round((g.living.month.other * wage) / params.labour.wage_start.factory);   // needs-and-mood §17
     return t;
   }
 
@@ -165,9 +166,10 @@ describe('R3: shops, dormitories and villages', () => {
     g.size += crowd; g.stayedSixMonths += crowd; g.present += crowd;
     const before = (t: GameState, a: number) => t.blocks.find((b) => b.area === a)!.cohorts
       .reduce((n, c) => n + (c.archetype === 'village_rental' ? c.m2 : 0), 0);
-    // everyone stays put, so the quiet village stays quiet (needs-and-mood §16 lets the crowded move there)
-    const { rehousing: _r, ...housing } = params.housing;
-    const end = run(s, 12, createTickSteps({ ...params, housing }, TICK));
+    // everyone stays put, so the quiet village stays quiet (needs-and-mood §16 lets the crowded move there),
+    // and the bare wage gap draws no more newcomers than the start can house (§17)
+    const { rehousing: _r, ...housing } = params.housing, { feedback: _f, ...rest } = params;
+    const end = run(s, 12, createTickSteps({ ...rest, housing }, TICK));
     const quietArea = 4;
     expect(before(end, area)).toBeGreaterThan(before(s, area));
     expect(before(end, quietArea)).toBe(before(s, quietArea));

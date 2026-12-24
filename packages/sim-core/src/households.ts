@@ -5,6 +5,7 @@
 import { FAMILY_KINDS, FLAT_KINDS, SECTORS, type FlatKind, type PopKind } from './enums.js';
 import type { SliceParams } from './params.js';
 import { reachClasses } from './reach.js';
+import { unhappiness, unhappinessOf } from './feedback.js';
 import { countLeft } from './rehousing.js';
 import { largestRemainder, stochRound } from './round.js';
 import type { StartNetwork } from './sites.js';
@@ -99,6 +100,13 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
   // 2. leaving: families of the unemployed, in the kinds that move
   for (const g of s.pops) {
     if (!isFlatKind(g.kind) || g.size === 0) continue;
+    // and, where life falls short of what they expect, some of the unhappy (§17)
+    const sad = g.needs ? unhappiness(g.mood, p) : 0;
+    if (p.feedback && sad > 0) {
+      const off = leave(s, g, stochRound(g.size * p.feedback.mood.family_exit * sad, ctx.rng), p);
+      countLeft(s, g.area, 'leftUnhappy', off, p);
+      flow(g, 0, off, 'unhappy');
+    }
     const force = labourForce(g, p), idle = Math.max(0, force - SECTORS.reduce((n, sec) => n + g.employed[sec], 0));
     if (idle === 0) continue;
     const gone = leave(s, g, stochRound((g.size * F.unemployment_push * idle) / force, ctx.rng), p);
@@ -139,7 +147,9 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
     largestRemainder(Math.max(0, total - room), members.map((_, i) => statePosts[i]! + otherPosts[i]!)).forEach((n, i) => {
       if (n > 0) s.housing.find((m) => m.area === members[i])!.waiting = n;
     });
-    const coming = Math.min(room, stochRound(total * F.arrival_response, ctx.rng));
+    // §17: word gets round when families here are unhappy
+    const welcome = p.feedback ? Math.max(0, 1 - p.feedback.mood.family_arrival * unhappinessOf(s, p, FLAT_KINDS, members)) : 1;
+    const coming = Math.min(room, stochRound(total * F.arrival_response * welcome, ctx.rng));
     const byKind = largestRemainder(coming, FLAT_KINDS.map((k) => wanted[k]));
     FLAT_KINDS.forEach((kind, ki) => {
       const split = largestRemainder(byKind[ki]!, free);

@@ -1,8 +1,9 @@
 /**
  * Needs and mood (needs-and-mood.md §5, §6): how well each group's six needs are met, and how content that leaves it.
- * It reads the month and writes scores, moods and each area's service gap. Nothing in the sim reads them back yet.
+ * It reads the month and writes scores, moods and each area's service gap. What they change is in feedback.ts.
  */
 import { NEEDS, SECTORS, SERVICE_NEEDS, isMigrant, type NeedKind, type ServiceNeed } from './enums.js';
+import { contentment } from './feedback.js';
 import { flatBeds, lifeStages } from './households.js';
 import { apartOf, roadJoins } from './network.js';
 import { FACILITY_STOCK, type FacilityType, type NeedsParams, type SliceParams } from './params.js';
@@ -133,7 +134,9 @@ export function workScore(s: GameState, g: PopGroup, p: SliceParams): number {
   if (force <= 0) return 0;
   const employed = Math.min(1, SECTORS.reduce((n, sec) => n + g.employed[sec], 0) / force);
   const expected = N.expected_wage[g.kind] * Math.pow(1 + (p.migration.inland_wage_growth_month ?? 0), s.date - s.scenario.start);
-  return employed * needCurve(g.wage / expected, N.curve);
+  // §17: with living levels at work, what pay buys against what people expect replaces the bare wage
+  const content = p.feedback ? contentment(g) : undefined;
+  return employed * (content ?? needCurve(g.wage / expected, N.curve));
 }
 
 /** Housing (§5): beds for the people who share them; for renters, half of it is the rent against the wage. */
@@ -146,6 +149,7 @@ export function housingScore(s: GameState, g: PopGroup, p: SliceParams): number 
     return needCurve(people > 0 ? beds / people : 1, N.curve);
   }
   const space = needCurve(m.crowding > 0 ? 1 / m.crowding : 1, N.curve);
+  if (p.feedback && g.living) return space;           // §17: the rent is already in the living level
   const burden = g.wage > 0 ? (m.rent * p.housing.m2_per_bed.village_rental) / Math.max(1, m.crowding) / g.wage : 1;   // people who share a bed share its rent
   return (space + needCurve(burden > 0 ? N.fair_rent_share / burden : 2, N.curve)) / 2;
 }

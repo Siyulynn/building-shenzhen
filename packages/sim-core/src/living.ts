@@ -1,7 +1,7 @@
 /**
  * Living standard (needs-and-mood.md §14; population-and-needs.md §4): each group's monthly budget, the level on the
- * 1 to 30 scale its money buys, and the level its people have come to expect. A shadow account: it reads the month and
- * nothing in the sim reads it back. Money here is in fen, whole numbers, so every month balances exactly.
+ * 1 to 30 scale its money buys, and the level its people have come to expect. What it changes is in
+ * feedback.ts. Money here is in fen, whole numbers, so every month balances exactly.
  */
 import { SECTORS, isMigrant } from './enums.js';
 import { SPENDING, type LivingParams, type SliceParams, type SpendingKind } from './params.js';

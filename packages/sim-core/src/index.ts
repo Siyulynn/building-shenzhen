@@ -43,6 +43,7 @@ export * from './reach.js';
 export * from './households.js';
 export * from './needs.js';
 export * from './living.js';
+export * from './feedback.js';
 export * from './rehousing.js';
 export * from './mapPlan.js';
 export * from './designPlan.js';

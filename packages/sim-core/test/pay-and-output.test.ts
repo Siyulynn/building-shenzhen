@@ -8,9 +8,9 @@ const run = (p: SliceParams, policy: string) => playQuarters(createInitialState(
 const payOverOutput = (s: GameState) => s.labour.held.reduce((n, h) => n + h.n * s.labour.wage[h.sector], 0) / s.history.gdp.at(-1)!;
 
 describe('pay against output', () => {
-  // the factories' own margins are thin by 1983, which is the rest of the gap
-  it.each(['historical_prologue', 'aggressive', 'cautious'])('%s: pay stays within a tenth of what the city makes', (policy) => {
-    for (const s of run(slice.params, policy)) expect(payOverOutput(s)).toBeLessThan(1.1);
+  // the factories' own margins are thin by 1983, and unhappy workers are paid but make less (needs-and-mood §17)
+  it.each(['historical_prologue', 'aggressive', 'cautious'])('%s: pay stays close to what the city makes', (policy) => {
+    for (const s of run(slice.params, policy)) expect(payOverOutput(s)).toBeLessThan(1.15);
   });
   it('without the switch, output stands still while wages rise', () => {
     const { follows_wages: _follows, ...gdp } = slice.params.gdp;

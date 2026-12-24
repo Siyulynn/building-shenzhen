@@ -13,11 +13,16 @@ import { MONTHS, ROOT, areasJson, content, initial, params, scenario, start } fr
 import { checkInvariants, walk } from './invariants.js';
 
 const STEPS = createTickSteps(params);
+/** needs-and-mood §17 off: M2's own market, where only the wage gap draws migrants. */
+const { feedback: _feedback, ...m2Params } = params;
+const M2_STEPS = createTickSteps(m2Params);
+/** Prices and life at home standing still, as wages do here: over 20 years their growth alone would end the pull. */
+const STILL_STEPS = createTickSteps({ ...params, living: { ...params.living!, home_growth_month: 0, price_growth_month: { food: 0, goods: 0, services: 0 } } });
 const SHOCK_MONTH = 6;
 const SHOCK = { 7: 3000, 2: 1000 } as const;          // factory jobs added to baseJobs: a stand-in for M3's investors
 
 /** The fixture shock: the investment step adds factory jobs once, at SHOCK_MONTH. */
-const shocked = (jobs: Readonly<Record<number, number>> = SHOCK, at = SHOCK_MONTH): TickStep[] => STEPS.map((s) =>
+const shocked = (jobs: Readonly<Record<number, number>> = SHOCK, at = SHOCK_MONTH, steps = STEPS): TickStep[] => steps.map((s) =>
   s.name !== 'investment' ? s : { name: 'investment', run: (ctx) => {
     s.run(ctx);                                         // the real step first (zone names, M3a)
     if (ctx.state.history.months.length !== at) return;
@@ -186,7 +191,7 @@ describe('M2 stability', () => {
 
   it('settles rent after the shock, without growing swings', () => {
     const months = 240;
-    const s = runMonths(withTurns(months / 3), months, new Rng(1), undefined, shocked());
+    const s = runMonths(withTurns(months / 3), months, new Rng(1), undefined, shocked(SHOCK, SHOCK_MONTH, STILL_STEPS));
     const rent = s.history.rent;
     const final = rent[months - 1]!;
     for (let i = 120; i < months; i++) expect(Math.abs(rent[i]! - final)).toBeLessThan(0.01 * final);
@@ -360,10 +365,10 @@ describe('M2 policy actions', () => {
 
   it('draws more migrants under a loose permit regime than a strict one, while beds are free; residence follows after six months', () => {
     const run = (regime: 'loose' | 'strict') => {
-      const rng = new Rng(5);
-      const first = step(initial(), [{ type: 'set_permit_regime', regime }], rng, shocked());
+      const rng = new Rng(5), steps = shocked(SHOCK, SHOCK_MONTH, M2_STEPS);       // with §17 both regimes fill every bed at once
+      const first = step(initial(), [{ type: 'set_permit_regime', regime }], rng, steps);
       if (first.status !== 'advanced') throw new Error(first.status);
-      return runMonths(first.state, 23, rng, undefined, shocked()).history;
+      return runMonths(first.state, 23, rng, undefined, steps).history;
     };
     const loose = run('loose'), strict = run('strict');
     // the first month of the shock, before the beds bind (later both fill every bed under the cap)

@@ -10,6 +10,7 @@ import { largestRemainder, stochRound } from '../round.js';
 import { labourForce, removeNewestFirst, sortHeld, underConstructionM2 } from './common.js';
 import { modifierFactor } from '../modifiers.js';
 import { firmPosts, isOpen, postFirmJobs, staffFirms } from './industry.js';
+import { unhappiness } from '../feedback.js';
 import { clearMoves, countLeft } from '../rehousing.js';
 import { publicPosts } from '../households.js';
 import { placedSupply, servicePosts } from '../growth.js';
@@ -69,6 +70,7 @@ function cutHolders(hs: HeldJobs[], total: number): void {
 function keepIncumbents(s: GameState, p: SliceParams, jobs: JobRow[], force: Map<PopGroup, number>): Held {
   const held: Held = new Map();
   const groups = new Set(s.pops.map((g) => `${g.area}|${g.kind}`));
+  const unhappy = (h: HeldJobs) => { const g = s.pops.find((x) => x.area === h.home && x.kind === h.kind); return g?.needs ? unhappiness(g.mood, p) : 0; };
   const rows = new Set(jobs.map((r) => `${r.area}|${r.sector}`));
   for (const h of s.labour.held) {
     if (h.n > 0 && groups.has(`${h.home}|${h.kind}`) && rows.has(`${h.area}|${h.sector}`)) {
@@ -88,7 +90,8 @@ function keepIncumbents(s: GameState, p: SliceParams, jobs: JobRow[], force: Map
     const n = hs.reduce((a, h) => a + h.n, 0);
     if (n > r.jobs) cutHolders(hs, n - r.jobs);                                       // layoffs
     const movers = hs.filter((h) => isMigrant(h.kind));
-    const quit = Math.round(movers.reduce((a, h) => a + h.n, 0) * p.labour.turnover_month);
+    // needs-and-mood §17: unhappy workers quit more often
+    const quit = Math.round(movers.reduce((a, h) => a + h.n * (1 + (p.feedback?.mood.quit ?? 0) * unhappy(h)), 0) * p.labour.turnover_month);
     if (quit > 0) cutHolders(movers, quit);                                           // turnover, to idle
     r.filled = hs.reduce((a, h) => a + h.n, 0);
   }

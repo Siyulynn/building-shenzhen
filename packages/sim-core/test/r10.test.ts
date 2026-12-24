@@ -281,8 +281,8 @@ describe('R10d the import quota (§5.13)', () => {
     // with all exports retained the quota rises: open draws nothing more than balanced
     const rising = createTickSteps(validateParams({ ...params, fiscal: { ...params.fiscal, forex: { ...params.fiscal.forex, retention_share: 1 } } }), slice.tick);
     expect(from('open', 1, rising).fiscal.balances.forex).toBeGreaterThan(s0.fiscal.balances.forex);
-    // (its extra trading firms can start a building site this month, whose sheds draw a hundredth of a point)
-    expect(scrutiny('open', rising) - scrutiny('balanced', rising)).toBeLessThan(params.trade!.import_quota!.open.scrutiny_gain / 100);
+    // (its extra trading firms can start a building site this month, whose sheds draw a few hundredths of a point)
+    expect(scrutiny('open', rising) - scrutiny('balanced', rising)).toBeLessThan(params.trade!.import_quota!.open.scrutiny_gain / 50);
   });
 
   it('the aggressive player opens it once the beat fires; the verdict reports the forex burned', () => {

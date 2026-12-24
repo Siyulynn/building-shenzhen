@@ -97,3 +97,15 @@ describe('moves in the Population panel', () => {
     }
   });
 });
+
+describe('what people change, in the Population panel', () => {
+  it('shows the jobs their spending makes, the pull on newcomers and the output lost to low mood', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    x.state.labour.jobs.forEach((r) => { if (r.sector === 'factory') r.filled = r.jobs; });
+    for (const lang of ['en', 'zh'] as const) {
+      const html = renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'population', area: 1 } });
+      for (const k of [S.T.effectsTitle, S.T.spendingJobs, S.T.newcomerGain, S.T.moodLoss, S.T.effectsHint, S.T.leftUnhappy]) expect(html).toContain(k[lang]);
+      expect(html).not.toContain('NaN');
+    }
+  });
+});
