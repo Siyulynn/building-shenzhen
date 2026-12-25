@@ -5,7 +5,7 @@
  */
 import {
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
-  facilityGain, isFormable, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
+  facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
@@ -17,14 +17,16 @@ import type { L } from './strings.js';
 import { actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, villageProjectM2 } from './views.js';
 
 export const TOOLS = ['select', 'road', 'bus', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
-export type Tool = (typeof TOOLS)[number];
+/** `shape` is opened from a block's panel, not from the rail. */
+export type Tool = (typeof TOOLS)[number] | 'shape';
 /** The tools that build: off while a card interrupts the quarter, and after the end. */
-export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus'];
+export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus', 'shape'];
 export interface ToolOptions {
   use: LandUse; planOnly: boolean; facility: string;
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
+  shape?: { zone: number; mode: 'add' | 'trim' };   // zoning-and-redevelopment §4.4: the block being reshaped
   pace?: WorksPace;         // R9 (§5.6): absent = normal
   stops?: readonly number[]; fleet?: number;   // traffic-and-logistics §3.2: the bus line being drawn
 }
@@ -162,7 +164,7 @@ const refusedBy = (x: Session, p: Extract<WorksPreview, { ok: false }>): Plan =>
 } : refused(S.T.refused, p.error));
 
 /** Try the actions on the queue; a refusal is its localized words (R13 A3) or sim-core's reason. */
-function tryActions(x: Session, actions: PlayerAction[], area: number, cells = 0, note?: L): Plan {
+export function tryActions(x: Session, actions: PlayerAction[], area: number, cells = 0, note?: L): Plan {
   const p = previewOrders(x, actions);
   if (!p.ok) return refusedBy(x, p);
   const preview = summarize(p.orders, area, cells, note);
@@ -181,17 +183,19 @@ function zonePlan(x: Session, o: ToolOptions, a: PlayerAction & { type: 'create_
   const first = cellsOfRuns(a.runs, x.state.grid)[0]!;
   const plan = tryActions(x, actions, playableAreaOf(x.state, first), cellsOfRuns(a.runs, x.state.grid).length);
   // R13 B3: the pre-flight check before the mouse comes up
-  if (plan.kind === 'actions') plan.preview.zone = zonePreflight(x, a.runs);
+  if (plan.kind === 'actions') plan.preview.zone = zonePreflight(x, a.runs, a.use);
   return plan;
 }
 
 /** R13 B3: how many zoned cells can actually be formed, and how many have road access if zoned. */
-export function zonePreflight(x: Session, runs: CellRuns): { total: number; formable: number; excluded: number; roadAccess: number } {
+export function zonePreflight(x: Session, runs: CellRuns, use?: LandUse): { total: number; formable: number; excluded: number; roadAccess: number } {
   const s = x.state, lc = x.slice.tick.landcover;
   const cells = cellsOfRuns(runs, s.grid);
   const roads = spatialViews(s, x.slice.startNetwork).roads, land = netLand(s, x.slice.startNetwork);
-  const formable = cells.filter((c) => (!lc || isFormable(lc, c)) && land(c) > 0);
+  const formable = cells.filter((c) => (!lc || isFormable(lc, c) || (use === 'park' && landCoverAt(lc, c) === 'hill')) && land(c) > 0);
   const reach = zoneFrontage(roads, formable, x.slice.startNetwork.maxFrontageDepth);
+  // one entrance opens a whole park (zoning-and-redevelopment §3.3)
+  if (use === 'park' && reach.size) return { total: cells.length, formable: formable.length, excluded: cells.length - formable.length, roadAccess: formable.length };
   return { total: cells.length, formable: formable.length, excluded: cells.length - formable.length, roadAccess: reach.size };
 }
 
@@ -215,10 +219,54 @@ export function roadWaypoints(a: XY, b: XY): [number, number][] {
   return pts;
 }
 
+/** A zone's cells once this turn's changes to its shape are applied. */
+function shapeNow(x: Session, z: { id: number; runs: CellRuns }): CellRuns {
+  const edits = x.queue.flatMap((a) => (a.type === 'edit_zone' && a.zone === z.id && (a.add || a.remove) ? [a] : []));
+  if (!edits.length) return z.runs;
+  const { grid } = x.state, cells = new Set(cellsOfRuns(z.runs, grid));
+  for (const a of edits) {
+    for (const c of cellsOfRuns(a.add ?? [], grid)) cells.add(c);
+    for (const c of cellsOfRuns(a.remove ?? [], grid)) cells.delete(c);
+  }
+  return runsOfCells([...cells].sort((a, b) => a - b), grid.width);
+}
+
+/**
+ * Add a dragged rectangle to a block, or take it out (zoning-and-redevelopment §4.4). Only ground that touches the block
+ * joins it. A hectare with a building, an open park or works under way stays, and the preview says how many did.
+ */
+function shapePlan(x: Session, o: NonNullable<ToolOptions['shape']>, from: XY, to: XY): Plan {
+  const s = x.state, W = s.grid.width, z = s.zones.find((q) => q.id === o.zone);
+  if (!z || z.protected) return refused(S.VALIDATION_ERROR.zone_protected);
+  const own = new Set(cellsOfRuns(shapeNow(x, z), s.grid));
+  if (o.mode === 'add') {
+    const free = new Set(cellsOfRuns(previewZone(s, x.queue, from[0], from[1], to[0], to[1], openingProtectedCells(x.slice.tick.landmarks)), s.grid));
+    const joined: number[] = [], edge = [...own];
+    for (let c = edge.pop(); c !== undefined; c = edge.pop()) {
+      for (const n of [c - W, c + W, ...(c % W ? [c - 1] : []), ...((c + 1) % W ? [c + 1] : [])]) {
+        if (free.delete(n)) { joined.push(n); edge.push(n); }
+      }
+    }
+    if (!joined.length) return refused(S.SHAPE.nothingToAdd);
+    return tryActions(x, [{ type: 'edit_zone', zone: z.id, add: runsOfCells(joined.sort((a, b) => a - b), W) }], z.area, joined.length);
+  }
+  const [ax, bx] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])], [ay, by] = [Math.min(from[1], to[1]), Math.max(from[1], to[1])];
+  const picked = [...own].filter((c) => { const cx = c % W, cy = Math.floor(c / W); return cx >= ax && cx <= bx && cy >= ay && cy <= by; });
+  if (!picked.length) return refused(S.SHAPE.nothingToTrim);
+  const stays = new Set([...(s.floor ?? []).map((r) => r.cell), ...parkCells(s),
+    ...s.cellWorks.filter((w) => w.workDone > 0 && w.stage !== 'serviced').map((w) => w.cell)]);
+  const gone = picked.filter((c) => !stays.has(c)).sort((a, b) => a - b);
+  if (!gone.length) return refused(S.SHAPE.allBuilt);
+  if (gone.length === own.size) return refused(S.SHAPE.wholeBlock);
+  const kept = picked.length - gone.length;
+  return tryActions(x, [{ type: 'edit_zone', zone: z.id, remove: runsOfCells(gone, W) }], z.area, gone.length,
+    kept ? { zh: `${kept}${S.SHAPE.stay.zh}`, en: `${kept} ${S.SHAPE.stay.en}` } : undefined);
+}
+
 /** The zones a gesture can name: the state's and those queued this turn, with their runs. */
 function zonesNow(x: Session): { id: number; runs: CellRuns }[] {
   const ids = queuedZoneIds(x.state, x.queue);
-  return [...x.state.zones.map((z) => ({ id: z.id, runs: z.runs })),
+  return [...x.state.zones.map((z) => ({ id: z.id, runs: shapeNow(x, z) })),
     ...x.queue.flatMap((a, k) => (a.type === 'create_zone' ? [{ id: ids.get(k)!, runs: a.runs }] : []))];
 }
 
@@ -275,7 +323,8 @@ function erasePlan(x: Session, c: XY): Plan {
   const z = s.zones.find((q) => inRuns(q.runs, c[0], c[1]));
   if (z) {
     const works = s.cellWorks.some((q) => q.zone === z.id) || s.fiscal.projects.some((p) => p.zone === z.id && p.cells);
-    if (works) return refused(S.T.zoneHasWorks);
+    const kept = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...parkCells(s)]);
+    if (works || cellsOfRuns(z.runs, s.grid).some((q) => kept.has(q))) return refused(S.T.zoneHasWorks);
     return { kind: 'actions', actions: [{ type: 'remove_zone', zone: z.id }],
       preview: { area, cells: z.cellCount, orders: 0, bridges: 0, units: 0, budget: 0, forexUsd: 0, crewPerMonth: 0, months: 0, compensation: 0, byClass: {} } };
   }
@@ -302,7 +351,7 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
         return refused(S.VALIDATION_ERROR.cell_protected_site);
       }
       return zonePlan(x, o, { type: 'create_zone', use: o.use, runs,
-        ...(o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}),
+        ...(o.use !== 'park' && o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}),
         ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const } : {}) });
     }
     case 'road': {
@@ -360,6 +409,7 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
       return tryActions(x, [{ type: 'commit_works', zone: z.id, cells: runsOfCells(cells, s.grid.width) }], playableAreaOf(s, cells[0]!));
     }
     case 'erase': return erasePlan(x, g.to);
+    case 'shape': return o.shape ? shapePlan(x, o.shape, g.from, g.to) : { kind: 'none' };
   }
 }
 

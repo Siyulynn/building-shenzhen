@@ -3,7 +3,7 @@
  * built and what holds builders back. It reads the simulation's own figures and changes nothing.
  */
 import {
-  cellsOfRuns, effectiveTier, floorAt, intensityOf, landTiers, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type Slice,
+  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type Slice,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -17,6 +17,7 @@ export interface BlockView {
   prepared?: { done: number; total: number };   // hectares, for a use that is built on
   room?: { left: number; limit: number; full: boolean };
   reason: L;
+  park?: { open: number; total: number; people: number; upkeep: number };   // hectares, people served, yuan a month
   reserved?: true;                               // nobody builds here, so an empty site is not worth saying
   here: { floor: FloorLine[]; limit?: number };  // the selected hectare alone
 }
@@ -35,6 +36,10 @@ const lines = (s: GameState, cells: ReadonlySet<number>): { floor: FloorLine[]; 
     uses: at.map(([use]) => use), estimated: at.some(([, x]) => x.estimated) };
 };
 
+/** What laid-out hectares cost to keep a month: gardeners at the state wage, and plants and repairs at today's prices. */
+export const parkUpkeep = (s: GameState, P: NonNullable<NonNullable<Slice['params']['works']>['park']>, cells: number): number =>
+  cells * (P.staff_per_cell * s.labour.wage.state + P.upkeep_per_cell_month * cityPrices(s));
+
 export function blockView(s: GameState, slice: Slice, cell: number): BlockView | undefined {
   const k = constraintContext(s, slice), z = k.zoneAt.get(cell);
   if (!z) return undefined;
@@ -45,6 +50,14 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
     onSite: all.floor, estimated: all.estimated, reason: S.BLOCK.open, here: { floor: here.floor },
   };
   if (z.protected) { v.reserved = true; v.reason = S.BLOCK.protected; return v; }
+  if (z.use === 'park') {
+    const open = cells.filter((c) => k.park.has(c)).length, P = slice.params.works?.park;
+    v.reserved = true;
+    v.park = { open, total: cells.length, people: open * (slice.params.needs?.leisure.per_park_cell ?? 0),
+      upkeep: P ? parkUpkeep(s, P, open || cells.length) : 0 };
+    v.reason = open ? (open < cells.length ? S.PARK.partly : S.PARK.running) : cells.some((c) => k.spatial.frontage.has(c)) ? S.PARK.onlyPlan : S.PARK.noGate;
+    return v;
+  }
   if (!isGrowthUse(z.use)) { v.reserved = true; v.reason = S.BLOCK.reserve; return v; }
   v.density = S.INTENSITY[z.intensity ?? 'standard']!;
   const meant = MEANT_FOR[z.use]!, other = all.uses.find((u) => !meant.includes(u));

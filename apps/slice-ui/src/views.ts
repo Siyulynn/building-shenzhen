@@ -14,7 +14,7 @@ import {
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
-  areaGrid,
+  areaGrid, parkCells,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
 import * as S from './strings.js';
@@ -346,6 +346,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
       return [{ zh: `${src.zh}${B.effectsOf!.zh}${w.zh}${Math.abs(m)}${B.months!.zh}`, en: `${src.en}${B.effectsOf!.en} ${w.en} ${Math.abs(m)} ${B.months!.en}` }];
     }
     case 'credit_draw': return [lv(B.credit!, yuan(n.credit ?? 0))];
+    case 'name_park': return [];                            // the card's own title says it
     case 'set_aside': {                                    // R13 C2: the protected site, named from content
       const lm = slice.tick.landmarks?.find((x) => x.id === e.site);
       return [then(B.setAside!, lm?.name ?? raw(e.site))];
@@ -769,12 +770,17 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'cancel_project': return cat(S.T.cancel, raw(` #${a.project}`), '');
     case 'contract_team': return cat(S.T.contract, named(slice.tick.fiscal?.teams, a.team) ?? raw(a.team), ': ');
     case 'set_project_priority': return cat(cat(S.T.priority, raw(` #${a.project}`), ''), S.PRIORITY[a.priority] ?? raw(a.priority), ': ');
-    case 'edit_zone': return cat(S.T.zones, zoneRef(s, slice, a.zone), ': ');
+    case 'edit_zone': {
+      const count = (runs: CellRuns | undefined) => (runs ? cellsOfRuns(runs, s.grid).length : 0), [more, less] = [count(a.add), count(a.remove)];
+      const what: L[] = [...(a.intensity ? [cat(S.BLOCK.plan, S.INTENSITY[a.intensity]!)] : []), ...(more ? [lv(S.SHAPE.add, `+${more}`)] : []), ...(less ? [lv(S.SHAPE.trim, `−${less}`)] : [])];
+      return cat(zoneRef(s, slice, a.zone), what.length ? joinL(what, ' · ') : S.T.zones, ': ');
+    }
     case 'rename_zone': return cat(S.T.zones, zoneRef(s, slice, a.zone), ': ');
     case 'commit_works': {
       const n = a.cells ? cellsOfRuns(a.cells, s.grid).length : undefined;
-      const where = zoneRef(s, slice, a.zone);
-      return cat(cat(S.ORDER_KIND.service!, where, ': '), n === undefined ? raw('') : { zh: `（${n}${S.T.cells.zh}）`, en: ` (${n} ${S.T.cells.en})` }, '');
+      const where = zoneRef(s, slice, a.zone), ids = queuedZoneIds(s, queue);
+      const isPark = s.zones.find((z) => z.id === a.zone)?.use === 'park' || queue.some((q, i) => q.type === 'create_zone' && q.use === 'park' && ids.get(i) === a.zone);
+      return cat(cat(S.orderKind({ kind: 'service', ...(a.upgrade ? { upgrade: true } : {}), ...(isPark ? { park: true } : {}) }), where, ': '), n === undefined ? raw('') : { zh: `（${n}${S.T.cells.zh}）`, en: ` (${n} ${S.T.cells.en})` }, '');
     }
     case 'build_road': {
       const [x0, y0] = a.path[0] ?? [0, 0], [x1, y1] = a.path[a.path.length - 1] ?? [0, 0];
@@ -1075,7 +1081,7 @@ function zoneRef(s: GameState, slice: Slice, id: number): L {
 /** A works order's short name: its kind and id. */
 function orderName(s: GameState, id: number): L {
   const o = s.worksOrders.find((q) => q.id === id);
-  return cat(o ? S.ORDER_KIND[o.kind] ?? raw(o.kind) : S.ORDER_KIND.service!, raw(` #${id}`), '', '');
+  return cat(o ? S.orderKind(o) : S.ORDER_KIND.service!, raw(` #${id}`), '', '');
 }
 
 // ---- the I/C/R cue ----
@@ -1150,6 +1156,7 @@ export interface CellShare { power: number; water: number }
 
 /** What the ladder reads, built once per state (§11.2): the views, the shares, the cue, the zones with building. */
 export interface ConstraintContext {
+  park: ReadonlySet<number>;                             // laid-out park cells, whatever is planned there
   spatial: SpatialViews;
   developable: Map<number, number[]>;
   land: CellLand;                            // b&c §13.4: a cell's m² that roads leave free
@@ -1313,7 +1320,7 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   const ctx: ConstraintContext = {
     spatial, developable, land, served: new Set(cellsOfRuns(s.servicedLand, s.grid)), zoneAt,
     works: new Map(s.cellWorks.map((w) => [w.cell, w])), orders: new Map(s.worksOrders.map((o) => [o.id, o])), queuedRoadCells, siteAt,
-    structureAt, buildingStructureAt,
+    structureAt, buildingStructureAt, park: parkCells(s),
     shares: cellShares(s, slice, developable), cue: icrCue(s, slice), building, crowding: crowdingNow(s).byArea,
   };
   CTX.set(s, ctx);
@@ -1463,7 +1470,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, cell) : undefined;
   const areaId = playableAreaOf(s, cell) || areaAt(s, cell);
   const z = k.zoneAt.get(cell), w = k.works.get(cell);
-  const stage = w ? S.WORK_STAGE[w.stage]! : k.served.has(cell) ? S.WORK_STAGE.serviced! : z ? S.WORK_STAGE.zoned! : S.T.notZoned;
+  const stage = k.park.has(cell) ? S.PARK.open : z?.use === 'park' && !z.protected ? (w ? S.PARK.laying : S.PARK.planned) : w ? S.WORK_STAGE[w.stage]! : k.served.has(cell) ? S.WORK_STAGE.serviced! : z ? S.WORK_STAGE.zoned! : S.T.notZoned;
   const f = k.spatial.frontage.get(cell);
   const site = slice.startSites.find((q) => q.cell[0] === x && q.cell[1] === y);
   const route = slice.startNetwork.routes.find((r) => r.cells.includes(cell));
@@ -1894,7 +1901,7 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
     const defaultCrew = works ? orderCrewCap(s, o, works, views) : 0;
     const dirs = Math.max(1, reachable ?? 1);
     return {
-      id: o.id, kind: S.ORDER_KIND[o.kind]!, where: orderWhere(s, slice, o), stage: S.ORDER_STAGE[o.stage]!,
+      id: o.id, kind: S.orderKind(o), where: orderWhere(s, slice, o), stage: S.ORDER_STAGE[o.stage]!,
       ...(o.waiting ? { waiting: S.WAITING[o.waiting] ?? raw(o.waiting) } : {}), paused: o.paused, priority: o.priority,
       done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget,
       crew: crewsQueued.get(o.id) ?? o.crew ?? defaultCrew, crewDefault: defaultCrew,
@@ -1948,10 +1955,12 @@ const zoneRefOf = (a: PlayerAction): number | undefined => (ZONE_REF_TYPES.has(a
  * and renumbers references to the zones queued after it.
  */
 export function dropQueued(s: GameState, queue: readonly PlayerAction[], k: number): PlayerAction[] {
-  const zid = queuedZoneIds(s, queue).get(k);
+  const zid = queuedZoneIds(s, queue).get(k), dropped = queue[k];
   return queue.flatMap((a, j) => {
     if (j === k) return [];
     const ref = zoneRefOf(a);
+    // works ordered after a change to the same block were priced on it (zoning-and-redevelopment §6.2)
+    if (dropped?.type === 'edit_zone' && j > k && a.type === 'commit_works' && ref === dropped.zone) return [];
     if (zid === undefined || ref === undefined) return [a];
     if (ref === zid) return [];
     return ref > zid ? [{ ...a, zone: ref - 1 } as PlayerAction] : [a];

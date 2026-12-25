@@ -114,9 +114,12 @@ describe('parks', () => {
   const EVENTS = STEPS.find((x) => x.name === 'events')!;
   const fire = (s: GameState) => EVENTS.run({ state: s, rng: new Rng(7).stream('events'), events: [],
     raise: (c) => { const inst = { ...c, id: `${c.card}@t`, raisedAt: s.date }; s.pendingCards.push(inst); return inst; } });
+  /** The scripted city in January 1982, with the tool just opened and its own park not drawn yet. */
+  let early: GameState;
+  beforeAll(() => { early = play(slice, { policy: 'historical_prologue', seed: 1, quarters: 12 }).final; });
   /** The orchard drawn as a park, on whatever of it is still free. */
   const drawn = () => {
-    const s = copy(base), taken = new Set(s.zones.flatMap((z) => cellsOf(s, z.id)));
+    const s = copy(early), taken = new Set(s.zones.flatMap((z) => cellsOf(s, z.id)));
     const cells = LIZHI.cells.filter((c) => !taken.has(c)).sort((a, b) => a - b);
     expect(cells.length).toBeGreaterThan(12);
     apply(s, { type: 'create_zone', use: 'park', runs: runsOfCells(cells, s.grid.width) });
@@ -126,9 +129,9 @@ describe('parks', () => {
 
   it('plans one for nothing, and a plan serves nobody', () => {
     const { s } = drawn();
-    expect(s.fiscal.obligations.length === base.fiscal.obligations.length && s.worksOrders.length === base.worksOrders.length).toBe(true);
-    expect(s.fiscal.balances).toEqual(base.fiscal.balances);
-    expect(leisure(s)).toBe(leisure(base));
+    expect(s.fiscal.obligations.length === early.fiscal.obligations.length && s.worksOrders.length === early.worksOrders.length).toBe(true);
+    expect(s.fiscal.balances).toEqual(early.fiscal.balances);
+    expect(leisure(s)).toBe(leisure(early));
   });
 
   it('opens it hectare by hectare, with visitors, upkeep and no building land', () => {
@@ -142,7 +145,7 @@ describe('parks', () => {
     finish(s, o);
     expect(o.stage).toBe('done');
     expect(parkCells(s).size).toBe(n);
-    expect(leisure(s) - leisure(base)).toBeGreaterThan(0);
+    expect(leisure(s) - leisure(early)).toBeGreaterThan(0);
     expect(s.fiscal.obligations.slice(before).map((x) => x.kind)).toEqual(expect.arrayContaining(['payroll', 'service', 'maintenance']));
     expect(JSON.stringify(s.servicedLand)).toBe(served);
     expect(() => apply(s, { type: 'commit_works', zone: id })).toThrow(/no cells left/);
@@ -161,7 +164,7 @@ describe('parks', () => {
   });
 
   it('waits for an entrance when no road reaches it', () => {
-    const s = copy(base), { frontage } = spatialViews(s, g.network), W0 = s.grid.width, roads = new Set([...s.roads, ...g.network.routes.flatMap((r) => r.cells)]);
+    const s = copy(early), { frontage } = spatialViews(s, g.network), W0 = s.grid.width, roads = new Set([...s.roads, ...g.network.routes.flatMap((r) => r.cells)]);
     const taken = new Set(s.zones.flatMap((z) => cellsOf(s, z.id)));
     const far = [...UNGATED.buildable!.cells].find((c) => !taken.has(c) && !frontage.has(c) && s.areas.some((a) => a.access === 'playable' && a.cells.includes(c))
       && ![-3, -2, -1, 0, 1, 2, 3].some((dy) => [-3, -2, -1, 0, 1, 2, 3].some((dx) => roads.has(c + dy * W0 + dx))))!;
@@ -174,7 +177,7 @@ describe('parks', () => {
     const { s, id } = drawn();
     const p = previewWorks(s, W, [{ type: 'commit_works', zone: id }], apply, UNGATED.landcover, UNGATED.network);
     expect(p.ok && p.orders[0]!.budget).toBeGreaterThan(0);
-    expect(s.worksOrders).toEqual(base.worksOrders);
+    expect(s.worksOrders).toEqual(early.worksOrders);
   });
 
   it('brings the name and the province’s goodwill when it opens on most of the orchard, and only once', () => {

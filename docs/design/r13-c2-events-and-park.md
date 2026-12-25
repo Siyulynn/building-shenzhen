@@ -1,5 +1,8 @@
 # R13 C2 — historical-flavour events, Lizhi Park and the 1983 corps conversion
 
+> The park part of this step was replaced on 2026-12-25: the player draws Lizhi Park. See
+> [zoning, step 2](systems/zoning-and-redevelopment.md#what-was-agreed).
+
 ## What this step changes
 
 The slice's dated beats keep their claims, but four of them stop being static notes. The mechanism is

@@ -363,7 +363,7 @@ export const aggressive = (p: SliceParams, tick: TickContent): DecisionPolicy =>
  */
 function drawPark(s: GameState, tick: TickContent): PlayerAction[] {
   const lm = tick.landmarks?.find((x) => x.id === 'lizhi-park');
-  if (!lm || s.subStep !== 0 || isFinished(s) || s.zones.some((z) => z.use === 'park')) return [];
+  if (!lm || s.subStep !== 0 || isFinished(s) || !s.events.unlocked.includes('tools.parks') || s.zones.some((z) => z.use === 'park')) return [];
   const free = cellsOfRuns(zoneCellsAllowed(s, runsOfCells([...lm.cells].sort((a, b) => a - b), s.grid.width)), s.grid);
   const open = new Set(landmarkOpenCells(s, lm, tick.network));
   const cells = free.filter((c) => open.has(c));

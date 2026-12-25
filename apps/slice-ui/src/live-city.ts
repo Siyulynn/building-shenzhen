@@ -1,4 +1,4 @@
-import { cellsOfRuns, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, parkCells, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import { DENSE, zoneDensity } from './town-ground.js';
@@ -262,7 +262,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   const network = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...scene.roads,
     ...scene.building.filter(b => !b.bridge).map(b => b.cell)]);
   const closed = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells),
-    ...scene.structures.map(x => x.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell)]);
+    ...scene.structures.map(x => x.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell)]);
 
   const eligible = developableCells(state, { network: slice.startNetwork, buildable });
   const shared = new Set([...eligible.values()].flat().filter(c => free.has(c) && network.has(c) && !closed.has(c)));
@@ -272,7 +272,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   for (const cell of scene.roads) free.delete(cell);
   for (const { cell } of scene.building) free.delete(cell);
   for (const { cell } of scene.structures) free.delete(cell);
-  for (const w of state.cellWorks) if (w.stage !== 'serviced') free.delete(w.cell);
+  for (const w of state.cellWorks) if (w.stage !== 'serviced' && !w.upgrade) free.delete(w.cell);
   const land = netLand(state, slice.startNetwork), densities = zoneDensity(state, slice);
   for (const z of state.zones) {
     if (z.protected || (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential')) continue;
@@ -306,6 +306,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
 
   // Never let the illustrative fringe reclaim formed ground when frontage changes.
   for (const cell of cellsOfRuns(state.servicedLand, grid)) free.delete(cell);
+  for (const cell of parkCells(state)) free.delete(cell);
   for (const z of state.zones) if (z.protected) for (const cell of cellsOfRuns(z.runs, grid)) free.delete(cell);
   for (const site of slice.startSites) {
     if (site.layer !== 'settlement') continue;

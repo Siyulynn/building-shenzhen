@@ -1,5 +1,5 @@
 import { entranceCells } from './entrances.js';
-import { cellsOfRuns, landCoverAt, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, parkCells, landCoverAt, type Slice } from '@sz/sim-core';
 import type { LiveCity } from './live-city.js';
 import type { Scene } from './map.js';
 import { riverClearance } from './campaign-river.js';
@@ -18,14 +18,14 @@ export function spareLand(sc: Scene, slice: Slice, city: LiveCity, noise: (x: nu
   const zones = new Map(state.zones.flatMap(z => cellsOfRuns(z.runs, state.grid).map(c => [c, z] as const)));
   const formed = new Set(cellsOfRuns(state.servicedLand, state.grid)), around = cityAround(state);
   const taken = new Set([...city.plots.map(p => p.cell), ...city.landmarks.flatMap(l => l.cells), ...city.houses.map(h => h.cell), ...entranceCells(city.entrances, state.grid.width), ...slice.startNetwork.routes.flatMap(r => r.cells),
-    ...sc.roads, ...sc.building.map(b => b.cell), ...sc.structures.map(s => s.cell),
-    ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell)]);
+    ...sc.roads, ...parkCells(state), ...sc.building.map(b => b.cell), ...sc.structures.map(s => s.cell),
+    ...state.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell)]);
   for (const cell of city.cells) {
     if (taken.has(cell)) continue;
     const zone = zones.get(cell);
     if (zone) {
       // Formed ground still waiting for its buildings holds the materials for them.
-      if (formed.has(cell) && !zone.protected && zone.use !== 'reserve') out.set(cell, 'yard');
+      if (formed.has(cell) && !zone.protected && zone.use !== 'reserve' && zone.use !== 'park') out.set(cell, 'yard');
       continue;
     }
     const kind = landCoverAt(cover, cell);
