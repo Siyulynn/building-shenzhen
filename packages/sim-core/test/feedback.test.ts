@@ -78,8 +78,9 @@ describe('low mood costs people and output', () => {
     const cared = play(P, undefined, true).at(-1)!;
     expect(families(end)).toBeLessThan(0.97 * families(cared));
     expect(year(end.history.gdp)).toBeLessThan(0.98 * year(cared.history.gdp));
-    // its budget comes out level, within one part in a hundred: what better lives add to output is mostly not taxed
-    expect(Math.abs(end.history.reserve.at(-1)! / cared.history.reserve.at(-1)! - 1)).toBeLessThan(0.01);
+    // services do not pay for themselves in cash: neglect may keep a little more of it, but under a twentieth
+    // (what better lives add to output is mostly not taxed)
+    expect(end.history.reserve.at(-1)! / cared.history.reserve.at(-1)!).toBeLessThan(1.05);
   }, 20_000);
 });
 

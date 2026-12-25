@@ -4,7 +4,7 @@ import {
   FLAT_KINDS, POP_KINDS, Rng, households, applyZoneAction, createInitialState, createTickSteps, flatBeds, lifeStages, loadGame, policyNamed, publicPosts, organisationPeople,
   saveGame, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent, type SliceParams,
 } from '../src/index.js';
-import { playQuarters } from '../src/index.js';
+import { gdpBySector, playQuarters } from '../src/index.js';
 import { labourForce } from '../src/systems/common.js';
 import { content, slice } from './fixtures.js';
 
@@ -140,9 +140,18 @@ describe('state organisations', () => {
     const s = fresh();
     for (let i = 0; i < 60; i++) full(s);
     const arrived = posts(s);
-    expect(s.labour.organisations!.waiting).toBe(Math.ceil(5000 * O.growth_month * O.waiting_months));
+    expect(s.labour.organisations!.waiting).toBe(Math.ceil((5000 * O.growth_month * O.waiting_months) / (1 + arrived / O.slows_at)));   // the more that have come, the fewer still want to
     full(s);
     expect(posts(s)).toBe(arrived);
+  });
+  it('are partly factories and builders: that share of their posts counts as industry, and the total stays', () => {
+    const s = fresh();
+    full(s);
+    const none = { ...calm, households: { ...calm.households!, families: { ...calm.households!.families!, organisations: { ...O, industry_share: 0 } } } };
+    const a = gdpBySector(s, none), b = gdpBySector(s, calm), moved = (posts(s) * O.industry_share * s.labour.wage.state) / P.gdp.pay_share.state;
+    expect(b.secondary - a.secondary).toBeCloseTo(moved, 6);
+    expect(a.tertiary - b.tertiary).toBeCloseTo(moved, 6);
+    expect(b.construction).toBe(a.construction);
   });
   it('stay away without their params', () => {
     const s = fresh();

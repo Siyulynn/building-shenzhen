@@ -167,7 +167,8 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
   const O = F.organisations;
   if (O) {
     const org = s.labour.organisations ??= { posts: [], waiting: 0 };
-    const wish = s.labour.jobs.reduce((n, r) => n + (r.sector === 'state' ? r.jobs : 0), 0) * O.growth_month;
+    const wish = s.labour.jobs.reduce((n, r) => n + (r.sector === 'state' ? r.jobs : 0), 0) * O.growth_month
+      / (1 + org.posts.reduce((n, x) => n + x.posts, 0) / O.slows_at);   // the first wave is the largest: the more that have come, the fewer are left to come
     org.waiting = Math.max(org.waiting, Math.min(org.waiting + stochRound(wish, ctx.rng), Math.ceil(wish * O.waiting_months)));
     const perPost = F.skilled_share / p.labour.participation.skilled + (1 - F.skilled_share) / p.labour.participation.urban_resident;
     for (const [area, beds] of [...spare].sort((a, b) => a[0] - b[0])) {
