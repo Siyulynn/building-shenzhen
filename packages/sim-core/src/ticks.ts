@@ -22,6 +22,7 @@ import { climate, reviews, type TargetContent } from './systems/reviews.js';
 import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
 import { traffic } from './traffic.js';
+import { applyBusAction, isBusAction } from './buses.js';
 import { freightContent, type Gateway } from './freight.js';
 import { gateRefusalError, type ToolContent } from './gates.js';
 import { openingProtectedCells, type Landmark } from './landmarks.js';
@@ -88,6 +89,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
   };
   // the finance step owns the project and team actions (§5.6)
   const act = fc ? (s: GameState, a: PlayerAction): boolean => {
+    if (isBusAction(a) && content.network) { applyBusAction(s, params, content.network, a); return true; }
     if (!isFiscalAction(a)) return false;
     applyFiscalAction(s, params, fc, a, content.buildable);
     return true;

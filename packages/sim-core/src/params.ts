@@ -342,6 +342,7 @@ export interface TrafficParams {
   access_reach_cells: number;        // how far from a zone's middle its road may be
   local_km: number;                  // the walk between two places that share an access point
   bike_from_km: number;              // people walk shorter trips and cycle longer ones
+  bike_share?: Record<PopKind, number>;                              // who has a bicycle; the rest walk. Absent = everyone
   speed_kmh: { walk: number; bike: number; motor: Record<RoadClass, number> };
   capacity_pcu_hour: Record<RoadClass, number>;                       // one direction
   crossing: { share: number; delay_min: number };                     // of what its roads could bring; a free crossing's delay
@@ -361,6 +362,17 @@ export interface TrafficParams {
     tired_from_min: number; tired_per_min: number; tired_max: number;   // what a long journey takes off the work need
     late_per_min: number; late_max: number;                             // firms' output lost for each minute jams add to the way to work
     delivery_kappa: number;          // goods held up on a road over its capacity: share = 1 / (1 + kappa × the excess)
+  };
+  /** §8 step 3: the city's buses. Absent = no lines can be opened. */
+  bus?: {
+    price: number;                   // yuan for one bus
+    staff_per_bus: number; upkeep_month: number;                        // drivers, conductors and mechanics at the state wage; fuel and parts
+    seats: number;                   // riders one bus carries, standing included
+    pcu: number;                     // the room a bus takes on a road
+    dwell_min: number; layover_min: number;                             // at each stop; at the end of a round trip
+    walk_km: number;                 // the furthest anyone walks to a stop
+    fare_base: number; fare_per_km: number;                             // yuan
+    ticket: number;                  // the share of the fare a commuter or pupil pays with a monthly ticket
   };
 }
 export interface FreightParams {
@@ -529,6 +541,15 @@ export function validateParams(raw: unknown): SliceParams {
     const F = TR.felt;
     if (F && !(F.budget_min > 0 && F.quit_far >= 0 && F.quit_far <= 1 && F.decay_per_min >= 0 && F.tired_from_min >= 0 && F.tired_per_min >= 0 && F.tired_max >= 0 && F.tired_max <= 1 && F.late_per_min >= 0 && F.late_max >= 0 && F.late_max < 1 && F.delivery_kappa >= 0)) {
       throw new Error('params: traffic.felt needs a positive budget, shares in [0, 1] and nothing below 0');
+    }
+    if (TR.bike_share) {
+      need(TR.bike_share, POP_KINDS, 'traffic.bike_share');
+      for (const k of POP_KINDS) if (!(TR.bike_share[k] >= 0 && TR.bike_share[k] <= 1)) throw new Error(`params: traffic.bike_share.${k} must be between 0 and 1`);
+    }
+    const BU = TR.bus;
+    if (BU && !([BU.price, BU.seats, BU.walk_km, BU.pcu].every((v) => v > 0 && Number.isFinite(v))
+      && [BU.staff_per_bus, BU.upkeep_month, BU.dwell_min, BU.layover_min, BU.fare_base, BU.fare_per_km, BU.ticket].every((v) => v >= 0 && Number.isFinite(v)))) {
+      throw new Error('params: traffic.bus needs a positive price, seats, pcu and walk, and nothing below 0');
     }
     for (const k of TRIP_PURPOSES) if (!(TR.peak_share[k] >= 0 && TR.peak_share[k] <= 1)) throw new Error(`params: traffic.peak_share.${k} must be between 0 and 1`);
     if (!(Number.isSafeInteger(TR.passes) && TR.passes >= 1) || !(Number.isSafeInteger(TR.access_reach_cells) && TR.access_reach_cells >= 1)) throw new Error('params: traffic: passes and access_reach_cells must be whole numbers from 1');

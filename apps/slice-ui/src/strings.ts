@@ -208,6 +208,7 @@ export const WORK_STAGE: Readonly<Record<string, L>> = {
 export const TOOL: Readonly<Record<string, L>> = {
   select: l('查看', 'Inspect'), road: l('道路', 'Roads'), zone: l('规划', 'Zones'), service: l('平整土地', 'Form site'),
   erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
+  bus: l('公交', 'Buses'),
 };
 /** What each tool does, shown in its flyout. */
 export const TOOL_HINT: Readonly<Record<string, L>> = {
@@ -222,6 +223,7 @@ export const TOOL_HINT: Readonly<Record<string, L>> = {
   station: l('点击与道路共边的空格（斜角不算）。路未建成也可排队，待路建成后开工。电厂建成后为全市发电。',
     'Click a cell beside a road (side, not corner). You can queue now and wait for the road to be built. A completed power station generates power for the whole city.'),
   facility: l('点击临路的地块放置公共设施', 'Click a cell beside a road to place a facility'),
+  bus: l('在道路上依次点击设站，再开通线路。把住处和工厂连起来，尤其是走路太远的地方。', 'Click roads to place stops in order, then open the line. Join homes to jobs, above all where the walk is too long.'),
 };
 /** R7 (§11.2): the visible caption above each chip stat. */
 export const CHIP_STAT: Readonly<Record<string, L>> = {
@@ -266,7 +268,7 @@ export const TRAFFIC: Readonly<Record<string, L>> = {
   free: l('通畅', 'Flowing'), busy: l('繁忙', 'Busy'), jammed: l('超出通行能力', 'Over capacity'),
 };
 export const TRIP: Readonly<Record<string, L>> = {
-  work: l('上下班', 'Work'), school: l('上学', 'School'), goods: l('货运', 'Goods'), leisure: l('看病与休闲', 'Clinics and leisure'),
+  work: l('上下班', 'Work'), school: l('上学', 'School'), goods: l('货运', 'Goods'), leisure: l('看病与休闲', 'Clinics and leisure'), bus: l('公共汽车', 'Buses'),
 };
 
 export const T = {
@@ -684,9 +686,16 @@ export const T = {
   trafficFull: l('占用通行能力', 'Capacity used'), trafficCrossing: l('路口占用', 'Crossing used'),
   trafficHint: l('自行车也占路面。超出通行能力时，工人迟到，货物积压；拓宽道路可缓解。', 'Bicycles take up road too. Over capacity, workers arrive late and goods wait. A wider road helps.'),
   commuteTitle: l('怎样上班', 'Getting to work'), commuteMinutes: l('单程平均（分钟）', 'Average minutes one way'),
-  commuteWalk: l('步行', 'On foot'), commuteBike: l('骑自行车', 'By bicycle'), commuteRide: l('乘车', 'By van or hired ride'), commuteCut: l('无路可达的岗位', 'Jobs no road leads to'),
+  commuteWalk: l('步行', 'On foot'), commuteBike: l('骑自行车', 'By bicycle'), commuteRide: l('乘车', 'By van or shared minibus'), commuteBus: l('乘公共汽车', 'By bus'), commuteCut: l('无路可达的岗位', 'Jobs no road leads to'),
   jamTitle: l('堵车的代价', 'What jams cost'), jamLate: l('上班因堵车多花（分钟）', 'Extra minutes to get to work'), jamOutput: l('企业产出损失', 'Firms\' output lost to it'),
   jamGoods: l('企业被堵住的货物', 'Firms\' goods held up'), jamHint: l('按上班地点计算。看「通达」里的早晚高峰路况，找出堵点。', 'Counted where people work. The rush-hour layer under Access shows where it jams.'),
+  busNew: l('新线路', 'New line'), busHow: l('点击道路依次设站', 'click roads to place stops in order'), busStopCount: l('站', 'stops'), busStops: l('车站', 'Stops'), busFleet: l('车辆', 'Buses'), busOpen: l('开通线路', 'Open the line'), busClear: l('清除车站', 'Clear stops'),
+  busPrice: l('购车', 'Buying the buses'), busRun: l('每月人工和油料', 'Crews and fuel a month'), busSpare: l('闲置车辆', 'Spare buses'),
+  busLines: l('线路', 'Lines'), busNone: l('还没有公交线路。', 'No bus lines yet.'), busRiders: l('上月乘客人次', 'Riders last month'), busFull: l('最挤一段', 'Fullest stretch'),
+  busRefused: l('没挤上车', 'Found no room'), busWait: l('高峰候车（分钟）', 'Rush-hour wait (minutes)'), busMoney: l('票款减去开支', 'Fares less costs'), busSevered: l('道路中断，停运', 'Road cut, not running'),
+  busStop: l('停运', 'Stop'), busResume: l('恢复', 'Resume'), busRemove: l('撤线', 'Remove'), busFirst: l('下月才有乘客数据', 'Riders are known after a month'),
+  busHint: l('撤线或减车后，车辆留着备用。停运的线路不花钱。', 'Buses taken off a line stay as spares. A stopped line costs nothing.'),
+  busNoRoad: l('附近没有道路', 'No road near here'), busChange: l('调整公交', 'Change buses'), busClose: l('撤销公交线路', 'Remove bus line'),
   effectsTitle: l('人们怎样影响城市（全市）', 'How people change the city (whole city)'),
   spendingJobs: l('新增消费能养活的店铺和摊贩岗位', 'Shop and stall jobs their new spending supports'),
   newcomerGain: l('新来的工人比在老家多买得起', 'More a new factory worker can buy here than at home'),
@@ -782,6 +791,11 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   zone_protected: l('这里是保护用地，不能修改或取消', 'This is protected land: it cannot be changed or removed'),
   zone_use_reserved: l('公园与机关保护用地由事件划定，不能手工圈地', 'Park and civic land is set aside by an event, not painted as a zone'),
   cell_protected_site: l('这里是保护用地，不能建设', 'This is protected land: nothing can be built on it'),
+  bus_stops_count: l('一条线路需要 2 到 12 个不同的站', 'A line needs 2 to 12 different stops'),
+  bus_stop_off_road: l('车站必须设在市区的道路上', 'A stop has to be on a road in the city'),
+  bus_stops_not_joined: l('没有道路通到这个站', 'No road leads to this stop'),
+  bus_fleet_range: l('一条线路可用 1 到 60 辆车', 'A line runs 1 to 60 buses'),
+  bus_money: l('项目资金不够买车', 'Not enough money for projects to buy the buses'),
   gate_locked: l('尚未开放', 'Locked'),
 };
 

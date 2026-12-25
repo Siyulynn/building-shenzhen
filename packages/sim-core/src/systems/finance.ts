@@ -96,6 +96,7 @@ export function finance(p: SliceParams, fc: FiscalContent) {
       }
       revenue += post(s, 'tax', 'general', staffed * valuePerJob(s, p, 'state') * orgTax * P.collection_efficiency * r.tax.local_share, 'tax.organisations');
     }
+    for (const b of s.traffic?.buses ?? []) revenue += post(s, 'fare', 'general', b.fares, `bus.${b.line}`);   // traffic-and-logistics §8: this month's riders
     revenue += post(s, 'tax', 'general', P.county_base_revenue_per_month, 'tax.county_base');
     revenue += post(s, 'grant', 'general', (P.provincial_base_grant_per_year / 12) * grantFactor(r, s.date)
       * modifierFactor(s, 'grant'), 'grant.provincial_base');   // R22 (§5.8): cut for a year after a failed review

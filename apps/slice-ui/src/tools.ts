@@ -5,7 +5,8 @@
  */
 import {
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
-  facilityGain, isFormable, netLand, spatialViews, zoneFrontage,
+  facilityGain, isFormable, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
+  type BusLine, type WorksPreview,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
@@ -15,16 +16,17 @@ import * as S from './strings.js';
 import type { L } from './strings.js';
 import { actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, upgradeM2 } from './views.js';
 
-export const TOOLS = ['select', 'road', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
+export const TOOLS = ['select', 'road', 'bus', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 export type Tool = (typeof TOOLS)[number];
 /** The tools that build: off while a card interrupts the quarter, and after the end. */
-export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility'];
+export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus'];
 export interface ToolOptions {
   use: LandUse; planOnly: boolean; facility: string;
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
   pace?: WorksPace;         // R9 (§5.6): absent = normal
+  stops?: readonly number[]; fleet?: number;   // traffic-and-logistics §3.2: the bus line being drawn
 }
 export type XY = readonly [number, number];
 /** A press at `from` and a release at `to`; a click has the two equal. */
@@ -86,7 +88,59 @@ export function queuedBudget(x: Session): number {
   // R22 (§5.6): area projects and early repayments also spend the money for projects
   const other = x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount
     : a.type === 'commit_project' && a.area !== undefined ? projectCost(x.slice, a.template, 0, upgradeM2(x.state, x.slice, a.area)).yuan : 0), 0);
-  return queueCost + other + answeredCardCost(x);
+  return queueCost + other + queuedBusCost(x) + answeredCardCost(x);
+}
+
+// ---- bus lines (traffic-and-logistics §3.2) ----
+
+/** The city's lines and spare buses once this turn's orders are applied. */
+export function busesNow(x: Session): { lines: BusLine[]; spare: number; bought: number } {
+  let lines = (x.state.buses?.lines ?? []).map((l) => ({ ...l })), spare = x.state.buses?.spare ?? 0, bought = 0, next = x.state.buses?.nextLineId ?? 1;
+  const supply = (more: number) => { const buy = Math.max(0, more - spare); bought += buy; spare += buy - more; };
+  for (const a of x.queue) {
+    if (a.type === 'create_bus_line') { supply(a.fleet); lines.push({ id: next, name: { zh: `${next}路`, en: `Route ${next}` }, stops: a.stops, fleet: a.fleet, active: true, created: x.state.date }); next++; }
+    if (a.type === 'edit_bus_line') { const l = lines.find((q) => q.id === a.line); if (!l) continue; if (a.fleet !== undefined) { supply(a.fleet - l.fleet); l.fleet = a.fleet; } if (a.active !== undefined) l.active = a.active; if (a.stops) l.stops = a.stops; }
+    if (a.type === 'remove_bus_line') { spare += lines.find((q) => q.id === a.line)?.fleet ?? 0; lines = lines.filter((q) => q.id !== a.line); }
+  }
+  return { lines, spare, bought };
+}
+const queuedBusCost = (x: Session) => busesNow(x).bought * (x.slice.params.traffic?.bus?.price ?? 0);
+
+/** Add the road nearest a click to the line being drawn, or take it out again; undefined when no road is near. */
+export function toggleStop(x: Session, stops: readonly number[], at: XY): number[] | undefined {
+  const w = x.state.grid.width, roads = roadClasses(x.state, x.slice.startNetwork);
+  let best: number | undefined, d = 3;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const c = (at[1] + dy) * w + at[0] + dx, n = Math.abs(dx) + Math.abs(dy);
+    if (n < d && roads.has(c) && playableAreaOf(x.state, c)) { d = n; best = c; }
+  }
+  if (best === undefined) return undefined;
+  return stops.includes(best) ? stops.filter((c) => c !== best) : [...stops, best].slice(0, MAX_BUS_STOPS);
+}
+/** Open the line that has been drawn. */
+export const openLine = (x: Session, stops: readonly number[], fleet: number): Plan =>
+  tryActions(x, [{ type: 'create_bus_line', stops: [...stops], fleet }], playableAreaOf(x.state, stops[0] ?? 0));
+/** Change a line this turn; a second change of the same line replaces the first. A line opened this turn changes in place. */
+export function changeLine(x: Session, id: number, change: { fleet?: number; active?: boolean } | 'remove'): Session {
+  const was = x.state.buses?.lines.find((l) => l.id === id);
+  if (!was) {
+    let k = -1, n = x.state.buses?.nextLineId ?? 1;
+    x.queue.forEach((a, i) => { if (a.type === 'create_bus_line' && n++ === id) k = i; });
+    const a = x.queue[k];
+    if (a?.type !== 'create_bus_line') return x;
+    if (change === 'remove') return dequeue(x, k);
+    if (change.fleet === undefined) return x;
+    const queue = x.queue.map((q, i) => (i === k ? { ...a, fleet: change.fleet! } : q));
+    const p = previewOrders({ ...x, queue }, []);
+    return p.ok ? { ...x, queue } : applyPlan(x, refusedBy(x, p));
+  }
+  const mine = x.queue.find((a) => a.type === 'edit_bus_line' && a.line === id);
+  const rest: Session = { ...x, queue: x.queue.filter((a) => !((a.type === 'edit_bus_line' || a.type === 'remove_bus_line') && a.line === id)) };
+  if (change === 'remove') return applyPlan(rest, { kind: 'actions', actions: [{ type: 'remove_bus_line', line: id }], preview: summarize([], 0, 0) });
+  const now = { fleet: was.fleet, active: was.active, ...(mine?.type === 'edit_bus_line' ? { ...(mine.fleet !== undefined ? { fleet: mine.fleet } : {}), ...(mine.active !== undefined ? { active: mine.active } : {}) } : {}), ...change };
+  if (now.fleet === was.fleet && now.active === was.active) return rest;
+  const plan = tryActions(rest, [{ type: 'edit_bus_line', line: id, ...(now.fleet !== was.fleet ? { fleet: now.fleet } : {}), ...(now.active !== was.active ? { active: now.active } : {}) }], 0);
+  return applyPlan(plan.kind === 'refused' ? x : rest, plan);
 }
 
 function summarize(orders: readonly WorksEstimate[], area: number, cells: number, note?: L): GesturePreview {
@@ -102,13 +156,15 @@ function summarize(orders: readonly WorksEstimate[], area: number, cells: number
   };
 }
 
+const refusedBy = (x: Session, p: Extract<WorksPreview, { ok: false }>): Plan => (p.code !== undefined ? {
+  kind: 'refused', what: formatValidationError(x.state, p.code, p.meta),
+  ...(p.meta?.cell !== undefined ? { blocker: p.meta.cell } : {}),
+} : refused(S.T.refused, p.error));
+
 /** Try the actions on the queue; a refusal is its localized words (R13 A3) or sim-core's reason. */
 function tryActions(x: Session, actions: PlayerAction[], area: number, cells = 0, note?: L): Plan {
   const p = previewOrders(x, actions);
-  if (!p.ok) return p.code !== undefined ? {
-    kind: 'refused', what: formatValidationError(x.state, p.code, p.meta),
-    ...(p.meta?.cell !== undefined ? { blocker: p.meta.cell } : {}),
-  } : refused(S.T.refused, p.error);
+  if (!p.ok) return refusedBy(x, p);
   const preview = summarize(p.orders, area, cells, note);
   if (p.placements.length) preview.placements = p.placements;
   return { kind: 'actions', actions, preview };
@@ -230,7 +286,7 @@ function erasePlan(x: Session, c: XY): Plan {
 /** What a gesture with this tool would do at the turn's start. */
 function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
   const s = x.state;
-  if (g.tool === 'select') return { kind: 'none' };
+  if (g.tool === 'select' || g.tool === 'bus') return { kind: 'none' };   // a click names a bus stop (toggleStop); the panel opens the line
   if (x.mode !== 'turn') return refused(S.T.turnStartOnly);
   if (!onGrid(s, g.from) || !onGrid(s, g.to)) return refused(S.T.offMap);
   // R11.1: name the common refusal in the UI's words instead of sim-core's raw cell index.

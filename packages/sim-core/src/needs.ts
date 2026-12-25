@@ -109,7 +109,13 @@ export function travelDistances(s: GameState, p: SliceParams, network: StartNetw
   const k = T.peak_share[purpose] >= 0.5 ? 0 : 1, hop = hopSlowness(s.traffic, k);
   // the queue at a crossing, as the 100 m cells a cyclist would cover in that time
   const queue = new Map(s.traffic.crossings.map((c) => [c.cell, (queueMinutes(c.delay[k]!, T) * T.speed_kmh.bike) / 60 / 0.1]));
-  return areaDistances(s, network, (a, b) => bikeSlowness(hop(a, b), T) + (queue.get(b) ?? 0));
+  const out = areaDistances(s, network, (a, b) => bikeSlowness(hop(a, b), T) + (queue.get(b) ?? 0));
+  // the minutes a bus saves, as the kilometres a cyclist would cover in them; a trip never shrinks below a fifth
+  for (const x of s.traffic.saved ?? []) {
+    const row = out.get(x.from), d = row?.get(x.to);
+    if (d !== undefined) row!.set(x.to, Math.max(d / 5, d - (x.minutes[k]! * T.speed_kmh.bike) / 60));
+  }
+  return out;
 }
 const TRIP_FOR = (need: ServiceNeed): TripPurpose => (need === 'school' ? 'school' : 'leisure');
 
