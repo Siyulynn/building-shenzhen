@@ -8,7 +8,7 @@ import { deriveLiveCity } from './live-city.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
 import { cityAround } from './town-ground.js';
-import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMouths, marketStreets, oldHouses, onMainStreet, settlementRings } from './old-town.js';
+import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMouths, marketStreets, nearLanes, oldHouses, onMainStreet, yardOf } from './old-town.js';
 import { readBundled } from './load.js';
 import xu from './xu.json';
 import geo from './terrain.json';
@@ -67,7 +67,7 @@ export function prepareAtlas(scene, slice, modern) {
         return { p: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5)]), ridge: path([pt(-.5, 0), pt(.5, 0)], false), shade: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, 0), pt(-.5, 0)]), role, arcade: path([pt(-.48, .4), pt(.48, .4)], false), color: ['#664f3f', '#604837', '#574236', '#745340', '#644537', '#664b3c', '#765c47'][i % 7] };
     });
     // The settlements beside the market, in the same print as its roofs. One path per tint keeps panning light.
-    const nearRoofs = new Map(), nearShade = new Path2D(), nearEdge = new Path2D();
+    const nearGround = new Path2D(), nearRoofs = new Map(), nearShade = new Path2D(), nearEdge = new Path2D();
     for (const h of oldHouses(scene, slice)) {
         if (h.market) continue;
         const c = Math.cos(h.yaw), n = Math.sin(h.yaw), w = h.width / 200, d = h.depth / 200;
@@ -77,9 +77,10 @@ export function prepareAtlas(scene, slice, modern) {
         const roof = path([pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)]);
         nearRoofs.get(colour).addPath(roof);
         nearEdge.addPath(roof);
+        nearGround.addPath(path(yardOf(h)));
         nearShade.addPath(path([pt(-1, -1), pt(1, -1), pt(1, 0), pt(-1, 0)]));
     }
-    const nearGround = joined(settlementRings);
+    const nearPaths = [.017, .011].map(half => joined(nearLanes.filter(l => l.half < .015 === half < .015).map(l => l.points), false));
     const roofTints = new Map();
     for (const r of roofs) {
         if (!roofTints.has(r.color)) roofTints.set(r.color, new Path2D());
@@ -532,11 +533,12 @@ export function prepareAtlas(scene, slice, modern) {
             if (!survey) {
                 // Trodden ground runs past the outline, so only the density of roofs marks the old town's edge.
                 for (const [w, a] of [[.5, '38'], [.24, '5c']]) {
-                    stroke(g, nearGround, '#d9c5a1' + a, w);
+                    stroke(g, nearGround, '#d9c5a1' + a, w * .4);
                     stroke(g, outline, '#d9c5a1' + a, w);
                 }
                 fill(g, nearGround, wide ? '#a98f6fb0' : '#d9c5a1');
                 if (!wide) {
+                    if (close) nearPaths.forEach((p, i) => stroke(g, p, '#f1e4c4', i ? .02 : .034));
                     for (const [colour, p] of nearRoofs)
                         fill(g, p, colour);
                     if (close)

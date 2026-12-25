@@ -9,6 +9,9 @@ import { clearedRoofs, inMarket, inTraced, marketAt, oldHouses } from '../src/ol
 import { currentJoins, roadPieces, sampleLine } from '../src/road-geometry.js';
 import { sceneOf } from '../src/scene.js';
 import around from '../src/xu-around.json';
+import xu from '../src/xu.json';
+// @ts-expect-error a build script, without types
+import { layOut } from '../src/old-town-layout.mjs';
 
 const slice = loadSlice();
 const scene = sceneOf(newSession(slice, 1), slice, { layer: 'land_use', guide: false, selected: null, plan: null });
@@ -35,6 +38,25 @@ it('keeps the neighbours clear of the opening roads and the river, and at lead',
       if (marketAt((x - .5) * 100, (y - .5) * 100)) continue;
       expect(near.some(h => Math.hypot(h.plan[0] - x, h.plan[1] - y) < .11)).toBe(false);
     }
+  }
+});
+
+it('lays the neighbours along lanes: the file matches its script, and no house stands on a lane or another house', () => {
+  for (const s of around.settlements) {
+    const laid = layOut(s.id, s.ring, xu.ring) as { houses: number[][]; lanes: { half: number; points: number[][] }[] };
+    expect({ houses: s.houses, lanes: s.lanes }).toEqual(laid);
+    // How far a point is inside a house, in plan units: over 0 is inside.
+    const depth = ([x, y, yaw, w, d]: number[], [px, py]: number[]) => {
+      const c = Math.cos(yaw!), n = Math.sin(yaw!), u = px! - x!, v = py! - y!;
+      return Math.min(w! / 2 - Math.abs(c * u + n * v), d! / 2 - Math.abs(c * v - n * u));
+    };
+    for (const h of laid.houses) {
+      for (const lane of laid.lanes) for (const p of lane.points) expect(depth(h, p)).toBeLessThan(0);
+      for (const o of laid.houses) if (o !== h) expect(depth(h, o)).toBeLessThan(0);
+    }
+    // Not one stamped grid: outside Hubei's planned block the houses face many ways.
+    const ways = new Set(laid.houses.map((h) => Math.round((((h[2]! % Math.PI) + Math.PI) % Math.PI) * 18 / Math.PI)));
+    expect(ways.size).toBeGreaterThan(8);
   }
 });
 
