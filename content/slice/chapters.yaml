@@ -34,6 +34,20 @@ chapters:
     claims:
       - { id: phase2.statue.ox.1984, use: encyclopedia }
 
+  - id: chapter.third
+    theme: drafting                       # the second chapter's look for now; its own comes with the end of the chapter
+    title: { zh: 物价与地价, en: Prices and land }
+    page:
+      zh: "什么都在涨价，工资在后面追。福田的路修到哪里，工厂和宿舍就跟到哪里。"
+      en: "Everything costs more, and pay is running after it. Wherever a road goes in Futian, factories and dormitories follow."
+    focus:
+      - { zh: 物价涨得最快的两年，先保住吃饭和住房, en: "Prices climb fastest in the first two years: keep food and homes within reach" }
+      - { zh: 把路、电和平整好的土地往福田里面推, en: "Push roads, power and prepared land deep into Futian" }
+      - { zh: 口岸过不了的货，工厂做得再多也没用, en: "Watch the crossings: goods that can't get through leave factories idle" }
+    slogans:
+      - text: { zh: 开拓、创新、献身, en: "Pioneer, innovate, give of yourself" }
+        claims: [{ id: phase2.slogan.shenzhen_spirit.1987, use: encyclopedia }]
+
 # Invented people, never real ones (PLAN §11).
 advisors:
   - id: liang

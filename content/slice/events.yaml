@@ -1137,10 +1137,10 @@
 - id: event.land_auction
   name: { zh: 新中国土地拍卖“第一槌”, en: The first land auction }
   description:
-    zh: "12月1日，市政府公开拍卖深圳水库旁一宗住宅用地50年的使用权。地块8588平方米，44家企业报名，200万元起拍，525万元成交。当时宪法还没有写明土地使用权可以转让，四个月后才修改。从此，土地本身也能为城市筹钱。第二章到此收尾。"
-    en: "On 1 December the city auctions 50 years' use of a housing plot beside Shenzhen Reservoir. The plot is 8,588 m². Forty-four companies sign up, bidding opens at 2 million yuan, and the hammer falls at 5.25 million. The constitution does not yet say that land-use rights can be transferred; it is amended four months later. From here on, land itself can raise money for the city. The second chapter closes."
+    zh: "12月1日，市政府公开拍卖深圳水库旁一宗住宅用地50年的使用权。地块8588平方米，44家企业报名，200万元起拍，525万元成交。当时宪法还没有写明土地使用权可以转让，四个月后才修改。从此，土地本身也能为城市筹钱。"
+    en: "On 1 December the city auctions 50 years' use of a housing plot beside Shenzhen Reservoir. The plot is 8,588 m². Forty-four companies sign up, bidding opens at 2 million yuan, and the hammer falls at 5.25 million. The constitution does not yet say that land-use rights can be transferred; it is amended four months later. From here on, land itself can raise money for the city."
   family: anchor
-  trigger: { date: 1987-12 }             # a report: the closing screen gives the verdict after December's review
+  trigger: { date: 1987-12 }             # a report; the chapter's verdict comes the month after, once December's review is in
   effects: []
   card:
     interrupting: true
@@ -1151,3 +1151,134 @@
     - { id: phase2.land.auction_price.1987, use: encyclopedia }
     - { id: phase2.land.auction_bidders.1987, use: encyclopedia }
     - { id: phase2.law.land_transfer.1988, use: encyclopedia }
+
+# In the events step, before that month's finance, so the verdict is the end-1987 state with December's review in it.
+- id: event.second_chapter_close
+  name: { zh: 1987年收官, en: The close of 1987 }
+  description:
+    zh: "三年铺开的摊子要盘点一次：人多了，厂多了，城区向西过了福田。第二章到此收尾，城市接着建下去。"
+    en: "It is time to take stock of three years of spreading out: more people, more factories, and a city that has started west into Futian. The second chapter closes here, and the building goes on."
+  family: anchor
+  trigger: { date: 1988-01 }
+  effects:
+    - { kind: chapter_end }
+  card:
+    interrupting: true
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  claims: []
+
+# ---- The third chapter, 1988 to 1991 (chapters.md §10). Pay beats as in the second chapter; the rest is news. ----
+
+- id: news.1988q1.wages
+  name: { zh: 涨工资，追物价, en: Pay chases prices }
+  family: news
+  trigger: { date: 1988-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资2798元。食品价格一年涨了将近两成，今年开年还在涨，各单位都在加工资。"
+    en: "Staff and workers in the zone averaged 2,798 yuan last year. Food went up by nearly a fifth in a year and is still climbing, so every work unit is raising pay."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1987, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1988, use: calibration_target }
+    - { id: phase2.cpi.food.1987, use: encyclopedia }
+
+- id: news.1988q2.land_law
+  name: { zh: 土地使用权可以转让了, en: "Land-use rights may be transferred" }
+  family: news
+  trigger: { date: 1988-04 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "4月12日，全国人大修改宪法，写明土地使用权可以依照法律的规定转让。去年12月深圳那一槌，如今有了宪法依据。"
+    en: "On 12 April the National People's Congress amends the constitution: land-use rights may be transferred under the law. Shenzhen's auction of last December now has the constitution behind it."
+  effects: []
+  claims:
+    - { id: phase2.law.land_transfer.1988, use: encyclopedia }
+
+- id: news.1988q4.separate_plan
+  name: { zh: 深圳在国家计划中单列, en: "Shenzhen gets its own line in the national plan" }
+  family: news
+  trigger: { date: 1988-10 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "10月2日，国务院批准深圳在国家计划中单列，经济管理权限相当于省一级。"
+    en: "On 2 October the State Council lists Shenzhen separately in the national plan, with economic powers equal to a province's."
+  effects: []
+  claims:
+    - { id: phase2.event.separate_plan.1988, use: encyclopedia }
+
+- id: news.1988q4.futian_plan
+  name: { zh: 福田分区规划上会, en: "The Futian plan goes to committee" }
+  family: news
+  trigger: { date: 1988-12 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "12月，城市规划委员会召开第三次会议，审议福田分区规划。"
+    en: "In December the city planning committee holds its third meeting and reviews the district plan for Futian."
+  effects: []
+  claims:
+    - { id: phase2.event.futian_district_plan.1988, use: encyclopedia }
+
+- id: news.1989q1.wages
+  name: { zh: 工资涨了，物价也涨了, en: Pay is up, and so are prices }
+  family: news
+  trigger: { date: 1989-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资3543元，比前年多了四分之一。可是同一年，食品价格涨了三分之一。"
+    en: "Staff and workers in the zone averaged 3,543 yuan last year, a quarter more than the year before. Over the same year food went up by a third."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1988, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1989, use: calibration_target }
+    - { id: phase2.wage.sez.annual.1987, use: encyclopedia }
+    - { id: phase2.cpi.food.1988, use: encyclopedia }
+
+- id: news.1990q1.wages
+  name: { zh: 菜价稳住了, en: Food prices settle }
+  family: news
+  trigger: { date: 1990-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资3919元。连涨几年的食品价格，今年开始往回落。"
+    en: "Staff and workers in the zone averaged 3,919 yuan last year. After years of rises, food starts to get cheaper this year."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1989, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1990, use: calibration_target }
+    - { id: phase2.cpi.food.1990, use: encyclopedia }
+
+- id: news.1991q1.wages
+  name: { zh: 工资跑到物价前头, en: Pay pulls ahead of prices }
+  family: news
+  trigger: { date: 1991-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资4397元。食品价格基本没动，加的工资终于能落进口袋。"
+    en: "Staff and workers in the zone averaged 4,397 yuan last year. Food prices are barely moving, so a rise in pay finally stays in the pocket."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1990, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1991, use: calibration_target }
+    - { id: phase2.cpi.food.1991, use: encyclopedia }
+
+- id: news.1991q4.station
+  name: { zh: 新火车站启用, en: "The new railway station opens" }
+  family: news
+  trigger: { date: 1991-10 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "10月，深圳新火车站站房投入使用。"
+    en: "In October the new building of Shenzhen railway station comes into use."
+  effects: []
+  claims:
+    - { id: phase2.landmark.station_1991.opened, use: encyclopedia }

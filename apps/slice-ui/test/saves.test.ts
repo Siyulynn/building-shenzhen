@@ -105,7 +105,7 @@ describe('R12 save and load', () => {
     let x = playTo(20);
     for (const c of x.state.pendingCards) if (x.answers[c.id] === undefined) x = choose(x, c.id, c.options[0]);
     const open = sessionFromSave(full, sessionToSave(x)).session;
-    expect(open.state.scenario).toMatchObject({ turns: 36 });
+    expect(open.state.scenario).toMatchObject({ turns: 52 });
     expect(open.state.scenario.endsWith).toBeUndefined();
     let y = submit(open);
     expect(y.error).toBeUndefined();
@@ -145,16 +145,23 @@ describe('R12 save and load', () => {
     expect(session.state.areas.filter((a) => a.access === 'playable')).toHaveLength(9);
     expect(renderMainMenu('zh', 'load', [])).toContain('1987年10月存档');
     expect(newsView(session.state, slice).flatMap((g) => g.items).filter((n) => n.letter)).toEqual([]);   // not 1979's letters
-    // play it out: the auction's card is read first, then the closing screen
+    // play on: the auction's card, then the verdict on 1987 with the next chapter's first quarter
     let x = session;
     const seen: string[] = [];
-    for (let k = 0; k < 6 && x.mode !== 'over'; k += 1) {
-      for (const c of unanswered(x)) { seen.push(c.card); x = choose(x, c.id, c.options[0]); }
+    let verdict = 0;
+    for (let k = 0; k < 6 && !seen.includes('event.second_chapter_close'); k += 1) {
+      for (const c of unanswered(x)) {
+        seen.push(c.card);
+        if (c.card === 'event.second_chapter_close') verdict = cardView(x.state, full, c).lines.length;
+        x = choose(x, c.id, c.options[0]);
+      }
       x = submit(x);
     }
     expect(x.error).toBeUndefined();
-    expect(x.mode).toBe('over');
-    expect(seen.at(-1)).toBe('event.land_auction');
-    expect(formatYM(x.state.date)).toBe('1988-01');
+    expect(x.mode).toBe('turn');
+    expect(seen).toContain('event.land_auction');
+    expect(verdict).toBeGreaterThan(4);                  // the city's record so far, as at the visit
+    expect(x.state.reviews.held).toHaveLength(9);
+    expect(formatYM(x.state.date)).toBe('1988-04');
   });
 });

@@ -1,11 +1,11 @@
-/** docs/design/systems/chapters.md: playing past the January 1984 visit to the end of 1987. */
+/** docs/design/systems/chapters.md: playing past the January 1984 visit, to the end of 1987 and on to the end of 1991. */
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   Rng, SECTORS, buildPrices, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
-  resumeRun, throughChapter, type GameState,
+  isFinished, resumeRun, throughChapter, type GameState,
 } from '../src/index.js';
 import { ROOT, fullSlice, readRepo, slice } from './fixtures.js';
 
@@ -13,9 +13,21 @@ const claims = new Map(readdirSync(join(ROOT, 'data/evidence/claims')).filter((f
   .flatMap((f) => (parse(readRepo(`data/evidence/claims/${f}`)) as { id: string; value?: unknown }[] ?? []).map((c) => [c.id, c.value] as const)));
 const play = (policy: string, seed = 1) => playQuarters(createInitialState(fullSlice.init), new Rng(seed),
   createTickSteps(fullSlice.params, fullSlice.tick), policyNamed(policy, fullSlice.params, seed, fullSlice.tick));
-const run = play('historical_prologue');
+const full = play('historical_prologue');
+const second = throughChapter(fullSlice, 'chapter.second');
+/** The second chapter alone. */
+const run = playQuarters(createInitialState(second.init), new Rng(1), createTickSteps(second.params, second.tick),
+  policyNamed('historical_prologue', second.params, 1, second.tick));
 const short = playQuarters(createInitialState(slice.init), new Rng(1), createTickSteps(slice.params, slice.tick),
   policyNamed('historical_prologue', slice.params, 1, slice.tick));
+
+/** Average pay a month over a year's quarter ends. */
+function payIn(r: typeof run, y: number): number {
+  const pay = (s: GameState) => SECTORS.reduce((n, k) => n + s.history.employed[k].at(-1)! * s.labour.wage[k], 0)
+    / SECTORS.reduce((n, k) => n + s.history.employed[k].at(-1)!, 0);
+  const ends = [...r.quarterEnds, r.final].filter((s, i, all) => all.indexOf(s) === i && s.date > parseYM(`${y}-01`) && s.date <= parseYM(`${y + 1}-01`));
+  return ends.reduce((n, s) => n + pay(s), 0) / ends.length;
+}
 
 describe('chapters: the run goes on after the visit', () => {
   it('plays 36 quarters, to the end of December 1987', () => {
@@ -53,7 +65,7 @@ describe('chapters: older and stopped runs play on', () => {
   it('a run that stopped at the visit goes on, one that failed does not', () => {
     const on = resumeRun(short.final, fullSlice.init.scenario);
     expect(on.ended).toBeUndefined();
-    expect(on.scenario).toEqual({ start: parseYM('1979-01'), turns: 36, monthsPerTurn: 3 });
+    expect(on.scenario).toEqual({ start: parseYM('1979-01'), turns: 52, monthsPerTurn: 3 });
     const rec = playQuarters(on, new Rng(1), createTickSteps(fullSlice.params, fullSlice.tick), policyNamed('historical_prologue', fullSlice.params, 1, fullSlice.tick), 2);
     expect(formatYM(rec.final.date)).toBe('1984-07');
     expect(rec.final.events.fired.filter((e) => e.id === 'event.deng_visit')).toHaveLength(1);
@@ -80,7 +92,8 @@ describe('chapters: prices and pay follow the record', () => {
     expect(at('1984-01') / at('1980-01')).toBeCloseTo(1.083 * 1.179 * 1.166 * 1.059, 9);
     expect(at('1986-01') / at('1985-01')).toBeCloseTo(1.285, 9);
     expect(at('1985-07')).toBeGreaterThan(at('1985-01'));
-    expect(at('1989-01') / at('1988-01')).toBeCloseTo(Math.pow(1 + L.price_growth_month.food, 12), 9);
+    expect(at('1989-01') / at('1988-01')).toBeCloseTo(1.337, 9);
+    expect(at('1993-01') / at('1992-01')).toBeCloseTo(Math.pow(1 + L.price_growth_month.food, 12), 9);
     expect(() => compilePrices([raw[1], raw[0]])).toThrow(/in order/);
   });
 
@@ -90,13 +103,12 @@ describe('chapters: prices and pay follow the record', () => {
     const cost = (y: number) => claims.get(`phase2.build_cost.all.${y}`) as number;
     expect(raw[0]!.building).toBeCloseTo((100 * cost(1984)) / cost(1983), 1);
     expect(raw[1]!.building).toBeCloseTo((100 * cost(1985)) / cost(1984), 1);
-    expect(raw[2]!.building).toBe(claims.get('phase2.cpi.living.1986'));
-    expect(raw[3]!.building).toBe(claims.get('phase2.cpi.living.1987'));
+    for (const y of raw.slice(2)) expect(y.building).toBe(claims.get(`phase2.cpi.living.${(y as unknown as { from: string }).from.slice(0, 4)}`));
     const W = fullSlice.params.works, at = (d: string) => buildPrices({ ...run.final, date: parseYM(d) }, W);
     expect(at('1983-12')).toBe(1);
     expect(at('1984-01')).toBe(1);
     expect(at('1986-01')).toBeCloseTo(cost(1985) / cost(1983), 2);
-    expect(at('1992-01')).toBeCloseTo(at('1988-01'), 9);
+    expect(at('1996-01')).toBeCloseTo(at('1992-01'), 9);
   });
   it('a works order keeps the price of the month it was given, and upkeep rises with pay', () => {
     const late = run.final.worksOrders.filter((o) => o.kind === 'service' && o.committed >= parseYM('1984-04') && !o.cofinanced);
@@ -120,11 +132,8 @@ describe('chapters: prices and pay follow the record', () => {
 
   // a design check, not a historical one: the claims are sourced, not verified (evidence protocol)
   it('average pay in the scripted run stays within a tenth of the yearly figures', () => {
-    const pay = (s: GameState) => SECTORS.reduce((n, k) => n + s.history.employed[k].at(-1)! * s.labour.wage[k], 0)
-      / SECTORS.reduce((n, k) => n + s.history.employed[k].at(-1)!, 0);
     for (const y of [1984, 1985, 1986, 1987]) {
-      const ends = run.quarterEnds.filter((s) => s.date > parseYM(`${y}-01`) && s.date <= parseYM(`${y + 1}-01`));
-      const mean = ends.reduce((n, s) => n + pay(s), 0) / ends.length;
+      const mean = payIn(run, y);
       const record = (claims.get(`phase2.wage.sez.annual.${y}`) as number) / 12;
       expect(Math.abs(mean / record - 1), `${y}: ${mean.toFixed(0)} against ${record.toFixed(0)}`).toBeLessThan(0.1);
     }
@@ -143,6 +152,44 @@ describe('chapters: prices and pay follow the record', () => {
     const cells = (s: GameState) => s.servicedLand.reduce((n, r) => n + r[2] - r[1] + 1, 0);
     const visit = run.quarterEnds.find((s) => formatYM(s.date) === '1984-01')!;
     expect(cells(run.final) / cells(visit)).toBeGreaterThan(2);
+  });
+});
+
+describe('chapters: from 1988 to the end of 1991 (chapters.md §10)', () => {
+  it('plays 52 quarters, with a review every December and the second chapter unchanged', () => {
+    expect(full.final.ended).toBeUndefined();
+    expect(formatYM(full.final.date)).toBe('1992-01');
+    expect(full.final.reviews.held.map((r) => formatYM(r.date)).slice(9)).toEqual(['1988-12', '1989-12', '1990-12', '1991-12']);
+    expect(full.final.history.resident.slice(0, 108)).toEqual(run.final.history.resident);
+    expect(full.final.history.gdp.slice(0, 108)).toEqual(run.final.history.gdp);
+  });
+
+  it('judges the end of 1987 on a card in January 1988, and the second chapter alone never raises it', () => {
+    const card = full.cards.find((c) => c.card === 'event.second_chapter_close')!;
+    expect(formatYM(card.raisedAt)).toBe('1988-01');
+    expect(card.payload).toBeDefined();
+    expect(run.cards.some((c) => c.card === 'event.second_chapter_close')).toBe(false);
+  });
+
+  it('a game finished at the end of 1987 plays on', () => {
+    expect(isFinished(run.final)).toBe(true);
+    const on = resumeRun(run.final, fullSlice.init.scenario);
+    expect(isFinished(on)).toBe(false);
+    const rec = playQuarters(on, new Rng(1), createTickSteps(fullSlice.params, fullSlice.tick), policyNamed('historical_prologue', fullSlice.params, 1, fullSlice.tick), 2);
+    expect(formatYM(rec.final.date)).toBe('1988-07');
+    expect(rec.final.events.fired.filter((e) => e.id === 'event.second_chapter_close')).toHaveLength(1);
+  });
+
+  it('average pay stays within a tenth of the yearly figures', () => {
+    for (const y of [1988, 1989, 1990, 1991]) {
+      const record = (claims.get(`phase2.wage.sez.annual.${y}`) as number) / 12;
+      expect(Math.abs(payIn(full, y) / record - 1), `${y}: ${payIn(full, y).toFixed(0)} against ${record.toFixed(0)}`).toBeLessThan(0.1);
+    }
+  });
+
+  it('the scripted city goes on growing, into Futian', () => {
+    expect(full.final.history.resident.at(-1)! / run.final.history.resident.at(-1)!).toBeGreaterThan(1.3);   // 1.35: crews and crossings hold it (chapters.md §10); the record is 2.0
+    expect(full.final.firms.some((f) => f.area === 10)).toBe(true);
   });
 });
 
