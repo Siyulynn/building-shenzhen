@@ -143,15 +143,17 @@ export function widestPaths(width: number, cap: ReadonlyMap<number, number>, sou
 
 // ---- areas' access ----
 
-const areaGrids = new WeakMap<object, Int32Array>();
-/** Cell → playable area id (−1 elsewhere), cached on the areas' shared cell arrays. */
+const areaGrids = new WeakMap<object, { open: string; grid: Int32Array }>();
+/** Cell → playable area id (−1 elsewhere), cached on the areas' shared cell arrays until another area opens. */
 export function areaGrid(s: GameState): Int32Array {
   const key = s.areas[0]!.cells;
-  let g = areaGrids.get(key);
+  const open = s.areas.filter((a) => a.access === 'playable').map((a) => a.id).join();
+  const had = areaGrids.get(key);
+  let g = had?.open === open ? had.grid : undefined;
   if (!g) {
     g = new Int32Array(s.grid.width * s.grid.height).fill(-1);
     for (const a of s.areas) if (a.access === 'playable') for (const c of a.cells) g[c] = a.id;
-    areaGrids.set(key, g);
+    areaGrids.set(key, { open, grid: g });
   }
   return g;
 }

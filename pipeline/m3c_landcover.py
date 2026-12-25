@@ -1,4 +1,4 @@
-"""R8a: the 1979 land-cover layer for the slice's playable areas (phase1-slice.md §5.5, phase1-revision-plan.md §3.1).
+"""R8a: the 1979 land-cover layer for the slice's playable and closed areas (phase1-slice.md §5.5, phase1-revision-plan.md §3.1).
 
 Usage: pipeline/.venv/Scripts/python.exe -I pipeline/m3c_landcover.py [--features OUT.npz | --selftest]
        pipeline/.venv/Scripts/python.exe -I pipeline/m3c_landcover.py --candidate [--selftest]
@@ -7,9 +7,9 @@ Usage: pipeline/.venv/Scripts/python.exe -I pipeline/m3c_landcover.py [--feature
 result is identical, and writes nothing.
 Reads the Spike A grid (git-ignored, apps/map-spike/public/grid/): grid.bin (present-day DEM and water),
 water1979.bin and coast_change.bin (pipeline/m1b_landsat_1979.py), and the KH-9 1980 slice mosaic
-(kh9_1980_slice.png, pipeline/m1c_kh9_mosaic.py); and content/slice/sites_1979.yaml with
+(kh9_1980_slice.png, and kh9_1980_west.png for the closed areas, pipeline/m1c_kh9_mosaic.py); and content/slice/sites_1979.yaml with
 data/starts/slice_site_cells.json for the village, town and railway points.
-Writes data/starts/slice_landcover.json: per playable area, its cells by class as row runs [y, x0, x1], inclusive.
+Writes data/starts/slice_landcover.json: per playable or closed area, its cells by class as row runs [y, x0, x1], inclusive.
 
 One class per cell, first match wins (thresholds are fixed numbers, never per-area quantiles):
   1. water       DEM water, or a 1979 water body (water1979 == 1, four-connected) of >= RESERVOIR_MIN_CELLS cells
@@ -70,9 +70,13 @@ CLAIMS = [
 
 def kh9_features(H, W):
     """Per grid cell: (texture, coverage) from the KH-9 slice mosaic; NaN texture and 0 coverage outside its box."""
-    meta = json.loads((GRID / "kh9_1980.json").read_text(encoding="utf-8"))
-    x0, y0, x1, y1 = meta["slice"]["cell_box"]
-    img = cv2.imread(str(GRID / meta["slice"]["file"]), cv2.IMREAD_UNCHANGED)
+    meta = json.loads((GRID / "kh9_1980.json").read_text(encoding="utf-8"))["slice"]
+    return crop_features(H, W, meta["file"], meta["cell_box"])
+
+
+def crop_features(H, W, file, box):
+    x0, y0, x1, y1 = box
+    img = cv2.imread(str(GRID / file), cv2.IMREAD_UNCHANGED)
     gray, alpha = img[:, :, 0].astype(np.float32), img[:, :, 3]
     h, w = y1 - y0, x1 - x0
     hp = np.abs(gray - cv2.GaussianBlur(gray, (0, 0), 3))
@@ -81,6 +85,15 @@ def kh9_features(H, W):
     tex[y0:y1, x0:x1] = hp.reshape(h, 16, w, 16).mean(axis=(1, 3))
     cov[y0:y1, x0:x1] = (alpha > 0).reshape(h, 16, w, 16).mean(axis=(1, 3))
     return tex, cov
+
+
+def with_west(tex, cov):
+    """Fill the cells the slice crop misses from the closed areas' crop (m1c_kh9_mosaic.py --west)."""
+    H, W = tex.shape
+    west = json.loads((GRID / "kh9_1980_west.json").read_text(encoding="utf-8"))
+    t, c = crop_features(H, W, west["file"], west["cell_box"])
+    take = (cov == 0) & (c > 0)
+    return np.where(take, t, tex), np.where(take, c, cov)
 
 
 def near_points(H, W, cells, radius):
@@ -199,14 +212,14 @@ def main():
     m = area_mask(g)
     water79 = np.fromfile(GRID / "water1979.bin", dtype=np.uint8).reshape(H, W)
     change = np.fromfile(GRID / "coast_change.bin", dtype=np.uint8).reshape(H, W)
-    tex, cov = kh9_features(H, W)
+    tex, cov = with_west(*kh9_features(H, W))
     cls, f = classify(g, water79, change, tex, cov)
     yards = apply_yards(cls)
     if "--features" in sys.argv:
         np.savez(sys.argv[sys.argv.index("--features") + 1], cls=cls, area=m, **f)
     areas = []
     for a in load_areas():
-        if a["access"] != "playable":
+        if a["access"] == "card_only":
             continue
         inside = m == a["id"]
         by = {c: runs(inside & (cls == k)) for k, c in enumerate(CLASSES)}

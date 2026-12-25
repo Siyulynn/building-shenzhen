@@ -5,7 +5,7 @@ import { areasJson, readRepo, sha256, slice } from './fixtures.js';
 
 describe('R1: the lived-in start', () => {
   it('places only the core point proxies, without turning landscapes or planning guides into settlements', () => {
-    const ids = (layer: string) => slice.startSites.filter((s) => s.layer === layer).map((s) => s.id).sort();
+    const ids = (layer: string) => slice.startSites.filter((s) => s.layer === layer && s.area <= 7).map((s) => s.id).sort();
     expect(ids('settlement')).toEqual(['site.caiwuwei', 'site.huangbeiling', 'site.hubei', 'site.nigang',
       'site.shenzhen_market_town', 'site.shuibei', 'site.sungang', 'site.tianbei_lower', 'site.tianbei_upper',
       'site.xiangxi', 'site.yumin']);
@@ -13,6 +13,8 @@ describe('R1: the lived-in start', () => {
       'site.shenzhen_middle_school', 'site.shenzhen_station', 'site.shenzhen_theatre', 'site.sungang_freight',
       'site.wenjindu_crossing']);
     expect(ids('landscape')).toEqual(['site.county_offices', 'site.shangbu_land', 'site.shenzhen_reservoir']);
+    // Futian and Shahe, closed at the start, bring sixteen villages with them (new-land §2)
+    expect(slice.startSites.filter((s) => s.area >= 10).map((s) => s.kind)).toEqual(Array(16).fill('village'));
     const station = slice.startSites.find((s) => s.id === 'site.shenzhen_station')!;
     expect(station).toMatchObject({ area: 2, cell: [385, 390], name: { zh: '深圳火车站', en: 'Shenzhen station' } });
     expect(station.claims).toContainEqual({ id: 'site.shenzhen_station.location', use: 'geometry' });

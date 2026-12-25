@@ -52,7 +52,8 @@ def subdistrict_ids(g):
 
 
 def area_mask(g):
-    """uint8 grid: slice area number per cell (0 = none). Fails if a subdistrict or extra_run overlaps another area."""
+    """uint8 grid: slice area number per cell (0 = none). Fails if a subdistrict or extra_run overlaps another area,
+    unless that area lists the run's owner in gives_way_to."""
     ids = subdistrict_ids(g)
     seen = {}
     out = np.zeros((g["H"], g["W"]), dtype=np.uint8)
@@ -62,13 +63,15 @@ def area_mask(g):
                 raise SystemExit(f"proxy subdistrict {s} is in areas {seen[s]} and {a}")
             seen[s] = a
             out[g["sub"] == ids[s]] = a
-    for rec in load_areas():
+    records = load_areas()
+    yields = {rec["id"]: set(rec.get("gives_way_to", [])) for rec in records}  # area -> the areas whose runs may cross it
+    for rec in records:
         aid = rec["id"]
         for y, x0, x1 in rec.get("extra_runs", []):
             if not (0 <= y < g["H"] and 0 <= x0 <= x1 < g["W"]):
                 raise SystemExit(f"area {aid}: extra_run [{y},{x0},{x1}] out of bounds")
             existing = out[y, x0:x1 + 1]
-            conflict = existing[(existing != 0) & (existing != aid)]
+            conflict = np.array([v for v in existing if v not in (0, aid) and aid not in yields[int(v)]])
             if conflict.size:
                 raise SystemExit(f"area {aid}: extra_run [{y},{x0},{x1}] overlaps area {int(conflict[0])}")
             out[y, x0:x1 + 1] = aid

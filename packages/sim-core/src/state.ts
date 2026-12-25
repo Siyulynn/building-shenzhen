@@ -18,10 +18,12 @@ import { cloneOrder, type CellWork, type WorksPace, type PlacedStructure, type S
 
 export interface LocalizedString { zh: string; en: string }
 
+/** playable; card_only (Shekou, Nantou); or closed: shut land an open_area event makes playable (new-land.md). */
+export type AreaAccess = 'playable' | 'card_only' | 'closed';
 /** phase1-slice.md §5. Utilities, facilities and the service gap start at zero until their systems arrive. */
 export interface SliceArea {
   id: number; key: string; name: LocalizedString; cells: Uint32Array;
-  access: 'playable' | 'card_only';
+  access: AreaAccess;
   flag?: 'shekou_enclave';
   utilities: { waterCap: number; powerCap: number };
   facilities: { schoolPlaces: number; clinicVisits: number; leisurePlaces: number; culturePlaces: number; policePosts: number };
@@ -144,6 +146,8 @@ export interface CrewArrival { team: string; crew: number; from: YM }
 /** R9 (§5.8): `modifiers`, the timed modifiers, is absent when there are none. */
 export interface EventsState { fired: { id: string; date: YM }[]; unlocked: string[]; modifiers?: Modifier[] }
 export interface SezState { opened?: YM; priority?: string; readiness?: number; waveCards?: number }
+/** new-land §4: an area that opened: when, and the people who were already living there. They joined; they did not move in. */
+export interface JoinedArea { area: number; date: YM; people: number }
 export interface ShekouState { captured: number; jobs: number; carry: number }
 export type LeaderRole = 'secretary' | 'mayor';
 /** leadership §2.1, the Phase 1 subset. Fictional composites (AGENTS.md). */
@@ -262,6 +266,7 @@ export interface GameState {
   growth: { carry: number; collectiveCarry?: number; commercialCarry?: number };   // R10c: the trading firms' bank
   events: EventsState;        // M5a (§5.7)
   sez: SezState;
+  joined?: JoinedArea[];          // new-land §4: the areas opened during the run; absent = none
   shekou: ShekouState;
   leadership: LeadershipState;
   climate: Climate;           // M5b (§5.8)
@@ -285,7 +290,7 @@ export interface AreasContent {
   areas_sha256: string;
   grid: { width: number; height: number; cell_m: number; origin_top_left: [number, number]; crs: string };
   areas: {
-    id: number; key: string; name: LocalizedString; access: 'playable' | 'card_only'; flag?: 'shekou_enclave';
+    id: number; key: string; name: LocalizedString; access: AreaAccess; flag?: 'shekou_enclave';
     proxy_subdistricts: string[]; cell_count: number; runs: [number, number, number][];
   }[];
 }
@@ -295,14 +300,18 @@ export interface StartContent {
   policy: { permit_regime: PermitRegime; enforcement: Enforcement };
   era: string;
   rights: { title: string; share: number }[];
-  areas: {
+  areas: StartArea[];
+  /** new-land §3: what waits in the closed areas; nothing in the state until an open_area effect brings it in. */
+  closed_areas?: ClosedArea[];
+}
+export interface ClosedArea extends StartArea { road?: [number, number, number][] }   // its old main road, as row runs
+export interface StartArea {
     area: number;
     pops: Partial<Record<PopKind, number>>;
     base_jobs: Record<Sector, number>;
     housing_m2: Record<HousingArchetype, number>;
     village_footprint_m2: number;
     utilities: { water_m3_day: number; power_kw: number };   // spare capacity for new industry (§5.5)
-  }[];
 }
 
 export const AREAS_FORMAT = 1;
@@ -359,6 +368,61 @@ export function compileLeaders(raw: unknown): LeaderContent[] {
   return out;
 }
 
+/** An area's state record before anything happens in it. */
+export function sliceAreaOf(a: AreasContent['areas'][number], width: number): SliceArea {
+  const cells = cellsFromRuns(a.runs, width);
+  if (cells.length !== a.cell_count) throw new Error(`area ${a.id}: runs give ${cells.length} cells, not ${a.cell_count}`);
+  return {
+    id: a.id, key: a.key, name: { zh: a.name.zh, en: a.name.en }, cells, access: a.access,
+    ...(a.flag ? { flag: a.flag } : {}),
+    utilities: { waterCap: 0, powerCap: 0 },
+    facilities: { schoolPlaces: 0, clinicVisits: 0, leisurePlaces: 0, culturePlaces: 0, policePosts: 0 },
+    illegalFloorShare: 0,
+    serviceGap: 0,
+    roadKm: 0,
+  };
+}
+
+/** What a start row puts in an area: its people, base jobs, houses, village plot and housing market (§5.2, new-land §3). */
+export function startStocks(area: SliceArea, s: StartArea, rights: StartContent['rights'], era: number, params: SliceParams) {
+  const pops: PopGroup[] = [];
+  const baseJobs: LabourMarket['baseJobs'] = [];
+  for (const kind of POP_KINDS) {
+    const n = s.pops[kind] ?? 0;                           // a start file may leave out a kind nobody belongs to yet
+    if (!isCount(n)) throw new Error(`start area ${area.id}: pops.${kind} must be a count`);
+    if (n === 0) continue;
+    pops.push({ area: area.id, kind, registration: REGISTRATION[kind], size: n, stayedSixMonths: n,
+      underSix: [0, 0, 0, 0, 0, 0], present: n, employed: zeroBySector(), wage: 0, savings: 0, mood: 0.5 });
+  }
+  for (const sector of SECTORS) {
+    const j = s.base_jobs[sector];
+    if (!isCount(j)) throw new Error(`start area ${area.id}: base_jobs.${sector} must be a count`);
+    baseJobs.push({ area: area.id, sector, jobs: j });
+  }
+  const cohorts: Cohort[] = [];
+  for (const arch of HOUSING_ARCHETYPES) {
+    const m2 = s.housing_m2[arch];
+    if (!(m2 >= 0)) throw new Error(`start area ${area.id}: housing_m2.${arch} must be >= 0`);
+    if (m2 > 0) cohorts.push({ era, use: USE_OF[arch], stage: 'completed', legality: 'permitted', m2, archetype: arch });
+  }
+  const u = s.utilities;
+  if (!u || !(u.water_m3_day >= 0) || !(u.power_kw >= 0)) throw new Error(`start area ${area.id}: utilities need water_m3_day and power_kw >= 0`);
+  const block: BlockStock = { blockId: area.id, cell: area.cells[0] ?? 0, area: area.id, cohorts, events: [],
+    rightsSummary: rights.map((r) => ({ ...r })) };
+  // the market as housing (step 7) would compute it, with rent at its target, so the start is at rest (§5.2)
+  const beds = bedsByPool(block, params);
+  const occupants = {
+    local: pops.reduce((a, p) => a + (isMigrant(p.kind) ? 0 : p.size), 0),
+    rental: pops.reduce((a, p) => a + (isMigrant(p.kind) ? p.size : 0), 0),
+  };
+  const crowding = occupants.rental / Math.max(1, beds.rental);
+  const H = params.housing;
+  const housing: HousingMarket = { area: area.id, beds, occupants, crowding,
+    rent: H.base_rent * Math.pow(Math.max(crowding, H.crowding_floor), H.rent_elasticity), turnedAway: 0 };
+  return { pops, baseJobs, block, villagePlot: { area: area.id, footprintM2: s.village_footprint_m2 }, housing,
+    utilities: { waterCap: u.water_m3_day, powerCap: u.power_kw } };
+}
+
 export function createInitialState(content: {
   scenario: ScenarioContent; areas: AreasContent; start: StartContent; params: SliceParams;
   leaders?: readonly LeaderContent[];                        // M5a (§5.7): without them, no shortcut is offered
@@ -377,17 +441,7 @@ export function createInitialState(content: {
   const sliceAreas: SliceArea[] = areas.areas.map((a) => {
     if (seen.has(a.id)) throw new Error(`duplicate area id ${a.id}`);
     seen.add(a.id);
-    const cells = cellsFromRuns(a.runs, areas.grid.width);
-    if (cells.length !== a.cell_count) throw new Error(`area ${a.id}: runs give ${cells.length} cells, not ${a.cell_count}`);
-    return {
-      id: a.id, key: a.key, name: { zh: a.name.zh, en: a.name.en }, cells, access: a.access,
-      ...(a.flag ? { flag: a.flag } : {}),
-      utilities: { waterCap: 0, powerCap: 0 },
-      facilities: { schoolPlaces: 0, clinicVisits: 0, leisurePlaces: 0, culturePlaces: 0, policePosts: 0 },
-      illegalFloorShare: 0,
-      serviceGap: 0,
-      roadKm: 0,
-    };
+    return sliceAreaOf(a, areas.grid.width);
   });
 
   const pops: PopGroup[] = [];
@@ -399,42 +453,14 @@ export function createInitialState(content: {
   for (const area of sliceAreas) {                           // state order = AREA_ORDER
     const s = startAreas.get(area.id);
     if (!s) continue;
-    if (area.access !== 'playable') throw new Error(`area ${area.id} is card-only and has no pops (§6.1)`);
-    for (const kind of POP_KINDS) {
-      const n = s.pops[kind] ?? 0;                           // a start file may leave out a kind nobody belongs to yet
-      if (!isCount(n)) throw new Error(`start area ${area.id}: pops.${kind} must be a count`);
-      if (n === 0) continue;
-      pops.push({ area: area.id, kind, registration: REGISTRATION[kind], size: n, stayedSixMonths: n,
-        underSix: [0, 0, 0, 0, 0, 0], present: n, employed: zeroBySector(), wage: 0, savings: 0, mood: 0.5 });
-    }
-    for (const sector of SECTORS) {
-      const j = s.base_jobs[sector];
-      if (!isCount(j)) throw new Error(`start area ${area.id}: base_jobs.${sector} must be a count`);
-      baseJobs.push({ area: area.id, sector, jobs: j });
-    }
-    const cohorts: Cohort[] = [];
-    for (const arch of HOUSING_ARCHETYPES) {
-      const m2 = s.housing_m2[arch];
-      if (!(m2 >= 0)) throw new Error(`start area ${area.id}: housing_m2.${arch} must be >= 0`);
-      if (m2 > 0) cohorts.push({ era, use: USE_OF[arch], stage: 'completed', legality: 'permitted', m2, archetype: arch });
-    }
-    const u = s.utilities;
-    if (!u || !(u.water_m3_day >= 0) || !(u.power_kw >= 0)) throw new Error(`start area ${area.id}: utilities need water_m3_day and power_kw >= 0`);
-    area.utilities = { waterCap: u.water_m3_day, powerCap: u.power_kw };
-    blocks.push({ blockId: area.id, cell: area.cells[0] ?? 0, area: area.id, cohorts, events: [],
-      rightsSummary: start.rights.map((r) => ({ ...r })) });
-    villagePlots.push({ area: area.id, footprintM2: s.village_footprint_m2 });
-    // the market as housing (step 7) would compute it, with rent at its target, so the start is at rest (§5.2)
-    const beds = bedsByPool(blocks[blocks.length - 1]!, params);
-    const here = pops.filter((g) => g.area === area.id);
-    const occupants = {
-      local: here.reduce((a, g) => a + (isMigrant(g.kind) ? 0 : g.size), 0),
-      rental: here.reduce((a, g) => a + (isMigrant(g.kind) ? g.size : 0), 0),
-    };
-    const crowding = occupants.rental / Math.max(1, beds.rental);
-    const H = params.housing;
-    housing.push({ area: area.id, beds, occupants, crowding,
-      rent: H.base_rent * Math.pow(Math.max(crowding, H.crowding_floor), H.rent_elasticity), turnedAway: 0 });
+    if (area.access !== 'playable') throw new Error(`area ${area.id} is ${area.access} and has no pops (§6.1)`);
+    const x = startStocks(area, s, start.rights, era, params);
+    pops.push(...x.pops);
+    baseJobs.push(...x.baseJobs);
+    blocks.push(x.block);
+    villagePlots.push(x.villagePlot);
+    housing.push(x.housing);
+    area.utilities = x.utilities;
   }
   for (const s of start.areas) if (!seen.has(s.area)) throw new Error(`start names unknown area ${s.area}`);
 
@@ -548,6 +574,7 @@ export function cloneState(s: GameState): GameState {
     events: { fired: [...s.events.fired], unlocked: [...s.events.unlocked],   // fired entries are never changed
       ...(s.events.modifiers ? { modifiers: s.events.modifiers.map((m) => ({ ...m })) } : {}) },
     sez: { ...s.sez },
+    ...(s.joined ? { joined: s.joined.map((j) => ({ ...j })) } : {}),
     shekou: { ...s.shekou },
     leadership: { leaders: s.leadership.leaders.map((l) => ({ ...l, name: { ...l.name }, traits: [...l.traits] })),
       entangled: [...s.leadership.entangled],

@@ -28,6 +28,7 @@ import { cellsOfRuns, designateZone } from './zones.js';
 import { openingProtectedCells, type Landmark } from './landmarks.js';
 import { LAND_USES } from './enums.js';
 import type { StartNetwork } from './sites.js';
+import { openArea, type NewLand } from './newLand.js';
 
 export type EventEffect = { option?: string } & (
   | { kind: 'offer'; archetype: string; terms?: boolean; interrupting?: boolean }   // R20 (§5.8): may pause its quarter
@@ -59,11 +60,12 @@ export type EventEffect = { option?: string } & (
   // R13 C2 (§5.3, §5.8): a protected site, a city-funded structure and purchased power
   | { kind: 'set_aside'; site: string }
   | { kind: 'order_structure'; structure: StructureKind; area?: number }
-  | { kind: 'buy_power' });
+  | { kind: 'buy_power' }
+  | { kind: 'open_area'; area: number });            // new-land §4: a closed area joins the city
 const EFFECT_KINDS = ['offer', 'readiness_check', 'unlock', 'set_regime', 'sez_open', 'first_wave', 'scrutiny', 'cost',
   'standing', 'set_permit', 'commit_choice', 'offer_loan', 'cofinance', 'contract_team', 'rush', 'orders', 'budget_report',
   'sweep', 'veto', 'end_run', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival',
-  'set_aside', 'order_structure', 'buy_power'] as const;
+  'set_aside', 'order_structure', 'buy_power', 'open_area'] as const;
 /** The effect kinds whose number is params.events.<id>.<field>. */
 const NUMBER_OF: Partial<Record<EventEffect['kind'], string[]>> = {
   scrutiny: ['scrutiny'], cost: ['cost'], standing: ['standing'], orders: ['factor', 'months'],
@@ -140,6 +142,7 @@ function effectsOf(raw: unknown, id: string, what: string): EventEffect[] {
       throw new Error(`${id}: cofinance cannot order a ${e.structure}`);
     }
     if ((e.kind === 'contract_team' || e.kind === 'crew_arrival') && typeof e.team !== 'string') throw new Error(`${id}: ${e.kind} names a team`);
+    if (e.kind === 'open_area' && !Number.isInteger(e.area)) throw new Error(`${id}: open_area names an area`);
     if (e.kind === 'veto' && typeof e.reason !== 'string') throw new Error(`${id}: a veto names its reason`);
     if (e.kind === 'modifier' && !(MODIFIER_TARGETS as readonly string[]).includes(e.target)) {
       throw new Error(`${id}: a modifier's target must be one of ${MODIFIER_TARGETS.join(', ')}`);
@@ -520,17 +523,18 @@ export function budgetReport(s: GameState, p: SliceParams, fc: FiscalContent) {
 /** Tick step 2 (§5.7, §5.8): expire event cards, apply this month's answers, then fire the events that are due. */
 export function events(p: SliceParams, content: {
   events?: EventContent; investors?: readonly InvestorArchetype[]; buildable?: Buildable; fiscal?: FiscalContent;
-  landcover?: LandCover; network?: StartNetwork; landmarks?: readonly Landmark[];
+  landcover?: LandCover; network?: StartNetwork; landmarks?: readonly Landmark[]; newLand?: NewLand;
 }) {
   const defs = content.events ?? [];
   const byId = new Map(defs.map((d) => [d.id, d]));
   const archetypes = content.investors ?? [];
   const fc = content.fiscal;
-  let villages: Set<number> | undefined;
+  let villages: { of: number; areas: Set<number> } | undefined;
   return (ctx: TickContext): void => {
     if (!defs.length) return;
     const s = ctx.state;
-    villages ??= villageAreas(s, content.landcover);                // the areas never change in a run
+    const open = s.areas.filter((a) => a.access === 'playable').length;
+    if (villages?.of !== open) villages = { of: open, areas: villageAreas(s, content.landcover) };   // changes only when an area opens
     const ev = (kind: string, detail: Record<string, unknown>) => ctx.events.push({ step: 'events', kind, detail });
     const num = (d: EventDef, f: string) => (p.events[d.id] as Record<string, number>)[f]!;
     const expiry = () => s.date + (3 - s.subStep);                // a non-interrupting card stays to the next turn
@@ -691,6 +695,12 @@ export function events(p: SliceParams, content: {
           }
           return undefined;
         }
+        case 'open_area': {                                        // new-land §4: its people, jobs, houses and road join
+          if (!content.newLand) return undefined;
+          const people = openArea(s, p, content.newLand, e.area, content.network);
+          if (people !== undefined) ev('area_opened', { area: e.area, people, by: d.id });
+          return undefined;
+        }
         case 'modifier': {                                         // R9 (§5.8): a timed modifier from this month
           const m = { source: d.id, target: e.target, factor: num(d, e.factor ?? e.target), until: s.date + num(d, e.months ?? 'months') - 1 };
           s.events.modifiers = [...(s.events.modifiers ?? []), m];
@@ -766,12 +776,12 @@ export function events(p: SliceParams, content: {
       else if ('prologueTurn' in t) due = s.turn >= t.prologueTurn;
       else if ('monthOfYear' in t) due = s.date % 12 === t.monthOfYear;
       else if ('hazard' in t) {
-        if ((t.fromTurn !== undefined && s.turn < t.fromTurn) || (t.condition && !conditionHolds(s, t.condition, villages))) continue;
+        if ((t.fromTurn !== undefined && s.turn < t.fromTurn) || (t.condition && !conditionHolds(s, t.condition, villages.areas))) continue;
         const inSeason = !t.monthsOfYear || t.monthsOfYear.includes(s.date % 12);
         due = inSeason && ctx.rng.float() < t.hazard;
         // the guaranteed emergent beat (§2.1): the last month of that turn, if it has not fired by then
         if (!due && t.guaranteedByTurn === s.turn && s.subStep === 2 && !firedOnce(d)) due = true;
-      } else due = conditionHolds(s, t.condition, villages);
+      } else due = conditionHolds(s, t.condition, villages.areas);
       if (!due) continue;
       s.events.fired.push({ id: d.id, date: s.date });
       ev('event_fired', { event: d.id });
