@@ -120,7 +120,7 @@ What was changed from the review:
 - Whether their plan is obeyed. Enforcement capacity limits that.
 
 ### Cadence: quarterly turns, monthly simulation
-The player takes one turn per quarter. The two planned slices reach January 1987 after 32 turns and January 1992 after 52 turns from January 1979. The longer 120-turn horizon reaches the January 2009 boundary. Inside each quarter the sim runs three monthly sub-steps, so dated events, seasonal effects and monthly statistics still work. A crisis (a fire, a typhoon, a protest, a directive with a deadline) can interrupt mid-quarter with a card.
+The player takes one turn per quarter. The two planned slices reach January 1988 after 36 turns and January 1992 after 52 turns from January 1979. The longer 120-turn horizon reaches the January 2009 boundary. Inside each quarter the sim runs three monthly sub-steps, so dated events, seasonal effects and monthly statistics still work. A crisis (a fire, a typhoon, a protest, a directive with a deadline) can interrupt mid-quarter with a card.
 
 Each quarter has its own character:
 - **Q1:** migrants leave and return for the Spring Festival, and the annual budget is adopted.
@@ -582,7 +582,7 @@ This split gives several features almost for free:
 - 2009-12: candidate year-end snapshot. Decide whether to play the additional four quarters when planning the later campaign.
 - later, 2019.
 
-Start with **1979 and 1992 only**. The January 1987 handoff is a campaign save. The January 1992 snapshot precedes that month's events.
+Start with **1979 and 1992 only**. The January 1988 handoff is a campaign save. The January 1992 snapshot precedes that month's events.
 
 ### Evidence and compile pipeline (Python, in `pipeline/`)
 1. **Base geography:** a digital elevation model, rivers, reservoirs and hills. The coastline, reclamation and major earthworks are recorded as **dated terrain changes**.
@@ -931,12 +931,14 @@ These are the next simulation deliverables. The stages below cut across the long
 
 | Slice | Months simulated, inclusive | Turns / months added | Save boundary |
 |---|---|---:|---|
-| A · Settling in the city | January 1979 – December 1986 | 32 / 96 | January 1987, before events |
-| B · Expanding across the city | January 1987 – December 1991 | 20 / 60 | January 1992, before events |
+| A · Settling in the city | January 1979 – December 1987 | 36 / 108 | January 1988, before events |
+| B · Expanding across the city | January 1988 – December 1991 | 16 / 48 | January 1992, before events |
 
 **Agreed with the user, 2026-12-24.** The playable neighbourhood test stays after both big systems. Two fixes open Stage 1: pay reconciled with output, and rehousing before departure. Where the [population spec](docs/design/systems/population-and-needs.md) was written before the code it extends, the built game wins on the points listed in [needs-and-mood §15](docs/design/systems/needs-and-mood.md#15-how-this-fits-the-population-spec).
 
-**52 quarters / 156 months total.** The extended campaign treats the January 1984 visit as a checkpoint and continues. Preserve the standalone prologue's original ending and golden runs. Verify that loading the January 1987 save and continuing produces the same January 1992 state as uninterrupted play, with no skipped or repeated monthly postings. A story or conversion dated in 1992 belongs to the continuation.
+**The boundary, decided by the user on 2026-12-25:** slice A ends with December 1987, so the first land auction (1 December 1987) closes it. It was January 1987 before. What the game needs first: [review](docs/design/checkpoints-review.md).
+
+**52 quarters / 156 months total.** The extended campaign treats the January 1984 visit as a checkpoint and continues. Preserve the standalone prologue's original ending and golden runs. Verify that loading the January 1988 save and continuing produces the same January 1992 state as uninterrupted play, with no skipped or repeated monthly postings. A story or conversion dated in 1992 belongs to the continuation.
 
 **Slice A**
 
@@ -1025,8 +1027,9 @@ The [two slices](#two-playable-slices-to-january-1992) are this phase's plan and
 
 - **Before slice A:** a person plays one full 1979–84 campaign; the zoomed-out 3D view comes inside its triangle limit.
 - **With slice A's Stage 3:** coloured silhouettes of people and vehicles, drawn from the traffic results. They change nothing in the sim, and their number on screen is capped. The worst road can be spotted by eye.
+- **Late in slice A:** the rest of Futian and the Overseas Chinese Town area open, as the [checkpoint plan](docs/design/checkpoints-1987-and-1992-plan.md) has it.
 - **With slice B:**
-  - the rest of Futian and the Overseas Chinese Town area, then Nantou and Shekou joining the city in 1990; the western ports, the Huanggang crossing and the airport;
+  - Nantou and Shekou joining the city in 1990; the western ports, the Huanggang crossing and the airport;
   - offices, warehouses and a science park; electronics, inland partner firms and trading houses; the eight cultural facilities; land sales, bonded zones and the stock exchange;
   - the Shekou enclave as a full actor, with its own reforms and its rivalry with the city;
   - from the authority layer: policy tiers, political climate and capital, leader rotation and falls from grace, investor proposal cards;
@@ -1041,7 +1044,7 @@ The dates above are leads until their claims are in the evidence store.
   - the full evidence tooling (intake with hashed copies, validation, status), the observation store, and the compiler that turns it into start saves. **Strict gating starts here:** Historical mode and calibration refuse `[UNVERIFIED]` data;
   - 1979 and 1992 compiled starts;
   - the ghost overlay;
-  - calibration harness v1 with separate January 1987 and January 1992 checkpoints.
+  - calibration harness v1 with separate end-1987 and end-1991 checkpoints.
 - **Exit:** the historical autopilot stays within tolerance on population and GDP for comparable dates and coverage through December 1991. The January 1992 snapshot loads as a start point.
 
 ### Phase 4: Depth systems after the January 1992 handoff

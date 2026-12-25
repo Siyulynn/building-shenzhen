@@ -1,0 +1,20 @@
+id: conflict.phase2.gdp_services_census.1990_1991
+subject: Shenzhen output in 1990 and 1991, before and after the service-industry census
+claims:
+  - phase2.gdp.city.1990
+  - phase2.gdp_revised.city.1990
+  - phase2.gdp.city.1991
+  - phase2.gdp_revised.city.1991
+  - phase2.gdp.sez.total.1990
+  - phase2.gdp_revised.sez.total.1990
+  - phase2.gdp.sez.total.1991
+  - phase2.gdp_revised.sez.total.1991
+diagnosis: >-
+  A census of service industries (第三产业普查, begun September 1992, reported March 1993) found more service output. The 1993
+  yearbook (book p.44, note 2) raises services for 1990 and 1991 only: the city goes from 135.86 to 144.82亿 yuan, and from 174.82
+  to 206.34亿. Farming, industry and construction do not change. 1989 and earlier were not revised.
+resolution:
+  calibration: >-
+    Use the old series from 1979 to 1991, or the revised one from 1990 to 1992. Never join the revised 1990 to the old 1989: that
+    turns a wider count into growth. A run to January 1992 is measured on the old series.
+status: open

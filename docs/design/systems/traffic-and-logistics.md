@@ -1,6 +1,6 @@
 # System spec: traffic, transit and external logistics hubs (Stage 2)
 
-**Draft v0.3 · [Roadmap to January 1992](../../../PLAN.md#two-playable-slices-to-january-1992).** Two linked slices share one simulation. January 1979 to January 1987 takes 32 quarters (96 months). Continue for 20 quarters (60 months) to January 1992, **52 quarters / 156 months** in all. Each January boundary is the opening state before that month's production. December 1991 is the last production month.
+**Draft v0.3 · [Roadmap to January 1992](../../../PLAN.md#two-playable-slices-to-january-1992).** Two linked slices share one simulation. January 1979 to January 1988 takes 36 quarters (108 months). Continue for 16 quarters (48 months) to January 1992, **52 quarters / 156 months** in all. Each January boundary is the opening state before that month's production. December 1991 is the last production month.
 
 Extends [reach and freight](phase1-slice.md) §§5.11–5.12, [road junctions](../road-junctions-plan.md) and the [building grid](buildings-and-construction.md). [Population and needs](population-and-needs.md) owns people, job and service demand, household payments and mood. [Fiscal and macro](fiscal-and-macro.md) owns project costs and operating obligations. Values here are test fixtures or starting parameters under `params.traffic`. Dated changes to hubs, capacity and policy live in content with claim IDs per the [evidence protocol](../../research/evidence-protocol.md). The draft confers no historical status.
 
