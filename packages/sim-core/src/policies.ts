@@ -253,17 +253,22 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
 const SECOND_CHAPTER = 21;
 /**
  * The historical player's second plan: it finishes the design map's zones, then opens factory and housing land in
- * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. One servicing front, led by the room left,
- * replaces the first plan's cell budget.
+ * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. Three servicing fronts, led by the room left,
+ * replace the first plan's cell budget. New zones come every other turn: a turn that draws one orders no servicing.
  */
 const HISTORICAL_SECOND: MapPlan = {
   zones: [
     { use: 'residential', area: 2, cells: 40, from_turn: 21, housing: 'family' }, { use: 'industrial', area: 5, cells: 60, from_turn: 21 },
-    { use: 'residential', area: 5, cells: 40, from_turn: 21 }, { use: 'residential', area: 7, cells: 40, from_turn: 23 },
+    // offices, hotels and warehouses (b&c §13.3): areas 2, 3, 7 and 4, then Futian once it has joined
+    { use: 'commercial', area: 2, cells: 40, from_turn: 21 }, { use: 'commercial', area: 3, cells: 40, from_turn: 21 },
+    { use: 'commercial', area: 7, cells: 40, from_turn: 21 }, { use: 'commercial', area: 4, cells: 40, from_turn: 21 },
+    { use: 'commercial', area: 10, cells: 50, from_turn: 29 },
+    { use: 'residential', area: 5, cells: 40, from_turn: 27 }, { use: 'residential', area: 7, cells: 40, from_turn: 29 },
     { use: 'commercial', area: 3, cells: 24, from_turn: 23 }, { use: 'residential', area: 4, cells: 60, from_turn: 25, housing: 'family' },
     { use: 'industrial', area: 5, cells: 60, from_turn: 27 }, { use: 'residential', area: 5, cells: 60, from_turn: 29 },
     { use: 'residential', area: 3, cells: 50, from_turn: 31, housing: 'family' }],
-  roads: DESIGN_ROADS, upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true,
+  // the last street opens area 4's north side to the family zone there
+  roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, service_fronts: 3,
   credit_share: 0.4,
   utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
   facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,

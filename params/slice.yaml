@@ -229,7 +229,7 @@ power:                                   # R9.2 (§5.5): the consumption series,
     kwh_job_month: 60                    # the base economy: state, farming, services and existing industry, per filled job
 
 construction:
-  cost_per_m2: { standard_factory: 120, dormitory: 100, state_flats: 110, shop_market: 110 }   # value of the work, for GDP
+  cost_per_m2: { standard_factory: 120, dormitory: 100, state_flats: 110, shop_market: 110, office: 110 }   # value of the work, for GDP
 
 projects:                                # by template id (content/slice/projects.yaml)
   project.road_link:        { budget: 1100000, crew: 40, work_months: 6, maint_rate_year: 0.02, road_km: 2 }
@@ -391,6 +391,13 @@ growth:                                  # R3 organic growth (buildings-and-cons
     regime_factor: { default: 1, regime.county_1979: 0 }   # the SEZ's trade; commercial zones open with it anyway
     priority_factor: { default: 1, priority.trade: 1.5, priority.commerce: 1.25 }   # the SEZ's first priority steers it
     max_backlog_m2: 12000
+  offices:                               # offices, hotels and warehouses (b&c §13.3). Fitted to the zone's floor, not sourced
+    output_share: 0.08                   # of a month's output, what state organisations and joint ventures put into them
+    build_months: 12
+    waiting_months: 12                   # at most this many months' worth waits for commercial land
+    zone_share: { commercial: 0.7, industrial: 0.15 }   # of a zone's floor; the rest is kept for shops and traders, or factories. Warehouses take the industrial part
+    min_m2: 1000
+    opening_m2_per_job: 24               # brings the opening town to the zone's 17 m² a person in 1979 (phase2.municipal.sez.floor_total.1979, phase2.pop.sez.total.1979)
   services:
     spend_per_job_month: 60              # local spending that supports one service job (yuan a month); R4: 60, R10b: 25, needs step 2b: 60 again
     formal_share: 0.5                    # share of new service jobs that want shop floor; the rest is informal

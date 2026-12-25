@@ -29,8 +29,8 @@ it('has nobody to show before the first month of journeys', () => {
 });
 
 it('makes a jammed road fuller and slower, and leaves the others alone', () => {
-  const state = structuredClone(session.state), road = [...state.traffic!.roads].sort((a, b) => b.pcu[0]![0]![0]! - a.pcu[0]![0]![0]!)[0]!;
-  const on = (s: GameState) => {
+  const state = structuredClone(session.state), byTraffic = [...state.traffic!.roads].sort((a, b) => b.pcu[0]![0]![0]! - a.pcu[0]![0]![0]!);
+  const on = (s: GameState, road: (typeof byTraffic)[number]) => {
     const life = lifeOf(s), cells = new Set(road.cells);
     const shared = (l: number[]) => l.filter((c) => cells.has(c)).length / l.length;
     const cyclists = life.figures.filter((f) => f.kind === 'bike');
@@ -38,9 +38,9 @@ it('makes a jammed road fuller and slower, and leaves the others alone', () => {
     const pace = here.reduce((n, f) => n + f.speed, 0) / here.length;
     return { here: here.length, there: there.length, pace };
   };
-  const free = on(state);
+  const road = byTraffic.find((r) => on(state, r).here > 20)!, free = on(state, road);   // the busiest that cyclists keep to
   road.slow = road.slow.map((p) => p.map(() => 2));
-  const jammed = on(state);
+  const jammed = on(state, road);
   expect(free.here).toBeGreaterThan(20);
   expect(jammed.here / free.here).toBeGreaterThan(1.7);
   expect(jammed.pace / free.pace).toBeLessThan(.6);

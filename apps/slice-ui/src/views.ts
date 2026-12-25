@@ -1711,6 +1711,13 @@ export function gdpDrivers(s: GameState, slice: Slice) {
   return { powerFactor, vacancies: last(s.history.vacancies), quotaLevel: s.policy.importQuota ?? 'balanced', quotaDemand: q.demand_factor };
 }
 /** Commercial demand, tertiary GDP and the trading companies' forex cue. */
+/** Offices, hotels and warehouses (b&c §13.3): floor standing, being built, and wanted with no land yet, in m². */
+export function officesView(s: GameState): { standing: number; building: number; waiting: number } {
+  const floor = (stage: 'completed' | 'under_construction') => s.blocks.reduce((n, b) =>
+    n + b.cohorts.reduce((k, c) => k + (c.archetype === 'office' && c.stage === stage ? c.m2 : 0), 0), 0);
+  return { standing: floor('completed'), building: floor('under_construction'), waiting: s.growth.officeM2 ?? 0 };
+}
+
 export function commercialView(s: GameState, slice: Slice) {
   const cue = icrCue(s, slice).c;
   const view = gdpSectorView(s);

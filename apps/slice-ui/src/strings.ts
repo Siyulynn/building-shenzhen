@@ -667,8 +667,11 @@ export const T = {
   areaSupplied: l('保障', 'Supplied'),
   stationsBuilding: l('在建电厂', 'Power stations under construction'),
   monthsLeft: l('预计还需（月）', 'Months left'),
-  commercialUpside: l('商业区块带来贸易公司岗位、第三产业 GDP 和留成外汇；进口审批越宽，见效越快。',
-    'Commercial zones bring trading-company jobs, tertiary GDP and retained forex; a looser import approval speeds it up.'),
+  commercialUpside: l('商业区块带来贸易公司岗位、第三产业 GDP 和留成外汇；进口审批越宽，见效越快。各单位和合资企业也在这里自己出钱盖写字楼、宾馆和仓库。',
+    'Commercial zones bring trading-company jobs, tertiary GDP and retained forex; a looser import approval speeds it up. State organisations and joint ventures also build offices, hotels and warehouses here, with their own money.'),
+  officesStanding: l('已建成的写字楼、宾馆和仓库', 'Offices, hotels and warehouses standing'),
+  officesBuilding: l('在建的写字楼等', 'Offices being built'),
+  officesWaiting: l('等待用地的写字楼等', 'Offices waiting for land'),
   // R13 B3/B4: the Budget drawer's ex-grant test and construction credit line
   fiscalExGrant: l('不计补助的财政检验（每月）', 'Fiscal test without the grant (monthly)'),
   revenueLastMonth: l('上月收入', 'Revenue last month'),

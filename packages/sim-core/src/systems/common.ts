@@ -90,17 +90,17 @@ export function clearFloor(s: GameState, area: number, m2: number): number {
   return m2 - left;
 }
 
-export const underConstructionM2 = (b: BlockStock) =>
-  b.cohorts.reduce((s, c) => s + (c.stage === 'under_construction' ? c.m2 : 0), 0);
+export const underConstructionM2 = (b: BlockStock, counts: (c: Cohort) => boolean = () => true) =>
+  b.cohorts.reduce((s, c) => s + (c.stage === 'under_construction' && counts(c) ? c.m2 : 0), 0);
 
 /**
  * R11c (§5.14): the worksite sheds a block's active building supports, derived from its construction jobs. Only the
  * block's own under-construction floor feeds them; a crew wave elsewhere does not. Absent params = none.
  */
-export function shedBedsOf(b: BlockStock, p: SliceParams): number {
+export function shedBedsOf(b: BlockStock, p: SliceParams, counts?: (c: Cohort) => boolean): number {
   const sh = p.housing.sheds;
   if (!sh || sh.beds_per_construction_job <= 0) return 0;
-  return Math.floor(Math.floor(underConstructionM2(b) * p.labour.construction_jobs_per_m2) * sh.beds_per_construction_job);
+  return Math.floor(Math.floor(underConstructionM2(b, counts) * p.labour.construction_jobs_per_m2) * sh.beds_per_construction_job);
 }
 export function shedBeds(s: GameState, area: number, p: SliceParams): number {
   const b = s.blocks.find((x) => x.area === area);
@@ -115,10 +115,11 @@ export function totalShedBeds(s: GameState, p: SliceParams): number {
 /**
  * Scrutiny points a month from the worksite sheds, before the permit factor (R11c, §5.14). A city past
  * `shed_city_people` is judged by their share, not their number (chapters.md §4): a city twice as large may have twice the sheds.
+ * The camps on the ministries' and joint ventures' own sites (offices, b&c §13.3) are not held against the city.
  */
 export function shedScrutiny(s: GameState, p: SliceParams): number {
   const G = p.climate.gain, people = s.pops.reduce((n, g) => n + g.size, 0);
-  return ((G.shed_per_1000 ?? 0) * totalShedBeds(s, p) / 1000) * (G.shed_city_people ? Math.min(1, G.shed_city_people / Math.max(1, people)) : 1);
+  return ((G.shed_per_1000 ?? 0) * s.blocks.reduce((a, b) => a + shedBedsOf(b, p, (c) => c.archetype !== 'office'), 0) / 1000) * (G.shed_city_people ? Math.min(1, G.shed_city_people / Math.max(1, people)) : 1);
 }
 
 export const groupsIn = (s: GameState, area: number) => s.pops.filter((g) => g.area === area);

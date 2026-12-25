@@ -23,7 +23,7 @@ import {
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, GROUND_COLOR, trustView, villageView, VILLAGE_CHOICES,
-  bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
+  bottlenecks, gdpSectorView, gdpDrivers, commercialView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
 
@@ -421,6 +421,12 @@ export function renderRail(v: View): string {
   return tools.map((item, i) => TOOLS[i] === 'erase' ? group + item : utility(TOOLS[i]!) ? '' : item).join('');
 }
 
+/** b&c §13.3: the offices, hotels and warehouses the city holds, builds and still has no land for. */
+function officeRows(v: View): string {
+  const tr = row(v.lang), o = officesView(v.x.state), m2 = (x: number) => `${num(x)} m²`;
+  return tr(S.T.officesStanding, m2(o.standing)) + tr(S.T.officesBuilding, m2(o.building)) + tr(S.T.officesWaiting, m2(o.waiting));
+}
+
 /** R9 (§5.6): the works pace, for the tools that order works; greyed until works.priority opens. */
 function paceRow(v: View): string {
   const t = tx(v.lang), cur = v.ui.opts.pace ?? 'normal', lock = gateLock(v.x.state, v.slice, 'works.priority');
@@ -513,7 +519,7 @@ export function renderFlyout(v: View): string {
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
         ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${tr(S.T.floorCap, `${num(floorCap)} m²`)}
         ${tr(S.T.buildMonthsCol, num(cellMonths))}</table>
-      ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div>` : ''}
+      ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div><table class="params">${officeRows(v)}</table>` : ''}
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
       ${ui.opts.planOnly ? '' : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
       <label><input type="checkbox" data-ui="planOnly" ${ui.opts.planOnly ? 'checked' : ''}> ${t(S.T.planOnly)}</label>
@@ -1095,6 +1101,7 @@ function drawerEconomy(v: View): string {
       ${tr(S.T.tertiaryShare, `${pct(comm.tertiaryShare)} · ${yuan(comm.tertiary)}`)}
       ${tr(S.T.tradingFirms, num(comm.trading))}${tr(S.T.forexCue, `$${num(comm.forex)}`)}
       ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[comm.quota] ?? { zh: comm.quota, en: comm.quota }))}</table>
+    <table>${officeRows(v)}</table>
     <div class="hint">${t(S.T.commercialUpside)}</div>
     <h2>${t(S.T.powerByArea)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.areaNeed)}</td><td class="n">${t(S.T.areaLocalPlant)}</td>
       <td class="n">${t(S.T.areaDelivered)}</td><td class="n">${t(S.T.areaSupplied)}</td></tr>

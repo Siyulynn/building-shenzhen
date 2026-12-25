@@ -99,7 +99,8 @@ export interface MapPlan {
   /**
    * R12 (§5.9): service orders the plan keeps live together (default 1). Each design zone with a `service` target gets
    * its own front, so the map's zones are formed side by side rather than one after another. Each front commits a
-   * share of the turn's crew and is served at the usual monthly pace.
+   * share of the turn's crew and is served at the usual monthly pace. A plan without such targets (chapters.md §5) opens
+   * the zones with the least room, one front each.
    */
   service_fronts?: number;
   /**
@@ -507,7 +508,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   const fronts = Math.max(1, Math.floor(plan.service_fronts ?? 1));
   const targets = fronts > 1 ? designServiceTargets(s, tick, plan) : new Map<number, ServiceTarget>();
   const targetMode = targets.size > 0;
-  if (!holdServicing && (targetMode ? liveService.length < fronts : liveService.length === 0)) {
+  if (!holdServicing && liveService.length < fronts) {
     // R8a (§5.5): a cell's units and money follow its land cover, and an unrequisitioned cell owes compensation
     const capUnits = Math.floor(plan.crew_share * s.scenario.monthsPerTurn * p.capacity.local_crew);
     const rate = W.service.yuan_per_cell / W.service.units_per_cell;
@@ -584,8 +585,9 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
           .filter((x) => x.todo.length > 0 && x.room < plan.room_ahead_m2)
           // R10c (§5.13): a plan may put the zone with the fewest cells left first on equal room
           .sort((a, b) => a.room - b.room || (plan.small_zones_first ? a.todo.length - b.todo.length : 0) || a.z.id - b.z.id);
-        const pick = candidates[0];
-        if (pick) {
+        // chapters.md §5: a plan with several fronts opens the next zones on the list beside the first
+        const busy = new Set(liveService.map((o) => o.zone));
+        for (const pick of candidates.filter((x) => !busy.has(x.z.id)).slice(0, fronts - liveService.length)) {
           const cells: number[] = [];
           let units = 0, cost = 0;
           for (const c of pick.todo) {

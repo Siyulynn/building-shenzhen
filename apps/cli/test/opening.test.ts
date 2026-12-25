@@ -43,8 +43,8 @@ describe('R14: paired prologue choices', () => {
         exportsUsd: s.history.exports.reduce((sum, x) => sum + x, 0) / slice.params.fiscal.forex.yuan_per_usd };
     }
     expect(outcome(accepted)).toEqual({ answers: [['1979-05', 'accept:premises:1']], firms: 10, posts: 210,
-      money: 912070, exportsUsd: 100800 });
+      money: 911763, exportsUsd: expect.closeTo(100245.33, 1) });
     expect(outcome(declined)).toEqual({ answers: [['1979-05', 'decline']], firms: 9, posts: 90,
-      money: 909504, exportsUsd: 960 });
+      money: 909381, exportsUsd: 960 });
   });
 });

@@ -116,7 +116,7 @@ export interface SliceParams {
     power_import: { yuan_per_kw_month: number; lead_months: number; max_kw: number };   // R8c (§5.5): the city's purchased power
   };
   capacity: { local_crew: number; crew_per_m2: number };
-  construction: { cost_per_m2: { standard_factory: number; dormitory: number; state_flats: number; shop_market: number } };
+  construction: { cost_per_m2: { standard_factory: number; dormitory: number; state_flats: number; shop_market: number; office: number } };
   projects: Record<string, ProjectParams>;
   teams: Record<string, { crew: number; mobilization_months: number; duration_months: number; cost_per_month: number }>;
   gdp: { base_va_per_job_month: Record<Sector, number>; follows_wages?: boolean;
@@ -198,6 +198,16 @@ export interface HouseholdParams {
   };
 }
 
+/** Offices, hotels and warehouses (b&c §13.3). */
+export interface OfficeParams {
+  output_share: number;                  // of a month's output, what is put into them
+  build_months: number;
+  waiting_months: number;                // at most this many months' worth waits for land
+  zone_share: { commercial: number; industrial: number };   // of a zone's floor, the most they take
+  min_m2: number;                        // the smallest start
+  opening_m2_per_job: number;            // what the opening town has for each job off the land
+}
+
 /** R3 organic growth (b&c §13.3). Placeholders, not sourced. */
 export interface GrowthParams {
   pool_priority: 'high' | 'normal' | 'low';
@@ -208,6 +218,7 @@ export interface GrowthParams {
   industrial: OrganicStream;
   collective?: OrganicStream;            // R10b (phase1-slice §5.13): local collectives, a second stream; absent = none
   commercial?: OrganicStream;            // R10c (§5.13): trading firms on commercial zones; absent = none
+  offices?: OfficeParams;                // b&c §13.3: offices, hotels and warehouses; absent = none
   services: { spend_per_job_month: number; formal_share: number; m2_per_job: number; tax_rate: number };
   residential: { min_crowding: number };
   village_shops: { m2_per_job: number };
@@ -287,6 +298,14 @@ function validateStream(I: OrganicStream, w: string, p: SliceParams): void {
 }
 
 function validateGrowthParams(g: GrowthParams, p: SliceParams): void {
+  const O = g.offices;
+  if (O) {
+    for (const [k, v] of [['output_share', O.output_share], ['zone_share.commercial', O.zone_share?.commercial], ['zone_share.industrial', O.zone_share?.industrial]] as const) {
+      if (!(v >= 0 && v <= 1)) throw new Error(`params: growth.offices.${k} must be between 0 and 1`);
+    }
+    for (const k of ['build_months', 'waiting_months', 'min_m2'] as const) if (!(O[k] > 0)) throw new Error(`params: growth.offices.${k} must be positive`);
+    if (!(O.opening_m2_per_job >= 0)) throw new Error('params: growth.offices.opening_m2_per_job must be >= 0');
+  }
   const pos = (n: unknown) => typeof n === 'number' && n > 0;
   const share = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1;
   if (!['high', 'normal', 'low'].includes(g.pool_priority)) throw new Error('params: growth.pool_priority must be high, normal or low');
@@ -839,7 +858,7 @@ function validateFiscalParams(p: SliceParams): void {
     if (!posInt(t.crew) || !Number.isInteger(t.mobilization_months) || t.mobilization_months < 0 || !posInt(t.duration_months)
       || !(t.cost_per_month >= 0)) throw new Error(`params: teams.${id} has a bad crew, mobilization, duration or cost`);
   }
-  need(p.construction.cost_per_m2, ['standard_factory', 'dormitory', 'state_flats', 'shop_market'], 'construction.cost_per_m2');
+  need(p.construction.cost_per_m2, ['standard_factory', 'dormitory', 'state_flats', 'shop_market', 'office'], 'construction.cost_per_m2');
   for (const [k, v] of Object.entries(p.construction.cost_per_m2)) {
     if (!(v >= 0)) throw new Error(`params: construction.cost_per_m2.${k} must be >= 0`);
   }

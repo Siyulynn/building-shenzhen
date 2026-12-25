@@ -1528,3 +1528,35 @@ All three are fitted to the record, not sourced.
 - **Reviews move by hundredths** (historical 0.62 to 0.75 from 1980; aggressive and cautious as before, the cautious one still recalled in December 1984). All 22 history checks pass on seeds 1 to 4. The yearly choice check gives 4, 3, 2 and 2 years of 4 (4, 4, 2 and 2 before). On seed 1 the first loan leaves less money than going without it in 14 of 32 repayment months (21 before).
 - **Money is easier late:** the historical run ends 1987 with ¥34M unspent (¥23M before), from the organisations' taxes. The record's city also kept a fifth of its revenue that year.
 - **Neglect keeps a little more cash:** a city without services ends 1983 with 4% more in reserve than one with enough (level before), and with fewer families and less output.
+
+## Offices, hotels and warehouses (2026-12-25)
+
+The user chose to add workplace buildings, because the scripted city's floor fell further behind the record every year after 1983.
+
+**What was missing.** The game built factories, shops and homes. In the record 71% of the zone's floor was not housing in 1979 and about 60% in 1983 to 1987 (`phase2.municipal.sez.floor_total.*`, `floor_housing.*`). State organisations and joint ventures now put 8% of the city's output into offices, hotels and warehouses, at the building prices of the day, if there is land for them (b&c §13.3).
+
+**What the comparison counts has changed, so the old and new indexes can't be compared.** The villagers' own houses, rooms and shops are left out: the record's housing is 4.8 m² a person in 1979, too little to hold them (a reading, not a source). The opening town now has 24 m² of such floor for each job off the land, which brings it to 16.7 m² a person against the record's 17.1. Floor a person is the fair before and after:
+
+| Historical, seed 1 | 1979 | 1983 | 1987 |
+|---|---:|---:|---:|
+| Floor a person without village floor, before, m² | 8.4 | 10.7 | 11.2 |
+| Floor a person without village floor, now, m² | 16.7 | 12.9 | 20.5 |
+| The zone's record, m² | 17.1 | 16.1 | 24.4 |
+
+| Historical, seed 1 | 1980 | 1981 | 1982 | 1983 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Floor area, 1979 = 100, now | 109 | 166 | 220 | 315 | 427 | 601 | 866 | 1,050 |
+| The zone's record | 128 | 180 | 256 | 376 | 565 | 804 | 1,025 | 1,198 |
+| People, 1979 = 100, before | 124 | 201 | 279 | 394 | 500 | 573 | 791 | 882 |
+| People, now | 123 | 197 | 278 | 403 | 530 | 643 | 766 | 843 |
+| The zone's record | 132 | 184 | 278 | 399 | 473 | 658 | 684 | 840 |
+| Output a person, now, ¥ | 1,525 | 1,818 | 2,325 | 3,024 | 4,856 | 6,462 | 6,267 | 6,382 |
+| The zone's record, ¥ | 1,554 | 2,302 | 2,794 | 3,387 | 5,307 | 5,756 | 5,640 | 5,986 |
+
+- **Land was the limit.** The script serviced one zone at a time, so offices waited. It now zones 170 cells of commercial land from 1984, adds one street and keeps three servicing orders running. The city covers 32% of the ground in the December 1987 photo (29% before).
+- **Offices take at most 15% of an industrial zone.** At 35% they crowded factories out of the cautious player's one small zone, which lost its 1981 review on seed 1 and its post a year earlier.
+- **Their builders' camps draw no scrutiny.** Counted like the city's own, they ended the historical run early in 1985.
+- **Difficulty holds.** On seeds 1 to 4 the historical run scores 0.62 to 0.85 from 1980, and the cautious one is recalled when it was before (December 1984; December 1983 on seed 3). All 22 history checks pass. The yearly choice check gives 4, 3, 2 and 2 years of 4, as before. On seed 1 the first loan leaves less money than going without it in 12 of 32 repayment months (14 before).
+- **1983 to 1987:** people 2.09 times (2.24 before, record 2.10); output 4.4 times (4.8 before, record 3.72). The run ends 1987 with ¥25M unspent (¥34M before).
+- **Worse:** the city spends 1.13 and 1.22 of its revenue in 1984 and 1985 (record 0.95 and 0.93), to clear the land, and 0.74 in 1987 (record 0.80). Temporary people are 45% in 1987 (record 52%), electricity a person is 32% low (28% before): offices use no power yet.
+- **In 3D** the 1984 commercial centre has larger blocks. Cars now appear when the whole city is dense, not one zone, so 1984 keeps its handcarts.
