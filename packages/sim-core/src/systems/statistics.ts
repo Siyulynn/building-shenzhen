@@ -31,7 +31,11 @@ export function gdpBySector(s: GameState, p: SliceParams): SectorGdp {
     const sector = f.sector ?? 'factory', made = f.output * p.industry.by_ownership[f.ownership].value_added_ratio;
     by[sector] += (made / (p.gdp.firm_reference[sector] * (s.labour.jobValue ?? 1)) - f.staffed) * worth(sector);
   }
-  return { primary: by.farming_fishing, secondary: by.factory + by.construction, tertiary: by.state + by.services, construction: by.construction };
+  // state organisations are factories and builders as well as offices (needs-and-mood §4): that part of their staffed posts is secondary
+  const state = s.labour.jobs.reduce((a, r) => (r.sector === 'state' ? { jobs: a.jobs + r.jobs, filled: a.filled + r.filled } : a), { jobs: 0, filled: 0 });
+  const orgs = (s.labour.organisations?.posts ?? []).reduce((n, x) => n + x.posts, 0) * (state.jobs > 0 ? state.filled / state.jobs : 0);
+  const made = orgs * (p.households?.families?.organisations?.industry_share ?? 0) * worth('state');
+  return { primary: by.farming_fishing, secondary: by.factory + by.construction + made, tertiary: by.state + by.services - made, construction: by.construction };
 }
 /** The month's nominal output, all sectors. The briefing reads it before the first month too, so turn 1 shows the starting economy. */
 export function gdpNow(s: GameState, p: SliceParams): number {

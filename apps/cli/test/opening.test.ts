@@ -10,8 +10,8 @@ describe('R14: paired prologue choices', () => {
     expect(openingProbe(slice, 1, play)).toEqual({
       proven: true,
       alternatives: [
-        { path: [[372, 354], [372, 353]], completed: true, spend: 60000, moneyForProjects: 514740 },
-        { path: [[372, 357], [372, 353]], completed: true, spend: 150000, moneyForProjects: 424528 },
+        { path: [[372, 354], [372, 353]], completed: true, spend: 60000, moneyForProjects: 517915 },
+        { path: [[372, 357], [372, 353]], completed: true, spend: 150000, moneyForProjects: 427696 },
       ],
     });
   });
@@ -43,8 +43,8 @@ describe('R14: paired prologue choices', () => {
         exportsUsd: s.history.exports.reduce((sum, x) => sum + x, 0) / slice.params.fiscal.forex.yuan_per_usd };
     }
     expect(outcome(accepted)).toEqual({ answers: [['1979-05', 'accept:premises:1']], firms: 10, posts: 210,
-      money: 909977, exportsUsd: 100522.66666666667 });
+      money: 912070, exportsUsd: 100800 });
     expect(outcome(declined)).toEqual({ answers: [['1979-05', 'decline']], firms: 9, posts: 90,
-      money: 907425, exportsUsd: 960 });
+      money: 909504, exportsUsd: 960 });
   });
 });
