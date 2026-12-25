@@ -80,6 +80,8 @@ export interface MapPlan {
    * the most people for its money. Absent: the list only.
    */
   facilities_by_need?: number;
+  /** A second bridge or another crossing project, committed once from a turn on when the money is there. */
+  crossing?: { template: string; from_turn: number };
   /** Pool teams kept under contract while money for projects covers a year of their cost. */
   teams: readonly string[];
   /** Money for projects the plan leaves unspent. */
@@ -96,6 +98,8 @@ export interface MapPlan {
   import_quota?: { level: ImportQuota; from_turn: number };
   /** R9 (§5.6): live road orders at once (default 1): a later plan road that touches the network starts beside the first. */
   roads_at_once?: number;
+  /** chapters.md §10: without design targets, live service orders at once (default 1), each in its own zone. */
+  services_at_once?: number;
   /**
    * R12 (§5.9): service orders the plan keeps live together (default 1). Each design zone with a `service` target gets
    * its own front, so the map's zones are formed side by side rather than one after another. Each front commits a
@@ -507,7 +511,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   const fronts = Math.max(1, Math.floor(plan.service_fronts ?? 1));
   const targets = fronts > 1 ? designServiceTargets(s, tick, plan) : new Map<number, ServiceTarget>();
   const targetMode = targets.size > 0;
-  if (!holdServicing && (targetMode ? liveService.length < fronts : liveService.length === 0)) {
+  if (!holdServicing && (targetMode ? liveService.length < fronts : liveService.length < (plan.services_at_once ?? 1))) {
     // R8a (§5.5): a cell's units and money follow its land cover, and an unrequisitioned cell owes compensation
     const capUnits = Math.floor(plan.crew_share * s.scenario.monthsPerTurn * p.capacity.local_crew);
     const rate = W.service.yuan_per_cell / W.service.units_per_cell;
@@ -584,8 +588,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
           .filter((x) => x.todo.length > 0 && x.room < plan.room_ahead_m2)
           // R10c (§5.13): a plan may put the zone with the fewest cells left first on equal room
           .sort((a, b) => a.room - b.room || (plan.small_zones_first ? a.todo.length - b.todo.length : 0) || a.z.id - b.z.id);
-        const pick = candidates[0];
-        if (pick) {
+        for (const pick of candidates.slice(0, (plan.services_at_once ?? 1) - liveService.length)) {
           const cells: number[] = [];
           let units = 0, cost = 0;
           for (const c of pick.todo) {
@@ -649,6 +652,13 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     if (!acts.length) continue;
     used.add(site[0]);
     out.push(...acts); forex -= W.facilities[best.facility]!.forex_usd ?? 0;
+  }
+
+  // chapters.md §5: a crossing project, once
+  const X = plan.crossing, xt = X && tick.fiscal?.projects.find((t) => t.id === X.template);
+  if (X && xt?.area !== undefined && s.turn >= X.from_turn && !s.fiscal.projects.some((x) => x.template === X.template)) {
+    const a: PlayerAction = { type: 'commit_project', template: X.template, area: xt.area };
+    if (gateAllows(s, tick, a)) out.push(...spend(p.projects[X.template]!.budget!, a));
   }
 
   // 5. pool teams

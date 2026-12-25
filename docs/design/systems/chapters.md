@@ -82,21 +82,23 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | The verdict on 1987 | `event.second_chapter_close`, a card in January 1988 with `chapter_end`. A game that ended in December 1987 plays on and gets it | none: the game's own card |
 | Prices | four more years in `prices.yaml`: food, clothing, daily goods and services exactly as given; building follows the cost of living, as from 1986 | `phase2.cpi.*.1988` to `.1991` |
 | Pay and output per job | the same January beats, fitted so average pay stays within a tenth of the record | `phase2.wage.sez.annual.*` |
-| Reviews 10 to 13 | the same five measures. Targets are guesses: the scripted builder scores 0.73 to 0.79, about as in the second chapter | none |
+| Reviews 10 to 13 | the same five measures. Targets are guesses: the scripted builder scores 0.76 to 0.79, about as in the second chapter | none |
 | News | the constitution on land-use rights, the separate line in the national plan, the Futian plan, the new station | each cites its claim |
 | Look | the second chapter's colours for now; its own title and opening page | |
 
-**The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. These are design roads, not alignments of the time. The cautious and aggressive plans have no third plan yet: the cautious player is recalled in 1984, and the aggressive one builds little after 1987.
+**The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. It builds the second Wenjindu bridge from January 1988 and a road south to the Huanggang goods yard, and forms three zones side by side (`MapPlan.services_at_once`). These are design roads, not alignments of the time, and the real bridge was finished in 1984: the script waits because the crossing has room until 1988. The cautious and aggressive plans have no third plan yet: the cautious player is recalled in 1984, and the aggressive one builds little after 1987.
 
-**What the run gives** (seed 1): 265,000 residents at the end of 1987, 357,000 at the end of 1991 (1.35 times; the record is 2.0). Output per person is ¥12,200 against ¥11,300.
+**Room for goods, builders and factories rise together** ([traffic-and-logistics §8](traffic-and-logistics.md), step 4). Any one alone did little: twice the factories and 2,500 more crews, with the crossings as they were, gave factories that stood idle.
 
-**What holds it back: builders, then the crossings.** Industry and construction are 41% of output in 1991 where the record has 62%. Two limits sit behind each other:
+| What | How | Record |
+|---|---|---|
+| A second bridge at Wenjindu | `project.wenjindu_bridge`, ordered in the Economy drawer, once: +40,000 t out and +14,000 t in a month, ¥3M at 1979 prices, a year to build | `phase2.crossing.wenjindu_second_bridge.1984`; cost and tonnes are guesses |
+| The Huanggang goods yard | `gateway.huanggang` opens with `news.1989q4.huanggang` and needs a road to it. Capacity as one two-lane bridge | `phase2.crossing.huanggang.goods_1989`; tonnes are a guess |
+| More factories | `news.1988q1.coastal` doubles the firms that come by themselves (modifier `firm_demand`) to the end of 1991 | the policy: `phase2.politics.coastal_strategy_1988`; the size is a guess |
+| More builders | `team.outside_builders`, 2,500 crews from January 1988 | none: no headcount found |
 
-1. The pool of building crews has not grown since 1983, so private factories and dormitories queue.
-2. The crossings fill. Wenjindu's imports pass its 6,000 t a month by the end of 1988 and its exports pass 12,000 t by the end of 1989. Luohu passes its 90,000 t by the end of 1991.
+**What the run gives** (seed 1): 265,000 residents at the end of 1987, 423,000 at the end of 1991 (1.6 times; the record is 2.0). Without the four changes above it was 357,000. Output per person is ¥11,800 against ¥11,300, and pay ¥411 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
 
-In a trial before the 1983 city grew, with twice the demand for factories and 2,500 more crews, the factories were built and then stood mostly idle: by January 1990 Luohu was asked for 99,000 t and Wenjindu for 16,000 t, and the city's population barely moved. That trial is not in the game. So crews and demand should rise together with room for goods: a second Wenjindu bridge and the goods yard at Huanggang (`phase2.crossing.huanggang.goods_1989`), which had been put off until they mattered. They matter now.
-
-**Levels are provisional.** The bigger 1983 city (needs-and-mood) is in these figures: it lifts 1987 but not 1991, because the same crews and crossings stop it sooner. The crossings come next and move these years again, so pay, targets and the third plan get fitted again after them.
+**What is still off.** Industry and construction are 42% of output in 1991 where the record has 62%, floor area is half the record's, and the script ends with about ¥99M unspent. Luohu is full from 1990, and Huanggang's exports are full by the end of 1991. The price shock, land sales and the pause are not in these years yet, and will move them again.
 
 `npm run drift -- --chapter chapter.second` compares the run at the end of 1987; without it the report compares 1991.

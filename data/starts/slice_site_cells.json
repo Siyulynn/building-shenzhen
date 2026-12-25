@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "register_sha256": "18aa090c6bdb2c2e1e8edd2c5890ddb1b6254926da5c726de19fce2fd4aaad17",
+  "register_sha256": "16b0ff22c5a83196a923c40a78d79c49509aa79ee34ada243bee023029740c07",
   "grid": {
     "width": 931,
     "height": 686,
@@ -310,6 +310,16 @@
       "landCell": [
         328,
         395
+      ]
+    },
+    "site.huanggang_crossing": {
+      "cell": [
+        347,
+        404
+      ],
+      "landCell": [
+        346,
+        404
       ]
     },
     "site.shixia": {

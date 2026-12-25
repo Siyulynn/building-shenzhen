@@ -48,6 +48,13 @@
   claims:
     - { id: phase1.event.construction_corps_arrival, use: design_note }
 
+- id: team.outside_builders
+  name: { zh: 外地施工队伍, en: Building teams from other provinces }
+  modes: [pool]
+  event_only: true                       # a permanent arrival with event.second_chapter_close (chapters.md §10)
+  # a composite (design_note): no headcount of builders for these years has been found
+  claims: []
+
 - id: team.municipal_construction
   name: { zh: 市属建筑公司, en: Municipal construction companies }
   modes: [pool]

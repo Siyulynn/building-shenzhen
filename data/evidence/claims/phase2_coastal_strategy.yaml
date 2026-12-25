@@ -1,0 +1,11 @@
+# The coastal development strategy of 1988, behind the third chapter's rise in factories (docs/design/systems/chapters.md §10).
+
+- id: "phase2.politics.coastal_strategy_1988"
+  source: "phase2_ourchinastory_coastal_1988"
+  locator: "Paragraph on the meeting of 4 March 1988"
+  quote: "1988年3月4日，国务院在北京召开「沿海地区对外开放工作会议」"
+  summary: "On 4 March 1988 the State Council held a working meeting on opening up the coast; its strategy was to have both ends abroad (materials in, goods out), importing and exporting in large volumes."
+  date: { value: "1988-03-04", precision: day }
+  geography: "China"
+  status: "sourced"
+  extracted_by: "ai:claude-crossings"

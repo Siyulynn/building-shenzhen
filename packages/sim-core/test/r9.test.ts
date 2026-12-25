@@ -107,7 +107,7 @@ ${body}`), params, slice.tick.investors!, slice.tick.fiscal);
   claims: [ { id: phase1.local.shekou_slogan_1981, use: encyclopedia } ]`;
 
   it('has the 40 records, each with text in both languages and no card', () => {
-    expect(news).toHaveLength(40);
+    expect(news).toHaveLength(42);
     for (const d of news) {
       expect(d.text?.zh && d.text?.en, d.id).toBeTruthy();
       expect(d.card, d.id).toBeUndefined();

@@ -240,6 +240,8 @@ projects:                                # by template id (content/slice/project
                               school_places: 400, staff: 12, service_per_place_month: 0.5 }
   # R22 (§5.6): water, drains, fire lanes and checked structures for village floor above the legal storeys. Placeholders
   project.village_upgrade:  { budget_per_m2: 60, m2_max: 15000, m2_min: 1000, crew: 40, work_months: 4, maint_rate_year: 0.05 }
+  # traffic-and-logistics §8, step 4. The second bridge is on record (completed in 1984); its cost and tonnes are guesses
+  project.wenjindu_bridge:  { budget: 3000000, crew: 60, work_months: 12, maint_rate_year: 0.02, gate: { gateway: gateway.wenjindu, out: 40000, in: 14000 } }
   # village-choice §3. Guesses: no record found of what clearing or rehousing cost, or of tenants being rehoused
   project.village_clearance: { budget_per_m2: 12, m2_max: 15000, m2_min: 1000, crew: 40, work_months: 2, maint_rate_year: 0, no_build_months: 24, scrutiny_per_100: 0.8 }
   project.village_rehousing: { budget_per_m2: 30, m2_max: 15000, m2_min: 1000, crew: 40, work_months: 2, maint_rate_year: 0, no_build_months: 24, rehouse: true }
@@ -252,6 +254,7 @@ teams:                                   # by team id (content/slice/teams.yaml)
   team.investment_corps:  { crew: 400, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R9.2: the 1982 programme's crews
   team.sez_builders:      { crew: 150, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R9: with the SEZ
   team.municipal_construction: { crew: 500, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R13 C2: the 1983 conversion
+  team.outside_builders:  { crew: 2500, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # chapters.md §10: from 1988
 
 works:                                   # R2 municipal works orders (buildings-and-construction §13.2). Placeholders taken
                                          # from the M4 templates' rates above, not sourced. Units are crew units (worker-months)
@@ -460,6 +463,7 @@ events:                                  # by event id (content/slice/events.yam
   news.1986q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1987q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
   news.1988q1.wages: { wage_drift: 1.028, output_drift: 1.028, months: 12 }
+  news.1988q1.coastal: { firm_demand: 2, months: 46 }   # chapters.md §10: to the end of 1991. A guess
   news.1989q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1990q1.wages: { wage_drift: 1.009, output_drift: 1.009, months: 12 }
   news.1991q1.wages: { wage_drift: 1.013, output_drift: 1.013, months: 12 }

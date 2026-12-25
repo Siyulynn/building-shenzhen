@@ -468,7 +468,10 @@ export interface ProjectParams {
   work_months: number; maint_rate_year: number; forex_usd?: number;
   road_km?: number; water_m3_day?: number; power_kw?: number;
   school_places?: number; staff?: number; service_per_place_month?: number;
+  gate?: GateWidening;                       // traffic-and-logistics §8, step 4: what a crossing project adds
 }
+/** Tonnes a month a project adds to a freight gateway, each way. */
+export interface GateWidening { gateway: string; in: number; out: number }
 
 function walk(v: unknown, path: string): void {
   if (v === null || v === undefined) throw new Error(`params: ${path} is not set`);
@@ -828,6 +831,7 @@ function validateFiscalParams(p: SliceParams): void {
     }
     if (t.no_build_months !== undefined && !(Number.isInteger(t.no_build_months) && t.no_build_months >= 0)) throw new Error(`params: projects.${id}.no_build_months must be a whole number of months`);
     if (t.scrutiny_per_100 !== undefined && !(t.scrutiny_per_100 >= 0)) throw new Error(`params: projects.${id}.scrutiny_per_100 must be >= 0`);
+    if (t.gate && !(typeof t.gate.gateway === 'string' && t.gate.in >= 0 && t.gate.out >= 0)) throw new Error(`params: projects.${id}.gate needs a gateway and tonnes >= 0`);
     if (!posInt(t.work_months)) throw new Error(`params: projects.${id}.work_months must be a positive integer`);
     if (!(t.maint_rate_year >= 0)) throw new Error(`params: projects.${id}.maint_rate_year must be >= 0`);
     for (const k of ['forex_usd', 'road_km', 'water_m3_day', 'power_kw', 'school_places', 'staff', 'service_per_place_month'] as const) {

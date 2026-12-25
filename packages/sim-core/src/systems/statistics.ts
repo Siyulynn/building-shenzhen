@@ -10,7 +10,7 @@ import { electricityMonthly } from '../power.js';
 import { reachClasses } from '../reach.js';
 import type { StartNetwork } from '../sites.js';
 import { accessibleAreas } from './migration.js';
-import type { Gateway } from '../freight.js';
+import { gatewayOpen, type Gateway } from '../freight.js';
 import { READINGS } from '../measures.js';
 
 /** R9.3, R10a (§5.6, §5.13): a month's value added by sector; `construction` is a part of `secondary`, not added to it. */
@@ -127,7 +127,7 @@ export function statistics(p?: SliceParams, network?: StartNetwork, gateways?: r
         const k = `${e.detail!.gateway as string}:${e.detail!.dir as string}`;
         unmet.set(k, (unmet.get(k) ?? 0) + (e.detail!.demand as number) - (e.detail!.flow as number));
       }
-      for (const g of gateways) for (const d of ['in', 'out']) {
+      for (const g of gateways) if (gatewayOpen(s, g)) for (const d of ['in', 'out']) {
         const k = `${g.id}:${d}`, row = fu[k] ?? (fu[k] = h.months.slice(0, -1).map(() => 0));
         row.push(Math.round(unmet.get(k) ?? 0));
       }

@@ -3,7 +3,8 @@
 # geometry.kind: point (a modern or period-image proxy) | unplaced (known to exist, not yet located).
 # evidence_status is not stored here: pipeline/m1b_sites.py computes it from the cited claims for the map.
 # area: the slice area (phase1-slice.md §3, v0.3): 1–7 playable, 8 Shekou and 9 Nantou card-only.
-# in_start_state: card_only for sites in areas 8–9; they appear only through cards.
+# in_start_state: card_only for sites in areas 8–9; they appear only through cards. opens_later: the place of something
+# that did not exist in 1979; it is never on the start map (gateways.yaml reads its cell).
 - id: site.shenzhen_market_town
   name: { zh: 深圳墟, en: Shenzhen market town }
   kind: town
@@ -480,6 +481,17 @@
     - { id: phase1.map.1984.regional_river_topology, use: encyclopedia }
     - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
   research: [Village extent, population and the matching of names to clusters]
+
+- id: site.huanggang_crossing
+  name: { zh: 皇岗口岸, en: Huanggang crossing }
+  kind: crossing
+  area: 10
+  geometry: { kind: point, lonlat: [114.075, 22.520833], proxy: wikipedia_infobox, confidence: 0.3 }
+  in_start_state: opens_later
+  claims:
+    - { id: phase2.crossing.huanggang.goods_1989, use: encyclopedia }
+    - { id: site.huanggang_crossing.location, use: geometry }
+  research: [Where the first goods yard stood inside the present-day crossing]
 
 - id: site.shixia
   name: { zh: 石厦村, en: Shixia village }

@@ -35,7 +35,7 @@ export interface Loan {
   /** R22 (§5.6): principal repaid early, outside the schedule. Absent = none. */
   prepaid?: number;
 }
-export const PROJECT_KINDS = ['road', 'water_main', 'power_line', 'site_preparation', 'school', 'village_upgrade', 'village_clearance'] as const;
+export const PROJECT_KINDS = ['road', 'water_main', 'power_line', 'site_preparation', 'school', 'village_upgrade', 'village_clearance', 'crossing'] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
 /** The projects that act on an area's village floor, priced per m²; an area has one at a time. */
 export const VILLAGE_PROJECTS: readonly ProjectKind[] = ['village_upgrade', 'village_clearance'];
@@ -88,7 +88,7 @@ export interface Regime {
   credit: { from: YM; limitRevenueMultiple: number; bankLoanShareMax: number; rateMonth: number; graceMonths: number; termMonths: number }[];
   grantSchedule: { from: YM; factor: number }[];
 }
-export interface ProjectTemplate { id: string; name: LocalizedString; kind: ProjectKind; target: 'area' | 'zone' }
+export interface ProjectTemplate { id: string; name: LocalizedString; kind: ProjectKind; target: 'area' | 'zone'; area?: number }   // area: a crossing's only place
 /** eventOnly: contracted only by an event (§5.8), never by the player's contract_team. */
 export interface TeamTemplate { id: string; name: LocalizedString; modes: TeamMode[]; eventOnly?: true }
 /** content/slice/fiscal_regimes.yaml, projects.yaml and teams.yaml, compiled. Content, never state. */
@@ -156,8 +156,10 @@ export function compileFiscal(raw: { regimes: unknown; projects: unknown; teams:
       throw new Error(`${r.id}: site preparation is priced per cell, every other project by budget`);
     }
     if (VILLAGE_PROJECTS.includes(r.kind) !== (pp.budget_per_m2 !== undefined)) throw new Error(`${r.id}: only a village project is priced per m²`);
+    if ((r.kind === 'crossing') !== (pp.gate !== undefined)) throw new Error(`${r.id}: a crossing project, and only that, widens a gateway`);
+    if ((r.kind === 'crossing') !== Number.isInteger(r.area)) throw new Error(`${r.id}: a crossing project, and only that, names its area`);
     if ((r.kind === 'village_clearance') !== (pp.no_build_months !== undefined)) throw new Error(`${r.id}: a village clearance, and only that, sets no_build_months`);
-    return { id: r.id, name: nameOf(r, r.id), kind: r.kind, target };
+    return { id: r.id, name: nameOf(r, r.id), kind: r.kind, target, ...(r.kind === 'crossing' ? { area: r.area } : {}) };
   });
   const teams = list(raw.teams, 'teams').map((r): TeamTemplate => {
     const modes = Array.isArray(r.modes) ? r.modes : [];
@@ -483,6 +485,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
     } else {
       const ar = s.areas.find((x) => x.id === a.area);
       if (!ar || ar.access !== 'playable') throw new Error(`${t.id} needs a playable area`);
+      if (t.area !== undefined && t.area !== ar.id) throw new Error(`${t.id} belongs in area ${t.area}`);
       area = ar.id; crew = pp.crew!;
       if (VILLAGE_PROJECTS.includes(t.kind)) {             // R22 (§5.6), village-choice §3: priced by the floor it covers
         if (F.projects.some((x) => VILLAGE_PROJECTS.includes(x.kind) && x.area === area && liveProject(x))) throw new Error(`area ${area} already has a village project under way`);
@@ -490,6 +493,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
         if (m2 < pp.m2_min!) throw new Error(`area ${area} has too little village floor not up to code`);
         budget = pp.budget_per_m2! * m2;
       } else budget = pp.budget!;
+      if (t.kind === 'crossing' && F.projects.some((x) => x.template === t.id && x.stage !== 'cancelled')) throw new Error(`${t.id} is built once`);
     }
     const fx = pp.forex_usd ?? 0;
     if (fx > F.balances.forex) throw new Error(`${t.id} needs ${fx} USD of forex quota; ${F.balances.forex} is left`);
@@ -556,7 +560,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
  */
 export function commitCofinanced(s: GameState, p: SliceParams, fc: FiscalContent, template: string, area: number): Project {
   const t = fc.projects.find((x) => x.id === template);
-  if (!t || t.target !== 'area' || VILLAGE_PROJECTS.includes(t.kind)) throw new Error(`${template} is not an area project template`);
+  if (!t || t.target !== 'area' || VILLAGE_PROJECTS.includes(t.kind) || t.kind === 'crossing') throw new Error(`${template} is not an area project template`);
   const ar = s.areas.find((x) => x.id === area);
   if (!ar || ar.access !== 'playable') throw new Error(`${template} needs a playable area`);
   const pp = projectParams(p, t.id);

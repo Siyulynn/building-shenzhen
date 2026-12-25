@@ -4,7 +4,7 @@
  * month's jobs, services, moods and deliveries read it; without, only next month's own estimate does. No RNG.
  */
 import { SERVICE_NEEDS, isMigrant, type PopKind, type Sector } from './enums.js';
-import { Heap, areaGrid, firmFreight, freightNetwork, gatewayFor, roadClasses, type FreightContent } from './freight.js';
+import { Heap, allocateFreight, areaGrid, firmDemands, firmFreight, freightNetwork, gatewayFor, gatewayOpen, roadClasses, sentOn, type FreightContent } from './freight.js';
 import { needsBridge, type LandCover } from './landcover.js';
 import { catchment, travelDistances } from './needs.js';
 import { apartOf, roadJoins, type RoadsApart } from './network.js';
@@ -146,7 +146,7 @@ export function accessPoints(s: GameState, fc: FreightContent): Pick<TrafficStat
   const stood = new Set([...s.blocks.flatMap((b) => b.cohorts.map((c) => c.zone)), ...s.firms.map((f) => f.zone)]);   // floor outlives its zone
   for (const x of s.traffic?.access ?? []) if (x.zone !== undefined && !s.zones.some((z) => z.id === x.zone) && stood.has(x.zone)) access.push(x);
   for (const z of s.zones) add(old((x) => x.zone === z.id), () => ({ area: z.area, zone: z.id, cell: middle(z, s) }));
-  for (const g of fc.gateways) add(old((x) => x.gateway === g.id), () => ({ gateway: g.id, cell: g.cell }));
+  for (const g of fc.gateways) if (gatewayOpen(s, g)) add(old((x) => x.gateway === g.id), () => ({ gateway: g.id, cell: g.cell }));
   return { nextAccessId, access: access.sort((a, b) => a.id - b.id) };
 }
 function middle(z: Zone, s: GameState): number {
@@ -363,11 +363,15 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
       if (b === undefined || !onRoad(a, b)) return;
       PERIODS.forEach((_, k) => { for (const [x, y] of [[a, b], [b, a]] as const) drive(k, x, y, TRIP_PURPOSES.indexOf('goods'), (t / T.truck_t) * T.pcu.truck * peakShare('goods', k)); });
     };
+    const sent = allocateFreight(fc, net, firmDemands(s, p, fc, new Map(s.firms.map((f) => [f, f.staffed]))));
     for (const f of s.firms) {
       const fr = firmFreight(f, fc.freight), o = p.industry.by_ownership[f.ownership];
       if (!fr || f.staffed <= 0) continue;
       const made = f.staffed * o.output_per_job_month * fr.t_per_yuan, out = made * o.export_share;
-      haul(at.spot(f.area, f.zone), gatewayFor(fc, net, f.area, 'hong_kong', fr.mode)?.id, out * (1 + fr.input_ratio) + made * (o.import_share ?? 0));
+      const spot = at.spot(f.area, f.zone), gate = gatewayFor(fc, net, f.area, 'hong_kong', fr.mode)?.id;
+      const t = out * (1 + fr.input_ratio) + made * (o.import_share ?? 0), on = gate === undefined ? [] : sentOn(sent, f.area, gate);
+      haul(spot, gate, t * (1 - sum(on.map((x) => x.share))));
+      for (const x of on) haul(spot, x.gateway, t * x.share);
     }
     for (const e of ctx.events) if (e.step === 'construction' && e.kind === 'crew') {
       const area = e.detail!.area as number, to = at.sites.get(area)?.size ? at.sites.get(area)! : at.only(area), all = sum(to.values());

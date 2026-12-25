@@ -1156,12 +1156,13 @@
 - id: event.second_chapter_close
   name: { zh: 1987年收官, en: The close of 1987 }
   description:
-    zh: "三年铺开的摊子要盘点一次：人多了，厂多了，城区向西过了福田。第二章到此收尾，城市接着建下去。"
-    en: "It is time to take stock of three years of spreading out: more people, more factories, and a city that has started west into Futian. The second chapter closes here, and the building goes on."
+    zh: "三年铺开的摊子要盘点一次：人多了，厂多了，城区向西过了福田。工地多了，外地施工队也一批批进来。第二章到此收尾，城市接着建下去。"
+    en: "It is time to take stock of three years of spreading out: more people, more factories, and a city that has started west into Futian. With so many sites open, building teams keep arriving from other provinces. The second chapter closes here, and the building goes on."
   family: anchor
   trigger: { date: 1988-01 }
   effects:
     - { kind: chapter_end }
+    - { kind: crew_arrival, team: team.outside_builders }
   card:
     interrupting: true
     options:
@@ -1222,6 +1223,19 @@
   claims:
     - { id: phase2.event.futian_district_plan.1988, use: encyclopedia }
 
+- id: news.1988q1.coastal
+  name: { zh: 两头在外，大进大出, en: "Materials in, goods out" }
+  family: news
+  trigger: { date: 1988-03 }
+  news: { desk: beijing, tone: relief }
+  text:
+    zh: "3月4日，国务院在北京开沿海地区对外开放工作会议，提出发展战略要“两头在外”，大进大出。来办厂的多了，进出口岸的货车也多了。"
+    en: "On 4 March the State Council meets in Beijing on opening up the coast. The strategy is to bring materials in from abroad and send the goods back out, in large volumes. More factories want to come, and more lorries head for the crossings."
+  effects:
+    - { kind: modifier, target: firm_demand }
+  claims:
+    - { id: phase2.politics.coastal_strategy_1988, use: encyclopedia }
+
 - id: news.1989q1.wages
   name: { zh: 工资涨了，物价也涨了, en: Pay is up, and so are prices }
   family: news
@@ -1238,6 +1252,20 @@
     - { id: phase2.wage.sez.annual.1989, use: calibration_target }
     - { id: phase2.wage.sez.annual.1987, use: encyclopedia }
     - { id: phase2.cpi.food.1988, use: encyclopedia }
+
+- id: news.1989q4.huanggang
+  name: { zh: 皇岗口岸通货车, en: Lorries cross at Huanggang }
+  family: news
+  trigger: { date: 1989-12 }
+  news: { desk: city, tone: relief }
+  text:
+    zh: "12月，皇岗口岸的货检区先开了，29日第一辆香港货车从这里入境。修一条路通到口岸，福田的货就不必再绕罗湖。"
+    en: "In December the goods yard at Huanggang opens first, and on the 29th the first Hong Kong lorry comes in. Build a road to it, and Futian's goods no longer have to go round by Luohu."
+  effects:
+    - { kind: unlock, key: gateway.huanggang }
+  claims:
+    - { id: phase2.crossing.huanggang.goods_1989, use: encyclopedia }
+    - { id: phase2.crossing.huanggang.first_lorry_1989, use: encyclopedia }
 
 - id: news.1990q1.wages
   name: { zh: 菜价稳住了, en: Food prices settle }

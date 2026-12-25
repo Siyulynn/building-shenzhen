@@ -7,6 +7,7 @@
 import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
 import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OrganicStream, type SliceParams } from './params.js';
+import { modifierFactor } from './modifiers.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork } from './sites.js';
 import type { BlockStock, Cohort, GameState, OrganicBuilder, ServicePosts, Zone } from './state.js';
@@ -228,7 +229,7 @@ function organicFirms(ctx: TickContext, p: SliceParams, g: GrowthContent, I: Org
   const PF = I.priority_factor;
   const priority = PF ? (s.sez.priority !== undefined ? PF[s.sez.priority] : undefined) ?? PF.default! : 1;
   let carry = (s.growth[bank] ?? 0) + I.floor_m2_per_month * p.industry.order_index * orderFactor(s) * factor * priority
-    * quota;                                               // R10d (§5.13): the import quota setting's demand factor
+    * quota * modifierFactor(s, 'firm_demand');                                               // R10d (§5.13): the import quota setting's demand factor
   const use = I.zone_use ?? 'industrial';
   let reached: Set<number> | undefined | null = I.gateway_reach ? null : undefined;   // null: not computed yet
   const offer = sizeOffer(p, I.archetype, I.ownership, I.firm_jobs);
