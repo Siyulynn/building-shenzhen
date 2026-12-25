@@ -24,7 +24,7 @@ import { MODIFIER_TARGETS, dropExpired, modifierFactor, type ModifierTarget } fr
 import { orderCityStructure, orderCofinanced } from './orders.js';
 import { buyPower, powerPool } from './power.js';
 import { ROAD_CLASSES, type RoadClass } from './params.js';
-import { cellsOfRuns, designateZone } from './zones.js';
+import { cellsOfRuns, designateZone, parkCells } from './zones.js';
 import { openingProtectedCells, type Landmark } from './landmarks.js';
 import { LAND_USES } from './enums.js';
 import type { StartNetwork } from './sites.js';
@@ -59,13 +59,14 @@ export type EventEffect = { option?: string } & (
   | { kind: 'crew_arrival'; team: string }           // R9 (§5.6): a permanent arrival of an event-only team
   // R13 C2 (§5.3, §5.8): a protected site, a city-funded structure and purchased power
   | { kind: 'set_aside'; site: string }
+  | { kind: 'name_park'; site: string }              // zoning-and-redevelopment §3.3: the player's park on a landmark takes its name
   | { kind: 'order_structure'; structure: StructureKind; area?: number }
   | { kind: 'buy_power' }
   | { kind: 'open_area'; area: number });            // new-land §4: a closed area joins the city
 const EFFECT_KINDS = ['offer', 'readiness_check', 'unlock', 'set_regime', 'sez_open', 'first_wave', 'scrutiny', 'cost',
   'standing', 'set_permit', 'commit_choice', 'offer_loan', 'cofinance', 'contract_team', 'rush', 'orders', 'budget_report',
   'sweep', 'veto', 'chapter_end', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival',
-  'set_aside', 'order_structure', 'buy_power', 'open_area'] as const;
+  'set_aside', 'name_park', 'order_structure', 'buy_power', 'open_area'] as const;
 /** The effect kinds whose number is params.events.<id>.<field>. */
 const NUMBER_OF: Partial<Record<EventEffect['kind'], string[]>> = {
   scrutiny: ['scrutiny'], cost: ['cost'], standing: ['standing'], orders: ['factor', 'months'],
@@ -74,14 +75,14 @@ const NUMBER_OF: Partial<Record<EventEffect['kind'], string[]>> = {
 
 /** Milestone conditions (§5.8), read from the state. */
 export const EVENT_CONDITIONS = ['first_zone_firm_open', 'firm_open', 'shekou_captured', 'site_preparation_committed',
-  'village_works', 'power_shortage'] as const;
+  'village_works', 'power_shortage', 'park_open'] as const;
 export type EventCondition = (typeof EVENT_CONDITIONS)[number];
 /**
  * R13 C2 (§5.8): a situational gate on an event, read from the state and content when it would fire. `arg` names
  * the landmark, land use, road class, structure kind, team or event the kind reads.
  */
 export const SITUATION_KINDS = ['site_free', 'formed_use', 'commercial_corridor', 'road_class', 'structure',
-  'structure_building', 'team_active', 'power_shortage', 'fired'] as const;
+  'structure_building', 'team_active', 'power_shortage', 'park_covers', 'fired'] as const;
 export type SituationKind = (typeof SITUATION_KINDS)[number];
 export interface Situation { kind: SituationKind; arg?: string }
 /** The situation kinds that take no argument. */
@@ -148,7 +149,7 @@ function effectsOf(raw: unknown, id: string, what: string): EventEffect[] {
       throw new Error(`${id}: a modifier's target must be one of ${MODIFIER_TARGETS.join(', ')}`);
     }
     if (e.kind === 'modifier_shift' && (typeof e.source !== 'string' || !e.source)) throw new Error(`${id}: modifier_shift names its source event`);
-    if (e.kind === 'set_aside' && (typeof e.site !== 'string' || !e.site)) throw new Error(`${id}: set_aside names a landmark`);
+    if ((e.kind === 'set_aside' || e.kind === 'name_park') && (typeof e.site !== 'string' || !e.site)) throw new Error(`${id}: ${e.kind} names a landmark`);
     if (e.kind === 'order_structure' && !(['power_substation', 'power_station'] as readonly string[]).includes(e.structure)) {
       throw new Error(`${id}: order_structure orders a substation or a station, not a ${e.structure}`);
     }
@@ -216,10 +217,10 @@ function situationsOf(raw: unknown, id: string, what: string, p: SliceParams,
       continue;
     }
     if (typeof arg !== 'string' || !arg) throw new Error(`${id}: ${what}.${k} needs an argument`);
-    if (k === 'site_free') {
+    if (k === 'site_free' || k === 'park_covers') {
       const lm = landmarks.find((x) => x.id === arg);
-      if (!lm) throw new Error(`${id}: ${what}.site_free names no landmark ${arg}`);
-      if (!lm.use) throw new Error(`${id}: ${what}.site_free cannot set aside ${arg}: it has no land use`);
+      if (!lm) throw new Error(`${id}: ${what}.${k} names no landmark ${arg}`);
+      if (!lm.use) throw new Error(`${id}: ${what}.${k} cannot set aside ${arg}: it has no land use`);
     } else if (k === 'formed_use' && !(LAND_USES as readonly string[]).includes(arg)) {
       throw new Error(`${id}: ${what}.formed_use names an unknown land use ${arg}`);
     } else if (k === 'road_class' && !(ROAD_CLASSES as readonly string[]).includes(arg)) {
@@ -350,10 +351,10 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
       if ((e.kind === 'set_aside' || e.kind === 'order_structure' || e.kind === 'buy_power') && !onAnswer.includes(e)) {
         throw new Error(`${r.id}: ${e.kind} runs on answer`);
       }
-      if (e.kind === 'set_aside') {
+      if (e.kind === 'set_aside' || e.kind === 'name_park') {
         const lm = landmarks.find((x) => x.id === e.site);
-        if (!lm) throw new Error(`${r.id}: set_aside names no landmark ${e.site}`);
-        if (!lm.use) throw new Error(`${r.id}: set_aside cannot set aside ${e.site}: it has no land use`);
+        if (!lm) throw new Error(`${r.id}: ${e.kind} names no landmark ${e.site}`);
+        if (!lm.use) throw new Error(`${r.id}: ${e.kind} cannot set aside ${e.site}: it has no land use`);
       }
     }
     if (onAnswer.some((e) => e.kind === 'sez_open' || e.kind === 'first_wave')) {
@@ -409,9 +410,10 @@ export function conditionHolds(s: GameState, c: EventCondition, villages: Readon
   if (c === 'firm_open') return s.firms.some((f) => isOpen(f, s.date));
   if (c === 'shekou_captured') return s.shekou.captured > 0;
   if (c === 'power_shortage') return powerSpare(s) <= 0;
+  if (c === 'park_open') return !!s.parkLand?.length;
   // R4.5: a works service order prepares sites too (§5.8)
   return s.fiscal.projects.some((x) => x.kind === 'site_preparation' && x.stage !== 'cancelled')
-    || s.worksOrders.some((o) => o.kind === 'service' && o.stage !== 'cancelled');
+    || s.worksOrders.some((o) => o.kind === 'service' && !o.park && o.stage !== 'cancelled');
 }
 
 /** R13 C2: the city pool's spare kW against every firm's connected load (negative when the pool cannot cover it). */
@@ -481,6 +483,10 @@ function situationHolds(s: GameState, x: Situation, c: SituationContent): boolea
     case 'structure_building': return s.worksOrders.some((o) => liveOrder(o) && o.placement?.kind === x.arg);
     case 'team_active': return s.crew.some((a) => a.team === x.arg && a.from <= s.date);
     case 'power_shortage': return powerSpare(s) <= 0;
+    case 'park_covers': {                                     // zoning §3.3: a park the player opened covers most of it
+      const lm = c.landmarks?.find((q) => q.id === x.arg), park = parkCells(s);
+      return !!lm && lm.cells.filter((q) => park.has(q)).length * 2 > lm.cells.length;
+    }
     case 'fired': return s.events.fired.some((f) => f.id === x.arg);
   }
 }
@@ -674,6 +680,13 @@ export function events(p: SliceParams, content: {
           } catch (err) {
             ev('event_action_failed', { action: 'set_aside', by: d.id, reason: (err as Error).message });
           }
+          return undefined;
+        }
+        case 'name_park': {                                        // zoning §3.3: the park most of the landmark lies in
+          const lm = (content.landmarks ?? []).find((x) => x.id === e.site), on = new Set(lm?.cells);
+          const best = s.zones.filter((z) => z.use === 'park' && !z.protected)
+            .map((z) => ({ z, n: cellsOfRuns(z.runs, s.grid).filter((c) => on.has(c)).length })).sort((a, b) => b.n - a.n)[0];
+          if (lm && best && best.n > 0 && best.z.name.kind !== 'custom') best.z.name = { kind: 'custom', zh: lm.name.zh, en: lm.name.en };
           return undefined;
         }
         case 'order_structure': {                                  // R13 C2 (§5.8): a city-funded works order

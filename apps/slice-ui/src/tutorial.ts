@@ -12,8 +12,9 @@
 import type { Session } from './controller.js';
 import type { UiState } from './render.js';
 import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
-import { creditView, crewsView, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
-import { buildPrices, cellsOfRuns, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { blockView } from './block-view.js';
+import { creditView, crewsView, isGrowthUse, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
+import { buildPrices, cellsOfRuns, avenueAt, HIGH_INTENSITY_KEY, landmarkOpenCells, liveOrder, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -60,7 +61,7 @@ const CONTENT: readonly { title: L; body: L }[] = [
 
 /** R13 C1: one contextual Old Liang dialogue. `historical` tips are seeded seen when a pre-C1 save loads. */
 export interface TipDef {
-  id: string; title: L; body: L | ((s: GameState) => L);
+  id: string; title: L; body: L | ((s: GameState, slice: Slice) => L);
   when: (s: GameState, slice: Slice) => boolean;
   cells?: (s: GameState, slice: Slice) => readonly (readonly [number, number])[];
   cellLabel?: L;
@@ -94,6 +95,31 @@ export const BLOCK_LESSON = 'read-block';
 function builtBlock(s: GameState): [number, number][] {
   const zone = s.floor?.find((r) => !r.building)?.zone, z = s.zones.find((q) => q.id === zone && !q.protected);
   return z ? cellsOfRuns(z.runs, s.grid).map((c) => [c % s.grid.width, Math.floor(c / s.grid.width)]) : [];
+}
+const xy = (s: GameState, cells: readonly number[]): [number, number][] => cells.map((c) => [c % s.grid.width, Math.floor(c / s.grid.width)]);
+const zoneXY = (s: GameState, zone: number | undefined) => xy(s, cellsOfRuns(s.zones.find((z) => z.id === zone)?.runs ?? [], s.grid));
+/** The orchard's cells, while most of it can still be drawn as a park. */
+function orchardFree(s: GameState, slice: Slice): [number, number][] {
+  const lm = slice.tick.landmarks?.find((q) => q.id === 'lizhi-park'), open = lm && landmarkOpenCells(s, lm, slice.tick.network);
+  if (!lm || !open) return [];
+  const free = cellsOfRuns(zoneCellsAllowed(s, runsOfCells([...open].sort((a, b) => a - b), s.grid.width)), s.grid);
+  return free.length * 2 > lm.cells.length ? xy(s, free) : [];
+}
+/** The biggest block that is full on ground prepared to its plan and could be planned denser. */
+const fullest = new WeakMap<GameState, { zone: number | undefined }>();
+function fullBlock(s: GameState, slice: Slice): number | undefined {
+  const known = fullest.get(s);
+  if (known) return known.zone;
+  const { params, tick: { network } } = slice, avenue = params.works && network ? avenueAt({ params, works: params.works, network }) : undefined;
+  const zone = [...s.zones].sort((a, b) => b.cellCount - a.cellCount).find((z) => {
+    // High density needs an avenue as well, so the lesson points only at blocks that can go up now.
+    if (z.protected || !isGrowthUse(z.use) || z.intensity !== 'low' && z.intensity !== undefined) return false;
+    if (z.intensity === undefined && !(unlocked(s, HIGH_INTENSITY_KEY) && avenue?.(s, cellsOfRuns(z.runs, s.grid)))) return false;
+    const b = blockView(s, slice, cellsOfRuns(z.runs, s.grid)[0]!);
+    return !!b?.room?.full && b.prepared?.done === b.prepared?.total;
+  })?.id;
+  fullest.set(s, { zone });
+  return zone;
 }
 /** Who explains a block, now that the player looks at one with something on it; nobody once it has been read. */
 export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'blockHelp' | 'tutorial'>, built: boolean): AdvisorId | undefined {
@@ -139,6 +165,16 @@ export const TIPS: readonly TipDef[] = [
   // zoning-and-redevelopment.md §6.3, lesson 1: the panel sends the player to a block, and the inspector explains it
   { id: BLOCK_LESSON, title: S.T.tipBlockTitle, body: S.T.tipBlockBody, cellLabel: S.T.tipBlockCells,
     when: (s) => builtBlock(s).length > 0, cells: builtBlock },
+  // zoning-and-redevelopment.md §6.3: the player draws the park the event only talks about
+  { id: 'parks', historical: true, cellLabel: S.T.tipParksCells, title: S.T.tipParksTitle,
+    body: (s, slice) => (orchardFree(s, slice).length ? S.T.tipParksBody : S.T.tipParksPlainBody),
+    when: (s) => unlocked(s, 'tools.parks') && !s.zones.some((z) => z.use === 'park'), cells: orchardFree },
+  { id: 'park-gate', title: S.T.tipGateTitle, body: S.T.tipGateBody, cellLabel: S.T.tipGateCells,
+    when: (s) => s.worksOrders.some((o) => o.park && liveOrder(o) && o.waiting === 'access'),
+    cells: (s) => zoneXY(s, s.worksOrders.find((o) => o.park && liveOrder(o) && o.waiting === 'access')?.zone) },
+  { id: 'park-open', title: S.T.tipParkOpenTitle, body: S.T.tipParkOpenBody, when: (s) => !!s.parkLand?.length },
+  { id: 'denser', title: S.T.tipDenserTitle, body: S.T.tipDenserBody, cellLabel: S.T.tipDenserCells,
+    when: (s, slice) => fullBlock(s, slice) !== undefined, cells: (s, slice) => zoneXY(s, fullBlock(s, slice)) },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },
@@ -197,6 +233,7 @@ export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'investors.sez', label: S.T.unlockSez, drawer: 'economy' },
   { key: 'finance.credit', label: S.T.unlockCredit, drawer: 'budget', tip: 'credit' },
   { key: 'tools.import_quota', label: S.T.unlockQuota, drawer: 'politics', tip: 'quota' },
+  { key: 'tools.parks', label: S.T.unlockParks, drawer: 'population', tip: 'parks' },
   { key: 'intensity.high', label: S.T.unlockIntensity, drawer: 'economy', tip: 'intensity' },
 ];
 
@@ -234,11 +271,13 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
     }
     // R13 C1: then Old Liang's next state-driven one-time dialogue, one at a time.
     if (slice) {
-      const tip = guidanceTip(x.state, ui.seenTips, slice);
+      // A park already on this turn's list has taught its lesson.
+      const drawn = x.queue.some((a) => a.type === 'create_zone' && a.use === 'park');
+      const tip = guidanceTip(x.state, drawn ? [...ui.seenTips, 'parks'] : ui.seenTips, slice);
       if (tip) {
         const cells = tip.cells?.(x.state, slice);
         return { step: 0, tip: tip.id, title: tip.title,
-          body: typeof tip.body === 'function' ? tip.body(x.state) : tip.body, waiting: false,
+          body: typeof tip.body === 'function' ? tip.body(x.state, slice) : tip.body, waiting: false,
           action: 'tip', by: speakerOf(tip, x.state), ...(tip.helper ? { helper: tip.helper } : {}),
           ...(cells?.length ? { cells } : {}), ...(tip.cellLabel ? { cellLabel: tip.cellLabel } : {}) };
       }

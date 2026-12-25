@@ -10,7 +10,8 @@ import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type R
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
 import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
 import { apartOf, pairKey, roadJoins, setApart, type RoadsApart } from './network.js';
-import { tierShortfallM2, zoneBuiltM2 } from './floor.js';
+import { landTiers, tierShortfallM2, zoneBuiltM2 } from './floor.js';
+import { INTENSITIES } from './enums.js';
 import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
@@ -19,7 +20,7 @@ import {
   type CellWork, type PathCell, type PlacedStructure, type SpatialViews, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
 } from './works.js';
 import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
-import { cellsOfRuns, checkHigh, type AvenueAt } from './zones.js';
+import { cellsOfRuns, checkHigh, parkCells, type AvenueAt } from './zones.js';
 import { coverFactors, landCoverAt, needsBridge, type LandCover, type LandCoverClass } from './landcover.js';
 
 export interface WorksContent {
@@ -80,7 +81,7 @@ export function pricedWorks(w: WorksParams, k: number): WorksParams {
   if (k === 1) return w;
   const all = <T extends { yuan: number }>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).map(([id, x]) => [id, { ...x, yuan: x.yuan * k }]));
   const cell = (c: CellWorksParams) => ({ ...c, yuan_per_cell: c.yuan_per_cell * k });
-  return { ...w, service: cell(w.service), road: cell(w.road), bridge: cell(w.bridge),
+  return { ...w, ...(w.park ? { park: { ...w.park, yuan_per_cell: w.park.yuan_per_cell * k } } : {}), service: cell(w.service), road: cell(w.road), bridge: cell(w.bridge),
     structures: all(w.structures) as WorksParams['structures'], facilities: all(w.facilities) as WorksParams['facilities'] };
 }
 const atPrice = (s: GameState, w: WorksParams) => { const k = buildPrices(s, w); return k === 1 ? {} : { price: k }; };
@@ -89,6 +90,7 @@ const cellRate = (c: CellWorksParams) => c.yuan_per_cell / c.units_per_cell;
 function rateOf(o: WorksOrder, w: WorksParams): number {
   if (o.cofinanced) return 0;                // R9 (§5.8): an investor pays for it
   const k = o.price ?? 1;
+  if (o.park && w.park) return cellRate(w.park) * k;
   if (o.kind === 'service') return cellRate(w.service) * (o.rateFactor ?? 1) * k;
   if (o.kind === 'road') return cellRate(w.road) * k;
   const sp = structureParams(w, o.placement!.kind, o.placement!.facility);
@@ -97,6 +99,17 @@ function rateOf(o: WorksOrder, w: WorksParams): number {
 /** R9 (§5.6): the order's pace step: crew units per unit of work, and money per unit times the normal rate. */
 export function paceStep(o: Pick<WorksOrder, 'pace'>, w: WorksParams): { units: number; money: number } {
   return o.pace && w.pace ? w.pace[o.pace] : { units: 1, money: 1 };
+}
+/**
+ * The cells an order's crews can reach. Preparing land for building needs road frontage at each cell. A park needs one
+ * entrance: once a road reaches any of its cells, the crews can walk to the rest (zoning-and-redevelopment §3.3).
+ */
+function workReach(s: GameState, o: WorksOrder, views: SpatialViews): SpatialViews['frontage'] {
+  if (!o.park) return views.frontage;
+  const mine = s.cellWorks.filter((w) => w.order === o.id), z = s.zones.find((q) => q.id === o.zone);
+  const all = z ? cellsOfRuns(z.runs, s.grid) : mine.map((w) => w.cell);
+  const gate = all.map((c) => views.frontage.get(c)).filter((f) => f !== undefined).sort((a, b) => a.depth - b.depth)[0];
+  return new Map(gate ? mine.map((w) => [w.cell, views.frontage.get(w.cell) ?? { ...gate, depth: Number.MAX_SAFE_INTEGER }]) : []);
 }
 /** The cost of the order's first `units` units: sunk money at the last pace change, then the current step's rate. */
 function costTo(o: WorksOrder, w: WorksParams, units: number): number {
@@ -125,10 +138,11 @@ function workFor(o: WorksOrder, w: WorksParams, crew: number): number {
  */
 export function orderReachableCells(s: GameState, o: WorksOrder, views?: SpatialViews): number {
   if (o.kind !== 'service') return 1;
+  const reach = views && workReach(s, o, views);
   let n = 0;
   for (const x of s.cellWorks) {
     if (x.order !== o.id) continue;
-    if (!views || views.frontage.has(x.cell)) n++;
+    if (!reach || reach.has(x.cell)) n++;
   }
   return n;
 }
@@ -282,13 +296,22 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   const land = netLand(s, wc.network), queued = queuedPath(s);   // b&c §13.4: a built road shares its cell
   const live = new Set(s.worksOrders.filter(liveOrder).map((o) => o.id));
   const works = new Map(s.cellWorks.map((w) => [w.cell, w]));
+  const park = z.use === 'park', planned = z.intensity ?? 'standard', tiers = a.upgrade ? landTiers(s) : undefined;
+  if (park && (a.upgrade || !wc.works.park)) throw new SimValidationError('zone_no_formable', `zone ${z.id} is a park`, { zone: z.id });
+  // what is on the ground: a park is never laid out over a building, a road or a site at work
+  const taken = park ? new Set([...parkCells(s), ...(s.floor ?? []).map((r) => r.cell), ...roadSet(s, wc.network), ...footprints(s)]) : undefined;
   const eligible = (c: number) => {
-    const w = works.get(c);
-    return !served.has(c) && land(c) > 0 && !queued.has(c) && (!w || (w.stage !== 'serviced' && (w.order === undefined || !live.has(w.order))));
+    const w = works.get(c), idle = !w || w.order === undefined || !live.has(w.order);
+    if (land(c) <= 0 || queued.has(c) || !idle) return false;
+    if (tiers) return served.has(c) && INTENSITIES.indexOf(tiers.get(c) ?? 'standard') < INTENSITIES.indexOf(planned);
+    if (taken) return !taken.has(c);
+    return !served.has(c) && w?.stage !== 'serviced' && !w?.park;
   };
   // as M4's site preparation: an unbuildable cell adds no capacity, so it is never serviced (§5.5, §13.2). With the
   // land-cover layer (R8a), the buildable cells are the formable classes'; a village, hill or water cell is refused
-  const buildable = (c: number) => !wc.buildable || inSorted(wc.buildable.cells, c);
+  // a park may also take a hill, which nobody can build on (zoning §3.3)
+  const buildable = (c: number) => !wc.buildable || inSorted(wc.buildable.cells, c)
+    || (park && !!wc.landcover && landCoverAt(wc.landcover, c) === 'hill');
   const why = (c: number) => {
     const k = wc.landcover ? landCoverAt(wc.landcover, c) : undefined;
     return k ? `its land cover is ${k}, which is not formable` : 'site formation there adds no capacity';
@@ -314,12 +337,30 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     }
     cells = inZone.filter((c) => buildable(c) && eligible(c));
   }
+  if (!cells.length && a.upgrade) throw new SimValidationError('nothing_to_upgrade', `zone ${z.id} is already prepared for its plan`, { zone: z.id });
   if (!cells.length) throw new SimValidationError('zone_no_cells_left', `zone ${z.id} has no cells left for site formation`, { zone: z.id });
   const id = s.nextOrderId++;
-  let units = 0;
+  let units = 0, money = 0;                // money: an upgrade's units, each at its own step's cost for its work
+  const stands = new Set((s.floor ?? []).map((r) => r.cell));
   const added: CellWork[] = [];
   for (const c of cells) {
     const w = works.get(c);
+    if (park) {
+      added.push({ cell: c, zone: z.id, workTotal: wc.works.park!.units_per_cell, workDone: 0, stage: 'planned', order: id, park: true });
+      units += wc.works.park!.units_per_cell;
+      continue;
+    }
+    if (tiers) {
+      const from = intensityOf(wc.params.growth, { intensity: tiers.get(c) ?? 'standard' }), built = stands.has(c) ? wc.works.retrofit_built ?? 1 : 1;
+      const u = Math.max(1, Math.round(wc.works.service.units_per_cell * coverFactors(wc.params, wc.landcover, c).cost
+        * (tier.formation_work - from.formation_work) * built * (land(c) / CELL_M2)));
+      // a half-done upgrade to this same tier is taken up where it stopped
+      if (w?.upgrade && w.stage !== 'serviced' && (w.tier ?? 'standard') === planned) { w.order = id; w.zone = z.id; units += w.workTotal - w.workDone; continue; }
+      added.push({ cell: c, zone: z.id, workTotal: u, workDone: 0, stage: 'planned', order: id, upgrade: true, ...(z.intensity ? { tier: z.intensity } : {}) });
+      units += u;
+      money += u * (tier.formation_cost - from.formation_cost) / (tier.formation_work - from.formation_work);
+      continue;
+    }
     if (w) { w.order = id; w.zone = z.id; units += w.workTotal - w.workDone; continue; }   // adopt a detached work
     // R8a (§5.5): the class scales the cell's units, so its money too, at the order's one rate
     // R8b (§5.3): the tier scales its work; the order's rate carries the tier's money per unit of that work
@@ -329,10 +370,13 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
       ...(z.intensity ? { tier: z.intensity } : {}) });
     units += u;
   }
-  s.cellWorks = [...s.cellWorks, ...added].sort((x, y) => x.cell - y.cell);
+  const replaced = new Set(added.map((w) => w.cell));
+  s.cellWorks = [...s.cellWorks.filter((w) => !replaced.has(w.cell)), ...added].sort((x, y) => x.cell - y.cell);
+  const fresh = added.reduce((n, w) => n + w.workTotal, 0);
+  const rate = park ? 1 : tiers ? (fresh ? money / fresh : 1) : tier.formation_cost / tier.formation_work;
   const o: WorksOrder = { id, kind: 'service', priority, paused: false, committed: s.date, stage: 'queued',
     unitsTotal: units, unitsDone: 0, budget: 0, spent: 0, zone: z.id,
-    ...(tier.formation_cost !== tier.formation_work ? { rateFactor: tier.formation_cost / tier.formation_work } : {}), ...atPrice(s, wc.works) };
+    ...(park ? { park: true as const } : a.upgrade ? { upgrade: true as const } : {}), ...(rate !== 1 ? { rateFactor: rate } : {}), ...atPrice(s, wc.works) };
   withPace(o, wc.works, a.pace);
   // R13 B2: a plan may commit its servicing at a fixed monthly cap; the player's orders use the per-cell default.
   if (a.crew !== undefined) {
@@ -679,7 +723,8 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
     if (vector) return vector.usable(o);
     const left = o.unitsTotal - o.unitsDone;
     if (o.kind === 'service') {
-      return s.cellWorks.reduce((n, w) => n + (w.order === o.id && w.stage !== 'serviced' && views!.frontage.has(w.cell)
+      const reach = workReach(s, o, views!);
+      return s.cellWorks.reduce((n, w) => n + (w.order === o.id && w.stage !== 'serviced' && reach.has(w.cell)
         ? w.workTotal - w.workDone : 0), 0);
     }
     if (o.kind === 'road') {
@@ -726,8 +771,11 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       const units = affordableWork(o, Math.min(usableWork(o), workFor(o, W, crew)));
       let used = units;
       if (views && o.kind === 'service') {
-        const left = advanceCellWorks(s, units, views.frontage, (w) => w.order === o.id);
+        const laidOut = () => s.cellWorks.filter((w) => w.order === o.id && w.stage === 'serviced').length;
+        const was = o.park ? laidOut() : 0;
+        const left = advanceCellWorks(s, units, workReach(s, o, views), (w) => w.order === o.id);
         used = units - left;
+        if (o.park) keepPark(s, W, o, laidOut() - was);
       }
       const crewUsed = Math.min(crew, crewFor(o, W, used));   // R9: the crew this work took at the order's pace
       const pay = cost(o, o.unitsDone + used) - o.spent;
@@ -778,6 +826,15 @@ function feedFacility(s: GameState, w: WorksParams, o: WorksOrder, x: PlacedStru
     from: s.date + 1, createdBy: ref });
   if (x.capacity * (fp.service_per_place_month ?? 0) > 0) addObligation(s, { kind: 'service',
     perMonth: x.capacity * fp.service_per_place_month! * cityPrices(s), index: 'prices', baseWage: cityPrices(s), from: s.date + 1, createdBy: ref });
+}
+
+/** Newly opened park cells are kept from next month: gardeners at the state wage, and the plants and repairs (zoning §3.3). */
+function keepPark(s: GameState, w: WorksParams, o: WorksOrder, cells: number): void {
+  if (!w.park || cells <= 0) return;
+  const wage = s.labour.wage.state, base = { from: s.date + 1, createdBy: `works.${o.id}` };
+  if (w.park.staff_per_cell > 0) addObligation(s, { kind: 'payroll', perMonth: cells * w.park.staff_per_cell * wage, index: 'wages', baseWage: wage, ...base });
+  if (w.park.upkeep_per_cell_month > 0) addObligation(s, { kind: 'service', perMonth: cells * w.park.upkeep_per_cell_month * cityPrices(s),
+    index: 'prices', baseWage: cityPrices(s), ...base });
 }
 
 /**

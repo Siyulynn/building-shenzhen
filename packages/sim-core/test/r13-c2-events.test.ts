@@ -217,7 +217,7 @@ describe('R13 C2: Bamboo Garden’s conditional pair', () => {
 describe('R13 C2: the municipal compound and Lizhi Park', () => {
   const both = ['event.municipal_compound', 'event.municipal_compound.built'];
 
-  it('offers the park when the footprint is free, and sets it aside on the open cells', () => {
+  it('leaves the park to the player when the footprint is free, and always sets the compound aside', () => {
     const s = at('1981-12', both);
     s.roads = [STATION_CELL];                              // the historical Shennan Road edge cell
     const cards = fire(s);
@@ -225,10 +225,8 @@ describe('R13 C2: the municipal compound and Lizhi Park', () => {
     expect(parkCard.options).toEqual(['set_aside', 'keep_open']);
     const cost = s.fiscal.obligations.length;
     answer(s, parkCard, 'set_aside');
-    const z = s.zones.find((x) => x.use === 'park')!;
-    expect(z.protected).toBe(true);
-    expect(z.cellCount).toBe(23);
-    expect(cellsOfRuns(z.runs, s.grid)).not.toContain(STATION_CELL);
+    expect(s.zones.some((x) => x.use === 'park')).toBe(false);          // zoning-and-redevelopment §3.3: they draw it
+    expect(landmarkOpenCells(s, LIZHI, slice.tick.network)).not.toContain(STATION_CELL);
     const civic = s.zones.find((x) => x.use === 'civic')!;
     expect(civic.protected).toBe(true);
     expect(civic.cellCount).toBe(20);
@@ -237,7 +235,7 @@ describe('R13 C2: the municipal compound and Lizhi Park', () => {
     expect(() => applyTurnAction(s, { type: 'create_zone', use: 'civic', runs: [[377, 384, 385]] }, STEPS)).toThrow(/civic/i);
     const back = loadGame(saveFromJson(saveToJson(saveGame(s, new Rng(1), content))));
     expect(back.state.zones.find((x) => x.id === civic.id)).toMatchObject({ use: 'civic', protected: true, cellCount: 20 });
-    expect(s.fiscal.obligations.length).toBe(cost + 1);
+    expect(s.fiscal.obligations.length).toBe(cost);
     // the built-over note cannot follow the park
     s.date += 1;
     expect(fire(s).map((c) => c.card)).not.toContain('event.municipal_compound.built');

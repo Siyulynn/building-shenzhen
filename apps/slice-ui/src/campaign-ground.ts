@@ -357,11 +357,13 @@ function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
     ctx.lineCap = ctx.lineJoin = 'round';
     if (cells === places.park) {
       for (const path of places.paths) { line(path); stroke(ctx, '#a08a62', 5.4); stroke(ctx, '#d8c49a', 3.8); }
-      soft(lake);
-      stroke(ctx, '#b9a878', 9);
-      ctx.fillStyle = '#4f8d8a';
-      ctx.fill();
-      stroke(ctx, '#7fb0a2', 2.4);
+      if (places.lake) {
+        soft(lake);
+        stroke(ctx, '#b9a878', 9);
+        ctx.fillStyle = '#4f8d8a';
+        ctx.fill();
+        stroke(ctx, '#7fb0a2', 2.4);
+      }
     } else for (const p of places.paving) {
       ctx.fillStyle = '#c3b99f';
       ctx.fillRect(p.x - p.w / 2, p.z - p.d / 2, p.w, p.d);

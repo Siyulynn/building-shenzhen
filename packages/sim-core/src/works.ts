@@ -25,6 +25,8 @@ export interface CellWork {
   workDone: number;           // sunk work, 0 ≤ workDone ≤ workTotal; never refunded or reset
   stage: WorkStage;
   tier?: Intensity;           // zoning-and-redevelopment §5: the tier it prepares the cell for; absent = standard
+  upgrade?: true;             // zoning §4.2: raises a cell already prepared, which stays usable at its old tier meanwhile
+  park?: true;                // zoning §3.3: lays out a park, never prepares for building
   order?: number;             // R2: the live works order that owns it; absent = detached, or committed outside the queue
 }
 
@@ -61,6 +63,8 @@ export interface WorksOrder {
   unitsTotal: number; unitsDone: number;   // integer work units; unitsTotal shrinks only when cells are cancelled or detached
   budget: number; spent: number;           // yuan; spent is sunk, budget − spent the commitment
   zone?: number;                           // service
+  park?: true;                             // service, zoning §3.3: lays out a park at works.park's rate
+  upgrade?: true;                          // service, zoning §4.2: raises prepared land to a denser plan
   rateFactor?: number;                     // service, R8b (§5.3): its tier's cost ÷ work, times the yuan per unit; absent = 1
   price?: number;                          // chapters.md §4: buildPrices when it was ordered, times its yuan per unit; absent = 1
   path?: PathCell[];                       // road: build order, nearest the network first
@@ -144,8 +148,12 @@ export function advanceCellWorks(s: GameState, units: number, frontage: Readonly
     if (w.stage === 'serviced') finished.push(w);
   }
   if (finished.length) {
-    addServicedLand(s, runsOfCells(finished.map((w) => w.cell).sort((a, b) => a - b), s.grid.width));
-    for (const tier of ['low', 'high'] as const) setLandTier(s, finished.filter((w) => w.tier === tier).map((w) => w.cell), tier);
+    const park = finished.filter((w) => w.park).map((w) => w.cell), prepared = finished.filter((w) => !w.park);
+    if (park.length) s.parkLand = runsOfCells([...cellsOfRuns(s.parkLand ?? [], s.grid), ...park].sort((a, b) => a - b), s.grid.width);
+    if (prepared.length) addServicedLand(s, runsOfCells(prepared.map((w) => w.cell).sort((a, b) => a - b), s.grid.width));
+    for (const tier of ['low', 'standard', 'high'] as const) {
+      setLandTier(s, prepared.filter((w) => (w.tier ?? 'standard') === tier).map((w) => w.cell), tier);
+    }
   }
   return units;
 }
@@ -160,6 +168,9 @@ export function checkPlacement(s: GameState, p: StructurePlacement, protectedCel
   // R13 C2 & opening protection (§5.3): a protected park, civic or historic site cannot be built over
   if (protectedCells?.has(p.cell) || s.zones.some((z) => z.protected && cellsOfRuns(z.runs, s.grid).includes(p.cell))) {
     throw new SimValidationError('cell_protected_site', `cell ${p.cell} is a protected site`, { cell: p.cell });
+  }
+  if (cellsOfRuns(s.parkLand ?? [], s.grid).includes(p.cell)) {
+    throw new SimValidationError('cell_is_park', `cell ${p.cell} is an open park`, { cell: p.cell });
   }
   if (!s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, p.cell))) {
     throw new SimValidationError('cell_not_playable', `cell ${p.cell} is not playable land`, { cell: p.cell });

@@ -6,7 +6,7 @@
 import {
   type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busUpkeep, cellTraffic,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
-  type Slice, type StartSite,
+  type Intensity, type Slice, type StartSite,
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
@@ -16,7 +16,8 @@ import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { BLOCK_LESSON, blockLesson, pendingUnlocks, tutorialView } from './tutorial.js';
-import { blockView, type BlockView, type FloorLine } from './block-view.js';
+import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-view.js';
+import { densityChoices, densityQuote, groundOffers, queuedFor, worksOn } from './change-block.js';
 import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
@@ -46,6 +47,7 @@ export interface UiState {
   tutorialStep: number;
   guidanceMode: GuidanceMode;                  // R13 C1: full (Old Liang) or low (strips only)
   seenTips: readonly string[];                 // R13 C1: one-time dialogues already shown
+  density?: Intensity | 'open';                // zoning §4.2: the density card is open, with this tier picked
   blockHelp?: boolean;                         // the lesson on reading a block, asked for again
   seenUnlocks: readonly string[];              // R13 C1: low-guidance unlock badges already dismissed
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
@@ -391,6 +393,7 @@ const GLYPH: Readonly<Record<Tool, string>> = {
   power: 'M14 2L4 14H11L9 22L20 9H13Z',
   station: 'M2 21V4H6V13L13 8V13L21 8V21ZM6 17H9M14 17H17',
   facility: 'M3 21H21M3 9L12 3L21 9ZM6 9V21M12 9V21M18 9V21',
+  shape: 'M4 4H20V20H4ZM8 12H16M12 8V16',
   bus: 'M4 4H20V17H4ZM4 11H20M12 4V11M7 17V20M17 17V20M7 14H8M16 14H17',
 };
 const toolIcon = (tool: Tool) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[tool]}"/></svg>`;
@@ -467,7 +470,7 @@ export function renderFlyout(v: View): string {
       <div class="muted">${t(review && k === 'road' ? R.bend : S.TOOL_HINT[k]!)}</div>
       <div class="hint gesture">${t(S.T.mapNavigationHint)}</div>`;
   } else if (BUILD_TOOLS.includes(k)) {
-    const drag = k === 'zone' || k === 'service';
+    const drag = k === 'zone' || k === 'service' || k === 'shape';
     body += `<div class="hint gesture">${t(drag ? S.T.mapGestureHint : S.T.mapNavigationHint)}</div>`;
   }
   body += `<label class="switch"><input type="checkbox" data-ui="details" ${ui.details ? 'checked' : ''}> ${t(S.T.showDetails)}</label>`;
@@ -478,7 +481,7 @@ export function renderFlyout(v: View): string {
   if (k === 'zone') {
     // R8b (§11.2): public is gone; facilities are placed directly
     const useLocks: (L | undefined)[] = [];
-    const uses = LAND_USES.filter((u) => u !== 'reserve' && u !== 'park' && u !== 'civic').map((u) => {
+    const uses = LAND_USES.filter((u) => u !== 'reserve' && u !== 'civic').map((u) => {
       const lock = gateLock(v.x.state, slice, `zone.${u}`);   // R9 (§11.2)
       useLocks.push(lock);
       return lock ? lockedButton(lock, v.lang, t(S.LAND_USE[u]!)) : `<button data-act="use" data-use="${u}" class="${ui.opts.use === u ? 'sel' : ''}"
@@ -497,9 +500,9 @@ export function renderFlyout(v: View): string {
     const guides = v.historical?.zones.length ? v.historical.zones : (slice.tick.precedents ?? []).filter((p) => p.cells.length);
     // R13 B3: the per-cell cost, floor cap and site-formation months of the current use and tier
     const G = slice.params.growth, intensity = G?.intensity?.[tier];
-    const svc = works?.service;
-    const cellCost = (svc?.yuan_per_cell ?? 0) * (intensity?.formation_cost ?? 1);
-    const cellUnits = (svc?.units_per_cell ?? 0) * (intensity?.formation_work ?? 1);
+    const park = ui.opts.use === 'park' ? works?.park : undefined, svc = park ?? works?.service;
+    const cellCost = (svc?.yuan_per_cell ?? 0) * (park ? 1 : intensity?.formation_cost ?? 1);
+    const cellUnits = (svc?.units_per_cell ?? 0) * (park ? 1 : intensity?.formation_work ?? 1);
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
     const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' || ui.opts.use === 'civic' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
     // needs-and-mood §4: a residential zone is for workers or for families; organisations and the city pay for family flats
@@ -510,14 +513,14 @@ export function renderFlyout(v: View): string {
       <div class="hint">${t(forWhom === 'family' ? S.T.flatsHint : S.T.dormHint)}</div>
       ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}${tr(S.T.organisationsWaiting, num(v.x.state.labour.organisations?.waiting ?? 0))}</table>` : ''}`;
     body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}${homes}
-      <div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
-      <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>
+      ${park ? `<div class="hint">${t(S.PARK.notes)}</div>` : `<div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
+      <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>`}
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
-        ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${tr(S.T.floorCap, `${num(floorCap)} m²`)}
+        ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${park ? tr(S.PARK.visitors, num(slice.params.needs?.leisure.per_park_cell ?? 0)) + tr(S.PARK.upkeep, yuan(parkUpkeep(v.x.state, park, 1))) : tr(S.T.floorCap, `${num(floorCap)} m²`)}
         ${tr(S.T.buildMonthsCol, num(cellMonths))}</table>
       ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div>` : ''}
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
-      ${ui.opts.planOnly ? '' : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
+      ${ui.opts.planOnly ? '' : park ? paceRow(v) : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
       <label><input type="checkbox" data-ui="planOnly" ${ui.opts.planOnly ? 'checked' : ''}> ${t(S.T.planOnly)}</label>
       <label><input type="checkbox" data-ui="guide" ${ui.guide ? 'checked' : ''}> ${t(S.T.showGuide)}</label>
       <div class="hint">${t(S.T.guideReference)}</div>
@@ -557,6 +560,12 @@ export function renderFlyout(v: View): string {
     }
   }
   else if (k === 'bus') body += busPanel(v);
+  else if (k === 'shape' && ui.opts.shape) {
+    const { mode, zone } = ui.opts.shape, z = v.x.state.zones.find((q) => q.id === zone);
+    body = `${z ? `<b>${t(zoneName(v.x.state, slice, zone))}</b>` : ''}<div class="opts">${(['add', 'trim'] as const).map((m) =>
+      `<button data-act="shapeMode" data-mode="${m}" aria-pressed="${mode === m}" class="${mode === m ? 'sel' : ''}">${t(S.SHAPE[m])}</button>`).join('')}</div>
+      <div class="hint">${t(mode === 'add' ? S.SHAPE.addHint : S.SHAPE.trimHint)}</div><button class="go" data-act="shapeDone">${t(S.SHAPE.done)}</button>`;
+  }
   return `<h3>${t(S.TOOL[k]!)}</h3>${body}`;
 }
 
@@ -624,7 +633,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   const zone = p.zone ? `<div class="preflight"><b>${t(S.T.preflight)}</b>
     <table>${tr(S.T.cells, num(p.zone.total))}${tr(S.T.formableCount, num(p.zone.formable))}
       ${tr(S.T.excludedCount, num(p.zone.excluded))}${tr(S.T.accessCount, `${num(p.zone.roadAccess)} / ${num(p.zone.formable)}`)}</table>
-    ${p.zone.roadAccess === 0 ? `<div class="down">${t(S.T.noAccessWarn)}</div>` : ''}</div>` : '';
+    ${p.zone.roadAccess === 0 ? `<div class="down">${t(zoneAction?.type === 'create_zone' && zoneAction.use === 'park' ? S.PARK.noGate : S.T.noAccessWarn)}</div>` : ''}</div>` : '';
   const kind = plan.actions.find((a) => a.type === 'place_structure')?.kind;
   const role = kind === 'power_station' ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
   const structure = p.structure ? tr(role, t(p.structure.capacity)) + (p.structure.monthly !== undefined ? tr(S.T.monthlyCost, yuan(p.structure.monthly)) : '')
@@ -731,18 +740,54 @@ function renderBlock(v: View, b: BlockView): string {
   const line = (label: L, body: string) => `<dt>${t(label)}</dt><dd>${body}</dd>`;
   const teller = blockLesson(v.x.state, v.ui, b.onSite.length > 0), who = teller && ADVISORS[teller];
   const here = b.here.floor.reduce((n, x) => n + x.built + x.building, 0);
-  return `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${t(B.hectares)} · ${t(b.area)}</div>
+  const head = `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${t(B.hectares)} · ${t(b.area)}</div>`, change = renderChange(v, b);
+  // The density card takes the panel over, so both prices are on screen without scrolling.
+  if (change.card) return head + change.card;
+  return `${head}${change.orders}
     ${who ? `<div class="lesson"><b>${t(who.name)}</b><p>${t(S.T.blockLesson)}</p><button class="go" data-act="blockRead">${t(S.T.tipGotIt)}</button></div>` : ''}
     <dl class="block">
       ${line(B.plan, `${t(b.plan)}${b.density ? ` · ${zh ? `${t(b.density)}${t(B.density)}` : `${t(b.density)} ${t(B.density)}`}` : ''}`)}
+      ${b.park ? line(S.PARK.opened, `${num(b.park.open)} / ${num(b.park.total)} ${t(B.hectares)}`) + (b.park.open ? line(S.PARK.visitors, num(b.park.people)) : '') + line(S.PARK.upkeep, yuan(b.park.upkeep)) : ''}
       ${b.reserved && !b.onSite.length ? '' : line(B.onSite, `${b.onSite.map(floor).join('') || t(B.nothing)}${b.mismatch ? `<div class="down">${t(B.mismatch)}${zh ? '' : ' '}${t(b.mismatch)}</div>` : ''}
         ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}
         ${b.estimated ? `<div class="muted">${t(B.estimated)}</div>` : ''}`)}
-      ${line(B.room, `${b.room ? `<div class="${b.room.full ? 'down' : ''}">${!b.room.limit ? t(B.noRoom) : b.room.full ? `${t(B.nearlyFull)} ${m2(b.room.left)}`
+      ${line(b.park ? S.PARK.now : B.room, `${b.room ? `<div class="${b.room.full ? 'down' : ''}">${!b.room.limit ? t(B.noRoom) : b.room.full ? `${t(B.nearlyFull)} ${m2(b.room.left)}`
         : zh ? `${t(B.left)} ${m2(b.room.left)}` : `${m2(b.room.left)} ${t(B.left)}`}</div>` : ''}<div>${t(b.reason)}</div>`)}
       ${here > 0 || b.here.limit !== undefined ? line(B.thisHectare, `${b.here.floor.map(floor).join('') || t(B.nothing)}
         ${b.here.limit !== undefined ? `<div class="muted">${t(B.allows)} ${m2(b.here.limit)}</div>` : ''}`) : ''}
-    </dl>${who ? '' : `<button class="quiet" data-act="blockHelp">${t(B.help)}</button>`}`;
+    </dl>${change.offers}${who ? '' : `<button class="quiet" data-act="blockHelp">${t(B.help)}</button>`}`;
+}
+
+/** zoning-and-redevelopment.md §6.2: what the player may do here, each with its price and nothing chosen for them. */
+function renderChange(v: View, b: BlockView): { orders: string; offers: string; card?: string } {
+  const { x, ui } = v, t = tx(v.lang), B = S.BLOCK, D = S.DENSITY, zh = v.lang === 'zh';
+  const z = x.state.zones.find((q) => q.id === b.zone);
+  if (!z || z.protected || x.mode !== 'turn') return { orders: '', offers: '' };
+  const price = (p: Plan) => (p.kind === 'actions' ? `${yuan(p.preview.budget + p.preview.compensation)}` : '');
+  const months = (n: number) => (zh ? `${num(n)}${t(D.months)}` : `${num(n)} ${t(D.months)}`);
+  const going = worksOn(x, z.id).map((w) => `<div>${t(w.label)} ${pct(w.done / Math.max(1, w.total))}${w.waiting ? ` · <span class="down">${t(S.WAITING[w.waiting] ?? { zh: w.waiting, en: w.waiting })}</span>` : ''}</div>`).join('');
+  const queued = queuedFor(x, z.id);
+  const listed = (going ? `<div class="block-now"><b>${t(B.underway)}</b>${going}</div>` : '')
+    + (queued.length ? `<div class="block-now"><b>${t(B.thisTurn)}</b>${queued.map((q) => `<div>${t(q.label)} <button class="quiet" data-act="dequeue" data-k="${q.index}">${t(B.undo)}</button></div>`).join('')}</div>` : '');
+  const offers = queued.length ? '' : groundOffers(x, z.id).map((o) => `<button class="offer" data-act="ground" data-kind="${o.kind}">${t(o.kind === 'park' ? B.layOut : o.kind === 'raise' ? B.raise : B.prepare)}
+    <span>${price(o.plan)} · ${months(o.plan.preview.months)}</span></button>`).join('');
+  const choices = densityChoices(x, z.id), changing = queued.some((q) => { const a = x.queue[q.index]!; return a.type === 'edit_zone' && a.intensity !== undefined; });
+  const buttons = `<div class="block-acts">${choices.length && !changing ? `<button data-act="density">${t(D.open)}</button>` : ''}
+    <button data-act="shapeOpen">${t(S.SHAPE.open)}</button></div>`;
+  if (ui.density && choices.length && !changing) {
+    const picked = ui.density === 'open' ? undefined : ui.density, q = picked && densityQuote(x, z.id, picked);
+    const tiers = choices.map((c) => (c.lock ? lockedButton(c.lock, v.lang, t(S.INTENSITY[c.tier]!))
+      : `<button data-act="densityTier" data-tier="${c.tier}" ${c.current ? 'disabled' : ''} aria-pressed="${picked === c.tier}" class="${picked === c.tier ? 'sel' : ''}">${t(S.INTENSITY[c.tier]!)}${c.current ? ` · ${t(D.current)}` : ''}</button>`)).join('');
+    const offer = (build: boolean, p: Plan, label: L, why: L, limit: number) => `<button class="choice" data-act="densityQueue" data-build="${build ? 1 : 0}" ${p.kind === 'actions' ? '' : 'disabled'}>
+      <b>${t(label)}</b><strong>${p.kind === 'actions' ? (build ? price(p) : '¥0') : '—'}</strong>
+      ${p.kind === 'refused' ? `<span class="down">${t(p.what)}</span>` : `<span>${t(why)}</span><span>${t(D.holds)} ${num(limit)} m²</span>${build && p.kind === 'actions' ? `<span>${months(p.preview.months)}</span>` : ''}`}</button>`;
+    const why = !q ? D.planFree : !q.denser ? D.planLower : !b.prepared?.done ? D.planBare : q.build ? D.planFree : D.planEnough;
+    const card = `<div class="density"><div class="muted">${t(D.pick)}</div><div class="opts">${tiers}</div>${lockNote(choices.map((c) => c.lock), v.lang)}
+      ${q ? `<div>${t(D.holds)} ${num(q.limit.now)} m² (${t(D.current)})</div><div class="choices">${offer(false, q.plan, D.planOnly, why, q.limit.planned)}${q.build ? offer(true, q.build, D.build, D.buildDoes, q.limit.built) : ''}</div>
+      <div class="hint">${t(D.nobody)}</div>` : ''}<button class="quiet" data-act="density">${t(D.close)}</button></div>`;
+    return { orders: '', offers: '', card };
+  }
+  return { orders: listed, offers: `${offers}${buttons}` };
 }
 
 /** traffic-and-logistics §5: how full the selected road cell was last month, and who filled it. */

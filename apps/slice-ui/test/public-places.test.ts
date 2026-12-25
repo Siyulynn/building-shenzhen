@@ -12,7 +12,7 @@ import { sessionFromSave } from '../src/saves.js';
 const slice = loadSlice();
 const late = sessionFromSave(slice, readFileSync(join(__dirname, '../../../data/saves/shenzhen-1984-01-checkpoint.json'), 'utf8')).session.state;
 const cellAt = (s: GameState, x: number, z: number) => Math.round(z / 100) * s.grid.width + Math.round(x / 100);
-const ground = (s: GameState, use: string) => new Set(s.zones.filter(z => z.protected && z.use === use).flatMap(z => [...cellsOfRuns(z.runs, s.grid)]));
+const ground = (s: GameState, use: string) => new Set(s.zones.filter(z => z.use === use).flatMap(z => [...cellsOfRuns(z.runs, s.grid)]));
 
 it('draws nothing at the opening, before any land is set aside', () => {
   const s = newSession(slice, 1).state;
@@ -43,7 +43,7 @@ it('faces the compound to Shennan Road, south of it', () => {
 });
 
 it('draws the compound alone when the park was turned down, and gives way to a road', () => {
-  const noPark = { ...late, zones: late.zones.filter(z => z.use !== 'park') };
+  const noPark = { ...late, zones: late.zones.filter(z => z.use !== 'park'), parkLand: [] };
   const p = civicPlaces(noPark, slice, noise);
   expect([p.park.size, p.paths.length, p.trees.filter(t => t.lychee).length]).toEqual([0, 0, 0]);
   expect(p.boxes.some(b => b.part === 'office')).toBe(true);

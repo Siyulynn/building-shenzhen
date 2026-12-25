@@ -26,6 +26,7 @@ import {
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
+import { densityQuote, groundOffers } from './change-block.js';
 import { BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
 import { BLOCK_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
@@ -122,6 +123,7 @@ function clearBuildRefusal(): void {
   x = rest;
 }
 
+const zoneAt = (c: { x: number; y: number }) => x.state.zones.find((z) => z.runs.some(([y, a, b]) => y === c.y && c.x >= a && c.x <= b))?.id;
 const cleared = (y: Session): Session => { const { error: _error, ...rest } = y; return rest; };
 function gesture(from: Cell, to: Cell, done: boolean): void {
   if (draft?.suspended || opening || editor) return;
@@ -218,6 +220,7 @@ const handlers: MapHandlers = {
     if (draft?.suspended || opening || editor) return;
     if (ui.briefing) { leaveBriefing(); render(); return; }   // the first click on the map closes the briefing
     if (isBuildTool(ui.tool) && x.mode === 'turn') { gesture(c, c, true); return; }
+    if (!ui.selected || zoneAt(ui.selected) !== zoneAt(c)) delete ui.density;
     ui.selected = { x: c.x, y: c.y };
     if (c.area) ui.area = c.area;
     render();
@@ -406,7 +409,7 @@ function render(): void {
   show('inspector', fixed && plan ? renderReview(plan, v, {
     tool: fixed.tool, points: fixed.points, ...(fixed.attach ? { attach: fixed.attach } : {}),
     choices: fixed.tool === 'station' ? roadChoices(x, fixed.points[0]!).length : 0, changed: changedQuote,
-  }) : review === null && !editor ? renderInspector(v) : '');
+  }) : review === null && !editor && ui.tool !== 'shape' ? renderInspector(v) : '');   // the shape tool needs the map its panel would cover
   const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
   if (cellFold && cellOpen) cellFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
@@ -473,7 +476,7 @@ function render(): void {
   adapter.setScene(scene);
   adapter.setPointMode(!!editor);
   adapter.setDrawMode(!draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn');
-  adapter.setZoneMode(ui.tool === 'zone' && x.mode === 'turn');
+  adapter.setZoneMode((ui.tool === 'zone' || ui.tool === 'shape') && x.mode === 'turn');
   if (draft?.suspended || opening || fixed) {
     document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
       '#rail button, #flyout button, #flyout select, #flyout input, [data-act="submit"], [data-act="showGap"], [data-act="tutorialBlock"]',
@@ -759,6 +762,25 @@ document.addEventListener('click', (e) => {
       map.focusArea(Number(d.id));
       break;
     case 'use': ui.opts.use = d.use as LandUse; break;
+    // zoning-and-redevelopment.md §6.2: a block's own changes, from its panel
+    case 'density': if (ui.density) delete ui.density; else ui.density = 'open'; break;
+    case 'densityTier': ui.density = d.tier as Intensity; break;
+    case 'densityQueue': case 'ground': {
+      const zone = ui.selected && zoneAt(ui.selected);
+      if (!zone) break;
+      const q = d.kind ? undefined : ui.density && ui.density !== 'open' ? densityQuote(x, zone, ui.density) : undefined;
+      const plan = d.kind ? groundOffers(x, zone).find((o) => o.kind === d.kind)?.plan : d.build === '1' ? q?.build : q?.plan;
+      if (plan) x = applyPlan(cleared(x), plan);
+      delete ui.density;
+      break;
+    }
+    case 'shapeOpen': {
+      const zone = ui.selected && zoneAt(ui.selected);
+      if (zone) { setEditor(null); draft = null; ui.drawer = null; delete ui.density; ui.tool = 'shape'; ui.opts.shape = { zone, mode: 'add' }; }
+      break;
+    }
+    case 'shapeMode': if (ui.opts.shape) ui.opts.shape = { ...ui.opts.shape, mode: d.mode as 'add' | 'trim' }; break;
+    case 'shapeDone': ui.tool = 'select'; delete ui.opts.shape; break;
     case 'busNewFleet': ui.opts.fleet = Math.max(1, Math.min(MAX_LINE_FLEET, (ui.opts.fleet ?? 3) + Number(d.d))); break;
     case 'busClear': delete ui.opts.stops; break;
     case 'busOpen': {
@@ -799,7 +821,7 @@ document.addEventListener('click', (e) => {
     case 'toMap': leaveBriefing(); break;
     case 'inspectMap': ui.inspectVerdict = true; ui.drawer = null; ui.decisions = false; ui.briefing = false; break;
     case 'showVerdict': ui.inspectVerdict = false; break;
-    case 'unselect': ui.selected = null; break;
+    case 'unselect': ui.selected = null; delete ui.density; if (ui.tool === 'shape') ui.tool = 'select'; break;
     case 'tutorialNext': ui.tutorial = true; ui.tutorialStep = 1; break;
     case 'tutorialBlock':
       x = applyPlan(x, planGesture(x, ui.opts, { tool: 'zone', from: STARTER_FROM, to: STARTER_TO }));
@@ -939,6 +961,7 @@ document.addEventListener('keydown', (e) => {
     if (!unanswered(x).length) ui.decisions = false;
     else return;                                         // R13: a must-answer modal locks the Escape key
   }
+  else if (ui.tool === 'shape') ui.tool = 'select';
   else if (ui.drawer) ui.drawer = null;
   else if (ui.briefing) leaveBriefing();
   else if (ui.selected) { ui.selected = null; delete ui.accessStart; }

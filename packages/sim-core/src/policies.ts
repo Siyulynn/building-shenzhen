@@ -5,7 +5,8 @@ import { DEFICIT_CARD, LOAN_CARD, contractLive, moneyForProjects } from './fisca
 import { SHORTCUT_CARD } from './investors.js';
 import type { SliceParams } from './params.js';
 import { Rng } from './rng.js';
-import { runsOfCells } from './zones.js';
+import { cellsOfRuns, runsOfCells, zoneCellsAllowed } from './zones.js';
+import { landmarkOpenCells } from './events.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
 import { firstOption, type DecisionPolicy } from './step.js';
 import type { TickContent } from './ticks.js';
@@ -356,9 +357,24 @@ export const cautious = (p: SliceParams, tick: TickContent): DecisionPolicy =>
 export const aggressive = (p: SliceParams, tick: TickContent): DecisionPolicy =>
   mapPolicy(aggressiveAnswers, AGGRESSIVE_PLAN, p, tick, [{ type: 'set_enforcement', level: 'low' },
     { type: 'set_import_quota', level: 'open' }]);                 // R10d (§5.13): once its news beat opens it
+/**
+ * zoning-and-redevelopment §3.3: the historical player draws the orchard as a park and lays it out, once the tool opens
+ * and while the ground is still free. The zone comes first, so its id is the next one.
+ */
+function drawPark(s: GameState, tick: TickContent): PlayerAction[] {
+  const lm = tick.landmarks?.find((x) => x.id === 'lizhi-park');
+  if (!lm || s.subStep !== 0 || isFinished(s) || !s.events.unlocked.includes('tools.parks') || s.zones.some((z) => z.use === 'park')) return [];
+  const free = cellsOfRuns(zoneCellsAllowed(s, runsOfCells([...lm.cells].sort((a, b) => a - b), s.grid.width)), s.grid);
+  const open = new Set(landmarkOpenCells(s, lm, tick.network));
+  const cells = free.filter((c) => open.has(c));
+  const draw: PlayerAction = { type: 'create_zone', use: 'park', runs: runsOfCells(cells, s.grid.width) };
+  return cells.length * 2 > lm.cells.length && gateAllows(s, tick, draw) ? [draw, { type: 'commit_works', zone: s.nextZoneId }] : [];
+}
 /** historicalPrologue's answers with the historical plan: the CLI's historical_prologue (§5.9). */
-export const historical = (p: SliceParams, tick: TickContent): DecisionPolicy =>
-  mapPolicy(historicalAnswers, HISTORICAL_PLAN, p, tick);
+export const historical = (p: SliceParams, tick: TickContent): DecisionPolicy => {
+  const plan = mapPolicy(historicalAnswers, HISTORICAL_PLAN, p, tick);
+  return (s, pending) => [...drawPark(s, tick), ...plan(s, pending)];
+};
 
 /** A uniformly random option for each pending card, from its own generator (never the sim's streams). */
 export function randomPolicy(seed: number): DecisionPolicy {

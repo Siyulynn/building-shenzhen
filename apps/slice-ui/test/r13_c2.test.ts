@@ -61,19 +61,18 @@ describe('R13 C2 — Lizhi Park on the map', () => {
     expect(html).toContain(S.T.protectedPark.en);
   });
 
-  it('never offers park or civic as a zone tool', () => {
+  it('never offers civic as a zone tool, nor park before it is unlocked', () => {
     const html = renderFlyout(view(base, { tool: 'zone' }));
     expect(html).toContain('data-use="industrial"');
     expect(html).not.toContain('data-use="park"');
     expect(html).not.toContain('data-use="civic"');
   });
 
-  it('names the sites, price and standing on the municipal card', () => {
+  it('names the compound on the municipal card', () => {
     const d = slice.tick.events.find((x) => x.id === 'event.municipal_compound')!;
     const badges = effectBadges(d, slice);
-    expect(badges.set_aside!.some((b) => b.en.includes('Lizhi Park'))).toBe(true);
+    expect(badges.set_aside!.some((b) => b.en.includes('Lizhi Park'))).toBe(false);   // the player draws it (zoning step 2)
     expect(badges.set_aside!.some((b) => b.en.includes('Municipal compound'))).toBe(true);
-    expect(badges.set_aside!.some((b) => b.en.startsWith('Cost'))).toBe(true);
     expect(badges.keep_open!.some((b) => b.en.includes('Municipal compound'))).toBe(true);
     expect(S.LAND_USE.park!.zh.length).toBeGreaterThan(0);
     expect(S.LAND_USE.civic!.zh.length).toBeGreaterThan(0);

@@ -71,7 +71,8 @@ export function gatesOf(s: GameState, a: PlayerAction): string[] {
       break;
     case 'commit_works':
       // without bulk formation, one zone at a time: refused while another zone's service order is live
-      if (s.worksOrders.some((o) => o.kind === 'service' && liveOrder(o) && o.zone !== a.zone)) out.push('formation.bulk');
+      if (s.zones.find((z) => z.id === a.zone)?.use !== 'park'
+        && s.worksOrders.some((o) => o.kind === 'service' && !o.park && liveOrder(o) && o.zone !== a.zone)) out.push('formation.bulk');
       pri(a.priority, a.pace);
       break;
     case 'commit_project': pri(a.priority); break;

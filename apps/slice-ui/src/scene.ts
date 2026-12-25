@@ -31,7 +31,7 @@ export function zonesRgba(s: GameState, slice: Slice): Uint8ClampedArray {
     const use = USE_COLOR[z.use] ?? [255, 255, 255, 180];
     const w = k.works.get(c);
     // R13 C2: a designated park stays solid green, whether or not it was ever serviced
-    const alpha = z.protected ? 210 : k.served.has(c) ? 215 : !w ? 70 : w.stage === 'planned' ? 120 : 120 + Math.round(80 * w.workDone / Math.max(1, w.workTotal));
+    const alpha = z.protected || k.park.has(c) ? 210 : k.served.has(c) ? 215 : !w ? 70 : w.stage === 'planned' ? 120 : 120 + Math.round(80 * w.workDone / Math.max(1, w.workTotal));
     px.set([use[0], use[1], use[2], alpha], c * 4);
   }
   return px;
@@ -50,7 +50,8 @@ function actionCells(s: GameState, queue: readonly PlayerAction[], actions: read
     else if (a.type === 'cancel_works') {
       if (a.cells) out.push(...cellsOfRuns(a.cells, s.grid));
       else { const o = s.worksOrders.find((q) => q.id === a.order); if (o?.placement) out.push(o.placement.cell); }
-    } else if (a.type === 'remove_zone') { const r = zoneRuns.get(a.zone); if (r) out.push(...cellsOfRuns(r, s.grid)); }
+    } else if (a.type === 'edit_zone') out.push(...cellsOfRuns([...(a.add ?? []), ...(a.remove ?? [])], s.grid));
+    else if (a.type === 'remove_zone') { const r = zoneRuns.get(a.zone); if (r) out.push(...cellsOfRuns(r, s.grid)); }
   }
   return [...new Set(out)];
 }
@@ -182,7 +183,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const historical = (ui.layer === 'plan_1984' || ui.guide) ? ui.historical ?? null : null;
   const guide = ui.guide && !historical ? (slice.tick.precedents ?? []).flatMap((p) => [...p.cells]) : null;
   // R13 C2: a designated site's bilingual label, at its cells' centre
-  const zoneLabels = s.zones.filter((z) => z.protected).map((z) => {
+  const zoneLabels = s.zones.filter((z) => z.protected || (z.use === 'park' && z.name.kind === 'custom')).map((z) => {
     const cells = cellsOfRuns(z.runs, s.grid);
     let sx = 0, sy = 0;
     for (const c of cells) {
