@@ -4,7 +4,7 @@ import {
   Rng, applyTurnAction, areaGrid, compileNewLand, createTickSteps, freightContent, freightNetwork, landCoverAt, loadGame,
   openArea, parseYM, publicPosts, saveFromJson, saveGame, saveToJson, step, type GameState, type StartContent,
 } from '../src/index.js';
-import { content, initial, params, slice } from './fixtures.js';
+import { content, initial, params, readRepo, slice } from './fixtures.js';
 import { checkPeople } from './invariants.js';
 
 const LAND = slice.tick.newLand!;
@@ -12,6 +12,9 @@ const EVENT = 'event.western_land_opens';
 const NET = slice.startNetwork;
 const people = (s: GameState) => s.pops.reduce((n, g) => n + g.size, 0);
 const waiting = LAND.closed.reduce((n, c) => n + Object.values(c.pops).reduce((a, b) => a + b, 0), 0);
+
+/** data/reference/west_coast.json: `filled` rows are [row, first cell, last cell]. */
+interface Coast { dates: { date: string; filled: [number, number, number][] }[] }
 
 /** A run one month before the event, with only that event left to fire. */
 function eve() {
@@ -44,11 +47,44 @@ describe('closed land', () => {
     expect(farmers).toBeLessThan(35600);
   });
 
-  it('refuses a closed area with no row, and a road that leaves its area', () => {
+  it('refuses two rows for one closed area, and a road that leaves its area', () => {
     const start = slice.init.start;
     const bad = (closed_areas: StartContent['closed_areas']) => () => compileNewLand(slice.init.areas, { ...start, closed_areas });
-    expect(bad(start.closed_areas!.slice(1))).toThrow(/each closed area once/);
+    expect(bad([...start.closed_areas!, start.closed_areas![0]!])).toThrow(/each closed area once/);
     expect(bad([{ ...start.closed_areas![0]!, road: [[0, 0, 1]] }, start.closed_areas![1]!])).toThrow(/leaves it/);
+  });
+});
+
+describe('Nanshan and Houhai', () => {
+  const s = initial();
+  const area = s.areas.find((a) => a.id === 12)!;
+
+  it('is mapped and closed, with no row and no event that opens it yet', () => {
+    expect(area.access).toBe('closed');
+    expect(LAND.closed.map((c) => c.area)).toEqual([10, 11]);
+    expect(s.pops.some((g) => g.area === 12) || s.blocks.some((b) => b.area === 12)).toBe(false);
+    expect([...area.cells].every((c) => areaGrid(s)[c] === -1)).toBe(true);
+  });
+
+  it('its villages stand on village ground inside it', () => {
+    const own = slice.startSites.filter((v) => v.area === 12);
+    expect(own).toHaveLength(6);
+    const cells = new Set(area.cells);
+    for (const v of own) expect(cells.has(v.cell[1] * s.grid.width + v.cell[0])).toBe(true);
+  });
+
+  it('the ground filled from the sea was sea or mud in 1979 and only grows from 1987 to 1992', () => {
+    const coast = JSON.parse(readRepo('data/reference/west_coast.json')) as Coast;
+    const filled = (i: number) => coast.dates[i]!.filled
+      .flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, k) => y * s.grid.width + x0 + k));
+    const early = filled(0), late = new Set(filled(1));
+    for (const id of [8, 9, 12]) {
+      const cells = new Set(s.areas.find((a) => a.id === id)!.cells);
+      expect(early.some((c) => cells.has(c))).toBe(true);
+    }
+    expect(early.every((c) => late.has(c))).toBe(true);
+    expect(late.size).toBeGreaterThan(early.length);
+    expect([...late].every((c) => ['water', 'tidal_flat'].includes(landCoverAt(slice.tick.landcover!, c)!))).toBe(true);
   });
 });
 

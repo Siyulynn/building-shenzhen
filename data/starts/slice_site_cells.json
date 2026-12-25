@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "register_sha256": "bc1e0ade0add6e00f9044c8cf752ffe7de45e8168f8623d3581a6a399b9afcba",
+  "register_sha256": "18aa090c6bdb2c2e1e8edd2c5890ddb1b6254926da5c726de19fce2fd4aaad17",
   "grid": {
     "width": 931,
     "height": 686,
@@ -410,6 +410,86 @@
       "landCell": [
         234,
         376
+      ]
+    },
+    "site.daxin": {
+      "cell": [
+        180,
+        386
+      ],
+      "landCell": [
+        180,
+        386
+      ]
+    },
+    "site.beitou": {
+      "cell": [
+        180,
+        393
+      ],
+      "landCell": [
+        180,
+        393
+      ]
+    },
+    "site.nanshan": {
+      "cell": [
+        177,
+        399
+      ],
+      "landCell": [
+        177,
+        399
+      ]
+    },
+    "site.xiangnan": {
+      "cell": [
+        187,
+        398
+      ],
+      "landCell": [
+        187,
+        398
+      ]
+    },
+    "site.guimiao": {
+      "cell": [
+        191,
+        392
+      ],
+      "landCell": [
+        191,
+        392
+      ]
+    },
+    "site.houhai": {
+      "cell": [
+        192,
+        406
+      ],
+      "landCell": [
+        192,
+        406
+      ]
+    },
+    "site.nanshan_west_foot": {
+      "cell": [
+        161,
+        420
+      ],
+      "landCell": [
+        161,
+        420
+      ]
+    },
+    "site.wanxia": {
+      "cell": [
+        194,
+        430
+      ],
+      "landCell": [
+        194,
+        430
       ]
     }
   }

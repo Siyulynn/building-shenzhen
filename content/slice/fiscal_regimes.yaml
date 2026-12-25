@@ -59,6 +59,6 @@
     - { id: phase1.fiscal.luohu.ccb_project_loan, use: design_note }   # R12: the Luohu works were bank-financed
     - { id: phase1.event.land_rules_1981, use: anchor_date }
     - { id: land.regulations_1981, use: design_note }
-    - { id: land.use_fee_share.1986, use: calibration }
+    - { id: land.use_fee_share.1986, use: calibration_target }
     - { id: land.min_fee_waived, use: design_note }
     - { id: phase1.fiscal.sez_income_tax_1980, use: design_note }   # the SEZ's 15% income tax (§5.7)

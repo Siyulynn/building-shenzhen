@@ -1,5 +1,5 @@
 /**
- * The start's land-cover layer (phase1-slice.md §5.5, R8a): one class per 100 m cell of the playable and closed areas, compiled from
+ * The start's land-cover layer (phase1-slice.md §5.5, R8a): one class per 100 m cell of every area, compiled from
  * data/starts/slice_landcover.json (pipeline/m3c_landcover.py). Content, never state. It replaces the boolean
  * buildable layer: the buildable cells are the formable classes' cells, site formation's work and cost follow the
  * class, and committing a cell owes a one-off land compensation. The layer is a placeholder, every class a lead.
@@ -31,7 +31,7 @@ export interface LandCoverContent {
   areas: { id: number; key: string; cell_count: number; counts: Record<string, number>; runs: Partial<Record<string, [number, number, number][]>> }[];
 }
 
-/** The compiled layer: a class index per grid cell (255 outside the playable and closed areas) and the sorted formable cells. */
+/** The compiled layer: a class index per grid cell (255 outside every area) and the sorted formable cells. */
 export interface LandCover {
   classOf: Uint8Array;
   width: number;
@@ -39,7 +39,7 @@ export interface LandCover {
 }
 
 /**
- * Compile the layer. Fails unless it was compiled from these areas and this grid, and unless each playable or closed area's
+ * Compile the layer. Fails unless it was compiled from these areas and this grid, and unless each area's
  * classes partition its cells exactly (no gap, no overlap, nothing outside it).
  */
 export function compileLandCover(raw: LandCoverContent, areas: AreasContent): LandCover {
@@ -53,7 +53,6 @@ export function compileLandCover(raw: LandCoverContent, areas: AreasContent): La
   if (raw.placeholder !== true || raw.evidence_status !== 'lead') throw new Error('landcover: the layer is a placeholder at lead');
   const classOf = new Uint8Array(width * height).fill(NONE);
   for (const a of areas.areas) {
-    if (a.access === 'card_only') continue;   // closed land has its ground too (new-land §2)
     const rec = raw.areas.find((x) => x.id === a.id);
     if (!rec) throw new Error(`landcover: no classes for area ${a.id}`);
     const inside = new Set(cellsOfRuns(a.runs, areas.grid));
@@ -77,7 +76,7 @@ export function compileLandCover(raw: LandCoverContent, areas: AreasContent): La
   return { classOf, width, formable: Uint32Array.from(formable) };
 }
 
-/** The class of a cell, or undefined off the playable and closed areas. */
+/** The class of a cell, or undefined off every area. */
 export function landCoverAt(lc: LandCover, cell: number): LandCoverClass | undefined {
   const k = lc.classOf[cell];
   return k === undefined || k === NONE ? undefined : LAND_COVER_CLASSES[k];

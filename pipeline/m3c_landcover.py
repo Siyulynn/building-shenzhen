@@ -1,4 +1,4 @@
-"""R8a: the 1979 land-cover layer for the slice's playable and closed areas (phase1-slice.md §5.5, phase1-revision-plan.md §3.1).
+"""R8a: the 1979 land-cover layer for every slice area (phase1-slice.md §5.5, phase1-revision-plan.md §3.1).
 
 Usage: pipeline/.venv/Scripts/python.exe -I pipeline/m3c_landcover.py [--features OUT.npz | --selftest]
        pipeline/.venv/Scripts/python.exe -I pipeline/m3c_landcover.py --candidate [--selftest]
@@ -7,9 +7,9 @@ Usage: pipeline/.venv/Scripts/python.exe -I pipeline/m3c_landcover.py [--feature
 result is identical, and writes nothing.
 Reads the Spike A grid (git-ignored, apps/map-spike/public/grid/): grid.bin (present-day DEM and water),
 water1979.bin and coast_change.bin (pipeline/m1b_landsat_1979.py), and the KH-9 1980 slice mosaic
-(kh9_1980_slice.png, and kh9_1980_west.png for the closed areas, pipeline/m1c_kh9_mosaic.py); and content/slice/sites_1979.yaml with
+(kh9_1980_slice.png, and kh9_1980_west.png and kh9_1980_far_west.png for the land west of Shangbu, pipeline/m1c_kh9_mosaic.py); and content/slice/sites_1979.yaml with
 data/starts/slice_site_cells.json for the village, town and railway points.
-Writes data/starts/slice_landcover.json: per playable or closed area, its cells by class as row runs [y, x0, x1], inclusive.
+Writes data/starts/slice_landcover.json: per area, its cells by class as row runs [y, x0, x1], inclusive.
 
 One class per cell, first match wins (thresholds are fixed numbers, never per-area quantiles):
   1. water       DEM water, or a 1979 water body (water1979 == 1, four-connected) of >= RESERVOIR_MIN_CELLS cells
@@ -88,12 +88,14 @@ def crop_features(H, W, file, box):
 
 
 def with_west(tex, cov):
-    """Fill the cells the slice crop misses from the closed areas' crop (m1c_kh9_mosaic.py --west)."""
+    """Fill the cells the slice crop misses from the western crops (m1c_kh9_mosaic.py --west, --far-west)."""
     H, W = tex.shape
-    west = json.loads((GRID / "kh9_1980_west.json").read_text(encoding="utf-8"))
-    t, c = crop_features(H, W, west["file"], west["cell_box"])
-    take = (cov == 0) & (c > 0)
-    return np.where(take, t, tex), np.where(take, c, cov)
+    for name in ("west", "far_west"):
+        crop = json.loads((GRID / f"kh9_1980_{name}.json").read_text(encoding="utf-8"))
+        t, c = crop_features(H, W, crop["file"], crop["cell_box"])
+        take = (cov == 0) & (c > 0)
+        tex, cov = np.where(take, t, tex), np.where(take, c, cov)
+    return tex, cov
 
 
 def near_points(H, W, cells, radius):
@@ -219,8 +221,6 @@ def main():
         np.savez(sys.argv[sys.argv.index("--features") + 1], cls=cls, area=m, **f)
     areas = []
     for a in load_areas():
-        if a["access"] == "card_only":
-            continue
         inside = m == a["id"]
         by = {c: runs(inside & (cls == k)) for k, c in enumerate(CLASSES)}
         counts = {c: int((inside & (cls == k)).sum()) for k, c in enumerate(CLASSES)}

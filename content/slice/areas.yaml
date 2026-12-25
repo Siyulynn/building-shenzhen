@@ -65,3 +65,10 @@
   name: { zh: 沙河与华侨城, en: Shahe and Overseas Chinese Town }
   access: closed
   proxy_subdistricts: [沙河]
+# The land between Shahe, Nantou and Shekou (new-land.md §6). It has its ground and villages, but no date to open yet.
+# Shekou (8) and Nantou (9) keep their cards; all three join when Nanshan District is formed.
+- id: 12
+  key: nanshan_houhai
+  name: { zh: 南山与后海, en: Nanshan and Houhai }
+  access: closed
+  proxy_subdistricts: [南山, 粤海]

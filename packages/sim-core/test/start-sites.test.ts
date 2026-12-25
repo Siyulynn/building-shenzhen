@@ -14,7 +14,7 @@ describe('R1: the lived-in start', () => {
       'site.wenjindu_crossing']);
     expect(ids('landscape')).toEqual(['site.county_offices', 'site.shangbu_land', 'site.shenzhen_reservoir']);
     // Futian and Shahe, closed at the start, bring sixteen villages with them (new-land §2)
-    expect(slice.startSites.filter((s) => s.area >= 10).map((s) => s.kind)).toEqual(Array(16).fill('village'));
+    expect(slice.startSites.filter((s) => s.area === 10 || s.area === 11).map((s) => s.kind)).toEqual(Array(16).fill('village'));
     const station = slice.startSites.find((s) => s.id === 'site.shenzhen_station')!;
     expect(station).toMatchObject({ area: 2, cell: [385, 390], name: { zh: '深圳火车站', en: 'Shenzhen station' } });
     expect(station.claims).toContainEqual({ id: 'site.shenzhen_station.location', use: 'geometry' });
