@@ -1,0 +1,46 @@
+# The land auction of 1 December 1987, which closes the second chapter (docs/design/systems/chapters.md §8).
+- id: phase2.event.land_auction.1987
+  source: phase2_2023_sz_archive_land_auction
+  locator: "Body, the paragraph on 1987"
+  quote: "12月1日，深圳市政府决定举行一次土地拍卖，标的是一宗8588平方米住宅土地50年的使用权，土地紧邻深圳水库，编号为H409-4。"
+  date: {value: "1987-12-01", precision: day}
+  summary: "The city auctioned the 50-year right to use a residential plot of 8,588 m² beside Shenzhen Reservoir, plot H409-4."
+  geography: "Beside Shenzhen Reservoir, Luohu"
+  status: sourced
+  extracted_by: ai:claude-new-land
+
+- id: phase2.land.auction_price.1987
+  source: phase2_2023_sz_archive_land_auction
+  locator: "Body, the bidding"
+  quote: "拍卖地块起拍价为200万元，每口价5万元。……525万一次，525万两次，525万三次。成交！"
+  value_raw: "525万"
+  value: 5250000
+  unit: "yuan"
+  definition: "The hammer price for 50 years' use of plot H409-4; bidding opened at 2 million yuan"
+  geography: "Plot H409-4, beside Shenzhen Reservoir"
+  reference_period: "1987-12-01"
+  status: sourced
+  extracted_by: ai:claude-new-land
+
+- id: phase2.land.auction_bidders.1987
+  source: phase2_2023_sz_archive_land_auction
+  locator: "Body, the bidders"
+  quote: "当天有44家企业报名参加竞拍，其中有9家是外资企业。"
+  value_raw: "44家"
+  value: 44
+  unit: "companies"
+  definition: "Companies that signed up to bid, nine of them foreign-funded"
+  geography: "Shenzhen"
+  reference_period: "1987-12-01"
+  status: sourced
+  extracted_by: ai:claude-new-land
+
+- id: phase2.law.land_transfer.1988
+  source: phase2_2023_sz_archive_land_auction
+  locator: "Body, the closing paragraph"
+  quote: "1988年4月12日，全国人大通过《中华人民共和国宪法修正草案》，增加了土地使用权可以按照法律的规定转让的内容"
+  date: {value: "1988-04-12", precision: day}
+  summary: "The National People's Congress amended the constitution so that land-use rights may be transferred under the law, four months after the auction."
+  geography: "China"
+  status: sourced
+  extracted_by: ai:claude-new-land

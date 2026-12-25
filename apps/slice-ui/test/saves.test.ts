@@ -1,7 +1,7 @@
 /** R12: saving and loading a session (src/saves.ts). */
 import { describe, expect, it } from 'vitest';
 import { formatYM, policyNamed, saveGame, saveToJson, type GameState } from '@sz/sim-core';
-import { loadFirstChapter, loadSlice, readBundled } from '../src/load.js';
+import { loadFirstChapter, loadSlice, readBundled, readLater } from '../src/load.js';
 import { cardView } from '../src/views.js';
 import { choose, enqueue, newSession, submit, type Session } from '../src/controller.js';
 import { deriveLiveCity } from '../src/live-city.js';
@@ -133,8 +133,16 @@ describe('R12 save and load', () => {
     const sc = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 379 }, plan: null });
     expect(deriveLiveCity(sc, slice, [387, 379]).plots.length).toBeGreaterThan(50);
     expect(deriveLiveCity(sc, slice, [360, 378]).plots.length).toBeGreaterThan(50);
-    expect(renderMainMenu('en', 'home', [])).toContain('menuCheckpoint1984');
+    expect(renderMainMenu('en', 'home', [])).toContain('data-id="1984"');
     expect(renderMainMenu('zh', 'load', [])).toContain('1984年1月存档');
   });
-});
 
+  it('loads the October 1987 checkpoint with its last quarter to play and the western land open', async () => {
+    const { session, contentMatches } = sessionFromSave(full, await readLater('data/saves/shenzhen-1987-10-checkpoint.json'));
+    expect(contentMatches).toBe(true);
+    expect(formatYM(session.state.date)).toBe('1987-10');
+    expect(session.mode).toBe('turn');
+    expect(session.state.areas.filter((a) => a.access === 'playable')).toHaveLength(9);
+    expect(renderMainMenu('zh', 'load', [])).toContain('1987年10月存档');
+  });
+});

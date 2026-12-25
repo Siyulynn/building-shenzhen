@@ -18,7 +18,7 @@ The January 1984 checkpoint (`checkpoint.1983q4`) is not just a date—it is a *
 | **3. Design Map & Reference Overlay** | `core-basin-design-grid.json` + `core-basin-plan-roads.json` → `pipeline/m3d_historical_zones.py` → `data/starts/slice_historical_zones.json` + `designPlan.ts` | Per-checkpoint design-map phases (`built`, `graded`, `reserved`, `farm`, `context`, straight-cell `plan-roads`) for **1987** and **1992** |
 | **4. Historical Programme & Policies** | `HISTORICAL_DESIGN` & `HISTORICAL_PLAN` in `policies.ts` + `mapPlan.ts` | Multi-chapter continuation programme (Turns 0–20 → 21–35 → 36–51) + contrasting policies (export-first, liveability/SoL-first, cautious) |
 | **5. Closing Event & Verdict** | Jan 1984 visit (`events.yaml`) + `verdict.ts` + `summary.ts` + `apps/cli/src/report.ts` | Dec 1987 First Land Auction handoff scorecard + Jan 1992 Southern Tour closing verdict (covering SoL & traffic alongside GDP/fiscal) |
-| **6. Bundled Loadable Save** | `npm run save:1984` (`apps/cli/src/save1984.ts`) → `data/saves/shenzhen-1984-01-checkpoint.json` loadable in 2D & 3D from the main menu | `shenzhen-1987-12-checkpoint.json` and `shenzhen-1992-01-checkpoint.json` (plus deterministic continuation parity test across the 1987 boundary) |
+| **6. Bundled Loadable Save** | `npm run save:checkpoints` (`apps/cli/src/saveCheckpoints.ts`) → `data/saves/shenzhen-1984-01-checkpoint.json` loadable in 2D & 3D from the main menu | `shenzhen-1987-12-checkpoint.json` and `shenzhen-1992-01-checkpoint.json` (plus deterministic continuation parity test across the 1987 boundary) |
 | **7. Optional 3D Bookend Atlas** | `apps/snapshot-3d/municipal-epochs.json` (`opening`, `baseline`, `visit`) + `epochs.ts` | Generalized epoch keys (`checkpoint_1987`, `checkpoint_1992`) + Wave 2/3 landmarks from [landmarks.md](landmarks.md) |
 
 ---
@@ -115,7 +115,7 @@ From our audit of `sim-core`, `pipeline/`, `apps/cli`, `apps/slice-ui`, and `app
 4. **Scenario continuation & area unlocking (`state.ts`, `events.ts`, `policies.ts`, `mapPlan.ts`):**
    - Support unlocking `card_only → playable` areas mid-campaign (with explicit asset/population/debt transfer from the outside-area account when Futian/OCT and Nanshan/Shekou join, per `living-city-review.md` §5).
    - Extend `HISTORICAL_DESIGN` / `HISTORICAL_PLAN` with 1984–87 and 1988–91 phases, and add a **save-boundary parity test**: loading `shenzhen-1987-12-checkpoint.json` and playing 16 turns must produce the exact same Jan 1992 state as an uninterrupted 52-turn run.
-5. **Checkpoint save generator (`apps/cli/src/save1984.ts` → `saveCheckpoint.ts`):**
+5. **Checkpoint save generator (`apps/cli/src/saveCheckpoints.ts` → `saveCheckpoint.ts`):**
    - Generalize into a single CLI script generating `shenzhen-1984-01-checkpoint.json`, `shenzhen-1987-12-checkpoint.json`, and `shenzhen-1992-01-checkpoint.json` (wrapped in `sz-slice-ui-save` around the bumped `sz-save` version).
 6. **Campaign UI (`apps/slice-ui/src/main.ts`, `menu.ts`, `views.ts`, `render.ts`, `strings.ts`):**
    - Replace single `CHECKPOINT_1984_PATH` / `menuCheckpoint1984` / `plan_1984` with a chapter/checkpoint registry (allowing players to jump into 1979, 1984, 1987, or 1992 in 2D or 3D, and toggle the matching historical reference plan overlay for the current era).

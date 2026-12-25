@@ -1131,3 +1131,23 @@
     - { id: phase2.event.master_plan_1986.printed, use: anchor_date }
     - { id: phase2.event.futian_hopewell_ended.1986, use: design_note }
     - { id: phase2.event.oct_founding.1985, use: design_note }
+
+# ---- The second chapter's close (chapters.md §8) ----
+
+- id: event.land_auction
+  name: { zh: 新中国土地拍卖“第一槌”, en: The first land auction }
+  description:
+    zh: "12月1日，市政府公开拍卖深圳水库旁一宗住宅用地50年的使用权。地块8588平方米，44家企业报名，200万元起拍，525万元成交。当时宪法还没有写明土地使用权可以转让，四个月后才修改。从此，土地本身也能为城市筹钱。第二章到此收尾。"
+    en: "On 1 December the city auctions 50 years' use of a housing plot beside Shenzhen Reservoir. The plot is 8,588 m². Forty-four companies sign up, bidding opens at 2 million yuan, and the hammer falls at 5.25 million. The constitution does not yet say that land-use rights can be transferred; it is amended four months later. From here on, land itself can raise money for the city. The second chapter closes."
+  family: anchor
+  trigger: { date: 1987-12 }             # a report: the closing screen gives the verdict after December's review
+  effects: []
+  card:
+    interrupting: true
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  claims:
+    - { id: phase2.event.land_auction.1987, use: anchor_date }
+    - { id: phase2.land.auction_price.1987, use: encyclopedia }
+    - { id: phase2.land.auction_bidders.1987, use: encyclopedia }
+    - { id: phase2.law.land_transfer.1988, use: encyclopedia }
