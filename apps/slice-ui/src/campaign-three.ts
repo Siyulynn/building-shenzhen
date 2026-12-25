@@ -9,6 +9,7 @@ import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
 import { noise, terrain } from './campaign-ground.js';
+import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { Horizon } from './campaign-horizon.js';
@@ -18,6 +19,7 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
   'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
   jump(focus: XY): void;
   setActive(active: boolean): void;
+  setCrowdStyle(style: CrowdStyle): void;
   dispose(): void;
 }
 
@@ -125,7 +127,7 @@ function relief({ camera, focus }: CampaignCamera) {
 }
 
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
-  focus: XY, unavailable: () => void): LiveView {
+  focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
@@ -148,7 +150,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife } | undefined;
-  const crowd = new Crowd(), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   world.add(crowd.group);
   let ink = new T.Group(), dirty = true, frame = 0, asked = true;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
@@ -338,6 +340,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     isDragging: () => !!pointer, cancelDrag,
     zoomBy(factor) { if (enabled() && scene) { points.invalidate(); view.zoom(factor, scene.state.grid); request(); } },
     jump,
+    setCrowdStyle(style) {
+      crowd.setStyle(style);
+      request();
+    },
     setActive(on) {
       active = on;
       inset.setActive(on);

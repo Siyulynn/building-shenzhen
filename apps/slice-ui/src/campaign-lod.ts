@@ -12,11 +12,13 @@ export class CampaignLod {
   private readonly halfWidth;
   private readonly halfHeight;
   readonly band: 'near' | 'middle' | 'far';
+  readonly scale: number;
 
   constructor(camera: OrthographicCamera, scale: number, private ground: Height = flat) {
     this.m = camera.matrixWorldInverse.elements.slice();
     this.halfWidth = camera.right;
     this.halfHeight = camera.top;
+    this.scale = scale;
     this.band = scale < 1.5 ? 'far' : scale < 2.75 ? 'middle' : 'near';
   }
 
