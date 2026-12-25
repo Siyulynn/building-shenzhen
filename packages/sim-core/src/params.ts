@@ -119,7 +119,8 @@ export interface SliceParams {
   construction: { cost_per_m2: { standard_factory: number; dormitory: number; state_flats: number; shop_market: number } };
   projects: Record<string, ProjectParams>;
   teams: Record<string, { crew: number; mobilization_months: number; duration_months: number; cost_per_month: number }>;
-  gdp: { base_va_per_job_month: Record<Sector, number>; construction_va_ratio: number; follows_wages?: boolean };   // follows_wages: a job's value rises with its sector's wage (phase1-slice §5.14)
+  gdp: { base_va_per_job_month: Record<Sector, number>; follows_wages?: boolean;
+    pay_share: Record<Sector, number>; firm_reference: Record<'factory' | 'services', number> };   // follows_wages: a job's value rises with its sector's wage (phase1-slice §5.14)
   works?: WorksParams;                   // R2 (buildings-and-construction §13.2): absent = no works actions
   growth?: GrowthParams;                 // R3 (buildings-and-construction §13.3): absent = no organic growth
   power: { consumption: { hours_month: number; firm_load_factor: number; kwh_person_month: number; kwh_job_month: number } };
@@ -842,7 +843,10 @@ function validateFiscalParams(p: SliceParams): void {
   }
   need(p.gdp.base_va_per_job_month, SECTORS, 'gdp.base_va_per_job_month');
   for (const k of SECTORS) if (!(p.gdp.base_va_per_job_month[k] >= 0)) throw new Error(`params: gdp.base_va_per_job_month.${k} must be >= 0`);
-  if (!(p.gdp.construction_va_ratio >= 0 && p.gdp.construction_va_ratio <= 1)) throw new Error('params: gdp.construction_va_ratio must be in [0, 1]');
+  need(p.gdp.pay_share, SECTORS, 'gdp.pay_share');
+  for (const k of SECTORS) if (!(p.gdp.pay_share[k] > 0 && p.gdp.pay_share[k] <= 1)) throw new Error(`params: gdp.pay_share.${k} must be in (0, 1]`);
+  need(p.gdp.firm_reference, ['factory', 'services'], 'gdp.firm_reference');
+  for (const k of ['factory', 'services'] as const) if (!(p.gdp.firm_reference[k] > 0)) throw new Error(`params: gdp.firm_reference.${k} must be > 0`);
 }
 
 /** A sited firm's power in its zone (§5.3, R8b): the offer's kW × the zone tier's power factor, rounded. */

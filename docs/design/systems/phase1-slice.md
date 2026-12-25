@@ -977,13 +977,10 @@ type DeficitOption = 'borrow_short' | 'use_land_money' | 'austerity';
   - `team.outside_soe` (外地国营建筑公司, an outside state construction company), dedicated or pool.
 
 **Nominal GDP** (fiscal §8.2: production approach, nominal only in Phase 1).
-- **GDP** = Σ value added this month:
-  - **firms:** value added as in §5.5;
-  - **the existing economy:** for each base job row, its base jobs × the row's fill rate × `gdp.base_va_per_job_month[sector]`;
-  - **construction, as the work is done:** the value of the month's work × `gdp.construction_va_ratio`. The value is a city project's payment, a firm cohort's m² × `construction.cost_per_m2[archetype]` ÷ `workTotal` for each month of work it gains, and a village cohort's m² × `village_build.build_cost_per_m2` ÷ its duration.
+- **GDP** = Σ over the filled jobs of what a job is worth. Since 2026-12-25 that is its sector's wage ÷ `gdp.pay_share` (§5.14), with each firm's own differences kept.
 - **Not in GDP:** the grant, loans, land fees, retention and transfers (fiscal §8.2).
 - GDP needs only `params`, so it is computed with or without the fiscal content.
-- **`gdpNow(state, params, work = 0)`** (R7, `systems/statistics.ts`) is this sum for the state's current month; step 13 records `gdpNow` with the month's work, and the UI reads it with no work before the first month is recorded. Before any labour step there are no job rows, so the base jobs count as filled (the first month fills them all at the start). The series is unchanged.
+- **`gdpNow(state, params)`** (R7, `systems/statistics.ts`) is this sum for the state's current month; step 13 records it, and the UI reads it before the first month is recorded. Before any labour step there are no job rows, so the base jobs count as filled (the first month fills them all at the start). The series is unchanged.
 - **Timing:** firm value added is from step 6's output; the base rows' fill rates are read in step 13, after any staff the housing and migration steps took out (M3b's trims, §5.5). In a month with an outflow the two parts are measured a few steps apart. This is accepted for Phase 1; M6 checks whether it moves the calibration.
 
 **Views** (fiscal §7). `fiscalViews(state, params)` is pure. Obligations by kind are this month's (the date in the state), the baselines included; recurring money is last month's series. It returns:
@@ -1743,8 +1740,8 @@ At most one gateway per face and mode. A gateway's **yard** is the set of road c
 `docs/design/phase1-revision-plan.md` §4b. The 1979–85 statistics (`docs/research/phase1-statistics-1979-1985.md`, claims in `phase1_statistics.yaml`) are all `lead`. They are **tuning targets in `m6-tuning-log.md`, never §9 bands** (§4b.2 item 6).
 
 **R10a: reporting and the save.** Nothing here moves a run: these are reports of what the sim already computes, and one save migration.
-- **Construction value added** is its own line under secondary. `SectorGdp` gains `construction`, a part of `secondary`, not added to it: the base construction rows' value added plus the month's work × `gdp.construction_va_ratio` (municipal works, firm builds, housing and village builds, §5.6). `gdpBySector` keeps its other three lines unchanged.
-- **The sector series.** `History.gdpSector: { primary, secondary, tertiary, construction }`, each a number per month aligned with `months`, recorded by step 13 with the month's work. Each year point reports `gdpSectorYear`, the trailing 12 months of each line, beside the December month's `gdpSector`. The tuning log's targets read the annual lines.
+- **Construction value added** is its own line under secondary. `SectorGdp` gains `construction`, a part of `secondary`, not added to it: the filled construction jobs' worth (§5.14): the base rows, the sites and the city's crews.
+- **The sector series.** `History.gdpSector: { primary, secondary, tertiary, construction }`, each a number per month aligned with `months`, recorded by step 13. Each year point reports `gdpSectorYear`, the trailing 12 months of each line, beside the December month's `gdpSector`. The tuning log's targets read the annual lines.
 - **Population categories** (`popCategories(state)`), on people present and non-overlapping, beside the existing `resident`, `registered` (local size), `presentNonlocal` and `migrants`, which do not change:
   - `registered`: present people of local registration (常住, with local hukou: villagers and urban residents);
   - `temporary`: present people without it (暂住), split `migrant_construction`, `migrant_factory` and `other` (Hong Kong managers), with their `total`;
@@ -1801,6 +1798,10 @@ At most one gateway per face and mode. A gateway's **yard** is the set of road c
 - `migration.inland_wage_growth_month` (0.004) grows the outside benchmark more slowly than the local wage, so the migration gap widens in the boom instead of widening by construction.
 - **Services follow real spending, not nominal drift.** `inducedServiceJobs` divides by `spend_per_job_month × (the services wage ÷ its start)`: with no price level, the spending one service job needs keeps pace with the wage level. Real growth (more factory jobs, a wider factory–service gap) still lifts services; pure drift does not invent them.
 - **A job's value follows its wage** (`gdp.follows_wages`, 2026-12-24). Base jobs, state posts and service posts add `gdp.base_va_per_job_month[sector] × (the sector's wage ÷ its start)`, and the opening values equal the opening wages: these jobs are valued at what they cost. The taxes on service posts and state organisations use the same value. Before this their value stood still while wages more than doubled, so by January 1984 pay was 1.3 to 2.1 times output. Firms still add their own output × `value_added_ratio`.
+- **What a job is worth** (2026-12-25). Counting a job at its pay left out profit, wear on plant and taxes, so output per person was a quarter to a third of the zone's while pay fitted. `gdpBySector` now takes every filled job at its sector's wage ÷ `gdp.pay_share` (0.27).
+  - *Where 0.27 comes from:* the city's employed people × average pay ÷ output is 0.31 in 1982, 0.26 in 1983 and 0.25 in 1984 (`phase1.labour.city.employed.*`, `phase2.wage.city.annual.*`, `phase2.gdp.city.*`). In 1979 to 1981 it is higher, because farmers, who earned less than the average, were most of the workers. The books give no split of pay by sector, so one share serves them all.
+  - *Firms:* a firm's jobs count for more or less than an ordinary one by its owner's value added a job against `gdp.firm_reference` (processing and trading firms at the start), and lose what low mood, jams and short imports cost them.
+  - *What it doesn't touch:* taxes, exports and investors' cards still use a firm's output × `value_added_ratio` and `base_va_per_job_month`, so the city's money is as before. `History.valueAdded` is that taxed part, not the firms' share of GDP.
 - The year point and the verdict report `wageMonth`, the **factory** monthly wage, the analogue of the urban-unit average the claims measure (1979 769 a year, 1983 1,545).
 
 **R11c: worksite sheds.** The works the crews build house part of the crews, at no land fee and with no floor:

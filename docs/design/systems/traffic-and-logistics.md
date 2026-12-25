@@ -302,7 +302,7 @@ Each step leaves the game playable. A step is shown before it is felt.
 
 - **Luohu is a third full.** What stops exports is the road: an area's goods all leave by one way, and an avenue carries 30,000 tonnes a month. In the historical run Shangbu reaches that in 1986. No player can widen an avenue, so new factories must go to other areas. The briefing and the Economy drawer say which road or crossing is full and what helps (`stuckGoods`).
 - **A second bridge at Wenjindu** (on record for 1984, `phase2.crossing.wenjindu_second_bridge.1984`) was tried with goods spilling over from a full crossing. It moved no result, so it waits for the chapter to January 1992, with Huanggang's goods yard (`phase2.crossing.huanggang.goods_1989`).
-- **Open:** 30,000 tonnes a month is about a tenth of what the traffic model lets an avenue carry. Raising it lifts 1987 output from 3.95 to 4.41 times 1983's, further past the record's 3.72, so growth needs tuning first.
+- **Raised to 80,000** on 2026-12-25 (m6-tuning-log.md, last section). Before that: 30,000 tonnes a month is about a tenth of what the traffic model lets an avenue carry. Raising it lifts 1987 output from 3.95 to 4.41 times 1983's, further past the record's 3.72, so growth needs tuning first.
 
 **Step 1** is [`traffic.ts`](../../../packages/sim-core/src/traffic.ts), gated by `params.traffic`, at the tail of tick step 9. It writes `state.traffic`. Next month's choice between bicycle and ride uses last month's times. Every number in `params.traffic` is a placeholder.
 

@@ -1460,3 +1460,39 @@ Measured on 2026-12-25 on 3e02553. The scripts' zones were full of road-reached 
 - **The province's rule on worksite sheds changed with it.** Shed beds were counted flat, so the faster city (14,800 beds, 5.6% of its people in April 1987) sat above 80 scrutiny for a year and was dismissed in April 1987. Above 120,000 people they now count as a share; scrutiny peaks at 73.
 - **Tried and dropped:** short spur roads into zones without road reach. Historical: 35 more road squares and 5 fewer serviced ones. Aggressive: 13 more roads and 17 more serviced, with no more residents to speak of.
 - **1979 to 1983 is unchanged** in the first-chapter golden runs; only the content hash moved.
+
+## Output per person, and more people in factories (2026-12-25)
+
+The user asked for the tracked figures to stay reasonably near the record, output per person first. Two causes, each fixed on its own.
+
+**1. Output counted only pay.** Jobs outside the firms were worth their wage, and firms added about as much. In the city's books pay is about a quarter of output. See phase1-slice §5.14, "What a job is worth". This is accounting: with the same people and jobs, 1983 goes from ¥882 a person to about ¥2,960. It moves no money, people or buildings.
+
+**2. Too few people worked in factories.** In 1987 the run had 21% of its workers in factories and building; the 1990 census has 62% (whole city). State jobs grew 3% a month on their own, while firms asked for the same floor however large the city was, half their machines stood without power in 1985, and one avenue held all of Shangbu's exports.
+
+| Setting | Before | Now | Why |
+|---|---:|---:|---|
+| Processing firms' floor wanted a month, m² | 4,500 | 6,500 | more factories from the start. 9,000 pushed the temporary share past its 1983 check on seed 4 and made the reviews uneven between seeds |
+| Local workshops' backlog limit, m² | 12,000 | 40,000 | it counts the processing firms' floor as well, so workshops were shut out |
+| State organisations' growth a month | 3% | 2% | state jobs were a third of all jobs in 1987 |
+| Avenue, tonnes a month | 30,000 | 80,000 | one avenue stopped Shangbu's exports from 1986 |
+| Most power the city can buy, kW | 4,500 | 8,000 | the zone's 1983 use is a mean load of about 20,000 kW. 1984-85 still runs short, as it did (`phase1.power.shortage.1984_1990`) |
+| Wage and output rise in 1987, a month | 1.0% | 0.4% | fewer idle hands bid pay above the record |
+| Opening economy's own shops | 1.12 | 1.15 | with the record's food prices an idle town would otherwise start new shops |
+| Prices 1980 to 1983 | steady rates | each year's index from the record (1980's is not checked) | food was 20% too cheap by 1983 and stayed so; clothing too dear |
+| Electricity a job uses | fixed | rises with `jobValue` | a report only |
+
+Review targets for exports and jobs at foreign firms went up with the run, so the reviews are about as hard as before: the historical run scores 0.65 to 0.76 from 1980 (0.60 to 0.73 before), the aggressive one 0.60 to 0.78, and the cautious one is still recalled in December 1984.
+
+| Historical, seed 1 | 1980 | 1981 | 1982 | 1983 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Output a person, before, ¥ | 486 | 627 | 733 | 882 | 1,217 | 1,419 | 1,375 | 1,545 |
+| Output a person, now, ¥ | 1,467 | 1,844 | 2,332 | 3,078 | 4,755 | 5,779 | 5,539 | 6,231 |
+| The zone's record, ¥ | 1,554 | 2,302 | 2,794 | 3,387 | 5,307 | 5,756 | 5,640 | 5,986 |
+| Industry and building, before, % | 44 | 51 | 47 | 42 | 35 | 29 | 25 | 20 |
+| Industry and building, now, % | 32 | 43 | 44 | 45 | 45 | 41 | 43 | 41 |
+| The zone's record, % | 38 | 49 | 51 | 50 | 49 | 48 | 47 | 43 |
+
+- **All 22 history checks pass on seeds 1 to 4.** The yearly choice check gives 4, 4, 2 and 2 years of 4 (4, 4, 3 and 3 before): on seeds 3 and 4 the reviews of 1980 and 1981 are won by more than the margin.
+- **Good services no longer fill the till, even if they are free:** a city with enough of them has more families and 2% more output by 1983, but the same reserve within 1% (it used to end slightly richer).
+- **Still short:** floor area (39% low against 1979), electricity a person in 1987 (29% low) and pupils (29% low in 1987, close to 1983). Workers in factories and building are 37% in 1987, still far from the census. The city's revenue a person is also far below the record; it was not touched, because the game's costs are tuned to it.
+- **Growth from 1983 is still too fast:** output 5.4 times against 3.72, because the game's 1983 has a third of the zone's people.

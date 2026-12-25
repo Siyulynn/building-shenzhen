@@ -4,6 +4,47 @@
 # the game sells one kind of goods, so its price rises by the mean of the two (design_note).
 # building: what the city's works cost. 1984 and 1985 are the yearbook's cost of a finished square metre, all buildings,
 # over the year before. No such figure was found for 1986 and 1987, so those take the cost-of-living index (design_note).
+# The years before 1984 leave `building` out: the first chapter was tuned on fixed building prices (chapters.md §4).
+- from: 1980-01
+  food: 108.3
+  clothing: 100
+  daily_goods: 100.3
+  services: 100.7
+  claims:
+    - { id: phase2.cpi.food.1980, use: calibration }
+    - { id: phase2.cpi.clothing.1980, use: calibration }
+    - { id: phase2.cpi.daily_goods.1980, use: calibration }
+    - { id: phase2.cpi.services.1980, use: calibration }
+- from: 1981-01
+  food: 117.9
+  clothing: 99.2
+  daily_goods: 101.3
+  services: 101.6
+  claims:
+    - { id: phase2.cpi.food.1981, use: calibration }
+    - { id: phase2.cpi.clothing.1981, use: calibration }
+    - { id: phase2.cpi.daily_goods.1981, use: calibration }
+    - { id: phase2.cpi.services.1981, use: calibration }
+- from: 1982-01
+  food: 116.6
+  clothing: 98.8
+  daily_goods: 99.1
+  services: 108.7
+  claims:
+    - { id: phase2.cpi.food.1982, use: calibration }
+    - { id: phase2.cpi.clothing.1982, use: calibration }
+    - { id: phase2.cpi.daily_goods.1982, use: calibration }
+    - { id: phase2.cpi.services.1982, use: calibration }
+- from: 1983-01
+  food: 105.9
+  clothing: 96.6
+  daily_goods: 98.3
+  services: 100.9
+  claims:
+    - { id: phase2.cpi.food.1983, use: calibration }
+    - { id: phase2.cpi.clothing.1983, use: calibration }
+    - { id: phase2.cpi.daily_goods.1983, use: calibration }
+    - { id: phase2.cpi.services.1983, use: calibration }
 - from: 1984-01
   food: 106.6
   clothing: 100.9

@@ -24,6 +24,8 @@ export function importedKw(s: GameState): { arrived: number; pending: number } {
 /**
  * R9.2 (§5.5): the month's electricity consumption in kWh. A reporting series, not a constraint: firm load is
  * `staffed / jobs` of each open firm's connected kW, at a load factor, plus households and the base economy's jobs.
+ * A job that turns out more (`labour.jobValue`) does it with more machines, so jobs use power in step with it; in the
+ * record a yuan of output takes about as much power every year (drift-report).
  * Pure: derived each time from state and params, never stored except as the month's history entry.
  */
 export function electricityMonthly(s: GameState, p: SliceParams): number {
@@ -38,7 +40,7 @@ export function electricityMonthly(s: GameState, p: SliceParams): number {
   const present = s.pops.reduce((a, g) => a + g.present, 0);
   const filled = s.labour.jobs.reduce((a, r) => a + r.filled, 0);
   const baseJobs = Math.max(0, filled - firmStaffed);
-  return C.hours_month * C.firm_load_factor * firmKw + present * C.kwh_person_month + baseJobs * C.kwh_job_month;
+  return (C.hours_month * C.firm_load_factor * firmKw + baseJobs * C.kwh_job_month) * (s.labour.jobValue ?? 1) + present * C.kwh_person_month;
 }
 
 export interface PowerPool { local: number; imported: number; stations: number; total: number }

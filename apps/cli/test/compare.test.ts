@@ -25,10 +25,10 @@ describe('the drift report', () => {
     expect(people.points.map((p) => p.year)).toEqual([1980, 1981]);
     expect(people.points[1]!.game).toBeCloseTo(100 * h.present[35]! / h.present[11]!, 6);
     expect(people.points[1]!.record).toBeCloseTo(100 * 131_300 / 71_400, 6);
-    const food = row('target.prices.food').points[0]!, rate = slice.params.living!.price_growth_month.food;
+    const food = row('target.prices.food').points[0]!;
     expect(food).toMatchObject({ year: 1981 });
     expect(food.record).toBeCloseTo(117.9, 6);
-    expect(food.game).toBeCloseTo(100 * (1 + rate) ** 12, 6);
+    expect(food.game).toBeCloseTo(117.9, 6);                  // content/slice/prices.yaml takes the record's year from 1980
   });
   it('reads the history measures from the last state alone, as a running game has it', () => {
     for (const [id, m] of Object.entries(TARGET_MEASURES)) if (m.from === 'history' || m.reading) {

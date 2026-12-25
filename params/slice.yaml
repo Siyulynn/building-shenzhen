@@ -41,7 +41,7 @@ households:                              # needs-and-mood.md §3: the share of e
     unemployment_push: 0.02              # per month, times the group's unemployment rate
     public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
     flats: { response: 0.5, budget_share: 0.02, build_months: 8 }   # of the missing flats, and of the money for projects, a month
-    organisations: { growth_month: 0.03, waiting_months: 24, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
+    organisations: { growth_month: 0.02, waiting_months: 24, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
 
 needs:                                   # needs-and-mood.md §5, §6: what each kind judges the city by. Placeholders, not sourced
   weights:
@@ -84,7 +84,7 @@ living:                                  # needs-and-mood.md §14: what money bu
 
 feedback:                                # needs-and-mood.md §17: what people's lives change in the city. Placeholders, not sourced
   spending:
-    opening_share: 1.12                  # the opening economy's own pay already supports its shops: this much of it
+    opening_share: 1.15                  # the opening economy's own pay already supports its shops: this much of it
     local_share: 0.47                    # of new spending, what stays in the city's shops and stalls
   migration:
     weight: 1                            # how strongly a better life than at home draws newcomers
@@ -215,7 +215,7 @@ fiscal:
   # R8c (phase1-slice §5.5): purchased power joins the city pool after lead_months, each kW a permanent monthly
   # service obligation from then; max_kw is the line's limit. Placeholders (design_note), to be replaced when the source
   # (Hong Kong or Guangdong) and its terms have claims: data/evidence/claims/phase1_power_supply.yaml holds only leads.
-  power_import: { yuan_per_kw_month: 8, lead_months: 3, max_kw: 4500 }   # R9.1: max_kw was 3000; the line bridges the 1982 station
+  power_import: { yuan_per_kw_month: 8, lead_months: 3, max_kw: 8000 }   # R9.1: 3000 → 4500; now 8000: the zone used 180 million kWh in 1983, a mean load of about 20,000 kW, most of it bought. Short enough that 1984-85 runs out, as the record says it did
 
 capacity:                                # the construction-capacity pool (§5.6), in crew units (organised worker-months)
   local_crew: 600                        # R9 (§5.6): the county's core; arrivals add to it. A placeholder set against the 1979 spending floor
@@ -273,7 +273,7 @@ works:                                   # R2 municipal works orders (buildings-
     classes:
       track:  { units_per_cell: 6,  capacity_t_month: 2000 }
       street: { units_per_cell: 12, capacity_t_month: 8000 }
-      avenue: { units_per_cell: 18, capacity_t_month: 30000 }
+      avenue: { units_per_cell: 18, capacity_t_month: 80000 }   # was 30000, which one factory district filled
   structures:
     water_source: { units: 150, yuan: 150000, capacity: 500 }                     # project.water_main: 30 × 5; m³/day
     power_source: { units: 150, yuan: 200000, capacity: 1000, forex_usd: 10000 }   # project.power_line: 25 × 6; kW
@@ -366,7 +366,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
     firm: { dorm_beds_per_job: 0.3, build_months: 5, ramp_months: 2 }   # as an investors.archetypes entry; R9.1: 6/3
     ownership: hk_processing
     firm_jobs: 120                       # one organic firm: 1,200 m² of factory and 180 m² of dormitory; R10b: was 500
-    floor_m2_per_month: 4500             # m² of demand a month at order index 1 and regime factor 1; R9.1: 6000 → 8000; R10b: 4500
+    floor_m2_per_month: 6500             # m² of demand a month at order index 1 and regime factor 1; R9.1: 6000 → 8000; R10b: 4500; doubled for the job mix (m6-tuning-log.md, last section)
     min_utility_share: 0.3               # no firm builds where its area's supply would fall below this share
     regime_factor: { default: 1, regime.county_1979: 0.4 }   # by fiscal regime id: the SEZ's regime favours firms (R9.1)
     max_backlog_m2: 40000                # R9 (b&c §13.3): no new organic firm in a zone with more floor under construction (placeholder)
@@ -378,7 +378,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
     floor_m2_per_month: 1500             # placeholder
     min_utility_share: 0.3
     regime_factor: { default: 0.6, regime.county_1979: 1 }   # strongest before the SEZ's contracting regime
-    max_backlog_m2: 12000                # about 16 workshops building in one zone (placeholder)
+    max_backlog_m2: 40000                # counts the processing firms' floor too, so it can't be lower than theirs (placeholder)
   commercial:                            # R10c (phase1-slice §5.13): trading companies on commercial zones within reach
     archetype: organic.trading_company   # of a Hong Kong gateway by road
     firm: { dorm_beds_per_job: 0, build_months: 4, ramp_months: 2 }
@@ -410,8 +410,12 @@ growth:                                  # R3 organic growth (buildings-and-cons
     town:         { cost: 1.2, compensation: 1.5 }   # the town fringe; existing users move
 
 gdp:                                     # nominal value added (fiscal §8.2)
-  base_va_per_job_month: { farming_fishing: 40, factory: 60, construction: 70, services: 50, state: 55 }   # what the job costs: the opening wages
-  construction_va_ratio: 0.35            # fiscal §12's starting guess
+  base_va_per_job_month: { farming_fishing: 40, factory: 60, construction: 70, services: 50, state: 55 }   # what the city taxes a job outside the firms on: its pay, the opening wages
+  # §5.14: pay as a share of what a job turns out; the rest is profit, wear on plant and taxes. Set against the city's
+  # record: employed people x average pay / output is 0.31, 0.26 and 0.25 in 1982, 1983 and 1984 (phase1.labour.city.employed,
+  # phase2.wage.city.annual, phase2.gdp.city; sourced, not all checked). One share for every sector: the books don't split pay by sector
+  pay_share: { farming_fishing: 0.27, factory: 0.27, construction: 0.27, services: 0.27, state: 0.27 }
+  firm_reference: { factory: 104, services: 200 }   # the value added a job (at the start) that counts as an ordinary firm of its sector: processing, trading
   follows_wages: true                    # §5.14: a job outside the firms adds more as its wage rises
 
 # ---- M5a (§5.7): events, readiness, the SEZ's priorities, Shekou and the shortcut. Placeholder design guesses ----
@@ -454,7 +458,7 @@ events:                                  # by event id (content/slice/events.yam
   news.1984q1.wages: { wage_drift: 1.055, output_drift: 1.055, months: 8 }
   news.1985q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
   news.1986q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
-  news.1987q1.wages: { wage_drift: 1.01, output_drift: 1.01, months: 12 }
+  news.1987q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
 
 readiness:                               # one bar of three parts over the readiness cells (§7.1)
   areas: [1, 2, 3, 7]                    # the market town, Luohu, Caiwuwei and Shangbu
