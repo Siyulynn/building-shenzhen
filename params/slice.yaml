@@ -306,11 +306,12 @@ traffic:                                 # traffic-and-logistics.md §8. Placeho
   access_reach_cells: 10                 # a zone's road may be a kilometre from its middle
   local_km: 0.4                          # home and work in the same place: a short walk
   bike_from_km: 1                        # people walk shorter trips and cycle longer ones
+  bike_share: { villager: 0.7, urban_resident: 0.7, skilled: 0.7, hk_manager: 0.7, migrant_factory: 0.3, migrant_construction: 0.3 }   # the rest walk; 168 bicycles per 100 worker households in 1985
   speed_kmh: { walk: 4.5, bike: 11, motor: { track: 15, street: 25, avenue: 40 } }
   capacity_pcu_hour: { track: 200, street: 900, avenue: 2400 }   # one direction; pcu = the room a car takes
   crossing: { share: 0.6, delay_min: 0.3 }                       # a plain crossing passes 60% of what its roads could bring
   pcu: { bike: 0.2, motor: 1.5, truck: 2.5 }
-  ride: { seats: 10, wait_min: 10, yuan_per_km: 0.02, time_value: 0.5 }   # a work-unit van or a hired ride
+  ride: { seats: 10, wait_min: 10, yuan_per_km: 0.05, time_value: 0.5 }   # a work-unit van or a shared minibus
   bike_comfort_km: 4                     # past this every km feels bike_tired_min_per_km longer
   bike_tired_min_per_km: 4
   theta: 0.12                            # how sharply people take the quicker way, per minute
@@ -332,6 +333,18 @@ traffic:                                 # traffic-and-logistics.md §8. Placeho
     late_per_min: 0.01                   # firms' output lost for each minute jams add to the way to work, at most a fifth
     late_max: 0.2
     delivery_kappa: 1                    # a road at twice its capacity lets half the goods through
+  bus:                                   # the city's buses (§8, step 3)
+    price: 40000                         # yuan for one bus
+    staff_per_bus: 6                     # two shifts of driver and conductor, and a share of mechanics; twelve ran two in 1975
+    upkeep_month: 300                    # fuel and parts
+    seats: 60                            # standing included
+    pcu: 2.5
+    dwell_min: 0.5
+    layover_min: 5
+    walk_km: 0.8
+    fare_base: 0.05                      # phase1.transport.fares_1981: ¥0.05 to ¥0.55
+    fare_per_km: 0.03
+    ticket: 0.5                          # commuters and pupils ride on monthly tickets at half the fare
 
 growth:                                  # R3 organic growth (buildings-and-construction §13.3). Placeholder design guesses,
                                          # not sourced. None of these is a growth multiplier; R6 measures what they give

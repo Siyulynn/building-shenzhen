@@ -710,6 +710,7 @@ export function previewZone(s: GameState, queue: readonly PlayerAction[], x0: nu
   return clipZone(s, queue, runs, protectedCells);
 }
 
+const busName = (s: GameState, id: number): L => s.buses?.lines.find((l) => l.id === id)?.name ?? raw(`#${id}`);
 export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAction[], k: number): L {
   const a = queue[k]!;
   switch (a.type) {
@@ -755,6 +756,9 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'buy_power': return cat(S.T.buyPower, raw(`${num(a.kw)} kW`), ' ', ' ');
     case 'repay_loans': return cat(S.T.repayLoan, raw(yuan(a.amount)), ': ');
     case 'draw_credit': return cat(S.T.drawCredit, raw(yuan(a.amount)), ': ');
+    case 'create_bus_line': return { zh: `开通公交线路：${a.stops.length} 站，${a.fleet} 辆车`, en: `Open a bus line: ${a.stops.length} stops, ${a.fleet} buses` };
+    case 'edit_bus_line': return cat(busName(s, a.line), joinL([...(a.active !== undefined ? [a.active ? S.T.busResume : S.T.busStop] : []), ...(a.fleet !== undefined ? [{ zh: `${a.fleet} 辆车`, en: `${a.fleet} buses` }] : [])], ', '), ': ');
+    case 'remove_bus_line': return cat(S.T.busClose, busName(s, a.line), ': ');
     default: return raw((a as { type: string }).type);
   }
 }

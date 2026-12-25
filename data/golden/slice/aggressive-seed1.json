@@ -4,7 +4,7 @@
   "quarters": 21,
   "content": {
     "areas_sha256": "f423571e4385d62744bdb531d53fcf6ca1fac1f8f48dd2074ea704877f01456a",
-    "params_sha256": "3aefe5c0f395f12fc31b4ac243080cea12ac98bb9088f493cd40e81154d72884",
+    "params_sha256": "09478c755a279ab896ae037dd8576c118d8b10a8efdda71fe7f0a823d8f24a21",
     "precedents_sha256": "d54f17661a4348d98d655754b9e42dea47173e09d8f6d19566de79d2094104f4",
     "investors_sha256": "adc3094d4f690a30c2fb3f684ea30e2695beb29e9c7cf9c1932ec44e967e97ae",
     "landcover_sha256": "c7fd327f5dbfa00560476e55c63508a5888d098533bfca0e8ce0488d99507650",
@@ -240,21 +240,21 @@
       "presentNonlocal": 25526,
       "migrants": 25526,
       "firmJobs": 19593,
-      "gdp": 49537847,
-      "exports": 85019207,
-      "revenue": 4309952,
+      "gdp": 49582912,
+      "exports": 85231328,
+      "revenue": 4313799,
       "obligationsPaid": 4561158,
       "projectSpend": 272800,
       "electricityKwhYear": 50517880,
       "gdpSector": {
         "primary": 403319,
-        "secondary": 2664389,
+        "secondary": 2670673,
         "tertiary": 1569678,
         "construction": 661498
       },
       "gdpSectorYear": {
         "primary": 4506132,
-        "secondary": 28661983,
+        "secondary": 28707048,
         "tertiary": 16369732,
         "construction": 7454371
       },
@@ -271,17 +271,17 @@
       "foreignValueAddedShare": 0.9417,
       "foreignCapitalUsdYear": 4860000,
       "landRevenueYear": 3407618,
-      "landShare": 0.4415,
-      "debtToRevenue": 0.7095,
-      "customsYear": 228629,
-      "customsShare": 0.053,
+      "landShare": 0.4413,
+      "debtToRevenue": 0.7088,
+      "customsYear": 229200,
+      "customsShare": 0.0531,
       "importsUsdYear": 0,
-      "forexEarnedUsdYear": 5667946,
-      "forexUsd": 9626815,
+      "forexEarnedUsdYear": 5682087,
+      "forexUsd": 9640956,
       "bankShareYear": 1,
       "wageMonth": 136.8204,
       "shedBeds": 1016,
-      "reserve": 2496640,
+      "reserve": 2500487,
       "debt": 3057780,
       "arrears": 0,
       "scrutiny": 32.3184,
@@ -508,13 +508,13 @@
         "facilities": 3
       },
       "fiscal": {
-        "reserve": 2496640,
-        "moneyForProjects": 4365622,
+        "reserve": 2500487,
+        "moneyForProjects": 4369469,
         "debtOutstanding": 3057780,
         "arrears": 0,
-        "revenueYear": 4309952,
+        "revenueYear": 4313799,
         "spendingYear": 4833958,
-        "spendingOverRevenue": 1.1215804723579288
+        "spendingOverRevenue": 1.1205802588391347
       }
     }
   ],
@@ -546,7 +546,7 @@
     {
       "index": 4,
       "at": "1983-12",
-      "score": 0.709,
+      "score": 0.7097,
       "pass": true
     }
   ],
@@ -558,10 +558,10 @@
   "verdict": {
     "growth": {
       "residents": 1.7347,
-      "gdp": 4.2052
+      "gdp": 4.209
     },
     "ledger": {
-      "reserve": 2496640,
+      "reserve": 2500487,
       "debtOutstanding": 3057780,
       "arrears": 0
     },
@@ -569,19 +569,19 @@
       "index": 4,
       "date": 23807,
       "lightweight": false,
-      "score": 0.709,
+      "score": 0.7097,
       "pass": true,
       "caught": false,
       "items": [
         {
           "indicator": "exports_usd",
-          "value": 56679471,
-          "score": 0.6591
+          "value": 56820885,
+          "score": 0.6607
         },
         {
           "indicator": "forex_earned_usd",
-          "value": 5667946,
-          "score": 0.6591
+          "value": 5682087,
+          "score": 0.6607
         },
         {
           "indicator": "foreign_firm_jobs",
@@ -604,19 +604,19 @@
     "illegalShare": 0.1804,
     "fiscalTest": {
       "grantFactor": 0,
-      "revenuePerYear": 3580928,
+      "revenuePerYear": 3586500,
       "dueNext12": 4347745,
-      "balance": -766817,
+      "balance": -761245,
       "debtService": 1048309
     },
     "forex": {
       "burnedUsd": 0,
-      "earnedUsd": 9636815,
-      "quotaUsd": 9626815
+      "earnedUsd": 9650956,
+      "quotaUsd": 9640956
     },
     "bankShare": 0.3079,
     "briefingLoan": 1400000,
-    "debtToRevenue": 0.7095,
+    "debtToRevenue": 0.7088,
     "wageMonth": 137,
     "shedBeds": 1016
   },

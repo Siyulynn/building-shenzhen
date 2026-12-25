@@ -87,7 +87,10 @@ export interface Scene {
   floorUse: ReadonlyMap<number, string>;
   zoneLabels: readonly { name: L; x: number; y: number }[];   // R13 C2: designated parks
   villages: ReadonlyMap<number, number>;   // core zoom: village floor over footprint, by area
+  buses: readonly BusInk[];                // the bus lines, on the rush-hour layer and under the bus tool
 }
+/** A bus line's road, or straight dashes between its stops until it has run a month. `draft`: still being drawn. */
+export interface BusInk { stops: readonly number[]; path?: readonly number[]; color: string; name?: string; draft?: boolean }
 
 const layerOf = (W: number, H: number, px: Uint8ClampedArray) => {
   const c = document.createElement('canvas');
@@ -297,6 +300,7 @@ export class SliceMap {
       ctx.stroke();
     }
     this.drawStructures(sc);
+    this.drawBuses(sc);
     const outline = (cells: readonly number[], color: string, dash: number[]) => {
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = Math.max(px * 1.5, 0.08); ctx.setLineDash(dash.map((d) => d * px));
       for (const c of cells) { const [x, y] = at(c); ctx.strokeRect(x + .08, y + .08, .84, .84); }
@@ -428,6 +432,31 @@ export class SliceMap {
       ctx.fillStyle = color[s.kind] ?? '#fff';
       if (s.built) ctx.fillRect(x - size / 2, y - size / 2, size, size);
       else { ctx.strokeStyle = color[s.kind] ?? '#fff'; ctx.lineWidth = Math.max(px, .05); ctx.strokeRect(x - size / 2, y - size / 2, size, size); }
+    }
+    ctx.restore();
+  }
+  private drawBuses(sc: Scene) {
+    const { ctx } = this, px = devicePixelRatio / this.view.scale, at = (c: number) => centreAt(c, sc.state.grid);
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const b of sc.buses) {
+      const cells = b.path ?? b.stops;
+      for (const [color, width] of [['rgba(255,252,240,.95)', 5.5], [b.color, 3]] as const) {
+        ctx.setLineDash(b.path ? [] : [6 * px, 5 * px]);
+        ctx.strokeStyle = color; ctx.lineWidth = width * px;
+        ctx.beginPath();
+        cells.forEach((c, i) => { const [x, y] = at(c); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      const r = (b.draft ? 8 : 4.5) * px;
+      b.stops.forEach((c, i) => {
+        const [x, y] = at(c);
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.fillStyle = b.draft ? b.color : '#fffcf0'; ctx.fill();
+        ctx.lineWidth = 2 * px; ctx.strokeStyle = b.draft ? '#fffcf0' : b.color; ctx.stroke();
+        if (b.draft) { ctx.fillStyle = '#fffcf0'; ctx.font = `bold ${10 * px}px sans-serif`; ctx.fillText(String(i + 1), x, y); }
+      });
     }
     ctx.restore();
   }

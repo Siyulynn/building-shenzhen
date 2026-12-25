@@ -12,7 +12,8 @@ import { FACILITY_STOCK, ROAD_CLASSES, type RoadClass, type SliceParams, type Tr
 import type { GameState, Zone } from './state.js';
 import type { TickContext } from './step.js';
 import { isOpen } from './systems/industry.js';
-import { PERIODS, TRIP_PURPOSES, bikeSlowness, hopSlowness, queueMinutes, type AccessPoint, type CommuteRow, type Period, type RoadLoad, type TrafficState, type TravelMode, type TripPurpose } from './traffic-state.js';
+import type { BusLine } from './buses.js';
+import { LOADS, PERIODS, TRIP_PURPOSES, bikeSlowness, hopSlowness, queueMinutes, type AccessPoint, type CommuteRow, type LineMonth, type LoadKind, type Period, type RoadLoad, type TrafficState, type TravelMode, type TripPurpose } from './traffic-state.js';
 import { cellsOfRuns } from './zones.js';
 
 const KM = 0.1;                                              // 100 m cells
@@ -227,7 +228,8 @@ function places(s: GameState, points: readonly AccessPoint[]) {
 
 // ---- journeys (§4.2, §4.3) ----
 
-const MODE = { walk: 0, bike: 1, ride: 2 } as const satisfies Record<TravelMode, number>;
+const MODE = { walk: 0, bike: 1, ride: 2, bus: 3 } as const satisfies Record<TravelMode | 'bus', number>;
+type ModeSplit = [number, number, number, number];
 
 /** The tail of step 9: the month's journeys, the roads they fill and the time they take. */
 export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
@@ -237,14 +239,15 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
     const s = ctx.state, w = s.grid.width, apart = apartOf(s);
     const classes = roadClasses(s, fc.network), { access, nextAccessId } = accessPoints(s, fc);
     const door = attach(s, T, fc, access, classes, lc);
-    const g = roadGraph(classes, w, apart, door.flatMap((d) => (d ? [d.cell] : [])));
+    const lines = T.bus ? (s.buses?.lines ?? []).filter((l) => l.active) : [];
+    const g = roadGraph(classes, w, apart, [...door.flatMap((d) => (d ? [d.cell] : [])), ...lines.flatMap((l) => l.stops)]);
     const node = door.map((d) => (d ? g.at.get(d.cell)! : undefined));
     const L = g.stretches.length * 2, hours = PERIODS.map((k) => T.hours_day[k] * T.days_month);
 
     // last month's times on the roads that are still there; a new road starts free (§2)
     const before = PERIODS.map((_, k) => lastTimes(s.traffic, g, T, k));
     const byKm = Float64Array.from({ length: L }, (_, l) => g.stretches[l >> 1]!.km);
-    const starts = [...new Set(node.filter((n): n is number => n !== undefined))];
+    const starts = [...new Set([...node, ...lines.flatMap((l) => l.stops.map((c) => g.at.get(c)))].filter((n): n is number => n !== undefined))];
     const shortWay = new Map(starts.map((n) => [n, shortest(g, byKm, n)])), quickWay = before.map((c) => new Map(starts.map((n) => [n, shortest(g, c.cost, n)])));
 
     const legs = door.map((d) => d?.km ?? 0);
@@ -258,15 +261,28 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
       return access[a]!.area !== undefined && access[a]!.area === access[b]!.area ? Math.max(onFoot(a, b) * KM, T.local_km) : Infinity;
     };
     const onRoad = (a: number, b: number) => a !== b && node[a] !== undefined && node[b] !== undefined && shortWay.get(node[a]!)!.dist[node[b]!]! < Infinity;
-    /** Minutes on foot or by bicycle, slowed by the jams and queues along the shortest road. */
-    const ownMinutes = (a: number, b: number, d: number, was: { slow: Float64Array; delay: Float64Array }) => {
-      if (d < T.bike_from_km) return (60 * d) / T.speed_kmh.walk;
+    /** Minutes on foot or, for those with a bicycle, by bicycle, slowed by the jams and queues along the shortest road. */
+    const ownMinutes = (a: number, b: number, d: number, was: { slow: Float64Array; delay: Float64Array }, bike = true) => {
+      if (d < T.bike_from_km || !bike) return (60 * d) / T.speed_kmh.walk;
       let extra = 0, queued = 0;
       if (T.felt && onRoad(a, b)) walkBack(g, shortWay.get(node[a]!)!, node[b]!, (l) => { extra += byKm[l]! * (bikeSlowness(was.slow[l]!, T) - 1); queued += queueMinutes(was.delay[headOf(g, l)]!, T); });
       return (60 * (d + extra)) / T.speed_kmh.bike + queued;
     };
 
-    const fixed = PERIODS.map(() => TRIP_PURPOSES.map(() => new Float64Array(L)));
+    const service = T.bus ? lines.map((l) => busService(l, g, T, hours, quickWay)) : [];
+    const offers = new Map<string, BusTrip | undefined>();
+    /** The quickest bus from one point to another, counting the fare: walk, wait, ride and walk, by last month's times. */
+    const byBus = (a: number, b: number, k: number, yuanPerMin: number, ticket: boolean): BusTrip | undefined => {
+      const key = `${a}:${b}:${k}:${yuanPerMin}:${ticket}`;
+      if (!offers.has(key)) offers.set(key, node[a] === undefined || node[b] === undefined ? undefined : bestBus(service, k, T, yuanPerMin, ticket ? T.bus!.ticket : 1,
+        (stop) => legs[a]! + shortWay.get(stop)!.dist[node[a]!]!, (stop) => legs[b]! + shortWay.get(stop)!.dist[node[b]!]!));
+      return offers.get(key);
+    };
+    const kinds = lines.length ? LOADS : TRIP_PURPOSES;
+    const fixed = PERIODS.map(() => kinds.map(() => new Float64Array(L)));
+    for (const x of service) x.legs.forEach((leg, k) => leg.forEach((both) => both.forEach((way) => { for (const l of way.links) fixed[k]![LOADS.indexOf('bus')]![l]! += x.runs[k]! * T.bus!.pcu; })));
+    /** Bus journeys wait here until every rider has asked for a seat. */
+    const asks: { trip: BusTrip; k: number; go: number; board(share: number): void }[] = [];
     const flows = PERIODS.map(() => new Map<string, Flow>());
     const drive = (k: number, a: number, b: number, purpose: number, pcu: number) => {
       if (!(pcu > 0) || node[a] === node[b]) return;
@@ -275,44 +291,69 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
     };
     const peakShare = (purpose: TripPurpose, k: number) => (k === 0 ? T.peak_share[purpose] : 1 - T.peak_share[purpose]);
     /** `n` people make `trips` round trips a month from a to b. Returns how many of them go each way in the period most travel in. */
-    const travel = (a: number, b: number, n: number, trips: number, purpose: TripPurpose, wage: number): [number, number, number] => {
+    const travel = (a: number, b: number, n: number, trips: number, purpose: TripPurpose, wage: number, bike: boolean): ModeSplit => {
       const d = km(a, b), road = onRoad(a, b), q = TRIP_PURPOSES.indexOf(purpose), main = T.peak_share[purpose] >= 0.5 ? 0 : 1;
-      const out: [number, number, number] = [0, 0, 0];
+      const out: ModeSplit = [0, 0, 0, 0];
       PERIODS.forEach((_, k) => {
-        const go = n * trips * peakShare(purpose, k);
-        const ride = road && d >= T.bike_from_km ? rideShare(T, ownMinutes(a, b, d, before[k]!), d, quickWay[k]!.get(node[a]!)!.dist[node[b]!]! + (60 * (legs[a]! + legs[b]!)) / T.speed_kmh.walk, wage) : 0;
-        if (road && d >= T.bike_from_km) for (const [x, y] of [[a, b], [b, a]] as const) {
-          walkBack(g, shortWay.get(node[x]!)!, node[y]!, (l) => { fixed[k]![q]![l]! += go * (1 - ride) * T.pcu.bike; });
-          drive(k, x, y, q, (go * ride * T.pcu.motor) / T.ride.seats);
-        }
-        if (k === main) { out[MODE.ride] = n * ride; out[d < T.bike_from_km ? MODE.walk : MODE.bike] = n * (1 - ride); }
+        const go = n * trips * peakShare(purpose, k), trip = road && d >= T.bike_from_km && service.length ? byBus(a, b, k, minuteWorth(T, wage), purpose !== 'leisure') : undefined;
+        const feels = road && d >= T.bike_from_km ? modeCosts(T, ownMinutes(a, b, d, before[k]!, bike), bike ? d : 0, d, quickWay[k]!.get(node[a]!)!.dist[node[b]!]! + (60 * (legs[a]! + legs[b]!)) / T.speed_kmh.walk, wage) : undefined;
+        const ride = feels ? 1 / (1 + Math.exp(T.theta * (feels.ride - feels.own))) : 0;
+        /** Once it is known who got on: the rest cycle or ride, in the shares they would have without the bus. */
+        const board = (bus: number) => {
+          const rest = 1 - bus;
+          if (road && d >= T.bike_from_km) for (const [x, y] of [[a, b], [b, a]] as const) {
+            if (bike) walkBack(g, shortWay.get(node[x]!)!, node[y]!, (l) => { fixed[k]![q]![l]! += go * rest * (1 - ride) * T.pcu.bike; });
+            drive(k, x, y, q, (go * rest * ride * T.pcu.motor) / T.ride.seats);
+          }
+          if (k === main) { out[MODE.bus] = n * bus; out[MODE.ride] = n * rest * ride; out[d < T.bike_from_km || !bike ? MODE.walk : MODE.bike] = n * rest * (1 - ride); }
+        };
+        if (!trip) { board(0); return; }
+        const bus = 1 / (1 + Math.exp(T.theta * (trip.feels - feels!.own)) + Math.exp(T.theta * (trip.feels - feels!.ride)));
+        asks.push({ trip, k, go: go * bus, board: (share) => board(bus * share) });
       });
       return out;
     };
 
     // to work: last matched homes and jobs, each area's people spread over where its homes and jobs stand
     const at = places(s, access);
-    const commutes: { area: number; work: number; a: number; b: number; by: [number, number, number] }[] = [], cut = new Map<number, number>();
+    /** Those with a bicycle and those without, as shares. Everyone has one where the params don't say. */
+    const cyclists = (kind: PopKind): [boolean, number][] => { const own = T.bike_share?.[kind] ?? 1; return own < 1 ? [[true, own], [false, 1 - own]] : [[true, 1]]; };
+    const commutes: { area: number; work: number; a: number; b: number; by: ModeSplit; wage: number; bike: boolean }[] = [], cut = new Map<number, number>();
     const wageOf = new Map(s.pops.map((x) => [`${x.area}|${x.kind}`, x.wage]));
     for (const h of s.labour.held) {
       const pairs = spread(h.n, at.homes(h.home, h.kind), at.jobs(h.area, h.sector), (a, b) => Math.exp(-T.work_decay_per_km * km(a, b)));
       if (!pairs.length) { cut.set(h.home, (cut.get(h.home) ?? 0) + h.n); continue; }
-      for (const x of pairs) commutes.push({ area: h.home, work: h.area, a: x.a, b: x.b, by: travel(x.a, x.b, x.n, T.days_month, 'work', wageOf.get(`${h.home}|${h.kind}`) ?? 0) });
+      const wage = wageOf.get(`${h.home}|${h.kind}`) ?? 0;
+      for (const x of pairs) for (const [bike, part] of cyclists(h.kind)) commutes.push({ area: h.home, work: h.area, a: x.a, b: x.b, wage, bike, by: travel(x.a, x.b, x.n * part, T.days_month, 'work', wage, bike) });
     }
 
     // to school, the clinic, the park and the library: the journeys the services already serve (needs-and-mood §7)
     if (p.needs) {
       const wage = s.labour.wage.services;
       const people = new Map<number, Weights>();
+      const owners = new Map(s.areas.map((a): [number, [boolean, number][]] => {
+        const all = s.pops.filter((x) => x.area === a.id), n = sum(all.map((x) => x.present)), own = n > 0 ? sum(all.map((x) => x.present * (T.bike_share?.[x.kind] ?? 1))) / n : 1;
+        return [a.id, own < 1 ? [[true, own], [false, 1 - own]] : [[true, 1]]];
+      }));
       for (const x of s.pops) { const all = people.get(x.area) ?? (people.set(x.area, new Map()), people.get(x.area)!), hs = at.homes(x.area, x.kind), n = sum(hs.values()); for (const [i, m] of hs) put(all, i, (x.present * m) / n); }
       for (const need of SERVICE_NEEDS) {
         const distances = travelDistances(s, p, fc.network, need === 'school' ? 'school' : 'leisure');
         const hosts = new Map<number, Weights>();
         const hostsOf = (area: number) => hosts.get(area) ?? (hosts.set(area, serviceSpots(s, p, need, area, access, at)), hosts.get(area)!);
         for (const f of catchment(s, p, need, distances).flows) for (const x of spread(f.n, people.get(f.from) ?? at.only(f.from), hostsOf(f.to), () => 1)) {
-          travel(x.a, x.b, x.n, T.trips_month[need], need === 'school' ? 'school' : 'leisure', wage);
+          for (const [bike, part] of owners.get(f.from)!) travel(x.a, x.b, x.n * part, T.trips_month[need], need === 'school' ? 'school' : 'leisure', wage, bike);
         }
       }
+    }
+
+    // seats, once everyone has asked; whoever finds none cycles or takes a ride
+    const seats = seatBook(service, T, asks);
+    const takings = new Map(service.map((x) => [x, { riders: 0, refused: 0, fares: 0, load: x.runs.map(() => x.stops.slice(1).map(() => 0)) }]));
+    for (const q of asks) {
+      const share = seats.share(q.trip, q.k), on = 2 * q.go * share, m = takings.get(q.trip.service)!;
+      q.board(share);
+      m.riders += on; m.refused += 2 * q.go - on; m.fares += on * q.trip.fare;
+      for (let i = Math.min(q.trip.i, q.trip.j); i < Math.max(q.trip.i, q.trip.j); i++) m.load[q.k]![i]! += q.go * share;
     }
 
     // goods: what the firms made and brought in, and what the works used, by lorry to the gateways and back empty
@@ -347,11 +388,33 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
       return ratio;
     };
     /** How much longer the rush hour is than an empty road, for cyclists; vans are few. */
+    const busOf = (c: { a: number; b: number; wage: number }) => byBus(c.a, c.b, 0, minuteWorth(T, c.wage), true)!;
+    const busDelay = (c: { a: number; b: number; wage: number; by: ModeSplit }) => {
+      if (!(c.by[MODE.bus] > 0)) return 0;
+      const t = busOf(c);
+      return sum(busWays(t.service, 0, t.i, t.j).flatMap((y) => y.links.map((l) => done[0]!.cost[l]! - (60 * byKm[l]!) / T.speed_kmh.motor[g.stretches[l >> 1]!.class] - (g.degree[headOf(g, l)]! < 3 ? 0 : T.crossing.delay_min))));
+    };
+    /** The mean minutes a bus takes off the way from one area's homes to another's jobs, for those who find a seat. */
+    const saved = () => {
+      const crowd = new Map<number, Weights>(), posts = new Map<number, Weights>(), ids = s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
+      for (const x of s.pops) { const hs = at.homes(x.area, x.kind), n = sum(hs.values()), all = crowd.get(x.area) ?? new Map<number, number>(); for (const [i, m] of hs) put(all, i, (x.present * m) / n); crowd.set(x.area, all); }
+      for (const r of s.labour.jobs) { const all = posts.get(r.area) ?? new Map<number, number>(), js = at.jobs(r.area, r.sector), n = sum(js.values()); for (const [i, m] of js) put(all, i, (r.filled * m) / n); posts.set(r.area, all); }
+      const worth = minuteWorth(T, s.labour.wage.services);
+      return ids.flatMap((from) => ids.flatMap((to) => {
+        const H = [...(crowd.get(from) ?? [])], J = [...(posts.get(to) ?? [])], all = sum(H.map((x) => x[1])) * sum(J.map((x) => x[1]));
+        if (from === to || !(all > 0)) return [];
+        const minutes = PERIODS.map((_, k) => round3(sum(H.flatMap(([a, n]) => J.map(([b, m]) => {
+          const t = onRoad(a, b) ? byBus(a, b, k, worth, true) : undefined;
+          return t ? n * m * seats.share(t, k) * Math.max(0, ownMinutes(a, b, km(a, b), done[k]!) - t.minutes) : 0;
+        }))) / all));
+        return minutes.some((x) => x > 0) ? [{ from, to, minutes }] : [];
+      }));
+    };
     const late = () => {
       const free = { slow: new Float64Array(L).fill(1), delay: new Float64Array(g.cells.length) }, by = new Map<number, { n: number; minutes: number }>();
       for (const c of commutes) {
         const d = km(c.a, c.b), n = sum(c.by), x = by.get(c.work) ?? { n: 0, minutes: 0 };
-        x.n += n; x.minutes += n * (ownMinutes(c.a, c.b, d, done[0]!) - ownMinutes(c.a, c.b, d, free));
+        x.n += n; x.minutes += (n - c.by[MODE.bus]) * (ownMinutes(c.a, c.b, d, done[0]!, c.bike) - ownMinutes(c.a, c.b, d, free, c.bike)) + c.by[MODE.bus] * busDelay(c);
         by.set(c.work, x);
       }
       return [...by].sort((a, b) => a[0] - b[0]).map(([area, x]) => ({ area, minutes: round3(x.minutes / Math.max(1, x.n)) })).filter((x) => x.minutes >= 0.1);   // a few seconds make nobody late
@@ -365,17 +428,18 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
         slow: done.map((d) => [0, 1].map((dir) => round3(d.slow[2 * i + dir]!))) })),
       crossings: g.cells.flatMap((cell, n) => (g.degree[n]! < 3 ? [] : [{ cell, pcu: done.map((d) => Math.round(d.crossing[n]!)), capacity: caps.map((c) => Math.round(c[n]!)), delay: done.map((d) => round3(d.delay[n]!)) }])),
       commute: s.areas.filter((a) => a.access === 'playable').map((a): CommuteRow => {
-        const by = [0, 0, 0];
+        const by = [0, 0, 0, 0];
         let minutes = 0;
         for (const c of commutes) if (c.area === a.id) {
           c.by.forEach((n, i) => { by[i]! += n; });
-          const own = ownMinutes(c.a, c.b, km(c.a, c.b), done[0]!);
+          const own = ownMinutes(c.a, c.b, km(c.a, c.b), done[0]!, c.bike);
           minutes += (c.by[MODE.walk] + c.by[MODE.bike]) * own;
+          if (c.by[MODE.bus] > 0) minutes += c.by[MODE.bus] * (busOf(c).minutes + busDelay(c));
           if (c.by[MODE.ride] > 0) minutes += c.by[MODE.ride] * (T.ride.wait_min + done[0]!.minutes(node[c.a]!, node[c.b]!) + (60 * (legs[c.a]! + legs[c.b]!)) / T.speed_kmh.walk);
         }
         const workers = sum(by);
         return { area: a.id, workers: Math.round(workers), minutes: workers > 0 ? round3(minutes / workers) : 0,
-          by: { walk: Math.round(by[MODE.walk]!), bike: Math.round(by[MODE.bike]!), ride: Math.round(by[MODE.ride]!) }, cutOff: cut.get(a.id) ?? 0 };
+          by: { walk: Math.round(by[MODE.walk]!), bike: Math.round(by[MODE.bike]!), ride: Math.round(by[MODE.ride]!), ...(lines.length ? { bus: Math.round(by[MODE.bus]!) } : {}) }, cutOff: cut.get(a.id) ?? 0 };
       }),
       late: T.felt ? late() : [],
       delivery: T.felt ? access.flatMap((x, a) => (x.gateway !== undefined || node[a] === undefined ? [] : [...yard].flatMap(([gateway, b]) => {
@@ -383,16 +447,84 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
         const share = round3(sum(PERIODS.map((_, k) => peakShare('goods', k) / (1 + T.felt!.delivery_kappa * Math.max(0, worst(k, a, b) - 1)))));
         return share < 1 ? [{ at: x.id, gateway, share }] : [];
       }))) : [],
+      ...(lines.length ? { buses: service.map((x): LineMonth => {
+        const m = takings.get(x)!, cells: number[] = [];
+        for (const [way] of x.legs[0]!) for (const l of way.links) { const road = g.stretches[l >> 1]!.cells, run = l & 1 ? [...road].reverse() : road; cells.push(...(cells.length ? run.slice(1) : run)); }
+        return { line: x.line.id, ...(x.severed ? { severed: true as const } : {}), path: cells, runs: x.runs, wait: x.wait.map(round3), cycle: x.cycle.map(round3),
+          riders: Math.round(m.riders), refused: Math.round(m.refused), fares: Math.round(m.fares),
+          full: round3(Math.max(0, ...m.load.flatMap((legs, k) => legs.map((n) => (x.runs[k]! > 0 ? n / (x.runs[k]! * T.bus!.seats) : 0))))) };
+      }) } : {}),
+      ...(T.felt && lines.length ? { saved: saved() } : {}),
     };
   };
 }
 
-/** The share who ride: a logit over minutes, a fare counted at what an hour is worth to them, and tired legs past the comfortable distance. */
-function rideShare(T: TrafficParams, own: number, km: number, onRoadMin: number, wage: number): number {
-  const aMinute = Math.max((wage / (T.days_month * 8 * 60)) * T.ride.time_value, 1e-6);
-  const byBike = own + Math.max(0, km - T.bike_comfort_km) * T.bike_tired_min_per_km;
-  const byRide = T.ride.wait_min + onRoadMin + (T.ride.yuan_per_km * km) / aMinute;
-  return 1 / (1 + Math.exp(T.theta * (byRide - byBike)));
+/** What a minute is worth to someone on this wage, in yuan. */
+const minuteWorth = (T: TrafficParams, wage: number) => Math.max((wage / (T.days_month * 8 * 60)) * T.ride.time_value, 1e-6);
+/** How long their own way (a bicycle, or walking without one) and a ride feel: minutes, a fare counted at what a minute is worth, and tired legs past the comfortable distance. */
+function modeCosts(T: TrafficParams, own: number, pedalled: number, km: number, onRoadMin: number, wage: number): { own: number; ride: number } {
+  return { own: own + Math.max(0, pedalled - T.bike_comfort_km) * T.bike_tired_min_per_km,
+    ride: T.ride.wait_min + onRoadMin + (T.ride.yuan_per_km * km) / minuteWorth(T, wage) };
+}
+
+// ---- buses (§3.2, §4.3) ----
+
+/** One way along a leg between two stops next to each other: the directed links and last month's minutes. */
+interface BusWay { links: number[]; minutes: number; km: number }
+/** A line's month: `legs[period][leg]` is there and back. Without runs in a period nobody can take it then. */
+interface BusService { line: BusLine; stops: number[]; severed: boolean; legs: [BusWay, BusWay][][]; runs: number[]; wait: number[]; cycle: number[] }
+/** A journey by bus from stop `i` to stop `j` of a line: door-to-door minutes, how long it feels with the fare, and the fare. */
+interface BusTrip { service: BusService; i: number; j: number; minutes: number; feels: number; fare: number }
+
+/** Route a line by last month's times and count the trips its buses can make. */
+function busService(line: BusLine, g: RoadGraph, T: TrafficParams, hours: readonly number[], trees: readonly ReadonlyMap<number, Tree>[]): BusService {
+  const B = T.bus!, stops = line.stops.map((c) => g.at.get(c) ?? -1);
+  const severed = stops.some((n) => n < 0) || stops.some((n) => trees[0]!.get(stops[0]!)!.dist[n] === Infinity);
+  const out: BusService = { line, stops, severed, legs: hours.map(() => []), runs: hours.map(() => 0), wait: hours.map(() => 0), cycle: hours.map(() => 0) };
+  if (severed) return out;
+  hours.forEach((h, k) => {
+    const way = (from: number, to: number): BusWay => {
+      const tree = trees[k]!.get(from)!, links: number[] = [];
+      walkBack(g, tree, to, (l) => links.push(l));
+      return { links: links.reverse(), minutes: tree.dist[to]!, km: sum(links.map((l) => g.stretches[l >> 1]!.km)) };
+    };
+    for (let i = 1; i < stops.length; i++) out.legs[k]!.push([way(stops[i - 1]!, stops[i]!), way(stops[i]!, stops[i - 1]!)]);
+    out.cycle[k] = sum(out.legs[k]!.map(([x, y]) => x.minutes + y.minutes)) + 2 * (stops.length - 1) * B.dwell_min + B.layover_min;
+    out.runs[k] = Math.floor((line.fleet * h * 60) / out.cycle[k]!);
+    out.wait[k] = out.runs[k]! > 0 ? (h * 60) / (2 * out.runs[k]!) : 0;
+  });
+  return out;
+}
+
+/** The line and stops that feel quickest. `from` and `to` give the walk from the door to a stop, in km. */
+function bestBus(services: readonly BusService[], k: number, T: TrafficParams, yuanPerMin: number, fareShare: number, from: (stop: number) => number, to: (stop: number) => number): BusTrip | undefined {
+  const B = T.bus!, foot = (km: number) => (60 * km) / T.speed_kmh.walk;
+  let best: BusTrip | undefined;
+  for (const x of services) {
+    if (!(x.runs[k]! > 0)) continue;
+    const on = x.stops.map(from), off = x.stops.map(to);
+    on.forEach((a, i) => { if (a <= B.walk_km) off.forEach((b, j) => {
+      if (i === j || b > B.walk_km) return;
+      const ways = busWays(x, k, i, j), fare = fareShare * (B.fare_base + B.fare_per_km * sum(ways.map((y) => y.km)));
+      const minutes = foot(a) + x.wait[k]! + sum(ways.map((y) => y.minutes)) + (ways.length - 1) * B.dwell_min + foot(b), feels = minutes + fare / yuanPerMin;
+      if (!best || feels < best.feels) best = { service: x, i, j, minutes, feels, fare };
+    }); });
+  }
+  return best;
+}
+/** The legs a rider crosses between two stops, in the direction they travel. */
+const busWays = (x: BusService, k: number, i: number, j: number): BusWay[] => (i < j ? x.legs[k]!.slice(i, j).map((y) => y[0]) : x.legs[k]!.slice(j, i).map((y) => y[1]));
+
+/**
+ * Seats (§4.3): everyone asks for a seat there and one back. On a stretch with too few, all who asked get the same share, and a
+ * rider's share is that of the fullest stretch they cross, either way, so nobody rides out without a seat home.
+ */
+function seatBook(services: readonly BusService[], T: TrafficParams, asks: readonly { trip: BusTrip; k: number; go: number }[]) {
+  const want = new Map(services.map((x) => [x, x.runs.map(() => x.stops.slice(1).map(() => 0))]));   // the way back mirrors the way out
+  for (const a of asks) for (let i = Math.min(a.trip.i, a.trip.j); i < Math.max(a.trip.i, a.trip.j); i++) want.get(a.trip.service)![a.k]![i]! += a.go;
+  // both directions carry the same riders: those going out one way come back the other
+  const room = (x: BusService, k: number, i: number) => { const n = want.get(x)![k]![i]!, seats = x.runs[k]! * T.bus!.seats; return n > seats ? seats / n : 1; };
+  return { want, share: (t: BusTrip, k: number) => { let least = 1; for (let i = Math.min(t.i, t.j); i < Math.max(t.i, t.j); i++) least = Math.min(least, room(t.service, k, i)); return least; } };
 }
 
 /** Last month's slowness and cost of each directed link, hop by hop, so a stretch that was split or joined keeps its times. */
@@ -440,7 +572,7 @@ function serviceSpots(s: GameState, p: SliceParams, need: (typeof SERVICE_NEEDS)
 
 // ---- what the map and the panels ask (§5) ----
 
-export interface CellTraffic { period: Period; ratio: number; pcu: number; capacity: number; byPurpose: Record<TripPurpose, number>; crossing?: { ratio: number; delay: number } }
+export interface CellTraffic { period: Period; ratio: number; pcu: number; capacity: number; byPurpose: Record<LoadKind, number>; crossing?: { ratio: number; delay: number } }
 /** How full a road cell was last month: its busier direction and, at a crossing, all the traffic through it. Undefined off the roads. */
 export function cellTraffic(s: GameState, p: SliceParams, cell: number, period: Period): CellTraffic | undefined {
   return trafficByCell(s, p, period).get(cell);
@@ -452,7 +584,7 @@ export function trafficByCell(s: GameState, p: SliceParams, period: Period): Map
   for (const r of s.traffic.roads) {
     const capacity = T.capacity_pcu_hour[r.class] * T.hours_day[period] * T.days_month, [ahead, back] = r.pcu[k]!;
     const busy = sum(ahead!) >= sum(back!) ? ahead! : back!, pcu = sum(busy);
-    const x: CellTraffic = { period, ratio: pcu / capacity, pcu, capacity, byPurpose: Object.fromEntries(TRIP_PURPOSES.map((q, i) => [q, busy[i]!])) as Record<TripPurpose, number> };
+    const x: CellTraffic = { period, ratio: pcu / capacity, pcu, capacity, byPurpose: Object.fromEntries(LOADS.map((q, i) => [q, busy[i] ?? 0])) as Record<LoadKind, number> };
     for (const c of r.cells) if (!(out.get(c) && out.get(c)!.ratio >= x.ratio)) out.set(c, x);
   }
   for (const c of s.traffic.crossings) if (out.has(c.cell)) out.set(c.cell, { ...out.get(c.cell)!, crossing: { ratio: c.pcu[k]! / Math.max(1, c.capacity[k]!), delay: c.delay[k]! } });

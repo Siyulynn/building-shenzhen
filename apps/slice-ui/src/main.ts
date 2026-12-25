@@ -23,7 +23,7 @@ import {
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
-import { BUILD_TOOLS, applyPlan, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
+import { BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
 import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
@@ -36,6 +36,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
+import { MAX_LINE_FLEET } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_1984_PATH = 'data/saves/shenzhen-1984-01-checkpoint.json';
@@ -112,10 +113,19 @@ function clearBuildRefusal(): void {
   x = rest;
 }
 
+const cleared = (y: Session): Session => { const { error: _error, ...rest } = y; return rest; };
 function gesture(from: Cell, to: Cell, done: boolean): void {
   if (draft?.suspended || opening || editor) return;
   if (!draft) clearBuildRefusal();
   delete ui.accessStart;
+  if (ui.tool === 'bus') {                               // a click puts a stop on the nearest road, or takes it away
+    if (!done) return;
+    const stops = toggleStop(x, ui.opts.stops ?? [], [to.x, to.y]);
+    if (stops) ui.opts.stops = stops;
+    x = stops ? cleared(x) : { ...x, error: { what: T.busNoRoad } };
+    render();
+    return;
+  }
   draft = createDraft(ui.tool, [from.x, from.y], [to.x, to.y]);
   if (done) commit(preview(x, ui.opts, draft));
   else render();
@@ -437,6 +447,7 @@ function render(): void {
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
   const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, plan,
+    ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
@@ -713,6 +724,21 @@ document.addEventListener('click', (e) => {
       map.focusArea(Number(d.id));
       break;
     case 'use': ui.opts.use = d.use as LandUse; break;
+    case 'busNewFleet': ui.opts.fleet = Math.max(1, Math.min(MAX_LINE_FLEET, (ui.opts.fleet ?? 3) + Number(d.d))); break;
+    case 'busClear': delete ui.opts.stops; break;
+    case 'busOpen': {
+      const plan = openLine(cleared(x), ui.opts.stops ?? [], ui.opts.fleet ?? 3);
+      x = applyPlan(cleared(x), plan);
+      if (plan.kind === 'actions') delete ui.opts.stops;
+      break;
+    }
+    case 'busFleet': {
+      const line = busesNow(x).lines.find((l) => l.id === Number(d.line));
+      if (line) x = changeLine(cleared(x), line.id, { fleet: line.fleet + Number(d.d) });
+      break;
+    }
+    case 'busActive': x = changeLine(cleared(x), Number(d.line), { active: d.on === '1' }); break;
+    case 'busRemove': x = changeLine(cleared(x), Number(d.line), 'remove'); break;
     case 'roadClass': ui.opts.roadClass = d.cls as RoadClass; break;
     case 'intensity': ui.opts.intensity = d.tier as Intensity; break;
     case 'housingFor': ui.opts.housing = d.for as HousingFor; break;

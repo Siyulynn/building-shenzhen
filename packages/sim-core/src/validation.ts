@@ -33,6 +33,11 @@ export type ValidationCode =
   | 'zone_protected'
   | 'zone_use_reserved'
   | 'cell_protected_site'
+  | 'bus_stops_count'
+  | 'bus_stop_off_road'
+  | 'bus_stops_not_joined'
+  | 'bus_fleet_range'
+  | 'bus_money'
   | 'gate_locked';
 
 /** What a refusal is about: a cell, a zone, an order, a land-cover class, or a pair of numbers. */

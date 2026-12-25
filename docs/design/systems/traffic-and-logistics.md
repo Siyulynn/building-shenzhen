@@ -288,7 +288,8 @@ Each step leaves the game playable. A step is shown before it is felt.
 |---|---|---|
 | 1 | Journeys to work, school, services and the gateways on the real roads; rush-hour map; how people get to work | Built |
 | 2 | Traffic is felt: slow roads limit jobs, services and deliveries; widening relieves them | Built |
-| 3 | Bus lines (§3.2, §4.3) and better crossings (§3.1) | Next |
+| 3a | Bus lines (§3.2, §4.3), and who has a bicycle | Built |
+| 3b | Better crossings (§3.1) | Next |
 | 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | |
 
 **Step 1** is [`traffic.ts`](../../../packages/sim-core/src/traffic.ts), gated by `params.traffic`, at the tail of tick step 9. It writes `state.traffic`. Next month's choice between bicycle and ride uses last month's times. Every number in `params.traffic` is a placeholder.
@@ -300,7 +301,7 @@ Where it differs from the sections above, on purpose:
 - **Barriers.** Inside one area, places whose roads don't join are walked between over dry land. Water and tidal flats stop people, and also stop a place from using a road on the far bank.
 - **Work (§4.2).** Pairs come from the jobs already held. Within a pair of areas, people are spread so homes and jobs keep their proportions and nearer pairs are likelier.
 - **Modes (§4.3).** On foot below 1 km, then bicycle or a ride in a work-unit van. Loads are fractions of a trip; whole trips matter once seats are counted.
-- **Not counted yet:** bus vehicles, arriving migrants, Spring Festival travel and unserved trips.
+- **Not counted yet:** arriving migrants, Spring Festival travel and unserved trips.
 
 **Step 2** is `params.traffic.felt`; without it traffic is shown only. Last month's jams act on this month:
 
@@ -316,3 +317,26 @@ Where it differs from the sections above, on purpose:
 - **Jobs in the same area are still filled first** (§4.3 wants one match for all): that is the local preference, and areas are 2 to 6 km wide.
 - **The area pairs' times** run from the road nearest each area's middle, as the services' distances already did, not between access points.
 - **Building materials** are not held up by jams yet; that belongs with freight reservations in step 4.
+
+**Step 3a** is [`buses.ts`](../../../packages/sim-core/src/buses.ts) and the bus parts of `traffic.ts`, under `params.traffic.bus`. A city without lines plays as if the block were absent. Every number is a placeholder except the range of fares (`phase1.transport.fares_1981`).
+
+| What | Rule |
+|---|---|
+| Bicycles | `bike_share` says who has one: 70% of settled people, 30% of migrants. The rest walk trips longer than 1 km, or take a van or a bus |
+| Vans and minibuses | ¥0.05 a km. At ¥0.02 they carried almost everyone without a bicycle |
+| A line | 2 to 12 stops on city roads and 1 to 60 buses. Paths are found every month by last month's times; a cut road stops the line |
+| Trips | `floor(buses × minutes ÷ round trip)` each way, by period. Half the gap between buses is the wait |
+| Riders | Up to 800 m on foot to a stop. Own way, van and bus compete by minutes, with fares counted at half the wage. Commuters and pupils pay half the fare |
+| Seats | 60 a bus. On a stretch with too few, everyone who asked gets the same share, there and back. The others go as they would without the bus |
+| On the road | Each trip loads the road, full or empty. Riders load nothing |
+| What it changes | Fewer bicycles and vans in a jam, a shorter way to work (mood), nearer jobs and services in other areas |
+| Money | A bus costs ¥40,000 from money for projects. Six staff at the state wage and ¥300 a month run it. Fares are revenue in the same month |
+
+Where it differs from the sections above, on purpose:
+
+- **Stops are road cells**, not access points: the player clicks the road.
+- **One bus per journey.** There are no transfers yet.
+- **Fares are not taken from household budgets.** Those budgets do not yet pay for travel of any kind.
+- **Spare buses.** Buses taken off a line stay with the city and go out again for free.
+- **The area pairs' times** count the minutes a bus saves over a bicycle, for the share of riders who find a seat.
+- **No line at the start.** The town had two routes and twelve buses in 1979 (`phase1.transport.bus_fleet_1979`), and the scripted runs open none, so the calibrated history has no buses.

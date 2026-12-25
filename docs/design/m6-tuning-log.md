@@ -1334,3 +1334,34 @@ Historical policy, January 1979 to the 1984 visit. From the 19th month a script 
 - **The history checks hold:** 22 of 22 on seeds 1–4. The hard yearly choice check gives 4, 4, 3 and 3 years of 4, as before.
 - **Seed 1 now fails its 1981 review by a hair:** 0.5999 against a pass mark of 0.6, from 0.602 before, because exports are about 1% lower. The year after a failed review brings fewer investors and a smaller grant, so part of seed 1's lower 1983 output comes from that, and its final reserve falls from ¥5.25M to about ¥4.9M. Seeds 2 to 6 pass and fail the same reviews as before.
 - **Road capacities rose** from 150, 500 and 1,600 to 200, 900 and 2,400 car units an hour each way: with the first guesses the old town ran at six times its capacity. They are still placeholders.
+
+## Buses, and who has a bicycle (traffic-and-logistics §8, step 3a)
+
+With a bicycle for everyone, a new bus line of any length carried 17 to 50 commuters: cycling 3 km takes 16 minutes and costs nothing. So only some people have one now. The one figure on record is 168 bicycles per 100 worker households in 1985 (`phase2.sol.durables_bicycle.1985`, not verified by a person). 70% of settled people and 30% of migrants is a guess in line with it.
+
+Vans at ¥0.02 a km then carried 16,400 commuters in the historical run, so the fare rose to ¥0.05. They now carry about 4,400 at the end of 1983.
+
+| Historical, felt | Everyone cycles | `bike_share` |
+|---|---:|---:|
+| 1983 output, seed 1, ¥M | 89.25 | 89.48 |
+| Mean way to work at the end of 1983, minutes | 18 | 28 |
+| On foot, by bicycle, by van, % | 47, 45, 8 | 70, 24, 6 |
+| Extra minutes to work in Luohu, mid-1983 | 7.5 | 2.1 |
+| Goods held up in Luohu, mid-1983, % | 16 | 11 |
+
+- **The jam costs less:** about 0.4% of 1983 output, where it was 0.6% to 1.5%, because fewer bicycles fill the old-town track.
+- **Seed 1 passes its 1981 review again** (0.601 against 0.6), so the 1984 checkpoint is back to a standing of 79 and a reserve of ¥5.24M. Seeds 2 to 6 pass and fail the same reviews as before.
+- **The history checks hold:** 22 of 22 on seeds 1–4. The hard yearly choice check gives 4, 4, 3 and 3 years of 4, as before.
+
+Lines opened in the middle of 1981, four buses each, at the end of 1983 (seed 1):
+
+| Line | Riders a month | Fullest stretch | Fares, ¥ a month | Crews and upkeep, ¥ a month |
+|---|---:|---:|---:|---:|
+| Aggressive: Luohu crossing to Sungang, 7.8 km, 11 stops | 32,500 | 61% | 4,260 | about 3,900 |
+| Aggressive: a 1.0 km line | 0 | 0% | 0 | about 3,900 |
+| Historical: 4.1 km, 7 stops | 19,000 | 41% | 1,810 | about 3,900 |
+| Historical: 1.8 km, 4 stops | 3,400 | 1% | 160 | about 3,900 |
+
+- **Length and place decide it.** A long line between homes and jobs about pays its running costs. A short one runs empty, because walking is as quick.
+- **Buses compete with roads for money.** Three lines of four buses cost the historical run ¥480,000 and put off widening the old town, so its jam lasted longer.
+- **Buses barely move city output**: 0.3% less with three lines in the historical run, 1.5% less with five, because of the later road. Their gain is a shorter way to work and mood: three lines took the aggressive run from 0.583 to 0.590.

@@ -6,7 +6,8 @@ import { cellsOfRuns, expandPath, liveOrder, needsBridge, type GameState, type P
 import { cellCentrePlan, cellFromIndex, cellIndex } from '@sz/spatial';
 import type { Session } from './controller.js';
 import { queueFeedback, type Placement } from './placement.js';
-import type { Plan, XY } from './tools.js';
+import { busesNow, type Plan, type XY } from './tools.js';
+import type { BusInk } from './map.js';
 import {
   USE_COLOR, constraintContext, floorSpread, isBuildable, overlayRgba, villageFloors, zoneName,
   type HistoricalPlan, type OverlayLayer, type RGBA,
@@ -55,6 +56,7 @@ function actionCells(s: GameState, queue: readonly PlayerAction[], actions: read
 }
 
 export interface SceneInputs {
+  buses?: readonly number[];   // draw the bus lines, and these stops of a line being drawn
   suggestion?: Placement | null;
   review?: { points: readonly XY[]; path: readonly XY[]; hoverPath: readonly XY[]; attach?: XY };
   layer: OverlayLayer; guide: boolean; selected: { x: number; y: number } | null; plan: Plan | null; previewCells?: readonly number[];
@@ -139,6 +141,7 @@ export function drawReview(s: GameState, r: ReviewInk,
 }
 
 /** Everything map.ts draws, from the session and the UI's choices. */
+export const BUS_COLOR = ['#1f5f9e', '#7a3f98', '#b3541e', '#2b7a5b', '#a83264', '#5b6b1f'] as const;
 export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const s = x.state, k = constraintContext(s, slice);
   const floor = floorSpread(s, slice);
@@ -195,6 +198,10 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
     floor, floorUse,
     zoneLabels,
     villages: villageFloors(s),
+    buses: ui.buses ? [...busesNow(x).lines.map((l, i): BusInk => {
+      const month = s.traffic?.buses?.find((m) => m.line === l.id), was = s.buses?.lines.find((q) => q.id === l.id);
+      return { stops: l.stops, color: l.active && !month?.severed ? BUS_COLOR[i % BUS_COLOR.length]! : '#8a8578', ...(month && was && month.path.length ? { path: month.path } : {}) };
+    }), ...(ui.buses.length ? [{ stops: ui.buses, color: '#a6221e', draft: true }] : [])] : [],
   };
 }
 export type { RGBA };

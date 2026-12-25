@@ -13,6 +13,7 @@ import type { EventContent } from './events.js';
 import type { PowerState } from './power.js';
 import type { Modifier } from './modifiers.js';
 import { cloneTraffic, type TrafficState } from './traffic-state.js';
+import { cloneBuses, type BusState } from './buses.js';
 import { cloneOrder, type CellWork, type WorksPace, type PlacedStructure, type StructureKind, type WorksOrder } from './works.js';
 
 export interface LocalizedString { zh: string; en: string }
@@ -193,7 +194,11 @@ export type PlayerAction =
   | { type: 'set_works_paused'; order: number; paused: boolean }
   | { type: 'set_works_priority'; order: number; priority: Priority }
   | { type: 'set_works_crews'; order: number; crews: number }          // R11.2: this order's monthly crew allocation
-  | { type: 'set_works_pace'; order: number; pace: WorksPace };        // R9 (§5.6): re-prices the unworked units
+  | { type: 'set_works_pace'; order: number; pace: WorksPace }         // R9 (§5.6): re-prices the unworked units
+  // traffic-and-logistics §3.2: stops are road cells in the order the bus serves them
+  | { type: 'create_bus_line'; stops: number[]; fleet: number }
+  | { type: 'edit_bus_line'; line: number; stops?: number[]; fleet?: number; active?: boolean }
+  | { type: 'remove_bus_line'; line: number };
 export type SubStep = 0 | 1 | 2;
 export interface ActionLogEntry { date: YM; subStep: SubStep; action: PlayerAction }
 
@@ -238,6 +243,7 @@ export interface GameState {
   nextFirmId: number;
   needs?: NeedsState;         // needs-and-mood §5; absent until the first month, and in older saves
   traffic?: TrafficState;     // traffic-and-logistics §8: last month's journeys; absent until the first month, and in older saves
+  buses?: BusState;           // traffic-and-logistics §3.2: the city's bus lines; absent until the first one
   fiscal: FiscalState;        // M4 (§5.6)
   servicedLand: CellRuns;     // serviced cells (三通一平), sorted runs
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
@@ -513,6 +519,7 @@ export function cloneState(s: GameState): GameState {
       ...(p.living ? { living: { ...p.living, month: { ...p.living.month } } } : {}) })),
     ...(s.needs ? { needs: { start: s.needs.start.map((x) => ({ ...x })) } } : {}),
     ...(s.traffic ? { traffic: cloneTraffic(s.traffic) } : {}),
+    ...(s.buses ? { buses: cloneBuses(s.buses) } : {}),
     blocks: s.blocks.map((b) => ({ ...b, cohorts: b.cohorts.map((c) => ({ ...c })), events: [...b.events],
       rightsSummary: b.rightsSummary.map((r) => ({ ...r })) })),
     villagePlots: s.villagePlots.map((v) => ({ ...v })),

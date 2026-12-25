@@ -6,6 +6,9 @@ export const PERIODS = ['peak', 'off_peak'] as const;
 export type Period = (typeof PERIODS)[number];
 export const TRIP_PURPOSES = ['work', 'school', 'goods', 'leisure'] as const;   // leisure: clinics, parks, shops and culture
 export type TripPurpose = (typeof TRIP_PURPOSES)[number];
+/** What fills a road: the journeys by purpose, and the buses themselves. */
+export const LOADS = [...TRIP_PURPOSES, 'bus'] as const;
+export type LoadKind = (typeof LOADS)[number];
 export const TRAVEL_MODES = ['walk', 'bike', 'ride'] as const;
 export type TravelMode = (typeof TRAVEL_MODES)[number];
 
@@ -15,7 +18,17 @@ export interface AccessPoint { id: number; cell: number; area?: number; zone?: n
 export interface RoadLoad { cells: number[]; class: RoadClass; pcu: number[][][]; slow: number[][] }   // slow[period][direction]: time ÷ free time
 export interface CrossingLoad { cell: number; pcu: number[]; capacity: number[]; delay: number[] }       // by period; delay in minutes
 /** An area's residents on their way to work: their mean minutes one way, how they travel, and jobs no way leads to. */
-export interface CommuteRow { area: number; workers: number; minutes: number; by: Record<TravelMode, number>; cutOff: number }
+export interface CommuteRow { area: number; workers: number; minutes: number; by: Record<TravelMode, number> & { bus?: number }; cutOff: number }
+/**
+ * A bus line's finished month (§4.3). By period: `runs` are departures each way, `wait` and `cycle` are minutes, and
+ * `path` is the road from the first stop to the last. `full` is the busiest stretch's riders ÷ seats, `refused` those
+ * who found no room. No runs and `severed` when no road joins the stops any more.
+ */
+export interface LineMonth {
+  line: number; severed?: true; path: number[];
+  runs: number[]; wait: number[]; cycle: number[];
+  riders: number; refused: number; full: number; fares: number;
+}
 export interface TrafficState {
   nextAccessId: number; access: AccessPoint[];
   roads: RoadLoad[]; crossings: CrossingLoad[];
@@ -24,11 +37,15 @@ export interface TrafficState {
   late: { area: number; minutes: number }[];
   /** The share of a point's goods for a gateway that jams let through; only shares below 1 are kept. */
   delivery: { at: number; gateway: string; share: number }[];
+  /** Absent while the city runs no buses, as is `saved`: the mean minutes a bus takes off the way between two areas, by period. */
+  buses?: LineMonth[];
+  saved?: { from: number; to: number; minutes: number[] }[];
 }
 
 export function cloneTraffic(t: TrafficState): TrafficState {
   // the month's records are replaced whole, never edited
-  return { ...t, access: [...t.access], roads: [...t.roads], crossings: [...t.crossings], commute: [...t.commute], delivery: [...t.delivery], late: [...t.late] };
+  return { ...t, access: [...t.access], roads: [...t.roads], crossings: [...t.crossings], commute: [...t.commute], delivery: [...t.delivery], late: [...t.late],
+    ...(t.buses ? { buses: [...t.buses] } : {}), ...(t.saved ? { saved: [...t.saved] } : {}) };
 }
 
 const hopKey = (a: number, b: number) => 2 * pairKey(a, b) + (a < b ? 0 : 1);

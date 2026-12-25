@@ -4,7 +4,7 @@
   "quarters": 21,
   "content": {
     "areas_sha256": "f423571e4385d62744bdb531d53fcf6ca1fac1f8f48dd2074ea704877f01456a",
-    "params_sha256": "3aefe5c0f395f12fc31b4ac243080cea12ac98bb9088f493cd40e81154d72884",
+    "params_sha256": "09478c755a279ab896ae037dd8576c118d8b10a8efdda71fe7f0a823d8f24a21",
     "precedents_sha256": "d54f17661a4348d98d655754b9e42dea47173e09d8f6d19566de79d2094104f4",
     "investors_sha256": "adc3094d4f690a30c2fb3f684ea30e2695beb29e9c7cf9c1932ec44e967e97ae",
     "landcover_sha256": "c7fd327f5dbfa00560476e55c63508a5888d098533bfca0e8ce0488d99507650",
@@ -79,7 +79,7 @@
       "migrants": 2594,
       "firmJobs": 2019,
       "gdp": 14235153,
-      "exports": 3387826,
+      "exports": 3387825,
       "revenue": 3513716,
       "obligationsPaid": 1835895,
       "projectSpend": 274000,
@@ -133,7 +133,7 @@
       "migrants": 5640,
       "firmJobs": 4461,
       "gdp": 22246068,
-      "exports": 17775837,
+      "exports": 17775836,
       "revenue": 3775368,
       "obligationsPaid": 1771394,
       "projectSpend": 118800,
@@ -168,8 +168,8 @@
       "customsYear": 44746,
       "customsShare": 0.0119,
       "importsUsdYear": 0,
-      "forexEarnedUsdYear": 1185058,
-      "forexUsd": 1485206,
+      "forexEarnedUsdYear": 1185057,
+      "forexUsd": 1485205,
       "bankShareYear": 0,
       "wageMonth": 93.5828,
       "shedBeds": 556,
@@ -187,7 +187,7 @@
       "migrants": 5108,
       "firmJobs": 4626,
       "gdp": 24265071,
-      "exports": 25709156,
+      "exports": 25709154,
       "revenue": 3899238,
       "obligationsPaid": 2220906,
       "projectSpend": 0,
@@ -200,7 +200,7 @@
       },
       "gdpSectorYear": {
         "primary": 3700743,
-        "secondary": 9936984,
+        "secondary": 9936983,
         "tertiary": 10627345,
         "construction": 2230562
       },
@@ -223,7 +223,7 @@
       "customsShare": 0.0166,
       "importsUsdYear": 0,
       "forexEarnedUsdYear": 1713943,
-      "forexUsd": 3199149,
+      "forexUsd": 3199148,
       "bankShareYear": 0,
       "wageMonth": 111.7131,
       "shedBeds": 0,
@@ -241,7 +241,7 @@
       "migrants": 4978,
       "firmJobs": 4626,
       "gdp": 27105116,
-      "exports": 26097061,
+      "exports": 26097058,
       "revenue": 3052476,
       "obligationsPaid": 2152801,
       "projectSpend": 0,
@@ -277,7 +277,7 @@
       "customsShare": 0.0214,
       "importsUsdYear": 0,
       "forexEarnedUsdYear": 1739803,
-      "forexUsd": 4938952,
+      "forexUsd": 4938951,
       "bankShareYear": 0,
       "wageMonth": 133.1263,
       "shedBeds": 0,
@@ -575,7 +575,7 @@
       "items": [
         {
           "indicator": "exports_usd",
-          "value": 17398040,
+          "value": 17398039,
           "score": 0.2023
         },
         {
@@ -611,8 +611,8 @@
     },
     "forex": {
       "burnedUsd": 0,
-      "earnedUsd": 4898952,
-      "quotaUsd": 4938952
+      "earnedUsd": 4898951,
+      "quotaUsd": 4938951
     },
     "bankShare": 0,
     "briefingLoan": 0,

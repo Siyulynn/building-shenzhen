@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, PERIODS, TRIP_PURPOSES, cellTraffic,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busUpkeep, cellTraffic,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -12,7 +12,7 @@ import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
-import { BUILD_TOOLS, TOOLS, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
+import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
@@ -377,6 +377,7 @@ const GLYPH: Readonly<Record<Tool, string>> = {
   power: 'M14 2L4 14H11L9 22L20 9H13Z',
   station: 'M2 21V4H6V13L13 8V13L21 8V21ZM6 17H9M14 17H17',
   facility: 'M3 21H21M3 9L12 3L21 9ZM6 9V21M12 9V21M18 9V21',
+  bus: 'M4 4H20V17H4ZM4 11H20M12 4V11M7 17V20M17 17V20M7 14H8M16 14H17',
 };
 const toolIcon = (tool: Tool) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[tool]}"/></svg>`;
 
@@ -541,7 +542,32 @@ export function renderFlyout(v: View): string {
       body += structureNumbers(v, structures[k === 'power' ? 'power_substation' : 'power_station'], k);
     }
   }
+  else if (k === 'bus') body += busPanel(v);
   return `<h3>${t(S.TOOL[k]!)}</h3>${body}`;
+}
+
+/** traffic-and-logistics §5: the line being drawn, then each line with its riders and its money. */
+function busPanel(v: View): string {
+  const t = tx(v.lang), tr = row(v.lang), s = v.x.state, B = v.slice.params.traffic?.bus;
+  if (!B) return '';
+  const { lines, spare } = busesNow(v.x), stops = v.ui.opts.stops ?? [], fleet = v.ui.opts.fleet ?? 3, on = v.x.mode === 'turn';
+  const step = (act: string, id: string, n: number) => `<button data-act="${act}" ${id} data-d="-1" ${n > 1 && on ? '' : 'disabled'} aria-label="−1">−</button> <b>${num(n)}</b> <button data-act="${act}" ${id} data-d="1" ${on ? '' : 'disabled'} aria-label="+1">+</button>`;
+  const lineOf = (l: BusLine): string => {
+    const m = s.traffic?.buses?.find((x) => x.line === l.id), id = `data-line="${l.id}"`;
+    const month = !m ? `<div class="hint">${t(S.T.busFirst)}</div>` : m.severed ? `<div class="hint down">${t(S.T.busSevered)}</div>` : `<table class="params">
+      ${tr(S.T.busRiders, num(m.riders))}${m.refused > 0 ? tr(S.T.busRefused, num(m.refused)) : ''}${tr(S.T.busFull, pct(m.full))}${tr(S.T.busWait, m.runs[0]! > 0 ? m.wait[0]!.toFixed(0) : '–')}
+      ${tr(S.T.busMoney, yuan(m.fares - busUpkeep(s, v.slice.params, s.buses?.lines.find((x) => x.id === l.id)?.fleet ?? l.fleet)))}</table>`;
+    return `<div class="busline"><div><b>${t(l.name)}</b> · ${num(l.stops.length)} ${t(S.T.busStopCount)}</div>
+      <div>${t(S.T.busFleet)} ${step('busFleet', id, l.fleet)}</div>${l.active ? month : ''}
+      <div class="opts">${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
+      <button data-act="busRemove" ${id} ${on ? '' : 'disabled'}>${t(S.T.busRemove)}</button></div></div>`;
+  };
+  return `<div class="busline"><div><b>${t(S.T.busNew)}</b> · ${t(S.T.busHow)}</div><table class="params">
+      ${tr(S.T.busStops, `${num(stops.length)} / ${MAX_BUS_STOPS}`)}${tr(S.T.busPrice, yuan(Math.max(0, fleet - spare) * B.price))}${tr(S.T.busRun, yuan(busUpkeep(s, v.slice.params, fleet)))}</table>
+    <div>${t(S.T.busFleet)} ${step('busNewFleet', '', fleet)}</div>
+    <div class="opts"><button data-act="busOpen" ${stops.length >= 2 && on ? '' : 'disabled'}>${t(S.T.busOpen)}</button><button data-act="busClear" ${stops.length ? '' : 'disabled'}>${t(S.T.busClear)}</button></div></div>
+    <div class="muted">${t(S.T.busLines)}${spare > 0 ? ` · ${t(S.T.busSpare)} ${num(spare)}` : ''}</div>${lines.length ? lines.map(lineOf).join('') : `<div class="hint">${t(S.T.busNone)}</div>`}
+    <div class="hint">${t(S.T.busHint)}</div>`;
 }
 
 function connection(p: Placement, lang: Lang): string {
@@ -688,7 +714,7 @@ function trafficBlock(v: View, cell: number): string {
   const line = (label: L, of: (c: CellTraffic) => number | undefined) => `<tr><td>${t(label)}</td>${by.map((c) => { const n = of(c!); return `<td class="n">${n === undefined ? '' : pct(n)}</td>`; }).join('')}</tr>`;
   return `<div class="muted">${t(S.T.trafficTitle)}</div><table class="multi"><tr><td></td><td class="n">${t(S.T.trafficPeak)}</td><td class="n">${t(S.T.trafficOff)}</td></tr>
     ${line(S.T.trafficFull, (c) => c.ratio)}${by[0].crossing ? line(S.T.trafficCrossing, (c) => c.crossing?.ratio) : ''}
-    ${TRIP_PURPOSES.map((q) => line(S.TRIP[q]!, (c) => c.byPurpose[q] / c.capacity)).join('')}</table>
+    ${LOADS.filter((q) => q !== 'bus' || by.some((c) => c!.byPurpose.bus > 0)).map((q) => line(S.TRIP[q]!, (c) => c.byPurpose[q] / c.capacity)).join('')}</table>
     <div class="muted">${t(S.T.trafficHint)}</div>`;
 }
 
@@ -928,7 +954,7 @@ function commuteBlock(v: View): string {
   const share = (n: number, workers: number) => pct(n / workers);
   return `<h2>${t(S.T.commuteTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
     ${line(S.T.commuteMinutes, (c) => c.minutes * c.workers, (n, w) => num(n / w))}${line(S.T.commuteWalk, (c) => c.by.walk, share)}${line(S.T.commuteBike, (c) => c.by.bike, share)}
-    ${line(S.T.commuteRide, (c) => c.by.ride, share)}${all.some((c) => c.cutOff > 0) ? line(S.T.commuteCut, (c) => c.cutOff, (n) => num(n)) : ''}</table>${jamBlock(v)}`;
+    ${line(S.T.commuteRide, (c) => c.by.ride, share)}${all.some((c) => c.by.bus !== undefined) ? line(S.T.commuteBus, (c) => c.by.bus ?? 0, share) : ''}${all.some((c) => c.cutOff > 0) ? line(S.T.commuteCut, (c) => c.cutOff, (n) => num(n)) : ''}</table>${jamBlock(v)}`;
 }
 
 /** traffic-and-logistics §8: what jams cost, here and in the city. */

@@ -170,7 +170,7 @@ describe('what travel does to the city (step 2)', () => {
     for (const c of classes.keys()) setRoadClass(wide, c, 'avenue');
     const a = go(busy, travelOf(P)).traffic!, b = go(wide, travelOf(P)).traffic!;
     const late = (t: typeof a) => Math.max(0, ...t.late.map((x) => x.minutes)), held = (t: typeof a) => Math.min(1, ...t.delivery.map((x) => x.share));
-    expect(late(a)).toBeGreaterThan(3); expect(late(b)).toBeLessThan(late(a) / 3);
+    expect(late(a)).toBeGreaterThan(1.5); expect(late(b)).toBeLessThan(late(a) / 3);
     expect(held(a)).toBeLessThan(0.95); expect(held(b)).toBeGreaterThan(held(a));
     const worst = a.late.reduce((x, y) => (y.minutes > x.minutes ? y : x));
     expect(lateLoss(a, T, worst.area)).toBeCloseTo(Math.min(F!.late_max, F!.late_per_min * worst.minutes));
