@@ -73,6 +73,23 @@ export function legaliseFloor(s: GameState, area: number, m2: number): number {
   return m2 - left;
 }
 
+/** village-choice §3: pull down up to `m2` of an area's village floor that is not up to code, in cohort order; returns how much. */
+export function clearFloor(s: GameState, area: number, m2: number): number {
+  let left = m2;
+  for (const b of s.blocks) {
+    if (b.area !== area) continue;
+    for (const c of b.cohorts) {
+      if (left <= 0) break;
+      if (!upgradable(c)) continue;
+      const n = Math.min(left, c.m2);
+      c.m2 -= n; left -= n;
+      b.events.push({ date: s.date, kind: 'demolish', use: c.use, m2: n, builder: c.builder ?? 'village_household' });
+    }
+    b.cohorts = b.cohorts.filter((c) => c.m2 > 0);
+  }
+  return m2 - left;
+}
+
 export const underConstructionM2 = (b: BlockStock) =>
   b.cohorts.reduce((s, c) => s + (c.stage === 'under_construction' ? c.m2 : 0), 0);
 

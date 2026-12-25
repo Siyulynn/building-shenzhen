@@ -290,7 +290,7 @@ Each step leaves the game playable. A step is shown before it is felt.
 | 2 | Traffic is felt: slow roads limit jobs, services and deliveries; widening relieves them | Built |
 | 3a | Bus lines (§3.2, §4.3), and who has a bicycle | Built |
 | 3b | Better crossings (§3.1) | Shelved until a crossing holds traffic up, by the project owner on 2026-12-25 |
-| 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | |
+| 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | Shelved until the game runs past 1984, by the project owner on 2026-12-25 |
 
 **Limits measured before January 1984** (2026-12-25; figures in the [tuning log](../m6-tuning-log.md)):
 

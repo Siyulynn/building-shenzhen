@@ -1384,3 +1384,21 @@ Measured on 2026-12-25 at 1276305, with throwaway probes over 21 quarters. No pa
 
 - **Goods:** the aggressive run left exports behind in 12 months, up to 4,466 tonnes. Luohu had room, so the road to it was the limit. No firm's goods came from an area without a road.
 - **Holiday trains:** about 38,000 migrants in mid-1983, of whom 60% go home, is about 23,000 people. The railway sent 3.85 million in 1983 (`phase2.transport.rail_passengers_sent.1983`, citywide, sourced, not verified), about 320,000 a month. That covers every direction, and the festival rush is shorter than a month, so it shows room on average, not on the worst day.
+
+## The village choice
+
+The village with the most illegal floor, Shenzhen market town, at the start of 1982 in the historical run, with ¥2M added to every case so money is equal. 5,700 to 6,900 m² of rooms were illegal. Averages of seeds 1–3 ([rules](systems/village-choice.md)).
+
+| | Leave | Improve | Clear now | Rehouse first |
+|---|---:|---:|---:|---:|
+| Price, ¥ | 0 | 388,000 | 78,000 | 194,000 |
+| People left without a room | 0 | 0 | 693 | 0 |
+| Rent there after 6 months, ¥ a m² | 5.7 | 5.8 | 8.5 | 5.8 (still waiting) |
+| Rent there after a year | 8.0 | 7.9 | 10.3 | 8.0 |
+| Scrutiny after 6 months | 16.1 | 15.8 | 19.9 | 16.1 |
+| Illegal share of village floor, city, after two years | 20.2% | 18.1% | 19.0% | 19.0% |
+
+- **Rehousing needs the player to act.** With nobody zoning rooms for it, it was still waiting after six months on all three seeds and after a year on one, and then moved 483 to 1,708 people, because the village had filled up meanwhile.
+- **One village barely moves the city.** Output, jobs and reviews are within the noise of the draws. The choice is felt in that village's rents, in who stays and in scrutiny.
+- **Clearing doesn't lower the area's mood.** It rises by about 0.003, because the unhappiest leave or crowd in elsewhere. Mood alone therefore can't tell the player who was hurt, so the panel counts the people.
+- **Nothing moves in runs that don't use it.** The goldens change only in their content hashes.

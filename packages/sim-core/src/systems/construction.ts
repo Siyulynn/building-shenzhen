@@ -34,7 +34,7 @@ export function construction(p: SliceParams, pool = false, buildable?: Buildable
   return (ctx: TickContext): void => {
     const s = ctx.state;
     const vb = p.village_build;
-    const alloc = pool ? allocatePool(ctx, p, works) : undefined;
+    const alloc = pool ? allocatePool(ctx, p, works, works?.network) : undefined;
     if (pool) refreshServicedShares(s, buildable);       // site preparation finished this month counts at once (§5.6)
     for (const b of s.blocks) {
       // 1. work on every cohort under construction; completions when the work is done (§5.5). From the pool, a
@@ -65,7 +65,7 @@ export function construction(p: SliceParams, pool = false, buildable?: Buildable
       const market = s.housing.find((m) => m.area === b.area);
       const plot = s.villagePlots.find((v) => v.area === b.area);
       const villagers = s.pops.find((g) => g.area === b.area && g.kind === 'villager')?.size ?? 0;
-      if (market && plot && plot.footprintM2 > 0 && villagers > 0) {
+      if (market && plot && plot.footprintM2 > 0 && villagers > 0 && s.date >= (plot.noBuildUntil ?? 0)) {
         const value = market.rent * Math.min(1, market.crowding) * vb.horizon_months;
         const cost = vb.build_cost_per_m2;
         const risk = vb.p_enforce[s.policy.enforcement] * cost;

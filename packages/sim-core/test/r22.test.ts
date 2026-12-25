@@ -85,7 +85,7 @@ describe('R22: spare money upgrades village floor', () => {
     let t = once(s, [commit(area)]);
     const x = t.fiscal.projects.at(-1)!;
     expect(x).toMatchObject({ kind: 'village_upgrade', area, m2: illegal, budget: illegal * pp.budget_per_m2! });
-    expect(() => once(t, [commit(area)])).toThrow(/already has a village upgrade/);
+    expect(() => once(t, [commit(area)])).toThrow(/already has a village project/);
     for (let k = 0; k < 24 && t.fiscal.projects.find((q) => q.id === x.id)!.stage !== 'done'; k++) {
       const before = upgradableM2(t, area), share = realIllegalShare(t);
       t = once(t, []);

@@ -827,7 +827,12 @@ document.addEventListener('click', (e) => {
       return act({ type: 'draw_credit', amount });
     }
     case 'repayLoan': return act({ type: 'repay_loans', amount: Number(d.amount) });   // R22 (§5.6)
-    case 'villageUpgrade': return act({ type: 'commit_project', template: 'project.village_upgrade', area: Number(d.area) });
+    case 'villageProject': return act({ type: 'commit_project', template: d.template!, area: Number(d.area) });
+    case 'villageOpen':
+      ui.area = Number(d.area); ui.drawer = 'population';
+      render();
+      document.getElementById('village-choice')?.scrollIntoView({ block: 'start' });
+      return;
     case 'pauseOrder': return act({ type: 'set_works_paused', order: Number(d.id), paused: d.paused === '1' });
     case 'orderCrews': {
       // R13 B2: one allocation per order in the queue; a second click replaces the first instead of stacking

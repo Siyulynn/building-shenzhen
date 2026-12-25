@@ -44,3 +44,20 @@
   kind: village_upgrade
   target: area
   claims: []                             # a game mechanic, not a named historical programme
+
+# docs/design/systems/village-choice.md: extra rooms built outside the rules come down; the villagers' own houses stay
+- id: project.village_clearance
+  name: { zh: 清拆违建, en: Clear illegal rooms }
+  kind: village_clearance
+  target: area
+  claims:
+    - { id: phase1.land.private_building_pause_1980, use: design_note }
+    - { id: phase1.land.village_house_rule_1982, use: design_note }
+    - { id: phase1.land.qingshuihe_unauthorized_1984, use: design_note }
+
+- id: project.village_rehousing
+  name: { zh: 先安置后清拆, en: "Rehouse tenants, then clear" }
+  kind: village_clearance
+  target: area
+  claims:
+    - { id: phase1.land.village_house_rule_1982, use: design_note }

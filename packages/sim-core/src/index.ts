@@ -38,7 +38,7 @@ export {
   createFirm, firmTerms, importsUsd, importsYuan, inTaxHoliday, orderFactor, postFirmJobs, prospectiveShare, sizeOffer, utilityShare, utilityShares, type FirmOffer, type FirmSite,
 } from './systems/industry.js';
 export { offerProjectLoan } from './systems/finance.js';
-export { crewPool } from './systems/projects.js';
+export { clearanceTrial, crewPool } from './systems/projects.js';
 export * from './reach.js';
 export * from './households.js';
 export * from './needs.js';
