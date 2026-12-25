@@ -1,9 +1,11 @@
 import type { Lang } from './lang.js';
+import { TRIP_COLOUR } from './street-colours.js';
+import { TRIP } from './strings.js';
 import type { XY } from './tools.js';
 
 /** A suspended plan lives in this panel, not in the tooltip that follows the mouse. */
 export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boolean, focus: XY | null,
-  review: string | null): string {
+  review: string | null, moving = false): string {
   const t = (en: string, zh: string) => lang === 'zh' ? zh : en;
   const toggle = loading ? t('Cancel loading', '取消加载') : city ? t('2D plan', '二维规划') : t('3D city', '三维城市');
   const jump = focus ? `<button data-act="jump">${t('Locate', '定位')} ${focus.join(',')}</button>` : '';
@@ -16,6 +18,9 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     <div class="city-note">${t('Scenery, buildings and activity are illustrative. Select a cell for records.', '地貌、建筑和活动均为示意。点选网格查看记录。')}</div>
     <div class="street-key">
     <span>${t('Built', '已建')}</span><span>${t('In progress', '在建')}</span><span>${t('Queued', '待提交')}</span></div>
+    ${moving ? `<div class="city-note">${t('People and vehicles: last month’s rush hour', '街上的人和车：上月高峰')}</div>
+    <div class="trip-key">${(Object.keys(TRIP_COLOUR) as (keyof typeof TRIP_COLOUR)[]).map((k) =>
+      `<span><i style="background:${TRIP_COLOUR[k]}"></i>${TRIP[k]![lang]}</span>`).join('')}</div>` : ''}
     <div class="city-note">${t('Right-drag to pan · Scroll to zoom', '右键拖动平移 · 滚轮缩放')}</div>
     <div class="city-note">${t('Relief: modern heights, low hills raised', '地形：现代高程，低丘已夸张')}</div></section></details>` : '';
   return `<div class="viewbar">

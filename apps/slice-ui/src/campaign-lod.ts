@@ -11,7 +11,7 @@ export class CampaignLod {
   private readonly m;
   private readonly halfWidth;
   private readonly halfHeight;
-  readonly band;
+  readonly band: 'near' | 'middle' | 'far';
 
   constructor(camera: OrthographicCamera, scale: number, private ground: Height = flat) {
     this.m = camera.matrixWorldInverse.elements.slice();

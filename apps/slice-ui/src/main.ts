@@ -387,7 +387,7 @@ function render(): void {
     shownQuote = quote;
   }
   const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
-  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review)
+  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic)
     + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
   if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
   // A held draft takes visual priority, without changing the player's selection.
