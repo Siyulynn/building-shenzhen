@@ -446,11 +446,13 @@ export function gateLock(s: GameState, slice: Slice, gate: string): L | undefine
 
 export interface NewsItem { id: string; desk: string; name: L; text?: L; letter: boolean }
 /**
- * The news records fired since the previous turn's start (§11.2; on Turn 1 those fired at init): the opening letters
+ * The news records fired since the previous turn's start (§11.2; on Turn 1 those fired at init,
+ * and in a loaded save, which keeps no previous turn, those of the last three months): the opening letters
  * in full, then the lead in full, then at most two more as headlines; grouped under their desk, in that order.
  */
 export function newsView(now: GameState, slice: Slice, before?: GameState): { desk: string; items: NewsItem[] }[] {
-  const fresh = new Set(now.events.fired.slice(before ? before.events.fired.length : 0).map((f) => f.id));
+  const fresh = new Set((before ? now.events.fired.slice(before.events.fired.length)
+    : now.events.fired.filter((f) => f.date >= now.date - 3)).map((f) => f.id));
   // R11.1: the office note's context now lives in old Liang's guide; do not print the note as a wall of text.
   const hidden = new Set(['news.1979q1.office_note']);
   const defs = slice.tick.events.filter((d) => d.family === 'news' && d.news && fresh.has(d.id) && !hidden.has(d.id));   // content order

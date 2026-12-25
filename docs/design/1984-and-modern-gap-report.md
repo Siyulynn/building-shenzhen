@@ -51,7 +51,7 @@ All numbers below come directly from tracked repository saves and the Core-Basin
 
 ## Part II · 1984-01 Checkpoint vs. Actual January 1984 Shenzhen
 
-The January 1984 checkpoint (`npm run save:1984`) reproduces the calibrated `historical_prologue` run (`13` zones, `113` new road cells, `8` structures, protected 24-cell Lizhi Park and 20-cell Municipal Compound, passing all 20 bands). Visually and structurally, however, five concrete gaps remain between the playable 1984 3D save and historical January 1984 Shenzhen:
+The January 1984 checkpoint (`npm run save:checkpoints`) reproduces the calibrated `historical_prologue` run (`13` zones, `113` new road cells, `8` structures, protected 24-cell Lizhi Park and 20-cell Municipal Compound, passing all 20 bands). Visually and structurally, however, five concrete gaps remain between the playable 1984 3D save and historical January 1984 Shenzhen:
 
 ### 1984-G1 · Old Market Town (Shenzhenxu / Dongmen) Grain & Transition
 - **Observed gap:** In both the 2D planning map and `campaign-three.ts`, the transition from historic Shenzhenxu (东门/深圳墟) out into adjacent farmland, Luohu, and Caiwuwei reads as sharp 100 m grid blocks. Inside Shenzhenxu, generic low-rise placeholders miss the dense south-facing Lingnan row-house fabric (`排屋`) and 2–3 storey arcade streets (`骑楼`) along Jiefang Road / Dongmen, already flagged in [`shenzhenxu-fabric-and-3d-plan.md`](shenzhenxu-fabric-and-3d-plan.md).
@@ -152,7 +152,7 @@ All measurements and visual comparisons in this report can be reproduced directl
 
 ```powershell
 # 1. Regenerate the 1984-01 playable checkpoint save
-npm run save:1984
+npm run save:checkpoints
 
 # 2. Re-extract modern Core-Basin OSM vector data + 100 m comparison save + audit.json
 npm run stress:modern

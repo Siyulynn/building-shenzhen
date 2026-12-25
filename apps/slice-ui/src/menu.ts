@@ -44,8 +44,10 @@ function slotRows(lang: Lang, slots: readonly SlotInfo[], saving: boolean, allow
 }
 
 const checkpointRow = (lang: Lang) => `<div class="menu-files"><span class="muted">${tx(lang)(MENU.checkpoints)}</span>
-  <button data-act="menuCheckpoint1984" data-view="3d">${tx(lang)(MENU.checkpoint1984)}</button>
-  <button data-act="menuCheckpoint1984" data-view="2d">${tx(lang)(MENU.checkpoint1984Map)}</button></div>`;
+  <button data-act="menuCheckpoint" data-id="1984" data-view="3d">${tx(lang)(MENU.checkpoint1984)}</button>
+  <button data-act="menuCheckpoint" data-id="1984" data-view="2d">${tx(lang)(MENU.checkpoint1984Map)}</button>
+  <button data-act="menuCheckpoint" data-id="1987" data-view="3d">${tx(lang)(MENU.checkpoint1987)}</button>
+  <button data-act="menuCheckpoint" data-id="1987" data-view="2d">${tx(lang)(MENU.checkpoint1987Map)}</button></div>`;
 
 const stressRow = (lang: Lang) => `<div class="menu-files"><span class="muted">${tx(lang)(MENU.stressTitle)}</span>
   <button data-act="menuModernVector">${tx(lang)(MENU.modernVector)}</button>
@@ -69,7 +71,8 @@ export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotI
       <button class="go" data-act="menuNew">${t(MENU.newGame)}</button>
       ${latest ? `<button data-act="menuLoad" data-slot="${latest.slot}">${t(MENU.continue)} · ${slotName(lang, latest.slot)} · ${slotWhen(lang, latest)}</button>` : ''}
       <button data-act="menuLoadPage">${t(MENU.load)}</button>
-      <button data-act="menuCheckpoint1984" data-view="3d">${t(MENU.checkpoint1984)}</button>
+      <button data-act="menuCheckpoint" data-id="1984" data-view="3d">${t(MENU.checkpoint1984)}</button>
+      <button data-act="menuCheckpoint" data-id="1987" data-view="3d">${t(MENU.checkpoint1987)}</button>
       <button data-act="menuPilot">${t(MENU.pilot)}</button>
       <button data-act="menuModernVector">${t(MENU.modernVector)}</button>
       <button data-act="menuModernRaster">${t(MENU.modernRaster)}</button>
