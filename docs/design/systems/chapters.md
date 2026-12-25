@@ -43,13 +43,13 @@ The second plans service land at the pace a player's orders get (`crew_per_cell`
 
 ## 6. What the runs give
 
-Seed 1, historical plan, end of 1983 to end of 1987: people present 96,600 to about 259,200 (2.7 times; the zone's record is 2.10 times, to 599,600); a year's output ¥297M to about ¥1,615M (5.4 times; the record is 3.72). Output per person rises 2.0 times, against 1.77. The city grows faster than the record because its 1983 is about a third of the real one; it ends 1987 at a bit over two fifths. Serviced land grows from 161 to 385 squares; all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
+Seed 1, historical plan, end of 1983 to end of 1987: people present 125,500 to about 281,400 (2.24 times; the zone's record is 2.10 times, to 599,600); a year's output ¥381M to about ¥1,840M (4.8 times; the record is 3.72). Output per person rises 2.15 times, against 1.77. The game's land held 45% of the zone's people in 1979 (31,900 of 71,400); the run keeps 44% in 1983 and 47% in 1987. All nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
 
 ## 7. Known gaps
 
 - Exports are in dollars at a fixed rate and reach about $290M in the scripted run of 1987; the yuan's fall is not modelled.
-- The scripted historical city spends 1.22, 1.21, 1.09 and 0.80 of its income in 1984 to 1987, loans left out (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥20M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
-- The city still covers 28% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
+- The scripted historical city spends 0.93, 1.07, 0.88 and 0.79 of its income in 1984 to 1987 (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥34M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
+- The city still covers 29% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
 - Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits.
@@ -82,21 +82,21 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | The verdict on 1987 | `event.second_chapter_close`, a card in January 1988 with `chapter_end`. A game that ended in December 1987 plays on and gets it | none: the game's own card |
 | Prices | four more years in `prices.yaml`: food, clothing, daily goods and services exactly as given; building follows the cost of living, as from 1986 | `phase2.cpi.*.1988` to `.1991` |
 | Pay and output per job | the same January beats, fitted so average pay stays within a tenth of the record | `phase2.wage.sez.annual.*` |
-| Reviews 10 to 13 | the same five measures. Targets are guesses: the scripted builder scores 0.72 to 0.77, about as in the second chapter | none |
+| Reviews 10 to 13 | the same five measures. Targets are guesses: the scripted builder scores 0.73 to 0.79, about as in the second chapter | none |
 | News | the constitution on land-use rights, the separate line in the national plan, the Futian plan, the new station | each cites its claim |
 | Look | the second chapter's colours for now; its own title and opening page | |
 
 **The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. These are design roads, not alignments of the time. The cautious and aggressive plans have no third plan yet: the cautious player is recalled in 1984, and the aggressive one builds little after 1987.
 
-**What the run gives** (seed 1): 235,000 residents at the end of 1987, 375,000 at the end of 1991 (1.6 times; the record is 2.0). Output per person is ¥12,500 against ¥11,300.
+**What the run gives** (seed 1): 265,000 residents at the end of 1987, 357,000 at the end of 1991 (1.35 times; the record is 2.0). Output per person is ¥12,200 against ¥11,300.
 
-**What holds it back: builders, then the crossings.** Industry is 26% of output in 1991 where the record has 62%. Two limits sit behind each other:
+**What holds it back: builders, then the crossings.** Industry and construction are 41% of output in 1991 where the record has 62%. Two limits sit behind each other:
 
 1. The pool of building crews has not grown since 1983, so private factories and dormitories queue.
-2. The crossings fill. Wenjindu's imports pass its 6,000 t a month from 1988 and its exports pass 12,000 t from 1990. Luohu passes its 90,000 t by the end of 1991.
+2. The crossings fill. Wenjindu's imports pass its 6,000 t a month by the end of 1988 and its exports pass 12,000 t by the end of 1989. Luohu passes its 90,000 t by the end of 1991.
 
-In a trial with twice the demand for factories and 2,500 more crews, the factories were built and then stood mostly idle: by January 1990 Luohu was asked for 99,000 t and Wenjindu for 16,000 t, and the city's population barely moved. That trial is not in the game. So crews and demand should rise together with room for goods: a second Wenjindu bridge and the goods yard at Huanggang (`phase2.crossing.huanggang.goods_1989`), which had been put off until they mattered. They matter now.
+In a trial before the 1983 city grew, with twice the demand for factories and 2,500 more crews, the factories were built and then stood mostly idle: by January 1990 Luohu was asked for 99,000 t and Wenjindu for 16,000 t, and the city's population barely moved. That trial is not in the game. So crews and demand should rise together with room for goods: a second Wenjindu bridge and the goods yard at Huanggang (`phase2.crossing.huanggang.goods_1989`), which had been put off until they mattered. They matter now.
 
-**Levels are provisional.** The city's size before 1984 is being raised separately, and the crossings come next. Both move these years, so pay, targets and the third plan get fitted again after them.
+**Levels are provisional.** The bigger 1983 city (needs-and-mood) is in these figures: it lifts 1987 but not 1991, because the same crews and crossings stop it sooner. The crossings come next and move these years again, so pay, targets and the third plan get fitted again after them.
 
 `npm run drift -- --chapter chapter.second` compares the run at the end of 1987; without it the report compares 1991.

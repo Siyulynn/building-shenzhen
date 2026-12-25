@@ -1496,3 +1496,35 @@ Review targets for exports and jobs at foreign firms went up with the run, so th
 - **Good services no longer fill the till, even if they are free:** a city with enough of them has more families and 2% more output by 1983, but the same reserve within 1% (it used to end slightly richer).
 - **Still short:** floor area (39% low against 1979), electricity a person in 1987 (29% low) and pupils (29% low in 1987, close to 1983). Workers in factories and building are 37% in 1987, still far from the census. The city's revenue a person is also far below the record; it was not touched, because the game's costs are tuned to it.
 - **Growth from 1983 is still too fast:** output 5.4 times against 3.72, because the game's 1983 has a third of the zone's people.
+
+## More people by 1983: state organisations arrive early (2026-12-25)
+
+The user chose to grow the scripted 1983 city toward its real size. The last section called it a third of the zone. The fair measure is smaller: the game's land held 45% of the zone's people in 1979 (31,900 of 71,400) and only 34% by 1983, so the run was a quarter short.
+
+**What was missing was settled people, not migrants.** At the end of 1983 the run had 46,600 temporary people, about the record's share of a city that size, but 50,000 registered ones, 1.6 times 1979, where the record grew 2.4 times (`phase2.pop.sez.registered.*`). More land, faster land orders, more processing firms and twice the migrants each moved 1983 by less than a tenth, or shrank it. The registered people come with state organisations, and the last section had cut those from 3% to 2% a month to keep services' share of output down.
+
+| Setting (`households.families.organisations`) | Before | Now | Why |
+|---|---:|---:|---|
+| Posts that want to come a month, of the state posts here | 2% | 10%, halved once 4,000 have come (`slows_at`) | the record grows fastest to 1983. A flat 4% fits 1983 and gives 1,123 in 1987 (record 840) |
+| Months of posts that wait | 24 | 12 | a long queue fills every new flat for years |
+| Part of their posts that is industry | none | 60% (`industry_share`) | they were factories and builders too. Without it industry's share falls to 40% in 1983 (record 50) |
+
+All three are fitted to the record, not sourced.
+
+| Historical, seed 1 | 1980 | 1981 | 1982 | 1983 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| People, 1979 = 100, before | 115 | 157 | 215 | 303 | 378 | 441 | 674 | 814 |
+| People, now | 124 | 201 | 279 | 394 | 500 | 573 | 791 | 882 |
+| The zone's record | 132 | 184 | 278 | 399 | 473 | 658 | 684 | 840 |
+| Floor area, 1979 = 100, before | 107 | 150 | 195 | 272 | 351 | 437 | 588 | 735 |
+| Floor area, now | 108 | 181 | 249 | 356 | 448 | 541 | 688 | 793 |
+| The zone's record | 128 | 180 | 256 | 376 | 565 | 804 | 1,025 | 1,198 |
+| Industry and building, now, % of output | 38 | 50 | 51 | 50 | 48 | 46 | 46 | 46 |
+| The zone's record, % | 38 | 49 | 51 | 50 | 49 | 48 | 47 | 43 |
+
+- **1983 to 1987:** people 2.24 times (2.68 before, record 2.10); output 4.8 times (5.4 before, record 3.72). Output a person in 1987 is 9% above the record (4% before).
+- **Close now in 1987:** city spending over revenue (79% against 80), worker families' income (9% low, was 14%), people (5% high).
+- **Still short in 1987:** floor area 34%, pupils 29%, electricity a person 28%. The floor gap opens after 1983. The game puts up no offices, hotels, schools or warehouses as floor, and state organisations bring flats but no workplaces.
+- **Reviews move by hundredths** (historical 0.62 to 0.75 from 1980; aggressive and cautious as before, the cautious one still recalled in December 1984). All 22 history checks pass on seeds 1 to 4. The yearly choice check gives 4, 3, 2 and 2 years of 4 (4, 4, 2 and 2 before). On seed 1 the first loan leaves less money than going without it in 14 of 32 repayment months (21 before).
+- **Money is easier late:** the historical run ends 1987 with ¥34M unspent (¥23M before), from the organisations' taxes. The record's city also kept a fifth of its revenue that year.
+- **Neglect keeps a little more cash:** a city without services ends 1983 with 4% more in reserve than one with enough (level before), and with fewer families and less output.

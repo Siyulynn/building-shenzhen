@@ -189,6 +189,8 @@ export interface HouseholdParams {
     /** Absent: no state organisation moves in. */
     organisations?: {
       growth_month: number;                         // posts that want to come in a month, as a share of the state posts here
+      slows_at: number;                             // that share is halved once this many posts have come, a third at twice as many
+      industry_share: number;                       // of their posts, those in factories and building: counted as industry in output
       waiting_months: number;                       // at most this many months' posts wait; the rest go to another city
       tax_rate: number;                             // the city's tax on the value added of their filled posts
       flats_response: number; build_months: number; // share of their missing flats they start in a month, and how long those take
@@ -508,10 +510,10 @@ export function validateParams(raw: unknown): SliceParams {
     }
     const O = fam.organisations;
     if (O) {
-      for (const [k, v] of [['growth_month', O.growth_month], ['flats_response', O.flats_response], ['tax_rate', O.tax_rate]] as const) {
+      for (const [k, v] of [['growth_month', O.growth_month], ['flats_response', O.flats_response], ['tax_rate', O.tax_rate], ['industry_share', O.industry_share]] as const) {
         if (!(v >= 0 && v <= 1)) throw new Error(`params: households.families.organisations.${k} must be between 0 and 1`);
       }
-      for (const [k, v] of [['waiting_months', O.waiting_months], ['build_months', O.build_months]] as const) {
+      for (const [k, v] of [['waiting_months', O.waiting_months], ['build_months', O.build_months], ['slows_at', O.slows_at]] as const) {
         if (!(v > 0)) throw new Error(`params: households.families.organisations.${k} must be positive`);
       }
     }

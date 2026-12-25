@@ -34,7 +34,7 @@ One good sign: with the fifth review repeated, seed 1's residents grow 2.06 time
 | Add living standard, food share and bus riders as measures | The game computes them; only the check reader is missing |
 | Village choice, buses, families, clinics are to come | Built |
 | Goods hubs and holiday trains with the 1987 chapter | Shelved until those limits bite, by the project owner |
-| Compare with whole-SEZ totals | The game's city is about a third of the SEZ in 1983. Compare growth and ratios, and use totals only as upper limits, as the 1984 checks do |
+| Compare with whole-SEZ totals | The game's land held 45% of the SEZ's people in 1979, and its city 44% in 1983. Compare growth and ratios, and use totals only as upper limits, as the 1984 checks do |
 | Futian's share of jobs filled from outside above 20% | A guess. Mark it as a design target |
 | Open areas mid-game | `access` has no change event. Areas are created with the 1979 start, so a save made before they exist can't gain them |
 
