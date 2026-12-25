@@ -4,7 +4,7 @@
  * ledger, at one yuan-per-unit rate per order: the cost of k more units is round(rate × (unitsDone + k)) − spent.
  */
 import {
-  PRIORITIES, addObligation, liveProject, moneyForProjects, payProject, post, projectFunds, type Priority,
+  PRIORITIES, addObligation, buildPrices, cityPrices, liveProject, moneyForProjects, payProject, post, projectFunds, type Priority,
 } from './fiscal.js';
 import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type RoadClass, type SliceParams, type StructureWorksParams, type WorksParams } from './params.js';
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
@@ -75,14 +75,24 @@ function structureParams(w: WorksParams, kind: StructureKind, facility?: string)
   }
   return w.structures[kind];
 }
+/** The works params at today's building prices (chapters.md §4): for estimates; an order keeps `price` from its first day. */
+export function pricedWorks(w: WorksParams, k: number): WorksParams {
+  if (k === 1) return w;
+  const all = <T extends { yuan: number }>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).map(([id, x]) => [id, { ...x, yuan: x.yuan * k }]));
+  const cell = (c: CellWorksParams) => ({ ...c, yuan_per_cell: c.yuan_per_cell * k });
+  return { ...w, service: cell(w.service), road: cell(w.road), bridge: cell(w.bridge),
+    structures: all(w.structures) as WorksParams['structures'], facilities: all(w.facilities) as WorksParams['facilities'] };
+}
+const atPrice = (s: GameState, w: WorksParams) => { const k = buildPrices(s, w); return k === 1 ? {} : { price: k }; };
 const cellRate = (c: CellWorksParams) => c.yuan_per_cell / c.units_per_cell;
 /** The order's yuan per unit, from params by its kind (§13.2). */
 function rateOf(o: WorksOrder, w: WorksParams): number {
   if (o.cofinanced) return 0;                // R9 (§5.8): an investor pays for it
-  if (o.kind === 'service') return cellRate(w.service) * (o.rateFactor ?? 1);
-  if (o.kind === 'road') return cellRate(w.road);
+  const k = o.price ?? 1;
+  if (o.kind === 'service') return cellRate(w.service) * (o.rateFactor ?? 1) * k;
+  if (o.kind === 'road') return cellRate(w.road) * k;
   const sp = structureParams(w, o.placement!.kind, o.placement!.facility);
-  return sp.yuan / sp.units;
+  return (sp.yuan / sp.units) * k;
 }
 /** R9 (§5.6): the order's pace step: crew units per unit of work, and money per unit times the normal rate. */
 export function paceStep(o: Pick<WorksOrder, 'pace'>, w: WorksParams): { units: number; money: number } {
@@ -216,7 +226,7 @@ function settle(s: GameState, o: WorksOrder, w: WorksParams): void {
   o.completed = s.date;
   // R4 (phase1-slice §5.11): finished works owe maintenance on what they cost, from the next month
   const maint = (o.spent * w.maint_rate_year) / 12;
-  if (Math.round(maint) > 0) addObligation(s, { kind: 'maintenance', perMonth: maint, index: 'none', from: s.date + 1,
+  if (Math.round(maint) > 0) addObligation(s, { kind: 'maintenance', perMonth: maint, index: 'prices', baseWage: cityPrices(s), from: s.date + 1,
     createdBy: `works.${o.id}` });
 }
 /** Take `units` of unstarted or remaining work off an order, with their budget. */
@@ -321,7 +331,7 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   s.cellWorks = [...s.cellWorks, ...added].sort((x, y) => x.cell - y.cell);
   const o: WorksOrder = { id, kind: 'service', priority, paused: false, committed: s.date, stage: 'queued',
     unitsTotal: units, unitsDone: 0, budget: 0, spent: 0, zone: z.id,
-    ...(tier.formation_cost !== tier.formation_work ? { rateFactor: tier.formation_cost / tier.formation_work } : {}) };
+    ...(tier.formation_cost !== tier.formation_work ? { rateFactor: tier.formation_cost / tier.formation_work } : {}), ...atPrice(s, wc.works) };
   withPace(o, wc.works, a.pace);
   // R13 B2: a plan may commit its servicing at a fixed monthly cap; the player's orders use the per-cell default.
   if (a.crew !== undefined) {
@@ -345,7 +355,7 @@ function requisition(s: GameState, wc: WorksContent, cells: readonly number[], r
   const have = new Set(s.requisitioned);
   const fresh = cells.filter((c) => !have.has(c));
   if (!fresh.length) return;
-  const owed = fresh.reduce((n, c) => n + coverFactors(wc.params, wc.landcover, c).compensation * wc.works.service.yuan_per_cell * (land(c) / CELL_M2), 0);
+  const owed = fresh.reduce((n, c) => n + coverFactors(wc.params, wc.landcover, c).compensation * wc.works.service.yuan_per_cell * (land(c) / CELL_M2), 0) * buildPrices(s, wc.works);
   s.requisitioned = [...have, ...fresh].sort((a, b) => a - b);
   if (Math.round(owed) > 0) addObligation(s, { kind: 'compensation', perMonth: owed, index: 'none', from: s.date + 1, until: s.date + 1, createdBy: ref });
 }
@@ -413,7 +423,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
     });
     const units = path.reduce((n, c) => n + c.units, 0);
     const o: WorksOrder = { id: s.nextOrderId++, kind: 'road', priority, paused: false, committed: s.date, stage: 'queued',
-      unitsTotal: units, unitsDone: 0, budget: 0, spent: 0, path };
+      unitsTotal: units, unitsDone: 0, budget: 0, spent: 0, path, ...atPrice(s, W) };
     withPace(o, W, a.pace);
     o.budget = costTo(o, W, units);
     s.worksOrders.push(o);
@@ -494,7 +504,7 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   const id = s.nextOrderId++;
   if (fx > 0) post(s, 'import', 'forex', -fx, `works.${id}`);
   const o: WorksOrder = { id, kind: 'structure', priority, paused: false, committed: s.date, stage: 'queued',
-    unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement };
+    unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement, ...atPrice(s, wc.works) };
   withPace(o, wc.works, a.pace);
   o.budget = costTo(o, wc.works, sp.units);
   s.worksOrders.push(o);
@@ -558,7 +568,7 @@ export function orderCityStructure(s: GameState, w: WorksParams, net: StartNetwo
     const placement: StructurePlacement = { kind, cell: site.cell, attach: site.attach, capacity: sp.capacity };
     checkPlacement(s, placement, protectedCells);
     const o: WorksOrder = { id: s.nextOrderId++, kind: 'structure', priority: 'normal', paused: false, committed: s.date,
-      stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement };
+      stage: 'queued', unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement, ...atPrice(s, w) };
     o.budget = costTo(o, w, sp.units);
     if (fx > 0) post(s, 'import', 'forex', -fx, `works.${o.id}`);
     s.worksOrders.push(o);
@@ -766,7 +776,7 @@ function feedFacility(s: GameState, w: WorksParams, o: WorksOrder, x: PlacedStru
   if ((fp.staff ?? 0) > 0) addObligation(s, { kind: 'payroll', perMonth: fp.staff! * wage, index: 'wages', baseWage: wage,
     from: s.date + 1, createdBy: ref });
   if (x.capacity * (fp.service_per_place_month ?? 0) > 0) addObligation(s, { kind: 'service',
-    perMonth: x.capacity * fp.service_per_place_month!, index: 'none', from: s.date + 1, createdBy: ref });
+    perMonth: x.capacity * fp.service_per_place_month! * cityPrices(s), index: 'prices', baseWage: cityPrices(s), from: s.date + 1, createdBy: ref });
 }
 
 /**

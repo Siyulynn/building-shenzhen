@@ -114,7 +114,7 @@ describe('M6c: zones, a throwing action, the panels and the overlays', () => {
     expect(again).toEqual([]);
     expect(actionLabel(x.state, slice, x.queue, 0).en).toContain(`#${x.state.nextZoneId}`);
     const zone = queuedZoneIds(x.state, x.queue).get(0)!;
-    const cost = projectCost(slice, 'project.site_preparation', siteCells(x.state, slice, runs)).yuan;
+    const cost = projectCost(x.state, slice, 'project.site_preparation', siteCells(x.state, slice, runs)).yuan;
     x = enqueue(x, { type: 'commit_project', template: 'project.site_preparation', zone });
     for (const c of x.state.pendingCards) x = choose(x, c.id, c.options[0]);
     const y = submit(x);

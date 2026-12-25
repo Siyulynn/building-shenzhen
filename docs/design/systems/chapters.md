@@ -28,8 +28,10 @@ Reviews 6 to 9 (December 1984 to 1987) use the first chapter's five measures. Th
 | Output per job | the same beats carry `output_drift`, which raises `labour.jobValue` month by month and stays once earned. It multiplies a firm's output, exports included | `phase2.gdp.sez.total.*` over `phase2.pop.sez.total.*`: 1983 to 1987, output per person rose about as fast as pay |
 | The city's own costs | the baselines are multiplied by `jobValue` too: staff and supplies cost more as pay rises | design note |
 | Land fees | ¥0.4 a m² a year from January 1984, instead of ¥15 | `land.use_fee_share.1986`: 1.5% of revenue. The record gives no date for a cut, so the sudden step is a simplification |
+| Running costs of what the city built | upkeep, a facility's or a bus's monthly service and hired crews follow `jobValue` as well (`cityPrices`, obligations with `index: prices`) | design note |
+| Building | `building` in `prices.yaml` raises roads, land servicing, structures, facilities, land compensation and area projects (`buildPrices`). An order keeps the price of the month it was given (`WorksOrder.price`) | `phase2.build_cost.all.1983` to `.1985`: ¥253, ¥298 and ¥324 a m². No figure was found for 1986 and 1987, so they take the cost of living (`phase2.cpi.living.*`), a guess |
 
-Building costs are not raised: the record shows little change from 1983 to 1985.
+The same table says a square metre cost ¥93 in 1979, so building became 2.7 times dearer before 1984 as well. The first chapter does not show that: its balance was tuned on fixed prices. What firms, families and villagers pay to build, purchased power and foreign-currency costs are not raised either.
 
 ## 5. The scripted players
 
@@ -42,7 +44,7 @@ Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about
 ## 7. Known gaps
 
 - Exports are in dollars at a fixed rate and reach about $130M to $195M; the yuan's fall is not modelled.
-- Revenue outgrows spending from 1986: the scripted city spends about 0.7 of its revenue in 1987, against 0.80 in the record.
+- The scripted historical city spends 1.17, 1.03, 0.91 and 0.92 of its income in 1984 to 1987, loans left out (the record: 0.95, 0.93, 0.92 and 0.80), and ends with about a year's income unspent. The aggressive one spends 0.6 in 1987: the scripts run out of things to build before they run out of money.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
 - Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits. Exports from Shangbu fill its one road from 1986 (traffic-and-logistics §8).

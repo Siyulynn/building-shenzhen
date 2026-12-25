@@ -6,7 +6,7 @@ import { OWNERSHIPS, type Ownership } from './enums.js';
 import type { Buildable } from './investors.js';
 import { netLand, sumLand } from './land.js';
 import { modifierFactor } from './modifiers.js';
-import type { ProjectParams, SliceParams } from './params.js';
+import type { ProjectParams, SliceParams, WorksParams } from './params.js';
 import { largestRemainder } from './round.js';
 import { upgradableM2 } from './systems/common.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction } from './state.js';
@@ -24,7 +24,7 @@ export interface LedgerEntry { date: YM; type: TxType; account: AccountId; amoun
 export type ObligationKind = 'payroll' | 'service' | 'maintenance' | 'transfer' | 'arrears'
   | 'compensation';                          // R8a (phase1-slice §5.5): one-off land compensation
 export interface Obligation {
-  id: number; kind: ObligationKind; perMonth: number; index: 'none' | 'wages'; baseWage?: number;
+  id: number; kind: ObligationKind; perMonth: number; index: 'none' | 'wages' | 'prices'; baseWage?: number;   // baseWage: the state wage, or cityPrices, it was set at;
   from: YM; until?: YM; createdBy: string;
 }
 export interface Loan {
@@ -229,7 +229,19 @@ export function creditAt(r: Regime, t: YM) {
 }
 
 export const isLive = (o: Obligation, t: YM) => o.from <= t && (o.until === undefined || t <= o.until);
+/**
+ * chapters.md §4: what running services and upkeep cost, times the opening's: it follows what a job turns out, as the
+ * baselines do, and so pay.
+ */
+export const cityPrices = (s: GameState): number => s.labour.jobValue ?? 1;
+/** chapters.md §4: what building costs, times the opening's: the dated years, each spread evenly over twelve months. */
+export function buildPrices(s: GameState, w: WorksParams | undefined): number {
+  let k = 1;
+  for (const y of w?.build_years ?? []) k *= Math.pow(y.building, Math.max(0, Math.min(12, s.date - y.from)) / 12);
+  return k;
+}
 export function obligationDue(o: Obligation, s: GameState): number {
+  if (o.index === 'prices' && o.baseWage) return Math.round(o.perMonth * cityPrices(s) / o.baseWage);
   if (o.index === 'wages' && o.baseWage) return Math.round(o.perMonth * s.labour.wage.state / o.baseWage);
   return o.perMonth;
 }
@@ -362,7 +374,7 @@ export function baselineDue(s: GameState, p: SliceParams): number {
   for (const b of s.blocks) for (const c of b.cohorts) if (c.stage === 'completed') floor += c.m2;
   // chapters.md §4: from the dated years on, the city's own staff and supplies cost more as pay does
   return Math.round((F.county_base_obligations_per_month + F.admin_per_resident_month * resident
-    + F.police_per_present_month * present + F.sanitation_per_m2_month * floor) * (s.labour.jobValue ?? 1));
+    + F.police_per_present_month * present + F.sanitation_per_m2_month * floor) * cityPrices(s));
 }
 /**
  * general is drawn for projects only down to reserve_months × last month's obligations due (§5.6); in the first
@@ -484,7 +496,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
     const id = F.nextId.project++;
     if (fx > 0) post(s, 'import', 'forex', -fx, `project.${id}`);
     F.projects.push({ id, template: t.id, kind: t.kind, area, ...(zone !== undefined ? { zone, cells } : {}), ...(m2 !== undefined ? { m2 } : {}),
-      budget: Math.round(budget), spent: 0, crew, workTotal: pp.work_months, workDone: 0, crewBank: 0,
+      budget: Math.round(budget * buildPrices(s, p.works)), spent: 0, crew, workTotal: pp.work_months, workDone: 0, crewBank: 0,
       priority: a.priority ?? 'normal', committed: s.date, stage: 'committed' });
     if (moneyForProjects(s, p) < 0) F.loanWanted = true;
   } else if (a.type === 'set_project_priority') {
@@ -522,7 +534,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
       if (a.project !== undefined) throw new Error('a pool contract names no project');
       const ends = starts + tp.duration_months - 1;
       F.contracts.push({ id, team: t.id, mode: 'pool', crew: tp.crew, signed: s.date, starts, ends });
-      if (tp.cost_per_month > 0) addObligation(s, { kind: 'service', perMonth: tp.cost_per_month, index: 'none', from: s.date,
+      if (tp.cost_per_month > 0) addObligation(s, { kind: 'service', perMonth: tp.cost_per_month * cityPrices(s), index: 'none', from: s.date,
         until: ends, createdBy: `contract.${id}` });
     }
   } else if (a.type === 'buy_power') {

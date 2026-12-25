@@ -149,6 +149,8 @@ export interface FeedbackParams {
   migration: { weight: number; half_gain: number };
   mood: { neutral: number; family_arrival: number; family_exit: number; quit: number; output_loss: number };
 }
+/** One dated year of building prices, as a multiple of the year before. */
+export interface BuildYear { from: YM; building: number }
 /** One dated year of prices: how many times dearer each kind is at its end than at its start. */
 export type PriceYear = { from: YM } & Record<SpendingKind, number>;
 export interface LivingParams {
@@ -385,6 +387,7 @@ export interface FreightParams {
   by_archetype: Record<string, { t_per_yuan: number; mode: 'rail' | 'road'; input_ratio: number }>;
 }
 export interface WorksParams {
+  build_years?: readonly BuildYear[];     // chapters.md §4: compiled from content/slice/prices.yaml, never in params
   /** R13 B2 (§5.6): the monthly crew a service order may put on each cell it can reach and still has work on. */
   crew_per_cell: number;
   /** R13 B2 (§5.6): the monthly crew a road order may put on its active front, or a structure on its site. */

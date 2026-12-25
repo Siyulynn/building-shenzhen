@@ -1425,3 +1425,20 @@ Measured on 2026-12-25 at 98b7c50, on the full 36 quarters. No parameter changed
 - **The road is the limit, not the crossing.** With a second Wenjindu bridge (+40,000 tonnes) and goods spilling over from a full crossing, not one tonne more got out on seeds 1 and 2.
 - **An avenue at 80,000 tonnes** instead of 30,000 clears it. 1987 output goes from ¥367M to ¥410M and residents from 218,600 to 234,200 (seed 1). Luohu is then 62% full.
 - **Why it was not raised:** output already grows 3.95 times from 1983 against 3.72 on record. Growth and the easy money after 1986 should be tuned together with it.
+
+## City costs that rise after 1984
+
+Measured on 2026-12-25 on 3d6cc89. Works, upkeep and services had stayed at 1979 prices while taxes rose with output.
+
+| Historical, seed 1 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|
+| Building price, times 1983 (end of year) | 1.18 | 1.28 | 1.36 | 1.55 |
+| Upkeep and services, times 1983 (end of year) | 1.53 | 1.61 | 1.61 | 1.81 |
+| City spending ÷ income before, loans left out | 1.12 | 0.94 | 0.80 | 0.83 |
+| City spending ÷ income now | 1.17 | 1.03 | 0.91 | 0.92 |
+| The record | 0.95 | 0.93 | 0.92 | 0.80 |
+
+- **Money left at the end of 1987:** ¥25M before, ¥21M now. Seed 2 ends with ¥24M, the aggressive run with ¥18M.
+- **Tried and dropped:** building prices that follow pay (1.53 in 1984, 1.81 in 1987). The yearbook's building costs rose far less.
+- **Growth did not move:** 1987 output is 3.96 times 1983's (record 3.72), residents 2.47 times (record 2.10, and Futian and Shahe bring 0.13 of the difference). The same nine reviews pass. It was left alone: the city runs out of firms' sites and road room, not money.
+- **1979 to 1983 is unchanged** in the five first-chapter golden runs; only the content hash moved.

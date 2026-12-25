@@ -75,7 +75,7 @@ export function answeredCardCost(x: Session): number {
       if (e.kind === 'cost') cost += n.cost ?? 0;
       else if (e.kind === 'sweep') cost += x.slice.params.sweep.cash_cost;
       else if (e.kind === 'commit_choice' && x.slice.tick.fiscal?.projects.some((t) => t.id === opt)) {
-        cost += x.slice.params.projects[opt]?.budget ?? 0;
+        cost += projectCost(x.state, x.slice, opt).yuan;
       }
     }
   }
@@ -87,7 +87,7 @@ export function queuedBudget(x: Session): number {
   // R13: answers are not the queue: they change without x.queue, so this part stays outside the WeakMap cache
   // R22 (§5.6): area projects and early repayments also spend the money for projects
   const other = x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount
-    : a.type === 'commit_project' && a.area !== undefined ? projectCost(x.slice, a.template, 0, villageProjectM2(x.state, x.slice, a.template, a.area)).yuan : 0), 0);
+    : a.type === 'commit_project' && a.area !== undefined ? projectCost(x.state, x.slice, a.template, 0, villageProjectM2(x.state, x.slice, a.template, a.area)).yuan : 0), 0);
   return queueCost + other + queuedBusCost(x) + answeredCardCost(x);
 }
 
