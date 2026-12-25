@@ -16,6 +16,7 @@ import {
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
   areaGrid,
 } from '@sz/sim-core';
+import { comparisonChip } from './comparison.js';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
 
@@ -1566,7 +1567,7 @@ export function villageFloors(s: GameState): Map<number, number> {
 
 // ---- the chips ----
 
-export const DRAWERS = ['building', 'budget', 'population', 'economy', 'politics'] as const;
+export const DRAWERS = ['building', 'budget', 'population', 'economy', 'politics', 'history'] as const;
 /** Chip drawers plus the prologue readiness detail panel (R11.1). */
 export type DrawerId = (typeof DRAWERS)[number] | 'readiness';
 export interface Chip { id: DrawerId; label: L; values: readonly [string, string]; captions: [L, L];                  // R7: the visible caption above each stat
@@ -1842,6 +1843,8 @@ export function chipsView(s: GameState, slice: Slice, queuedBudget = 0): Chip[] 
     { id: 'politics', label: S.CHIP.politics!, captions: [S.CHIP_STAT.scrutiny!, S.CHIP_STAT.targets!],
       values: [num(s.climate.scrutiny), `${t.met} / ${t.of}`],
       hints: [S.T.scrutiny, S.T.targetsMet] },
+    { id: 'history', label: S.CHIP.history!, captions: [S.CHIP_STAT.aboveNation!, S.CHIP_STAT.aboveShenzhen!],
+      values: comparisonChip(s, slice), hints: [S.T.aboveNationHint, S.T.aboveShenzhenHint] },
   ];
 }
 

@@ -142,7 +142,7 @@ describe('expectations', () => {
 describe('the block', () => {
   it('changes nothing else in the city', () => {
     const { feedback: _f, ...off } = P, { living: _living, ...rest } = off;    // shown only, with needs-and-mood §17 off
-    const bare = (s: GameState) => { const x = cloneState(s); for (const g of x.pops) delete g.living; return x; };
+    const bare = (s: GameState) => { const x = cloneState(s); for (const g of x.pops) delete g.living; delete x.history.readings; return x; };
     expect(bare(play(rest, 8).final)).toEqual(bare(play(off, 8).final));
   });
   it('survives a save, and a copy shares nothing with it', () => {

@@ -221,11 +221,15 @@ export interface History {
   vacancies: number[]; turnedAway: number[]; servicePosts: number[]; constructionPosts: number[];
   // R8d (§5.12): unmet freight tonnes a month by `gateway:direction`, aligned with months; absent until freight runs
   freightUnmet?: Record<string, number[]>;
+  // run-comparison.md §3: what only a quarter end's state can tell, kept so a running game can look back; `from` is the
+  // first one's month. Absent until the first quarter end, and in older saves
+  readings?: QuarterReadings;
   // R9.2 (§5.5): the month's electricity consumption in kWh, aligned with months; required from save v8
   electricity: number[];
   // R10a (§5.13): the month's value added by sector, aligned with months; construction is a part of secondary. From save v9
   gdpSector: SectorSeries;
 }
+export interface QuarterReadings { from: YM; pay: number[]; income: number[]; level: number[]; pupils: number[] }
 export interface SectorSeries { primary: number[]; secondary: number[]; tertiary: number[]; construction: number[] }
 
 export interface GameState {
@@ -612,6 +616,8 @@ export function cloneState(s: GameState): GameState {
       gdpSector: { primary: [...h.gdpSector.primary], secondary: [...h.gdpSector.secondary], tertiary: [...h.gdpSector.tertiary],
         construction: [...h.gdpSector.construction] },
       ...(h.freightUnmet ? { freightUnmet: Object.fromEntries(Object.entries(h.freightUnmet).map(([k, v]) => [k, [...v]])) } : {}),
+      ...(h.readings ? { readings: { from: h.readings.from, pay: [...h.readings.pay], income: [...h.readings.income], level: [...h.readings.level],
+        pupils: [...h.readings.pupils] } } : {}),
     },
   };
 }

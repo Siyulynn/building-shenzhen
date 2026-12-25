@@ -10,6 +10,7 @@ import {
 } from '@sz/sim-core';
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
+import { renderComparison } from './comparison.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
@@ -1181,6 +1182,7 @@ function drawerPolitics(v: View): string {
 
 export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) => string>> = {
   building: drawerBuilding, budget: drawerBudget, population: drawerPopulation, economy: drawerEconomy, politics: drawerPolitics,
+  history: (v) => renderComparison(v.x.state, v.slice, v.lang),
 };
 /** The open drawer, or '' when none is open. The readiness drawer is opened from the prologue strip. */
 export function renderDrawer(v: View): string {
@@ -1233,6 +1235,7 @@ export function renderVerdict(v: View): string | undefined {
         ${tr(S.T.margin, margin(vd.illegalShare, target, true))}</table>`;
     })() : ''}
     <h2>${t(S.T.held)}</h2>${reviewView(x.state, slice).held.map((r) => `<div>${r.at}${colon(v.lang)}${r.score.toFixed(2)} ${t(r.pass ? S.T.pass : S.T.fail)}</div>`).join('')}
+    <h2>${t(S.CHIP.history!)}</h2>${renderComparison(x.state, slice, v.lang)}
     <div class="opts"><button data-act="inspectMap">${t(S.T.inspectMap)}</button><button class="go" data-act="restart">${t(S.T.restart)}</button></div>`;
 }
 

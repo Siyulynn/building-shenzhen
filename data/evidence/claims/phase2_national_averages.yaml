@@ -1,0 +1,541 @@
+# National averages the player's comparison panel sets a run against (docs/design/systems/run-comparison.md).
+# Read from the National Bureau of Statistics' own web editions by AI; sourced, not yet checked by a person.
+
+# ---- Gross domestic product per person, current prices, before the 2004 economic census revised the series ----
+
+- id: phase2.national.gdp_per_person.1979
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1979 row, 人均国内生产总值"
+  quote: "417"
+  value: 417
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1979"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1980
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1980 row, 人均国内生产总值"
+  quote: "460"
+  value: 460
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1980"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1981
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1981 row, 人均国内生产总值"
+  quote: "489"
+  value: 489
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1981"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1982
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1982 row, 人均国内生产总值"
+  quote: "525"
+  value: 525
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1982"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1983
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1983 row, 人均国内生产总值"
+  quote: "580"
+  value: 580
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1983"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1984
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1984 row, 人均国内生产总值"
+  quote: "692"
+  value: 692
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1984"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1985
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1985 row, 人均国内生产总值"
+  quote: "853"
+  value: 853
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1986
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1986 row, 人均国内生产总值"
+  quote: "956"
+  value: 956
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1987
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1987 row, 人均国内生产总值"
+  quote: "1104"
+  value: 1104
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1988
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1988 row, 人均国内生产总值"
+  quote: "1355"
+  value: 1355
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1989
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1989 row, 人均国内生产总值"
+  quote: "1512"
+  value: 1512
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1990
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1990 row, 人均国内生产总值"
+  quote: "1634"
+  value: 1634
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1991
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1991 row, 人均国内生产总值"
+  quote: "1879"
+  value: 1879
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1991"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+- id: phase2.national.gdp_per_person.1992
+  source: nbs_yearbook_2005_gdp
+  locator: "Table 3-1 国内生产总值, 1992 row, 人均国内生产总值"
+  quote: "2287"
+  value: 2287
+  unit: yuan_per_person_year
+  definition: "Gross domestic product per person, current prices, before the 2004 economic census revised the series"
+  geography: Mainland China
+  reference_period: "1992"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National total, mid-year average population. The 2000 yearbook prints 526, 582, 695, 855 and 1103 for 1982 to 1985 and 1987; the rest agree. Later editions are revised upward."
+
+# ---- National average annual staff and worker wage ----
+
+- id: phase1.wage.national.staff.1979
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1979 row, 平均货币工资 合计"
+  quote: "668"
+  value: 668
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1979"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1981
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1981 row, 平均货币工资 合计"
+  quote: "772"
+  value: 772
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1981"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1982
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1982 row, 平均货币工资 合计"
+  quote: "798"
+  value: 798
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1982"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1983
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1983 row, 平均货币工资 合计"
+  quote: "826"
+  value: 826
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1983"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1984
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1984 row, 平均货币工资 合计"
+  quote: "974"
+  value: 974
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1984"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1985
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1985 row, 平均货币工资 合计"
+  quote: "1148"
+  value: 1148
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1986
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1986 row, 平均货币工资 合计"
+  quote: "1329"
+  value: 1329
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1987
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1987 row, 平均货币工资 合计"
+  quote: "1459"
+  value: 1459
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1988
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1988 row, 平均货币工资 合计"
+  quote: "1747"
+  value: 1747
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1989
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1989 row, 平均货币工资 合计"
+  quote: "1935"
+  value: 1935
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1990
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1990 row, 平均货币工资 合计"
+  quote: "2140"
+  value: 2140
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1991
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1991 row, 平均货币工资 合计"
+  quote: "2340"
+  value: 2340
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1991"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+- id: phase1.wage.national.staff.1992
+  source: nbs_yearbook_2001_wages
+  locator: "Table 5-20 职工平均工资及指数, 1992 row, 平均货币工资 合计"
+  quote: "2711"
+  value: 2711
+  unit: CNY per worker-year
+  definition: "National average annual staff and worker wage"
+  geography: Mainland China
+  reference_period: "1992"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "The aggregate includes Shenzhen. Staff on a payroll only."
+
+# ---- Disposable income per person, urban households, current prices ----
+
+- id: phase2.national.urban_income.1979
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1979 row, 城镇居民家庭人均可支配收入"
+  quote: "387.0"
+  value: 387.0
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1979"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1980
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1980 row, 城镇居民家庭人均可支配收入"
+  quote: "477.6"
+  value: 477.6
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1980"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1981
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1981 row, 城镇居民家庭人均可支配收入"
+  quote: "491.9"
+  value: 491.9
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1981"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1982
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1982 row, 城镇居民家庭人均可支配收入"
+  quote: "526.6"
+  value: 526.6
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1982"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1983
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1983 row, 城镇居民家庭人均可支配收入"
+  quote: "564.0"
+  value: 564.0
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1983"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1984
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1984 row, 城镇居民家庭人均可支配收入"
+  quote: "651.2"
+  value: 651.2
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1984"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1985
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1985 row, 城镇居民家庭人均可支配收入"
+  quote: "739.1"
+  value: 739.1
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1986
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1986 row, 城镇居民家庭人均可支配收入"
+  quote: "899.6"
+  value: 899.6
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1986"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1987
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1987 row, 城镇居民家庭人均可支配收入"
+  quote: "1002.2"
+  value: 1002.2
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1988
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1988 row, 城镇居民家庭人均可支配收入"
+  quote: "1181.4"
+  value: 1181.4
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1988"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1989
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1989 row, 城镇居民家庭人均可支配收入"
+  quote: "1375.7"
+  value: 1375.7
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1989"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1990
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1990 row, 城镇居民家庭人均可支配收入"
+  quote: "1510.2"
+  value: 1510.2
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1991
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1991 row, 城镇居民家庭人均可支配收入"
+  quote: "1700.6"
+  value: 1700.6
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1991"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."
+
+- id: phase2.national.urban_income.1992
+  source: nbs_yearbook_2001_income
+  locator: "Table 10-3 城乡居民家庭人均收入及恩格尔系数, 1992 row, 城镇居民家庭人均可支配收入"
+  quote: "2026.6"
+  value: 2026.6
+  unit: yuan_per_person_year
+  definition: "Disposable income per person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1992"
+  status: sourced
+  extracted_by: ai:claude-run-comparison
+  notes: "National urban household survey. The 2005 yearbook prints 1373.9 for 1989."

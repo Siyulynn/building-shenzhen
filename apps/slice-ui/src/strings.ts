@@ -236,10 +236,11 @@ export const CHIP_STAT: Readonly<Record<string, L>> = {
   residents: l('常住人口', 'Residents'), turnedAway: l('缺住房', 'Turned away'),
   gdp: l('本季度GDP', 'GDP, quarter'), vacancies: l('空缺岗位', 'Vacancies'),
   scrutiny: l('上级关注', 'Scrutiny'), targets: l('考核达标', 'Targets met'),
+  aboveNation: l('高于全国', 'Above nation'), aboveShenzhen: l('高于深圳实况', 'Above Shenzhen'),
 };
 export const CHIP: Readonly<Record<string, L>> = {
   building: l('建设', 'Building'), budget: l('预算', 'Budget'), population: l('人口', 'Population'),
-  economy: l('经济', 'Economy'), politics: l('政治', 'Politics'),
+  economy: l('经济', 'Economy'), politics: l('政治', 'Politics'), history: l('对照历史', 'History'),
 };
 /** The I/C/R cue's letters: one character each. */
 export const CUE: Readonly<Record<string, L>> = { i: l('工', 'I'), c: l('商', 'C'), r: l('住', 'R') };
@@ -731,6 +732,17 @@ export const T = {
   budgetHungry: l('缺的口粮', 'Food they can’t afford'), budgetUnpaid: l('付不起的房租', 'Rent they can’t pay'),
   needsTitle: l('心情与最缺的', 'Mood, and what is missing most'), cityMood: l('全市', 'Whole city'), notJudged: l('第一个月后才有结果', 'Known after the first month'),
   needsHint: l('心情低落时，家属会离开，来的人变少，工厂也会减产。用“公共设施”工具建学校、诊所、医院、公园和文化设施；商铺和村里的摊贩也能满足休闲需要。', 'When mood is low, families leave, fewer come, and factories make less. Build schools, clinics, hospitals, parks and cultural buildings with the Facilities tool. Shops and village stalls cover leisure too.'),
+  // run-comparison.md: the History drawer
+  cmpYou: l('本局', 'You'), cmpNation: l('全国', 'Nation'), cmpShenzhen: l('深圳实况', 'Shenzhen'),
+  cmpLiving: l('过得怎样', 'How people do'), cmpCity: l('城市的样子', 'What kind of city'),
+  cmpHint: l('上一个完整年度，对照当年的全国平均和真实的深圳特区。点一行看历年变化。', 'Your last whole year beside the national average and the real Shenzhen zone that year. Open a row for every year.'),
+  cmpNotYet: l('第一个完整年度结束后，这里会对照全国平均和真实的深圳。', 'After your first whole year, this shows it beside the national average and the real Shenzhen.'),
+  cmpAboveNation: l('高于全国', 'above the nation'), cmpBelowNation: l('低于全国', 'below the nation'),
+  cmpAboveShenzhen: l('高于深圳', 'above Shenzhen'), cmpBelowShenzhen: l('低于深圳', 'below Shenzhen'),
+  cmpMissing: l('短横表示没有数字：当年没有统计，或存档较旧，没有记下。', 'A dash means no figure: nobody counted it that year, or an older save did not keep it.'),
+  cmpUnchecked: l('* 抄自统计年鉴，尚未经人核对。', '* Read from the statistical yearbooks, not yet checked by a person.'),
+  aboveNationHint: l('比得上的项目中，高于全国平均的有几项', 'Of the measures that can be ranked, how many beat the national average'),
+  aboveShenzhenHint: l('比得上的项目中，高于真实深圳的有几项', 'Of the measures that can be ranked, how many beat the real Shenzhen'),
   serviceGap: l('服务缺口', 'Service gap'),
   areaHeld: l('受制', 'Held'),
   // R13 B3/B4: verdict margins and the annual review definition

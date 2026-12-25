@@ -146,7 +146,7 @@ describe('R7 chips and money you can see', () => {
         for (const cap of c.captions) expect(html).toContain(`<small>${esc(cap[lang])}</small>`);
       }
     }
-    expect(Object.keys(CHIP_STAT)).toHaveLength(10);
+    expect(Object.keys(CHIP_STAT)).toHaveLength(12);
   });
 
   it('a queued order lowers the funds after commitments at once, by its preview budget', () => {

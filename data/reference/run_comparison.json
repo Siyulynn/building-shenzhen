@@ -1,0 +1,809 @@
+[
+ {
+  "id": "output",
+  "target": "target.economy.output_per_person",
+  "compare": "level",
+  "more": true,
+  "digits": 0,
+  "name": {
+   "en": "Output a person a year",
+   "zh": "人均年产值"
+  },
+  "note": {
+   "en": "GDP over everyone present at the year's end, newcomers included. A ranking by total GDP would only measure how much land you were given.",
+   "zh": "全年产值除以年末在场的所有人，外来人口也算。若按总量排名，比的只是地盘大小。"
+  },
+  "shenzhen": {
+   "1980": {
+    "value": 1554.3,
+    "checked": false
+   },
+   "1981": {
+    "value": 2302.06,
+    "checked": false
+   },
+   "1982": {
+    "value": 2794.11,
+    "checked": false
+   },
+   "1983": {
+    "value": 3387.44,
+    "checked": false
+   },
+   "1984": {
+    "value": 5306.76,
+    "checked": false
+   },
+   "1985": {
+    "value": 5755.92,
+    "checked": false
+   },
+   "1986": {
+    "value": 5640.37,
+    "checked": false
+   },
+   "1987": {
+    "value": 5986.16,
+    "checked": false
+   },
+   "1988": {
+    "value": 7281.47,
+    "checked": false
+   },
+   "1989": {
+    "value": 7345.67,
+    "checked": false
+   },
+   "1990": {
+    "value": 10615.6,
+    "checked": false
+   },
+   "1991": {
+    "value": 11310.1,
+    "checked": false
+   }
+  },
+  "nation": {
+   "1979": {
+    "value": 417,
+    "checked": false
+   },
+   "1980": {
+    "value": 460,
+    "checked": false
+   },
+   "1981": {
+    "value": 489,
+    "checked": false
+   },
+   "1982": {
+    "value": 525,
+    "checked": false
+   },
+   "1983": {
+    "value": 580,
+    "checked": false
+   },
+   "1984": {
+    "value": 692,
+    "checked": false
+   },
+   "1985": {
+    "value": 853,
+    "checked": false
+   },
+   "1986": {
+    "value": 956,
+    "checked": false
+   },
+   "1987": {
+    "value": 1104,
+    "checked": false
+   },
+   "1988": {
+    "value": 1355,
+    "checked": false
+   },
+   "1989": {
+    "value": 1512,
+    "checked": false
+   },
+   "1990": {
+    "value": 1634,
+    "checked": false
+   },
+   "1991": {
+    "value": 1879,
+    "checked": false
+   },
+   "1992": {
+    "value": 2287,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "pay",
+  "target": "target.pay.month",
+  "compare": "level",
+  "more": true,
+  "digits": 0,
+  "name": {
+   "en": "Pay a month",
+   "zh": "月工资"
+  },
+  "note": {
+   "en": "Your factory pay, beside the average pay of staff on a payroll.",
+   "zh": "本市工厂工资，对比在册职工的平均工资。"
+  },
+  "shenzhen": {
+   "1979": {
+    "value": 69.4166,
+    "checked": true
+   },
+   "1980": {
+    "value": 94.4166,
+    "checked": true
+   },
+   "1981": {
+    "value": 99.6666,
+    "checked": true
+   },
+   "1982": {
+    "value": 117.333,
+    "checked": true
+   },
+   "1983": {
+    "value": 134.167,
+    "checked": true
+   },
+   "1984": {
+    "value": 188.833,
+    "checked": true
+   },
+   "1985": {
+    "value": 210.333,
+    "checked": true
+   },
+   "1986": {
+    "value": 214,
+    "checked": true
+   },
+   "1987": {
+    "value": 233.167,
+    "checked": true
+   },
+   "1988": {
+    "value": 295.25,
+    "checked": true
+   },
+   "1989": {
+    "value": 326.583,
+    "checked": true
+   },
+   "1990": {
+    "value": 366.417,
+    "checked": true
+   },
+   "1991": {
+    "value": 433.316,
+    "checked": false
+   },
+   "1992": {
+    "value": 512.583,
+    "checked": false
+   }
+  },
+  "nation": {
+   "1979": {
+    "value": 55.6666,
+    "checked": false
+   },
+   "1980": {
+    "value": 63.5,
+    "checked": false
+   },
+   "1981": {
+    "value": 64.3333,
+    "checked": false
+   },
+   "1982": {
+    "value": 66.5,
+    "checked": false
+   },
+   "1983": {
+    "value": 68.8333,
+    "checked": false
+   },
+   "1984": {
+    "value": 81.1666,
+    "checked": false
+   },
+   "1985": {
+    "value": 95.6666,
+    "checked": false
+   },
+   "1986": {
+    "value": 110.75,
+    "checked": false
+   },
+   "1987": {
+    "value": 121.583,
+    "checked": false
+   },
+   "1988": {
+    "value": 145.583,
+    "checked": false
+   },
+   "1989": {
+    "value": 161.25,
+    "checked": false
+   },
+   "1990": {
+    "value": 178.333,
+    "checked": false
+   },
+   "1991": {
+    "value": 195,
+    "checked": false
+   },
+   "1992": {
+    "value": 225.917,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "income",
+  "target": "target.households.income",
+  "compare": "level",
+  "more": true,
+  "digits": 0,
+  "name": {
+   "en": "Town income a person a month",
+   "zh": "城镇家庭人均月收入"
+  },
+  "note": {
+   "en": "Townspeople and skilled families only, as the household surveys counted them. Shenzhen's own survey starts in 1985.",
+   "zh": "只算城镇居民和技术人员家庭，与当年的住户调查一致。深圳的调查从1985年开始。"
+  },
+  "shenzhen": {
+   "1985": {
+    "value": 147.78,
+    "checked": false
+   },
+   "1986": {
+    "value": 140.23,
+    "checked": false
+   },
+   "1987": {
+    "value": 160.57,
+    "checked": false
+   },
+   "1988": {
+    "value": 198.56,
+    "checked": false
+   },
+   "1989": {
+    "value": 286.17,
+    "checked": false
+   },
+   "1990": {
+    "value": 319.23,
+    "checked": false
+   },
+   "1991": {
+    "value": 350.4,
+    "checked": false
+   },
+   "1992": {
+    "value": 448.73,
+    "checked": false
+   }
+  },
+  "nation": {
+   "1979": {
+    "value": 32.25,
+    "checked": false
+   },
+   "1980": {
+    "value": 39.8,
+    "checked": false
+   },
+   "1981": {
+    "value": 40.9917,
+    "checked": false
+   },
+   "1982": {
+    "value": 43.8833,
+    "checked": false
+   },
+   "1983": {
+    "value": 47,
+    "checked": false
+   },
+   "1984": {
+    "value": 54.2666,
+    "checked": false
+   },
+   "1985": {
+    "value": 61.5916,
+    "checked": false
+   },
+   "1986": {
+    "value": 74.9666,
+    "checked": false
+   },
+   "1987": {
+    "value": 83.5166,
+    "checked": false
+   },
+   "1988": {
+    "value": 98.45,
+    "checked": false
+   },
+   "1989": {
+    "value": 114.642,
+    "checked": false
+   },
+   "1990": {
+    "value": 125.85,
+    "checked": false
+   },
+   "1991": {
+    "value": 141.717,
+    "checked": false
+   },
+   "1992": {
+    "value": 168.883,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "level",
+  "derived": "living_level",
+  "compare": "level",
+  "more": true,
+  "digits": 1,
+  "name": {
+   "en": "Standard of living (1 to 30)",
+   "zh": "城镇生活水平（1至30级）"
+  },
+  "note": {
+   "en": "Town families, on the same scale as the Population panel. The nation's and Shenzhen's levels are worked out by the game: what those incomes would buy at your city's prices.",
+   "zh": "城镇家庭，与人口面板同一标尺。全国和深圳的级别由游戏推算：同样的收入按本市物价能过上几级的生活。"
+  },
+  "shenzhen": {}
+ },
+ {
+  "id": "people",
+  "target": "target.people.total",
+  "compare": "growth",
+  "more": false,
+  "digits": 1,
+  "name": {
+   "en": "People, times the 1979 number",
+   "zh": "人口（1979年的倍数）"
+  },
+  "note": {
+   "en": "Growth only, because the real zone was larger than your land. The real zone's took in everyone, newcomers included.",
+   "zh": "只比增长倍数，因为真实特区比你的地盘大。两边都包括外来人口。"
+  },
+  "shenzhen": {
+   "1979": {
+    "value": 71400,
+    "checked": true
+   },
+   "1980": {
+    "value": 94100,
+    "checked": true
+   },
+   "1981": {
+    "value": 131300,
+    "checked": true
+   },
+   "1982": {
+    "value": 198600,
+    "checked": true
+   },
+   "1983": {
+    "value": 285000,
+    "checked": true
+   },
+   "1984": {
+    "value": 337500,
+    "checked": true
+   },
+   "1985": {
+    "value": 469800,
+    "checked": true
+   },
+   "1986": {
+    "value": 488700,
+    "checked": true
+   },
+   "1987": {
+    "value": 599600,
+    "checked": true
+   },
+   "1988": {
+    "value": 784000,
+    "checked": true
+   },
+   "1989": {
+    "value": 1026900,
+    "checked": true
+   },
+   "1990": {
+    "value": 1009800,
+    "checked": true
+   },
+   "1991": {
+    "value": 1198000,
+    "checked": false
+   },
+   "1992": {
+    "value": 1220100,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "newcomers",
+  "target": "target.people.temporary_share",
+  "compare": "level",
+  "more": false,
+  "digits": 0,
+  "name": {
+   "en": "Temporary people, share of everyone",
+   "zh": "暂住人口比重"
+  },
+  "note": {
+   "en": "Workers from elsewhere without local registration. More is neither better nor worse.",
+   "zh": "没有本地户口的外来工人。多少本身没有好坏。"
+  },
+  "shenzhen": {
+   "1979": {
+    "value": 0.0070028,
+    "checked": true
+   },
+   "1980": {
+    "value": 0.10627,
+    "checked": true
+   },
+   "1981": {
+    "value": 0.251333,
+    "checked": true
+   },
+   "1982": {
+    "value": 0.352467,
+    "checked": true
+   },
+   "1983": {
+    "value": 0.421053,
+    "checked": true
+   },
+   "1984": {
+    "value": 0.432889,
+    "checked": true
+   },
+   "1985": {
+    "value": 0.506386,
+    "checked": true
+   },
+   "1986": {
+    "value": 0.473297,
+    "checked": true
+   },
+   "1987": {
+    "value": 0.521514,
+    "checked": true
+   },
+   "1988": {
+    "value": 0.589413,
+    "checked": true
+   },
+   "1989": {
+    "value": 0.647483,
+    "checked": true
+   },
+   "1990": {
+    "value": 0.608536,
+    "checked": true
+   },
+   "1991": {
+    "value": 0.639316,
+    "checked": false
+   },
+   "1992": {
+    "value": 0.612491,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "services",
+  "target": "target.economy.services_share",
+  "compare": "level",
+  "more": false,
+  "digits": 0,
+  "name": {
+   "en": "Services, share of output",
+   "zh": "第三产业占产值比重"
+  },
+  "note": {
+   "en": "Shops, trade, transport and public work. Counted as it was before the later census found more services.",
+   "zh": "商业、贸易、运输和公共部门。口径为后来第三产业普查之前的统计。"
+  },
+  "shenzhen": {
+   "1980": {
+    "value": 0.500273,
+    "checked": false
+   },
+   "1981": {
+    "value": 0.439522,
+    "checked": false
+   },
+   "1982": {
+    "value": 0.441531,
+    "checked": false
+   },
+   "1983": {
+    "value": 0.448913,
+    "checked": false
+   },
+   "1984": {
+    "value": 0.492884,
+    "checked": false
+   },
+   "1985": {
+    "value": 0.508045,
+    "checked": false
+   },
+   "1986": {
+    "value": 0.515377,
+    "checked": false
+   },
+   "1987": {
+    "value": 0.540534,
+    "checked": false
+   },
+   "1988": {
+    "value": 0.528524,
+    "checked": false
+   },
+   "1989": {
+    "value": 0.503162,
+    "checked": false
+   },
+   "1990": {
+    "value": 0.465675,
+    "checked": false
+   },
+   "1991": {
+    "value": 0.369837,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "power",
+  "target": "target.power.per_person",
+  "compare": "level",
+  "more": false,
+  "digits": 0,
+  "name": {
+   "en": "Electricity a person a year (kWh)",
+   "zh": "人均年用电量（千瓦时）"
+  },
+  "note": {
+   "en": "All uses, factories included. The record counts power supplied up to 1985 and power sold from 1986.",
+   "zh": "包括工厂在内的全部用电。史料1985年以前为供电量，1986年起为售电量。"
+  },
+  "shenzhen": {
+   "1979": {
+    "value": 252.101,
+    "checked": false
+   },
+   "1980": {
+    "value": 308.183,
+    "checked": false
+   },
+   "1981": {
+    "value": 411.272,
+    "checked": false
+   },
+   "1982": {
+    "value": 538.771,
+    "checked": false
+   },
+   "1983": {
+    "value": 631.579,
+    "checked": false
+   },
+   "1984": {
+    "value": 918.519,
+    "checked": false
+   },
+   "1985": {
+    "value": 925.926,
+    "checked": false
+   },
+   "1986": {
+    "value": 1133.62,
+    "checked": false
+   },
+   "1987": {
+    "value": 1539.36,
+    "checked": false
+   },
+   "1988": {
+    "value": 1704.08,
+    "checked": false
+   },
+   "1989": {
+    "value": 1682.73,
+    "checked": false
+   },
+   "1990": {
+    "value": 1953.85,
+    "checked": false
+   },
+   "1991": {
+    "value": 2045.77,
+    "checked": false
+   },
+   "1992": {
+    "value": 2196.8,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "pupils",
+  "target": "target.services.pupils",
+  "compare": "level",
+  "more": false,
+  "digits": 1,
+  "name": {
+   "en": "Pupils per 100 settled residents",
+   "zh": "每百名常住居民中小学生"
+  },
+  "note": {
+   "en": "How far families have come and stayed, not how good the schools are.",
+   "zh": "反映有多少家庭来此定居，并不表示学校好坏。"
+  },
+  "shenzhen": {
+   "1979": {
+    "value": 18.0621,
+    "checked": false
+   },
+   "1980": {
+    "value": 17.3627,
+    "checked": false
+   },
+   "1981": {
+    "value": 18.5341,
+    "checked": false
+   },
+   "1982": {
+    "value": 17.8048,
+    "checked": false
+   },
+   "1983": {
+    "value": 16.94,
+    "checked": false
+   },
+   "1984": {
+    "value": 19.7017,
+    "checked": false
+   },
+   "1985": {
+    "value": 21.2074,
+    "checked": false
+   },
+   "1986": {
+    "value": 21.9207,
+    "checked": false
+   },
+   "1987": {
+    "value": 22.1976,
+    "checked": false
+   },
+   "1988": {
+    "value": 21.8198,
+    "checked": false
+   },
+   "1989": {
+    "value": 22.6345,
+    "checked": false
+   },
+   "1990": {
+    "value": 21.1414,
+    "checked": false
+   },
+   "1991": {
+    "value": 20.9623,
+    "checked": false
+   },
+   "1992": {
+    "value": 21.0937,
+    "checked": false
+   }
+  }
+ },
+ {
+  "id": "spending",
+  "target": "target.budget.spending_over_revenue",
+  "compare": "level",
+  "more": false,
+  "digits": 0,
+  "name": {
+   "en": "City spending over revenue",
+   "zh": "财政支出与收入之比"
+  },
+  "note": {
+   "en": "Above 100% the city spent more than it took in. The record is the whole city's, not only the zone's.",
+   "zh": "超过100%表示入不敷出。史料为全市数字，不只是特区。"
+  },
+  "shenzhen": {
+   "1979": {
+    "value": 1.72632,
+    "checked": false
+   },
+   "1980": {
+    "value": 1.31548,
+    "checked": false
+   },
+   "1981": {
+    "value": 0.95721,
+    "checked": false
+   },
+   "1982": {
+    "value": 0.962021,
+    "checked": false
+   },
+   "1983": {
+    "value": 0.962832,
+    "checked": false
+   },
+   "1984": {
+    "value": 0.949686,
+    "checked": false
+   },
+   "1985": {
+    "value": 0.932537,
+    "checked": false
+   },
+   "1986": {
+    "value": 0.917921,
+    "checked": false
+   },
+   "1987": {
+    "value": 0.796243,
+    "checked": false
+   },
+   "1988": {
+    "value": 0.757516,
+    "checked": false
+   },
+   "1989": {
+    "value": 0.756586,
+    "checked": false
+   },
+   "1990": {
+    "value": 0.912623,
+    "checked": false
+   },
+   "1991": {
+    "value": 0.889206,
+    "checked": false
+   },
+   "1992": {
+    "value": 0.977737,
+    "checked": false
+   }
+  }
+ }
+]
