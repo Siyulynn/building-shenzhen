@@ -1,0 +1,23 @@
+id: landsat_1992_01_20
+title: Landsat 5 TM Collection 2 Level-2 scene LT05_L2SP_122044_19920120_20200914_02_T1
+issuer: U.S. Geological Survey Earth Resources Observation and Science Center
+doc_date: 1992-01-20
+url: https://doi.org/10.5066/P9IAXOVV
+retrieved: 2026-12-25
+local_copy:
+  path: data/raw/sources/landsat_1992_01_20/LT05_L2SP_122044_19920120_20200914_02_T1_MTL.txt
+  sha256: c377db79e082147eb5a8144309a31c548b6642acd8427f108a504c99b6d3a128
+tier: B
+reuse: public_domain
+notes: >-
+  Downloaded via Microsoft Planetary Computer official USGS Landsat Collection 2
+  Level-2 STAC mirror (entity LT51220441992020BJC01, WRS-2 path 122 / row 044,
+  acquired 1992-01-20 02:16:22 UTC — coinciding with Deng Xiaoping's January
+  1992 Southern Tour inspection of Shenzhen). Tier 1 (L2SP), 30 m surface
+  reflectance pixels, WGS 84 / UTM zone 49N (EPSG:32649), 7681x6931 full grid,
+  sun elevation 34.72 deg, geometric model RMSE 5.711 m, 2.0% scene cloud cover.
+  Across the Shenzhen SEZ + Airport crop (113.78-114.28E, 22.45-22.68N): 0.08%
+  fill and 0.07% QA cloud/shadow. Local GeoTIFFs in
+  data/raw/sources/landsat_1992_01_20/: SR_B1 (9d6a30771e2f), SR_B2
+  (023be21794d4), SR_B3 (21132a66f6ba), SR_B4 (5d8a36701f1b), SR_B5
+  (52a023a7cabb), SR_B7 (4e7c4be62f7a), QA_PIXEL (a03dff1dbdc2).
