@@ -21,6 +21,12 @@ const guidanceRow = (lang: Lang, mode: GuidanceMode) => `<div class="menu-guide"
   <button data-act="guidanceSet" data-mode="low" class="${mode === 'low' ? 'sel' : ''}">${tx(lang)(T.guidanceLowOption)}</button>
 </div>`;
 
+/** chapters.md §9: the period slogan in the top bar can be switched off. */
+const sloganRow = (lang: Lang, on: boolean) => `<div class="menu-guide" role="group" aria-label="${tx(lang)(T.slogans)}">
+  <button data-act="slogans" data-mode="on" class="${on ? 'sel' : ''}">${tx(lang)(T.slogansOn)}</button>
+  <button data-act="slogans" data-mode="off" class="${on ? '' : 'sel'}">${tx(lang)(T.slogansOff)}</button>
+</div>`;
+
 function note(lang: Lang, n?: MenuNote): string {
   if (!n) return '';
   return `<div class="${n.warn ? 'err' : 'muted'} menu-note">${tx(lang)(n.what)}${n.detail ? ` · ${esc(n.detail)}` : ''}</div>`;
@@ -80,12 +86,12 @@ export function renderMainMenu(lang: Lang, page: MenuPage, slots: readonly SlotI
 }
 
 /** The in-game Game menu: save to a slot or a file, load, the guidance switch, or leave for the title screen. */
-export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[], n?: MenuNote, mode: GuidanceMode = 'full'): string {
+export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[], n?: MenuNote, mode: GuidanceMode = 'full', banner = true): string {
   const t = tx(lang), ok = canSave(x);
   return `<h1>${t(MENU.game)}</h1>
     ${ok ? '' : `<div class="muted">${t(MENU.saveOnlyAtTurnStart)}</div>`}
     ${slotRows(lang, slots, true, ok)}${checkpointRow(lang)}${stressRow(lang)}${fileRow(lang, true, ok)}
-    <div class="muted">${t(MENU.autosaveNote)}</div>${guidanceRow(lang, mode)}${note(lang, n)}
+    <div class="muted">${t(MENU.autosaveNote)}</div>${guidanceRow(lang, mode)}${sloganRow(lang, banner)}${note(lang, n)}
     <div class="menu-foot"><button class="go" data-act="gameMenuClose">${t(MENU.resume)}</button>
     <button data-act="menuHome" title="${t(MENU.leaveWarning)}">${t(MENU.mainMenu)}</button></div>`;
 }
