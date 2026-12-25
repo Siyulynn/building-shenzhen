@@ -7,7 +7,7 @@
 # compare   level   the value itself, already per person or per job, so the game's smaller area doesn't matter
 #           growth  only the change between years; the area or the group counted differs from the game's
 # game      what to read in the game, or null when the game has nothing like it yet
-# Every claim is `sourced`. Moving one into content/slice needs a person to check its page and set `verified`.
+# Prices, pay and people to 1990 are `verified`; the rest are `sourced`. Moving one into content/slice needs a person's check first.
 
 - id: target.prices.food
   name: { en: "Food prices (previous year = 100)", zh: "食品价格（上年=100）" }

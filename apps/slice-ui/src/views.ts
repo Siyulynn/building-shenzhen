@@ -81,6 +81,15 @@ export function historicalPlan(raw: string, width: number): HistoricalPlan | nul
   }))], roads: data.roads ?? [] };
 }
 
+/** Built and cleared land on the satellite photo of 8 December 1987 (docs/research/ground-1987.md). Reference only. */
+export interface GroundPhoto { built: CellRuns; cleared: CellRuns }
+export const GROUND_COLOR: Readonly<Record<'built' | 'cleared', RGBA>> = { built: [122, 62, 72, 190], cleared: [226, 170, 74, 190] };
+export function groundRgba(g: GroundPhoto, grid: GameState['grid']): Uint8ClampedArray {
+  const px = new Uint8ClampedArray(grid.width * grid.height * 4);
+  for (const k of ['built', 'cleared'] as const) for (const c of cellsOfRuns(g[k], grid)) px.set(GROUND_COLOR[k], c * 4);
+  return px;
+}
+
 /** R11.1: the name the player sees; the register keeps the full historical name and its citation. */
 export const SITE_NAME: Readonly<Record<string, L>> = {
   'site.sungang_freight': { zh: '笋岗货场', en: 'Sungang freight yard' },
@@ -788,7 +797,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
 
 // ---- map overlays (§11): one RGBA pixel per cell ----
 
-export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'stages', 'network', 'traffic', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
+export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'ground_1987', 'stages', 'network', 'traffic', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
   'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'buildable', 'land_cover'] as const;
 export type OverlayLayer = (typeof OVERLAY_LAYERS)[number];
 export type RGBA = [number, number, number, number];
@@ -905,7 +914,7 @@ export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Ui
   const paint = (cells: Iterable<number>, c: RGBA) => { for (const i of cells) px.set(c, i * 4); };
   if (layer === 'areas') for (const a of s.areas) paint(a.cells, a.access === 'playable' ? PLAYABLE : CARD_ONLY);
   else if (layer === 'land_use') for (const z of s.zones) paint(cellsOfRuns(z.runs, s.grid), USE_COLOR[z.use] ?? [255, 255, 255, 180]);
-  else if (layer === 'plan_1984') { /* the map's historical layer draws this; no base tint */ }
+  else if (layer === 'plan_1984' || layer === 'ground_1987') { /* sceneOf draws these references; no base tint */ }
   else if (layer === 'land_cover') {
     const lc = slice.tick.landcover;
     if (lc) for (let c = 0; c < lc.classOf.length; c++) { const k = landCoverAt(lc, c); if (k) px.set(LAND_COVER_COLOR[k], c * 4); }

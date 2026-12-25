@@ -12,7 +12,7 @@
 **Tier-B Institutional Reference Opened:**
 - `chen_2012_futian_planning_1980_2010` — *规划探索：深圳市中心区城市规划实施历程（1980—2010）* (陈一新著, 中国建筑工业出版社, 312 pp.; SHA-256 `0e1e4294…639c3c4b`).
 
-> **Checked 2026-12-24 and 2026-12-25.** Every table was compared again with the page images. The digits matched; the notes that were wrong are corrected in place, and what changed is listed in [phase2-statistics-check.md](phase2-statistics-check.md).
+> **Checked 2026-12-24 and 2026-12-25.** A person has checked the living-cost, food, grain, clothing, goods and service prices, average pay, and the city and SEZ population totals up to 1990; those are `verified`, the rest `sourced`. Every table was compared again with the page images. The digits matched; the notes that were wrong are corrected in place, and what changed is listed in [phase2-statistics-check.md](phase2-statistics-check.md).
 
 The figures are registered in `data/evidence/claims/phase2_gemini_statistics.yaml`, `phase2_statistics_1979_1985.yaml`, `phase2_statistics_1986_1990.yaml`, `phase2_statistics_1991_1992.yaml` and `phase2_1984_1992_leads.yaml`, with the disagreements in `data/evidence/conflicts/phase2.*.yaml`.
 

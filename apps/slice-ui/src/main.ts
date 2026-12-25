@@ -29,7 +29,7 @@ import { unanswered } from './controller.js';
 import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
 import { removalImpact } from './placement.js';
-import { historicalPlan, type DrawerId, type OverlayLayer } from './views.js';
+import { historicalPlan, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
 import { renderGameMenu, renderMainMenu, type MenuNote, type MenuPage } from './menu.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
@@ -55,6 +55,7 @@ const seed = Number(new URLSearchParams(location.search).get('seed') ?? 1) || 1;
 let lang: Lang = resolveLang(location.search, readStoredLang());
 storeLang(lang);                                   // a ?lang visit is remembered too
 let x: Session = newSession(slice, seed);
+const ground = JSON.parse(readBundled('data/reference/ground_1987.json')) as GroundPhoto;
 const historical = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width);
 const ui: UiState = initialUi(slice);
 let draft: Draft | null = null;
@@ -452,7 +453,7 @@ function render(): void {
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, plan,
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan,
     ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
@@ -741,6 +742,7 @@ document.addEventListener('click', (e) => {
     case 'mapSubject':
       ui.subject = d.id as UiState['subject']; ui.layer = 'land_use'; break;
     case 'mapPlan': ui.guide = !ui.guide; break;
+    case 'mapGround': ui.layer = ui.layer === 'ground_1987' ? 'land_use' : 'ground_1987'; break;
     case 'dockGuide': $('tutorial').removeAttribute('style'); break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;

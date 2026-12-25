@@ -1,6 +1,6 @@
 # Statistics check and calibration targets, 1979 to 1992
 
-**Date:** 2026-12-24, extended 2026-12-25. **Status:** every figure is `sourced`, read by AI from page images; none is `verified` until a person checks its page.
+**Date:** 2026-12-24, extended 2026-12-25. **Status:** 147 figures for prices, pay and people, 1979 to 1990, are `verified`: Siyulynn compared them with the pages on 2026-12-25. Every other figure is `sourced`, read by AI from page images and not yet checked by a person.
 
 The first two books are the statistical bureau's compilations for [1979–1985](../../data/evidence/sources/sz_stats_1979_1985.yaml) and [1986–1990](../../data/evidence/sources/sz_stats_1986_1990.yaml). The second round read the yearbooks of [1991](../../data/evidence/sources/sz_yearbook_1991.yaml), [1992](../../data/evidence/sources/sz_yearbook_1992.yaml) and [1993](../../data/evidence/sources/sz_yearbook_1993.yaml), and a [history of planning in Futian](../../data/evidence/sources/chen_2012_futian_planning_1980_2010.yaml). The scans are reference only and are not in this repository.
 
@@ -89,6 +89,6 @@ The yearly price jumps of 1985 (+22.5%), 1988 (+28.1%) and 1989 (+25.4%) can't c
 
 ## Still open
 
-- A person's check of the pages, starting with prices, pay and people, before any figure becomes a pass or fail check.
+- A person's check of the other pages, including every figure for 1991 and 1992, before any of them becomes a pass or fail check.
 - Why the later population series parts from the books, and why the two books differ on budget revenue.
 - Village rents and what migrants sent home. The books have neither: the 1984 survey's settled employees sent 6.9% of income to others, 16% for single people.

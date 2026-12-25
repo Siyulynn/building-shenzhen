@@ -17,8 +17,10 @@
   definition: "Year-end total population (常住 47.86万 + 暂住 40.29万)"
   geography: "Shenzhen citywide"
   reference_period: "1985"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 8", result: pass }
 
 - id: "phase2.pop.sez.total.1985"
   source: "sz_stats_1979_1985"
@@ -30,8 +32,10 @@
   definition: "Year-end SEZ total population (常住 23.19万 + 暂住 23.79万)"
   geography: "Shenzhen SEZ"
   reference_period: "1985"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 8", result: pass }
 
 - id: "phase2.pop.city.total.1986"
   source: "sz_stats_1986_1990"
@@ -43,8 +47,10 @@
   definition: "Year-end total population (常住 51.45万 + 暂住 42.11万)"
   geography: "Shenzhen citywide"
   reference_period: "1986"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: "phase2.pop.city.total.1987"
   source: "sz_stats_1986_1990"
@@ -56,8 +62,10 @@
   definition: "Year-end total population (常住 55.60万 + 暂住 59.84万)"
   geography: "Shenzhen citywide"
   reference_period: "1987"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: "phase2.pop.city.total.1988"
   source: "sz_stats_1986_1990"
@@ -69,8 +77,10 @@
   definition: "Year-end total population (常住 60.14万 + 暂住 93.00万)"
   geography: "Shenzhen citywide"
   reference_period: "1988"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: "phase2.pop.city.total.1989"
   source: "sz_stats_1986_1990"
@@ -82,8 +92,10 @@
   definition: "Year-end total population (常住 64.82万 + 暂住 126.78万)"
   geography: "Shenzhen citywide"
   reference_period: "1989"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: "phase2.pop.city.total.1990"
   source: "sz_stats_1986_1990"
@@ -95,8 +107,10 @@
   definition: "Year-end total population (常住 68.65万 + 暂住 133.29万). 1991 vintage; a later official series is lower, see conflict.phase2.pop.city.1987_1990."
   geography: "Shenzhen citywide"
   reference_period: "1990"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: "phase2.pop.sez.total.1990"
   source: "sz_stats_1986_1990"
@@ -108,8 +122,10 @@
   definition: "Year-end SEZ total population (常住 39.53万 + 暂住 61.45万; Futian 31.37万, Luohu 47.19万, Nanshan 22.42万)"
   geography: "Shenzhen SEZ"
   reference_period: "1990"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 # ---- CPI / Living Cost Price Indices 1981-1990 (previous year = 100) ----
 
@@ -123,8 +139,10 @@
   definition: "Urban cost-of-living price index (food 117.9)"
   geography: "Shenzhen urban"
   reference_period: "1981"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 1", result: pass }
 
 - id: "phase2.cpi.living.1985"
   source: "sz_stats_1979_1985"
@@ -136,8 +154,10 @@
   definition: "Urban cost-of-living price index (food 128.5, grain 158.1)"
   geography: "Shenzhen urban"
   reference_period: "1985"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 1", result: pass }
 
 - id: "phase2.cpi.living.1986"
   source: "sz_stats_1986_1990"
@@ -149,8 +169,10 @@
   definition: "Staff & worker cost-of-living price index (food 108.1, daily goods 103.2, services 106.9)"
   geography: "Shenzhen"
   reference_period: "1986"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: "phase2.cpi.living.1987"
   source: "sz_stats_1986_1990"
@@ -162,8 +184,10 @@
   definition: "Staff & worker cost-of-living price index (food 118.7, daily goods 113.1, services 107.4)"
   geography: "Shenzhen"
   reference_period: "1987"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: "phase2.cpi.living.1988"
   source: "sz_stats_1986_1990"
@@ -175,8 +199,10 @@
   definition: "Staff & worker cost-of-living price index during 1988 price surge (food 133.7, daily goods 122.2, services 112.2)"
   geography: "Shenzhen"
   reference_period: "1988"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: "phase2.cpi.living.1989"
   source: "sz_stats_1986_1990"
@@ -188,8 +214,10 @@
   definition: "Staff & worker cost-of-living price index (food 126.6, grain 156.9, daily goods 121.6, services 125.7)"
   geography: "Shenzhen"
   reference_period: "1989"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: "phase2.cpi.living.1990"
   source: "sz_stats_1986_1990"
@@ -201,8 +229,10 @@
   definition: "Staff & worker cost-of-living price index after retrenchment (food 95.4, daily goods 99.8, services 127.7)"
   geography: "Shenzhen"
   reference_period: "1990"
-  status: "sourced"
+  status: verified
   extracted_by: "ai:gemini-neon"
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 # ---- Household Income, Engel Food Share & Durables (100-household urban survey 1985-1990) ----
 

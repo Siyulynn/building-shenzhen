@@ -54,7 +54,7 @@ They are good for built, cleared, field, pond and shoreline, and for main roads.
 1. **Play 1984 to 1987 on today's seven areas:** reviews, pay, prices, credit, scripts that keep building, a visit that doesn't end the run. Thread "Build the village choice".
 2. **Chapter ends:** a scorecard that doesn't stop the game, a checkpoint list in place of `CHECKPOINT_MONTHS`, saves for each date, and a test that saving at the boundary and playing on gives the same city as never stopping.
 3. **Futian and Overseas Chinese Town:** closed in the 1979 start, opened by an event.
-4. **The 1987 map and history checks,** from the photo and the yearbooks.
+4. **The 1987 map and history checks,** from the photo and the yearbooks. The photo is read ([ground in 1987](../research/ground-1987.md)); the scripted city covers a quarter of the real ground.
 5. **Chapter look, slogans and new advisors.** They only touch the screen, so they can move earlier.
 6. **To January 1992,** the same steps again: price shock, Nanshan joining with its people, firms and debts, ports, crossing and airport, with the shelved goods limits.
 

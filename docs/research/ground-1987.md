@@ -1,0 +1,35 @@
+# Built and cleared land in December 1987
+
+**Date:** 2026-12-25. **Source:** Landsat 5 scene of 8 December 1987 (`landsat_1987_12_08`), a week after the first land auction. **Claim:** `phase2.map.ground.1987`, a lead. **Script:** `pipeline/m1d_landsat_1987.py`, which needs the scene files that are only on the owner's laptop. **Cells:** `data/reference/ground_1987.json`.
+
+The map's **1987 photo** button draws it. It is a reference: nothing in the sim reads it, and no check passes or fails on it.
+
+## What the photo shows
+
+Inside the game's areas, without Shekou and Nantou: 29.6 km² built and 12.7 km² cleared, 42.3 km² together. The 1993 yearbook gives 48 km² of built-up area for the whole SEZ (`phase2.municipal.sez.built_up_area.1987`). The area and the definition differ, so the two are neighbours and not a match.
+
+## How far to trust it
+
+- The thresholds were set by eye on this scene, with no check on the ground.
+- Of the 187 cells that the 1984 design map draws as built, 181 read as built or cleared. All 24 cells of the old town do. So do 14 of Lizhi Park's 44, mostly wrongly: they mix with streets at 30 m.
+- Bright roofs and concrete yards can read as cleared. Bare fields, quarries and dykes can too. Leafy estates can read as green.
+- It shows no streets, uses or heights, so it cannot replace a drawn plan like the 1984 one.
+
+## The game beside it
+
+`npm run ground:1987`, seed 1, end of December 1987, in cells of one hectare. "Formed" is formed land, roads, works, and the 1979 town and yards. Villages are counted apart.
+
+| Area | Photo | Historical run: formed | Villages | Aggressive run: formed | Villages |
+|---|---:|---:|---:|---:|---:|
+| Shenzhen market town | 397 | 92 | 53 | 76 | 55 |
+| Luohu crossing and Yumin | 219 | 119 | 23 | 73 | 29 |
+| Caiwuwei | 221 | 75 | 14 | 53 | 14 |
+| Huangbeiling and Wenjindu | 305 | 68 | 10 | 8 | 17 |
+| Sungang | 455 | 57 | 38 | 52 | 34 |
+| Donghu–Liantang | 372 | 0 | 4 | 0 | 4 |
+| Shangbu | 428 | 149 | 3 | 102 | 3 |
+| Futian | 1,421 | 103 | 177 | 106 | 177 |
+| Shahe | 414 | 50 | 15 | 49 | 15 |
+| **Total** | **4,232** | **713** | **337** | **519** | **348** |
+
+The scripted city covers about a quarter of the ground the real one did, villages included. It holds about 218,000 residents, against 599,600 people in the whole SEZ (`phase2.pop.sez.total.1987`). The October 1987 save has 156 of 2,770 crews at work, so the scripts stop ordering land long before the city runs out of workers. This describes the scripts, not what a player can reach, which is not measured yet.

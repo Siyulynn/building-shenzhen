@@ -1,0 +1,15 @@
+# Built and cleared land in December 1987 (docs/research/ground-1987.md). A lead: a derivation from one satellite scene.
+- id: phase2.map.ground.1987
+  source: landsat_1987_12_08
+  locator: "Bands SR_B1-B5, thresholds of pipeline/m1d_landsat_1987.py; cells in data/reference/ground_1987.json"
+  value: 42.32
+  unit: square_kilometres
+  definition: "Land read as built (29.64) or cleared (12.68), in 100 m cells at least half covered"
+  geography: "The game's areas without Shekou and Nantou"
+  reference_period: "1987-12-08"
+  status: lead
+  extracted_by: ai:claude-checkpoints
+  notes: >-
+    Thresholds set by eye, no check on the ground. Bright roofs can read as cleared; bare fields and quarries too. The
+    1993 yearbook's built-up area for the whole SEZ in 1987 is 48 km2 (phase2.municipal.sez.built_up_area.1987); its
+    boundary and definition differ, so the two are neighbours, not a match.
