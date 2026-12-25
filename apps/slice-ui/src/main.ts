@@ -1,5 +1,7 @@
 import './bureau.css';
 import './modes.css';
+import './chapters.css';
+import { chapterLook, storeBanner } from './chapters.js';
 /// <reference types="vite/client" />
 /**
  * The slice in the browser (phase1-slice.md §11.1, §11.2): a full-bleed planning map with a HUD floating over it.
@@ -383,6 +385,7 @@ function render(): void {
   const tut = !editor && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer ? tutorialView(x, ui, slice) : undefined;
   if (tut) ui.tutorialStep = tut.step;                                  // action steps advance from the state
   document.documentElement.lang = htmlLang(lang);
+  document.documentElement.dataset.chapter = chapterLook(x.state, slice).theme;
   document.title = pageTitle(lang);
   show('quarter', renderQuarter(v));
   const fixed = editor?.points.length ? editor : null;
@@ -492,7 +495,7 @@ function renderMenus(): void {
   const slots = listSlots(slice);
   if (menu) { $('mainmenuBody').innerHTML = renderMainMenu(lang, menu, slots, latestSlot(slice), menuNote, ui.guidanceMode); $('mainmenu').style.display = 'flex'; }
   else $('mainmenu').style.display = 'none';
-  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode); $('gamemenu').style.display = 'flex'; }
+  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode, ui.banner); $('gamemenu').style.display = 'flex'; }
   else $('gamemenu').style.display = 'none';
 }
 
@@ -804,6 +807,7 @@ document.addEventListener('click', (e) => {
     // R13 C1: the live guidance switch, the dialogue's dismiss/helper actions and the low-guidance badges
     case 'guidance': setGuidance(ui.guidanceMode === 'full' ? 'low' : 'full'); break;
     case 'guidanceSet': if (d.mode === 'full' || d.mode === 'low') setGuidance(d.mode); break;
+    case 'slogans': ui.banner = d.mode === 'on'; storeBanner(ui.banner); break;
     case 'tipDone': if (d.tip) markTip(d.tip); break;
     case 'tipDrawer':
       if (d.tip) markTip(d.tip);

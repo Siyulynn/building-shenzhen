@@ -511,6 +511,7 @@ climate:
     grey_land_per_100k: 2                # per ¥100,000 of land money spent on recurring lines when it is not sanctioned
     shortcut: 5                          # per accepted shortcut
     shed_per_1000: 0.5                   # R11c (§5.14): per 1,000 worksite shed beds
+    shed_city_people: 120000             # chapters.md §4: in a larger city the beds count as a share. A guess above any first-chapter city
 
 sweep:                                   # the pre-inspection sweep (§6.8, leadership §4.4)
   cash_cost: 50000

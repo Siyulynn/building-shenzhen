@@ -128,12 +128,19 @@ describe('chapters: prices and pay follow the record', () => {
     }
   });
 
-  it('the city keeps growing: people about double from 1983 to 1987, output more than triples', () => {
+  // above the record's 2.10 and 3.72 on purpose: the game's 1983 city is far smaller than the real one (chapters.md §6)
+  it('the city keeps growing: people more than double from 1983 to 1987, output more than triples', () => {
     const h = run.final.history, year = (a: number[], end: number) => a.slice(end - 12, end).reduce((x, y) => x + y, 0);
     expect(h.resident[107]! / h.resident[59]!).toBeGreaterThan(1.8);
-    expect(h.resident[107]! / h.resident[59]!).toBeLessThan(2.6);
+    expect(h.resident[107]! / h.resident[59]!).toBeLessThan(3.4);
     expect(year(h.gdp, 108) / year(h.gdp, 60)).toBeGreaterThan(3);
-    expect(year(h.gdp, 108) / year(h.gdp, 60)).toBeLessThan(4.5);
+    expect(year(h.gdp, 108) / year(h.gdp, 60)).toBeLessThan(5.5);
+  });
+
+  it('the land orders keep up: the land serviced for zones at least doubles', () => {
+    const cells = (s: GameState) => s.servicedLand.reduce((n, r) => n + r[2] - r[1] + 1, 0);
+    const visit = run.quarterEnds.find((s) => formatYM(s.date) === '1984-01')!;
+    expect(cells(run.final) / cells(visit)).toBeGreaterThan(2);
   });
 });
 

@@ -1,0 +1,30 @@
+# The slogans and the statue the chapters show (docs/design/systems/chapters.md §9).
+- id: phase1.slogan.emancipate_the_mind
+  source: phase1_2018_people_deng_december_1978
+  locator: "Body, the sentence on the afternoon of 13 December"
+  quote: "12月13日下午，邓小平在中央工作会议闭幕会上作了《解放思想，实事求是，团结一致向前看》的重要讲话。"
+  date: {value: "1978-12-13", precision: day}
+  summary: "The slogan opens the title of the speech that closed the central work conference of December 1978. The sentence gives no year; the article's title does."
+  geography: "Beijing"
+  status: sourced
+  extracted_by: ai:claude-checkpoints
+
+- id: phase2.slogan.shenzhen_spirit.1987
+  source: phase2_2019_cssn_shenzhen_spirit
+  locator: "Body, the sentence on 1987"
+  quote: "1987年，深圳特区第一次思想政治工作会议把深圳的拓荒牛精神概括为“开拓、创新、献身”6个字"
+  date: {value: "1987", precision: year}
+  summary: "In 1987 the zone's first conference on ideological work put the pioneering ox spirit into six characters: pioneer, innovate, give of yourself. The eight-character version came in 1990."
+  geography: "Shenzhen"
+  status: sourced
+  extracted_by: ai:claude-checkpoints
+
+- id: phase2.statue.ox.1984
+  source: phase2_2023_sz_archive_ox_statue
+  locator: "Body, the paragraphs on the commission and the unveiling"
+  quote: "1984年7月27日，孺子牛雕塑落成，落成之后，参观者络绎不绝。"
+  date: {value: "1984-07-27", precision: day}
+  summary: "Pan He's bronze ox, dragging out a tree root, was finished on 27 July 1984 in the city Party committee's compound. Its base reads 孺子牛; it is also called the pioneering ox."
+  geography: "The Party committee's compound, Shennan Road"
+  status: sourced
+  extracted_by: ai:claude-checkpoints

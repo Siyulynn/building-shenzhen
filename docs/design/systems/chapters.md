@@ -1,6 +1,6 @@
 # Chapters: playing on past January 1984
 
-Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land. New land is in [new-land](new-land.md). Advisors are in `docs/design/checkpoints-1987-and-1992-plan.md`.
+Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land. New land is in [new-land](new-land.md). The look and the advisors are in §9.
 
 ## 1. What was wrong
 
@@ -29,6 +29,7 @@ Reviews 6 to 9 (December 1984 to 1987) use the first chapter's five measures. Th
 | The city's own costs | the baselines are multiplied by `jobValue` too: staff and supplies cost more as pay rises | design note |
 | Land fees | ¥0.4 a m² a year from January 1984, instead of ¥15 | `land.use_fee_share.1986`: 1.5% of revenue. The record gives no date for a cut, so the sudden step is a simplification |
 | Running costs of what the city built | upkeep, a facility's or a bus's monthly service and hired crews follow `jobValue` as well (`cityPrices`, obligations with `index: prices`) | design note |
+| Worksite sheds and the province | above `climate.gain.shed_city_people` (120,000 people) scrutiny from shed beds is scaled by that number over the population (`shedScrutiny`). Counted flat, any city that builds at a normal pace is dismissed for its size | a guess, set above any first-chapter city |
 | Building | `building` in `prices.yaml` raises roads, land servicing, structures, facilities, land compensation and area projects (`buildPrices`). An order keeps the price of the month it was given (`WorksOrder.price`) | `phase2.build_cost.all.1983` to `.1985`: ¥253, ¥298 and ¥324 a m². No figure was found for 1986 and 1987, so they take the cost of living (`phase2.cpi.living.*`), a guess |
 
 The same table says a square metre cost ¥93 in 1979, so building became 2.7 times dearer before 1984 as well. The first chapter does not show that: its balance was tuned on fixed prices. What firms, families and villagers pay to build, purchased power and foreign-currency costs are not raised either.
@@ -37,14 +38,17 @@ The same table says a square metre cost ¥93 in 1979, so building became 2.7 tim
 
 A plan may name a `then` plan that takes over from a turn (`SECOND_CHAPTER`, the turn after the visit). New fields: area zones with a `from_turn`; `max_stations` and `station_headroom_kw`, because the purchased line is full by 1984 and a station takes two years; and `facilities_by_need`, which places the school, clinic, hospital or other facility that reaches the most people for its money. These are test players, not history.
 
+The second plans service land at the pace a player's orders get (`crew_per_cell`). They used to cap each order at 40 workers, one order at a time, so a large order took about two years.
+
 ## 6. What the runs give
 
-Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about 219,000 (the zone's record is 2.10 times, the run about 2.5, of which 11,800 people come with Futian and Shahe); a year's output ¥93M to about ¥367M (3.95 times; the record is 3.72); all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
+Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about 274,500 (3.10 times; the zone's record is 2.10 times, to 599,600); a year's output ¥93M to about ¥471M (5.07 times; the record is 3.72). Both grow faster than the record because the game's 1983 city is less than a third of the real one; it ends 1987 at a bit under half. Serviced land grows from 161 to 385 squares; all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
 
 ## 7. Known gaps
 
 - Exports are in dollars at a fixed rate and reach about $130M to $195M; the yuan's fall is not modelled.
-- The scripted historical city spends 1.17, 1.03, 0.91 and 0.92 of its income in 1984 to 1987, loans left out (the record: 0.95, 0.93, 0.92 and 0.80), and ends with about a year's income unspent. The aggressive one spends 0.6 in 1987: the scripts run out of things to build before they run out of money.
+- The scripted historical city spends 1.22, 1.21, 1.09 and 0.80 of its income in 1984 to 1987, loans left out (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥20M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
+- The city still covers 28% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
 - Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits. Exports from Shangbu fill its one road from 1986 (traffic-and-logistics §8).
@@ -54,3 +58,16 @@ Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about
 - **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It changes no number. The closing screen gives the verdict after December's review.
 - **Not built:** the auction as a choice, or as a way to raise money. An answer given in the last month would have no month left to act in, so both belong to the chapter that starts in January 1988.
 - **Saves.** `npm run save:checkpoints` writes both bundled saves. The new one, `shenzhen-1987-10-checkpoint.json`, stands at the start of October 1987 with the last quarter to play. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
+
+## 9. Look and advisors
+
+`content/slice/chapters.yaml` says how each chapter looks and who speaks in it. The page reads it (`apps/slice-ui/src/chapters.ts`); the sim never does, so it changes no number, save or golden run. Its chapter ids must match `scenario.yaml`.
+
+- **Which chapter.** The first whose turns are not played out and whose closing event has not fired. So the look changes when the January 1984 visit has come, and a loaded save shows its own chapter.
+- **Colours.** `theme` sets `data-chapter` on the page; the rules are in `chapters.css`. The first chapter keeps the red bureau look. The second is bronze with a drawing office's blue lines.
+- **Opening page.** The first briefing of a chapter starts with its title, a few lines and up to three things worth watching. Ignoring them costs nothing.
+- **Slogan strip.** A real slogan of the time in the top bar, from its claim. It can be hidden in the Game menu, and it hides by itself on a narrow window. The 1987 slogan's source gives only the year, so it shows from January.
+- **Advisors.** Old Liang, Director Fang (plan and money) and Engineer Su (plans and transport) are invented people. One speaks at a time, once per subject, in full guidance only: the chapter's opening, dearer building, idle money, stuck exports, the first bus line and the western land. Each comes from the state of the city, never from a date.
+- **Old Liang's retirement** comes six months after the first new land opens. That is a design choice. Afterwards Fang and Su give his older tips.
+
+**Not built:** two advisors disagreeing on one card, rewards for the things worth watching, and a closing screen that names the path the player took.

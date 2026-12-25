@@ -16,6 +16,7 @@ import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { pendingUnlocks, tutorialView } from './tutorial.js';
+import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
@@ -48,13 +49,14 @@ export interface UiState {
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
+  banner: boolean;                             // chapters.md §9: the period slogan in the top bar
   inspectVerdict: boolean;                     // R13.1: the final 1984 map is on screen with the verdict folded away
   toast?: L;                                   // R13 A3: immediate confirmation feedback (e.g. buy power)
 }
 export const initialUi = (slice: Slice): UiState => ({
   subject: 'city', layer: 'land_use', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
   tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
-  scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false,
+  scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
 /** Everything a screen reads. */
@@ -68,7 +70,11 @@ const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"
 export const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ESC[c]!);
 
 /** The guide's portrait (R11.1). Bundled by Vite; tests only read the surrounding HTML. */
-const LAOLIANG = new URL('./assets/laoliang.webp', import.meta.url).href;
+const PORTRAIT = {
+  liang: new URL('./assets/laoliang.webp', import.meta.url).href,
+  fang: new URL('./assets/fang.svg', import.meta.url).href,
+  su: new URL('./assets/su.svg', import.meta.url).href,
+};
 
 /** The language's text of a string, escaped. */
 const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
@@ -108,13 +114,15 @@ export function renderQuarter(v: View): string {
   const { x } = v, s = x.state, t = tx(v.lang);
   const turn = Math.min(s.turn + 1, s.scenario.turns);
   const full = v.ui.guidanceMode === 'full';
+  const slogan = v.ui.banner ? sloganOf(s, v.slice) : undefined;
   const year = Math.floor(s.date / 12), month = s.date % 12;
   const stamp = v.lang === 'zh' ? `${year}年${month + 1}月` : `${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[month]} ${year}`;
   return `<b class="office">★ ${v.lang === 'zh' ? '深圳市 · 规划办' : 'Shenzhen · Planning'}</b><div class="when">${stamp}</div>
     <div class="muted">${t(S.T.turn)} ${turn} / ${s.scenario.turns}${x.mode === 'paused' ? ` · ${t(S.T.paused)}` : ''}</div>
+    ${slogan ? `<div class="slogan">${t(slogan)}</div>` : ''}
     <div id="cue">${renderCue(v)}</div><div id="signals"></div>
     <span class="quarteracts">
-      <button class="guidebtn" data-act="guidance" aria-pressed="${full}" title="${t(full ? S.T.guidanceFull : S.T.guidanceLow)} · ${t(full ? S.T.guidanceFullTitle : S.T.guidanceLowTitle)}">${t(S.T.tutorialSpeaker)}</button>
+      <button class="guidebtn" data-act="guidance" aria-pressed="${full}" title="${t(full ? S.T.guidanceFull : S.T.guidanceLow)} · ${t(full ? S.T.guidanceFullTitle : S.T.guidanceLowTitle)}">${t(chapterIndex(s, v.slice) > 0 ? S.T.advisors : S.T.tutorialSpeaker)}</button>
       ${renderLangSwitch(v.lang)}
       <button class="gamebtn" data-act="gameMenu">${v.lang === 'zh' ? '菜单' : 'Menu'}</button>
     </span>`;
@@ -347,6 +355,7 @@ function quarterSeal(lang: Lang, pending: number, title: string): string {
 export function renderTutorial(v: View): string {
   const tut = tutorialView(v.x, v.ui, v.slice);
   if (!tut) return '';
+  const who = ADVISORS[tut.by ?? 'liang'];
   const t = tx(v.lang), scrutiny = tut.kind === 'scrutiny', sez = tut.kind === 'sez', tip = tut.tip !== undefined;
   const drawerLabel = tut.helper ? t(S.CHIP[tut.helper]!) : '';
   const helper = tut.helper
@@ -359,11 +368,11 @@ export function renderTutorial(v: View): string {
     : tut.action === 'sez' ? `<button class="go" data-act="sezDone">${t(S.T.sezResultDone)}</button>`
     : tut.action === 'tip' ? `<button class="go" data-act="tipDone" data-tip="${esc(tut.tip!)}">${t(S.T.tipGotIt)}</button>` : '';
   const step = sez ? t(S.T.sezResult) : scrutiny ? t(S.T.scrutiny) : tip ? t(S.T.guidance) : `${tut.step + 1} / 6`;
-  return `<div class="tuthead"><span class="grip" aria-hidden="true">⠿</span><b>${t(S.T.tutorialSpeaker)}</b>
-      <small>${t(S.T.tutorialRole)}</small><span class="tutstep">${step}</span>
+  return `<div class="tuthead"><span class="grip" aria-hidden="true">⠿</span><b>${t(who.name)}</b>
+      <small>${t(who.role)}</small><span class="tutstep">${step}</span>
       <button class="tutmode" data-act="dockGuide" title="${v.lang === 'zh' ? '移回印章上方' : 'Return above seal'}" aria-label="${v.lang === 'zh' ? '移回印章上方' : 'Return above seal'}">↘</button>
       <button class="tutmode" data-act="guidance" title="${esc(t(S.T.guidanceToLow))}">${t(S.T.guidanceToLow)}</button></div>
-    <div class="tutbody"><img class="tutportrait" src="${esc(LAOLIANG)}" alt="" width="76" height="96">
+    <div class="tutbody"><img class="tutportrait" src="${esc(PORTRAIT[who.id])}" alt="" width="76" height="96">
       <div class="tutsay"><h3>${t(tut.title)}</h3><p>“${t(tut.body)}”</p>
       <div class="opts">${action}${helper}</div>
       ${tut.waiting ? `<div class="muted">${t(S.T.tutorialWait)}</div>` : ''}</div></div>`;
@@ -731,6 +740,15 @@ function openOffers({ x, slice }: View): Set<string> {
     && c.options.some((o) => o.startsWith('accept:'))).map((c) => c.id));
 }
 
+/** chapters.md §9: a chapter's opening page, at the top of the first briefing in it. */
+function chapterPage(v: View): string {
+  const { x, slice } = v, t = tx(v.lang), k = chapterIndex(x.state, slice);
+  if (x.lastTurnStart ? chapterIndex(x.lastTurnStart, slice) === k : x.state.turn > 0) return '';
+  const c = chapterLook(x.state, slice);
+  return `<section class="chapter-page"><small>${v.lang === 'zh' ? `第${'一二三四五六'[k]}章` : `${t(S.T.chapter)} ${k + 1}`}</small><h3>${t(c.title)}</h3><p>${t(c.page)}</p>${c.focus.length
+    ? `<b>${t(S.T.chapterFocus)}</b><ul>${c.focus.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : ''}</section>`;
+}
+
 export function renderBriefing(v: View): string {
   const { x, slice } = v, s = x.state, t = tx(v.lang);
   const br = briefing(s, slice, x.lastTurnStart);
@@ -780,7 +798,7 @@ export function renderBriefing(v: View): string {
   const mods = modifiersView(s, slice).map((m) => `<div>${t(m.target)} ×${String(Math.round(m.factor * 100) / 100)} · ${num(m.quartersLeft)} ${t(S.T.quartersLeft)} · ${t(m.source)}</div>`).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body">${warning}${failed}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <div class="modal-body">${warning}${failed}${chapterPage(v)}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`

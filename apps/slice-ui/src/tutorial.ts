@@ -11,8 +11,9 @@
  */
 import type { Session } from './controller.js';
 import type { UiState } from './render.js';
-import { creditView, illegalTargetOf, powerView, pct, readinessView, reviewView, worksCounts } from './views.js';
-import { realIllegalShare, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
+import { creditView, crewsView, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
+import { buildPrices, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -45,6 +46,7 @@ export interface Tutorial {
   cellLabel?: L;
   action?: 'start' | 'block' | 'done' | 'scrutiny' | 'sez' | 'tip';
   helper?: HelperDrawer;
+  by?: AdvisorId;                      // absent: Old Liang
 }
 
 const CONTENT: readonly { title: L; body: L }[] = [
@@ -64,6 +66,7 @@ export interface TipDef {
   cellLabel?: L;
   helper?: HelperDrawer;
   historical?: boolean;
+  by?: AdvisorId;                      // who says it; absent: Old Liang, or after him whoever minds that subject
 }
 
 /** R13.1: the power tip names exactly what opened; substations are not claimed before their own key is set. */
@@ -77,11 +80,46 @@ const powerTipBody = (s: GameState): L => {
 
 const unlocked = (s: GameState, key: string) => s.events.unlocked.includes(key);
 
+/** chapters.md §9: true once the first chapter is over. */
+const later = (s: GameState, slice: Slice) => chapterIndex(s, slice) > 0;
+const jammed = (s: GameState, slice: Slice) => [...trafficByCell(s, slice.params, 'peak').values()].some((x) => x.ratio > 1);
+/** Money for projects worth more than a quarter's revenue while most crews wait: the city could be building. */
+const idleMoney = (s: GameState, slice: Slice) => {
+  const crews = crewsView(s, slice), revenue = s.history.revenue.slice(-3).reduce((a, b) => a + b, 0);
+  return revenue > 0 && moneyForProjects(s, slice.params) > revenue && crews.used < crews.total * 0.5;
+};
+
+/** The second chapter's beats (chapters.md §9), before the older ones so its opening speaks first. */
+const CHAPTER_TIPS: readonly TipDef[] = [
+  { id: 'second-chapter', historical: true, by: 'liang', helper: 'budget',
+    title: S.T.tipSecondChapterTitle, body: S.T.tipSecondChapterBody, when: later },
+  { id: 'dearer', historical: true, by: 'fang', helper: 'budget',
+    title: S.T.tipDearerTitle, body: S.T.tipDearerBody,
+    when: (s, slice) => later(s, slice) && buildPrices(s, slice.params.works) > 1.05 },
+  { id: 'west-open', historical: true, by: 'su',
+    title: S.T.tipWestTitle, body: S.T.tipWestBody, when: (s) => !!s.joined?.length },
+  { id: 'liang-retires', historical: true, by: 'liang',
+    title: S.T.tipRetireTitle, body: S.T.tipRetireBody, when: liangRetired },
+  { id: 'first-bus', by: 'su',
+    title: S.T.tipBusTitle, body: S.T.tipBusBody,
+    when: (s, slice) => later(s, slice) && !s.buses?.lines.length && jammed(s, slice) },
+  { id: 'stuck-exports', by: 'fang', helper: 'economy',
+    title: S.T.tipStuckTitle, body: S.T.tipStuckBody,
+    when: (s, slice) => later(s, slice) && stuckGoods(s, slice) !== undefined },
+  { id: 'idle-money', by: 'fang', helper: 'building',
+    title: S.T.tipIdleTitle, body: S.T.tipIdleBody,
+    when: (s, slice) => later(s, slice) && idleMoney(s, slice) },
+];
+
+const speakerOf = (tip: TipDef, s: GameState): AdvisorId => tip.by ?? (!liangRetired(s) ? 'liang'
+  : tip.helper === 'budget' || tip.helper === 'politics' ? 'fang' : 'su');
+
 /**
  * The catalogue, in the order the beats become relevant. Each fires at most once a run and only from
  * sim state. The opening tutorial and the scrutiny/SEZ panels above are separate, older beats.
  */
 export const TIPS: readonly TipDef[] = [
+  ...CHAPTER_TIPS,
   { id: 'wenjindu-road', historical: true,
     title: S.T.tipWenjinduRoadTitle, body: S.T.tipWenjinduRoadBody,
     when: (s, slice) => s.turn >= 1 && wenjinduTrackCells(s, slice).length > 0,
@@ -186,7 +224,7 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
         const cells = tip.cells?.(x.state, slice);
         return { step: 0, tip: tip.id, title: tip.title,
           body: typeof tip.body === 'function' ? tip.body(x.state) : tip.body, waiting: false,
-          action: 'tip', ...(tip.helper ? { helper: tip.helper } : {}),
+          action: 'tip', by: speakerOf(tip, x.state), ...(tip.helper ? { helper: tip.helper } : {}),
           ...(cells?.length ? { cells } : {}), ...(tip.cellLabel ? { cellLabel: tip.cellLabel } : {}) };
       }
     }

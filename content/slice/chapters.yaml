@@ -1,0 +1,47 @@
+# How each chapter looks and who speaks in it (docs/design/systems/chapters.md §9). The page reads this file; the sim
+# never does. The chapters' lengths and ends are in scenario.yaml; the ids here must match.
+chapters:
+  - id: chapter.first
+    theme: founding                       # the red bureau look
+    title: { zh: 摸着石头过河, en: Crossing the river by feeling the stones }
+    page:
+      zh: "一个边境小镇，几条土路，一枚还没刻好的公章。先站住脚。"
+      en: "A small border town, a few dirt roads, and a city seal not yet cut. First, find your footing."
+    # The slogan strip shows the last line whose event has fired or whose month has come.
+    slogans:
+      - text: { zh: 解放思想，实事求是, en: "Emancipate the mind, seek truth from facts" }
+        claims: [{ id: phase1.slogan.emancipate_the_mind, use: encyclopedia }]
+      - after: news.1981q1.shekou_slogan
+        text: { zh: 时间就是金钱，效率就是生命, en: "Time is money, efficiency is life" }
+        claims: [{ id: phase1.local.shekou_slogan_1981, use: encyclopedia }]
+
+  - id: chapter.second
+    theme: drafting                       # bronze and drawing-office blue
+    title: { zh: 拓荒牛, en: The Pioneering Ox }
+    page:
+      zh: "样板给人看过了，接下来要把一座城铺开。今年7月，市委大院里会立起一头铜牛，低着头，把老树根往外拉。"
+      en: "The showcase has been seen. Now a whole city has to be spread out. This July a bronze ox will go up in the Party committee's courtyard, head down, hauling out an old tree root."
+    focus:
+      - { zh: 福田、沙河一开放，就把路、住房和工作往西带, en: "Take roads, homes and work west once Futian and Shahe open" }
+      - { zh: 学校、诊所和公共汽车，要赶在新来的人前面, en: "Keep schools, clinics and buses ahead of the people arriving" }
+      - { zh: 物价和工资年年涨，钱别闲着，也别借过头, en: "Prices and pay rise every year: leave no money idle, and don't lean on loans" }
+    slogans:
+      - text: { zh: 时间就是金钱，效率就是生命, en: "Time is money, efficiency is life" }
+        claims: [{ id: phase1.local.shekou_slogan_1981, use: encyclopedia }]
+      - from: 1987-01                     # the source gives the year only
+        text: { zh: 开拓、创新、献身, en: "Pioneer, innovate, give of yourself" }
+        claims: [{ id: phase2.slogan.shenzhen_spirit.1987, use: encyclopedia }]
+    claims:
+      - { id: phase2.statue.ox.1984, use: encyclopedia }
+
+# Invented people, never real ones (PLAN §11).
+advisors:
+  - id: liang
+    name: { zh: 老梁, en: Old Liang }
+    role: { zh: 市革委会办公室, en: Committee office }
+  - id: fang
+    name: { zh: 方主任, en: Director Fang }
+    role: { zh: 计划与财政, en: Plan and money }
+  - id: su
+    name: { zh: 苏工, en: Engineer Su }
+    role: { zh: 规划与交通, en: Plans and transport }
