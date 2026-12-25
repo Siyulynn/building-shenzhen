@@ -59,6 +59,7 @@ export interface WorksOrder {
   budget: number; spent: number;           // yuan; spent is sunk, budget − spent the commitment
   zone?: number;                           // service
   rateFactor?: number;                     // service, R8b (§5.3): its tier's cost ÷ work, times the yuan per unit; absent = 1
+  price?: number;                          // chapters.md §4: buildPrices when it was ordered, times its yuan per unit; absent = 1
   path?: PathCell[];                       // road: build order, nearest the network first
   placement?: StructurePlacement;          // structure
   cofinanced?: true;                       // R9 (§5.8): an investor pays: rate 0, no forex, no maintenance

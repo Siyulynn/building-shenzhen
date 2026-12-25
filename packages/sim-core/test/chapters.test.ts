@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Rng, SECTORS, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
+  Rng, SECTORS, buildPrices, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
   resumeRun, throughChapter, type GameState,
 } from '../src/index.js';
 import { ROOT, fullSlice, readRepo, slice } from './fixtures.js';
@@ -81,6 +81,39 @@ describe('chapters: prices and pay follow the record', () => {
     expect(at('1985-07')).toBeGreaterThan(at('1985-01'));
     expect(at('1989-01') / at('1988-01')).toBeCloseTo(Math.pow(1 + L.price_growth_month.food, 12), 9);
     expect(() => compilePrices([raw[1], raw[0]])).toThrow(/in order/);
+  });
+
+  it('building follows the yearbook to 1985 and then the cost of living', () => {
+    const raw = parse(readRepo('content/slice/prices.yaml')) as { from: string; building: number }[];
+    const cost = (y: number) => claims.get(`phase2.build_cost.all.${y}`) as number;
+    expect(raw[0]!.building).toBeCloseTo((100 * cost(1984)) / cost(1983), 1);
+    expect(raw[1]!.building).toBeCloseTo((100 * cost(1985)) / cost(1984), 1);
+    expect(raw[2]!.building).toBe(claims.get('phase2.cpi.living.1986'));
+    expect(raw[3]!.building).toBe(claims.get('phase2.cpi.living.1987'));
+    const W = fullSlice.params.works, at = (d: string) => buildPrices({ ...run.final, date: parseYM(d) }, W);
+    expect(at('1983-12')).toBe(1);
+    expect(at('1984-01')).toBe(1);
+    expect(at('1986-01')).toBeCloseTo(cost(1985) / cost(1983), 2);
+    expect(at('1992-01')).toBeCloseTo(at('1988-01'), 9);
+  });
+  it('a works order keeps the price of the month it was given, and upkeep rises with pay', () => {
+    const late = run.final.worksOrders.filter((o) => o.kind === 'service' && o.committed >= parseYM('1984-04') && !o.cofinanced);
+    const early = run.final.worksOrders.filter((o) => o.committed < parseYM('1984-01'));
+    expect(early.every((o) => o.price === undefined)).toBe(true);
+    expect(late.length).toBeGreaterThan(0);
+    for (const o of late) expect(o.price).toBeCloseTo(buildPrices({ ...run.final, date: o.committed }, fullSlice.params.works), 9);
+    const upkeep = run.final.fiscal.obligations.find((o) => o.kind === 'maintenance' && o.index === 'prices' && o.baseWage === 1)!;
+    expect(obligationDue(upkeep, run.final)).toBe(Math.round(upkeep.perMonth * cityPrices(run.final)));
+  });
+
+  // the yearbook's yearly share is 0.95, 0.93, 0.92 and 0.80; the bands are wide because the claims are not verified
+  it('the scripted city spends most of what it earns from 1984', () => {
+    for (const y of [1984, 1985, 1986, 1987]) {
+      const year = run.final.fiscal.ledger.filter((e) => e.date > parseYM(`${y}-01`) && e.date <= parseYM(`${y + 1}-01`) && e.account !== 'forex' && e.type !== 'loan');
+      const sum = (sign: number) => year.reduce((n, e) => n + Math.max(0, sign * e.amount), 0);
+      expect(sum(-1) / sum(1), `${y}`).toBeGreaterThan(0.75);
+      expect(sum(-1) / sum(1), `${y}`).toBeLessThan(1.25);
+    }
   });
 
   // a design check, not a historical one: the claims are sourced, not verified (evidence protocol)

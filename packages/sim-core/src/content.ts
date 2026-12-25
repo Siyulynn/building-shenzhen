@@ -10,7 +10,7 @@ import { compileInvestors } from './investors.js';
 import { compileLandCover, type LandCoverContent } from './landcover.js';
 import { parseYM } from './ym.js';
 import { compileLandmarks } from './landmarks.js';
-import { compilePrices } from './living.js';
+import { compileBuildPrices, compilePrices } from './living.js';
 import { compileNewLand } from './newLand.js';
 import { validateParams, type SliceParams } from './params.js';
 import type { SaveContent } from './save.js';
@@ -69,7 +69,7 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const areas = JSON.parse(text.areas) as AreasContent;
   const written = validateParams(parse(text.params));
   const params = written.living
-    ? { ...written, living: { ...written.living, price_years: compilePrices(parse(text.prices)) } } : written;
+    ? { ...written, living: { ...written.living, price_years: compilePrices(parse(text.prices)) }, ...(written.works ? { works: { ...written.works, build_years: compileBuildPrices(parse(text.prices)) } } : {}) } : written;
   const precedents = compilePrecedents(parse(text.precedents), areas);
   const investors = compileInvestors(parse(text.investors), params);
   const landcover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
