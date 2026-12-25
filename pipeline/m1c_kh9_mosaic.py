@@ -3,8 +3,10 @@
 Usage: python -I pipeline/m1c_kh9_mosaic.py <tag> <source_id>:<segment> [...]   (earlier segments win overlaps)
   e.g. kh9_1980 kh9_1980_09_11_a048:c kh9_1980_09_11_f048:b
        python -I pipeline/m1c_kh9_mosaic.py --west kh9_1980 kh9_1980_09_11_a048:c kh9_1980_09_11_f048:b
---west writes only <tag>_west.png and .json: the closed areas (docs/design/systems/new-land.md) at 6.25 m, with its
-grey levels fitted to the slice crop where the two overlap, so one built-texture threshold serves both.
+       python -I pipeline/m1c_kh9_mosaic.py --far-west kh9_1980 kh9_1980_09_11_a048:c kh9_1980_09_11_f048:b
+--west writes only <tag>_west.png and .json: Futian and Shahe (docs/design/systems/new-land.md) at 6.25 m, with its
+grey levels fitted to the slice crop where the two overlap, so one built-texture threshold serves both. --far-west does
+the same for Shekou, Nantou and Nanshan, fitted to the west crop.
 Outputs (apps/map-spike/public/grid/, git-ignored):
   <tag>.png            whole grid at 25 m (4 px per cell), grayscale with alpha (transparent = no image)
   <tag>_slice.png      the playable areas' bounding box at 6.25 m (16 px per cell)
@@ -21,7 +23,7 @@ import rasterio
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from m1c_kh9_georef import Poly, to8  # noqa: E402
-from slice_areas import AREAS, GRID, ROOT, area_mask, load_areas, load_grid  # noqa: E402
+from slice_areas import AREAS, GRID, ROOT, area_mask, load_grid  # noqa: E402
 
 MARGIN = (40, 60)  # r8 pixels of film border and data block to ignore (x, y)
 
@@ -60,21 +62,27 @@ def render(segs, x0, y1, px_m, W, H):
     return gray, alpha
 
 
-def west(tag, specs):
+CROPS = {"--west": ("west", (10, 11), "slice"), "--far-west": ("far_west", (8, 9, 12), "west")}  # name, areas, fitted to
+
+
+def extra_crop(tag, specs, name, ids, fitted_to):
     g = load_grid()
     cell = g["meta"]["cell_m"]
     x0, y1 = g["meta"]["origin_top_left"]
     areas = area_mask(g)
-    ys, xs = np.nonzero(np.isin(areas, [a["id"] for a in load_areas() if a["access"] == "closed"]))
+    ys, xs = np.nonzero(np.isin(areas, ids))
     box = [int(xs.min()) - 2, int(ys.min()) - 2, int(xs.max()) + 3, int(ys.max()) + 3]
     segs = [load_segment(*s.split(":")) for s in specs]
     gray, alpha = render(segs, x0 + box[0] * cell, y1 - box[1] * cell, 6.25,
                          (box[2] - box[0]) * 16, (box[3] - box[1]) * 16)
-    ref = json.loads((GRID / f"{tag}.json").read_text(encoding="utf-8"))["slice"]
+    if fitted_to == "slice":
+        ref = json.loads((GRID / f"{tag}.json").read_text(encoding="utf-8"))["slice"]
+    else:
+        ref = json.loads((GRID / f"{tag}_{fitted_to}.json").read_text(encoding="utf-8"))
     old, o = cv2.imread(str(GRID / ref["file"]), cv2.IMREAD_UNCHANGED), ref["cell_box"]
     ax0, ay0, ax1, ay1 = max(box[0], o[0]), max(box[1], o[1]), min(box[2], o[2]), min(box[3], o[3])
     if ax0 >= ax1 or ay0 >= ay1:
-        raise SystemExit("the west crop does not overlap the slice crop")
+        raise SystemExit(f"the {name} crop does not overlap the {fitted_to} crop")
 
     def cut(img, b):
         return img[(ay0 - b[1]) * 16:(ay1 - b[1]) * 16, (ax0 - b[0]) * 16:(ax1 - b[0]) * 16].astype(np.float64)
@@ -83,15 +91,15 @@ def west(tag, specs):
     gain, offset = np.polyfit(a[k], b[k], 1)
     err = float(np.abs(gain * a[k] + offset - b[k]).mean())
     gray = np.clip(gain * gray.astype(np.float64) + offset, 0, 255).astype(np.uint8)
-    cv2.imwrite(str(GRID / f"{tag}_west.png"), np.dstack([gray, gray, gray, alpha]))
-    (GRID / f"{tag}_west.json").write_text(json.dumps({"file": f"{tag}_west.png", "px_m": 6.25, "cell_box": box,
+    cv2.imwrite(str(GRID / f"{tag}_{name}.png"), np.dstack([gray, gray, gray, alpha]))
+    (GRID / f"{tag}_{name}.json").write_text(json.dumps({"file": f"{tag}_{name}.png", "px_m": 6.25, "cell_box": box,
         "gain": round(float(gain), 4), "offset": round(float(offset), 2), "mean_abs_error": round(err, 2)}, indent=1), encoding="utf-8")
-    print(f"west crop {box}, fitted to the slice crop with a mean difference of {err:.1f} grey levels")
+    print(f"{name} crop {box}, fitted to the {fitted_to} crop with a mean difference of {err:.1f} grey levels")
 
 
 def main():
-    if sys.argv[1] == "--west":
-        return west(sys.argv[2], sys.argv[3:])
+    if sys.argv[1] in CROPS:
+        return extra_crop(sys.argv[2], sys.argv[3:], *CROPS[sys.argv[1]])
     tag, specs = sys.argv[1], sys.argv[2:]
     g = load_grid()
     W, H, cell = g["W"], g["H"], g["meta"]["cell_m"]

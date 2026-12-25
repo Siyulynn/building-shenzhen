@@ -46,8 +46,11 @@ export const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 export const SHORT_AREA: Readonly<Record<number, L>> = {
   2: { zh: '罗湖口岸', en: 'Luohu crossing' },
   4: { zh: '黄贝岭', en: 'Huangbeiling' },
+  8: { zh: '蛇口', en: 'Shekou' },
+  9: { zh: '南头', en: 'Nantou' },
   10: { zh: '福田', en: 'Futian' },
   11: { zh: '沙河', en: 'Shahe' },
+  12: { zh: '南山', en: 'Nanshan' },
 };
 /** R11.2: the core-basin January 1984 design map, copied by pipeline/m3d_historical_zones.py. Reference only. */
 export interface HistoricalZone {

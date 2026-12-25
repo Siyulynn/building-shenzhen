@@ -30,9 +30,9 @@ describe('content', () => {
   it('builds the start state from the compiled areas', () => {
     const s = initial();
     expect(s.date).toBe(parseYM(scenario.start));
-    expect(s.areas).toHaveLength(11);
+    expect(s.areas).toHaveLength(12);
     expect(s.areas.filter((a) => a.access === 'playable')).toHaveLength(7);
-    expect(s.areas.filter((a) => a.access === 'closed').map((a) => a.key)).toEqual(['futian', 'overseas_chinese_town']);
+    expect(s.areas.filter((a) => a.access === 'closed').map((a) => a.key)).toEqual(['futian', 'overseas_chinese_town', 'nanshan_houhai']);
     expect(s.areas.find((a) => a.key === 'shekou')?.flag).toBe('shekou_enclave');
     for (const [k, a] of s.areas.entries()) expect(a.cells.length).toBe(areasJson.areas[k]!.cell_count);
     const cells = s.areas.flatMap((a) => [...a.cells]);

@@ -12,13 +12,13 @@ import { POP_KINDS, SECTORS } from './enums.js';
 
 export interface NewLand { areas: AreasContent; closed: readonly ClosedArea[]; rights: StartContent['rights']; era: string }
 
-/** Check the closed areas' rows: one for each closed area, and a road that stays on its own dry land. */
+/** Check the closed areas' rows: at most one for each closed area, and a road that stays on its own dry land. */
 export function compileNewLand(areas: AreasContent, start: StartContent, landcover?: LandCover): NewLand {
   const closed = start.closed_areas ?? [];
   const width = areas.grid.width;
   const ids = areas.areas.filter((a) => a.access === 'closed').map((a) => a.id);
-  if (closed.length !== ids.length || new Set(closed.map((c) => c.area)).size !== ids.length || closed.some((c) => !ids.includes(c.area))) {
-    throw new Error(`start: closed_areas must name each closed area once (${ids.join(', ')})`);
+  if (new Set(closed.map((c) => c.area)).size !== closed.length || closed.some((c) => !ids.includes(c.area))) {
+    throw new Error(`start: closed_areas may name each closed area once (${ids.join(', ')})`);
   }
   for (const c of closed) {
     const inside = new Set(cellsFromRuns(areas.areas.find((a) => a.id === c.area)!.runs, width));
