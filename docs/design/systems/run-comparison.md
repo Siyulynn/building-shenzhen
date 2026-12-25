@@ -31,5 +31,5 @@ A running game holds only its latest state, so `History.readings` keeps four num
 
 ## 4. Open
 
-- The run's output per person is about a quarter to a third of the real zone's in the scripted run, though pay fits. Electricity a person fits around 1983 and falls well short by 1987. This is a finding about the simulation's economy, not something this panel corrects.
+- Output per person was a quarter to a third of the real zone's until 2026-12-25; it is now within a fifth of it every year (phase1-slice §5.14, "What a job is worth"). Pupils and, by 1987, electricity still fall short in the scripted run.
 - National figures after 1992, and Hong Kong or Guangdong as further comparisons, are not collected.

@@ -74,11 +74,12 @@ describe('low mood costs people and output', () => {
     g.living!.level = 10;
     expect(workScore(mid, g, P)).toBeGreaterThan(meets);
   });
-  it('a boom town without services ends smaller and poorer than one with enough', () => {
+  it('a boom town without services ends smaller and makes less than one with enough', () => {
     const cared = play(P, undefined, true).at(-1)!;
     expect(families(end)).toBeLessThan(0.97 * families(cared));
     expect(year(end.history.gdp)).toBeLessThan(0.98 * year(cared.history.gdp));
-    expect(end.history.reserve.at(-1)!).toBeLessThan(cared.history.reserve.at(-1)!);
+    // its budget comes out level, within one part in a hundred: what better lives add to output is mostly not taxed
+    expect(Math.abs(end.history.reserve.at(-1)! / cared.history.reserve.at(-1)! - 1)).toBeLessThan(0.01);
   }, 20_000);
 });
 

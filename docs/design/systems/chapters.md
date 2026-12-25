@@ -47,12 +47,12 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 96,600 to ab
 
 ## 7. Known gaps
 
-- Exports are in dollars at a fixed rate and reach about $130M to $195M; the yuan's fall is not modelled.
+- Exports are in dollars at a fixed rate and reach about $290M in the scripted run of 1987; the yuan's fall is not modelled.
 - The scripted historical city spends 1.22, 1.21, 1.09 and 0.80 of its income in 1984 to 1987, loans left out (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥20M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
 - The city still covers 28% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
-- Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits. Exports from Shangbu fill its one road from 1986 (traffic-and-logistics §8).
+- Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits.
 
 ## 8. The close of 1987
 
