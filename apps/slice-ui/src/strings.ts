@@ -256,8 +256,11 @@ export const LAND_COVER: Readonly<Record<string, L>> = {
   upland: l('坡地', 'Upland'), lowland_farm: l('平地农田', 'Lowland farmland'),
   transport_yard: l('站场口岸（不可平整）', 'Rail and port yard (not formable)'),
 };
+/** The December 1987 satellite photo's two readings, with their limit. */
+export const GROUND: Readonly<Record<string, L>> = { built: l('已建成', 'Built on'), cleared: l('已推平', 'Cleared') };
+export const GROUND_NOTE = l('据1987年12月8日卫星照片，每格100米，仅供参考', 'Read from a satellite photo of 8 December 1987, in 100 m cells. Reference only');
 export const OVERLAYS: Readonly<Record<string, L>> = {
-  areas: l('片区', 'Areas'), land_use: l('用地规划', 'Land use'), plan_1984: l('1984年规划', '1984 plan'), illegal: l('违建比例', 'Illegal floor share'),
+  areas: l('片区', 'Areas'), land_use: l('用地规划', 'Land use'), plan_1984: l('1984年规划', '1984 plan'), ground_1987: l('1987年实景', '1987 photo'), illegal: l('违建比例', 'Illegal floor share'),
   occupancy: l('出租屋拥挤度', 'Rental crowding'), service_gap: l('公共服务缺口', 'Service gap'),
   mood: l('居民心情', 'Mood'), gap_school: l('缺口：上学', 'Gap: schools'), gap_health: l('缺口：看病', 'Gap: health care'),
   gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'),

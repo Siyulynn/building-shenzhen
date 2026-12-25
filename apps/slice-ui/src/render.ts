@@ -17,7 +17,7 @@ import { liveFeedback, queueFeedback, queueEstimate, type Placement, type Remova
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
-  DRAWERS, LAND_COVER_COLOR, powerView, freightView, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
+  DRAWERS, GROUND_COLOR, LAND_COVER_COLOR, powerView, freightView, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, villageView, VILLAGE_CHOICES,
@@ -147,7 +147,7 @@ export function renderOverlaySelect(v: View): string {
   const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');
   const names = { city: tr('City', '城区'), land: tr('Land', '地类'), net: tr('Access', '通达'), area: tr('Districts', '片区') };
   const layers: Record<keyof typeof names, OverlayLayer[]> = {
-    city: ['land_use', 'stages'], land: ['buildable', 'land_cover'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
+    city: ['land_use', 'stages'], land: ['buildable', 'land_cover', 'ground_1987'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
   };
   const layer = v.ui.layer;
   const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
@@ -157,6 +157,7 @@ export function renderOverlaySelect(v: View): string {
   const detail = () => {
     switch (layer) {
       case 'land_cover': return shades(LAND_COVER_COLOR, S.LAND_COVER);
+      case 'ground_1987': return `${shades(GROUND_COLOR, S.GROUND)}<div class="muted">${t(S.GROUND_NOTE)}</div>`;
       case 'held': return shades(RUNG_COLOR, S.RUNG);
       case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
       case 'network': return sample('linear-gradient(to right,#1e6ed2,#8cdcff)', tr('Shallow to deep frontage', '临路由近至远')) + sample('#be141e', tr('No frontage', '不临路'));
@@ -176,6 +177,7 @@ export function renderOverlaySelect(v: View): string {
   return `<nav class="subjects" aria-label="${t(S.T.overlay)}">${Object.entries(names).map(([id, label]) =>
     `<button data-act="mapSubject" data-id="${id}" aria-pressed="${subject === id}">${label}</button>`).join('')}
     <button data-act="mapPlan" aria-pressed="${plan}" ${v.historical ? '' : 'disabled'}>${t(S.OVERLAYS.plan_1984!)}</button>
+    <button data-act="mapGround" aria-pressed="${v.ui.layer === 'ground_1987'}" title="${t(S.GROUND_NOTE)}">${t(S.OVERLAYS.ground_1987!)}</button>
   </nav>
   <button class="map-locate" popovertarget="locations" aria-label="${tr('Map locations', '地图定位')}" title="${tr('Map locations', '地图定位')}">⌖</button>
   <div id="locations" popover>

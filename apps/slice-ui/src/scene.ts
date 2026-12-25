@@ -9,8 +9,8 @@ import { queueFeedback, type Placement } from './placement.js';
 import { busesNow, type Plan, type XY } from './tools.js';
 import type { BusInk } from './map.js';
 import {
-  USE_COLOR, constraintContext, floorSpread, isBuildable, overlayRgba, villageFloors, zoneName,
-  type HistoricalPlan, type OverlayLayer, type RGBA,
+  USE_COLOR, constraintContext, floorSpread, groundRgba, isBuildable, overlayRgba, villageFloors, zoneName,
+  type GroundPhoto, type HistoricalPlan, type OverlayLayer, type RGBA,
 } from './views.js';
 
 const MEMO = new WeakMap<GameState, Map<string, Uint8ClampedArray>>();
@@ -61,6 +61,7 @@ export interface SceneInputs {
   review?: { points: readonly XY[]; path: readonly XY[]; hoverPath: readonly XY[]; attach?: XY };
   layer: OverlayLayer; guide: boolean; selected: { x: number; y: number } | null; plan: Plan | null; previewCells?: readonly number[];
   tutorial?: { cells: readonly number[]; label: string } | null;
+  ground?: GroundPhoto;                            // the December 1987 photo, for its own layer
   historical?: HistoricalPlan | null;              // R11.2: the 1984 proposal replaces the two pink precedents
 }
 
@@ -181,7 +182,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   });
   return {
     state: s,
-    overlay: memo(s, ui.layer, () => overlayRgba(s, slice, ui.layer)),
+    overlay: memo(s, ui.layer, () => ui.layer === 'ground_1987' && ui.ground ? groundRgba(ui.ground, s.grid) : overlayRgba(s, slice, ui.layer)),
     zones: memo(s, '#zones', () => zonesRgba(s, slice)),
     planned: s.cellWorks.filter((w) => w.stage === 'planned').map((w) => w.cell),
     roads: s.roads,
