@@ -112,6 +112,15 @@ export function totalShedBeds(s: GameState, p: SliceParams): number {
   return s.blocks.reduce((a, b) => a + shedBedsOf(b, p), 0);
 }
 
+/**
+ * Scrutiny points a month from the worksite sheds, before the permit factor (R11c, §5.14). A city past
+ * `shed_city_people` is judged by their share, not their number (chapters.md §4): a city twice as large may have twice the sheds.
+ */
+export function shedScrutiny(s: GameState, p: SliceParams): number {
+  const G = p.climate.gain, people = s.pops.reduce((n, g) => n + g.size, 0);
+  return ((G.shed_per_1000 ?? 0) * totalShedBeds(s, p) / 1000) * (G.shed_city_people ? Math.min(1, G.shed_city_people / Math.max(1, people)) : 1);
+}
+
 export const groupsIn = (s: GameState, area: number) => s.pops.filter((g) => g.area === area);
 
 /** The group for (area, kind), created empty in (area order, kind order) position if missing. */

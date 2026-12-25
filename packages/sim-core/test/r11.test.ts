@@ -4,7 +4,7 @@ import {
   Rng, applyFiscalAction, constructionCreditRoom, constructionFinance, createTickSteps, drawConstructionCredit,
   gatesOf, runMonths, takeConstructionLoan, validateParams, type GameState,
 } from '../src/index.js';
-import { bedsByPool, totalShedBeds } from '../src/systems/common.js';
+import { bedsByPool, shedScrutiny, totalShedBeds } from '../src/systems/common.js';
 import { parseYM } from '../src/ym.js';
 import { fiscal, initial, params } from './fixtures.js';
 
@@ -107,5 +107,15 @@ describe('R11c: worksite sheds', () => {
     expect(totalShedBeds(s, withSheds)).toBe(beds);
     expect(bedsByPool(b, withSheds).rental - bedsByPool(b, withoutSheds).rental).toBe(beds);
     expect(totalShedBeds(s, withoutSheds)).toBe(0);
+  });
+
+  it('draws scrutiny by number in a small city and by share in a large one (chapters.md §4)', () => {
+    const s = initial(), floor = params.climate.gain.shed_city_people!;
+    s.blocks[0]!.cohorts.push({ era: 0, use: 'workshop', stage: 'under_construction', m2: 500_000, archetype: 'standard_factory', legality: 'permitted' });
+    const flat = params.climate.gain.shed_per_1000! * totalShedBeds(s, params) / 1000;
+    expect(flat).toBeGreaterThan(0);
+    expect(shedScrutiny(s, params)).toBeCloseTo(flat, 9);
+    s.pops[0]!.size += 2 * floor - s.pops.reduce((n, g) => n + g.size, 0);
+    expect(shedScrutiny(s, params)).toBeCloseTo(flat / 2, 9);
   });
 });

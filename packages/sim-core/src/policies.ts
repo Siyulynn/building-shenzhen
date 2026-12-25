@@ -263,7 +263,7 @@ const HISTORICAL_SECOND: MapPlan = {
     { use: 'commercial', area: 3, cells: 24, from_turn: 23 }, { use: 'residential', area: 4, cells: 60, from_turn: 25, housing: 'family' },
     { use: 'industrial', area: 5, cells: 60, from_turn: 27 }, { use: 'residential', area: 5, cells: 60, from_turn: 29 },
     { use: 'residential', area: 3, cells: 50, from_turn: 31, housing: 'family' }],
-  roads: DESIGN_ROADS, upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, service_crews: 40,
+  roads: DESIGN_ROADS, upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true,
   credit_share: 0.4,
   utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
   facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
@@ -274,7 +274,7 @@ const HISTORICAL_SECOND: MapPlan = {
 const CAUTIOUS_SECOND: MapPlan = {
   zones: [{ use: 'industrial', area: 7, cells: 24, from_turn: 21 }, { use: 'residential', area: 7, cells: 16, from_turn: 21 },
     { use: 'commercial', area: 2, cells: 8, from_turn: 25 }],
-  roads: CAUTIOUS_PLAN.roads, crew_share: 0.5, room_ahead_m2: 30_000, service_crews: 40,
+  roads: CAUTIOUS_PLAN.roads, crew_share: 0.5, room_ahead_m2: 30_000,
   utilities: { headroom_jobs: 200, max_sources: 4, import_kw: 500, import_from_turn: 4 },
   facilities: [['clinic', 7]], facilities_by_need: 1, teams: [], reserve: 1_500_000,
 };
@@ -283,7 +283,7 @@ const AGGRESSIVE_SECOND: MapPlan = {
   zones: [{ use: 'industrial', area: 5, cells: 80, from_turn: 21 }, { use: 'commercial', area: 2, cells: 30, from_turn: 21 },
     { use: 'industrial', area: 7, cells: 60, from_turn: 23 }, { use: 'residential', area: 5, cells: 40, from_turn: 25 },
     { use: 'residential', area: 7, cells: 40, from_turn: 27 }, { use: 'industrial', area: 4, cells: 60, from_turn: 29 }],
-  roads: AGGRESSIVE_PLAN.roads, upgrades: AGGRESSIVE_PLAN.upgrades!, crew_share: 1, room_ahead_m2: 80_000, service_crews: 40, credit_share: 0.5,
+  roads: AGGRESSIVE_PLAN.roads, upgrades: AGGRESSIVE_PLAN.upgrades!, crew_share: 1, room_ahead_m2: 80_000, credit_share: 0.5,
   utilities: { headroom_jobs: 500, max_sources: 16, import_kw: 1500, import_from_turn: 8, station_turn: 9, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
   facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
 };

@@ -34,7 +34,7 @@ export * from './calibration.js';
 export * from './play.js';
 export * from './summary.js';
 export * from './systems/reviews.js';
-export { totalShedBeds, upgradableM2 } from './systems/common.js';   // R13 B3: the Politics drawer's scrutiny sources; R22: village upgrades
+export { shedScrutiny, totalShedBeds, upgradableM2 } from './systems/common.js';   // R13 B3: the Politics drawer's scrutiny sources; R22: village upgrades
 export {
   createFirm, firmTerms, importsUsd, importsYuan, inTaxHoliday, orderFactor, postFirmJobs, prospectiveShare, sizeOffer, utilityShare, utilityShares, type FirmOffer, type FirmSite,
 } from './systems/industry.js';
