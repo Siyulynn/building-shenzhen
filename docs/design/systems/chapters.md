@@ -1,6 +1,6 @@
 # Chapters: playing on past January 1984
 
-Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land. New land (Futian, Overseas Chinese Town), the 1987 land auction event, chapter saves and advisors are in `docs/design/checkpoints-1987-and-1992-plan.md`.
+Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land. New land is in [new-land](new-land.md). Advisors are in `docs/design/checkpoints-1987-and-1992-plan.md`.
 
 ## 1. What was wrong
 
@@ -46,3 +46,9 @@ Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
 - Mortgage, housing reform and shop prices by quality are not here; nor are goods, gate or Spring Festival limits, which can now be measured again.
+
+## 8. The close of 1987
+
+- **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It changes no number. The closing screen gives the verdict after December's review.
+- **Not built:** the auction as a choice, or as a way to raise money. An answer given in the last month would have no month left to act in, so both belong to the chapter that starts in January 1988.
+- **Saves.** `npm run save:checkpoints` writes both bundled saves. The new one, `shenzhen-1987-10-checkpoint.json`, stands at the start of October 1987 with the last quarter to play. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).

@@ -10,7 +10,7 @@ import './modes.css';
 import { cellIndex } from '@sz/spatial';
 import { clearAnswer, dequeue, enqueue, newSession, submit, toggleChoice, type Session } from './controller.js';
 import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } from './lang.js';
-import { loadSlice, readBundled } from './load.js';
+import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
 import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
@@ -40,7 +40,9 @@ import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json
 import { MAX_LINE_FLEET } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
-const CHECKPOINT_1984_PATH = 'data/saves/shenzhen-1984-01-checkpoint.json';
+const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
+  1984: 'data/saves/shenzhen-1984-01-checkpoint.json', 1987: 'data/saves/shenzhen-1987-10-checkpoint.json',
+};
 const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
 const MODERN_100M_URL = modern100mSaveUrl;
 const MODERN_100M_FOCUS: XY = [378, 376];       // KK100 / Caiwuwei core
@@ -683,11 +685,20 @@ document.addEventListener('click', (e) => {
         .finally(() => t.removeAttribute('disabled'));
       return;
     case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
-    case 'menuCheckpoint1984':
-      loadText(readBundled(CHECKPOINT_1984_PATH), CHECKPOINT_1984_PATH);
-      render();
-      if (d.view === '3d' && !menu && !gameMenu) void switchView();
+    case 'menuCheckpoint': {
+      const path = CHECKPOINT_PATH[d.id!]!;
+      t.setAttribute('disabled', '');
+      void readLater(path).then((text) => {
+        loadText(text, path);
+        render();
+        if (d.view === '3d' && !menu && !gameMenu) void switchView();
+      }).catch((error) => {
+        console.error(error);
+        menuNote = { what: MENU.checkpointError, warn: true };
+        render();
+      }).finally(() => t.removeAttribute('disabled'));
       return;
+    }
     case 'menuLoadPage': menu = 'load'; menuNote = undefined; break;
     case 'menuHome': resetViews(); menu = 'home'; gameMenu = false; menuNote = undefined; break;
     case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;

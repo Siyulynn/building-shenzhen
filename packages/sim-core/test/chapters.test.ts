@@ -34,6 +34,12 @@ describe('chapters: the run goes on after the visit', () => {
     expect(run.final.history.gdp.slice(0, 60)).toEqual(short.final.history.gdp);
   });
 
+  it('closes with the land auction of December 1987', () => {
+    const card = run.cards.find((c) => c.card === 'event.land_auction')!;
+    expect(formatYM(card.raisedAt)).toBe('1987-12');
+    expect(run.final.joined!.map((j) => formatYM(j.date))).toEqual(['1986-02', '1986-02']);
+  });
+
   it('holds a review every December', () => {
     expect(run.final.reviews.held.map((r) => formatYM(r.date))).toEqual([1979, 1980, 1981, 1982, 1983, 1984, 1985, 1986, 1987].map((y) => `${y}-12`));
   });

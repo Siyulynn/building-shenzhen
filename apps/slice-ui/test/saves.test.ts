@@ -1,9 +1,9 @@
 /** R12: saving and loading a session (src/saves.ts). */
 import { describe, expect, it } from 'vitest';
 import { formatYM, policyNamed, saveGame, saveToJson, type GameState } from '@sz/sim-core';
-import { loadFirstChapter, loadSlice, readBundled } from '../src/load.js';
-import { cardView } from '../src/views.js';
-import { choose, enqueue, newSession, submit, type Session } from '../src/controller.js';
+import { loadFirstChapter, loadSlice, readBundled, readLater } from '../src/load.js';
+import { cardView, newsView } from '../src/views.js';
+import { choose, enqueue, newSession, submit, unanswered, type Session } from '../src/controller.js';
 import { deriveLiveCity } from '../src/live-city.js';
 import { renderMainMenu } from '../src/menu.js';
 import { sceneOf } from '../src/scene.js';
@@ -133,8 +133,28 @@ describe('R12 save and load', () => {
     const sc = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 379 }, plan: null });
     expect(deriveLiveCity(sc, slice, [387, 379]).plots.length).toBeGreaterThan(50);
     expect(deriveLiveCity(sc, slice, [360, 378]).plots.length).toBeGreaterThan(50);
-    expect(renderMainMenu('en', 'home', [])).toContain('menuCheckpoint1984');
+    expect(renderMainMenu('en', 'home', [])).toContain('data-id="1984"');
     expect(renderMainMenu('zh', 'load', [])).toContain('1984年1月存档');
   });
-});
 
+  it('loads the October 1987 checkpoint with its last quarter to play and the western land open', async () => {
+    const { session, contentMatches } = sessionFromSave(full, await readLater('data/saves/shenzhen-1987-10-checkpoint.json'));
+    expect(contentMatches).toBe(true);
+    expect(formatYM(session.state.date)).toBe('1987-10');
+    expect(session.mode).toBe('turn');
+    expect(session.state.areas.filter((a) => a.access === 'playable')).toHaveLength(9);
+    expect(renderMainMenu('zh', 'load', [])).toContain('1987年10月存档');
+    expect(newsView(session.state, slice).flatMap((g) => g.items).filter((n) => n.letter)).toEqual([]);   // not 1979's letters
+    // play it out: the auction's card is read first, then the closing screen
+    let x = session;
+    const seen: string[] = [];
+    for (let k = 0; k < 6 && x.mode !== 'over'; k += 1) {
+      for (const c of unanswered(x)) { seen.push(c.card); x = choose(x, c.id, c.options[0]); }
+      x = submit(x);
+    }
+    expect(x.error).toBeUndefined();
+    expect(x.mode).toBe('over');
+    expect(seen.at(-1)).toBe('event.land_auction');
+    expect(formatYM(x.state.date)).toBe('1988-01');
+  });
+});
