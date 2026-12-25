@@ -154,9 +154,9 @@ describe('R3: shops, dormitories and villages', () => {
     const villageShops = end.blocks.flatMap((b) => b.cohorts).filter((c) => c.builder === 'village_household');
     expect(villageShops.length).toBeGreaterThan(0);
     expect(villageShops.every((c) => isVillageFloor(c) && c.archetype === 'shop_market')).toBe(true);
-    // the quiet start builds none of it (R10c: trading firms aside, whose own building work pays wages)
+    // the quiet start builds none of it (R10c: trading firms aside, whose own building work pays wages; organisations' offices aside, b&c §13.3)
     const quiet = run(landed([{ use: 'commercial', runs: CONNECTED }]), 13, NO_TRADE);
-    expect(organicM2(quiet, () => true)).toBe(0);
+    expect(organicM2(quiet, (c) => c.archetype !== 'office')).toBe(0);
   });
 
   it('a pressured village adds rental floor and a quiet one does not; work units add dormitories only under pressure', () => {

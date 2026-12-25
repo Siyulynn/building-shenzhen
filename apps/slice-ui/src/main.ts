@@ -33,7 +33,7 @@ import { sceneOf } from './scene.js';
 import { densityQuote, groundOffers, useQuote } from './change-block.js';
 import { markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
-import { BLOCK_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
+import { BLOCK_LESSON, CHANGE_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
 import { removalImpact } from './placement.js';
 import { historicalPlan, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
@@ -948,6 +948,8 @@ document.addEventListener('click', (e) => {
     case 'slogans': ui.banner = d.mode === 'on'; storeBanner(ui.banner); break;
     case 'tipDone': if (d.tip) markTip(d.tip); break;
     case 'blockHelp': ui.blockHelp = true; break;
+    case 'changeHelp': ui.changeHelp = true; break;
+    case 'changeRead': ui.changeHelp = false; markTip(CHANGE_LESSON); break;
     case 'blockRead': ui.blockHelp = false; markTip(BLOCK_LESSON); break;
     case 'tipDrawer':
       if (d.tip) markTip(d.tip);

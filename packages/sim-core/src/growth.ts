@@ -6,7 +6,7 @@
  */
 import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
-import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OrganicStream, type SliceParams } from './params.js';
+import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OfficeParams, type OrganicStream, type SliceParams } from './params.js';
 import { modifierFactor } from './modifiers.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork } from './sites.js';
@@ -17,7 +17,7 @@ import { createFirm, orderFactor, prospectiveShare, sizeOffer } from './systems/
 import { ACTIVE_UTILITIES, SOURCE_KINDS, spatialViews } from './works.js';
 import { cellsOfRuns } from './zones.js';
 import { flatBeds, organisationPeople } from './households.js';
-import { moneyForProjects, payProject } from './fiscal.js';
+import { buildPrices, moneyForProjects, payProject } from './fiscal.js';
 import { reachClasses } from './reach.js';
 import { netLand, sumLand, type CellLand } from './land.js';
 import { placeFloor, tierShortfallM2, zoneBuiltM2 } from './floor.js';
@@ -199,7 +199,7 @@ function startCohort(ctx: TickContext, b: BlockStock, c: Omit<Cohort, 'era' | 's
 }
 
 /** Split m² over zones by their room, one cohort each (largest remainder, ties to the lower id). */
-function startInZones(ctx: TickContext, zones: { z: Zone; room: number }[], m2: number, archetype: 'shop_market' | 'dormitory' | 'state_flats',
+function startInZones(ctx: TickContext, zones: { z: Zone; room: number }[], m2: number, archetype: 'shop_market' | 'dormitory' | 'state_flats' | 'office',
   builder: OrganicBuilder, months: number): void {
   const s = ctx.state;
   const split = largestRemainder(m2, zones.map((x) => x.room));
@@ -298,6 +298,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   const shopRoom = shopZones.reduce((n, x) => n + x.room, 0);
   const shops = Math.floor(Math.min(Math.max(0, target - shopStock) * G.response, shopRoom));
   if (shops > 0) startInZones(ctx, shopZones, shops, 'shop_market', 'private', G.build_months);
+  if (G.offices) offices(ctx, p, G.offices, room, land, G);
 
   // 3. residential: work units answer rental pressure in their own area with dormitories
   for (const m of s.housing) {
@@ -336,6 +337,31 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
         workDone: 0, workTotal: vb.duration_months }, 'village_household');
     }
   }
+}
+
+/** The most floor offices, hotels and warehouses may take in a zone with this much developable land; the rest is kept for shops, traders and factories. */
+export const officeCapM2 = (z: Zone, landM2: number, G: GrowthParams): number =>
+  (z.use === 'commercial' || z.use === 'industrial' ? landM2 * G.far[z.use] * intensityOf(G, z).far * (G.offices?.zone_share[z.use] ?? 0) : 0);
+
+/**
+ * Offices, hotels and warehouses (b&c §13.3): state organisations, ministries and joint ventures put a steady share of
+ * what the city turns out into them, at the building prices of the day, in the commercial zones and, for warehouses and
+ * yards, the industrial ones. What finds no land waits, up to `waiting_months` of it. They house work that is already
+ * counted, so they bring no posts of their own.
+ */
+function offices(ctx: TickContext, p: SliceParams, O: OfficeParams, room: (z: Zone) => number, land: ReadonlyMap<number, number>, G: GrowthParams): void {
+  const s = ctx.state, output = s.history.gdp.at(-1) ?? 0;
+  const month = (output * O.output_share) / (p.construction.cost_per_m2.office * buildPrices(s, p.works));
+  const wanted = Math.min((s.growth.officeM2 ?? 0) + month, month * O.waiting_months);
+  const standing = new Map<number, number>();
+  for (const b of s.blocks) for (const c of b.cohorts) if (c.archetype === 'office' && c.zone !== undefined) standing.set(c.zone, (standing.get(c.zone) ?? 0) + c.m2);
+  const zones = s.zones.filter((z) => z.use === 'commercial' || z.use === 'industrial').map((z) => {
+    return { z, room: Math.floor(Math.min(room(z), officeCapM2(z, land.get(z.id) ?? 0, G) - (standing.get(z.id) ?? 0))) };
+  }).filter((x) => x.room > 0);
+  const m2 = Math.min(Math.floor(wanted), zones.reduce((n, x) => n + x.room, 0));
+  const start = m2 >= O.min_m2 ? m2 : 0;
+  if (start > 0) startInZones(ctx, zones, start, 'office', 'organisation', O.build_months);
+  s.growth.officeM2 = Math.round((wanted - start) * 1e6) / 1e6;
 }
 
 /**
@@ -380,7 +406,7 @@ function organisationFlats(ctx: TickContext, p: SliceParams, room: (z: Zone) => 
   const zones = familyZones(s, room);
   if (!zones.length) return;
   const perBed = p.housing.m2_per_bed.state_flats, people = organisationPeople(waiting, p);
-  const building = s.blocks.reduce((n, b) => n + sumM2(b, (c) => c.stage === 'under_construction' && c.builder === 'organisation'), 0);
+  const building = s.blocks.reduce((n, b) => n + sumM2(b, (c) => c.stage === 'under_construction' && c.builder === 'organisation' && c.archetype === 'state_flats'), 0);
   const missing = Math.max(0, (people.urban_resident + people.skilled) * perBed - building);
   const m2 = Math.floor(Math.min(missing * O.flats_response, zones.reduce((n, x) => n + x.room, 0)));
   if (m2 >= perBed) startInZones(ctx, zones, m2, 'state_flats', 'organisation', O.build_months);

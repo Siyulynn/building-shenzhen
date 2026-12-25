@@ -1,6 +1,6 @@
 # System spec: zoning, land release and redevelopment
 
-**v0.3 · Approved 2026-12-25, steps 1, 2 and 3 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
+**v0.3 · Approved 2026-12-25, steps 1 to 4 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
 
 **The mayor plans the neighbourhood. The city decides what gets built.** A designation can change in a turn. Installed infrastructure, buildings, commitments and land rights survive a change of plan.
 
@@ -29,7 +29,7 @@ Where the text below differs, this section wins.
 | 1 · Built | A block panel to read: plan, what stands there, room left and what holds it back. The game plays exactly as before. | Read a block | Z2's records |
 | 2 · Built | Change a block's shape and density, and draw parks. | Lizhi Park · Make it denser | Z1, Z3 |
 | 3 · Built | Change a block's use, split it, and turn factory floor into shops. | Change its use | Z5's physical rights, Z6b's conversion |
-| 4 | Offices, hotels and warehouses in zones, with a cap. | — | The offices branch |
+| 4 · Built | Offices, hotels and warehouses in zones, with a cap. | How Change use works | The offices branch |
 | 5 | Sell land, from 1988. | An offer | Z5's valuation, Z6a |
 
 Not scheduled: Z4, and Z6b's clearing with compensation.
@@ -63,6 +63,13 @@ Not scheduled: Z4, and Z6b's clearing with compensation.
 - **Lesson.** `convert` appears when customers could fill at least 5,000 m² more shops and the shop blocks have room for under half of it, and outlines the nearest factory block whose firms can all move. The scripted city keeps so much shop land that it never appears there.
 - **Measured** on the scripted city of January 1988 (seed 1). Moving all of a 70-hectare block costs ¥37.6M against ¥29M in hand, and a year later leaves 825 firms open instead of 1,034. Twelve hectares cost ¥9.6M. There the factories reopened after 5 months and the shops after 12, because independent builders wait behind other work. The card therefore gives a range: the fitting-out time alone, up to the time today's builders need for everything under way plus this (`queueMonths`, 21 months there). Later orders can still push it past that.
 - **Known simplifications.** Fitting out counts as full construction value in output. The price and both times are guesses, marked so in `params/slice.yaml`. The conversion of Shangbu's factories into an electronics market is only a lead (`precedent.cluster.huaqiangbei_electronics`), so no text in the game states it.
+
+**As built in step 4** (rules in [b&c §13.3](buildings-and-construction.md)):
+
+- **Who builds.** State organisations and joint ventures put 8% of the city's output into offices, hotels and warehouses, with their own money, on shop blocks and factory blocks. What finds no land waits.
+- **The cap.** At most 60% of a shop block and 10% of a factory block. The finished branch had 70% and 15%. At 70% the scripted city ended 1991 with 15% fewer shops than without offices; at 60%, 2% fewer. At 15% the cautious player's only factory block lost 12 of its 94 factories; at 10%, 9.
+- **The panel** names the offices, or in a factory block the warehouses, says how much they may take, and says when they have it all. The commercial plan is now called Shops and offices. Change use also shows how much office floor waits for land.
+- **Lesson.** Change use explains itself the first time it is pressed under full guidance, and again under How this works. The step 3 lesson about full shop blocks stays.
 
 ---
 

@@ -80,10 +80,14 @@ describe('height from density', () => {
     }
   });
 
-  it('leaves the 1984 city as it was', () => {
+  it('gives the 1984 city larger blocks only in its dense commercial centre', () => {
     const scene = sceneOf(old, slice, { layer: 'areas', guide: false, selected: { x: 388, y: 376 }, plan: null });
     const grown = deriveLiveCity(scene, slice, [388, 376]).plots.filter(p => p.id.startsWith('zone:'));
     expect(grown.length).toBeGreaterThan(100);
-    expect(grown.every(p => !p.form && p.height <= 30)).toBe(true);
+    const centre = new Set(old.state.zones.filter(z => z.use === 'commercial' && z.intensity === 'high').map(z => String(z.id)));
+    const blocks = grown.filter(p => p.form);
+    expect(blocks.length).toBeGreaterThan(0);
+    expect(blocks.every(p => p.form === 'block' && centre.has(p.id.split(':')[1]!))).toBe(true);
+    expect(grown.filter(p => !p.form).every(p => p.height <= 30)).toBe(true);
   });
 });

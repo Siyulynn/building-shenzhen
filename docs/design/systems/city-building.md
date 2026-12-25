@@ -678,7 +678,7 @@ The traced market and the four settlements beside it are drawn in both views fro
 
 **Height from density (3D and the 2D footprints).** A zone's density is its floor space ÷ the net land of its formed cells (b&c §13.4). The game stores floor by zone, not by cell, so nothing finer is implied.
 
-- **Up to 1.5** the massing is unchanged: rows of small buildings that appear as the zone's floor grows. No zone in the 1984 save is above this (highest 1.45).
+- **Up to 1.5** the massing is unchanged: rows of small buildings that appear as the zone's floor grows. In the 1984 save only the high-intensity commercial centre is above this (2.7), since offices fill it (b&c §13.3).
 - **Above 1.5** each cell gets a share of the density, 0.6 to 1.4 times the zone's, fixed by its hash. Cells turn one by one as the zone passes 1.5, largest share first. A cell whose share is above 1.5 is redrawn with fewer, larger buildings whose floors add up to that share: **blocks** of 3 to 33 storeys (industrial at most 12), and from 4 up, **towers on podiums** of up to 95 storeys.
 - A road's shared cell does the same along the road, off the pavement.
 - The rules stop at 2.7 (commercial or housing, high intensity), so a campaign can reach blocks but not towers until later-era density exists. The modern save shows towers.

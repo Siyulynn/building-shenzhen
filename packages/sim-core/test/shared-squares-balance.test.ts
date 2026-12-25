@@ -6,11 +6,15 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGGRESSIVE_PLAN, CAUTIOUS_PLAN, HISTORICAL_PLAN, Rng, aggressiveAnswers, cautiousAnswers, cellsOfRuns, createInitialState,
-  createTickSteps, historicalAnswers, mapPolicy, moneyForProjects, playMeasured, plannedRoads, type DecisionPolicy,
+  createTickSteps, historicalAnswers, mapPolicy, moneyForProjects, playMeasured, plannedRoads, validateParams, type DecisionPolicy,
   type GameState, type MapPlan, type PlayerAction,
 } from '../src/index.js';
-import { params, slice } from './fixtures.js';
+import { params as all, slice } from './fixtures.js';
 
+// Without offices (§13.3): they fill whatever commercial land there is, so a zone made larger by its road squares keeps
+// more trading companies. That is the worth of land, not the price of a shared square, which is what this test is about.
+const { offices: _offices, ...growth } = all.growth!;
+const params = validateParams({ ...all, growth });
 const steps = createTickSteps(params, slice.tick);
 const play = (answers: DecisionPolicy, plan: MapPlan, first: readonly PlayerAction[] = []): GameState =>
   playMeasured(createInitialState(slice.init), new Rng(1), steps, mapPolicy(answers, plan, params, slice.tick, first),

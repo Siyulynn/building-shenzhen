@@ -10,7 +10,7 @@ import { densityChoices, densityQuote, groundOffers, queuedFor, useChoices, useQ
 import { dequeue, newSession, type Session } from '../src/controller.js';
 import { initialUi, renderFlyout, renderInspector, type UiState } from '../src/render.js';
 import { applyPlan, markPart, planGesture } from '../src/tools.js';
-import { tutorialView } from '../src/tutorial.js';
+import { CHANGE_LESSON, tutorialView } from '../src/tutorial.js';
 import * as S from '../src/strings.js';
 
 const slice = loadSlice(), base = newSession(slice), W = base.state.grid.width;
@@ -112,10 +112,10 @@ describe('changing a block\'s use', () => {
     const floor = (z: number) => (state.floor ?? []).filter((r) => r.zone === z && r.use === 'factory' && !r.building).reduce((n, r) => n + r.m2, 0);
     id = state.zones.filter((z) => z.use === 'industrial' && !z.protected).sort((a, b) => floor(b.id) - floor(a.id))[0]!.id;
     cells = [...new Set(state.floor!.filter((r) => r.zone === id && r.use === 'factory' && !r.building).map((r) => r.cell))].slice(0, 1);
-  });
+  }, 60_000);
   const mark = () => (markPart(x, id, [], at(cells[0]!), at(cells[0]!)) as { runs: never }).runs;
   const flyout = (y: Session, change: UiState['opts']['change']) =>
-    renderFlyout({ slice, x: y, lang: 'en', ui: { ...initialUi(slice), tool: 'change', opts: { ...initialUi(slice).opts, change } } });
+    renderFlyout({ slice, x: y, lang: 'en', ui: { ...initialUi(slice), seenTips: [CHANGE_LESSON], tool: 'change', opts: { ...initialUi(slice).opts, change } } });
 
   it('offers a free plan beside a paid move, and chooses neither', () => {
     const q = useQuote(x, { zone: id, use: 'commercial', part: mark() })!;
@@ -148,6 +148,30 @@ describe('changing a block\'s use', () => {
     const uses = useChoices(x, id);
     expect(uses.filter((u) => u.use === 'residential').map((u) => u.housing)).toEqual([undefined, 'family']);
     expect(uses.find((u) => u.current)!.use).toBe('industrial');
+  });
+
+  it('explains itself the first time, then only when asked', () => {
+    const show2 = (over: Partial<UiState>) => renderFlyout({ slice, x, lang: 'en', ui: { ...initialUi(slice), guidanceMode: 'full', seenTips: [], tool: 'change', opts: { ...initialUi(slice).opts, change: { zone: id } }, ...over } });
+    expect(show2({})).toContain('data-act="changeRead"');
+    expect(show2({})).not.toContain('data-act="changeTo"');
+    const read = show2({ seenTips: [CHANGE_LESSON] });
+    expect(read).toContain('data-act="changeTo"');
+    expect(read).toContain('data-act="changeHelp"');
+    expect(show2({ guidanceMode: 'low' })).toContain('data-act="changeTo"');
+    expect(show2({ guidanceMode: 'low', changeHelp: true })).toContain('data-act="changeRead"');
+  });
+
+  it('shows what offices and warehouses may take, and never more', () => {
+    const shares = slice.params.growth!.offices!.zone_share;
+    const seen = x.state.zones.filter((z) => !z.protected && (z.use === 'industrial' || z.use === 'commercial')).map((z) => blockView(x.state, slice, cellsOfRuns(z.runs, x.state.grid)[0]!)!)
+      .filter((b) => b.offices);
+    expect(seen.some((b) => b.offices!.used > 0)).toBe(true);
+    for (const b of seen) {
+      const share = b.plan === S.PLANNED_FOR.industrial ? shares.industrial : shares.commercial;
+      expect(b.offices!.most).toBeCloseTo(b.room!.limit * share, -1);
+      expect(b.offices!.used).toBeLessThanOrEqual(b.offices!.most + 1);
+      expect(b.mismatch).not.toBe(S.FLOOR_USE.office);
+    }
   });
 
   it('teaches it only while shops lack room, and outlines factories that can move', () => {

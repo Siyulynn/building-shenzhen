@@ -256,17 +256,22 @@ const SECOND_CHAPTER = 21;
 const THIRD_CHAPTER = 36;
 /**
  * The historical player's second plan: it finishes the design map's zones, then opens factory and housing land in
- * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. One servicing front, led by the room left,
- * replaces the first plan's cell budget.
+ * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. Three servicing fronts, led by the room left,
+ * replace the first plan's cell budget. New zones come every other turn: a turn that draws one orders no servicing.
  */
 const HISTORICAL_LATER: MapPlan = {
   zones: [
     { use: 'residential', area: 2, cells: 40, from_turn: 21, housing: 'family' }, { use: 'industrial', area: 5, cells: 60, from_turn: 21 },
-    { use: 'residential', area: 5, cells: 40, from_turn: 21 }, { use: 'residential', area: 7, cells: 40, from_turn: 23 },
+    // offices, hotels and warehouses (b&c §13.3): areas 2, 3, 7 and 4, then Futian once it has joined
+    { use: 'commercial', area: 2, cells: 40, from_turn: 21 }, { use: 'commercial', area: 3, cells: 40, from_turn: 21 },
+    { use: 'commercial', area: 7, cells: 40, from_turn: 21 }, { use: 'commercial', area: 4, cells: 40, from_turn: 21 },
+    { use: 'commercial', area: 10, cells: 50, from_turn: 29 },
+    { use: 'residential', area: 5, cells: 40, from_turn: 27 }, { use: 'residential', area: 7, cells: 40, from_turn: 29 },
     { use: 'commercial', area: 3, cells: 24, from_turn: 23 }, { use: 'residential', area: 4, cells: 60, from_turn: 25, housing: 'family' },
     { use: 'industrial', area: 5, cells: 60, from_turn: 27 }, { use: 'residential', area: 5, cells: 60, from_turn: 29 },
     { use: 'residential', area: 3, cells: 50, from_turn: 31, housing: 'family' }],
-  roads: DESIGN_ROADS, upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true,
+  // the last street opens area 4's north side to the family zone there
+  roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
   utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
   facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
@@ -295,7 +300,7 @@ const HISTORICAL_THIRD: MapPlan = {
     { use: 'commercial', area: 10, cells: 30, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 47, housing: 'family' }],
   roads: [...DESIGN_ROADS, ...FUTIAN_STREETS, HUANGGANG_ROAD],
   upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES, { path: [[332, 380], [332, 390]], class: 'avenue' }, { path: HUANGGANG_ROAD, class: 'avenue' }],
-  crossing: { template: 'project.wenjindu_bridge', from_turn: 36 }, services_at_once: 3,
+  crossing: { template: 'project.wenjindu_bridge', from_turn: 36 },
   facilities_by_need: 6,
   utilities: { ...HISTORICAL_LATER.utilities, max_sources: 24, max_stations: 14, station_headroom_kw: 14_000 },
 };

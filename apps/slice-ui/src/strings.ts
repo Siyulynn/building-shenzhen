@@ -189,12 +189,12 @@ export const FACILITY_UNIT: Readonly<Record<string, L>> = { school: l('个学位
 export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
 /** zoning-and-redevelopment.md §6.1: a block, read from top to bottom. */
 export const PLANNED_FOR: Readonly<Record<string, L>> = {
-  industrial: l('工厂', 'Factories'), residential: l('工人宿舍', 'Worker dormitories'), commercial: l('商铺', 'Shops'),
+  industrial: l('工厂', 'Factories'), residential: l('工人宿舍', 'Worker dormitories'), commercial: l('商铺和写字楼', 'Shops and offices'),
   reserve: l('留着以后用', 'Held for later'), park: l('公园', 'Park'), civic: l('机关院落', 'Government compound'),
 };
 export const FLOOR_USE: Readonly<Record<string, L>> = {
   factory: l('厂房', 'Factories'), dormitory: l('宿舍', 'Dormitories'), shop: l('商铺', 'Shops'), residential_owner: l('家庭住宅', 'Family flats'),
-  residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('办公楼', 'Offices'),
+  residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('写字楼、宾馆和仓库', 'Offices, hotels, warehouses'),
   warehouse: l('仓库', 'Warehouses'), vacant: l('空楼', 'Empty floors'),
 };
 export const BLOCK = {
@@ -212,6 +212,9 @@ export const BLOCK = {
   power: l('有地方，但电不够。', 'There is space, but not enough power.'),
   fewFirms: l('有地方，但眼下来找厂房的企业不多。', 'There is space, but few firms are looking for a factory.'),
   fewShoppers: l('有地方，但顾客还不够多，没人再开店。', 'There is space, but not enough customers for more shops.'),
+  fewShoppersOffices: l('有地方，但顾客不够多，没人再开店。单位盖写字楼还会来。', 'There is space, but not enough customers for more shops. Offices can still come.'),
+  officesCan: l('写字楼最多占', 'Offices may take up to'), officesFull: l('写字楼的份额已经用完。', 'Offices have their full share.'), keptShops: l('其余留给商铺。', 'Shops keep the rest.'),
+  warehousesCan: l('仓库最多占', 'Warehouses may take up to'), warehousesFull: l('仓库的份额已经用完。', 'Warehouses have their full share.'), keptFactories: l('其余留给工厂。', 'Factories keep the rest.'),
   bedsEnough: l('有地方，但附近的床位还够住。', 'There is space, but workers nearby still have beds.'),
   noFamilies: l('有地方，但没有家庭在等房。', 'There is space, but no family is waiting for a flat.'),
   protected: l('受保护，不会在这里盖楼。', 'Protected. Nothing gets built here.'),
@@ -250,6 +253,8 @@ export const CHANGE = {
   tooDear: l('比手上的钱还多。', 'This is more than you have.'),
   customers: l('客人还撑得起多少商铺：', 'Shops the customers can still fill:'), empty: l('再多就空着。', 'The rest would stand empty.'),
   roomElsewhere: l('现有商业区还能盖：', 'Room left in your shop blocks:'), stillBuilding: l('家还在盖的厂会留下。', 'factories still going up will stay.'),
+  offices: l('等地盖写字楼、宾馆和仓库：', 'Offices, hotels and warehouses waiting for land:'),
+  help: l('这是怎么回事？', 'How this works'),
   close: l('先不改', 'Not now'), nothing: l('这里没有开着的工厂。', 'There is no open factory here.'),
 } as const;
 export const SHAPE = {
@@ -758,8 +763,11 @@ export const T = {
   areaSupplied: l('保障', 'Supplied'),
   stationsBuilding: l('在建电厂', 'Power stations under construction'),
   monthsLeft: l('预计还需（月）', 'Months left'),
-  commercialUpside: l('商业区块带来贸易公司岗位、第三产业 GDP 和留成外汇；进口审批越宽，见效越快。',
-    'Commercial zones bring trading-company jobs, tertiary GDP and retained forex; a looser import approval speeds it up.'),
+  commercialUpside: l('商业区块带来贸易公司岗位、第三产业 GDP 和留成外汇；进口审批越宽，见效越快。各单位和合资企业也在这里自己出钱盖写字楼、宾馆和仓库。',
+    'Commercial zones bring trading-company jobs, tertiary GDP and retained forex; a looser import approval speeds it up. State organisations and joint ventures also build offices, hotels and warehouses here, with their own money.'),
+  officesStanding: l('已建成的写字楼、宾馆和仓库', 'Offices, hotels and warehouses standing'),
+  officesBuilding: l('在建的写字楼等', 'Offices being built'),
+  officesWaiting: l('等待用地的写字楼等', 'Offices waiting for land'),
   // R13 B3/B4: the Budget drawer's ex-grant test and construction credit line
   fiscalExGrant: l('不计补助的财政检验（每月）', 'Fiscal test without the grant (monthly)'),
   revenueLastMonth: l('上月收入', 'Revenue last month'),
@@ -918,8 +926,10 @@ export const T = {
   unlockParks: l('划公园', 'Drawing parks'),
   // zoning-and-redevelopment.md §6.3: the lessons on parks and on density
   tipConvertTitle: l('商铺没地方开了', 'The shops have run out of room'),
-  tipConvertBody: l('商业区都盖满了，客人还排在门外。不一定要去找空地：点一下圈出来的工厂，按“改用途”，选“商铺”，也可以只圈一部分。只改规划不花钱，厂也照开；出钱请工厂搬走，旧厂房才腾得出来。两张卡都看看，再定。',
-    'The shop blocks are full and the customers are still queueing outside. You need not go looking for empty land. Click the factories I have outlined, press Change use and choose Shops; a part of the block will do. A new plan is free and closes nothing. Paying the factories to move is what empties the halls. Read both cards before you decide.'),
+  tipConvertBody: l('商业区都盖满了，客人还排在门外。不一定要去找空地：点一下圈出来的工厂，按“改用途”，选“商铺和写字楼”，也可以只圈一部分。只改规划不花钱，厂也照开；出钱请工厂搬走，旧厂房才腾得出来。两张卡都看看，再定。',
+    'The shop blocks are full and the customers are still queueing outside. You need not go looking for empty land. Click the factories I have outlined, press Change use and choose Shops and offices; a part of the block will do. A new plan is free and closes nothing. Paying the factories to move is what empties the halls. Read both cards before you decide.'),
+  changeLesson: l('先选改多少，再选改成什么。改规划不花钱：楼不动，厂照开，以后新盖的才变。想让旧厂房变商铺，得出钱请工厂搬走，它们要停工几个月。按下价钱才算数，这个季度结束前都能撤回。',
+    'Choose how much, then what it should be. A new plan is free: nothing moves, and only later buildings follow it. To turn old halls into shops you pay the factories to move, and they stop work for months. Nothing is ordered until you press a price, and you can undo it until the quarter ends.'),
   tipConvertCells: l('可以改成商铺的工厂', 'Factories that could make way'),
   tipParksTitle: l('给城里留块绿地', 'Leave the city some green'),
   tipParksBody: l('图上圈出来的是上步的荔枝园，盖了楼可就长不回来了。想留，点“规划”，选“公园”，照着圈拖过去。划在图上不花钱，铺路种树才花钱。不想留也行，这地盖厂也是好地，你定。',

@@ -280,8 +280,9 @@ export interface GameState {
   crew: CrewArrival[];        // R9 (§5.6): permanent crew arrivals, sorted by from, then team; required from save v7
   roadClass?: Record<RoadClass, number[]>;   // R8d (§5.12): class overrides, sorted cells; absent: start route class, else street
   roadsApart?: [number, number][];           // b&c §13.5: touching road cells that don't join, low cell first, sorted; absent: none
-  // R3 (b&c §13.3): m² of industrial demand banked toward the next organic firm; R10b (§5.13): the collectives' bank, absent = 0
-  growth: { carry: number; collectiveCarry?: number; commercialCarry?: number };   // R10c: the trading firms' bank
+  // R3 (b&c §13.3): m² of industrial demand banked toward the next organic firm; R10b (§5.13): the collectives' bank, absent = 0;
+  // R10c: the trading firms' bank; officeM2: offices wanted that have no land yet
+  growth: { carry: number; collectiveCarry?: number; commercialCarry?: number; officeM2?: number };
   events: EventsState;        // M5a (§5.7)
   sez: SezState;
   joined?: JoinedArea[];          // new-land §4: the areas opened during the run; absent = none
@@ -429,6 +430,9 @@ export function startStocks(area: SliceArea, s: StartArea, rights: StartContent[
     if (!(m2 >= 0)) throw new Error(`start area ${area.id}: housing_m2.${arch} must be >= 0`);
     if (m2 > 0) cohorts.push({ era, use: USE_OF[arch], stage: 'completed', legality: 'permitted', m2, archetype: arch });
   }
+  // the offices, hotels and warehouses the opening's people off the land work in (b&c §13.3)
+  const offices = Math.round((params.growth?.offices?.opening_m2_per_job ?? 0) * SECTORS.reduce((n, k) => n + (k === 'farming_fishing' ? 0 : s.base_jobs[k]), 0));
+  if (offices > 0) cohorts.push({ era, use: USE_OF.office, stage: 'completed', legality: 'permitted', m2: offices, archetype: 'office' });
   const u = s.utilities;
   if (!u || !(u.water_m3_day >= 0) || !(u.power_kw >= 0)) throw new Error(`start area ${area.id}: utilities need water_m3_day and power_kw >= 0`);
   const block: BlockStock = { blockId: area.id, cell: area.cells[0] ?? 0, area: area.id, cohorts, events: [],
