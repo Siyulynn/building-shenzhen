@@ -53,6 +53,7 @@ export interface UiState {
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
+  chapterStart?: boolean;                      // begun from the title screen: its first briefing opens the chapter
   banner: boolean;                             // chapters.md §9: the period slogan in the top bar
   inspectVerdict: boolean;                     // R13.1: the final 1984 map is on screen with the verdict folded away
   toast?: L;                                   // R13 A3: immediate confirmation feedback (e.g. buy power)
@@ -242,7 +243,7 @@ export function renderOverlaySelect(v: View): string {
 }
 
 /** Keep the signed balance legible even when the headline has to be abbreviated. */
-function compactMoney(value: string, lang: Lang): string {
+export function compactMoney(value: string, lang: Lang): string {
   const amount = Number(value.replace(/[¥,]/g, ''));
   if (!Number.isFinite(amount)) return value;
   const unit = lang === 'zh' ? 10_000 : Math.abs(amount) >= 1e6 ? 1e6 : 1_000;
@@ -851,7 +852,7 @@ function openOffers({ x, slice }: View): Set<string> {
 /** chapters.md §9: a chapter's opening page, at the top of the first briefing in it. */
 function chapterPage(v: View): string {
   const { x, slice } = v, t = tx(v.lang), k = chapterIndex(x.state, slice);
-  if (x.lastTurnStart ? chapterIndex(x.lastTurnStart, slice) === k : x.state.turn > 0) return '';
+  if (v.ui.chapterStart ? false : x.lastTurnStart ? chapterIndex(x.lastTurnStart, slice) === k : x.state.turn > 0) return '';
   const c = chapterLook(x.state, slice);
   return `<section class="chapter-page"><small>${v.lang === 'zh' ? `第${'一二三四五六'[k]}章` : `${t(S.T.chapter)} ${k + 1}`}</small><h3>${t(c.title)}</h3><p>${t(c.page)}</p>${c.focus.length
     ? `<b>${t(S.T.chapterFocus)}</b><ul>${c.focus.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : ''}</section>`;

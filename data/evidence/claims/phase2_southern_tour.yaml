@@ -1,0 +1,11 @@
+# The 1992 tour, for the main menu's entry on the chapter still to come (main-menu-and-themes.md §4).
+- id: phase2.politics.southern_tour.1992
+  source: phase2_2019_chinadaily_deng_portrait
+  locator: "Body, the sentence dating the tour"
+  quote: "1992年1月18日至2月21日，邓小平先后到武昌、深圳、珠海和上海等地视察，并就一系列重大问题发表谈话，即“南方谈话”，深刻回答了我国改革开放中的一些重大问题。"
+  date: {value: "1992-01-18", precision: day}
+  summary: "Between 18 January and 21 February 1992 Deng Xiaoping toured Wuchang, Shenzhen, Zhuhai and Shanghai; his remarks, the Southern Talks, addressed major questions of reform and opening."
+  geography: "Shenzhen"
+  status: sourced
+  extracted_by: ai:claude-main-menu
+  notes: "The source gives the tour's dates, not the day of arrival in Shenzhen."

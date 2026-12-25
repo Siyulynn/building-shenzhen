@@ -4,6 +4,7 @@
  * investors, projects, teams, areas, leaders, zones) come from content, never from here.
  */
 import type { LocalizedString, ValidationCode } from '@sz/sim-core';
+import type { ThemeId } from './chapters.js';
 
 export type L = LocalizedString;
 const l = (zh: string, en: string): L => ({ zh, en });
@@ -370,7 +371,7 @@ export const TRIP: Readonly<Record<string, L>> = {
 };
 
 export const T = {
-  title: l('深圳 · 第一阶段试玩', 'Shenzhen · the Phase 1 slice'),
+  title: l('特区：深圳', 'Special Zone: Shenzhen'),
   turn: l('回合', 'Turn'),
   quarter: l('季度', 'Quarter'),
   quarters: l('个季度', 'quarters'),
@@ -693,8 +694,6 @@ export const T = {
   guidanceToLow: l('切换到精简提示', 'Switch to Low Guidance'),
   guidanceFullTitle: l('完整指导：顾问会随时提点；点一下改为精简提示。', 'Full guidance: your advisors speak up as things change; click to switch to low guidance.'),
   guidanceLowTitle: l('精简提示：不弹顾问对话，新解锁和瓶颈只显示在提示条上。', 'Low guidance: no advisor pop-ups; new unlocks and bottlenecks show only on the strips.'),
-  guidanceFullOption: l('完整指导（顾问）', 'Full guidance (advisors)'),
-  guidanceLowOption: l('精简提示（只看提示条）', 'Low guidance (strips only)'),
   tipGotIt: l('知道了', 'Got it'),
   tipOpen: l('打开', 'Open'),
   unlockNew: l('新解锁：', 'New unlocked:'),
@@ -905,7 +904,7 @@ export const T = {
   tipIdleBody: l('账上的工程款够一个季度的收入了，施工队却有一多半闲着。钱放着，明年买到的东西更少。先看哪个片区缺路、缺电、缺学校，把单子下出去；留一笔应急就够。',
     'Money for projects has passed a full quarter of revenue, and more than half the crews are idle. Left alone, it buys less next year. See which area lacks roads, power or schools and place the orders. Keep a reserve, not a hoard.'),
   advisors: l('顾问', 'Advisors'), chapter: l('章', 'Chapter'), chapterFocus: l('这一章可以留意（不做也不扣分）', 'Worth watching this chapter (no penalty if you don’t)'),
-  slogans: l('时代标语', 'Period slogans'), slogansOn: l('显示时代标语', 'Show period slogans'), slogansOff: l('隐藏标语', 'Hide slogans'),
+  slogans: l('时代标语', 'Period slogans'),
   tipReviewTitle: l('考核快到了', 'The review is close'),
   tipReviewBody: l('违建比例在往考核目标上走，或者今年的分数还压在线下。政治面板里有“执法力度”和“今年考核”，先看还差哪一项；年度考核一到，账就按那一年的指标算。',
     "The illegal-floor share is climbing toward the review target, or this year's score is still under the pass mark. Politics has Enforcement and This Year's Review: see which item is short. When the annual review comes, the books are judged on that year's targets."),
@@ -1043,22 +1042,31 @@ export const bi = (s: L) => `${s.zh} ${s.en}`;
 export const place = (s: L): L => ({ zh: bi(s), en: bi(s) });
 /** R12: the main menu and the in-game Game menu (save and load). */
 export const MENU = {
-  title: l('深圳 1979–1991', 'Shenzhen 1979–1991'),
-  subtitle: l('从边境小镇到经济特区', 'From a border market town to a special zone'),
-  newGame: l('新游戏', 'New game'), continue: l('继续', 'Continue'), load: l('读取存档', 'Load'),
-  checkpoints: l('历史存档', 'Historical checkpoints'),
-  checkpoint1984: l('1984年1月存档（三维城市）', '1984-01 checkpoint (3D city)'),
-  checkpoint1984Map: l('1984年1月存档（规划图）', '1984-01 checkpoint (2D plan)'),
+  // the masthead: Chinese on one line, English as a small line over the city's name
+  kicker: l('', 'Special Zone'), title: l('特区：深圳', 'Shenzhen'),
+  subtitle: l('在南海之滨打造改革', 'Building Reform on the Southern Frontier'),
+  archive: l('深圳市城市规划档案', 'Municipal Planning Archive'), file: l('深特档', 'SEZ File'),
+  office: l('★ 深圳 · 规划建设局', '★ Shenzhen · Planning'),
+  continue: l('继续', 'Continue'), load: l('读取存档', 'Load…'), loadTitle: l('读取存档', 'Load a save'), loadSlot: l('读取', 'Load'),
+  chapters: l('选择战役开局', 'Campaign start'), chaptersHint: l('默认从1979年完整开始', 'Defaults to the 1979 full campaign'),
+  badgeDefault: l('默认', 'Default'), badgeChapter: l('章节', 'Chapter'), badgeSoon: l('开发中', 'Soon'),
+  scope: l('开局起点', 'In this start'), scopeSoon: l('开发进度', 'Development status'),
+  residents: l('常住人口', 'Residents'), budget: l('可用资金', 'Budget'), entry: l('接管节点', 'Entry'),
+  span: l('战役跨度', 'Campaign'), turns: l('回合', 'turns'), ends: l('当前终点', 'Current end'),
+  advisors: l('顾问指引：', 'Advisors: '), advisorsFull: l('完整指引', 'Full guidance'), advisorsLow: l('简短提示', 'Brief notes'),
+  settings: l('设置', 'Settings'), settingsLink: l('设置与外观', 'Settings & Theme'),
   checkpointError: l('存档加载失败。请刷新页面后重试。', 'Checkpoint unavailable. Refresh and try again.'),
-  checkpoint1987: l('1987年10月存档（三维城市）', '1987-10 checkpoint (3D city)'),
-  checkpoint1987Map: l('1987年10月存档（规划图）', '1987-10 checkpoint (2D plan)'),
-  pilot: l('3D 建设练习 · 修路与供电', '3D exercise · Road to power'),
-  pilotError: l('练习加载失败。请刷新页面后重试。', 'Exercise unavailable. Refresh the page and try again.'),
-  stressTitle: l('现代深圳压测', 'Modern stress test'),
-  modernVector: l('现代深圳核心盆地 · 矢量 3D 压测', 'Modern Core Basin · Vector 3D stress test'),
-  modernRaster: l('现代深圳核心盆地 · 100m 引擎对比', 'Modern Core Basin · 100m engine comparison'),
-  modernError: l('现代压测加载失败。请刷新页面后重试。', 'Modern stress test unavailable. Refresh and try again.'),
-  back: l('返回', 'Back'), game: l('游戏', 'Game'), save: l('保存', 'Save'), close: l('关闭', 'Close'),
+  modernPill: l('只看不建 · 矢量三维', 'View only · Vector 3D'), modernTitle: l('2025 · 核心盆地三维', '2025 · Core Basin 3D'),
+  modernText: l('今日深圳核心盆地：8,312 栋建筑与真实路网，可自由漫游。',
+    "Today's Shenzhen core basin to fly around: 8,312 buildings on the OpenStreetMap street network."),
+  modernGo: l('进入矢量三维全景', 'Launch Vector 3D'),
+  modernError: l('2025 视图加载失败。请刷新页面后重试。', 'The 2025 view is unavailable. Refresh and try again.'),
+  theme: l('界面外观主题', 'Interface theme'), themeHint: l('默认随章节演进，也可固定一种', 'Follows the chapters, or stays on the one you pick'),
+  themeAuto: l('随年代自动切换（默认）', 'Follow the Era (Default)'),
+  themeFollows: l('随年代', 'Auto'), themeLocked: l('已锁定', 'Locked'),
+  sloganHint: l('显示在顶栏，都有史料出处', 'In the top bar; each has a source'), show: l('显示', 'Show'), hide: l('隐藏', 'Hide'),
+  guidance: l('顾问指引', 'Advisor guidance'), guidanceHint: l('游戏中可随时切换', 'Can be changed at any time in play'),
+  game: l('游戏', 'Game'), save: l('保存', 'Save'), close: l('关闭', 'Close'),
   mainMenu: l('主菜单', 'Main menu'), resume: l('回到游戏', 'Resume'),
   slot: l('存档位', 'Slot'), auto: l('自动存档', 'Autosave'), empty: l('空', 'Empty'),
   turnShort: l('第', 'Turn '), turnSuffix: l('回合', ''),
@@ -1066,11 +1074,19 @@ export const MENU = {
   delete: l('删除', 'Delete'),
   saveOnlyAtTurnStart: l('只能在回合开始时保存（季度进行中或游戏结束后不能保存）。',
     'You can save only at the start of a turn, not mid-quarter or after the end.'),
-  saved: l('已保存', 'Saved'), loaded: l('已读取', 'Loaded'),
+  saved: l('已保存', 'Saved'),
   storageFull: l('浏览器存储已满或被禁用；请改用“导出到文件”。', 'Browser storage is full or blocked; use Export to file instead.'),
   otherContent: l('此存档用不同版本的游戏内容制作，读取后结果可能与原来不同。',
     'This save was made with different game content; it loads, but play may differ from the original.'),
   badFile: l('无法读取此文件', 'Could not read this file'),
   leaveWarning: l('未保存的进度将丢失。', 'Unsaved progress will be lost.'),
   autosaveNote: l('每个回合开始时自动存档。', 'The game autosaves at the start of each turn.'),
+};
+/** The five looks (main-menu-and-themes.md §6). The years are labels only: the look follows the chapter. */
+export const THEMES: Readonly<Record<ThemeId, { name: L; years: L }>> = {
+  founding: { name: l('红色机关', 'Red Bureau'), years: l('1979–83', '1979–83') },
+  drafting: { name: l('青铜图纸', 'Bronze Drafting'), years: l('1984–87', '1984–87') },
+  auction: { name: l('土地与报刊', 'Auction & Press'), years: l('1988–91', '1988–91') },
+  spring: { name: l('春潮画册', 'Spring Celadon'), years: l('1992–99', '1992–99') },
+  glass: { name: l('现代规划馆', 'Civic Glass'), years: l('2000年代 · 2025', '2000s · 2025') },
 };

@@ -58,16 +58,16 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 125,500 to a
 
 - **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It changes no number. The verdict on 1987 comes in January 1988, once December's review is in (§10).
 - **Not built:** the auction as a choice, or as a way to raise money. An answer given in the last month would have no month left to act in, so both belong to the chapter that starts in January 1988.
-- **Saves.** `npm run save:checkpoints` writes both bundled saves. The new one, `shenzhen-1987-10-checkpoint.json`, stands at the start of October 1987 with the last quarter to play. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
+- **Saves.** `npm run save:checkpoints` writes the bundled saves. `shenzhen-1987-10-checkpoint.json` stands at the start of October 1987 with the last quarter to play, for the tests; the title screen's 1988 start is `shenzhen-1988-01-checkpoint.json`. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
 
 ## 9. Look and advisors
 
 `content/slice/chapters.yaml` says how each chapter looks and who speaks in it. The page reads it (`apps/slice-ui/src/chapters.ts`); the sim never does, so it changes no number, save or golden run. Its chapter ids must match `scenario.yaml`.
 
 - **Which chapter.** The first whose turns are not played out and whose closing event has not fired. So the look changes when the January 1984 visit has come, and a loaded save shows its own chapter.
-- **Colours.** `theme` sets `data-chapter` on the page; the rules are in `chapters.css`. The first chapter keeps the red bureau look. The second is bronze with a drawing office's blue lines.
+- **Colours.** `theme` sets `data-chapter` on the page; the rules are in `chapters.css`. The first chapter keeps the red bureau look, the second is bronze with a drawing office's blue lines, and the third is newsprint and slate. The player can fix one look in Settings ([main-menu-and-themes](main-menu-and-themes.md) §6).
 - **Opening page.** The first briefing of a chapter starts with its title, a few lines and up to three things worth watching. Ignoring them costs nothing.
-- **Slogan strip.** A real slogan of the time in the top bar, from its claim. It can be hidden in the Game menu, and it hides by itself on a narrow window. The 1987 slogan's source gives only the year, so it shows from January.
+- **Slogan strip.** A real slogan of the time in the top bar, from its claim. It can be hidden in Settings, and it hides by itself on a narrow window. The 1987 slogan's source gives only the year, so it shows from January.
 - **Advisors.** Old Liang, Director Fang (plan and money) and Engineer Su (plans and transport) are invented people. One speaks at a time, once per subject, in full guidance only: the chapter's opening, dearer building, idle money, stuck exports, the first bus line and the western land. Each comes from the state of the city, never from a date.
 - **Old Liang's retirement** comes six months after the first new land opens. That is a design choice. Afterwards Fang and Su give his older tips.
 
@@ -84,7 +84,7 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | Pay and output per job | the same January beats, fitted so average pay stays within a tenth of the record | `phase2.wage.sez.annual.*` |
 | Reviews 10 to 13 | the same five measures. Targets are guesses: the scripted builder scores 0.76 to 0.79, about as in the second chapter | none |
 | News | the constitution on land-use rights, the separate line in the national plan, the Futian plan, the new station | each cites its claim |
-| Look | the second chapter's colours for now; its own title and opening page | |
+| Look | its own colours, title and opening page | |
 
 **The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. It builds the second Wenjindu bridge from January 1988 and a road south to the Huanggang goods yard, and forms three zones side by side (`MapPlan.services_at_once`). These are design roads, not alignments of the time, and the real bridge was finished in 1984: the script waits because the crossing has room until 1988. The cautious and aggressive plans have no third plan yet: the cautious player is recalled in 1984, and the aggressive one builds little after 1987.
 

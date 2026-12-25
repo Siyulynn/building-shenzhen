@@ -7,7 +7,7 @@ import type { GameState, Slice, WorksOrder } from '@sz/sim-core';
 import { loadSlice } from '../src/load.js';
 import { newSession, type Session } from '../src/controller.js';
 import { initialUi, renderQuarter, renderStack, renderTutorial, type UiState, type View } from '../src/render.js';
-import { renderGameMenu, renderMainMenu } from '../src/menu.js';
+import { renderGameMenu, renderSettings } from '../src/menu.js';
 import {
   readSlot, readStoredGuidanceMode, sessionFromSave, sessionToSave, storeGuidanceMode, UI_SAVE_VERSION, writeSlot,
 } from '../src/saves.js';
@@ -78,7 +78,7 @@ describe('R13 C1 — the guidance switch', () => {
     expect(readStoredGuidanceMode(store)).toBe('low');
   });
 
-  it('shows the live toggle on the quarter plate, the title screen and the Game menu', () => {
+  it('shows the live toggle on the quarter plate and in Settings, which the Game menu opens', () => {
     const full = renderQuarter(view());
     expect(full).toContain('data-act="guidance"');
     expect(full).toContain(S.T.guidanceFull.en);
@@ -86,18 +86,12 @@ describe('R13 C1 — the guidance switch', () => {
     expect(low).toContain(S.T.guidanceLow.en);
     expect(low).toContain(S.T.guidanceLowTitle.en);
 
-    const menu = renderMainMenu('en', 'home', [], undefined, undefined, 'low');
-    expect(menu).toContain('data-act="guidanceSet"');
-    expect(menu).toContain(S.T.guidanceFullOption.en);
-    expect(menu).toContain(S.T.guidanceLowOption.en);
-    expect(menu).toMatch(/data-mode="low" class="sel"/);
-    const zh = renderMainMenu('zh', 'home', [], undefined, undefined, 'full');
-    expect(zh).toContain(S.T.guidanceFullOption.zh);
-    expect(zh).not.toContain('Old Liang');
-
-    const gm = renderGameMenu('en', base, [], undefined, 'full');
-    expect(gm).toContain('data-act="guidanceSet"');
-    expect(gm).toMatch(/data-mode="full" class="sel"/);
+    const sheet = (guidance: 'full' | 'low', lang: 'en' | 'zh' = 'en') => renderSettings(lang, { theme: 'auto', banner: true, guidance });
+    expect(sheet('low')).toMatch(/data-act="guidanceSet" data-mode="low" class="sel"/);
+    expect(sheet('full')).toMatch(/data-act="guidanceSet" data-mode="full" class="sel"/);
+    expect(sheet('full', 'zh')).toContain(S.MENU.advisorsFull.zh);
+    expect(sheet('full', 'zh')).not.toContain('Old Liang');
+    expect(renderGameMenu('en', base, [])).toContain('data-act="settings"');
   });
 
   it('switches live: low hides Old Liang, full brings the unseen tip back', () => {

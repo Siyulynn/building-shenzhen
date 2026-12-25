@@ -1,5 +1,7 @@
 # How each chapter looks and who speaks in it (docs/design/systems/chapters.md §9). The page reads this file; the sim
 # never does. The chapters' lengths and ends are in scenario.yaml; the ids here must match.
+# `menu` is the chapter's entry on the title screen (main-menu-and-themes.md §4): `context` is history only and cites
+# its claims; `scope` says what the player takes over. The figures under them are read from the save, never typed here.
 chapters:
   - id: chapter.first
     theme: founding                       # the red bureau look
@@ -14,6 +16,29 @@ chapters:
       - after: news.1981q1.shekou_slogan
         text: { zh: 时间就是金钱，效率就是生命, en: "Time is money, efficiency is life" }
         claims: [{ id: phase1.local.shekou_slogan_1981, use: encyclopedia }]
+    menu:
+      year: "1979"
+      default: true
+      entry: { kind: new }
+      row: { zh: 完整战役 · 特区初创, en: Full Campaign · Founding }
+      sub: { zh: 默认开局 · 1979年1月, en: Default start · Jan 1979 }
+      heading: { zh: 特区初创, en: Founding the Special Zone }
+      era: { zh: 历史背景 · 1979年1月, en: Context · Jan 1979 }
+      context:
+        zh: "1979年1月，宝安县改设深圳市。深圳墟已是广九铁路与罗湖口岸旁繁盛的县城墟市，周边分布着村落、农田与跨境通道；经济特区体制此时尚未落地。"
+        en: "January 1979. Bao'an County is reorganized as Shenzhen Municipality. Its county seat at Shenzhenxu is already a busy market town beside the Kowloon–Canton Railway and Lo Wu crossing, surrounded by farms and villages; the Special Economic Zone has yet to be established."
+      scope:
+        zh: "从1979年完整起步，在罗湖—上步核心片区铺设首批道路、水电与工业用地。"
+        en: "Play the full campaign from January 1979, laying initial roads, utilities, and workshops across the Luohu–Shangbu core."
+      start: { zh: 开始完整战役（1979年1月）, en: Start Full Campaign (Jan 1979) }
+      place: { zh: 深圳墟与县城片区 · 1979年1月, en: Shenzhen Market Town & County Seat · Jan 1979 }
+      claims:
+        - { id: phase1.politics.province_decision_1979, use: encyclopedia }
+        - { id: phase1.politics.city_reply_1979, use: encyclopedia }
+        - { id: site.county_offices.exists_1979, use: encyclopedia }
+        - { id: site.kcr_line.exists_1979, use: encyclopedia }
+        - { id: site.luohu_crossing.exists_1979, use: encyclopedia }
+        - { id: phase1.event.sez_regulations, use: encyclopedia }      # the zone's rules come in August 1980
 
   - id: chapter.second
     theme: drafting                       # bronze and drawing-office blue
@@ -33,10 +58,34 @@ chapters:
         claims: [{ id: phase2.slogan.shenzhen_spirit.1987, use: encyclopedia }]
     claims:
       - { id: phase2.statue.ox.1984, use: encyclopedia }
+    menu:
+      year: "1984"
+      entry: { kind: checkpoint, checkpoint: "1984" }
+      row: { zh: 第二章 · 拓荒牛, en: Chapter II · The Pioneering Ox }
+      sub: { zh: 中途开局 · 1984年1月, en: Mid-campaign · Jan 1984 }
+      heading: { zh: 拓荒牛, en: The Pioneering Ox }
+      era: { zh: 历史背景 · 1984年1月, en: Context · Jan 1984 }
+      context:                            # Hu Yaobang came in February 1983, so this is Deng's first visit, not the centre's
+        zh: "1984年1月，特区争议未息，邓小平即将首次前来视察。罗湖、上步一带已连片成市，工资与外来务工人口同步快速上升，物价也将随之抬头。"
+        en: "January 1984. The zone is still argued over, and Deng Xiaoping is about to inspect it for the first time. Built districts have taken shape across Luohu and Shangbu; wages and inward migration are climbing rapidly, and living costs are about to follow."
+      scope:
+        zh: "接手已建设至1983年底的城市存档，首回合即迎1984年视察，并统筹后续公共配套与西向新开放片区。"
+        en: "Take over an end-1983 city with the 1984 inspection arriving on turn one; expand schools, clinics, transit, and western districts as they open in play."
+      start: { zh: 从1984年1月开始, en: Start in January 1984 }
+      place: { zh: 罗湖与上步建成区 · 1984年1月, en: Luohu & Shangbu Core Basin · Jan 1984 }
+      claims:
+        - { id: phase1.event.deng_first_visit, use: encyclopedia }
+        - { id: phase1.politics.hu_yaobang_1983, use: encyclopedia }
+        - { id: phase1.politics.chenyun_concession_warning_1982, use: encyclopedia }
+        - { id: phase2.wage.sez.annual.1983, use: encyclopedia }
+        - { id: phase2.wage.sez.annual.1984, use: encyclopedia }
+        - { id: phase2.pop.sez.temporary.1983, use: encyclopedia }
+        - { id: phase2.cpi.living.1984, use: encyclopedia }
+        - { id: phase2.cpi.living.1985, use: encyclopedia }
 
   - id: chapter.third
-    theme: drafting                       # the second chapter's look for now; its own comes with the end of the chapter
-    title: { zh: 物价与地价, en: Prices and land }
+    theme: auction                        # newsprint, slate and cinnabar
+    title: { zh: 土地与物价, en: Land & Prices }
     page:
       zh: "什么都在涨价，工资在后面追。福田的路修到哪里，工厂和宿舍就跟到哪里。"
       en: "Everything costs more, and pay is running after it. Wherever a road goes in Futian, factories and dormitories follow."
@@ -47,6 +96,50 @@ chapters:
     slogans:
       - text: { zh: 开拓、创新、献身, en: "Pioneer, innovate, give of yourself" }
         claims: [{ id: phase2.slogan.shenzhen_spirit.1987, use: encyclopedia }]
+    menu:
+      year: "1988"
+      entry: { kind: checkpoint, checkpoint: "1988" }
+      row: { zh: 第三章 · 土地与物价, en: Chapter III · Land & Prices }
+      sub: { zh: 中途开局 · 1988年1月, en: Mid-campaign · Jan 1988 }
+      heading: { zh: 土地与物价, en: Land & Prices }
+      era: { zh: 历史背景 · 1988年1月, en: Context · Jan 1988 }
+      context:
+        zh: "1988年1月，距离深圳首次公开拍卖土地使用权仅过去一个月，土地有偿出让刚刚起步，宪法要到四月才写明土地使用权可以转让；与此同时，物价正在加速上涨。"
+        en: "January 1988. One month after Shenzhen's first public auction of land-use rights, paid land transfer has barely begun, and the constitution will not allow for it until April. Meanwhile prices are rising faster and faster."
+      scope:
+        zh: "接手1987年底城市存档，在更高的建造成本与通胀环境下平衡城市财政、公交网络与后续向西拓展。"
+        en: "Take over an end-1987 city and balance its budget, rising build costs, transit, and services through the end of 1991."
+      start: { zh: 从1988年1月开始, en: Start in January 1988 }
+      place: { zh: 罗湖、上步与福田片区 · 1988年1月, en: "Luohu, Shangbu & Futian · Jan 1988" }
+      claims:
+        - { id: phase2.event.land_auction.1987, use: encyclopedia }
+        - { id: phase2.law.land_transfer.1988, use: encyclopedia }
+        - { id: phase2.cpi.living.1986, use: encyclopedia }
+        - { id: phase2.cpi.living.1987, use: encyclopedia }
+        - { id: phase2.cpi.living.1988, use: encyclopedia }
+
+# Chapters the title screen shows but nobody can start yet. The scenario has no such chapter, so the sim ignores them.
+upcoming_chapters:
+  - id: chapter.fourth
+    theme: spring
+    menu:
+      year: "1992"
+      entry: { kind: upcoming }
+      backdrop: "1988"                    # no 1992 city exists yet: the caption names the city actually shown
+      row: { zh: 第四章 · 南方谈话, en: Chapter IV · Southern Tour }
+      sub: { zh: 后续扩展 · 1992年1月, en: Upcoming · Jan 1992 }
+      heading: { zh: 南方谈话之后, en: After the Southern Tour }
+      era: { zh: 历史背景 · 1992年1月, en: Context · Jan 1992 }
+      context:
+        zh: "1992年1月，邓小平再到深圳。他沿途发表的“南方谈话”，回应了改革开放中的一系列重大问题，也将为特区的下一轮发展定调。"
+        en: "January 1992. Deng Xiaoping is back in Shenzhen. The talks he gives along his southern tour take up the big questions of reform and opening, and will set the tone for the zone's next round of growth."
+      scope:
+        zh: "本章尚未开放；当前完整战役可连续游玩至1991年底。"
+        en: "Not yet playable; the campaign currently runs through December 1991."
+      start: { zh: 本章正在开发中, en: Chapter in Development }
+      place: { zh: 底图为1988年1月的城市, en: Backdrop shows the January 1988 city }
+      claims:
+        - { id: phase2.politics.southern_tour.1992, use: encyclopedia }
 
 # Invented people, never real ones (PLAN §11).
 advisors:

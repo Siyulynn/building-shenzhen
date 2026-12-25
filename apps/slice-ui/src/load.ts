@@ -27,7 +27,7 @@ export function readBundled(path: string): string {
 }
 
 /** A large file fetched only when asked for: the late checkpoints (chapters.md §8). */
-const LATER = import.meta.glob('../../../data/saves/shenzhen-1987-*.json', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
+const LATER = import.meta.glob('../../../data/saves/shenzhen-198[78]-*.json', { query: '?raw', import: 'default' }) as Record<string, () => Promise<string>>;
 export const readLater = async (path: string): Promise<string> => LATER[PREFIX + path] ? LATER[PREFIX + path]!() : readBundled(path);
 
 export const loadSlice = (): Slice => compileSlice(readBundled, parse, sha256);
