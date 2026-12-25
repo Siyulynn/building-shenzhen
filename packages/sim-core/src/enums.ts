@@ -29,8 +29,11 @@ export type Sector = (typeof SECTORS)[number];
 /** The housing archetypes: they supply beds (§5.2). */
 export const HOUSING_ARCHETYPES = ['village_house', 'state_flats', 'village_rental', 'dormitory'] as const;
 export type HousingArchetype = (typeof HOUSING_ARCHETYPES)[number];
-/** §5's six building archetypes: the housing ones, the standard factory (标准厂房) and the shop or market (§5.5). */
-export const BUILDING_ARCHETYPES = [...HOUSING_ARCHETYPES, 'standard_factory', 'shop_market'] as const;
+/**
+ * §5's building archetypes: the housing ones, the standard factory (标准厂房), the shop or market (§5.5), and `office`:
+ * offices, hotels and warehouses (写字楼、宾馆、仓库; b&c §13.3).
+ */
+export const BUILDING_ARCHETYPES = [...HOUSING_ARCHETYPES, 'standard_factory', 'shop_market', 'office'] as const;
 export type BuildingArchetype = (typeof BUILDING_ARCHETYPES)[number];
 export const isHousing = (a: BuildingArchetype): a is HousingArchetype => (HOUSING_ARCHETYPES as readonly string[]).includes(a);
 /** Which bed pool an archetype supplies: local (no rent) or rental (migrants, with rent). */
@@ -41,12 +44,12 @@ export const VILLAGE_ARCHETYPES: readonly BuildingArchetype[] = ['village_house'
 /** buildings §2.2 floor use for each building archetype. */
 export const USE_OF = {
   village_house: 'residential_owner', state_flats: 'residential_owner', village_rental: 'residential_rental', dormitory: 'dormitory',
-  standard_factory: 'factory', shop_market: 'shop',
+  standard_factory: 'factory', shop_market: 'shop', office: 'office',
 } as const satisfies Record<BuildingArchetype, string>;
 /** Who completes a cohort of each archetype in the slice (§5.5): its builder is read from the archetype. */
 export const BUILDER_OF: Record<BuildingArchetype, string> = {
   village_house: 'village_household', village_rental: 'village_household', state_flats: 'city',
-  dormitory: 'investor', standard_factory: 'investor', shop_market: 'investor',
+  dormitory: 'investor', standard_factory: 'investor', shop_market: 'investor', office: 'organisation',
 };
 
 export const PERMIT_REGIMES = ['loose', 'standard', 'strict'] as const;

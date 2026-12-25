@@ -4,7 +4,7 @@ import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from 
 import type { Scene } from './map.js';
 import type { Trees } from './campaign-trees.js';
 import { drawnJoins, heldRoads, marketAt, onMainStreet } from './old-town.js';
-import { cityAround, DENSE, zoneDensity } from './town-ground.js';
+import { cityAround, cityDensity, DENSE } from './town-ground.js';
 import type { Kit } from './pilot/station-kit.js';
 
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
@@ -241,7 +241,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
   const index = streets(sc, slice);
   const { opening, rail, building, roads, network, meets } = index;
   workfronts(sc, cells, kit, index);
-  const around = cityAround(sc.state), motors = [...zoneDensity(sc.state, slice).values()].some(d => d > DENSE);
+  const around = cityAround(sc.state), motors = cityDensity(sc.state, slice) > DENSE;
   const width = sc.state.grid.width;
   const { links, kind, pieces } = centrelines(sc, slice, roads, cells);
   const rank = ['track', 'street', 'avenue'];

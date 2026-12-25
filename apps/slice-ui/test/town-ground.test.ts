@@ -6,7 +6,7 @@ import { addServicedLand, landCoverAt } from '@sz/sim-core';
 import { newSession } from '../src/controller.js';
 import { loadSlice } from '../src/load.js';
 import { sessionFromSave } from '../src/saves.js';
-import { cityAround, DENSE, zoneDensity } from '../src/town-ground.js';
+import { cityAround, cityDensity, DENSE } from '../src/town-ground.js';
 
 const slice = loadSlice(), cover = slice.tick.landcover!;
 const fields = (s: ReturnType<typeof newSession>['state']) => s.areas.flatMap(a => [...a.cells]).filter(c => landCoverAt(cover, c) === 'lowland_farm');
@@ -41,7 +41,7 @@ it('touches a few edge fields in 1984 and most hemmed-in ones in the modern city
 });
 
 it('keeps handcarts in 1984 and brings cars to the modern city', () => {
-  const densest = (f: string) => Math.max(...zoneDensity(load(f), slice).values());
-  expect(densest('../../../data/saves/shenzhen-1984-01-checkpoint.json')).toBeLessThanOrEqual(DENSE);
-  expect(densest('../public/modern/shenzhen-modern-100m-stress.json')).toBeGreaterThan(DENSE);
+  const density = (f: string) => cityDensity(load(f), slice);
+  expect(density('../../../data/saves/shenzhen-1984-01-checkpoint.json')).toBeLessThanOrEqual(DENSE);
+  expect(density('../public/modern/shenzhen-modern-100m-stress.json')).toBeGreaterThan(DENSE);
 });

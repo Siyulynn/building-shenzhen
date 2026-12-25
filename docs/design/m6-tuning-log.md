@@ -1528,3 +1528,53 @@ All three are fitted to the record, not sourced.
 - **Reviews move by hundredths** (historical 0.62 to 0.75 from 1980; aggressive and cautious as before, the cautious one still recalled in December 1984). All 22 history checks pass on seeds 1 to 4. The yearly choice check gives 4, 3, 2 and 2 years of 4 (4, 4, 2 and 2 before). On seed 1 the first loan leaves less money than going without it in 14 of 32 repayment months (21 before).
 - **Money is easier late:** the historical run ends 1987 with ¥34M unspent (¥23M before), from the organisations' taxes. The record's city also kept a fifth of its revenue that year.
 - **Neglect keeps a little more cash:** a city without services ends 1983 with 4% more in reserve than one with enough (level before), and with fewer families and less output.
+
+## Offices, hotels and warehouses (2026-12-25)
+
+The user chose to add workplace buildings, because the scripted city's floor fell further behind the record every year after 1983.
+
+**What was missing.** The game built factories, shops and homes. In the record 71% of the zone's floor was not housing in 1979 and about 60% in 1983 to 1987 (`phase2.municipal.sez.floor_total.*`, `floor_housing.*`). State organisations and joint ventures now put 8% of the city's output into offices, hotels and warehouses, at the building prices of the day, if there is land for them (b&c §13.3).
+
+**What the comparison counts has changed, so the old and new indexes can't be compared.** The villagers' own houses, rooms and shops are left out: the record's housing is 4.8 m² a person in 1979, too little to hold them (a reading, not a source). The opening town now has 24 m² of such floor for each job off the land, which brings it to 16.7 m² a person against the record's 17.1. Floor a person is the fair before and after:
+
+| Historical, seed 1 | 1979 | 1983 | 1987 |
+|---|---:|---:|---:|
+| Floor a person without village floor, before, m² | 8.4 | 10.7 | 11.2 |
+| Floor a person without village floor, now, m² | 16.7 | 12.9 | 20.5 |
+| The zone's record, m² | 17.1 | 16.1 | 24.4 |
+
+| Historical, seed 1 | 1980 | 1981 | 1982 | 1983 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Floor area, 1979 = 100, now | 109 | 166 | 220 | 315 | 427 | 601 | 866 | 1,050 |
+| The zone's record | 128 | 180 | 256 | 376 | 565 | 804 | 1,025 | 1,198 |
+| People, 1979 = 100, before | 124 | 201 | 279 | 394 | 500 | 573 | 791 | 882 |
+| People, now | 123 | 197 | 278 | 403 | 530 | 643 | 766 | 843 |
+| The zone's record | 132 | 184 | 278 | 399 | 473 | 658 | 684 | 840 |
+| Output a person, now, ¥ | 1,525 | 1,818 | 2,325 | 3,024 | 4,856 | 6,462 | 6,267 | 6,382 |
+| The zone's record, ¥ | 1,554 | 2,302 | 2,794 | 3,387 | 5,307 | 5,756 | 5,640 | 5,986 |
+
+- **Land was the limit.** The script serviced one zone at a time, so offices waited. It now zones 170 cells of commercial land from 1984, adds one street and keeps three servicing orders running. The city covers 32% of the ground in the December 1987 photo (29% before).
+- **Offices take at most 15% of an industrial zone** (10% since zoning step 4, below). At 35% they crowded factories out of the cautious player's one small zone, which lost its 1981 review on seed 1 and its post a year earlier.
+- **Their builders' camps draw no scrutiny.** Counted like the city's own, they ended the historical run early in 1985.
+- **Difficulty holds.** On seeds 1 to 4 the historical run scores 0.62 to 0.85 from 1980, and the cautious one is recalled when it was before (December 1984; December 1983 on seed 3). All 22 history checks pass. The yearly choice check gives 4, 3, 2 and 2 years of 4, as before. On seed 1 the first loan leaves less money than going without it in 12 of 32 repayment months (14 before).
+- **1983 to 1987:** people 2.09 times (2.24 before, record 2.10); output 4.4 times (4.8 before, record 3.72). The run ends 1987 with ¥25M unspent (¥34M before).
+- **Worse:** the city spends 1.13 and 1.22 of its revenue in 1984 and 1985 (record 0.95 and 0.93), to clear the land, and 0.74 in 1987 (record 0.80). Temporary people are 45% in 1987 (record 52%), electricity a person is 32% low (28% before): offices use no power yet.
+- **In 3D** the 1984 commercial centre has larger blocks. Cars now appear when the whole city is dense, not one zone, so 1984 keeps its handcarts.
+
+## Offices on the new zoning (zoning step 4, 2026-12-25)
+
+The branch above joined the hectare records, block editing and `change_use` of zoning steps 1 to 3, and the years to 1991. Its caps came down from 70% to 60% of a commercial zone and from 15% to 10% of an industrial one. The tables above are the branch's own figures, from before.
+
+| Historical, seed 1, end of 1991 | No offices | 70% and 15% | 60% and 10% |
+|---|---:|---:|---:|
+| People living or lodging there, thousand | 423 | 415 | 426 |
+| Factories open | 1,144 | 1,136 | 1,141 |
+| Shop floor, thousand m² | 1,411 | 1,206 | 1,381 |
+| Offices, hotels and warehouses, thousand m² | 0 | 3,047 | 2,561 |
+
+- **Cautious player, seed 1:** 94 factories without offices, 82 at 15%, 85 at 10%. Recalled in the same month in all three.
+- **1987 against the record:** people 841 against 840 (1979 = 100), output per person 9% high, floor area 18% low, electricity per person 30% low.
+- **Cost of the smaller cap:** floor area in 1987 is 987 against the branch's 1,050 (record 1,198).
+- **Trading companies pay for it in 1983.** Commercial land is short then, and offices take part of it: 67 trading companies are open at the end of 1983 instead of 102, and the city's income that year is 7% lower. More commercial land brings them back (73 with 16 more hectares), so it is a choice for the player.
+- **Difficulty holds.** Under the game's own gates, the aggressive and historical players pass and fail the same reviews through 1983 on seeds 1 to 4 as they do without offices.
+- **Two tests changed with it.** The aggressive player with every tool open from 1979 sat on the pass mark (0.603 against 0.600; seed 2 already failed) and now fails, so that test plays it under the real gates. The test that zones across roads leave the money alone runs without offices, which would otherwise measure what the extra land is worth.

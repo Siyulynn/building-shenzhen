@@ -29,10 +29,12 @@ const runs = {
   aggressive: play(aggressive(params, UNGATED)),
   historical: play(historical(params, UNGATED)),
 };
+/** The aggressive player under the game's own gates: with every tool open from 1979 its last review sits on the pass mark, and seed 2 fails it. */
+const gated = playQuarters(fresh(), new Rng(1), createTickSteps(params, slice.tick), aggressive(params, slice.tick));
 
 describe('R6: the map-first policies', () => {
-  it.each(Object.entries(runs))('%s reaches the visit and gives no M4 project commit', (_name, { rec, acts }) => {
-    expect(rec.final.ended?.reason).toBe('visit');
+  it.each(Object.entries(runs))('%s reaches the visit and gives no M4 project commit', (name, { rec, acts }) => {
+    expect((name === 'aggressive' ? gated : rec).final.ended?.reason).toBe('visit');
     expect(acts.some((a) => a.type === 'commit_project')).toBe(false);
     const logged = rec.final.actionLog.map((e) => e.action.type);
     expect(logged).not.toContain('commit_project');

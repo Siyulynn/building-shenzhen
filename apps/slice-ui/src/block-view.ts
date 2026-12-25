@@ -3,7 +3,7 @@
  * built and what holds builders back. It reads the simulation's own figures and changes nothing.
  */
 import {
-  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type Slice,
+  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, officeCapM2, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -16,6 +16,7 @@ export interface BlockView {
   onSite: FloorLine[]; estimated: boolean; mismatch?: L;
   prepared?: { done: number; total: number };   // hectares, for a use that is built on
   room?: { left: number; limit: number; full: boolean };
+  offices?: { used: number; most: number; can: L; full: L; rest: L };   // what offices, hotels and warehouses hold here, and the most they may
   reason: L;
   park?: { open: number; total: number; people: number; upkeep: number };   // hectares, people served, yuan a month
   reserved?: true;                               // nobody builds here, so an empty site is not worth saying
@@ -24,15 +25,16 @@ export interface BlockView {
 
 /** The floor each planned use is meant for; anything else standing there is worth a word. */
 const MEANT_FOR: Readonly<Record<string, readonly FloorUse[]>> = {
-  industrial: ['factory', 'dormitory', 'workshop', 'warehouse'], commercial: ['shop', 'dormitory', 'office'],
+  industrial: ['factory', 'dormitory', 'workshop', 'warehouse', 'office'], commercial: ['shop', 'dormitory', 'office'],
   residential: ['residential_rental', 'residential_owner', 'dormitory'],
 };
 /** Less of the limit than this left, and the block counts as nearly full. */
 const NEARLY_FULL = 0.05;
 
-const lines = (s: GameState, cells: ReadonlySet<number>): { floor: FloorLine[]; uses: FloorUse[]; estimated: boolean } => {
+/** Factory blocks only take the warehouses among them (b&c §13.3). */
+const lines = (s: GameState, cells: ReadonlySet<number>, planned: LandUse): { floor: FloorLine[]; uses: FloorUse[]; estimated: boolean } => {
   const at = [...floorAt(s, cells)].sort((a, b) => b[1].built + b[1].building - a[1].built - a[1].building);
-  return { floor: at.map(([use, x]) => ({ use: S.FLOOR_USE[use]!, built: x.built, building: x.building })),
+  return { floor: at.map(([use, x]) => ({ use: S.FLOOR_USE[use === 'office' && planned === 'industrial' ? 'warehouse' : use]!, built: x.built, building: x.building })),
     uses: at.map(([use]) => use), estimated: at.some(([, x]) => x.estimated) };
 };
 
@@ -43,7 +45,7 @@ export const parkUpkeep = (s: GameState, P: NonNullable<NonNullable<Slice['param
 export function blockView(s: GameState, slice: Slice, cell: number): BlockView | undefined {
   const k = constraintContext(s, slice), z = k.zoneAt.get(cell);
   if (!z) return undefined;
-  const cells = cellsOfRuns(z.runs, s.grid), all = lines(s, new Set(cells)), here = lines(s, new Set([cell]));
+  const cells = cellsOfRuns(z.runs, s.grid), all = lines(s, new Set(cells), z.use), here = lines(s, new Set([cell]), z.use);
   const v: BlockView = {
     zone: z.id, name: zoneName(s, slice, z.id), area: areaName(s, z.area), hectares: cells.length,
     plan: (z.housing === 'family' ? S.HOUSING_FOR.family : S.PLANNED_FOR[z.use])!,
@@ -71,6 +73,8 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
   const landM2 = zoneLandM2(s, z, ready, k.land, G), left = zoneRoomM2(s, z, landM2, G);
   const limit = Math.floor(landM2 * G.far[z.use] * intensityOf(G, z).far);
   v.room = { left, limit, full: limit > 0 && left < limit * NEARLY_FULL };
+  const most = Math.floor(officeCapM2(z, landM2, G)), used = floorAt(s, new Set(cells)).get('office'), officeM2 = used ? used.built + used.building : 0;
+  if (most > 0) v.offices = { used: officeM2, most, ...(z.use === 'industrial' ? { can: S.BLOCK.warehousesCan, full: S.BLOCK.warehousesFull, rest: S.BLOCK.keptFactories } : { can: S.BLOCK.officesCan, full: S.BLOCK.officesFull, rest: S.BLOCK.keptShops }) };
   if (k.served.has(cell)) {
     v.here.limit = Math.floor(k.land(cell) * G.far[z.use] * intensityOf(G, { intensity: effectiveTier(z, tiers.get(cell)) }).far);
   }
@@ -84,7 +88,7 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
     const held = (rung: CellConstraint['rung']) => ready.some((c) => cellConstraint(s, slice, c).rung === rung);
     if (held('utility')) v.reason = S.BLOCK.power;
     else if (held('low_demand')) {
-      v.reason = z.use === 'industrial' ? S.BLOCK.fewFirms : z.use === 'commercial' ? S.BLOCK.fewShoppers
+      v.reason = z.use === 'industrial' ? S.BLOCK.fewFirms : z.use === 'commercial' ? (officeM2 < most ? S.BLOCK.fewShoppersOffices : S.BLOCK.fewShoppers)
         : z.housing === 'family' ? S.BLOCK.noFamilies : S.BLOCK.bedsEnough;
     }
   }

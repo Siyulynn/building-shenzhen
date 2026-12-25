@@ -41,15 +41,17 @@ A plan may name a `then` plan that takes over from a turn (`SECOND_CHAPTER`, the
 
 The second plans service land at the pace a player's orders get (`crew_per_cell`). They used to cap each order at 40 workers, one order at a time, so a large order took about two years.
 
+The historical second plan also zones commercial land for offices, hotels and warehouses (b&c §13.3) from the first quarter of 1984, and keeps three servicing orders running (`services_at_once`), one for each of the zones with the least room. With one order at a time the offices waited for land from 1984 on.
+
 ## 6. What the runs give
 
-Seed 1, historical plan, end of 1983 to end of 1987: people present 125,500 to about 281,400 (2.24 times; the zone's record is 2.10 times, to 599,600); a year's output ¥381M to about ¥1,840M (4.8 times; the record is 3.72). Output per person rises 2.15 times, against 1.77. The game's land held 45% of the zone's people in 1979 (31,900 of 71,400); the run keeps 44% in 1983 and 47% in 1987. All nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
+Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to about 272,900 (2.09 times; the zone's record is 2.10 times, to 599,600); a year's output ¥395M to about ¥1,741M (4.4 times; the record is 3.72). Output per person rises 2.11 times, against 1.77. The game's land held 45% of the zone's people in 1979 (31,900 of 71,400); the run keeps 46% in both 1983 and 1987. All nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
 
 ## 7. Known gaps
 
-- Exports are in dollars at a fixed rate and reach about $290M in the scripted run of 1987; the yuan's fall is not modelled.
-- The scripted historical city spends 0.93, 1.07, 0.88 and 0.79 of its income in 1984 to 1987 (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥34M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
-- The city still covers 29% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
+- Exports are in dollars at a fixed rate and reach about $235M in the scripted run of 1987; the yuan's fall is not modelled.
+- The scripted historical city spends 1.13, 1.22, 0.97 and 0.74 of its income in 1984 to 1987 (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥25M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
+- The city still covers 32% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
 - Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits.
@@ -97,8 +99,8 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | More factories | `news.1988q1.coastal` doubles the firms that come by themselves (modifier `firm_demand`) to the end of 1991 | the policy: `phase2.politics.coastal_strategy_1988`; the size is a guess |
 | More builders | `team.outside_builders`, 2,500 crews from January 1988 | none: no headcount found |
 
-**What the run gives** (seed 1): 265,000 residents at the end of 1987, 423,000 at the end of 1991 (1.6 times; the record is 2.0). Without the four changes above it was 357,000. Output per person is ¥11,800 against ¥11,300, and pay ¥411 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
+**What the run gives** (seed 1, with offices): 247,000 residents at the end of 1987, 409,000 at the end of 1991 (1.66 times; the record is 2.0). Without the four changes above, and before offices, it was 357,000. Output per person is ¥12,600 against ¥11,300, and pay ¥431 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
 
-**What is still off.** Industry and construction are 42% of output in 1991 where the record has 62%, floor area is half the record's, and the script ends with about ¥99M unspent. Luohu is full from 1990, and Huanggang's exports are full by the end of 1991. The price shock, land sales and the pause are not in these years yet, and will move them again.
+**What is still off.** Industry and construction are 44% of output in 1991 where the record has 62%, floor area is 44% below the record's, and the script ends with about ¥91M unspent. Luohu is full from 1990, and Huanggang's exports are full by the end of 1991. The price shock, land sales and the pause are not in these years yet, and will move them again.
 
 `npm run drift -- --chapter chapter.second` compares the run at the end of 1987; without it the report compares 1991.

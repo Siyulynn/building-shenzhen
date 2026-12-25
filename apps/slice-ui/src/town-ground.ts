@@ -3,10 +3,20 @@ import { cellsOfRuns, netLand, sumLand, zoneBuiltM2, type GameState, type Slice 
 /** Floor per m² of land above which a zone is drawn as blocks (city-building.md, "Height from density"). */
 export const DENSE = 1.5;
 
-/** Each zone's floor space over the net land of its formed cells. */
-export function zoneDensity(s: GameState, slice: Slice): Map<number, number> {
+/** Each zone's floor space and the net land of its formed cells. */
+function floorAndLand(s: GameState, slice: Slice): [id: number, floor: number, land: number][] {
   const land = netLand(s, slice.startNetwork), formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
-  return new Map(s.zones.map(z => [z.id, zoneBuiltM2(s, z.id) / Math.max(1, sumLand(cellsOfRuns(z.runs, s.grid).filter(c => formed.has(c)), land))]));
+  return s.zones.map(z => [z.id, zoneBuiltM2(s, z.id), sumLand(cellsOfRuns(z.runs, s.grid).filter(c => formed.has(c)), land)]);
+}
+
+/** Each zone's floor space over the net land of its formed cells. */
+export const zoneDensity = (s: GameState, slice: Slice): Map<number, number> =>
+  new Map(floorAndLand(s, slice).map(([id, floor, land]) => [id, floor / Math.max(1, land)]));
+
+/** The same over all the zones together: one dense centre is not yet a dense city. */
+export function cityDensity(s: GameState, slice: Slice): number {
+  const zones = floorAndLand(s, slice);
+  return zones.reduce((n, z) => n + z[1], 0) / Math.max(1, zones.reduce((n, z) => n + z[2], 0));
 }
 
 /**

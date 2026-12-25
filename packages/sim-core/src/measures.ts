@@ -4,6 +4,7 @@
  */
 import { isMigrant } from './enums.js';
 import { priceOf } from './living.js';
+import { isVillageFloor } from './systems/common.js';
 import type { SliceParams, SpendingKind } from './params.js';
 import type { GameState, QuarterReadings } from './state.js';
 
@@ -97,5 +98,5 @@ export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
   } },
   'target.power.per_person': { unit: 'number', from: 'history', of: (y) => total(y, y.state.history.electricity) / atEnd(y, y.state.history.present) },
   'target.buildings.floor': { unit: 'index', from: 'quarters', of: (y) =>
-    sum(y.quarters[3]!.blocks.flatMap((b) => b.cohorts.filter((c) => c.stage === 'completed').map((c) => c.m2))) },
+    sum(y.quarters[3]!.blocks.flatMap((b) => b.cohorts.filter((c) => c.stage === 'completed' && !isVillageFloor(c)).map((c) => c.m2))) },
 };

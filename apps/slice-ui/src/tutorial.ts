@@ -91,7 +91,7 @@ const idleMoney = (s: GameState, slice: Slice) => {
   return revenue > 0 && moneyForProjects(s, slice.params) > revenue && crews.used < crews.total * 0.5;
 };
 
-export const BLOCK_LESSON = 'read-block';
+export const BLOCK_LESSON = 'read-block', CHANGE_LESSON = 'change-use';
 /** The cells of the first zone with a finished building, for the lesson on reading a block. */
 function builtBlock(s: GameState): [number, number][] {
   const zone = s.floor?.find((r) => !r.building)?.zone, z = s.zones.find((q) => q.id === zone && !q.protected);
@@ -141,6 +141,10 @@ function convertible(s: GameState, slice: Slice): number | undefined {
   const zone = find();
   candidates.set(s, { zone });
   return zone;
+}
+/** Who explains Change use: the first time it is opened under full guidance, and whenever it is asked for. */
+export function changeLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'changeHelp'>): AdvisorId | undefined {
+  return (ui.guidanceMode === 'full' && !ui.seenTips.includes(CHANGE_LESSON)) || ui.changeHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
 }
 /** Who explains a block, now that the player looks at one with something on it; nobody once it has been read. */
 export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'blockHelp' | 'tutorial'>, built: boolean): AdvisorId | undefined {

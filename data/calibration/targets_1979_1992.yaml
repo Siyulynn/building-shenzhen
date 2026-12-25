@@ -179,8 +179,8 @@
   series: phase2.municipal.sez.floor_total
   years: [1979, 1991]
   compare: growth
-  game: blocks, floor area completed
-  caution: The 78% jump from 1987 to 1988 suggests a change in what is counted.
+  game: blocks, floor area completed, without the villagers' own houses, rooms and shops
+  caution: The record's housing is 4.8 m² a person in 1979, too little to hold the villagers' own houses, so the game's are left out too (a reading). The 78% jump from 1987 to 1988 suggests a change in what is counted.
 
 - id: target.traffic.bus_trips
   name: { en: "Bus trips a year per person in the SEZ", zh: "特区人均年乘公共汽车次数" }
