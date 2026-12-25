@@ -10,7 +10,7 @@ import {
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
-  ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
+  buildPrices, cityPrices, pricedWorks, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
@@ -285,7 +285,7 @@ const plus = (l: L, n: number): L => lv(l, `${n >= 0 ? '+' : '−'}${num(Math.ab
 const then = (a: L, b: L): L => ({ zh: `${a.zh}${b.zh}`, en: `${a.en}${b.en}` });
 
 /** One effect's badges, read from params as the effect itself reads them (§11.2, R7); [] adds none. */
-function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, count = 1): L[] {
+function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, count = 1, s?: GameState): L[] {
   const p = slice.params, n = (p.events[d.id] ?? {}) as Record<string, number | undefined>;
   const fc = slice.tick.fiscal, B = S.BADGE;
   switch (e.kind) {
@@ -295,7 +295,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
     case 'commit_choice': {
       const t = fc?.projects.find((x) => x.id === option);
       if (!t) return [];                                     // an option that is not a template commits nothing
-      const budget = p.projects?.[t.id]?.budget;
+      const budget = p.projects?.[t.id]?.budget === undefined ? undefined : s ? projectCost(s, slice, t.id).yuan : p.projects[t.id]!.budget;
       return [then(B.commits!, t.name), ...(budget !== undefined ? [lv(B.cost!, yuan(budget))] : [])];
     }
     case 'set_permit': return [then(B.permit!, S.PERMIT[option] ?? raw(option))];
@@ -348,7 +348,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
     }
     case 'order_structure': {                              // R13 C2: a city-funded works order, by kind and cost
       const yuanCost = e.structure === 'power_station' || e.structure === 'power_substation'
-        ? p.works?.structures[e.structure]?.yuan : undefined;
+        ? (s ? cityWorks(s, slice) : p.works)?.structures[e.structure]?.yuan : undefined;
       return [then(B.ordersStructure!, S.STRUCTURE[e.structure] ?? raw(e.structure)),
         ...(yuanCost !== undefined ? [lv(B.cost!, yuan(yuanCost))] : [])];
     }
@@ -362,10 +362,10 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
  * Each option's effect badges (§11.2, R7): derived from the on_answer effects that apply to it, so a badge cannot
  * disagree with what the option does. Effects applied when the event fired are not the option's. Pure.
  */
-export function effectBadges(d: EventDef, slice: Slice, _s?: GameState, count = 1): Record<string, L[]> {
+export function effectBadges(d: EventDef, slice: Slice, s?: GameState, count = 1): Record<string, L[]> {
   const out: Record<string, L[]> = {};
   for (const o of d.card?.options ?? []) {
-    const bs = d.onAnswer.filter((e) => e.option === undefined || e.option === o.id).flatMap((e) => effectBadge(d, e, o.id, slice, count));
+    const bs = d.onAnswer.filter((e) => e.option === undefined || e.option === o.id).flatMap((e) => effectBadge(d, e, o.id, slice, count, s));
     out[o.id] = bs.length ? bs : [S.BADGE.noEffect!];
   }
   return out;
@@ -651,7 +651,7 @@ export function villageView(s: GameState, slice: Slice, area: number) {
   const all = upgradableM2(s, area), ban = s.villagePlots.find((v) => v.area === area)?.noBuildUntil;
   const choices = VILLAGE_CHOICES.filter((id) => slice.params.projects[id]).map((id) => {
     const m2 = villageProjectM2(s, slice, id, area), pp = slice.params.projects[id]!;
-    return { id, m2, cost: projectCost(slice, id, 0, m2).yuan, months: pp.work_months, enough: m2 >= pp.m2_min!, clears: pp.no_build_months !== undefined, rehouse: pp.rehouse === true };
+    return { id, m2, cost: projectCost(s, slice, id, 0, m2).yuan, months: pp.work_months, enough: m2 >= pp.m2_min!, clears: pp.no_build_months !== undefined, rehouse: pp.rehouse === true };
   });
   const clearing = choices.find((c) => c.clears && c.enough), of = trials.get(s) ?? new Map<number, { people: number; unplaced: number }>();
   trials.set(s, of);
@@ -700,7 +700,7 @@ export function projectsView(s: GameState, slice: Slice) {
 export function teamsView(s: GameState, slice: Slice) {
   return (slice.tick.fiscal?.teams ?? []).filter((t) => !t.eventOnly && t.modes.includes('pool')).map((t) => ({
     id: t.id, name: t.name, live: s.fiscal.contracts.some((c) => c.team === t.id && contractLive(s, c)),
-    costPerMonth: slice.params.teams[t.id]?.cost_per_month ?? 0, crew: slice.params.teams[t.id]?.crew ?? 0,
+    costPerMonth: (slice.params.teams[t.id]?.cost_per_month ?? 0) * cityPrices(s), crew: slice.params.teams[t.id]?.crew ?? 0,
   }));
 }
 /** The cells site preparation would service in a zone: sim-core's buildable cells, less the land already serviced. */
@@ -709,10 +709,10 @@ export function siteCells(s: GameState, slice: Slice, runs: CellRuns): number {
   return buildableCells(s, runs, slice.tick.buildable).filter((c) => !served.has(c)).length;
 }
 /** A project's cost before committing: its budget, or per cell for site preparation (cells from siteCells). */
-export function projectCost(slice: Slice, template: string, cells = 0, m2 = 0): { yuan: number; forexUsd: number } {
+export function projectCost(s: GameState, slice: Slice, template: string, cells = 0, m2 = 0): { yuan: number; forexUsd: number } {
   const pp = slice.params.projects[template];
   if (!pp) return { yuan: 0, forexUsd: 0 };
-  return { yuan: pp.budget ?? (pp.budget_per_m2 !== undefined ? pp.budget_per_m2 * m2 : (pp.budget_per_cell ?? 0) * cells), forexUsd: pp.forex_usd ?? 0 };
+  return { yuan: Math.round((pp.budget ?? (pp.budget_per_m2 !== undefined ? pp.budget_per_m2 * m2 : (pp.budget_per_cell ?? 0) * cells)) * buildPrices(s, slice.params.works)), forexUsd: pp.forex_usd ?? 0 };
 }
 
 // ---- the queue, and zones drawn this turn ----
@@ -835,10 +835,12 @@ export function facilityCapacity(facility: string | undefined, capacity: number)
   const unit = S.FACILITY_UNIT[facility ?? ''] ?? S.T.places;
   return { zh: `${num(capacity)} ${unit.zh}`, en: `${num(capacity)} ${unit.en}` };
 }
+/** chapters.md §4: the works params at this month's building prices. */
+export const cityWorks = (s: GameState, slice: Slice) => slice.params.works && pricedWorks(slice.params.works, buildPrices(s, slice.params.works));
 /** §8: what a facility costs a month once it opens: pay, service and upkeep. */
 export function facilityMonthly(s: GameState, slice: Slice, facility: string): number {
-  const W = slice.params.works, f = W?.facilities[facility];
-  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) + (f.yuan * W.maint_rate_year) / 12) : 0;
+  const W = cityWorks(s, slice), f = W?.facilities[facility];
+  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) * cityPrices(s) + (f.yuan * W.maint_rate_year) / 12) : 0;
 }
 
 export interface MoodRow { label: L; mood: number; word: L; worst?: L }

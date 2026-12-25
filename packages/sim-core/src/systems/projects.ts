@@ -11,7 +11,7 @@ import { largestRemainder } from '../round.js';
 import type { StartNetwork } from '../sites.js';
 import { bedsByPool, clearFloor, groupsIn, isVillageFloor, legaliseFloor } from './common.js';
 import {
-  PRIORITIES, addObligation, addServicedLand, liveProject, payProject, projectFunds, type Project,
+  PRIORITIES, addObligation, addServicedLand, cityPrices, liveProject, payProject, projectFunds, type Project,
 } from '../fiscal.js';
 import { orderMonth, workArea, type WorksContent } from '../orders.js';
 import { allocateFreight, freightEvents, freightNetwork, materialBudgets, materialDemands } from '../freight.js';
@@ -143,10 +143,10 @@ function complete(ctx: PoolContext, p: SliceParams, x: Project, network?: StartN
     if ((pp.staff ?? 0) > 0) addObligation(s, { kind: 'payroll', perMonth: pp.staff! * wage, index: 'wages', baseWage: wage,
       from: s.date + 1, createdBy: `project.${x.id}` });
     if (places * (pp.service_per_place_month ?? 0) > 0) addObligation(s, { kind: 'service',
-      perMonth: places * pp.service_per_place_month!, index: 'none', from: s.date + 1, createdBy: `project.${x.id}` });
+      perMonth: places * pp.service_per_place_month! * cityPrices(s), index: 'prices', baseWage: cityPrices(s), from: s.date + 1, createdBy: `project.${x.id}` });
   }
   const maint = (x.budget * pp.maint_rate_year) / 12;
-  if (Math.round(maint) > 0) addObligation(s, { kind: 'maintenance', perMonth: maint, index: 'none', from: s.date + 1,
+  if (Math.round(maint) > 0) addObligation(s, { kind: 'maintenance', perMonth: maint, index: 'prices', baseWage: cityPrices(s), from: s.date + 1,
     createdBy: `project.${x.id}` });
   for (const c of s.fiscal.contracts) if (c.project === x.id && c.ends === undefined) c.ends = s.date;
   ctx.events.push({ step: 'construction', kind: 'project_completed', detail: { project: x.id } });

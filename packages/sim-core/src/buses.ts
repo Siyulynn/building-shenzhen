@@ -3,7 +3,7 @@
  * the roads between the stops are found every month (traffic.ts). Buying buses is paid from money for projects; crews
  * and upkeep are monthly obligations; fares come back as revenue.
  */
-import { addObligation, moneyForProjects, payProject } from './fiscal.js';
+import { addObligation, cityPrices, moneyForProjects, payProject } from './fiscal.js';
 import type { StartNetwork } from './sites.js';
 import { roadClasses } from './freight.js';
 import { apartOf, roadJoins } from './network.js';
@@ -92,6 +92,6 @@ export function applyBusAction(s: GameState, p: SliceParams, network: StartNetwo
   s.fiscal.obligations = s.fiscal.obligations.filter((o) => o.createdBy !== 'buses');
   if (n > 0) {
     addObligation(s, { kind: 'payroll', perMonth: n * B.staff_per_bus * wage, index: 'wages', baseWage: wage, from: s.date, createdBy: 'buses' });
-    addObligation(s, { kind: 'service', perMonth: n * B.upkeep_month, index: 'none', from: s.date, createdBy: 'buses' });
+    addObligation(s, { kind: 'service', perMonth: n * B.upkeep_month * cityPrices(s), index: 'prices', baseWage: cityPrices(s), from: s.date, createdBy: 'buses' });
   }
 }

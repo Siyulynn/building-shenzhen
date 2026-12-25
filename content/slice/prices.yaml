@@ -2,43 +2,55 @@
 # rates of params living.price_growth_month hold. Each figure is the year's price index, previous year = 100, exactly as
 # its claim gives it (chapters.test.ts compares them). Clothing and daily goods are kept apart here, as in the source;
 # the game sells one kind of goods, so its price rises by the mean of the two (design_note).
+# building: what the city's works cost. 1984 and 1985 are the yearbook's cost of a finished square metre, all buildings,
+# over the year before. No such figure was found for 1986 and 1987, so those take the cost-of-living index (design_note).
 - from: 1984-01
   food: 106.6
   clothing: 100.9
   daily_goods: 100.1
   services: 119.3
+  building: 117.8
   claims:
     - { id: phase2.cpi.food.1984, use: calibration }
     - { id: phase2.cpi.clothing.1984, use: calibration }
     - { id: phase2.cpi.daily_goods.1984, use: calibration }
     - { id: phase2.cpi.services.1984, use: calibration }
+    - { id: phase2.build_cost.all.1983, use: calibration }
+    - { id: phase2.build_cost.all.1984, use: calibration }
 - from: 1985-01
   food: 128.5
   clothing: 106.2
   daily_goods: 105.9
   services: 117.2
+  building: 108.7
   claims:
     - { id: phase2.cpi.food.1985, use: calibration }
     - { id: phase2.cpi.clothing.1985, use: calibration }
     - { id: phase2.cpi.daily_goods.1985, use: calibration }
     - { id: phase2.cpi.services.1985, use: calibration }
+    - { id: phase2.build_cost.all.1984, use: calibration }
+    - { id: phase2.build_cost.all.1985, use: calibration }
 - from: 1986-01
   food: 108.1
   clothing: 99.3
   daily_goods: 103.2
   services: 106.9
+  building: 106.1
   claims:
     - { id: phase2.cpi.food.1986, use: calibration }
     - { id: phase2.cpi.clothing.1986, use: calibration }
     - { id: phase2.cpi.daily_goods.1986, use: calibration }
     - { id: phase2.cpi.services.1986, use: calibration }
+    - { id: phase2.cpi.living.1986, use: design_note }
 - from: 1987-01
   food: 118.7
   clothing: 106
   daily_goods: 113.1
   services: 107.4
+  building: 114.4
   claims:
     - { id: phase2.cpi.food.1987, use: calibration }
     - { id: phase2.cpi.clothing.1987, use: calibration }
     - { id: phase2.cpi.daily_goods.1987, use: calibration }
     - { id: phase2.cpi.services.1987, use: calibration }
+    - { id: phase2.cpi.living.1987, use: design_note }

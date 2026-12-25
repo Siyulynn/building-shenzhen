@@ -17,10 +17,10 @@ import { liveFeedback, queueFeedback, queueEstimate, type Placement, type Remova
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
-  DRAWERS, GROUND_COLOR, LAND_COVER_COLOR, powerView, freightView, stuckGoods, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
+  DRAWERS, LAND_COVER_COLOR, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
-  failedReviewsView, trustView, villageView, VILLAGE_CHOICES,
+  failedReviewsView, GROUND_COLOR, trustView, villageView, VILLAGE_CHOICES,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
@@ -439,7 +439,7 @@ function structureNumbers(v: View, spec: { units: number; yuan: number; capacity
 /** The open tool's flyout: what it does, its choices, and R13 B3's pre-commit numbers. */
 export function renderFlyout(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), { ui, slice } = v, k = ui.tool;
-  const works = slice.params.works;
+  const works = cityWorks(v.x.state, slice);
   let body = `<div class="muted">${t(S.TOOL_HINT[k]!)}</div>`;
   if (k === 'road' || k === 'station') {
     const R = S.REVIEW, review = !!ui.reviewMode;

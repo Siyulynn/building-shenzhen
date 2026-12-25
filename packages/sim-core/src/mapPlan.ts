@@ -5,14 +5,14 @@
  * state, the plan and the content, and every action is checked before it is given, so a policy never throws.
  * R9 (§5.9): an action whose tool gate is locked (§5.8) is held back until it opens, at no cost to the turn's money.
  */
-import { contractLive, constructionCreditRoom, liveProject, moneyForProjects } from './fiscal.js';
+import { buildPrices, cityPrices, contractLive, constructionCreditRoom, liveProject, moneyForProjects } from './fiscal.js';
 import { ROAD_CLASSES, intensityOf, type RoadClass, type SliceParams } from './params.js';
 import { roadClasses } from './freight.js';
 import { HIGH_INTENSITY_KEY, type HousingFor, type ImportQuota, type Intensity, type LandUse } from './enums.js';
 import { cloneState, type CellRuns, type GameState, type PlayerAction, type Zone } from './state.js';
 import type { TickContent } from './ticks.js';
 import { liveOrder, spatialViews } from './works.js';
-import { applyWorksAction } from './orders.js';
+import { applyWorksAction, pricedWorks } from './orders.js';
 import { SimValidationError } from './validation.js';
 import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
@@ -253,7 +253,7 @@ function pathCells(w: number, waypoints: readonly (readonly [number, number])[])
 /** The cost of a road path at the works rates, and whether every cell can take a road now (orders.ts's checks). */
 function roadOrder(s: GameState, tick: TickContent, p: SliceParams, waypoints: readonly (readonly [number, number])[]):
   { cells: number[]; cost: number } | 'built' | 'blocked' {
-  const w = s.grid.width, W = p.works!;
+  const w = s.grid.width, W = pricedWorks(p.works!, buildPrices(s, p.works));
   const cells = pathCells(w, waypoints);
   if (!cells?.length) return 'blocked';
   const roads = plannedRoads(s, tick);
@@ -336,8 +336,8 @@ function designServiceTargets(s: GameState, tick: TickContent, plan: MapPlan): M
  * for projects (less the plan's reserve) covers it. `holdServicing` (R10c): no servicing this turn (new zones pending).
  */
 export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan: MapPlan, holdServicing = false): PlayerAction[] {
-  const W = p.works;
-  if (!W || !tick.network) return [];
+  if (!p.works || !tick.network) return [];
+  const W = pricedWorks(p.works, buildPrices(s, p.works));
   const out: PlayerAction[] = [];
   const w = s.grid.width;
   let money = moneyForProjects(s, p) - plan.reserve;
@@ -454,7 +454,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   const roadFits = (a: PlayerAction): boolean => {
     if (!trial) return true;
     try {
-      applyWorksAction(trial, { params: p, works: W, network: tick.network!, ...(tick.buildable ? { buildable: tick.buildable } : {}),
+      applyWorksAction(trial, { params: p, works: p.works!, network: tick.network!, ...(tick.buildable ? { buildable: tick.buildable } : {}),
         ...(tick.landcover ? { landcover: tick.landcover } : {}) }, a);
       return true;
     } catch (e) {
@@ -656,8 +656,9 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     const tp = p.teams[team];
     if (!tp || s.fiscal.contracts.some((c) => c.team === team && contractLive(s, c))) continue;
     const a: PlayerAction = { type: 'contract_team', team, mode: 'pool' };
-    if (money + credit >= 12 * tp.cost_per_month && gateAllows(s, tick, a)) {
-      out.push(...spend(12 * tp.cost_per_month, a));
+    const cost = 12 * tp.cost_per_month * cityPrices(s);
+    if (money + credit >= cost && gateAllows(s, tick, a)) {
+      out.push(...spend(cost, a));
     }
   }
   return out;

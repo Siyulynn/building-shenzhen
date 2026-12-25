@@ -4,7 +4,7 @@
  * feedback.ts. Money here is in fen, whole numbers, so every month balances exactly.
  */
 import { SECTORS, isMigrant } from './enums.js';
-import { SPENDING, type LivingParams, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
+import { SPENDING, type LivingParams, type BuildYear, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
 import { parseYM } from './ym.js';
 import { largestRemainder } from './round.js';
 import { m2ByArchetype } from './systems/common.js';
@@ -127,6 +127,14 @@ export const judgeLiving = (p: SliceParams) => (ctx: TickContext): void => {
   }
 };
 
+/** The same file's building prices (chapters.md §4), as multiples of the year before. */
+export function compileBuildPrices(raw: unknown): BuildYear[] {
+  const years = compilePrices(raw);
+  return (raw as Record<string, unknown>[]).map((r, i) => {
+    if (typeof r.building !== 'number' || !(r.building > 0 && Number.isFinite(r.building))) throw new Error(`prices[${i}]: building must be above 0`);
+    return { from: years[i]!.from, building: r.building / 100 };
+  });
+}
 /** content/slice/prices.yaml, compiled: each year's index (previous year = 100) as a multiple, in date order. */
 export function compilePrices(raw: unknown): PriceYear[] {
   if (!Array.isArray(raw)) throw new Error('prices: expected a list');
