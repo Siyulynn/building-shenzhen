@@ -51,3 +51,47 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
   claims: []
+
+# chapters.md §3: the second chapter's reviews, 1984 to 1987, on the same scale of guesses. Money figures are in the
+# prices of their year, so part of each rise is prices. Order loosens a little: the villages' added floors are a fact of
+# these years, and the city is asked to hold them, not to end them.
+
+- id: review.6
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 130000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 13000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 28000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.12 }
+  claims: []
+
+- id: review.7
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 160000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 16000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 31000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []
+
+- id: review.8
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 185000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 18500000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 34000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []
+
+- id: review.9
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 220000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 22000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 38000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []

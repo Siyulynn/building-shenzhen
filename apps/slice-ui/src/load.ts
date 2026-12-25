@@ -4,7 +4,7 @@
  * compileSlice as the CLI and the tests, with the yaml parser and a pure-JS sha256.
  */
 import { parse } from 'yaml';
-import { SLICE_FILES, compileSlice, type Slice } from '@sz/sim-core';
+import { SLICE_FILES, compileSlice, throughChapter, type Slice } from '@sz/sim-core';
 import { sha256 } from './sha256.js';
 
 const PREFIX = '../../../';
@@ -26,4 +26,6 @@ export function readBundled(path: string): string {
 }
 
 export const loadSlice = (): Slice => compileSlice(readBundled, parse, sha256);
+/** The first chapter alone (chapters.md §2): what the tests and the golden runs play. */
+export const loadFirstChapter = (): Slice => throughChapter(loadSlice(), 'chapter.first');
 export const BUNDLED_FILES = Object.values(SLICE_FILES);

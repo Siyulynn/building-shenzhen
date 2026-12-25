@@ -84,6 +84,7 @@ export interface LabourMarket {
   held: HeldJobs[];
   servicePosts: ServicePosts[];   // R4 (§5.11): this month's service posts by area, in area order
   organisations?: Organisations;  // needs-and-mood §4: absent = none has come or wants to
+  jobValue?: number;              // chapters.md §4: how many times more a firm's job turns out than at the start; absent = 1
 }
 /** needs-and-mood §4: state organisations: the posts of those that moved in, by area, and of those waiting for flats. */
 export interface Organisations { posts: { area: number; posts: number }[]; waiting: number }
@@ -231,7 +232,7 @@ export interface GameState {
   date: YM;
   turn: number;
   subStep: SubStep;
-  scenario: { start: YM; turns: number; monthsPerTurn: number };
+  scenario: { start: YM; turns: number; monthsPerTurn: number; endsWith?: string };   // endsWith: chapters.md §2, the event that stops the run
   grid: { width: number; height: number };
   areas: SliceArea[];
   pops: PopGroup[];
@@ -282,7 +283,13 @@ export interface GameState {
 }
 
 /** content/slice/scenario.yaml, parsed. */
-export interface ScenarioContent { start: string; turns: number; months_per_turn: number }
+export interface ScenarioContent {
+  start: string; turns: number; months_per_turn: number;
+  ends_with?: string;                                  // chapters.md §2: the chapter-end event that stops the run here
+  chapters?: readonly ChapterContent[];
+}
+/** One chapter (chapters.md §2): the run plays on past every one but the last. */
+export interface ChapterContent { id: string; name: LocalizedString; turns: number; ends_with?: string }
 
 /** data/starts/slice_areas.json (pipeline/m1_areas.py), parsed. */
 export interface AreasContent {
@@ -470,7 +477,8 @@ export function createInitialState(content: {
     date: startYM,
     turn: 0,
     subStep: 0,
-    scenario: { start: startYM, turns: scenario.turns, monthsPerTurn: scenario.months_per_turn },
+    scenario: { start: startYM, turns: scenario.turns, monthsPerTurn: scenario.months_per_turn,
+      ...(scenario.ends_with ? { endsWith: scenario.ends_with } : {}) },
     grid: { width: areas.grid.width, height: areas.grid.height },
     areas: sliceAreas,
     pops,
@@ -550,7 +558,7 @@ export function cloneState(s: GameState): GameState {
     blocks: s.blocks.map((b) => ({ ...b, cohorts: b.cohorts.map((c) => ({ ...c })), events: [...b.events],
       rightsSummary: b.rightsSummary.map((r) => ({ ...r })) })),
     villagePlots: s.villagePlots.map((v) => ({ ...v })),
-    labour: { wage: { ...s.labour.wage }, jobs: s.labour.jobs.map((j) => ({ ...j })), ...(s.labour.organisations ? { organisations: { waiting: s.labour.organisations.waiting, posts: s.labour.organisations.posts.map((x) => ({ ...x })) } } : {}),
+    labour: { wage: { ...s.labour.wage }, ...(s.labour.jobValue !== undefined ? { jobValue: s.labour.jobValue } : {}), jobs: s.labour.jobs.map((j) => ({ ...j })), ...(s.labour.organisations ? { organisations: { waiting: s.labour.organisations.waiting, posts: s.labour.organisations.posts.map((x) => ({ ...x })) } } : {}),
       baseJobs: s.labour.baseJobs.map((j) => ({ ...j })),
       held: s.labour.held.map((h) => ({ ...h })), servicePosts: s.labour.servicePosts.map((x) => ({ ...x })) },
     housing: s.housing.map((m) => ({ ...m, beds: { ...m.beds }, occupants: { ...m.occupants } })),
@@ -612,4 +620,8 @@ export function cloneState(s: GameState): GameState {
 export function isFinished(s: GameState): boolean {
   return s.turn >= s.scenario.turns || s.ended !== undefined;
 }
+
+/** The run reached the end it was playing for: its last turn, or the event that closes its chapter (chapters.md §2). */
+export const reachedEnd = (s: GameState): boolean =>
+  s.ended ? s.ended.reason === 'visit' : s.turn >= s.scenario.turns;
 

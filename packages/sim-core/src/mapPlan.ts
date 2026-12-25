@@ -19,14 +19,16 @@ import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from '
 import { developableLand, zoneRoomM2 } from './growth.js';
 import { CELL_M2, netLand } from './land.js';
 import { coverFactors, needsBridge } from './landcover.js';
+import { facilityGain } from './needs.js';
 import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerPool } from './power.js';
 
 /**
  * A zone the plan draws: a precedent's template cells, or an area's buildable cells nearest a road (both in its first
  * month, or when their gate opens), or R12 (§5.9) a design zone's own cells from `from_turn` (default 0).
+ * An area zone with a `from_turn` is drawn at that turn's start only (chapters.md §5).
  */
-export type ZonePlan = { template: string } | { use: LandUse; area: number; cells: number } | DesignZonePlan;
+export type ZonePlan = { template: string } | { use: LandUse; area: number; cells: number; from_turn?: number; housing?: HousingFor } | DesignZonePlan;
 /** R12 (§5.9): a zone drawn on given cells (the visit's design map, designPlan.ts), once, at the first turn from `from_turn` its gates allow. */
 export interface DesignZonePlan {
   id: string; use: LandUse; intensity?: Intensity; runs: CellRuns; from_turn?: number;
@@ -53,6 +55,10 @@ export interface UtilityPlan {
   headroom_jobs: number; max_sources: number; import_kw: number; import_from_turn: number; station_turn?: number;
   /** R12 (§5.9): the area the station is sited in, beside any road, when no industrial zone has a free site. */
   station_area?: number;
+  /** chapters.md §5: how many stations the plan builds in all, each once the pool falls short. Absent: one. */
+  max_stations?: number;
+  /** The power (kW) kept in hand for the next stations: they take two years to build. Absent: 0. */
+  station_headroom_kw?: number;
 }
 export interface MapPlan {
   zones: readonly ZonePlan[];
@@ -69,6 +75,11 @@ export interface MapPlan {
   utilities: UtilityPlan;
   /** Facilities placed once each, in order, when the money covers them: [facility type, area]. */
   facilities: readonly (readonly [string, number])[];
+  /**
+   * chapters.md §5: beyond the list, facilities the plan keeps under way at once, each of another type where it reaches
+   * the most people for its money. Absent: the list only.
+   */
+  facilities_by_need?: number;
   /** Pool teams kept under contract while money for projects covers a year of their cost. */
   teams: readonly string[];
   /** Money for projects the plan leaves unspent. */
@@ -102,7 +113,11 @@ export interface MapPlan {
    * land those roads leave once they are built. Absent: the plan keeps its zones off the roads.
    */
   zone_roads?: boolean;
+  /** chapters.md §5: the plan that takes over from a turn on, once the first chapter's is built. */
+  then?: { from_turn: number; plan: MapPlan };
 }
+/** The plan in force at a turn (chapters.md §5). */
+export const planAt = (plan: MapPlan, turn: number): MapPlan => (plan.then && turn >= plan.then.from_turn ? plan.then.plan : plan);
 
 const neighbours = (c: number, w: number) => [c - w, c - 1, c + 1, c + w];
 const xy = (c: number, w: number): [number, number] => [c % w, Math.floor(c / w)];
@@ -188,7 +203,9 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
       out.push(a);
       continue;
     }
-    if (later) {
+    const dated = !('template' in z) && z.from_turn !== undefined;
+    if (dated && s.turn !== z.from_turn) continue;
+    if (later && !dated) {
       if ('template' in z || !gated(z.use)) continue;
       const same = (x: ZonePlan) => !('template' in x) && !isDesign(x) && x.use === z.use && x.area === z.area;
       if (s.zones.filter((x) => x.use === z.use && x.area === z.area).length >= plan.zones.slice(0, i + 1).filter(same).length) continue;
@@ -203,7 +220,7 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
     } else {
       const cells = cellsNearRoad(s, tick, z.area, z.cells, taken);
       if (!cells.length) continue;
-      a = { type: 'create_zone', use: z.use, runs: withRoads(runsOfCells(cells, s.grid.width)) };
+      a = { type: 'create_zone', use: z.use, runs: withRoads(runsOfCells(cells, s.grid.width)), ...(z.housing ? { housing: z.housing } : {}) };
     }
     if (!gateAllows(s, tick, a)) continue;
     for (const c of cellsOfRuns(a.runs, s.grid)) taken.add(c);
@@ -399,7 +416,11 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   // a station, once, from the plan's turn: beside the first industrial zone, while money covers its first year. The
   // plan's reserve is kept for the station: it is the one work that must not wait for a later turn's cash.
   const st = W.structures.power_station;
-  if (per && U.station_turn !== undefined && s.turn >= U.station_turn && !placements.some((x) => x.kind === 'power_station')
+  const stations = placements.filter((x) => x.kind === 'power_station').length;
+  const onTheWay = (stations - s.structures.filter((x) => x.kind === 'power_station').length) * W.structures.power_station.capacity;
+  // chapters.md §5: a later one when the firms want more than the pool and the stations under way will give
+  const another = stations < (U.max_stations ?? 1) && sited + (U.station_headroom_kw ?? 0) > powerPool(s).total + onTheWay;
+  if (per && U.station_turn !== undefined && s.turn >= U.station_turn && (stations === 0 || another)
     && gateAllows(s, tick, { type: 'place_structure', kind: 'power_station', cell: [0, 0], attach: [0, 0] })
     && money + plan.reserve + credit >= (st.yuan * 12) / st.build_months && (st.forex_usd ?? 0) <= forex) {
     // R12: beside the first industrial zone that has a free site (a design zone's roads may be flanked by zones); if
@@ -604,6 +625,30 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     used.add(site[0]);
     out.push(...acts); forex -= sp.forex_usd ?? 0;
     break;
+  }
+
+  // chapters.md §5: then by need, a type at a time, while most of the new places would be used
+  const building = new Set(live.flatMap((o) => (o.placement?.facility ? [o.placement.facility] : [])));
+  for (let k = building.size; k < (plan.facilities_by_need ?? 0); k++) {
+    let best: { facility: string; area: number; worth: number } | undefined;
+    for (const [facility, sp] of Object.entries(W.facilities)) {
+      if (building.has(facility) || sp.yuan > money + credit || (sp.forex_usd ?? 0) > forex) continue;
+      for (const a of s.areas) {
+        const people = facilityGain(s, p, facility, a.id, tick.network)?.people ?? 0;
+        const capacity = sp.capacity / (facility === 'clinic' || facility === 'hospital' ? p.needs!.per_person.health : 1);
+        if (people >= 0.7 * capacity && people / sp.yuan > (best?.worth ?? 0)) best = { facility, area: a.id, worth: people / sp.yuan };
+      }
+    }
+    if (!best) break;
+    building.add(best.facility);
+    const site = structureSite(s, tick, new Set(s.areas.find((x) => x.id === best.area)!.cells), used);
+    if (!site) continue;
+    const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility: best.facility, cell: xy(site[0], w), attach: xy(site[1], w) };
+    if (!gateAllows(s, tick, a)) continue;
+    const acts = spend(W.facilities[best.facility]!.yuan, a);
+    if (!acts.length) continue;
+    used.add(site[0]);
+    out.push(...acts); forex -= W.facilities[best.facility]!.forex_usd ?? 0;
   }
 
   // 5. pool teams

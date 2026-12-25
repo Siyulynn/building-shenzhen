@@ -3,14 +3,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
-import { compileSlice, createInitialState, type GameState, type SliceParams } from '../src/index.js';
+import { compileSlice, createInitialState, throughChapter, type GameState, type SliceParams } from '../src/index.js';
 
 export const ROOT = resolve(__dirname, '../../..');
 export const sha256 = (t: string) => createHash('sha256').update(t.replace(/\r\n/g, '\n'), 'utf8').digest('hex');
 export const readRepo = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
 /** The slice as the CLI and the UI load it (§5.9). */
-export const slice = compileSlice(readRepo, parse, sha256);
+export const fullSlice = compileSlice(readRepo, parse, sha256);
+/** The first chapter alone (chapters.md §2): the systems' tests and history checks end with the January 1984 visit. */
+export const slice = throughChapter(fullSlice, 'chapter.first');
 export const areasJson = slice.init.areas;
 export const scenario = slice.init.scenario;
 export const start = slice.init.start;

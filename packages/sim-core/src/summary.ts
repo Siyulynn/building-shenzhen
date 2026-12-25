@@ -6,6 +6,7 @@ import {
   checkBands, loanSqueeze, tradeoffYears, type BandRecord, type BandResult, type Claims, type LoanResult, type TradeoffResult,
 } from './calibration.js';
 import type { EventContent } from './events.js';
+import { reachedEnd } from './state.js';
 import { isForeignOwnership } from './enums.js';
 import { constructionFinance, isLive, moneyForProjects, obligationDue, type FiscalContent } from './fiscal.js';
 import { totalShedBeds } from './systems/common.js';
@@ -252,7 +253,7 @@ export function runSummary(rec: PlayRecord, meta: { policy: string; seed: number
     sez: { ...(f.sez.opened !== undefined ? { opened: formatYM(f.sez.opened) } : {}),
       ...(f.sez.readiness !== undefined ? { readiness: r4(f.sez.readiness) } : {}),
       ...(f.sez.waveCards !== undefined ? { waveCards: f.sez.waveCards } : {}) },
-    verdict: f.ended?.reason === 'visit' ? rounded(verdict(f, p, fc)) : null,
+    verdict: reachedEnd(f) ? rounded(verdict(f, p, fc)) : null,
     fired: f.events.fired.map((e) => `${e.id}@${formatYM(e.date)}`),
     ended: f.ended ? `${f.ended.reason}@${formatYM(f.ended.date)}` : null,
   };

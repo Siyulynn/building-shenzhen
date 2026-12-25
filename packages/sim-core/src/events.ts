@@ -51,7 +51,7 @@ export type EventEffect = { option?: string } & (
   | { kind: 'budget_report' }
   | { kind: 'sweep' }
   | { kind: 'veto'; reason: string }
-  | { kind: 'end_run' }
+  | { kind: 'chapter_end' }                          // chapters.md §2: the verdict so far; stops the run only when its chapter does
   // R9 (§5.8): timed modifiers; factor and months name params.events.<id> fields (defaults: the target, `months`)
   | { kind: 'modifier'; target: ModifierTarget; factor?: string; months?: string }
   | { kind: 'modifier_shift'; source: string; months?: string }
@@ -64,7 +64,7 @@ export type EventEffect = { option?: string } & (
   | { kind: 'open_area'; area: number });            // new-land §4: a closed area joins the city
 const EFFECT_KINDS = ['offer', 'readiness_check', 'unlock', 'set_regime', 'sez_open', 'first_wave', 'scrutiny', 'cost',
   'standing', 'set_permit', 'commit_choice', 'offer_loan', 'cofinance', 'contract_team', 'rush', 'orders', 'budget_report',
-  'sweep', 'veto', 'end_run', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival',
+  'sweep', 'veto', 'chapter_end', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival',
   'set_aside', 'order_structure', 'buy_power', 'open_area'] as const;
 /** The effect kinds whose number is params.events.<id>.<field>. */
 const NUMBER_OF: Partial<Record<EventEffect['kind'], string[]>> = {
@@ -345,7 +345,7 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
       if (e.kind === 'set_permit' && !optionIds.every((o) => (PERMIT_REGIMES as readonly string[]).includes(o))) {
         throw new Error(`${r.id}: set_permit's options must be permit regimes`);
       }
-      if ((e.kind === 'budget_report' || e.kind === 'end_run') && !card) throw new Error(`${r.id}: ${e.kind} needs a card`);
+      if ((e.kind === 'budget_report' || e.kind === 'chapter_end') && !card) throw new Error(`${r.id}: ${e.kind} needs a card`);
       if ((e.kind === 'sez_open' || e.kind === 'first_wave') && !onAnswer.includes(e)) throw new Error(`${r.id}: ${e.kind} runs on answer`);
       if ((e.kind === 'set_aside' || e.kind === 'order_structure' || e.kind === 'buy_power') && !onAnswer.includes(e)) {
         throw new Error(`${r.id}: ${e.kind} runs on answer`);
@@ -644,9 +644,11 @@ export function events(p: SliceParams, content: {
         case 'veto':
           s.reviews.vetoes.push({ date: s.date, reason: e.reason });
           return undefined;
-        case 'end_run':
-          s.ended = { date: s.date, reason: 'visit' };
-          ev('run_ended', { reason: 'visit', by: d.id });
+        case 'chapter_end':
+          if (s.scenario.endsWith === d.id) {
+            s.ended = { date: s.date, reason: 'visit' };
+            ev('run_ended', { reason: 'visit', by: d.id });
+          } else ev('chapter_ended', { by: d.id });
           return fc ? { verdict: verdict(s, p, fc) } : undefined;
         case 'crew_arrival': {                                     // R9 (§5.6): permanent, from this month
           const a = { team: e.team, crew: p.teams[e.team]!.crew, from: s.date };

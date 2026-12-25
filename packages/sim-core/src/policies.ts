@@ -9,7 +9,7 @@ import { runsOfCells } from './zones.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
 import { firstOption, type DecisionPolicy } from './step.js';
 import type { TickContent } from './ticks.js';
-import { gateAllows, planWorks, planZones, type DesignZonePlan, type MapPlan } from './mapPlan.js';
+import { gateAllows, planAt, planWorks, planZones, type DesignZonePlan, type MapPlan } from './mapPlan.js';
 import { DESIGN_PLAN_ZONES } from './designPlan.js';
 
 /** The co-financing card of the prologue's briefing, and the prologue's first-project card (content/slice/events.yaml). */
@@ -134,6 +134,7 @@ export const CAUTIOUS_PLAN: MapPlan = Object.freeze<MapPlan>({
   zones: [{ use: 'industrial', area: 7, cells: 12 }, { use: 'residential', area: 7, cells: 4 }],
   roads: [[[385, 370], [389, 370]]], crew_share: 0.25, room_ahead_m2: 10_000, service_crews: 40,
   utilities: { headroom_jobs: 100, max_sources: 2, import_kw: 500, import_from_turn: 4 }, facilities: [['clinic', 7]], teams: [], reserve: 300_000,
+  get then() { return { from_turn: SECOND_CHAPTER, plan: CAUTIOUS_SECOND }; },
 });
 /**
  * R8d (§5.12): the corridor from Shangbu to the Luohu yard, along the Guangshen and Jianshe roads, as an avenue: in
@@ -164,6 +165,7 @@ export const AGGRESSIVE_PLAN: MapPlan = Object.freeze<MapPlan>({
   utilities: { headroom_jobs: 300, max_sources: 8, import_kw: 1000, import_from_turn: 8, station_turn: 9 }, facilities: [['school', 1], ['clinic', 1], ['hospital', 1]],
   teams: ['team.outside_soe'], reserve: 0,               // R9 (§5.6): the corps is an event's arrival, never a contract
   borrow_until_turn: 3, roads_at_once: 3,
+  get then() { return { from_turn: SECOND_CHAPTER, plan: AGGRESSIVE_SECOND }; },
 });
 /**
  * R12 (§5.9): the visit's design-map zones the historical plan draws, from the turn their evidence or a design note
@@ -226,6 +228,7 @@ const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link
   { path: [[400, 377], [400, 381]], class: 'street' },
 ];
+const HISTORICAL_FACILITIES: MapPlan['facilities'] = [['school', 2], ['clinic', 2], ['clinic', 7], ['hospital', 7]];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);
  * sixteen servicing fronts so the zones are formed side by side, with the economic core weighted; a school in Luohu.
@@ -238,10 +241,52 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
   credit_share: 0.4,                                                      // R11a: the bank funds about two fifths of the works
   import_quota: { level: 'open', from_turn: 16 },                         // R11: loosen import approval from its turn 16
   utilities: { headroom_jobs: 200, max_sources: 8, import_kw: 1000, import_from_turn: 2, station_turn: 2, station_area: 7 }, 
-  facilities: [['school', 2], ['clinic', 2], ['clinic', 7], ['hospital', 7]],   // R12: in Luohu; the design plan zones nothing in the town
+  facilities: HISTORICAL_FACILITIES,   // R12: in Luohu; the design plan zones nothing in the town
   teams: ['team.outside_soe'], reserve: 750_000,          // R12: the station's first year is kept back until it is placed
   borrow_until_turn: 3, roads_at_once: 3,
+  get then() { return { from_turn: SECOND_CHAPTER, plan: HISTORICAL_SECOND }; },
 });
+
+// ---- chapters.md §5: what the scripted players build once the first chapter's plan stands (design notes, not history) ----
+
+/** The first turn after the closing visit of the first chapter. */
+const SECOND_CHAPTER = 21;
+/**
+ * The historical player's second plan: it finishes the design map's zones, then opens factory and housing land in
+ * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. One servicing front, led by the room left,
+ * replaces the first plan's cell budget.
+ */
+const HISTORICAL_SECOND: MapPlan = {
+  zones: [
+    { use: 'residential', area: 2, cells: 40, from_turn: 21, housing: 'family' }, { use: 'industrial', area: 5, cells: 60, from_turn: 21 },
+    { use: 'residential', area: 5, cells: 40, from_turn: 21 }, { use: 'residential', area: 7, cells: 40, from_turn: 23 },
+    { use: 'commercial', area: 3, cells: 24, from_turn: 23 }, { use: 'residential', area: 4, cells: 60, from_turn: 25, housing: 'family' },
+    { use: 'industrial', area: 5, cells: 60, from_turn: 27 }, { use: 'residential', area: 5, cells: 60, from_turn: 29 },
+    { use: 'residential', area: 3, cells: 50, from_turn: 31, housing: 'family' }],
+  roads: DESIGN_ROADS, upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, service_crews: 40,
+  credit_share: 0.4,
+  utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
+  facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
+  teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
+};
+
+/** The cautious player adds one factory block and one housing block, and never borrows. */
+const CAUTIOUS_SECOND: MapPlan = {
+  zones: [{ use: 'industrial', area: 7, cells: 24, from_turn: 21 }, { use: 'residential', area: 7, cells: 16, from_turn: 21 },
+    { use: 'commercial', area: 2, cells: 8, from_turn: 25 }],
+  roads: CAUTIOUS_PLAN.roads, crew_share: 0.5, room_ahead_m2: 30_000, service_crews: 40,
+  utilities: { headroom_jobs: 200, max_sources: 4, import_kw: 500, import_from_turn: 4 },
+  facilities: [['clinic', 7]], facilities_by_need: 1, teams: [], reserve: 1_500_000,
+};
+/** The aggressive player opens factories and trade first and housing late, on the bank's money. */
+const AGGRESSIVE_SECOND: MapPlan = {
+  zones: [{ use: 'industrial', area: 5, cells: 80, from_turn: 21 }, { use: 'commercial', area: 2, cells: 30, from_turn: 21 },
+    { use: 'industrial', area: 7, cells: 60, from_turn: 23 }, { use: 'residential', area: 5, cells: 40, from_turn: 25 },
+    { use: 'residential', area: 7, cells: 40, from_turn: 27 }, { use: 'industrial', area: 4, cells: 60, from_turn: 29 }],
+  roads: AGGRESSIVE_PLAN.roads, upgrades: AGGRESSIVE_PLAN.upgrades!, crew_share: 1, room_ahead_m2: 80_000, service_crews: 40, credit_share: 0.5,
+  utilities: { headroom_jobs: 500, max_sources: 16, import_kw: 1500, import_from_turn: 8, station_turn: 9, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
+  facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
+};
 
 /**
  * A map-first policy (§5.9): `answers` answers the cards; in its first month it gives `first` and draws the plan's
@@ -249,10 +294,10 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
  * R9 (§5.8): what a tool gate holds back waits for it: a gated zone is drawn, and `first`'s enforcement level set, at
  * the first turn's start its gate is open.
  */
-export function mapPolicy(answers: DecisionPolicy, plan: MapPlan, p: SliceParams, tick: TickContent,
+export function mapPolicy(answers: DecisionPolicy, plans: MapPlan, p: SliceParams, tick: TickContent,
   first: readonly PlayerAction[] = []): DecisionPolicy {
   return (s, pending) => {
-    const out = answers(s, pending);
+    const out = answers(s, pending), plan = planAt(plans, s.turn);
     // past the last turn only answers are accepted (§5.1): a closing card can still be pending
     if (s.subStep !== 0 || isFinished(s)) return out;
     const firsts = first.filter((a) => gateAllows(s, tick, a));

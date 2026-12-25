@@ -4,17 +4,18 @@
   "quarters": 21,
   "content": {
     "areas_sha256": "f606122888c4613db0e9025dd5004fe567bbbb9a574ffd1c5a7576a466c399ad",
-    "params_sha256": "a1dc5f44f0d86c9f3c69cd507c2dc200ab6720b8cca9dff0c95944f445f6af97",
+    "params_sha256": "6714ecafc8a5de119608c37ef6e75e1058d354ec108aa01657132938fde50e4c",
     "precedents_sha256": "d54f17661a4348d98d655754b9e42dea47173e09d8f6d19566de79d2094104f4",
     "investors_sha256": "adc3094d4f690a30c2fb3f684ea30e2695beb29e9c7cf9c1932ec44e967e97ae",
     "landcover_sha256": "143612104e31a16c31b0718b7625e0448bfbbbfb8af1cb2fd41ad2cd560b71e8",
-    "fiscal_sha256": "23f12554b1acc034471260cc87929434cc6dd4e7a41da7a0da6d13ca3ccc1e6d",
-    "events_sha256": "dcc9993c24b9920cb0003088f4708485d4e742c60d96685bf2d43610d9a6d900",
+    "fiscal_sha256": "d64732a5ce6b5f0601d3406b58e73ef48dbe0821c157dba2c6fe5bb902c8f681",
+    "events_sha256": "5edccd51321ca74b5351f0e238508a8d4aaf12a833035ece31306fb15020b8fb",
     "leaders_sha256": "5bf3fe0aa081c85e6f538add149d93852b4fc6f34142656fd5dd599e8c520467",
-    "targets_sha256": "8f7b6dc31f7b36a0aed7b5293d13d5382b70b7735ca133b64c027ef611bdbe8e",
+    "targets_sha256": "8347fdd2ecbef932a5dc1115f83349aa637960c8ca4c24b9123f8a3b76736fda",
     "network_sha256": "b20874eca77d281aa97a0bafb01ceee8b05b32360be3bd05caf070be5b16d98f",
     "gateways_sha256": "462ba4d7b0b945a8919626912f36acf9e9df17afbc89051169535af233c4326a",
-    "tools_sha256": "17061ffbfadb0bd9d712de655915a30a57b96f460a08004eee0cad8affc3f6c0"
+    "tools_sha256": "17061ffbfadb0bd9d712de655915a30a57b96f460a08004eee0cad8affc3f6c0",
+    "prices_sha256": "86ca5c50fcc1e2f49a788c55e71fcfd95b8fc4f13525fb55ec0e3fa749743f79"
   },
   "years": [
     {
@@ -697,7 +698,8 @@
     "event.sweep@1983-10",
     "event.1983q4.rectification@1983-10",
     "event.budget@1984-01",
-    "event.deng_visit@1984-01"
+    "event.deng_visit@1984-01",
+    "news.1984q1.land_fee@1984-01"
   ],
   "ended": "visit@1984-01"
 }
