@@ -7,7 +7,10 @@ import type { XY } from './tools.js';
 import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk } from './campaign-model.js';
-import { terrain } from './campaign-ground.js';
+import { Crowd, StreetClock } from './campaign-crowd.js';
+import { noise, terrain } from './campaign-ground.js';
+import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
+import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
@@ -16,6 +19,7 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
   'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
   jump(focus: XY): void;
   setActive(active: boolean): void;
+  setCrowdStyle(style: CrowdStyle): void;
   dispose(): void;
 }
 
@@ -123,7 +127,7 @@ function relief({ camera, focus }: CampaignCamera) {
 }
 
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
-  focus: XY, unavailable: () => void): LiveView {
+  focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
@@ -144,7 +148,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
     land: T.Group } | undefined;
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
-  let ink = new T.Group(), dirty = true, frame = 0;
+  // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
+  let life: { state: Scene['state']; of: StreetLife } | undefined;
+  const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  world.add(crowd.group);
+  let ink = new T.Group(), dirty = true, frame = 0, asked = true;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
   const points = new PointInput(handlers);
   let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
@@ -156,10 +164,15 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     // The controller must suspend a logical drag before it tears down pointer capture.
     unavailable();
   }
-  function paint() {
+  function paint(now: number) {
     frame = 0;
     if (!enabled() || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
+    const moves = crowd.busy && !calm.matches && !clock.still;
+    if (!asked && !(moves && clock.due(now))) { if (moves) stir(); return; }
+    const onlyLife = !asked;
+    asked = false;
     try {
+      if (moves) clock.step(now);
       const centre = view.focus;
       // Slide the existing board continuously under a pan. Refill at the margin and settle
       // on the exact cell at release, rather than re-instancing every roof on every move.
@@ -194,7 +207,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
         renderer.shadowMap.needsUpdate = true;
+        if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise) };
+        crowd.look(life.of, scene.bridges, board.cells, lod);
       }
+      crowd.step(clock.seconds, lod);
       if (dirty) {
         release(ink);
         ink = planningInk(scene, slice, board.cells, draw, zoning, ghost);
@@ -202,14 +218,20 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         dirty = false;
       }
       renderer.render(world, view.camera);
-      inset.paint(scene, centre, view.footprint());
+      if (!onlyLife) inset.paint(scene, centre, view.footprint());
+      stir();
     } catch (error) {
       console.error(error);
       fail();
     }
   }
   function request() {
+    asked = true;
     if (enabled() && !frame) frame = requestAnimationFrame(paint);
+  }
+  /** Keep the streets moving, unless nobody is on them, the person asked for less motion, or the computer can't keep up. */
+  function stir() {
+    if (enabled() && !frame && crowd.busy && !calm.matches && !clock.still) frame = requestAnimationFrame(paint);
   }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -299,6 +321,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   canvas.addEventListener('pointerleave', () => {
     if (enabled() && !pointer) handlers.hover(null, { x: 0, y: 0 });
   }, options);
+  calm.addEventListener('change', request, options);
   observer.observe(canvas);
   function jump(target: XY) { points.invalidate(); view.jump(target); request(); }
   const inset = createInset(canvas, slice, target => {
@@ -317,6 +340,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     isDragging: () => !!pointer, cancelDrag,
     zoomBy(factor) { if (enabled() && scene) { points.invalidate(); view.zoom(factor, scene.state.grid); request(); } },
     jump,
+    setCrowdStyle(style) {
+      crowd.setStyle(style);
+      request();
+    },
     setActive(on) {
       active = on;
       inset.setActive(on);
@@ -325,6 +352,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         cancelDrag();
         cancelAnimationFrame(frame);
         frame = 0;
+        clock.pause();
         ghost = null;
         dirty = true;
       }
@@ -340,6 +368,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       release(ink);
       if (board) release(board.land);
       if (visible) release(visible.model);
+      crowd.dispose();
       horizon.dispose();
       sun.shadow.dispose();
       renderer.dispose();

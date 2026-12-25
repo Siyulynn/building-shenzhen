@@ -13,6 +13,7 @@ import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } f
 import { loadSlice, readBundled } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
+import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { viewBar } from './view-bar.js';
 import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
 import { createReview, cycleRoad, editReview, reviewPath, reviewPlan, roadChoices, undoReview, type Review } from './interaction.js';
@@ -63,6 +64,9 @@ const clicks = new RoadClicks();
 let heldRemoval: RemovalTarget | null = null;
 let city: LiveView | undefined;
 let inCity = false, opening = false, unavailable = false;
+const crowdParam = new URLSearchParams(location.search).get('crowd');
+let crowdStyle: CrowdStyle = (CROWD_STYLES as readonly string[]).includes(crowdParam ?? '')
+  ? (crowdParam as CrowdStyle) : DEFAULT_CROWD_STYLE;
 let generation = 0;
 const activeMap = () => inCity && city ? city : map;
 const focusCell = (): XY | null => editor?.points.at(-1) ?? draft?.gesture.to ?? (ui.selected && [ui.selected.x, ui.selected.y]);
@@ -273,7 +277,7 @@ async function switchView(): Promise<void> {
     try {
       const { createLiveView } = await import('./campaign-three.js');
       if (token !== generation) return;
-      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed);
+      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle);
       if (token !== generation) { view.dispose(); return; }
       city = view;
       opening = false; unavailable = false;
@@ -387,7 +391,7 @@ function render(): void {
     shownQuote = quote;
   }
   const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
-  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review)
+  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle)
     + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
   if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
   // A held draft takes visual priority, without changing the player's selection.
@@ -625,6 +629,17 @@ document.addEventListener('click', (e) => {
     case 'reviewQueue': case 'reviewUndo': case 'reviewCancel': case 'reviewCycle':
       reviewCommand(d.act); return;
     case 'switchView': void switchView(); return;
+    case 'crowdStyle': {
+      const next = d.style;
+      if (next && (CROWD_STYLES as readonly string[]).includes(next)) {
+        crowdStyle = next as CrowdStyle;
+        city?.setCrowdStyle(crowdStyle);
+        const keyWasOpen = $('overlay').querySelector('details.atlas-key')?.hasAttribute('open');
+        render();
+        if (keyWasOpen) $('overlay').querySelector('details.atlas-key')?.setAttribute('open', '');
+      }
+      return;
+    }
     case 'jump': {
       const focus = focusCell();
       if (focus) locate(focus);

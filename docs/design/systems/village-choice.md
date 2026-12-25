@@ -48,4 +48,4 @@ To look for: the operative text of the 1982 rules and the 1987 measures; any dat
 - Following the same families for eight quarters on screen, and their school places.
 - Compensation paid to the villagers for lost rent.
 - Freed land, and rebuilding a village.
-- People and vehicles as silhouettes on the streets.
+- (Built since: people and vehicles on the streets, `street-life.md`.)

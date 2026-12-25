@@ -43,6 +43,11 @@
     .street-key { display: flex; gap: 10px; margin: 6px 0; font: 11px var(--type); }
     .street-key span::before { content: ''; display: inline-block; width: 15px; margin: 0 4px 3px 0; border-top: 4px solid #495354; }
     .street-key span:nth-child(2)::before { border-color: #a65d1b; border-top-style: dashed; }
+    .trip-key { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; font: 11px var(--type); }
+    .trip-key i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 1px solid #0006; }
+    .crowd-styles { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; }
+    .crowd-styles button { font-size: 11px; padding: 2px 7px; margin: 0; }
+    .crowd-styles button[aria-pressed="true"] { background: var(--maroon); color: var(--paper); border-color: var(--maroon); }
     .street-key span:last-child::before { border: 2px dashed #c28408; height: 8px; margin-bottom: -2px; }
     .city-draft { border-top: 1px dotted var(--rule); margin-top: 6px; padding-top: 4px; }
     .city-draft .refused { color: var(--red-ink); }

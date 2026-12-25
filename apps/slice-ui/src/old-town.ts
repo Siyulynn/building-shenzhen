@@ -72,6 +72,11 @@ export function heldRoads(scene: Scene): Set<number> {
   const gone = new Set(lost.flatMap(s => s.cells));
   return new Set(kept.flatMap(s => s.cells).filter(c => !gone.has(c)));
 }
+/** The traced streets now standing in for opening roads: those roads' squares, and the line drawn instead. */
+export const heldStreets = (held: ReadonlySet<number>) =>
+  standIns.flatMap(({ cells }, i) => cells.every(c => held.has(c)) ? [{ cells, line: marketStreets[i]! }] : []);
+/** Half a traced street's width, in metres. */
+export const TRACED_HALF = 3.8;
 /** Is this an opening road on a traced street's line? */
 export const onMainStreet = (cell: number) => streetCells.has(cell);
 /** Road joins as drawn: held squares drop out, except where the road meets a street's mouth. */

@@ -318,7 +318,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
         } else if (built && !rail.has(cell) && straight.has(cell)) {
           // One owner per complete link. Keep both the junction and centre ink clear.
           if (cell < n && roads.has(n) && straight.has(n) && !rail.has(n) && !sc.bridges.has(n)
-            && !building.has(cell) && !building.has(n) && noise(cell, n) < .35) {
+            && !building.has(cell) && !building.has(n) && noise(cell, n) < .35 && !sc.state.traffic) {   // real journeys bring their own
             const pose = noise(n, cell + sc.state.date);
             const u = 19 + 62 * pose, sign = pose < .5 ? -1 : 1;
             const ride = motors && !opening.has(cell) && around(cell) >= .5 ? car : handcart;
