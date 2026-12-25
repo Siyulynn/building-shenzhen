@@ -346,7 +346,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   const window = new Set(city.cells);
   city.landmarks = landmarkSites(state, slice).filter(l => window.has(l.cell));
-  const squares = new Set(city.landmarks.filter(l => l.size).map(l => l.cell)), towers = city.landmarks.filter(l => !l.size);
+  const squares = new Set(city.landmarks.filter(l => l.size).flatMap(l => l.cells)), towers = city.landmarks.filter(l => !l.size);
   if (squares.size) city.plots = city.plots.filter(p => !squares.has(p.cell));
   city.houses = city.houses.filter(h => !towers.some(({ centre: [x, z] }) => {
     const dx = x - h.centre[0], dz = z - h.centre[1], c = Math.cos(h.yaw), s = Math.sin(h.yaw);

@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { parseYM, type GameState } from '@sz/sim-core';
 import { kit } from '../../snapshot-3d/src/parts.js';
 import { newSession, type Session } from '../src/controller.js';
-import { landmarkContent, landmarkSites, REACH } from '../src/landmark-sites.js';
+import { landmarkContent, landmarkSites, NEIGHBOURHOOD, REACH } from '../src/landmark-sites.js';
 import { deriveLiveCity } from '../src/live-city.js';
 import { loadSlice } from '../src/load.js';
 import { sessionFromSave } from '../src/saves.js';
@@ -15,7 +15,7 @@ const root = join(__dirname, '../../..'), slice = loadSlice();
 const late = sessionFromSave(slice, readFileSync(join(root, 'data/saves/shenzhen-1984-01-checkpoint.json'), 'utf8')).session;
 const on = (x: Session, date: string): Session => ({ ...x, state: { ...x.state, date: parseYM(date) } });
 const ids = (s: GameState) => landmarkSites(s, slice).map(l => l.id);
-const kinds = [...landmarkContent.standing.map(l => l.kit), ...landmarkContent.earned.map(l => l.kit), 'guomao-works:0', 'guomao-works:1'];
+const kinds = [...landmarkContent.standing.map(l => l.kit), ...landmarkContent.earned.map(l => l.kit), ...landmarkContent.public.map(l => l.kit), 'guomao-works:0', 'guomao-works:1'];
 
 it('opens in 1979 with only what already stood there', () => {
   expect(ids(newSession(slice, 1).state)).toEqual(['luohu-rail-bridge', 'wenjindu-crossing', 'shenzhen-theatre',
@@ -34,6 +34,21 @@ it('gives a landmark a square only where the player has built enough of the righ
   const small = { ...state, firms: [], blocks: [] };
   expect(landmarkSites(small, slice).filter(l => l.size)).toEqual([]);
   expect(REACH).toBeLessThan(4);
+});
+
+it('puts public buildings on open ground only beside a built-up neighbourhood', () => {
+  const all = landmarkContent.public.map(l => l.id), publicIds = (s: GameState) => ids(s).filter(id => all.includes(id));
+  expect(publicIds(on(newSession(slice, 1), '1992-01').state)).toEqual([]);
+  expect(publicIds(late.state)).toEqual([]);
+  expect(publicIds(on(late, '1986-01').state)).toEqual(['luohu-terminal', 'shenzhen-arena']);
+  const { state } = on(late, '1992-01'), sites = landmarkSites(state, slice);
+  expect(publicIds(state)).toEqual(all);
+  const squares = sites.filter(l => l.size).flatMap(l => l.cells);
+  expect(new Set(squares).size).toBe(squares.length);
+  const busy = new Set([...state.roads, ...state.structures.map(x => x.cell), ...slice.startNetwork.routes.flatMap(r => r.cells)]);
+  expect(squares.filter(c => busy.has(c))).toEqual([]);
+  expect(sites.find(l => l.id === 'station-1991')!.cells).toHaveLength(3);
+  expect(NEIGHBOURHOOD).toBeGreaterThan(REACH);
 });
 
 it('replaces the ordinary buildings on its square and leaves the others alone', () => {
@@ -56,12 +71,20 @@ it('draws each kit to its stated height, inside one square and the triangle budg
     expect(Math.max(...parts.map(p => p.y + p.h / 2)), kind).toBeCloseTo(size[2]!, 0);
     for (const p of parts) expect(Math.max(Math.abs(p.x) + p.w / 2, Math.abs(p.z) + p.d / 2), kind).toBeLessThan(50);
   }
+  for (const { kit: kind, size, span } of landmarkContent.public) {
+    const parts = kit(kind);
+    expect(Math.abs(Math.max(...parts.map(p => p.y + p.h / 2)) - size[2]!), kind).toBeLessThan(.6);
+    for (const p of parts) {
+      expect(Math.abs(p.x) + (p.yaw ? 0 : p.w / 2), kind).toBeLessThanOrEqual(span[0]! * 50);
+      expect(Math.abs(p.z) + (p.tilt || p.yaw ? 0 : p.d / 2), kind).toBeLessThanOrEqual(span[1]! * 50);
+    }
+  }
 });
 
 it('cites a claim in the register for every landmark', () => {
   const dir = join(root, 'data/evidence/claims');
   const known = new Set(readdirSync(dir).flatMap(f => [...readFileSync(join(dir, f), 'utf8').matchAll(/^- id: "?([^"\s]+)"?/gm)].map(m => m[1]!)));
-  for (const l of [...landmarkContent.standing, ...landmarkContent.earned]) {
+  for (const l of [...landmarkContent.standing, ...landmarkContent.earned, ...landmarkContent.public]) {
     expect(l.claims.length, l.id).toBeGreaterThan(0);
     for (const c of l.claims) expect(known.has(c), c).toBe(true);
   }

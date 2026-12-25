@@ -336,7 +336,7 @@ function entrance(kit: Kit, trees: Trees, e: Entrance, city: LiveCity) {
 function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
   for (const l of sites) {
     const [x, z] = l.centre, bridge = l.kit.startsWith('luohu-');
-    if (!lod.includes(l.centre, bridge ? 60 : 45 + (l.size?.height ?? 22))) continue;
+    if (!lod.includes(l.centre, bridge ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67)) continue;
     if (l.size) {
       const turned = Math.abs(Math.sin(l.yaw)) > .5;
       plinth(kit, x, z, turned ? l.size.depth : l.size.width, turned ? l.size.width : l.size.depth, 0);
@@ -357,7 +357,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   spareGround(sc, slice, city, lod, kit, trees, occupied);
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   landmarks(kit, city.landmarks, lod);
-  for (const l of city.landmarks) occupied.add(l.cell);
+  for (const l of city.landmarks) for (const cell of l.cells) occupied.add(cell);
   for (const s of sc.structures) {
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;

@@ -1,6 +1,6 @@
-# Named buildings in the game: first batch
+# Named buildings in the game
 
-**Status:** built 2026-12-24. Drawing only: no cost, job, floor space, rule or save changes. It applies [special-buildings-policy.md](special-buildings-policy.md) and works from a 30-building list drafted for 1979–1992.
+**Status:** first batch built 2026-12-24, second batch 2026-12-25. Drawing only: no cost, job, floor space, rule or save changes. It applies [special-buildings-policy.md](special-buildings-policy.md) and works from a 30-building list drafted for 1979–1992.
 
 - Models: `apps/snapshot-3d/src/landmark-kits.ts`, shared by the atlas and the game.
 - Places, dates and claims: `apps/slice-ui/src/landmarks.json`.
@@ -15,6 +15,12 @@
   - a zone of a suitable use, whose built floor is at least the real building's floor area;
   - a formed square in that zone, clear of roads and works, within 350 m of the real address. The nearest one is used.
 - It takes that whole square from the zone's ordinary buildings and faces a road beside it. The flat map shows its footprint in red.
+- **Public buildings** (inspection building, arena, Science Museum, old museum, Grand Theatre, 1991 station) stood on state land, not in a player's zone. Each needs:
+  - its month to have come;
+  - at least its own floor area already built in the zones within 1.2 km of its address;
+  - open ground within 350 m of it: fields, railway land or formed squares, clear of roads, works, water, villages and protected land. Only the station may clear old town houses, because the real one replaced the station quarter.
+- Public buildings keep the direction the real one faces. The Grand Theatre takes two squares and the station three.
+- The campaign stops in January 1984, so nothing dated later can be seen in ordinary play until it runs longer.
 - **Guomao** goes up between August 1983 and April 1984 (main tower topped) and is finished from December 1985. The even climb between those dates is a simplification.
 
 This is an interim rule, chosen by the author on 2026-12-24. The policy's aim stays: later landmarks should become offers and projects the player can accept, refuse or move.
@@ -31,7 +37,16 @@ This is an interim rule, chosen by the author on 2026-12-24. The policy's aim st
 | 罗湖铁路桥 Railway bridge | iron frame, 32 × 12 m, tin roof and walkway from 1962 | truss pattern; side spans that reach across the river as the game draws it |
 | 罗湖行人桥 Footbridge | opened 15 January 1981, 11 m east of the railway bridge | width, roof, ramps |
 | 文锦渡 Wenjindu | a freight crossing in 1979 | the whole layout |
+| 罗湖联检大楼 Inspection building | opened 14 June 1985; 12 floors, one below ground, and three-floor wings; white bays, red columns and double tile eaves (1980s photos) | all sizes, scaled from photos |
+| 深圳体育馆 Arena | opened 22 December 1985; 90 m square roof on four columns; raised deck and white walls (1985 photo) | height (26 m), hall size |
+| 深圳科学馆 Science Museum | completed 1987; ten floors, octagons that step outward; outline from later photos | height, plan sizes; December is used for the month |
+| 深圳发展中心 Development Center | 165.3 m; completed May 1988; three quarters circle of 17.7 m radius, one quarter square; stepped ring balconies | podium, balcony spacing |
+| 深圳博物馆 Old museum | opened November 1988; 4 floors, 24 m; tan tile and dark slots (later photos) | plan size; the 12,000 m² used by the rule; its three side buildings are left out |
+| 深圳大剧院 Grand Theatre | opened May 1989; 37,200 m²; gold glass; outline from later photos | heights; no dated photo of the gold glass was found |
+| 深圳火车站 1991 station | opened October 1991; east building 210 m × 53 m; white frame, dark glass and arch (1990s photos) | depth, bays; it stands about 150 m east of the real one because the rail line fills those squares |
 | 深圳戏院, 炮楼 Theatre and watchtowers | the atlas models and their claims | see `special-buildings-policy.md` §6a |
+
+Addresses of the second batch are present-day OpenStreetMap positions. The photographs were looked at online for shape and none is stored in the project.
 
 The three yearbook heights are claims in `phase2_landmarks.yaml`, read from the scan (book pages 138–139).
 
@@ -42,13 +57,16 @@ The three yearbook heights are claims in `phase2_landmarks.yaml`, read from the 
 What needs changing before the other entries are modelled:
 
 - **Shanghai Hotel (13):** not a 1983 building of about 10 floors. Work began in 1983; it has 12 floors and opened in October 1985.
-- **Development Center (24):** 165.3 m and 43 floors agree with the Council on Tall Buildings, which gives 1984–1987 as its construction, not 1987–1988. No Chinese source for the dates was opened.
-- **Shenzhen Stadium (19):** this is the indoor arena 体育馆. The designers' own page describes a square building with a flat steel space-frame roof on four columns, not a concrete bowl. One source has it open in December 1985, another says finished in 1987.
-- **Luohu inspection building (15):** the 1985 opening is sourced. The 12 floors were not confirmed.
-- **Grand Theatre (23):** opened May 1989. Seats are 1,304 on the list and over 1,600 elsewhere.
+- **Development Center (24):** 165.3 m and 43 floors hold. The encyclopedia entry, citing the Luohu gazetteer, tops it out in May 1987 and completes it in May 1988. The Council on Tall Buildings says 1984–1987. The game uses May 1988.
+- **Shenzhen Stadium (19):** this is the indoor arena 体育馆. The designers' own page describes a square building with a flat steel space-frame roof on four columns, not a concrete bowl. Two sources have it open in 1985, one of them on 22 December; another says finished in 1987.
+- **Luohu inspection building (15):** 12 floors holds if the one below ground is counted. It is not a stepped white-tile block: it has red columns and Chinese tile eaves.
+- **Grand Theatre (23):** part opened in May 1989 and the rest in 1993. It is a long low building, not a cube, and its glass was gold. The main hall has about 1,305 seats; 1,600 was the 1984 plan.
 - **Minghua (25):** 168 × 22 m, arrived August 1983.
 - **"Ready to build"** on the list often means a source for the date, not for the shape. Entries asking for two period photos still need them before a detailed model.
 - Entries 18, 25, 27, 28 and 30 stand on land the campaign can't build on yet.
+
+
+- **Not modelled yet:** the 1986 library, the Tongjian buildings and the SEG building. No photograph clear enough was found.
 
 ## 4. Drawing cost
 
@@ -63,3 +81,11 @@ Counted from the graphics calls of one frame, shadows included, January 1984 sav
 | Shangbu, widest zoom | 297,916 | 296,956 | 41 | 41 |
 
 So the batch adds under 1%, because each one replaces the small buildings on its square. The view was already far over the 250,000 target without it, and trees and houses are where a saving would have to come from. Each kit stays under 2,000 triangles, except the theatre's close-up. These counts include the shadow pass, so they don't compare with the 371,384 in `old-town-and-slanted-roads.md`.
+
+The second batch, measured the same way at the opening zoom on the 1984 save dated January 1992:
+
+| View | Triangles before | after | Draw calls before | after |
+|---|---|---|---|---|
+| Inspection building and station | 159,328 | 154,404 | 15 | 15 |
+| Grand Theatre and old museum | 210,592 | 210,328 | 13 | 13 |
+| Development Center | 275,076 | 272,712 | 27 | 27 |

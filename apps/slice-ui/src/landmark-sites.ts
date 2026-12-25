@@ -1,4 +1,5 @@
-import { developableCells, parseYM, zoneBuiltM2, type GameState, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, developableCells, landCoverAt, openingProtectedCells, parseYM, zoneBuiltM2, type GameState, type Slice } from '@sz/sim-core';
+import { riverClearance } from './campaign-river.js';
 import { SHENZHEN, utmToWorld, worldToPlan, type Pair } from '@sz/spatial';
 import content from './landmarks.json';
 import { developedCells } from './old-town.js';
@@ -7,7 +8,9 @@ import { developedCells } from './old-town.js';
 
 export interface LandmarkSite {
   id: string; name: { zh: string; en: string }; kit: string; centre: Pair; yaw: number; cell: number;
-  /** The square it takes from a zone's ordinary buildings. Fixed landmarks take none. */
+  /** Every square it stands on. */
+  cells: number[];
+  /** Its footprint. It clears its squares of ordinary buildings. Fixed landmarks have none. */
   size?: { width: number; depth: number; height: number };
 }
 interface Entry { id: string; name: { zh: string; en: string }; kit: string; from?: string; at: number[]; claims: string[] }
@@ -15,10 +18,16 @@ interface Standing extends Entry { yaw?: number }
 interface Earned extends Entry {
   works?: { kit: string; from: string; topped: string }; uses: string[]; floor_m2: number; size: number[]; from: string;
 }
-export const landmarkContent = content as { note: string; standing: Standing[]; earned: Earned[] };
+/** A public building on ground of its own. `span` is its squares along the front and front to back; `front` points out of it. */
+interface Public extends Entry { from: string; floor_m2: number; size: number[]; span: number[]; front: number[];
+  /** Old land cover it may clear, where the real one did. */
+  clears?: string[] }
+export const landmarkContent = content as { note: string; standing: Standing[]; earned: Earned[]; public: Public[] };
 
 /** How far, in squares, a landmark may stand from its real address when that square is taken or not yet built up. */
 export const REACH = 3.5;
+/** How far, in squares, the built floor around a public building counts as its neighbourhood. */
+export const NEIGHBOURHOOD = 12;
 const toWorld = (at: number[]) => utmToWorld(at as unknown as Pair, SHENZHEN) as Pair;
 const cache = new WeakMap<GameState, LandmarkSite[]>();
 
@@ -33,7 +42,7 @@ export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
   for (const { id, name, kit, at, from, yaw = 0 } of landmarkContent.standing) {
     const centre = toWorld(at), [u, v] = worldToPlan(centre, SHENZHEN.cell_m), cell = Math.floor(v) * width + Math.floor(u);
     if ((from && s.date < parseYM(from)) || developed.has(cell)) continue;
-    out.push({ id, name, kit, centre, yaw, cell });
+    out.push({ id, name, kit, centre, yaw, cell, cells: [cell] });
   }
   const eligible = developableCells(s, { network: slice.startNetwork, buildable: slice.tick.buildable });
   for (const { id, name, kit, at, from, works, uses, floor_m2, size } of landmarkContent.earned) {
@@ -57,9 +66,50 @@ export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
       cx + dx >= 0 && cx + dx < width && cz + dz >= 0 && cz + dz < height && roads.has((cz + dz) * width + cx + dx)) ?? [0, 1];
     // Between the two dated steps the shaft climbs evenly. The real pace varied.
     const share = works && rising ? Math.min(1, (s.date - parseYM(works.from)) / (parseYM(works.topped) - parseYM(works.from))) : 1;
-    out.push({ id, name, kit: works && rising ? `${works.kit}:${share.toFixed(3)}` : kit, cell, yaw: Math.atan2(front[0], front[1]),
+    out.push({ id, name, kit: works && rising ? `${works.kit}:${share.toFixed(3)}` : kit, cell, cells: [cell], yaw: Math.atan2(front[0], front[1]),
       centre: [cx * SHENZHEN.cell_m, cz * SHENZHEN.cell_m], size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
   }
+  out.push(...publicSites(s, slice, taken, eligible));
   cache.set(s, out);
+  return out;
+}
+
+/**
+ * Public buildings the state put up on its own land. Each needs its date, enough built floor around its address,
+ * and open ground there: fields or railway land, or formed squares of a zone.
+ */
+function publicSites(s: GameState, slice: Slice, taken: Set<number>, eligible: Map<number, number[]>): LandmarkSite[] {
+  const due = landmarkContent.public.filter(l => s.date >= parseYM(l.from)), out: LandmarkSite[] = [];
+  if (!due.length) return out;
+  const { width, height } = s.grid, cover = slice.tick.landcover, formed = new Set([...eligible.values()].flat());
+  const zones = s.zones.filter(z => !z.protected).map(z => ({ built: zoneBuiltM2(s, z.id), cells: cellsOfRuns(z.runs, s.grid) }));
+  const zoned = new Set(s.zones.flatMap(z => cellsOfRuns(z.runs, s.grid)));
+  const kept = new Set([...openingProtectedCells(slice.tick.landmarks), ...(slice.tick.landmarks ?? []).filter(l => l.use).flatMap(l => l.cells)]);
+  const open = (cell: number, clears: string[] = []) => {
+    if (taken.has(cell)) return false;
+    if (zoned.has(cell)) return formed.has(cell);
+    const land = cover && landCoverAt(cover, cell);
+    return !kept.has(cell) && (!land || ['upland', 'lowland_farm', 'transport_yard', ...clears].includes(land))
+      && riverClearance(cell % width * 100, Math.floor(cell / width) * 100) >= 60;
+  };
+  for (const { id, name, kit, at, floor_m2, size, span, front, clears } of due) {
+    const [x, z] = toWorld(at).map(m => m / SHENZHEN.cell_m) as [number, number];
+    const near = zones.filter(({ cells }) => cells.some(c => Math.hypot(c % width - x, Math.floor(c / width) - z) <= NEIGHBOURHOOD));
+    if (near.reduce((sum, zone) => sum + zone.built, 0) < floor_m2) continue;
+    const [across, deep] = span as [number, number], [w, d] = front[0] ? [deep, across] : [across, deep];
+    let best: { cells: number[]; centre: Pair; far: number } | undefined;
+    for (let top = Math.max(0, Math.floor(z - REACH - d)); top <= Math.min(height - d, z + REACH); top++) {
+      for (let left = Math.max(0, Math.floor(x - REACH - w)); left <= Math.min(width - w, x + REACH); left++) {
+        const cx = left + (w - 1) / 2, cz = top + (d - 1) / 2, far = Math.hypot(cx - x, cz - z);
+        if (far > REACH || (best && far >= best.far)) continue;
+        const cells = Array.from({ length: w * d }, (_, i) => (top + Math.floor(i / w)) * width + left + i % w);
+        if (cells.every(c => open(c, clears))) best = { cells, far, centre: [cx * SHENZHEN.cell_m, cz * SHENZHEN.cell_m] };
+      }
+    }
+    if (!best) continue;
+    for (const cell of best.cells) taken.add(cell);
+    out.push({ id, name, kit, cell: best.cells[Math.floor(best.cells.length / 2)]!, cells: best.cells, centre: best.centre,
+      yaw: Math.atan2(front[0]!, front[1]!), size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
+  }
   return out;
 }
