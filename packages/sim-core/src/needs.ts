@@ -13,6 +13,7 @@ import type { StartNetwork } from './sites.js';
 import type { GameState, PopGroup } from './state.js';
 import type { TickContext } from './step.js';
 import { labourForce } from './systems/common.js';
+import { cellsOfRuns } from './zones.js';
 
 /** The curve for a cover ratio: steep to half cover, straight to full cover, then a little more for plenty (§5). */
 export function needCurve(r: number, C: NeedsParams['curve']): number {
@@ -44,7 +45,10 @@ export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed)
     const start = s.needs?.start.find((x) => x.area === id)?.[need] ?? 0;
     const added = a.facilities[NEED_STOCK[need]];
     if (need === 'leisure') {
-      const park = s.zones.reduce((n, z) => n + (z.area === id && z.use === 'park' && z.protected ? z.cellCount : 0), 0);
+      // a site an event set aside, and what the player laid out (zoning-and-redevelopment §3.3); a plan alone serves nobody
+      const inArea = new Set(a.cells), paved = new Set(s.roads);
+      const park = s.zones.reduce((n, z) => n + (z.area === id && z.use === 'park' && z.protected ? z.cellCount : 0), 0)
+        + cellsOfRuns(s.parkLand ?? [], s.grid).filter((c) => inArea.has(c) && !paved.has(c)).length;
       // merchants already live off the villages, homes and shop zones: private, so the city's austerity never cuts them
       const posts = s.labour.servicePosts.find((x) => x.area === id), row = s.labour.jobs.find((x) => x.area === id && x.sector === 'services');
       const traders = posts && row && row.jobs > 0 ? (posts.formal + posts.informal) * (row.filled / row.jobs) : 0;

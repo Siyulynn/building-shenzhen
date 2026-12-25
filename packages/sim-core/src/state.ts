@@ -200,7 +200,7 @@ export type PlayerAction =
   | { type: 'draw_credit'; amount: number }            // R11a (§5.14): draw on the regime's construction line
   | { type: 'repay_loans'; amount: number }             // R22 (§5.6): repay principal early from money for projects
   // R2 (buildings-and-construction §13.2): owned by the construction step, with works params, fiscal and network
-  | { type: 'commit_works'; zone: number; cells?: CellRuns; priority?: Priority; pace?: WorksPace; crew?: number }
+  | { type: 'commit_works'; zone: number; cells?: CellRuns; priority?: Priority; pace?: WorksPace; crew?: number; upgrade?: true }   // upgrade: raise prepared land to the block's planned density (zoning §4.2)
   | { type: 'build_road'; path: [number, number][]; class?: RoadClass; priority?: Priority; pace?: WorksPace }   // R8d: class defaults to street
   | { type: 'place_structure'; kind: StructureKind; cell: [number, number]; attach: [number, number]; facility?: string; priority?: Priority; pace?: WorksPace }
   | { type: 'cancel_works'; order: number; cells?: CellRuns }
@@ -265,6 +265,7 @@ export interface GameState {
   fiscal: FiscalState;        // M4 (§5.6)
   servicedLand: CellRuns;     // serviced cells (三通一平), sorted runs
   landTier?: LandTier;        // zoning-and-redevelopment §5: absent = all standard
+  parkLand?: CellRuns;        // §3.3 there: landscaped park cells, sorted runs; they stay a park whatever the plan says. Absent = none
   floor?: FloorRecord[];      // the same section: absent = a save from before the records, not placed yet
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
   structures: PlacedStructure[];   // R1: placed sources and facilities, id order
@@ -585,6 +586,7 @@ export function cloneState(s: GameState): GameState {
     fiscal: cloneFiscal(s.fiscal),
     servicedLand: s.servicedLand.map((r) => [...r] as CellRuns[number]),
     ...(s.landTier ? { landTier: { low: s.landTier.low.map((r) => [...r] as CellRuns[number]), high: s.landTier.high.map((r) => [...r] as CellRuns[number]) } } : {}),
+    ...(s.parkLand ? { parkLand: s.parkLand.map((r) => [...r] as CellRuns[number]) } : {}),
     ...(s.floor ? { floor: s.floor.map((r) => ({ ...r })) } : {}),
     cellWorks: s.cellWorks.map((w) => ({ ...w })),
     structures: s.structures.map((x) => ({ ...x })),

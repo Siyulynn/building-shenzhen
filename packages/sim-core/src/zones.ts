@@ -59,6 +59,9 @@ export function playableAreaOf(s: GameState, cell: number): number {
   return 0;
 }
 
+/** The landscaped park cells (zoning-and-redevelopment §3.3), whatever is planned there. */
+export const parkCells = (s: GameState): Set<number> => new Set(cellsOfRuns(s.parkLand ?? [], s.grid));
+
 function zonedCells(s: GameState, except?: number): Set<number> {
   const taken = new Set<number>();
   for (const z of s.zones) if (z.id !== except) for (const c of cellsOfRuns(z.runs, s.grid)) taken.add(c);
@@ -67,9 +70,9 @@ function zonedCells(s: GameState, except?: number): Set<number> {
 
 /** The cells of `runs` a stroke may zone: playable, not protected and in no other zone (§5.3). The UI clips a stroke with this. */
 export function zoneCellsAllowed(s: GameState, runs: CellRuns, except?: number, protectedCells?: ReadonlySet<number>): CellRuns {
-  const taken = zonedCells(s, except);
+  const taken = zonedCells(s, except), parks = parkCells(s);
   return runsOfCells(cellsOfRuns(runs, s.grid)
-    .filter((c) => !taken.has(c) && !protectedCells?.has(c) && playableAreaOf(s, c) > 0), s.grid.width);
+    .filter((c) => !taken.has(c) && !parks.has(c) && !protectedCells?.has(c) && playableAreaOf(s, c) > 0), s.grid.width);
 }
 
 /** The playable area holding most of the cells; ties go to the lower area id. */
@@ -86,9 +89,9 @@ function checkUse(use: unknown): LandUse {
   return use as LandUse;
 }
 
-/** A use the player may zone (§5.3): `park` and `civic` are designated by events, never painted. */
+/** A use the player may zone (§5.3): `civic` is designated by events, never painted. */
 function checkPlayerUse(use: LandUse): LandUse {
-  if (use === 'park' || use === 'civic') {
+  if (use === 'civic') {
     throw new SimValidationError('zone_use_reserved', `${use} land is designated by an event, not zoned by the player`);
   }
   return use;
@@ -128,11 +131,12 @@ export function designateZone(s: GameState, site: { cells: readonly number[]; us
 }
 
 function checkPlaceable(s: GameState, cells: readonly number[], except?: number, protectedCells?: ReadonlySet<number>): void {
-  const taken = zonedCells(s, except);
+  const taken = zonedCells(s, except), parks = parkCells(s);
   for (const c of cells) {
     const where = `cell [${c % s.grid.width}, ${Math.floor(c / s.grid.width)}]`;
     if (playableAreaOf(s, c) === 0) throw new SimValidationError('cell_not_playable', `${where} is not in a playable area`, { cell: c });
     if (protectedCells?.has(c)) throw new SimValidationError('cell_protected_site', `${where} is a protected historic site`, { cell: c });
+    if (parks.has(c)) throw new SimValidationError('cell_is_park', `${where} is an open park`, { cell: c });
     if (taken.has(c)) throw new SimValidationError('cell_already_zoned', `${where} is already in another zone`, { cell: c });
   }
 }
@@ -169,13 +173,6 @@ function checkHousing(h: unknown, use: LandUse): HousingFor | undefined {
   return h as HousingFor;
 }
 
-/** Whether any of the zone's cells is serviced or has site-formation works (§5.3). */
-function formedIn(s: GameState, zone: number, cells: readonly number[]): boolean {
-  if (s.cellWorks.some((w) => w.zone === zone)) return true;
-  const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
-  return cells.some((c) => served.has(c));
-}
-
 /** Apply one zone action (§5.3). Throws on an invalid one, changing nothing; the caller logs a valid one. */
 export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: AvenueAt, protectedCells?: ReadonlySet<number>): void {
   const find = (id: number) => {
@@ -208,17 +205,22 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       const added = (a.add ? cellsOfRuns(a.add, s.grid) : []).filter((c) => !here.has(c));
       const removed = new Set(a.remove ? cellsOfRuns(a.remove, s.grid) : []);
       checkPlaceable(s, added, z.id, protectedCells);
+      // zoning-and-redevelopment §4.4: a hectare with a building or an open park stays in its block
+      const parks = parkCells(s), stands = new Set((s.floor ?? []).map((r) => r.cell));
+      for (const c of current) if (removed.has(c)) {
+        if (stands.has(c)) throw new SimValidationError('cell_has_building', `cell ${c} has a building on it: it stays in zone ${z.id}`, { cell: c, zone: z.id });
+        if (parks.has(c)) throw new SimValidationError('cell_is_park', `cell ${c} is an open park: it stays in zone ${z.id}`, { cell: c, zone: z.id });
+      }
       const cells = [...current, ...added].filter((c) => !removed.has(c)).sort((x, y) => x - y);
       if (!cells.length) throw new Error(`the edit would leave zone ${z.id} empty: remove it instead`);
       const use = a.use !== undefined ? checkPlayerUse(checkUse(a.use)) : z.use;
+      if ((use === 'park') !== (z.use === 'park')) {
+        throw new SimValidationError('park_kind_fixed', 'a park is drawn as a block of its own, not made from another', { zone: z.id });
+      }
       const k = a.intensity !== undefined ? a.intensity : z.intensity ?? 'standard';
       // a high zone's cells are rechecked on every edit: it must still touch an avenue
       if (a.intensity !== undefined || k === 'high') checkIntensity(s, k, cells, avenueAt);
-      // formation is priced at the tier in force: a zone with formed or forming land may not be raised (§5.3)
-      const rank = (t: Intensity) => INTENSITIES.indexOf(t);
-      if (rank(k) > rank(z.intensity ?? 'standard') && formedIn(s, z.id, current)) {
-        throw new Error(`zone ${z.id} has formed land: its intensity can no longer be raised`);
-      }
+      // zoning-and-redevelopment §4.2: a denser plan is free, and prepared land counts at its old tier until it is upgraded
       const housing = a.housing !== undefined ? checkHousing(a.housing, use) : use === 'residential' ? z.housing : undefined;
       z.use = use;
       if (housing === 'family') z.housing = 'family'; else delete z.housing;
