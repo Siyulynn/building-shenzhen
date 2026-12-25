@@ -118,7 +118,7 @@ export interface MapPlan {
   then?: { from_turn: number; plan: MapPlan };
 }
 /** The plan in force at a turn (chapters.md §5). */
-export const planAt = (plan: MapPlan, turn: number): MapPlan => (plan.then && turn >= plan.then.from_turn ? plan.then.plan : plan);
+export const planAt = (plan: MapPlan, turn: number): MapPlan => (plan.then && turn >= plan.then.from_turn ? planAt(plan.then.plan, turn) : plan);
 
 const neighbours = (c: number, w: number) => [c - w, c - 1, c + 1, c + w];
 const xy = (c: number, w: number): [number, number] => [c % w, Math.floor(c / w)];

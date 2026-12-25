@@ -461,11 +461,15 @@ events:                                  # by event id (content/slice/events.yam
   news.1982q3.wage_reform: { wage_drift: 1.006, months: 12 }   # R11b (§5.14): the dated wage-policy step
   news.1979q1.wage_growth: { wage_drift: 1.012, months: 60 }   # R11b: the nominal-wage path the claims describe
   # chapters.md §4: tuned so the scripted runs' average pay follows the zone's yearly figures (1984 189 yuan a month,
-  # 1985 210, 1986 214, 1987 233); a firm's job is worth more at the same pace, as output per person did
+  # 1985 210, 1986 214, 1987 233, 1988 295, 1989 327, 1990 366, 1991 433); a firm's job is worth more at the same pace, as output per person did
   news.1984q1.wages: { wage_drift: 1.055, output_drift: 1.055, months: 8 }
   news.1985q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
   news.1986q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1987q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
+  news.1988q1.wages: { wage_drift: 1.028, output_drift: 1.028, months: 12 }
+  news.1989q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
+  news.1990q1.wages: { wage_drift: 1.009, output_drift: 1.009, months: 12 }
+  news.1991q1.wages: { wage_drift: 1.013, output_drift: 1.013, months: 12 }
 
 readiness:                               # one bar of three parts over the readiness cells (§7.1)
   areas: [1, 2, 3, 7]                    # the market town, Luohu, Caiwuwei and Shangbu

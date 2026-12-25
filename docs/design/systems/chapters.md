@@ -1,6 +1,6 @@
 # Chapters: playing on past January 1984
 
-Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land. New land is in [new-land](new-land.md). The look and the advisors are in §9.
+Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land, and the years machinery on to the end of 1991 (§10). New land is in [new-land](new-land.md). The look and the advisors are in §9.
 
 ## 1. What was wrong
 
@@ -8,7 +8,7 @@ The January 1984 visit ended the run. With it removed, the game ran but stood st
 
 ## 2. Chapters
 
-- `content/slice/scenario.yaml` has 36 turns and a list of `chapters` (`id`, `name`, `turns` from the opening, `ends_with?`). The first ends with `event.deng_visit`, the second on the last turn. The dates are content; no code reads a year.
+- `content/slice/scenario.yaml` has 52 turns and a list of `chapters` (`id`, `name`, `turns` from the opening, `ends_with?`). The first ends with `event.deng_visit`, the second on turn 36, the third on the last turn. The dates are content; no code reads a year.
 - The event effect `end_run` is now **`chapter_end`**. It puts the verdict on its card, as before. It stops the run only when the state's `scenario.endsWith` names that event. Otherwise the month goes on.
 - `throughChapter(slice, id)` gives the same content stopped at a chapter's end. The systems' tests, the 1983 history checks and the first five golden runs use `chapter.first`: nothing before January 1984 moved.
 - `reachedEnd(state)`: the run got to its last turn or its closing event. The closing screen uses it.
@@ -58,7 +58,7 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to a
 
 ## 8. The close of 1987
 
-- **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It changes no number. The closing screen gives the verdict after December's review.
+- **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It changes no number. The verdict on 1987 comes in January 1988, once December's review is in (§10).
 - **Not built:** the auction as a choice, or as a way to raise money. An answer given in the last month would have no month left to act in, so both belong to the chapter that starts in January 1988.
 - **Saves.** `npm run save:checkpoints` writes both bundled saves. The new one, `shenzhen-1987-10-checkpoint.json`, stands at the start of October 1987 with the last quarter to play. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
 
@@ -74,3 +74,31 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to a
 - **Old Liang's retirement** comes six months after the first new land opens. That is a design choice. Afterwards Fang and Su give his older tips.
 
 **Not built:** two advisors disagreeing on one card, rewards for the things worth watching, and a closing screen that names the path the player took.
+
+## 10. From January 1988 to the end of 1991
+
+The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machinery that lets those years play. The events that make them different (the price shock as a choice, land sales as income, the pause in investment, the west joining) are not here yet.
+
+| What | How | Record |
+|---|---|---|
+| The verdict on 1987 | `event.second_chapter_close`, a card in January 1988 with `chapter_end`. A game that ended in December 1987 plays on and gets it | none: the game's own card |
+| Prices | four more years in `prices.yaml`: food, clothing, daily goods and services exactly as given; building follows the cost of living, as from 1986 | `phase2.cpi.*.1988` to `.1991` |
+| Pay and output per job | the same January beats, fitted so average pay stays within a tenth of the record | `phase2.wage.sez.annual.*` |
+| Reviews 10 to 13 | the same five measures. Targets are guesses: the scripted builder scores 0.73 to 0.79, about as in the second chapter | none |
+| News | the constitution on land-use rights, the separate line in the national plan, the Futian plan, the new station | each cites its claim |
+| Look | the second chapter's colours for now; its own title and opening page | |
+
+**The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. These are design roads, not alignments of the time. The cautious and aggressive plans have no third plan yet: the cautious player is recalled in 1984, and the aggressive one builds little after 1987.
+
+**What the run gives** (seed 1): 265,000 residents at the end of 1987, 357,000 at the end of 1991 (1.35 times; the record is 2.0). Output per person is ¥12,200 against ¥11,300.
+
+**What holds it back: builders, then the crossings.** Industry and construction are 41% of output in 1991 where the record has 62%. Two limits sit behind each other:
+
+1. The pool of building crews has not grown since 1983, so private factories and dormitories queue.
+2. The crossings fill. Wenjindu's imports pass its 6,000 t a month by the end of 1988 and its exports pass 12,000 t by the end of 1989. Luohu passes its 90,000 t by the end of 1991.
+
+In a trial before the 1983 city grew, with twice the demand for factories and 2,500 more crews, the factories were built and then stood mostly idle: by January 1990 Luohu was asked for 99,000 t and Wenjindu for 16,000 t, and the city's population barely moved. That trial is not in the game. So crews and demand should rise together with room for goods: a second Wenjindu bridge and the goods yard at Huanggang (`phase2.crossing.huanggang.goods_1989`), which had been put off until they mattered. They matter now.
+
+**Levels are provisional.** The bigger 1983 city (needs-and-mood) is in these figures: it lifts 1987 but not 1991, because the same crews and crossings stop it sooner. The crossings come next and move these years again, so pay, targets and the third plan get fitted again after them.
+
+`npm run drift -- --chapter chapter.second` compares the run at the end of 1987; without it the report compares 1991.
