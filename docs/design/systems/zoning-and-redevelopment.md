@@ -1,6 +1,6 @@
 # System spec: zoning, land release and redevelopment
 
-**v0.3 · Approved 2026-12-25, steps 1 to 4 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
+**v0.3 · Approved 2026-12-25, all five steps built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
 
 **The mayor plans the neighbourhood. The city decides what gets built.** A designation can change in a turn. Installed infrastructure, buildings, commitments and land rights survive a change of plan.
 
@@ -30,7 +30,7 @@ Where the text below differs, this section wins.
 | 2 · Built | Change a block's shape and density, and draw parks. | Lizhi Park · Make it denser | Z1, Z3 |
 | 3 · Built | Change a block's use, split it, and turn factory floor into shops. | Change its use | Z5's physical rights, Z6b's conversion |
 | 4 · Built | Offices, hotels and warehouses in zones, with a cap. | How Change use works | The offices branch |
-| 5 | Sell land, from 1988. | An offer | Z5's valuation, Z6a |
+| 5 · Built | Sell land, from 1988: keep it, agree a price, or hold an auction. | Three cards side by side | Z5's valuation, Z6a |
 
 Not scheduled: Z4, and Z6b's clearing with compensation.
 
@@ -70,6 +70,19 @@ Not scheduled: Z4, and Z6b's clearing with compensation.
 - **The cap.** At most 60% of a shop block and 10% of a factory block. The finished branch had 70% and 15%. At 70% the scripted city ended 1991 with 15% fewer shops than without offices; at 60%, 2% fewer. At 15% the cautious player's only factory block lost 12 of its 94 factories; at 10%, 9.
 - **The panel** names the offices, or in a factory block the warehouses, says how much they may take, and says when they have it all. The commercial plan is now called Shops and offices. Change use also shows how much office floor waits for land.
 - **Lesson.** Change use explains itself the first time it is pressed under full guidance, and again under How this works. The step 3 lesson about full shop blocks stays.
+
+**As built in step 5** (`packages/sim-core/src/land-sale.ts`, settings under `land_sale` in `params/slice.yaml`):
+
+- **When.** The December 1987 auction (`event.land_auction`) unlocks `land.sales`, so the first sale is in January 1988.
+- **What can be sold.** One piece of 1 to 5 hectares, prepared, empty and on a road, inside a commercial or residential block. It may not cut the rest of its block off from the road. It becomes a block of its own.
+- **Three choices, none picked for the player.** Keep it (¥0, and builders may still use it for free). Agree a price (low, certain, paid next month). Auction (an estimated range, never shown as money in hand).
+- **An auction can fail.** Five made-up kinds of buyer each come or stay away. The highest bid wins and pays one step over the second highest, or the opening price if alone. If nobody comes the city gets nothing, and the lot can't be offered for 12 months.
+- **What sets the price.** How much floor builders want against the room they can still have for free, what is built within 500 m, density, building prices, and what buyers can spend that year (0.65% of the city's output, shared by every sale). Leaving plenty of free land lowers it.
+- **After the sale.** The money is paid once, to the land account. The plan is fixed: no change of use, density or shape, no removal, no road through it. The buyer's land is built on first. Shop land may be all offices. Housing land becomes family flats the city does not pay for.
+- **Evidence and guesses.** The agreed and auction prices per square metre come from the 1987 sales (`phase2.land.agreed_sale.1987`, `phase2.event.land_auction.1987`); the opening price is a claim there too. Demand, the buyers' purse, the spread of bids and the year's wait are guesses.
+- **The scripted runs sell nothing,** so their figures do not move. What selling does is in the [tuning log](../m6-tuning-log.md).
+- **Left out of [§3.4](#34-land-release-and-indicative-value):** the `LandRelease` record and its `release` setting per block, separate yearly fees, investor concessions, amendments, recovery and reserve prices set by the player.
+- **Lesson.** Fang points at land somebody would buy. Sell land explains itself on first use, and again under How this works.
 
 ---
 

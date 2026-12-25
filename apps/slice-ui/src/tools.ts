@@ -3,13 +3,14 @@
  * PlayerActions the gesture queues, with a preview. map.ts only turns pointer events into gestures; main.ts sends the
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
-import { splittable,
+import { saleCells, splittable,
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
+import { cityContent } from './change-block.js';
 import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, type Placement, type RemovalImpact } from './placement.js';
 export { attachFor } from './placement.js';
 import * as S from './strings.js';
@@ -18,9 +19,9 @@ import { makesZone, actionLabel, clipZone, facilityCapacity, facilityMonthly, fo
 
 export const TOOLS = ['select', 'road', 'bus', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 /** `shape` is opened from a block's panel, not from the rail. */
-export type Tool = (typeof TOOLS)[number] | 'shape' | 'change';
+export type Tool = (typeof TOOLS)[number] | 'shape' | 'change' | 'sell';
 /** The tools that build: off while a card interrupts the quarter, and after the end. */
-export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus', 'shape', 'change'];
+export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus', 'shape', 'change', 'sell'];
 export interface ToolOptions {
   use: LandUse; planOnly: boolean; facility: string;
   roadClass?: RoadClass;    // R8d: absent = street
@@ -28,6 +29,7 @@ export interface ToolOptions {
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
   shape?: { zone: number; mode: 'add' | 'trim' };   // zoning-and-redevelopment §4.4: the block being reshaped
   change?: { zone: number; use?: LandUse; housing?: HousingFor; part?: CellRuns };   // zoning-and-redevelopment §4.3: the block, its new use, and the part marked (absent: all of it; empty: none marked yet)
+  sell?: { zone: number; size?: number; part?: CellRuns };   // §3.4 there: the block, and how many hectares the panel picks (absent: 1) or the lot marked by hand
   pace?: WorksPace;         // R9 (§5.6): absent = normal
   stops?: readonly number[]; fleet?: number;   // traffic-and-logistics §3.2: the bus line being drawn
 }
@@ -224,7 +226,7 @@ export function roadWaypoints(a: XY, b: XY): [number, number][] {
 /** A zone's cells once this turn's changes to its shape are applied. */
 function shapeNow(x: Session, z: { id: number; runs: CellRuns }): CellRuns {
   const edits = x.queue.flatMap((a) => (a.type === 'edit_zone' && a.zone === z.id && (a.add || a.remove) ? [a]
-    : a.type === 'change_use' && a.zone === z.id && a.runs ? [{ remove: a.runs } as { add?: CellRuns; remove?: CellRuns }] : []));
+    : (a.type === 'change_use' || a.type === 'sell_land') && a.zone === z.id && a.runs ? [{ remove: a.runs } as { add?: CellRuns; remove?: CellRuns }] : []));
   if (!edits.length) return z.runs;
   const { grid } = x.state, cells = new Set(cellsOfRuns(z.runs, grid));
   for (const a of edits) {
@@ -276,6 +278,20 @@ export function markPart(x: Session, zone: number, part: CellRuns, from: XY, to:
   const ok = hit.filter((c) => free.has(c));
   return ok.length ? { runs: runsOfCells([...new Set([...cellsOfRuns(part, grid), ...ok])].sort((a, b) => a - b), W) } : { what: S.CHANGE.busy };
 }
+
+/** A dragged rectangle over a block's land that can be sold, added to what is already marked. */
+export function markLot(x: Session, zone: number, part: CellRuns, from: XY, to: XY): { runs: CellRuns } | { what: L } {
+  const { grid } = x.state, W = grid.width, z = x.state.zones.find((q) => q.id === zone), max = x.slice.params.land_sale?.max_hectares ?? 0;
+  const [ax, bx] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])], [ay, by] = [Math.min(from[1], to[1]), Math.max(from[1], to[1])];
+  const hit = (z ? saleCells(x.state, z, cityContent(x.slice)) : []).filter((c) => { const cx = c % W, cy = Math.floor(c / W); return cx >= ax && cx <= bx && cy >= ay && cy <= by; });
+  if (!hit.length) return { what: S.SALE.notHere };
+  const cells = [...new Set([...cellsOfRuns(part, grid), ...hit])].sort((a, b) => a - b);
+  return cells.length > max ? { what: S.VALIDATION_ERROR.lot_too_big } : { runs: runsOfCells(cells, W) };
+}
+
+/** A lot as a plan, only to light it up on the map. */
+export const lotPlan = (x: Session, zone: number, runs: CellRuns): Plan => ({ kind: 'actions', actions: [{ type: 'sell_land', zone, mode: 'auction', runs }],
+  preview: summarize([], x.state.zones.find((z) => z.id === zone)?.area ?? 0, cellsOfRuns(runs, x.state.grid).length) });
 
 /** The zones a gesture can name: the state's and those queued this turn, with their runs. */
 function zonesNow(x: Session): { id: number; runs: CellRuns }[] {
@@ -427,6 +443,12 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
       if (!o.change) return { kind: 'none' };
       const m = markPart(x, o.change.zone, o.change.part ?? [], g.from, g.to);
       return 'what' in m ? refused(m.what) : { kind: 'actions', actions: [{ type: 'change_use', zone: o.change.zone, use: o.change.use ?? 'industrial', runs: m.runs }],
+        preview: { ...summarize([], fromArea, cellsOfRuns(m.runs, s.grid).length), note: S.CHANGE.picked } };
+    }
+    case 'sell': {
+      if (!o.sell) return { kind: 'none' };
+      const m = markLot(x, o.sell.zone, o.sell.part ?? [], g.from, g.to);
+      return 'what' in m ? refused(m.what) : { kind: 'actions', actions: [{ type: 'sell_land', zone: o.sell.zone, mode: 'auction', runs: m.runs }],
         preview: { ...summarize([], fromArea, cellsOfRuns(m.runs, s.grid).length), note: S.CHANGE.picked } };
     }
     case 'shape': return o.shape ? shapePlan(x, o.shape, g.from, g.to) : { kind: 'none' };

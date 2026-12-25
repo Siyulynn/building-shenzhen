@@ -122,6 +122,7 @@ export interface SliceParams {
   gdp: { base_va_per_job_month: Record<Sector, number>; follows_wages?: boolean;
     pay_share: Record<Sector, number>; firm_reference: Record<'factory' | 'services', number> };   // follows_wages: a job's value rises with its sector's wage (phase1-slice §5.14)
   works?: WorksParams;                   // R2 (buildings-and-construction §13.2): absent = no works actions
+  land_sale?: LandSaleParams;            // zoning-and-redevelopment §3.4: absent = land can't be sold
   growth?: GrowthParams;                 // R3 (buildings-and-construction §13.3): absent = no organic growth
   power: { consumption: { hours_month: number; firm_load_factor: number; kwh_person_month: number; kwh_job_month: number } };
   freight?: FreightParams;               // R8d (§5.12): absent, or without works.roads or gateways, = no freight limit
@@ -196,6 +197,20 @@ export interface HouseholdParams {
       flats_response: number; build_months: number; // share of their missing flats they start in a month, and how long those take
     };
   };
+}
+
+/** Selling the use of land (zoning-and-redevelopment §3.4). */
+export interface LandSaleParams {
+  agreed_yuan_per_m2: number; opening_yuan_per_m2: number; auction_yuan_per_m2: number;   // per m² of land at the standard plan, at `price_index`
+  price_index: number;                   // buildPrices in the month those prices are from
+  purse_share: number;                   // of a year's output, what all buyers together can spend on land in a year
+  max_hectares: number;
+  relist_months: number;                 // after an auction without a buyer, how long nobody looks at the lot again
+  family_buyers: number;                 // of the families without a flat, the share a developer can sell to
+  near_cells: number; place: { edge: number; busy: number };   // price at the edge of town, and what buildings all around add
+  spread: { low: number; high: number }; // each bidder's own value, as a share of the lot's
+  step: number;                          // a bid's step, as a share of the opening price
+  bidders: string[]; agreed_buyer: string;
 }
 
 /** Offices, hotels and warehouses (b&c §13.3). */
@@ -295,6 +310,18 @@ function validateStream(I: OrganicStream, w: string, p: SliceParams): void {
   if ((I.zone_use === 'commercial') !== (sector === 'services')) {
     throw new Error(`params: ${w}: a services ownership builds on commercial zones, a factory one on industrial zones`);
   }
+}
+
+function validateLandSale(L: LandSaleParams): void {
+  const bad = (what: string) => { throw new Error(`params: land_sale.${what}`); };
+  const pos = (n: unknown) => typeof n === 'number' && n > 0;
+  if (!(pos(L.agreed_yuan_per_m2) && L.opening_yuan_per_m2 >= L.agreed_yuan_per_m2 && L.auction_yuan_per_m2 >= L.opening_yuan_per_m2)) bad('the agreed, opening and auction prices must rise in that order, above 0');
+  if (!pos(L.price_index) || !pos(L.place?.edge) || !(L.place.busy >= 0)) bad('price_index and place.edge must be > 0');
+  for (const k of ['purse_share', 'family_buyers', 'step'] as const) if (!(L[k] >= 0 && L[k] <= 1)) bad(`${k} must be in [0, 1]`);
+  for (const k of ['max_hectares', 'near_cells'] as const) if (!Number.isInteger(L[k]) || L[k] < 1) bad(`${k} must be a whole number of at least 1`);
+  if (!Number.isInteger(L.relist_months) || L.relist_months < 0) bad('relist_months must be a whole number');
+  if (!(L.spread?.low > 0 && L.spread.high > L.spread.low)) bad('spread needs 0 < low < high');
+  if (!Array.isArray(L.bidders) || L.bidders.length < 2 || new Set(L.bidders).size !== L.bidders.length || !L.bidders.includes(L.agreed_buyer)) bad('bidders needs two or more names, agreed_buyer among them');
 }
 
 function validateGrowthParams(g: GrowthParams, p: SliceParams): void {
@@ -726,6 +753,7 @@ export function validateParams(raw: unknown): SliceParams {
     }
   }
   if (p.growth !== undefined) validateGrowthParams(p.growth, p);
+  if (p.land_sale !== undefined) validateLandSale(p.land_sale);
   if (p.trade !== undefined) {
     const c = p.trade.customs;
     for (const k of ['input_rate', 'import_rate', 'local_share'] as const) {

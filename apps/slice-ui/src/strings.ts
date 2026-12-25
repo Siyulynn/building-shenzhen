@@ -257,6 +257,41 @@ export const CHANGE = {
   help: l('这是怎么回事？', 'How this works'),
   close: l('先不改', 'Not now'), nothing: l('这里没有开着的工厂。', 'There is no open factory here.'),
 } as const;
+/** zoning-and-redevelopment.md §3.4: selling the use of land. */
+export const SALE = {
+  open: l('出让土地', 'Sell land'), howBig: l('卖多大？', 'How much of it?'), mark: l('自己圈', 'Mark it myself'), again: l('重新圈', 'Start over'),
+  dragHint: l('在空地上拖着圈，最多', 'Drag over empty ground, up to'),
+  why: l('为什么是这个价', 'What moves the price'),
+  wanted: l('明年想盖', 'Builders want'), free: l('不花钱就能盖的地还有', 'and can still use, for free,'),
+  scarce: l('地比房子紧俏。', 'Land is short, so they bid.'), some: l('白给的地还不少，出价会低。', 'There is a good deal of free land, so bids will be low.'),
+  plenty: l('白给的地够用了，没人肯买。', 'With that much free land, why would anyone pay?'),
+  around: l('周围五百米内盖了楼的地：', 'Built up within 500 m:'), aroundHint: l('越热闹越贵。', 'The busier, the dearer.'),
+  purse: l('买主今年还拿得出：', 'What buyers can still spend this year:'),
+  keep: l('先留着', 'Keep it'), keepDoes: l('地还是市里的，用途随时能改。别人照样可以按规划来盖，市里收不到地价。', 'It stays the city\'s and you can still change its plan. Builders may use it as planned, and you are paid nothing for it.'),
+  agreed: l('协议出让', 'Agree a price'), agreedDoes: l('一口价，下个月到账。稳当，但便宜。', 'One set price, paid next month. Certain, and cheap.'),
+  ha: l('公顷', 'ha'), thisLot: l('要卖的地', 'This lot'),
+  auction: l('公开拍卖', 'Hold an auction'), noBidder: l('眼下没人会来举牌。', 'Nobody would come to bid now.'), estimate: l('估计，不是到手的钱。', 'An estimate, not money in hand.'), opens: l('起拍价', 'Bidding opens at'),
+  most: l('买主手上总共就这么多。', 'That is all the money buyers have.'),
+  sure: l('多半有人抢。', 'Several buyers are likely.'), risk: l('没人举牌的可能：约', 'Chance that nobody bids: about'),
+  ifNone: l('流拍就一分钱也没有，这块地一年内不能再卖。', 'Then you get nothing, and wait a year to offer it again.'),
+  spent: l('买主今年的钱花完了，明年再来，或者卖小一点。', 'Buyers have spent this year\'s money. Sell a smaller lot, or wait.'),
+  fixed: l('卖出去的地，用途、密度和形状都不能再改。', 'Once sold, its use, density and shape can\'t be changed.'),
+  flats: l('买主自己出钱盖家属楼，市里不用掏钱。', 'The buyer pays for the family flats built on it. The city doesn\'t.'),
+  shops: l('买主盖商铺和写字楼，写字楼占多少都行。', 'The buyer builds shops and offices, and offices may take all of it.'),
+  noLot: l('这块地里没有能卖的：要平整好、挨着路、还没有楼，而且不能挡住后面的路。', 'Nothing here can be sold. A lot must be prepared, empty and on a road, and must not cut off the land behind it.'),
+  notHere: l('只能圈这块地里平整好的空地', 'Mark prepared, empty ground inside this block'),
+  close: l('先不卖', 'Not now'), help: l('这是怎么回事？', 'How this works'),
+  sold: l('已出让', 'Sold'), offered: l('正在出让，下个月见分晓。', 'On offer. You will know next month.'), unsold: l('流拍了，一年内没人再来看。', 'Nobody bid for it. Buyers will look again after a year.'),
+  soldFixed: l('这块地已经卖了，规划不能再改。', 'This land is sold, so its plan can\'t be changed.'),
+  results: l('土地出让', 'Land sales'), nobody: l('没人举牌，地还是市里的。', 'nobody bid. The land is still the city\'s.'), bidders: l('家举牌', 'bidders'), to: l('买主', 'sold to'), buyer: l('买主', 'Buyer'),
+  total: l('土地出让收入，累计', 'Land sales, total'),
+} as const;
+export const SALE_MODE: Readonly<Record<string, L>> = { agreed: l('协议', 'by agreement'), auction: l('拍卖', 'at auction') };
+/** The game's own kinds of buyer, not companies on record. */
+export const BUYER: Readonly<Record<string, L>> = {
+  state_builder: l('一家国营建筑公司', 'a state building company'), joint_venture: l('一家合资地产公司', 'a joint-venture developer'),
+  trading_group: l('一家外贸集团', 'a trading group'), ministry_firm: l('一家部委下属公司', 'a ministry\'s firm'), local_collective: l('一家本地集体企业', 'a local collective'),
+};
 export const SHAPE = {
   open: l('改形状', 'Edit shape'), add: l('加地', 'Add land'), trim: l('减地', 'Trim land'), done: l('改好了', 'Done'),
   addHint: l('从这块地的边上往外拖。只有连着的空地会加进来，不花钱。', 'Drag outward from the edge of the block. Only free land that touches it joins, and it costs nothing.'),
@@ -305,7 +340,7 @@ export const WORK_STAGE: Readonly<Record<string, L>> = {
 };
 export const TOOL: Readonly<Record<string, L>> = {
   select: l('查看', 'Inspect'), road: l('道路', 'Roads'), zone: l('规划', 'Zones'), service: l('平整土地', 'Form site'),
-  shape: l('改形状', 'Edit shape'), change: l('改用途', 'Change use'), erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
+  shape: l('改形状', 'Edit shape'), change: l('改用途', 'Change use'), sell: l('出让土地', 'Sell land'), erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
   bus: l('公交', 'Buses'),
 };
 /** What each tool does, shown in its flyout. */
@@ -317,6 +352,7 @@ export const TOOL_HINT: Readonly<Record<string, L>> = {
   service: l('点击区块安排三通一平；拖动只平整拖过的格', 'Click a zone to order its site formation; drag to form only the cells you drag over'),
   shape: l('拖画来增减这块地', 'Drag to add land to the block or trim it'),
   change: l('选新用途，可以只改一部分', 'Pick a new use for the block, or for part of it'),
+  sell: l('选一块空地，看三张卡再定', 'Pick an empty lot and compare the three cards'),
   erase: l('点击撤销未开工的工程或本回合的指令', "Click to cancel unstarted work or this turn's orders"),
   power: l('点击与道路共边的空格（斜角不算）。路未建成也可排队，待路建成后开工。变电站只沿道路向附近区块配电，不发电。',
     'Click a cell beside a road (side, not corner). You can queue now and wait for the road to be built. A substation distributes power along roads to nearby zones but generates none.'),
@@ -924,6 +960,13 @@ export const T = {
   unlockQuota: l('进口审批', 'Import approval'),
   unlockIntensity: l('高强度开发', 'High intensity'),
   unlockParks: l('划公园', 'Drawing parks'),
+  unlockSales: l('出让土地', 'Selling land'),
+  tipSaleTitle: l('地也能换钱了', 'Land can bring in money'),
+  tipSaleBody: l('去年十二月那一槌，您也听见了。平整好、还空着的地，现在能卖使用权。我圈了一块有人想要的：点一下，按“出让土地”，三张卡摆在一起看。先看，不收钱。',
+    'You heard the hammer fall last December. Ground that is prepared and still empty can now be sold, for its use. I have outlined a block somebody wants. Click it, press Sell land and lay the three cards side by side. Looking costs nothing.'),
+  tipSaleCells: l('有人想买的地', 'Land with buyers'),
+  saleLesson: l('留着、协议、拍卖，三样都行。协议是一口价，稳，但便宜。拍卖卡上那个数是我估的，不是到手的钱：想盖楼的人多、白给的地少，才有人抢；反过来可能一个举牌的都没有。地一卖，规划就定死了。钱只能收一次，拿去修路、平地最划算。',
+    'You can keep it, agree a price, or hold an auction. An agreed price is certain but cheap. The figure on the auction card is my estimate, not money in hand. People bid when many want to build and little land is free; otherwise nobody may raise a hand. Sold land keeps its plan for good. You are paid once, so spend it on roads and ground, not on wages.'),
   // zoning-and-redevelopment.md §6.3: the lessons on parks and on density
   tipConvertTitle: l('商铺没地方开了', 'The shops have run out of room'),
   tipConvertBody: l('商业区都盖满了，客人还排在门外。不一定要去找空地：点一下圈出来的工厂，按“改用途”，选“商铺和写字楼”，也可以只圈一部分。只改规划不花钱，厂也照开；出钱请工厂搬走，旧厂房才腾得出来。两张卡都看看，再定。',
@@ -990,6 +1033,15 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   bus_stops_not_joined: l('没有道路通到这个站', 'No road leads to this stop'),
   bus_fleet_range: l('一条线路可用 1 到 60 辆车', 'A line runs 1 to 60 buses'),
   bus_money: l('项目资金不够买车', 'Not enough money for projects to buy the buses'),
+  zone_sold: l('这块地已经卖了或正在出让，规划不能动', 'This land is sold or on offer, so its plan is fixed'),
+  lot_too_big: l('一次最多卖 5 公顷', 'One lot is at most 5 hectares'),
+  lot_not_empty: l('只能卖平整好、挨着路的空地', 'Only prepared, empty land on a road can be sold'),
+  lot_in_pieces: l('圈的地要连成一片', 'The lot has to be one piece'),
+  lot_no_road: l('这一块自己挨不着路，把靠路的地也圈进来', 'This lot has no road of its own. Mark the land beside the road too'),
+  lot_cuts_off: l('卖了这一块，后面的地就没有路了', 'Selling this would cut the land behind it off from the road'),
+  lot_unsold: l('上次流拍还不到一年', 'Nobody bid for it less than a year ago'),
+  buyers_spent: l('买主今年拿不出这么多钱了', 'Buyers don\'t have that much left this year'),
+  no_buyer: l('眼下没人肯出这个价', 'Nobody would pay that price now'),
   gate_locked: l('尚未开放', 'Locked'),
 };
 

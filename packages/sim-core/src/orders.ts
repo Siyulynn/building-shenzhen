@@ -4,6 +4,7 @@
  * ledger, at one yuan-per-unit rate per order: the cost of k more units is round(rate × (unitsDone + k)) − spent.
  */
 import { applyChangeUse } from './change-use.js';
+import { applySellLand } from './land-sale.js';
 import {
   PRIORITIES, addObligation, buildPrices, cityPrices, liveProject, moneyForProjects, payProject, post, projectFunds, type Priority,
 } from './fiscal.js';
@@ -287,6 +288,7 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   const z = s.zones.find((q) => q.id === a.zone);
   if (!z) throw new Error(`no zone ${a.zone}`);
   if (z.protected) throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site: it cannot be formed`, { zone: z.id });
+  if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold or on offer`, { zone: z.id });
   const priority = checkPriority(a.priority);
   checkPace(wc.works, a.pace);
   const inZone = cellsOfRuns(z.runs, s.grid);
@@ -511,6 +513,7 @@ function checkSqueeze(s: GameState, wc: WorksContent, added: ReadonlyMap<number,
     const formed = cellsOfRuns(z.runs, s.grid).filter((c) => served.has(c) && (!wc.buildable || inSorted(wc.buildable.cells, c)));
     const tight = formed.find((c) => after(c) < before(c));
     if (tight === undefined) continue;
+    if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold: a road can't take its land`, { cell: tight, zone: z.id });
     if (zoneBuiltM2(s, z.id) > (sumLand(formed, after) - tierShortfallM2(s, z, formed, after, G)) * G.far[z.use] * intensityOf(G, z).far) {
       throw new SimValidationError('road_squeezes_buildings', `zone ${z.id}'s buildings need the land this road would take`, { cell: tight, zone: z.id });
     }
@@ -875,6 +878,7 @@ export function worksHooks(wc: WorksContent | undefined): Pick<TickStep, 'act' |
     avenueAt: avenueAt(wc),
     act: (s, a) => {
       if (a.type === 'change_use') { applyChangeUse(s, a, wc, avenueAt(wc)); return true; }
+      if (a.type === 'sell_land') { applySellLand(s, a, wc, avenueAt(wc)); return true; }
       if (!isWorksAction(a)) return false;
       applyWorksAction(s, wc, a);
       return true;

@@ -51,7 +51,7 @@ function actionCells(s: GameState, queue: readonly PlayerAction[], actions: read
       if (a.cells) out.push(...cellsOfRuns(a.cells, s.grid));
       else { const o = s.worksOrders.find((q) => q.id === a.order); if (o?.placement) out.push(o.placement.cell); }
     } else if (a.type === 'edit_zone') out.push(...cellsOfRuns([...(a.add ?? []), ...(a.remove ?? [])], s.grid));
-    else if (a.type === 'change_use') {
+    else if (a.type === 'change_use' || a.type === 'sell_land') {
       out.push(...cellsOfRuns(a.runs ?? zoneRuns.get(a.zone) ?? [], s.grid));
       if (a.runs && !queue.includes(a)) zoneRuns.set(next++, a.runs);
     } else if (a.type === 'remove_zone') { const r = zoneRuns.get(a.zone); if (r) out.push(...cellsOfRuns(r, s.grid)); }

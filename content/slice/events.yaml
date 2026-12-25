@@ -1171,7 +1171,8 @@
     en: "On 1 December the city auctions 50 years' use of a housing plot beside Shenzhen Reservoir. The plot is 8,588 m². Forty-four companies sign up, bidding opens at 2 million yuan, and the hammer falls at 5.25 million. The constitution does not yet say that land-use rights can be transferred; it is amended four months later. From here on, land itself can raise money for the city."
   family: anchor
   trigger: { date: 1987-12 }             # a report; the chapter's verdict comes the month after, once December's review is in
-  effects: []
+  effects:
+    - { kind: unlock, key: land.sales }     # zoning-and-redevelopment §3.4: the player may sell from January 1988
   card:
     interrupting: true
     options:

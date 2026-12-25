@@ -135,6 +135,7 @@ Each line can be expanded by tax. Citywide (全市) and municipal-level (市级)
 ---
 
 ## 5. Land finance
+- **Built so far:** one payment per sale from January 1988, posted to `land` as `land_sale` ([zoning, step 5](zoning-and-redevelopment.md#what-was-agreed)). The rest of this section is design.
 - **How land can be leased** depends on the regime:
   - administrative allocation;
   - a negotiated lease (with the minimum fee often waived in practice [V13a]);

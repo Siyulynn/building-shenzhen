@@ -15,7 +15,7 @@ import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
 import { cityContent, shopDemand } from './change-block.js';
 import { blockView } from './block-view.js';
 import { creditView, crewsView, isGrowthUse, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
-import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, HIGH_INTENSITY_KEY, landmarkOpenCells, liveOrder, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, HIGH_INTENSITY_KEY, landmarkOpenCells, landQuote, liveOrder, saleCells, suggestLot, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -91,7 +91,9 @@ const idleMoney = (s: GameState, slice: Slice) => {
   return revenue > 0 && moneyForProjects(s, slice.params) > revenue && crews.used < crews.total * 0.5;
 };
 
-export const BLOCK_LESSON = 'read-block', CHANGE_LESSON = 'change-use';
+export const BLOCK_LESSON = 'read-block', CHANGE_LESSON = 'change-use', SALE_LESSON = 'sell-land';
+/** Lessons a panel tells the first time it opens; they are remembered with the tips. */
+const PANEL_LESSONS: readonly string[] = [CHANGE_LESSON, SALE_LESSON];
 /** The cells of the first zone with a finished building, for the lesson on reading a block. */
 function builtBlock(s: GameState): [number, number][] {
   const zone = s.floor?.find((r) => !r.building)?.zone, z = s.zones.find((q) => q.id === zone && !q.protected);
@@ -142,9 +144,24 @@ function convertible(s: GameState, slice: Slice): number | undefined {
   candidates.set(s, { zone });
   return zone;
 }
+/** The block with the most land somebody would buy at the set price. */
+const wantedLand = new WeakMap<GameState, { zone: number | undefined }>();
+function sellable(s: GameState, slice: Slice): number | undefined {
+  const known = wantedLand.get(s);
+  if (known) return known.zone;
+  const w = cityContent(slice), free = new Map(s.zones.map((z) => [z.id, saleCells(s, z, w).length]));
+  const zone = s.zones.filter((z) => free.get(z.id)! > 0).sort((a, b) => free.get(b.id)! - free.get(a.id)! || a.id - b.id)
+    .find((z) => landQuote(s, z.id, suggestLot(s, z, w, 1), w)?.buyer)?.id;
+  wantedLand.set(s, { zone });
+  return zone;
+}
 /** Who explains Change use: the first time it is opened under full guidance, and whenever it is asked for. */
 export function changeLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'changeHelp'>): AdvisorId | undefined {
   return (ui.guidanceMode === 'full' && !ui.seenTips.includes(CHANGE_LESSON)) || ui.changeHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
+}
+/** Who explains Sell land, by the same rule. Money is Fang's subject. */
+export function saleLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'saleHelp'>): AdvisorId | undefined {
+  return (ui.guidanceMode === 'full' && !ui.seenTips.includes(SALE_LESSON)) || ui.saleHelp ? (liangRetired(s) ? 'fang' : 'liang') : undefined;
 }
 /** Who explains a block, now that the player looks at one with something on it; nobody once it has been read. */
 export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'blockHelp' | 'tutorial'>, built: boolean): AdvisorId | undefined {
@@ -203,6 +220,9 @@ export const TIPS: readonly TipDef[] = [
   // zoning-and-redevelopment.md §4.3: compare changing the plan with moving the factories out
   { id: 'convert', title: S.T.tipConvertTitle, body: S.T.tipConvertBody, cellLabel: S.T.tipConvertCells,
     when: (s, slice) => convertible(s, slice) !== undefined, cells: (s, slice) => zoneXY(s, convertible(s, slice)) },
+  // zoning-and-redevelopment.md §3.4: keep, agree or auction, the first time somebody would buy
+  { id: 'land-sale', title: S.T.tipSaleTitle, body: S.T.tipSaleBody, cellLabel: S.T.tipSaleCells, by: 'fang',
+    when: (s, slice) => unlocked(s, 'land.sales') && !s.landSales?.length && sellable(s, slice) !== undefined, cells: (s, slice) => { const z = s.zones.find((q) => q.id === sellable(s, slice)); return z ? xy(s, saleCells(s, z, cityContent(slice))) : []; } },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },
@@ -249,7 +269,7 @@ export function seedSeenTips(s: GameState, slice: Slice): string[] {
 
 /** Keep only ids this build knows, in catalogue order, so a save never grows a stale list. */
 export function normalizeSeenTips(ids: readonly string[]): string[] {
-  return TIPS.filter((t) => ids.includes(t.id)).map((t) => t.id);
+  return [...TIPS.map((t) => t.id), ...PANEL_LESSONS].filter((id) => ids.includes(id));
 }
 
 /** R13 C1: a low-guidance unlock badge on the persistent strip. `tip` is the dialogue it stands in for. */
@@ -262,6 +282,7 @@ export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'finance.credit', label: S.T.unlockCredit, drawer: 'budget', tip: 'credit' },
   { key: 'tools.import_quota', label: S.T.unlockQuota, drawer: 'politics', tip: 'quota' },
   { key: 'tools.parks', label: S.T.unlockParks, drawer: 'population', tip: 'parks' },
+  { key: 'land.sales', label: S.T.unlockSales, drawer: 'budget', tip: 'land-sale' },
   { key: 'intensity.high', label: S.T.unlockIntensity, drawer: 'economy', tip: 'intensity' },
 ];
 

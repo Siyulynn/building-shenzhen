@@ -8,7 +8,7 @@ import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -131,6 +131,12 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
     return { ...s, header: { ...s.header, version: 15 }, body: { ...s.body, state: { ...st,
       ...(landTier.low.length || landTier.high.length ? { landTier } : {}),
       cellWorks: st.cellWorks.map((w) => ({ ...w, ...(tier.get(w.zone) ? { tier: tier.get(w.zone) } : {}) })) } } };
+  },
+  // zoning-and-redevelopment §3.4: a run past the first land auction may sell land too
+  15: (s) => {
+    const st = s.body.state as GameState, open = st.events.fired.some((f) => f.id === 'event.land_auction') && !st.events.unlocked.includes('land.sales');
+    return { ...s, header: { ...s.header, version: 16 },
+      body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'land.sales'] } } : st } };
   },
 };
 

@@ -15,7 +15,7 @@ import { SimValidationError } from './validation.js';
 export const GATE_IDS: readonly string[] = Object.freeze([
   ...LAND_USES.map((u) => `zone.${u}`), ...INTENSITIES.map((k) => `zone.intensity.${k}`),
   ...ROAD_CLASSES.map((c) => `road.${c}`), ...OFFERED_STRUCTURES.map((k) => `structure.${k}`),
-  'formation.bulk', 'works.priority', 'policy.enforcement', 'policy.import_quota', 'finance.credit', 'team.contract', 'power.buy',
+  'formation.bulk', 'works.priority', 'policy.enforcement', 'policy.import_quota', 'finance.credit', 'team.contract', 'power.buy', 'land.sale',
 ]);
 
 /** One compiled gate: what it is called, the key it requires, and the event that sets that key (for the rail). */
@@ -63,6 +63,7 @@ export function gatesOf(s: GameState, a: PlayerAction): string[] {
       if (a.use !== undefined) out.push(`zone.${a.use}`);
       if (a.intensity !== undefined) out.push(`zone.intensity.${a.intensity}`);
       break;
+    case 'sell_land': out.push('land.sale'); break;
     case 'change_use': out.push(`zone.${a.use}`); break;
     case 'build_road':
       out.push(`road.${a.class ?? 'street'}`); pri(a.priority, a.pace);
