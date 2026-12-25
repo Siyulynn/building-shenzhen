@@ -15,7 +15,8 @@ import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
-import { pendingUnlocks, tutorialView } from './tutorial.js';
+import { BLOCK_LESSON, blockLesson, pendingUnlocks, tutorialView } from './tutorial.js';
+import { blockView, type BlockView, type FloorLine } from './block-view.js';
 import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
@@ -45,6 +46,7 @@ export interface UiState {
   tutorialStep: number;
   guidanceMode: GuidanceMode;                  // R13 C1: full (Old Liang) or low (strips only)
   seenTips: readonly string[];                 // R13 C1: one-time dialogues already shown
+  blockHelp?: boolean;                         // the lesson on reading a block, asked for again
   seenUnlocks: readonly string[];              // R13 C1: low-guidance unlock badges already dismissed
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
@@ -693,12 +695,11 @@ export function renderInspector(v: View): string {
   if (!ui.selected) return '';
   const c = inspectorView(x.state, slice, ui.selected.x, ui.selected.y);
   const share = c.share ? pct(c.share.power) : pick(S.T.noDemand, v.lang);
-  return `${closeBtn(v.lang, 'unselect')}<h3>${t(S.T.cell)} ${c.x},${c.y}</h3>
-    ${c.area ? `<div>${t(c.area)}</div>` : ''}${c.site ? `<div>${t(c.site)}</div>` : ''}
+  const block = blockView(x.state, slice, c.y * x.state.grid.width + c.x);
+  const cell = `${c.area ? `<div>${t(c.area)}</div>` : ''}${c.site ? `<div>${t(c.site)}</div>` : ''}
     ${c.route ? `<div>${t(c.route)} · ${t(S.T.temporaryAlignment)}</div>` : ''}
     ${c.landCover ? `<div class="muted">${t(S.T.landCover)}${colon(v.lang)}${t(c.landCover)}</div>` : ''}
     <div class="muted">${t(S.T.perCell)}</div><table>
-      ${c.zone ? tr(S.ZONE, pick(c.zone, v.lang)) : ''}${c.use ? tr(S.T.use, pick(c.use, v.lang)) : ''}
       ${c.protected ? tr(c.protected, '✓') : ''}
       ${tr(S.T.stage, pick(c.stage, v.lang))}
       ${c.structure ? `<tr><td>${t(S.T.structure)}</td><td class="n">${t(c.structure.kind)}</td></tr>
@@ -711,13 +712,37 @@ export function renderInspector(v: View): string {
       ${c.freeLandM2 !== undefined ? tr(S.T.freeLand, `${num(c.freeLandM2)} m²`) : ''}
       ${tr(S.T.supplied, share)}</table>
     <div class="muted">${t(S.T.stocks)}</div><table>
-      ${c.zoneFloorM2 !== undefined ? tr(S.T.zoneFloor, `${num(c.zoneFloorM2)} m²`) : ''}
       ${c.villageFloorM2 !== undefined ? tr(S.T.villageFloor, `${num(c.villageFloorM2)} m²`) : ''}
       ${c.areaShare !== undefined ? tr(S.T.areaShare, pct(c.areaShare)) : ''}
       ${tr(S.T.jobs, `${num(c.jobs.filled)} / ${num(c.jobs.posted)}`)}${tr(S.T.beds, `${num(c.beds.occupants)} / ${num(c.beds.beds)}`)}</table>
     ${c.villageArea !== undefined ? `<button data-act="villageOpen" data-area="${c.villageArea}">${t(S.T.villageDecide)}</button>` : ''}
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
+  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`;
+  return block ? `${close}${renderBlock(v, block)}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
+    : `${close}<h3>${title}</h3>${cell}`;
+}
+
+/** zoning-and-redevelopment.md §6.1: the whole block first: what is planned, what stands there, and what fits. */
+function renderBlock(v: View, b: BlockView): string {
+  const t = tx(v.lang), B = S.BLOCK, zh = v.lang === 'zh', m2 = (n: number) => `${num(n)} m²`, comma = zh ? '，' : ', ';
+  const floor = (x: FloorLine) => `<div>${t(x.use)} ${[x.built > 0 || !x.building ? m2(x.built) : '', x.building ? `${m2(x.building)} ${t(B.building)}` : '']
+    .filter(Boolean).join(comma)}</div>`;
+  const line = (label: L, body: string) => `<dt>${t(label)}</dt><dd>${body}</dd>`;
+  const teller = blockLesson(v.x.state, v.ui, b.onSite.length > 0), who = teller && ADVISORS[teller];
+  const here = b.here.floor.reduce((n, x) => n + x.built + x.building, 0);
+  return `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${t(B.hectares)} · ${t(b.area)}</div>
+    ${who ? `<div class="lesson"><b>${t(who.name)}</b><p>${t(S.T.blockLesson)}</p><button class="go" data-act="blockRead">${t(S.T.tipGotIt)}</button></div>` : ''}
+    <dl class="block">
+      ${line(B.plan, `${t(b.plan)}${b.density ? ` · ${zh ? `${t(b.density)}${t(B.density)}` : `${t(b.density)} ${t(B.density)}`}` : ''}`)}
+      ${b.reserved && !b.onSite.length ? '' : line(B.onSite, `${b.onSite.map(floor).join('') || t(B.nothing)}${b.mismatch ? `<div class="down">${t(B.mismatch)}${zh ? '' : ' '}${t(b.mismatch)}</div>` : ''}
+        ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}
+        ${b.estimated ? `<div class="muted">${t(B.estimated)}</div>` : ''}`)}
+      ${line(B.room, `${b.room ? `<div class="${b.room.full ? 'down' : ''}">${!b.room.limit ? t(B.noRoom) : b.room.full ? `${t(B.nearlyFull)} ${m2(b.room.left)}`
+        : zh ? `${t(B.left)} ${m2(b.room.left)}` : `${m2(b.room.left)} ${t(B.left)}`}</div>` : ''}<div>${t(b.reason)}</div>`)}
+      ${here > 0 || b.here.limit !== undefined ? line(B.thisHectare, `${b.here.floor.map(floor).join('') || t(B.nothing)}
+        ${b.here.limit !== undefined ? `<div class="muted">${t(B.allows)} ${m2(b.here.limit)}</div>` : ''}`) : ''}
+    </dl>${who ? '' : `<button class="quiet" data-act="blockHelp">${t(B.help)}</button>`}`;
 }
 
 /** traffic-and-logistics §5: how full the selected road cell was last month, and who filled it. */

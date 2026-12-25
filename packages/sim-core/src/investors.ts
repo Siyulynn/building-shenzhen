@@ -9,7 +9,7 @@ import type { AreasContent, CardInstance, FirmTerms, GameState, LocalizedString,
 import type { TickContext } from './step.js';
 import { createFirm, firmTerms, sizeOffer, type FirmOffer } from './systems/industry.js';
 import { cellsOfRuns } from './zones.js';
-import { zoneBuiltM2 } from './growth.js';
+import { tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { landFeeRate, regimeOf, withdrawCofinanced, type FiscalContent } from './fiscal.js';
 import { withdrawCofinancedOrder } from './orders.js';
 import { modifierFactor } from './modifiers.js';
@@ -91,8 +91,12 @@ export const archetypeAvailable = (s: GameState, a: InvestorArchetype) => !a.req
 export function zoneCapacityM2(s: GameState, z: Zone, p: SliceParams, buildable?: Buildable, raw = false): number {
   const cells = cellsOfRuns(z.runs, s.grid);
   const usable = buildable ? cells.filter((c) => has(buildable.cells, c)) : cells;
-  const m2 = buildable?.network ? sumLand(usable, netLand(s, buildable.network)) : usable.length * CELL_M2;
-  return m2 * (raw ? 1 : z.servicedShare ?? 1) * p.industry.max_far * intensityOf(p.growth, z).far;   // R8b: × the tier
+  const land = buildable?.network ? netLand(s, buildable.network) : () => CELL_M2;
+  const m2 = sumLand(usable, land);
+  if (raw) return m2 * p.industry.max_far * intensityOf(p.growth, z).far;
+  const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  const short = tierShortfallM2(s, z, usable.filter((c) => served.has(c)), land, p.growth);   // prepared for a lower tier
+  return (m2 * (z.servicedShare ?? 1) - short) * p.industry.max_far * intensityOf(p.growth, z).far;   // R8b: × the tier
 }
 /** The floor and dormitory area of the firms sited in a zone, and of the organic cohorts built in it (b&c §13.3). */
 export const zoneUsedM2 = (s: GameState, zone: number) => zoneBuiltM2(s, zone);   // R3: its organic cohorts too

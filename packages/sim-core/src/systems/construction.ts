@@ -12,6 +12,7 @@ import type { BlockStock, Cohort } from '../state.js';
 import type { TickContext } from '../step.js';
 import { bedsByPool, illegalShare, villageM2 } from './common.js';
 import { allocatePool, cohortCrew, cohortMonthValue, pooledCohort } from './projects.js';
+import { finishFloor, placeFloor } from '../floor.js';
 import { growthPass, pipelineRentalBeds, type GrowthContent } from '../growth.js';
 
 const EVENT_KEEP_MONTHS = 24;
@@ -50,6 +51,7 @@ export function construction(p: SliceParams, pool = false, buildable?: Buildable
         c.workDone = (c.workDone ?? 0) + 1;
         ctx.events.push({ step: 'construction', kind: 'work', detail: { value: cohortMonthValue(c, p), builder: c.builder ?? BUILDER_OF[c.archetype] } });
         if (c.workDone >= (c.workTotal ?? 0)) {
+          finishFloor(s, c);
           c.stage = 'completed';
           if (c.firm !== undefined && (c.archetype === 'standard_factory' || c.archetype === 'shop_market')) {
             const f = s.firms.find((x) => x.id === c.firm);   // R10c (§5.13): a services firm opens with its shop floor
@@ -96,6 +98,9 @@ export function construction(p: SliceParams, pool = false, buildable?: Buildable
       if (area) area.illegalFloorShare = illegalShare(b);
     }
     // 3. R3 (b&c §13.3): organic builders, after the month's work and the village rental starts
-    if (growth && p.growth) growthPass(ctx, p, growth);
+    if (growth && p.growth) {
+      growthPass(ctx, p, growth);
+      placeFloor(s, growth, p.growth);
+    }
   };
 }

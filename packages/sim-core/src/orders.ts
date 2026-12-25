@@ -10,7 +10,7 @@ import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type R
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
 import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
 import { apartOf, pairKey, roadJoins, setApart, type RoadsApart } from './network.js';
-import { zoneBuiltM2 } from './growth.js';
+import { tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
@@ -325,7 +325,8 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     // R8b (§5.3): the tier scales its work; the order's rate carries the tier's money per unit of that work
     const u = Math.max(1, Math.round(wc.works.service.units_per_cell * coverFactors(wc.params, wc.landcover, c).cost * tier.formation_work
       * (land(c) / CELL_M2)));
-    added.push({ cell: c, zone: z.id, workTotal: u, workDone: 0, stage: 'planned', order: id });
+    added.push({ cell: c, zone: z.id, workTotal: u, workDone: 0, stage: 'planned', order: id,
+      ...(z.intensity ? { tier: z.intensity } : {}) });
     units += u;
   }
   s.cellWorks = [...s.cellWorks, ...added].sort((x, y) => x.cell - y.cell);
@@ -465,7 +466,7 @@ function checkSqueeze(s: GameState, wc: WorksContent, added: ReadonlyMap<number,
     const formed = cellsOfRuns(z.runs, s.grid).filter((c) => served.has(c) && (!wc.buildable || inSorted(wc.buildable.cells, c)));
     const tight = formed.find((c) => after(c) < before(c));
     if (tight === undefined) continue;
-    if (zoneBuiltM2(s, z.id) > sumLand(formed, after) * G.far[z.use] * intensityOf(G, z).far) {
+    if (zoneBuiltM2(s, z.id) > (sumLand(formed, after) - tierShortfallM2(s, z, formed, after, G)) * G.far[z.use] * intensityOf(G, z).far) {
       throw new SimValidationError('road_squeezes_buildings', `zone ${z.id}'s buildings need the land this road would take`, { cell: tight, zone: z.id });
     }
   }

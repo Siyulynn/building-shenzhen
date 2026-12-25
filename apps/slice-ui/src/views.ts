@@ -8,7 +8,7 @@ import {
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, reachedEnd, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
-  prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
+  prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneLandM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
   buildPrices, cityPrices, pricedWorks, gatewayOpen, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
@@ -1056,14 +1056,14 @@ export function readinessView(s: GameState, slice: Slice, before?: GameState) {
 /** A cue level below this reads low (the ladder's rung 8). */
 export const LOW = 1 / 3;
 type GrowthUse = 'industrial' | 'commercial' | 'residential';
-const isGrowthUse = (u: string): u is GrowthUse => u === 'industrial' || u === 'commercial' || u === 'residential';
+export const isGrowthUse = (u: string): u is GrowthUse => u === 'industrial' || u === 'commercial' || u === 'residential';
 const isOpenFirm = (f: GameState['firms'][number], date: number) => f.opens !== undefined && date >= f.opens;
 function inSorted(sorted: ArrayLike<number>, v: number): boolean {
   let lo = 0, hi = sorted.length - 1;
   while (lo <= hi) { const m = (lo + hi) >> 1, x = sorted[m]!; if (x === v) return true; if (x < v) lo = m + 1; else hi = m - 1; }
   return false;
 }
-const growthContent = (slice: Slice) => ({ network: slice.startNetwork, ...(slice.tick.buildable ? { buildable: slice.tick.buildable } : {}) });
+export const growthContent = (slice: Slice) => ({ network: slice.startNetwork, ...(slice.tick.buildable ? { buildable: slice.tick.buildable } : {}) });
 const isVillageCohort = (c: GameState['blocks'][number]['cohorts'][number]) =>
   VILLAGE_ARCHETYPES.includes(c.archetype) || c.builder === 'village_household';
 
@@ -1360,7 +1360,7 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   const sh = k.shares.get(cell);
   if (sh && Math.min(sh.power, sh.water) < 1) return { rung: 'utility' };
   const G = slice.params.growth;
-  const room = G ? zoneRoomM2(s, z, sumLand(k.developable.get(z.id) ?? [], k.land), G) : 0;
+  const room = G ? zoneRoomM2(s, z, zoneLandM2(s, z, k.developable.get(z.id) ?? [], k.land, G), G) : 0;
   // needs-and-mood §4: a family zone grows for waiting families and organisations, not for crowded workers
   const family = z.housing === 'family';
   if (room > 0 && family && !k.building.has(z.id) && !s.housing.some((m) => (m.waiting ?? 0) > 0) && !s.labour.organisations?.waiting) return { rung: 'low_demand', why: S.T.noFamiliesWaiting };
@@ -1423,7 +1423,7 @@ export interface InspectorView {
   /** R11.1: an unzoned cell's frontage if it were zoned now, so scouting does not read "no access" beside a road. */
   prospectiveFrontage?: { depth: number; max: number };
   share?: CellShare; areaShare?: number;
-  zoneFloorM2?: number; villageFloorM2?: number; villageArea?: number;   // the area whose village it is
+  villageFloorM2?: number; villageArea?: number;   // the area whose village it is
   jobs: { filled: number; posted: number }; beds: { occupants: number; beds: number };
   site?: L; route?: L;
   /** R13: a built or in-progress structure on this cell, so the inspector reads as a structure, not "not zoned". */
@@ -1479,7 +1479,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   };
   if (areaId) v.area = areaName(s, areaId);
   if (lc) v.landCover = S.LAND_COVER[lc] ?? raw(lc);
-  if (z) { v.zone = zoneName(s, slice, z.id); v.use = (z.housing === 'family' ? S.HOUSING_FOR.family : S.LAND_USE[z.use]) ?? raw(z.use); v.zoneFloorM2 = zoneBuiltM2(s, z.id); }
+  if (z) { v.zone = zoneName(s, slice, z.id); v.use = (z.housing === 'family' ? S.HOUSING_FOR.family : S.LAND_USE[z.use]) ?? raw(z.use); }
   if (z?.protected) {
     const label = z.use === 'civic' ? S.T.protectedCivic : S.T.protectedPark;
     v.protected = label; v.stage = label;
@@ -1539,26 +1539,16 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
 
 // ---- the floor at core zoom (render only) ----
 
-/**
- * Each developable cell's drawn share of its zone's floor (§11.2): the zone's floor, built and building, spread over
- * its developable cells frontage first (lower depth, then cell index), each filled to growth.far before the next.
- */
+/** Each cell's drawn share of what standard density allows there: the floor recorded on it, built and building (§11.2). */
 export function floorSpread(s: GameState, slice: Slice): Map<number, number> {
   const out = new Map<number, number>();
   const G = slice.params.growth;
   if (!G) return out;
-  const k = constraintContext(s, slice);
-  for (const z of s.zones) {
-    if (!isGrowthUse(z.use)) continue;
-    const cells = [...(k.developable.get(z.id) ?? [])].sort((a, b) =>
-      (k.spatial.frontage.get(a)?.depth ?? 99) - (k.spatial.frontage.get(b)?.depth ?? 99) || a - b);
-    let left = zoneBuiltM2(s, z.id);
-    for (const c of cells) {
-      if (left <= 0) break;
-      const cap = k.land(c) * G.far[z.use], take = Math.min(cap, left);
-      out.set(c, take / cap);
-      left -= take;
-    }
+  const k = constraintContext(s, slice), m2 = new Map<number, number>();
+  for (const r of s.floor ?? []) m2.set(r.cell, (m2.get(r.cell) ?? 0) + r.m2);
+  for (const [c, n] of m2) {
+    const use = k.zoneAt.get(c)?.use;
+    if (use && isGrowthUse(use) && k.land(c) > 0) out.set(c, Math.min(1, n / (k.land(c) * G.far[use])));
   }
   return out;
 }

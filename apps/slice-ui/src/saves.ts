@@ -7,10 +7,12 @@
  * imported from a file. The wall-clock time on a slot is a label for the player only; the sim never reads it.
  */
 import {
+  placeFloor,
   createTickSteps, loadGame, resumeRun, saveFromJson, saveGame, saveToJson,
   type GameState, type PlayerAction, type SaveContent, type Slice,
 } from '@sz/sim-core';
 import { modeOf, type Session } from './controller.js';
+import { growthContent } from './views.js';
 import { normalizeSeenTips, seedSeenTips, UNLOCK_NOTICES } from './tutorial.js';
 
 export const UI_SAVE_FORMAT = 'sz-slice-ui-save';
@@ -79,6 +81,8 @@ export function sessionFromSave(slice: Slice, text: string): { session: Session;
   if (d.version > UI_SAVE_VERSION) throw new Error(`save file version ${d.version} is newer than ${UI_SAVE_VERSION}`);
   const sim = saveFromJson(d.sim);
   const { state: saved, rng } = loadGame(sim, { events: slice.tick.events });
+  // a save from before floor was recorded by hectare gets its places now, so the map and the block panel can read them
+  if (slice.params.growth && slice.startNetwork) placeFloor(saved, growthContent(slice), slice.params.growth);
   const state = resumeRun(saved, slice.init.scenario);   // chapters.md §2: an older or finished first chapter plays on
   const known = new Set(state.pendingCards.map((c) => c.id));
   const answers = Object.fromEntries(Object.entries(d.answers ?? {}).filter(([id]) => known.has(id)));

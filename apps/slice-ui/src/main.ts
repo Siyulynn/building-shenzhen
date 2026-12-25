@@ -28,7 +28,7 @@ import {
 import { sceneOf } from './scene.js';
 import { BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
-import { STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
+import { BLOCK_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
 import { removalImpact } from './placement.js';
 import { historicalPlan, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
@@ -402,10 +402,13 @@ function render(): void {
   if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
   // A held draft takes visual priority, without changing the player's selection.
   const focused = document.activeElement?.closest<HTMLElement>('#inspector [data-act]')?.dataset.act;
+  const cellOpen = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]')?.open;
   show('inspector', fixed && plan ? renderReview(plan, v, {
     tool: fixed.tool, points: fixed.points, ...(fixed.attach ? { attach: fixed.attach } : {}),
     choices: fixed.tool === 'station' ? roadChoices(x, fixed.points[0]!).length : 0, changed: changedQuote,
   }) : review === null && !editor ? renderInspector(v) : '');
+  const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
+  if (cellFold && cellOpen) cellFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
   show('rail', renderRail(v));
   show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer ? '' : renderFlyout(v));
@@ -455,7 +458,7 @@ function render(): void {
   }
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
-  const tutCells = tut?.cells?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
+  const tutCells = (tut?.tip === BLOCK_LESSON && ui.selected ? undefined : tut?.cells)?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
   const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan,
     ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
@@ -809,6 +812,8 @@ document.addEventListener('click', (e) => {
     case 'guidanceSet': if (d.mode === 'full' || d.mode === 'low') setGuidance(d.mode); break;
     case 'slogans': ui.banner = d.mode === 'on'; storeBanner(ui.banner); break;
     case 'tipDone': if (d.tip) markTip(d.tip); break;
+    case 'blockHelp': ui.blockHelp = true; break;
+    case 'blockRead': ui.blockHelp = false; markTip(BLOCK_LESSON); break;
     case 'tipDrawer':
       if (d.tip) markTip(d.tip);
       ui.drawer = (d.drawer as DrawerId | undefined) ?? null;

@@ -4,6 +4,8 @@
  * that R2's placement actions and crews will drive. Work is in integer units; money stays in the ledger (R2).
  */
 import { addServicedLand } from './fiscal.js';
+import type { Intensity } from './enums.js';
+import { setLandTier } from './floor.js';
 import { allocateUtility, apartOf, roadNetwork, zoneFrontage, type Frontage, type RoadNetwork } from './network.js';
 import type { Priority } from './fiscal.js';
 import type { RoadClass } from './params.js';
@@ -22,6 +24,7 @@ export interface CellWork {
   workTotal: number;          // integer work units, fixed at commit (≥ 1)
   workDone: number;           // sunk work, 0 ≤ workDone ≤ workTotal; never refunded or reset
   stage: WorkStage;
+  tier?: Intensity;           // zoning-and-redevelopment §5: the tier it prepares the cell for; absent = standard
   order?: number;             // R2: the live works order that owns it; absent = detached, or committed outside the queue
 }
 
@@ -132,15 +135,18 @@ export function advanceCellWorks(s: GameState, units: number, frontage: Readonly
   if (!isCount(units, 0)) throw new Error(`invalid work units: ${units}`);
   const order = s.cellWorks.filter((w) => w.stage !== 'serviced' && frontage.has(w.cell) && only(w))
     .sort((a, b) => frontage.get(a.cell)!.depth - frontage.get(b.cell)!.depth || a.cell - b.cell);
-  const finished: number[] = [];
+  const finished: CellWork[] = [];
   for (const w of order) {
     if (units === 0) break;
     const take = Math.min(units, w.workTotal - w.workDone);
     w.workDone += take; units -= take;
     w.stage = stageOf(w);
-    if (w.stage === 'serviced') finished.push(w.cell);
+    if (w.stage === 'serviced') finished.push(w);
   }
-  if (finished.length) addServicedLand(s, runsOfCells(finished.sort((a, b) => a - b), s.grid.width));
+  if (finished.length) {
+    addServicedLand(s, runsOfCells(finished.map((w) => w.cell).sort((a, b) => a - b), s.grid.width));
+    for (const tier of ['low', 'high'] as const) setLandTier(s, finished.filter((w) => w.tier === tier).map((w) => w.cell), tier);
+  }
   return units;
 }
 

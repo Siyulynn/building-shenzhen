@@ -7,6 +7,8 @@
 import { isMigrant } from '../enums.js';
 import { reachClasses } from '../reach.js';
 import { rehome } from '../rehousing.js';
+import { setLandTier } from '../floor.js';
+import { cellsOfRuns } from '../zones.js';
 import { largestRemainder } from '../round.js';
 import type { StartNetwork } from '../sites.js';
 import { bedsByPool, clearFloor, groupsIn, isVillageFloor, legaliseFloor } from './common.js';
@@ -134,7 +136,10 @@ function complete(ctx: PoolContext, p: SliceParams, x: Project, network?: StartN
   if (x.kind === 'road') area.roadKm += pp.road_km ?? 0;
   else if (x.kind === 'water_main') area.utilities.waterCap += pp.water_m3_day ?? 0;
   else if (x.kind === 'power_line') area.utilities.powerCap += pp.power_kw ?? 0;
-  else if (x.kind === 'site_preparation') addServicedLand(s, x.cells ?? []);
+  else if (x.kind === 'site_preparation') {
+    addServicedLand(s, x.cells ?? []);
+    setLandTier(s, cellsOfRuns(x.cells ?? [], s.grid), s.zones.find((z) => z.id === x.zone)?.intensity);
+  }
   else if (x.kind === 'village_upgrade') legaliseFloor(s, x.area, x.m2 ?? 0);   // R22 (§5.6)
   else if (x.kind === 'school') {
     const places = pp.school_places ?? 0;

@@ -583,6 +583,11 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
       pen.line(ghost.ok ? '#08775f' : '#bc3121', p, to, 5);
     }
   }
+  for (const { cell, a, b } of sc.block) if (cells.has(cell)) {
+    const [from, to] = [planToWorld([...a], size), planToWorld([...b], size)] as [Pair, Pair];
+    pen.line(chalk, from, to, 9);
+    pen.line('#a6221e', from, to, 5);
+  }
   if (sc.selected) {
     const cell = sc.selected.y * sc.state.grid.width + sc.selected.x;
     if (cells.has(cell)) {

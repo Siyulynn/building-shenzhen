@@ -322,7 +322,7 @@ describe('R5: core zoom, overlays and the HUD', () => {
   const rec = playQuarters(createInitialState(slice.init), new Rng(1), newSession(slice).steps, policyNamed('historical_prologue', slice.params, 1, slice.tick));
   const s = rec.final;
 
-  it('spreads each zone\'s floor over its developable cells, frontage first, filled to far, and changes nothing', () => {
+  it('draws the floor recorded on each cell, and changes nothing', () => {
     const before = JSON.stringify(s);
     const spread = floorSpread(s, slice);
     expect(spread.size).toBeGreaterThan(0);
@@ -330,14 +330,9 @@ describe('R5: core zoom, overlays and the HUD', () => {
     const k = constraintContext(s, slice);
     for (const z of s.zones) {
       const far = slice.params.growth!.far[z.use as 'industrial'];
-      const cells = (k.developable.get(z.id) ?? []).filter((c) => spread.has(c));
-      const drawn = cells.reduce((n, c) => n + spread.get(c)! * 10_000 * far, 0);
-      expect(drawn).toBeLessThanOrEqual(zoneBuiltM2(s, z.id) + 1e-6);
-      // every drawn cell but the last is full, and none is shallower than a cell drawn before it
-      const order = [...cells].sort((a, b) => (k.spatial.frontage.get(a)!.depth - k.spatial.frontage.get(b)!.depth) || a - b);
-      order.slice(0, -1).forEach((c) => expect(spread.get(c)).toBe(1));
       for (const c of k.developable.get(z.id) ?? []) {
-        if (!spread.has(c)) for (const d of cells) expect(k.spatial.frontage.get(d)!.depth).toBeLessThanOrEqual(k.spatial.frontage.get(c)!.depth);
+        const m2 = s.floor!.filter((r) => r.cell === c).reduce((n, r) => n + r.m2, 0);
+        expect(spread.get(c) ?? 0).toBeCloseTo(Math.min(1, m2 / (k.land(c) * far)));
       }
     }
     const at = { ...newSession(slice), state: s };

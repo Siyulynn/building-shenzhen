@@ -528,7 +528,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       const works = new Set(s.cellWorks.map((x) => x.cell));
       const roads = plannedRoads(s, tick);
       const views = spatialViews(s, tick.network);
-      const dev = developableLand(s, { network: tick.network, ...(tick.buildable ? { buildable: tick.buildable } : {}) });
+      const dev = developableLand(s, { network: tick.network, ...(tick.buildable ? { buildable: tick.buildable } : {}) }, p.growth);
       for (const x of s.fiscal.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);
       // §13.4: a built road's cell can be formed; one still queued or planned waits, or its works would block the road
       const standing = roadClasses(s, tick.network);

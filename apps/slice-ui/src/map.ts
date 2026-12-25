@@ -82,6 +82,7 @@ export interface Scene {
   historical: readonly HistoricalZone[] | null;   // R11.2: the 1984 proposal's named zones
   historicalRoads: readonly HistoricalRoad[] | null;   // R11.2: the 1984 road plan
   selected: { x: number; y: number } | null;
+  block: readonly { cell: number; a: readonly [number, number]; b: readonly [number, number] }[];   // the selected cell's zone, outlined
   tutorial: { cells: readonly number[]; label: string } | null;   // R11.1: the suggested first block
   floor: ReadonlyMap<number, number>;      // core zoom: each developable cell's share of its zone's floor
   floorUse: ReadonlyMap<number, string>;
@@ -316,6 +317,13 @@ export class SliceMap {
         for (const c of sc.preview.cells) { const [x, y] = at(c); ctx.moveTo(x + .2, y + .2); ctx.lineTo(x + .8, y + .8); ctx.moveTo(x + .8, y + .2); ctx.lineTo(x + .2, y + .8); }
         ctx.stroke(); ctx.restore();
       }
+    }
+    if (sc.block.length) {
+      ctx.save(); ctx.setLineDash([]); ctx.lineCap = 'square'; ctx.beginPath();
+      for (const { a, b } of sc.block) { ctx.moveTo(...a); ctx.lineTo(...b); }
+      ctx.strokeStyle = '#f3ecd8'; ctx.lineWidth = Math.max(4.5 * px, .16); ctx.stroke();
+      ctx.strokeStyle = '#a6221e'; ctx.lineWidth = Math.max(2.5 * px, .09); ctx.stroke();
+      ctx.restore();
     }
     if (sc.selected) {
       ctx.setLineDash([]);

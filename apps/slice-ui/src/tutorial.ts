@@ -13,7 +13,7 @@ import type { Session } from './controller.js';
 import type { UiState } from './render.js';
 import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
 import { creditView, crewsView, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
-import { buildPrices, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { buildPrices, cellsOfRuns, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -89,6 +89,18 @@ const idleMoney = (s: GameState, slice: Slice) => {
   return revenue > 0 && moneyForProjects(s, slice.params) > revenue && crews.used < crews.total * 0.5;
 };
 
+export const BLOCK_LESSON = 'read-block';
+/** The cells of the first zone with a finished building, for the lesson on reading a block. */
+function builtBlock(s: GameState): [number, number][] {
+  const zone = s.floor?.find((r) => !r.building)?.zone, z = s.zones.find((q) => q.id === zone && !q.protected);
+  return z ? cellsOfRuns(z.runs, s.grid).map((c) => [c % s.grid.width, Math.floor(c / s.grid.width)]) : [];
+}
+/** Who explains a block, now that the player looks at one with something on it; nobody once it has been read. */
+export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'blockHelp' | 'tutorial'>, built: boolean): AdvisorId | undefined {
+  const first = ui.guidanceMode === 'full' && !ui.tutorial && built && !ui.seenTips.includes(BLOCK_LESSON);
+  return first || ui.blockHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
+}
+
 /** The second chapter's beats (chapters.md §9), before the older ones so its opening speaks first. */
 const CHAPTER_TIPS: readonly TipDef[] = [
   { id: 'second-chapter', historical: true, by: 'liang', helper: 'budget',
@@ -124,6 +136,9 @@ export const TIPS: readonly TipDef[] = [
     title: S.T.tipWenjinduRoadTitle, body: S.T.tipWenjinduRoadBody,
     when: (s, slice) => s.turn >= 1 && wenjinduTrackCells(s, slice).length > 0,
     cells: wenjinduTrackCells, cellLabel: S.T.upgradeHere },
+  // zoning-and-redevelopment.md §6.3, lesson 1: the panel sends the player to a block, and the inspector explains it
+  { id: BLOCK_LESSON, title: S.T.tipBlockTitle, body: S.T.tipBlockBody, cellLabel: S.T.tipBlockCells,
+    when: (s) => builtBlock(s).length > 0, cells: builtBlock },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },

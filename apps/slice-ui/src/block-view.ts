@@ -1,0 +1,79 @@
+/**
+ * One zone read as a block (zoning-and-redevelopment.md §6.1): what is planned, what stands there, how much more may be
+ * built and what holds builders back. It reads the simulation's own figures and changes nothing.
+ */
+import {
+  cellsOfRuns, effectiveTier, floorAt, intensityOf, landTiers, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type Slice,
+} from '@sz/sim-core';
+import * as S from './strings.js';
+import type { L } from './strings.js';
+import { areaName, cellConstraint, constraintContext, isGrowthUse, zoneName, type CellConstraint } from './views.js';
+
+export interface FloorLine { use: L; built: number; building: number }
+export interface BlockView {
+  zone: number; name: L; area: L; hectares: number;
+  plan: L; density?: L;
+  onSite: FloorLine[]; estimated: boolean; mismatch?: L;
+  prepared?: { done: number; total: number };   // hectares, for a use that is built on
+  room?: { left: number; limit: number; full: boolean };
+  reason: L;
+  reserved?: true;                               // nobody builds here, so an empty site is not worth saying
+  here: { floor: FloorLine[]; limit?: number };  // the selected hectare alone
+}
+
+/** The floor each planned use is meant for; anything else standing there is worth a word. */
+const MEANT_FOR: Readonly<Record<string, readonly FloorUse[]>> = {
+  industrial: ['factory', 'dormitory', 'workshop', 'warehouse'], commercial: ['shop', 'dormitory', 'office'],
+  residential: ['residential_rental', 'residential_owner', 'dormitory'],
+};
+/** Less of the limit than this left, and the block counts as nearly full. */
+const NEARLY_FULL = 0.05;
+
+const lines = (s: GameState, cells: ReadonlySet<number>): { floor: FloorLine[]; uses: FloorUse[]; estimated: boolean } => {
+  const at = [...floorAt(s, cells)].sort((a, b) => b[1].built + b[1].building - a[1].built - a[1].building);
+  return { floor: at.map(([use, x]) => ({ use: S.FLOOR_USE[use]!, built: x.built, building: x.building })),
+    uses: at.map(([use]) => use), estimated: at.some(([, x]) => x.estimated) };
+};
+
+export function blockView(s: GameState, slice: Slice, cell: number): BlockView | undefined {
+  const k = constraintContext(s, slice), z = k.zoneAt.get(cell);
+  if (!z) return undefined;
+  const cells = cellsOfRuns(z.runs, s.grid), all = lines(s, new Set(cells)), here = lines(s, new Set([cell]));
+  const v: BlockView = {
+    zone: z.id, name: zoneName(s, slice, z.id), area: areaName(s, z.area), hectares: cells.length,
+    plan: (z.housing === 'family' ? S.HOUSING_FOR.family : S.PLANNED_FOR[z.use])!,
+    onSite: all.floor, estimated: all.estimated, reason: S.BLOCK.open, here: { floor: here.floor },
+  };
+  if (z.protected) { v.reserved = true; v.reason = S.BLOCK.protected; return v; }
+  if (!isGrowthUse(z.use)) { v.reserved = true; v.reason = S.BLOCK.reserve; return v; }
+  v.density = S.INTENSITY[z.intensity ?? 'standard']!;
+  const meant = MEANT_FOR[z.use]!, other = all.uses.find((u) => !meant.includes(u));
+  if (other) v.mismatch = S.FLOOR_USE[other]!;
+
+  const G = slice.params.growth;
+  if (!G) return v;
+  const ready = k.developable.get(z.id) ?? [], tiers = landTiers(s);
+  const usable = cells.filter((c) => { const r = cellConstraint(s, slice, c).rung; return k.served.has(c) || (r !== 'unbuildable' && !k.spatial.roads.component.has(c)); });
+  v.prepared = { done: usable.filter((c) => k.served.has(c)).length, total: usable.length };
+  const landM2 = zoneLandM2(s, z, ready, k.land, G), left = zoneRoomM2(s, z, landM2, G);
+  const limit = Math.floor(landM2 * G.far[z.use] * intensityOf(G, z).far);
+  v.room = { left, limit, full: limit > 0 && left < limit * NEARLY_FULL };
+  if (k.served.has(cell)) {
+    v.here.limit = Math.floor(k.land(cell) * G.far[z.use] * intensityOf(G, { intensity: effectiveTier(z, tiers.get(cell)) }).far);
+  }
+
+  if (!ready.length) {
+    v.reason = v.prepared.done === 0 && usable.some((c) => k.spatial.frontage.has(c)) ? S.BLOCK.unprepared : S.BLOCK.noRoad;
+  } else if (v.room.full || left === 0) {
+    v.reason = v.prepared.done < v.prepared.total ? S.BLOCK.prepareMore : S.BLOCK.atLimit;
+  } else {
+    // the same ladder the cell inspector reads, over the land that is ready
+    const held = (rung: CellConstraint['rung']) => ready.some((c) => cellConstraint(s, slice, c).rung === rung);
+    if (held('utility')) v.reason = S.BLOCK.power;
+    else if (held('low_demand')) {
+      v.reason = z.use === 'industrial' ? S.BLOCK.fewFirms : z.use === 'commercial' ? S.BLOCK.fewShoppers
+        : z.housing === 'family' ? S.BLOCK.noFamilies : S.BLOCK.bedsEnough;
+    }
+  }
+  return v;
+}
