@@ -90,7 +90,7 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 
 **The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. These are design roads, not alignments of the time. The cautious and aggressive plans have no third plan yet: the cautious player is recalled in 1984, and the aggressive one builds little after 1987.
 
-**What the run gives** (seed 1): 265,000 residents at the end of 1987, 357,000 at the end of 1991 (1.35 times; the record is 2.0). Output per person is ¥12,200 against ¥11,300.
+**What the run gives** (seed 1): 247,000 residents at the end of 1987, 363,000 at the end of 1991 (1.47 times; the record is 2.0). Output per person is ¥12,800 against ¥11,300.
 
 **What holds it back: builders, then the crossings.** Industry and construction are 41% of output in 1991 where the record has 62%. Two limits sit behind each other:
 
