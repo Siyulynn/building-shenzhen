@@ -290,13 +290,19 @@ Each step leaves the game playable. A step is shown before it is felt.
 | 2 | Traffic is felt: slow roads limit jobs, services and deliveries; widening relieves them | Built |
 | 3a | Bus lines (§3.2, §4.3), and who has a bicycle | Built |
 | 3b | Better crossings (§3.1) | Shelved until a crossing holds traffic up, by the project owner on 2026-12-25 |
-| 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | Shelved until the game runs past 1984, by the project owner on 2026-12-25 |
+| 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | Shelved until the game runs past 1984, by the project owner on 2026-12-25. Measured again to the end of 1987: crossings still have room |
 
 **Limits measured before January 1984** (2026-12-25; figures in the [tuning log](../m6-tuning-log.md)):
 
 - **Crossings.** Only the old-town crossing goes over its limit, and widening the old-town track clears it.
 - **Gateways.** None passes 30% of its capacity. Goods fell short only where a narrow road led to the gateway, which today's freight rule already limits.
 - **Spring Festival.** The scripted city sends home about a fourteenth of the people the railway carried in an average month of 1983, so seats would run short only with an invented figure.
+
+**Measured again to January 1988** (same day; [tuning log](../m6-tuning-log.md)):
+
+- **Luohu is a third full.** What stops exports is the road: an area's goods all leave by one way, and an avenue carries 30,000 tonnes a month. In the historical run Shangbu reaches that in 1986. No player can widen an avenue, so new factories must go to other areas. The briefing and the Economy drawer say which road or crossing is full and what helps (`stuckGoods`).
+- **A second bridge at Wenjindu** (on record for 1984, `phase2.crossing.wenjindu_second_bridge.1984`) was tried with goods spilling over from a full crossing. It moved no result, so it waits for the chapter to January 1992, with Huanggang's goods yard (`phase2.crossing.huanggang.goods_1989`).
+- **Open:** 30,000 tonnes a month is about a tenth of what the traffic model lets an avenue carry. Raising it lifts 1987 output from 3.95 to 4.41 times 1983's, further past the record's 3.72, so growth needs tuning first.
 
 **Step 1** is [`traffic.ts`](../../../packages/sim-core/src/traffic.ts), gated by `params.traffic`, at the tail of tick step 9. It writes `state.traffic`. Next month's choice between bicycle and ride uses last month's times. Every number in `params.traffic` is a placeholder.
 

@@ -10,7 +10,7 @@ import {
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
-  gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
+  ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
@@ -1246,6 +1246,27 @@ export function freightView(s: GameState, slice: Slice) {
     return { area: a, capacity: p.capacity, ...(p.weakest !== undefined ? { weakest: [p.weakest % W, Math.floor(p.weakest / W)] as const } : {}) };
   }) : [];
   return { gateways, areas, hk: hk?.name as L | undefined };
+}
+
+/**
+ * Exports left behind last month and why (traffic-and-logistics §8): a crossing that took all it can, or areas whose
+ * one way out carries all it can. `widest`: that road is already the widest kind, so only other areas have room.
+ */
+export function stuckGoods(s: GameState, slice: Slice) {
+  const fc = freightContent(slice.params, slice.tick.network, slice.tick.gateways);
+  if (!fc) return undefined;
+  const out = fc.gateways.filter((g) => g.faces === 'hong_kong')
+    .map((g) => ({ g, tonnes: last(s.history.freightUnmet?.[`${g.id}:out`] ?? []) })).filter((x) => x.tonnes >= 1);
+  if (!out.length) return undefined;
+  const net = freightNetwork(s, fc), classes = roadClasses(s, fc.network), NEAR = 0.95;   // posts are whole, so a full road stays a little short
+  const moved = allocateFreight(fc, net, firmDemands(s, slice.params, fc, new Map(s.firms.filter((f) => isOpenFirm(f, s.date)).map((f) => [f, f.posted]))));
+  return { tonnes: out.reduce((n, x) => n + x.tonnes, 0),
+    gates: out.filter(({ g }) => moved.gateways.some((m) => m.gateway === g.id && m.dir === 'out' && m.demand >= NEAR * m.capacity)).map(({ g }) => g.name as L),
+    roads: moved.areas.flatMap((a) => {
+      const g = a.dir === 'out' ? out.find((x) => x.g.id === a.gateway)?.g : undefined, way = g && net.path(a.area, g);
+      return way?.weakest !== undefined && a.demand >= NEAR * way.capacity
+        ? [{ area: a.area, to: g!.name as L, widest: classes.get(way.weakest) === ROAD_CLASSES.at(-1) }] : [];
+    }) };
 }
 
 export function constraintContext(s: GameState, slice: Slice): ConstraintContext {
