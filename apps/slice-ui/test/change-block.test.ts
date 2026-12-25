@@ -2,14 +2,14 @@
  * zoning-and-redevelopment.md, step 2, as the player meets it: the density card's two prices, a block's shape, taking an
  * order back, drawing a park, and the lessons that go with them. The rules themselves are tested in sim-core.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { cellsOfRuns, cloneState, designateZone, type GameState } from '@sz/sim-core';
-import { loadSlice } from '../../cli/src/slice.js';
+import { loadSlice, play } from '../../cli/src/slice.js';
 import { blockView } from '../src/block-view.js';
-import { densityChoices, densityQuote, groundOffers, queuedFor } from '../src/change-block.js';
+import { densityChoices, densityQuote, groundOffers, queuedFor, useChoices, useQuote } from '../src/change-block.js';
 import { dequeue, newSession, type Session } from '../src/controller.js';
 import { initialUi, renderFlyout, renderInspector, type UiState } from '../src/render.js';
-import { applyPlan, planGesture } from '../src/tools.js';
+import { applyPlan, markPart, planGesture } from '../src/tools.js';
 import { tutorialView } from '../src/tutorial.js';
 import * as S from '../src/strings.js';
 
@@ -100,6 +100,75 @@ describe('changing a block\'s shape', () => {
     const { x, id } = block();
     x.state.floor = CELLS.map((cell) => ({ zone: id, cell, use: 'factory', firm: 1, m2: 100, building: 0 })) as never;
     expect(drag(x, id, 'trim', CELLS[0]!, CELLS[1]!).kind).toBe('refused');
+  });
+});
+
+describe('changing a block\'s use', () => {
+  let x: Session, id: number, cells: number[];           // the scripted city in October 1986, and its factory block with the most floor
+  beforeAll(() => {
+    const state = play(slice, { policy: 'historical_prologue', seed: 1, quarters: 31 }).final;
+    state.treasury = 50_000_000;
+    x = { ...base, state };
+    const floor = (z: number) => (state.floor ?? []).filter((r) => r.zone === z && r.use === 'factory' && !r.building).reduce((n, r) => n + r.m2, 0);
+    id = state.zones.filter((z) => z.use === 'industrial' && !z.protected).sort((a, b) => floor(b.id) - floor(a.id))[0]!.id;
+    cells = [...new Set(state.floor!.filter((r) => r.zone === id && r.use === 'factory' && !r.building).map((r) => r.cell))].slice(0, 1);
+  });
+  const mark = () => (markPart(x, id, [], at(cells[0]!), at(cells[0]!)) as { runs: never }).runs;
+  const flyout = (y: Session, change: UiState['opts']['change']) =>
+    renderFlyout({ slice, x: y, lang: 'en', ui: { ...initialUi(slice), tool: 'change', opts: { ...initialUi(slice).opts, change } } });
+
+  it('offers a free plan beside a paid move, and chooses neither', () => {
+    const q = useQuote(x, { zone: id, use: 'commercial', part: mark() })!;
+    expect(q.hectares).toBe(1);
+    expect(q.plan!.kind === 'actions' && q.plan!.preview.budget).toBe(0);
+    expect(q.move!.kind === 'actions' && q.move!.preview.compensation).toBe(q.quote!.yuan);
+    expect(q.quote!.firms).toBeGreaterThan(0);
+    expect(useQuote(x, { zone: id, use: 'residential' })!.move).toBeUndefined();
+
+    const html = flyout(x, { zone: id, use: 'commercial', part: mark() });
+    expect(html).toContain('data-move="0"');
+    expect(html).toContain('data-move="1"');
+    expect(html).not.toMatch(/class="choice sel"/);
+    expect(flyout(x, { zone: id })).not.toContain('data-act="changeQueue"');
+  });
+
+  it('queues the split, numbers what follows it, and takes it all back', () => {
+    const made = applyPlan(x, useQuote(x, { zone: id, use: 'commercial', part: mark() })!.move as never);
+    expect(made.queue).toEqual([{ type: 'change_use', zone: id, use: 'commercial', runs: mark(), convert: true }]);
+    expect(queuedFor(made, id)).toHaveLength(1);
+    const [px, py] = at(cells[0]!);
+    expect(renderInspector({ slice, x: made, lang: 'en', ui: { ...initialUi(slice), selected: { x: px, y: py } } })).not.toContain('data-act="changeOpen"');
+    const then = { ...made, queue: [...made.queue, { type: 'edit_zone' as const, zone: x.state.nextZoneId, intensity: 'low' as const }] };
+    expect(dequeue(then, 0).queue).toEqual([]);
+  });
+
+  it('marks only land in the block, and lists family flats apart from worker rooms', () => {
+    const far = x.state.zones.find((z) => z.id !== id)!, [y, x0] = far.runs[0]!;
+    expect(markPart(x, id, [], [x0, y], [x0, y])).toHaveProperty('what');
+    const uses = useChoices(x, id);
+    expect(uses.filter((u) => u.use === 'residential').map((u) => u.housing)).toEqual([undefined, 'family']);
+    expect(uses.find((u) => u.current)!.use).toBe('industrial');
+  });
+
+  it('teaches it only while shops lack room, and outlines factories that can move', () => {
+    const lessons = (state: GameState) => {
+      const seen: string[] = [];
+      for (;;) {
+        const tip = tutorialView({ ...x, state }, { ...initialUi(slice), briefing: false, tutorial: false, scrutinySeen: true, sezReported: true, guidanceMode: 'full', seenTips: seen }, slice);
+        if (!tip?.tip || tip.tip === 'convert') return tip;
+        seen.push(tip.tip);
+      }
+    };
+    expect(lessons(x.state)).toBeUndefined();            // plenty of shop land
+    const short = cloneState(x.state), shops = short.zones.filter((z) => z.use === 'commercial');
+    for (const z of shops.slice(1)) z.use = 'reserve';
+    const keep = shops[0]!.id;
+    for (const b of short.blocks) b.cohorts = b.cohorts.filter((c) => c.archetype !== 'shop_market');
+    short.servicedLand = short.servicedLand.filter(([yy, a, b]) => !cellsOfRuns(shops[0]!.runs, short.grid).some((c) => Math.floor(c / W) === yy && c % W >= a && c % W <= b));
+    const tip = lessons(short)!;
+    expect(short.zones.some((z) => z.id === keep)).toBe(true);
+    expect(tip.title).toBe(S.T.tipConvertTitle);
+    expect(tip.cells!.length).toBeGreaterThan(0);
   });
 });
 

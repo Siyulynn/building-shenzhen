@@ -12,9 +12,10 @@
 import type { Session } from './controller.js';
 import type { UiState } from './render.js';
 import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
+import { cityContent, shopDemand } from './change-block.js';
 import { blockView } from './block-view.js';
 import { creditView, crewsView, isGrowthUse, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
-import { buildPrices, cellsOfRuns, avenueAt, HIGH_INTENSITY_KEY, landmarkOpenCells, liveOrder, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, HIGH_INTENSITY_KEY, landmarkOpenCells, liveOrder, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -121,6 +122,26 @@ function fullBlock(s: GameState, slice: Slice): number | undefined {
   fullest.set(s, { zone });
   return zone;
 }
+/** While shops lack room that customers would fill: the factory block nearest the shops whose firms have somewhere to go. */
+const SHORT_OF_SHOPS_M2 = 5000;
+const candidates = new WeakMap<GameState, { zone: number | undefined }>();
+function convertible(s: GameState, slice: Slice): number | undefined {
+  const known = candidates.get(s);
+  if (known) return known.zone;
+  const find = () => {
+    const shops = s.zones.filter((z) => z.use === 'commercial');
+    if (!shops.length) return undefined;
+    const d = shopDemand(s, slice);
+    if (d.wanted < SHORT_OF_SHOPS_M2 || d.room * 2 > d.wanted) return undefined;
+    const mid = (z: GameState['zones'][number]) => { const c = zoneXY(s, z.id); return [0, 1].map((k) => c.reduce((n, p) => n + p[k]!, 0) / c.length); };
+    const near = (z: GameState['zones'][number]) => { const [ax, ay] = mid(z); return Math.min(...shops.map(mid).map(([bx, by]) => Math.hypot(ax! - bx!, ay! - by!))); };
+    return s.zones.filter((z) => z.use === 'industrial' && !z.protected).sort((a, b) => near(a) - near(b))
+      .find((z) => { const q = conversionQuote(s, z.id, cityContent(slice)); return !!q?.firms && !q.shortM2; })?.id;
+  };
+  const zone = find();
+  candidates.set(s, { zone });
+  return zone;
+}
 /** Who explains a block, now that the player looks at one with something on it; nobody once it has been read. */
 export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'blockHelp' | 'tutorial'>, built: boolean): AdvisorId | undefined {
   const first = ui.guidanceMode === 'full' && !ui.tutorial && built && !ui.seenTips.includes(BLOCK_LESSON);
@@ -175,6 +196,9 @@ export const TIPS: readonly TipDef[] = [
   { id: 'park-open', title: S.T.tipParkOpenTitle, body: S.T.tipParkOpenBody, when: (s) => !!s.parkLand?.length },
   { id: 'denser', title: S.T.tipDenserTitle, body: S.T.tipDenserBody, cellLabel: S.T.tipDenserCells,
     when: (s, slice) => fullBlock(s, slice) !== undefined, cells: (s, slice) => zoneXY(s, fullBlock(s, slice)) },
+  // zoning-and-redevelopment.md §4.3: compare changing the plan with moving the factories out
+  { id: 'convert', title: S.T.tipConvertTitle, body: S.T.tipConvertBody, cellLabel: S.T.tipConvertCells,
+    when: (s, slice) => convertible(s, slice) !== undefined, cells: (s, slice) => zoneXY(s, convertible(s, slice)) },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },

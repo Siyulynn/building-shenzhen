@@ -26,8 +26,8 @@ import {
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
-import { densityQuote, groundOffers } from './change-block.js';
-import { BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
+import { densityQuote, groundOffers, useQuote } from './change-block.js';
+import { markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
 import { BLOCK_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { PLACEMENT, T } from './strings.js';
@@ -40,7 +40,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
-import { MAX_LINE_FLEET } from '@sz/sim-core';
+import { type CellRuns, MAX_LINE_FLEET } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -81,6 +81,7 @@ let hoverPlan: Plan | null = null;                       // R13 B3: a structure'
 let cursor = { x: 0, y: 0 };
 let briefingShown = false, decisionsShown = false;  // reset a modal's scroll only when it opens
 let lastDrawer: DrawerId | null = null;             // R13 A2: keep the drawer's scroll while the same drawer stays open
+let focusedTip: string | undefined;
 let tutorialFocusStep = -1;                        // centre the starter block once when its step opens
 // R12: the title screen opens first; the Game menu saves and loads in play
 let menu: MenuPage | null = 'home';
@@ -90,6 +91,8 @@ let menuNote: MenuNote | undefined;
 const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.cell[0] === c.x && s.cell[1] === c.y);
 const view = (): View => ({ slice, x, ui, lang, historical: historical ?? undefined,
   selectedSite: ui.selected ? siteAt(ui.selected) : undefined });
+/** Tools that work on one block, opened from its panel. */
+const OWN_PANEL = (t: Tool) => t === 'shape' || t === 'change';
 const isBuildTool = (t: Tool) => BUILD_TOOLS.includes(t);
 /** R13 B3: the single-click structure tools get a hover ghost and a pre-click card. */
 const isStructureTool = (t: Tool) => t === 'power' || t === 'station' || t === 'facility';
@@ -123,6 +126,8 @@ function clearBuildRefusal(): void {
   x = rest;
 }
 
+/** A gesture that marks nothing new: its first cell again. */
+const markedGesture = (part: CellRuns) => { const at: XY = [part[0]![1], part[0]![0]]; return { tool: 'change' as const, from: at, to: at }; };
 const zoneAt = (c: { x: number; y: number }) => x.state.zones.find((z) => z.runs.some(([y, a, b]) => y === c.y && c.x >= a && c.x <= b))?.id;
 const cleared = (y: Session): Session => { const { error: _error, ...rest } = y; return rest; };
 function gesture(from: Cell, to: Cell, done: boolean): void {
@@ -134,6 +139,14 @@ function gesture(from: Cell, to: Cell, done: boolean): void {
     const stops = toggleStop(x, ui.opts.stops ?? [], [to.x, to.y]);
     if (stops) ui.opts.stops = stops;
     x = stops ? cleared(x) : { ...x, error: { what: T.busNoRoad } };
+    render();
+    return;
+  }
+  if (ui.tool === 'change' && done && ui.opts.change) {   // a drag marks a part; nothing is ordered until a card is chosen
+    draft = null;
+    const m = markPart(x, ui.opts.change.zone, ui.opts.change.part ?? [], [from.x, from.y], [to.x, to.y]);
+    x = 'what' in m ? { ...x, error: { what: m.what } } : cleared(x);
+    if ('runs' in m) ui.opts.change = { ...ui.opts.change, part: m.runs };
     render();
     return;
   }
@@ -409,7 +422,7 @@ function render(): void {
   show('inspector', fixed && plan ? renderReview(plan, v, {
     tool: fixed.tool, points: fixed.points, ...(fixed.attach ? { attach: fixed.attach } : {}),
     choices: fixed.tool === 'station' ? roadChoices(x, fixed.points[0]!).length : 0, changed: changedQuote,
-  }) : review === null && !editor && ui.tool !== 'shape' ? renderInspector(v) : '');   // the shape tool needs the map its panel would cover
+  }) : review === null && !editor && !OWN_PANEL(ui.tool) ? renderInspector(v) : '');   // these tools need the map its panel would cover
   const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
   if (cellFold && cellOpen) cellFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
@@ -462,7 +475,9 @@ function render(): void {
   briefingShown = briefingOn; decisionsShown = ui.decisions;
   $('dim').style.display = briefingOn || ui.decisions ? 'block' : 'none';
   const tutCells = (tut?.tip === BLOCK_LESSON && ui.selected ? undefined : tut?.cells)?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan,
+  // the part of a block marked for another use stays lit while its cards are open
+  const marked = ui.tool === 'change' && ui.opts.change?.part?.length ? planGesture(x, { ...ui.opts }, markedGesture(ui.opts.change.part)) : null;
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked,
     ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
@@ -476,7 +491,7 @@ function render(): void {
   adapter.setScene(scene);
   adapter.setPointMode(!!editor);
   adapter.setDrawMode(!draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn');
-  adapter.setZoneMode((ui.tool === 'zone' || ui.tool === 'shape') && x.mode === 'turn');
+  adapter.setZoneMode((ui.tool === 'zone' || OWN_PANEL(ui.tool)) && x.mode === 'turn');
   if (draft?.suspended || opening || fixed) {
     document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
       '#rail button, #flyout button, #flyout select, #flyout input, [data-act="submit"], [data-act="showGap"], [data-act="tutorialBlock"]',
@@ -489,6 +504,9 @@ function render(): void {
     tutorialFocusStep = 3;
   }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
+  // the factories this lesson outlines may lie under its own panel or off the map: bring them into view, once
+  if (tut?.tip === 'convert' && tut.cells && focusedTip !== tut.tip && !inCity) map.centerOn(tut.cells, innerWidth * .42, innerHeight * .42, 12);
+  focusedTip = tut?.tip;
   placePreview(editor ? null : plan);
   const verdict = renderVerdict(v);
   if (verdict === undefined || menu || gameMenu || ui.inspectVerdict) $('verdict').style.display = 'none';
@@ -779,6 +797,22 @@ document.addEventListener('click', (e) => {
       if (zone) { setEditor(null); draft = null; ui.drawer = null; delete ui.density; ui.tool = 'shape'; ui.opts.shape = { zone, mode: 'add' }; }
       break;
     }
+    case 'changeOpen': {
+      const zone = ui.selected && zoneAt(ui.selected);
+      if (zone) { setEditor(null); draft = null; ui.drawer = null; delete ui.density; ui.tool = 'change'; ui.opts.change = { zone }; }
+      break;
+    }
+    case 'changeTo': if (ui.opts.change) { const { housing: _h, ...rest } = ui.opts.change; ui.opts.change = { ...rest, use: d.use as LandUse, ...(d.for ? { housing: d.for as HousingFor } : {}) }; } break;
+    case 'changeAll': if (ui.opts.change) { const { part: _part, ...rest } = ui.opts.change; ui.opts.change = rest; } break;
+    case 'changePart': if (ui.opts.change) ui.opts.change = { ...ui.opts.change, part: [] }; break;
+    case 'changeQueue': {
+      const q = ui.opts.change && useQuote(x, ui.opts.change), plan = d.move === '1' ? q?.move : q?.plan;
+      if (plan) x = applyPlan(cleared(x), plan);
+      ui.tool = 'select';
+      delete ui.opts.change;
+      break;
+    }
+    case 'changeDone': ui.tool = 'select'; delete ui.opts.change; break;
     case 'shapeMode': if (ui.opts.shape) ui.opts.shape = { ...ui.opts.shape, mode: d.mode as 'add' | 'trim' }; break;
     case 'shapeDone': ui.tool = 'select'; delete ui.opts.shape; break;
     case 'busNewFleet': ui.opts.fleet = Math.max(1, Math.min(MAX_LINE_FLEET, (ui.opts.fleet ?? 3) + Number(d.d))); break;
@@ -821,7 +855,7 @@ document.addEventListener('click', (e) => {
     case 'toMap': leaveBriefing(); break;
     case 'inspectMap': ui.inspectVerdict = true; ui.drawer = null; ui.decisions = false; ui.briefing = false; break;
     case 'showVerdict': ui.inspectVerdict = false; break;
-    case 'unselect': ui.selected = null; delete ui.density; if (ui.tool === 'shape') ui.tool = 'select'; break;
+    case 'unselect': ui.selected = null; delete ui.density; if (OWN_PANEL(ui.tool)) ui.tool = 'select'; break;
     case 'tutorialNext': ui.tutorial = true; ui.tutorialStep = 1; break;
     case 'tutorialBlock':
       x = applyPlan(x, planGesture(x, ui.opts, { tool: 'zone', from: STARTER_FROM, to: STARTER_TO }));
@@ -961,7 +995,7 @@ document.addEventListener('keydown', (e) => {
     if (!unanswered(x).length) ui.decisions = false;
     else return;                                         // R13: a must-answer modal locks the Escape key
   }
-  else if (ui.tool === 'shape') ui.tool = 'select';
+  else if (OWN_PANEL(ui.tool)) ui.tool = 'select';
   else if (ui.drawer) ui.drawer = null;
   else if (ui.briefing) leaveBriefing();
   else if (ui.selected) { ui.selected = null; delete ui.accessStart; }

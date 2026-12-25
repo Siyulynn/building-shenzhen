@@ -233,6 +233,24 @@ export const DENSITY = {
   unlock: l('还没开放', 'Not open yet'),
 } as const;
 /** zoning-and-redevelopment.md §4.4: a block's shape. */
+/** zoning-and-redevelopment.md §4.3: a new plan for a block, and moving its factories out. */
+export const CHANGE = {
+  open: l('改用途', 'Change use'), to: l('改成什么？', 'What should it be?'), now: l('现在', 'now'), howMuch: l('改多少？', 'How much of it?'),
+  all: l('整块', 'All of it'), part: l('只改一部分', 'Only a part'), dragHint: l('在这块地里拖着圈，可以圈几次。', 'Drag inside the block. You can drag more than once.'),
+  picked: l('公顷已圈出', 'hectares marked'), again: l('重新圈', 'Start over'), notHere: l('只能在这块地里圈', 'Drag inside this block'), busy: l('这里正在施工，等完工再改', 'Works are under way here. Wait until they are done'),
+  planOnly: l('只改规划', 'Plan only'), ownBlock: l('划成单独一块', 'Make it a block of its own'), move: l('请工厂搬走', 'Move the factories out'),
+  planDoes: l('楼都留着，厂照开。以后新盖的才按新规划来。', 'Every building stays and every factory runs on. Only what is built from now on follows the new plan.'),
+  splitDoes: l('用途不变。分开以后可以单独改密度、改用途。', 'Its use stays the same. After that you can change its density or its use by itself.'),
+  firms: l('家工厂', 'factories'), jobs: l('个工位', 'jobs'), goTo: l('搬去', 'move to'), more: l('等地', 'and others'),
+  shut: l('停工至少', 'Shut for at least'), months: l('个月', 'months'),
+  shops: l('商铺', 'of shops'), after: l('大约', 'open in about'), toAbout: l('到', ' to '), rooms: l('宿舍不动，工人照住。', 'The workers\' rooms stay.'),
+  slower: l('要等多久，看施工队忙不忙。', 'How long depends on how busy the builders are.'),
+  short: l('平整好的工业用地还差', 'Prepared factory land is short by'), shortFix: l('先在别处平整工业用地，或者少改一点。', 'Prepare factory land somewhere else first, or mark a smaller part.'),
+  tooDear: l('比手上的钱还多。', 'This is more than you have.'),
+  customers: l('客人还撑得起多少商铺：', 'Shops the customers can still fill:'), empty: l('再多就空着。', 'The rest would stand empty.'),
+  roomElsewhere: l('现有商业区还能盖：', 'Room left in your shop blocks:'), stillBuilding: l('家还在盖的厂会留下。', 'factories still going up will stay.'),
+  close: l('先不改', 'Not now'), nothing: l('这里没有开着的工厂。', 'There is no open factory here.'),
+} as const;
 export const SHAPE = {
   open: l('改形状', 'Edit shape'), add: l('加地', 'Add land'), trim: l('减地', 'Trim land'), done: l('改好了', 'Done'),
   addHint: l('从这块地的边上往外拖。只有连着的空地会加进来，不花钱。', 'Drag outward from the edge of the block. Only free land that touches it joins, and it costs nothing.'),
@@ -281,7 +299,7 @@ export const WORK_STAGE: Readonly<Record<string, L>> = {
 };
 export const TOOL: Readonly<Record<string, L>> = {
   select: l('查看', 'Inspect'), road: l('道路', 'Roads'), zone: l('规划', 'Zones'), service: l('平整土地', 'Form site'),
-  shape: l('改形状', 'Edit shape'), erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
+  shape: l('改形状', 'Edit shape'), change: l('改用途', 'Change use'), erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
   bus: l('公交', 'Buses'),
 };
 /** What each tool does, shown in its flyout. */
@@ -292,6 +310,7 @@ export const TOOL_HINT: Readonly<Record<string, L>> = {
   zone: l('拖出一个矩形：划区并安排三通一平', 'Drag a rectangle: zone it and order its site formation'),
   service: l('点击区块安排三通一平；拖动只平整拖过的格', 'Click a zone to order its site formation; drag to form only the cells you drag over'),
   shape: l('拖画来增减这块地', 'Drag to add land to the block or trim it'),
+  change: l('选新用途，可以只改一部分', 'Pick a new use for the block, or for part of it'),
   erase: l('点击撤销未开工的工程或本回合的指令', "Click to cancel unstarted work or this turn's orders"),
   power: l('点击与道路共边的空格（斜角不算）。路未建成也可排队，待路建成后开工。变电站只沿道路向附近区块配电，不发电。',
     'Click a cell beside a road (side, not corner). You can queue now and wait for the road to be built. A substation distributes power along roads to nearby zones but generates none.'),
@@ -899,6 +918,10 @@ export const T = {
   unlockIntensity: l('高强度开发', 'High intensity'),
   unlockParks: l('划公园', 'Drawing parks'),
   // zoning-and-redevelopment.md §6.3: the lessons on parks and on density
+  tipConvertTitle: l('商铺没地方开了', 'The shops have run out of room'),
+  tipConvertBody: l('商业区都盖满了，客人还排在门外。不一定要去找空地：点一下圈出来的工厂，按“改用途”，选“商铺”，也可以只圈一部分。只改规划不花钱，厂也照开；出钱请工厂搬走，旧厂房才腾得出来。两张卡都看看，再定。',
+    'The shop blocks are full and the customers are still queueing outside. You need not go looking for empty land. Click the factories I have outlined, press Change use and choose Shops; a part of the block will do. A new plan is free and closes nothing. Paying the factories to move is what empties the halls. Read both cards before you decide.'),
+  tipConvertCells: l('可以改成商铺的工厂', 'Factories that could make way'),
   tipParksTitle: l('给城里留块绿地', 'Leave the city some green'),
   tipParksBody: l('图上圈出来的是上步的荔枝园，盖了楼可就长不回来了。想留，点“规划”，选“公园”，照着圈拖过去。划在图上不花钱，铺路种树才花钱。不想留也行，这地盖厂也是好地，你定。',
     'I have outlined the lychee orchard at Shangbu. Build on it and those trees are gone for good. To keep it, choose Zones, then Park, and drag over the outline. The plan is free; the paths and planting are what you pay for. If you would rather have factories there, that is good ground too. Your call.'),
@@ -1006,7 +1029,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
-  PLANNED_FOR, FLOOR_USE, BLOCK, DENSITY, SHAPE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
+  PLANNED_FOR, FLOOR_USE, BLOCK, DENSITY, SHAPE, CHANGE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,
 };

@@ -48,6 +48,16 @@ describe('a new plan', () => {
     expect([zoneBuiltM2(s, id), s.firms, s.blocks, s.fiscal.obligations.length]).toEqual([built, base.firms, base.blocks, base.fiscal.obligations.length]);
   });
 
+  it('tells family flats from worker rooms, and drops the difference with the use', () => {
+    const s = copy(base);
+    apply(s, { type: 'change_use', zone: id, use: 'residential', housing: 'family' });
+    expect(zone(s, id).housing).toBe('family');
+    expect(() => apply(s, { type: 'change_use', zone: id, use: 'residential', housing: 'family' })).toThrow(/already/);
+    apply(s, { type: 'change_use', zone: id, use: 'residential' });
+    expect(zone(s, id).housing).toBeUndefined();
+    expect(() => apply(s, { type: 'change_use', zone: id, use: 'commercial', housing: 'family' })).toThrow();
+  });
+
   it('refuses parks, civic land, protected sites and a change to nothing', () => {
     const s = copy(base), before = JSON.stringify(s);
     expect(() => apply(s, { type: 'change_use', zone: id, use: 'industrial' })).toThrow(/already/);
@@ -119,6 +129,7 @@ describe('turning factories into shops', () => {
     apply(s, { type: 'change_use', zone: id, use: 'commercial', runs: runs(s, part(s)) });
     const made = s.zones.at(-1)!.id, before = JSON.stringify(s), q = conversionQuote(s, made, wc)!;
     expect(JSON.stringify(s)).toBe(before);
+    expect(q.queueMonths).toBeGreaterThan(q.shopMonths);      // October 1986: the builders have a queue
     expect(q.to.reduce((n, x) => n + x.firms, 0)).toBe(q.firms);
     apply(s, { type: 'change_use', zone: made, use: 'commercial', convert: true });
     expect(s.fiscal.obligations.at(-1)!.perMonth).toBe(q.yuan);

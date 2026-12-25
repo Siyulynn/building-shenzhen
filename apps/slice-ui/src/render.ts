@@ -17,7 +17,7 @@ import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type 
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { BLOCK_LESSON, blockLesson, pendingUnlocks, tutorialView } from './tutorial.js';
 import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-view.js';
-import { densityChoices, densityQuote, groundOffers, queuedFor, worksOn } from './change-block.js';
+import { densityChoices, densityQuote, groundOffers, queuedFor, sameUse, useChoices, useQuote, worksOn } from './change-block.js';
 import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
@@ -393,7 +393,7 @@ const GLYPH: Readonly<Record<Tool, string>> = {
   power: 'M14 2L4 14H11L9 22L20 9H13Z',
   station: 'M2 21V4H6V13L13 8V13L21 8V21ZM6 17H9M14 17H17',
   facility: 'M3 21H21M3 9L12 3L21 9ZM6 9V21M12 9V21M18 9V21',
-  shape: 'M4 4H20V20H4ZM8 12H16M12 8V16',
+  shape: 'M4 4H20V20H4ZM8 12H16M12 8V16', change: 'M4 8H18L14 4M20 16H6L10 20',
   bus: 'M4 4H20V17H4ZM4 11H20M12 4V11M7 17V20M17 17V20M7 14H8M16 14H17',
 };
 const toolIcon = (tool: Tool) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLYPH[tool]}"/></svg>`;
@@ -470,7 +470,7 @@ export function renderFlyout(v: View): string {
       <div class="muted">${t(review && k === 'road' ? R.bend : S.TOOL_HINT[k]!)}</div>
       <div class="hint gesture">${t(S.T.mapNavigationHint)}</div>`;
   } else if (BUILD_TOOLS.includes(k)) {
-    const drag = k === 'zone' || k === 'service' || k === 'shape';
+    const drag = k === 'zone' || k === 'service' || k === 'shape' || (k === 'change' && !!ui.opts.change?.part);
     body += `<div class="hint gesture">${t(drag ? S.T.mapGestureHint : S.T.mapNavigationHint)}</div>`;
   }
   body += `<label class="switch"><input type="checkbox" data-ui="details" ${ui.details ? 'checked' : ''}> ${t(S.T.showDetails)}</label>`;
@@ -560,6 +560,7 @@ export function renderFlyout(v: View): string {
     }
   }
   else if (k === 'bus') body += busPanel(v);
+  else if (k === 'change' && ui.opts.change) body = renderChangeUse(v, ui.opts.change);
   else if (k === 'shape' && ui.opts.shape) {
     const { mode, zone } = ui.opts.shape, z = v.x.state.zones.find((q) => q.id === zone);
     body = `${z ? `<b>${t(zoneName(v.x.state, slice, zone))}</b>` : ''}<div class="opts">${(['add', 'trim'] as const).map((m) =>
@@ -758,6 +759,41 @@ function renderBlock(v: View, b: BlockView): string {
     </dl>${change.offers}${who ? '' : `<button class="quiet" data-act="blockHelp">${t(B.help)}</button>`}`;
 }
 
+/** §4.3 there: another use for a block or a marked part of it. Both prices stand side by side, and nothing is chosen for the player. */
+function renderChangeUse(v: View, o: NonNullable<View['ui']['opts']['change']>): string {
+  const { x, slice } = v, t = tx(v.lang), C = S.CHANGE, zh = v.lang === 'zh', gap = zh ? '' : ' ', z = x.state.zones.find((q) => q.id === o.zone);
+  if (!z) return '';
+  const q = useQuote(x, o), part = o.part !== undefined, m2 = (n: number) => `${num(n)} m²`, choices = useChoices(x, z.id);
+  const uses = choices.map((c) => {
+    const label = t(c.housing === 'family' ? S.HOUSING_FOR.family! : S.PLANNED_FOR[c.use]!), on = o.use === c.use && o.housing === c.housing;
+    return c.lock ? lockedButton(c.lock, v.lang, label) : `<button data-act="changeTo" data-use="${c.use}"${c.housing ? ` data-for="${c.housing}"` : ''} aria-pressed="${on}" class="${on ? 'sel' : ''}"
+      style="border-left:6px solid rgba(${USE_COLOR[c.use]!.slice(0, 3).join(',')})">${label}${c.current ? ` · ${t(C.now)}` : ''}</button>`;
+  }).join('');
+  const same = sameUse(z, o.use, o.housing);
+  const card = (move: boolean, p: Plan, title: L, price: string, says: string) => `<button class="choice" data-act="changeQueue" data-move="${move ? 1 : 0}" ${p.kind === 'actions' ? '' : 'disabled'}>
+    <b>${t(title)}</b><strong>${price}</strong>${says}</button>`;
+  const line = (s: string, bad = false) => `<span${bad ? ' class="down"' : ''}>${s}</span>`;
+  let cards = '';
+  if (q?.plan) cards += card(false, q.plan, same ? C.ownBlock : C.planOnly, '¥0', line(t(q.plan.kind === 'refused' ? q.plan.what : same ? C.splitDoes : C.planDoes), q.plan.kind === 'refused'));
+  if (q?.move && q.quote) {
+    const k = q.quote, to = k.to.slice(0, 2).map((d) => t(zoneName(x.state, slice, d.zone))).join(zh ? '、' : ', ') + (k.to.length > 2 ? `${gap}${t(C.more)}` : '');
+    cards += card(true, q.move, C.move, yuan(k.yuan), k.shortM2 > 0
+      ? line(`${t(C.short)} ${m2(k.shortM2)}`, true) + line(t(C.shortFix))
+      : (q.tooDear ? line(t(C.tooDear), true) : '') + line(`${num(k.firms)}${gap}${t(C.firms)}${zh ? '（' : ' ('}${num(k.jobs)}${gap}${t(C.jobs)}${zh ? '）' : ') '}${t(C.goTo)}${gap}${to}${zh ? '。' : '.'}`)
+        + line(`${t(C.shut)} ${num(k.closedMonths)}${gap}${t(C.months)}${zh ? '。' : '.'}`)
+        + line(`${m2(k.m2)}${gap}${t(C.shops)}${zh ? '，' : ', '}${t(C.after)} ${num(k.shopMonths)}${k.queueMonths > k.shopMonths ? `${t(C.toAbout)}${num(k.queueMonths)}` : ''}${gap}${t(C.months)}${zh ? '后开门。' : '.'}`) + line(t(C.rooms)));
+  }
+  const demand = q && o.use === 'commercial' && z.use !== 'commercial' ? `<div class="hint use-demand">${t(C.customers)} ${m2(Math.floor(q.shops.wanted))}${zh ? '。' : '. '}${t(C.empty)}
+    ${q.shops.room > 0 ? `${t(C.roomElsewhere)} ${m2(q.shops.room)}${zh ? '。' : '.'}` : ''}</div>` : '';
+  return `<div class="change-use"><b>${t(zoneName(x.state, slice, z.id))}</b>
+    <div class="muted">${t(C.howMuch)}</div><div class="opts"><button data-act="changeAll" class="${part ? '' : 'sel'}" aria-pressed="${!part}">${t(C.all)} · ${num(z.cellCount)} ${t(S.BLOCK.hectares)}</button>
+      <button data-act="changePart" class="${part ? 'sel' : ''}" aria-pressed="${part}">${t(part && q?.hectares ? C.again : C.part)}</button></div>
+    ${part ? `<div class="mark">${q?.hectares ? `<b>${num(q.hectares)}${gap}${t(C.picked)}</b> ` : ''}${t(C.dragHint)}</div>` : ''}
+    <div class="muted">${t(C.to)}</div><div class="opts">${uses}</div>${lockNote(choices.map((c) => c.lock), v.lang)}
+    ${demand}${cards ? `<div class="choices">${cards}</div>` : ''}${q?.move && q.quote && !q.quote.shortM2 ? `<div class="hint">${t(C.slower)}${q.quote.building ? ` ${num(q.quote.building)}${gap}${t(C.stillBuilding)}` : ''}</div>` : ''}
+    <button class="quiet" data-act="changeDone">${t(C.close)}</button></div>`;
+}
+
 /** zoning-and-redevelopment.md §6.2: what the player may do here, each with its price and nothing chosen for them. */
 function renderChange(v: View, b: BlockView): { orders: string; offers: string; card?: string } {
   const { x, ui } = v, t = tx(v.lang), B = S.BLOCK, D = S.DENSITY, zh = v.lang === 'zh';
@@ -771,9 +807,11 @@ function renderChange(v: View, b: BlockView): { orders: string; offers: string; 
     + (queued.length ? `<div class="block-now"><b>${t(B.thisTurn)}</b>${queued.map((q) => `<div>${t(q.label)} <button class="quiet" data-act="dequeue" data-k="${q.index}">${t(B.undo)}</button></div>`).join('')}</div>` : '');
   const offers = queued.length ? '' : groundOffers(x, z.id).map((o) => `<button class="offer" data-act="ground" data-kind="${o.kind}">${t(o.kind === 'park' ? B.layOut : o.kind === 'raise' ? B.raise : B.prepare)}
     <span>${price(o.plan)} · ${months(o.plan.preview.months)}</span></button>`).join('');
-  const choices = densityChoices(x, z.id), changing = queued.some((q) => { const a = x.queue[q.index]!; return a.type === 'edit_zone' && a.intensity !== undefined; });
+  const reused = queued.some((q) => x.queue[q.index]!.type === 'change_use');
+  const choices = densityChoices(x, z.id), changing = reused || queued.some((q) => { const a = x.queue[q.index]!; return a.type === 'edit_zone' && a.intensity !== undefined; });
   const buttons = `<div class="block-acts">${choices.length && !changing ? `<button data-act="density">${t(D.open)}</button>` : ''}
-    <button data-act="shapeOpen">${t(S.SHAPE.open)}</button></div>`;
+    ${choices.length && !reused ? `<button data-act="changeOpen">${t(S.CHANGE.open)}</button>` : ''}
+    ${reused ? '' : `<button data-act="shapeOpen">${t(S.SHAPE.open)}</button>`}</div>`;
   if (ui.density && choices.length && !changing) {
     const picked = ui.density === 'open' ? undefined : ui.density, q = picked && densityQuote(x, z.id, picked);
     const tiers = choices.map((c) => (c.lock ? lockedButton(c.lock, v.lang, t(S.INTENSITY[c.tier]!))

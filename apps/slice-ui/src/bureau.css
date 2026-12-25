@@ -216,6 +216,11 @@
 #inspector .offer{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:6px;text-align:left}
 #inspector .offer span{white-space:nowrap}
 #inspector .density{margin:4px 0 8px;padding:7px 8px;border:1px solid var(--rule)}
-#inspector .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:6px 0}
-#inspector .choice{display:flex;flex-direction:column;gap:4px;align-items:flex-start;height:auto;padding:7px 8px;text-align:left;white-space:normal;font-size:12px}
-#inspector .choice strong{font-size:17px}
+#inspector .choices,#flyout .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:6px 0}
+#inspector .choice,#flyout .choice{display:flex;flex-direction:column;gap:4px;align-items:flex-start;height:auto;padding:7px 8px;text-align:left;white-space:normal;font-size:12px}
+#inspector .choice strong,#flyout .choice strong{font-size:17px}
+#flyout:has(.change-use){width:430px}
+#flyout .change-use{font-size:13px}
+#flyout .change-use .muted{margin-top:8px}
+#flyout .change-use .mark{margin:6px 0}
+#flyout .change-use .use-demand{display:block;margin:6px 0}

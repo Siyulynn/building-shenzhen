@@ -3,24 +3,26 @@
  * paying the factories that stand there to move so their halls become shops. Floor, firms and rooms follow the land they
  * stand on when a block is split. No draw.
  */
-import { USE_OF, type LandUse } from './enums.js';
+import { USE_OF, type HousingFor, type LandUse } from './enums.js';
 import { addObligation, buildPrices } from './fiscal.js';
 import { developableLand, zoneRoomM2, type GrowthContent } from './growth.js';
 import type { SliceParams } from './params.js';
 import { liveOrder } from './works.js';
 import type { BlockStock, CellRuns, Cohort, Firm, FloorRecord, FloorUse, GameState, Zone } from './state.js';
 import { archetypeParams, isOpen } from './systems/industry.js';
+import { cohortCrew, crewPool, pooledCohort } from './systems/projects.js';
 import { SimValidationError } from './validation.js';
-import { cellsOfRuns, checkHigh, runsOfCells, setCells, type AvenueAt } from './zones.js';
+import { cellsOfRuns, checkHigh, checkHousing, runsOfCells, setCells, type AvenueAt } from './zones.js';
 
 export interface ChangeUseContent extends GrowthContent { params: SliceParams }
-export type ChangeUse = { type: 'change_use'; zone: number; use: LandUse; runs?: CellRuns; convert?: true };
+export type ChangeUse = { type: 'change_use'; zone: number; use: LandUse; housing?: HousingFor; runs?: CellRuns; convert?: true };
 
 /** What turning a block's factories into shops takes, and what it does to them. */
 export interface ConversionQuote {
   firms: number; jobs: number; m2: number;                   // open factories that would move, and the floor that turns into shops
   yuan: number;                                              // what the city pays them to move, due next month
   shopMonths: number;                                        // until the shops open
+  queueMonths: number;                                       // to finish every building under way and this, with today's builders
   closedMonths: number;                                      // the longest any of them is shut, with builders to spare
   to: { zone: number; firms: number }[];                     // where they go
   shortM2: number;                                           // factory room still missing; above 0 nobody moves
@@ -50,17 +52,23 @@ function destinations(s: GameState, z: Zone, w: ChangeUseContent): { moves: Map<
   return { moves, shortM2 };
 }
 
+/** Crew-months left in every building that shares the city's builders. */
+const backlog = (s: GameState, p: SliceParams) => s.blocks.flatMap((b) => b.cohorts).filter((c) => c.stage === 'under_construction' && pooledCohort(c))
+  .reduce((n, c) => n + cohortCrew(c, p, s) * ((c.workTotal ?? 1) - (c.workDone ?? 0)), 0);
+
 /** The price and the consequences of converting a block, before anything is ordered. */
 export function conversionQuote(s: GameState, zone: number, w: ChangeUseContent): ConversionQuote | undefined {
   const z = s.zones.find((q) => q.id === zone), C = w.params.works?.convert;
   if (!z || !C || !w.params.growth) return undefined;
   const firms = movable(s, zone), { moves, shortM2 } = destinations(s, z, w);
+  const crewOf = (floor: number) => Math.ceil(floor * w.params.capacity.crew_per_m2);
   const m2 = firms.reduce((n, f) => n + f.floorM2, 0), to = new Map<number, number>();
   for (const q of moves.values()) to.set(q.id, (to.get(q.id) ?? 0) + 1);
   return {
     firms: firms.length, jobs: firms.reduce((n, f) => n + f.jobs, 0), m2,
     yuan: Math.round(m2 * C.move_yuan_per_m2 * buildPrices(s, w.params.works)),
-    shopMonths: C.shop_months, closedMonths: firms.reduce((n, f) => Math.max(n, archetypeParams(w.params, f.archetype).build_months), 0),
+    shopMonths: C.shop_months, queueMonths: Math.ceil((backlog(s, w.params) + firms.reduce((n, f) => n + crewOf(f.floorM2) * (C.shop_months + archetypeParams(w.params, f.archetype).build_months), 0))
+      / Math.max(1, crewPool(s, w.params))), closedMonths: firms.reduce((n, f) => Math.max(n, archetypeParams(w.params, f.archetype).build_months), 0),
     to: [...to].map(([id, n]) => ({ zone: id, firms: n })), shortM2,
     building: s.firms.filter((f) => f.zone === zone && f.sector === 'factory' && !isOpen(f, s.date)).length,
   };
@@ -184,9 +192,9 @@ export function applyChangeUse(s: GameState, a: ChangeUse, w: ChangeUseContent, 
     if (!cells.length || cells.some((c) => !own.has(c))) throw new Error(`zone ${z.id} doesn't hold those cells`);
     if (cells.length === own.size) throw new Error('name a part of the zone, or leave runs out for all of it');
     z = split(s, z, cells, avenueAt);
-  } else if (!a.convert && a.use === z.use) throw new Error(`zone ${z.id} is already ${a.use}`);
-  if (z.use !== a.use) delete z.housing;
+  } else if (!a.convert && a.use === z.use && (a.housing ?? 'workers') === (z.housing ?? 'workers')) throw new Error(`zone ${z.id} is already ${a.use}`);
   z.use = a.use;
+  if (checkHousing(a.housing, a.use) === 'family') z.housing = 'family'; else delete z.housing;
   if (a.convert) convert(s, z, w);
 }
 
