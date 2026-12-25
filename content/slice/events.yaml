@@ -1110,3 +1110,24 @@
     - { kind: credit_draw, option: accept_credit }                          # R13 C2: an optional bank draw
   claims:
     - { id: phase1.event.construction_corps_arrival, use: design_note }
+
+# ---- After the slice: the land west of Shangbu (docs/design/systems/new-land.md §4) ----
+
+- id: event.western_land_opens
+  name: { zh: 福田与沙河开放建设, en: Futian and Shahe open for building }
+  description:
+    zh: "总体规划印发，特区向西发展。福田的土地收回由市里自己开发，沙河一带也开始建设。从现在起可以在这两片土地上规划。那里的村民、农田和村落原本就在，现在一并计入全市人口。"
+    en: "The master plan is printed and the zone turns west. The city takes Futian back to develop itself, and building begins around Shahe. You can now plan on both. The villagers, fields and villages were there all along; from now on they count in the city's figures."
+  family: anchor
+  trigger: { date: 1986-02 }             # the plan's printing; the return of Futian is known only to the year
+  effects:
+    - { kind: open_area, area: 10 }
+    - { kind: open_area, area: 11 }
+  card:
+    interrupting: false
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  claims:
+    - { id: phase2.event.master_plan_1986.printed, use: anchor_date }
+    - { id: phase2.event.futian_hopewell_ended.1986, use: design_note }
+    - { id: phase2.event.oct_founding.1985, use: design_note }

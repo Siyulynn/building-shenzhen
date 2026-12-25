@@ -21,6 +21,7 @@ import { events, type EventContent } from './events.js';
 import { climate, reviews, type TargetContent } from './systems/reviews.js';
 import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
+import type { NewLand } from './newLand.js';
 import { traffic } from './traffic.js';
 import { applyBusAction, isBusAction } from './buses.js';
 import { freightContent, type Gateway } from './freight.js';
@@ -42,6 +43,7 @@ export interface TickContent {
   landcover?: LandCover;                         // R8a (§5.5): formation cost, compensation and bridges; buildable is its formable cells
   gateways?: readonly Gateway[];                 // R8d (§5.12): with params.freight and works.roads, freight limits firms and building
   gates?: ToolContent;                           // R9 (§5.8): the tool gates; without them nothing is gated
+  newLand?: NewLand;                             // new-land §4: the closed areas an event may open
   landmarks?: readonly Landmark[];               // R13 C2 (§5.3): named footprints an event may set aside
 }
 

@@ -142,7 +142,7 @@ Capacity arrives alongside (revision plan §4.5, §5.6): the county core of 200 
 | 8 | 蛇口工业区 Shekou Industrial Zone | 蛇口 + 招商 | **Card-only, the rival enclave** | lead |
 | 9 | 南头 Nantou | 南头 | **Card-only:** the old county town and its villages | lead |
 
-Areas 1–7 are contiguous and playable. Areas 8–9 form the western cluster, which appears in Phase 1 **only through cards**. It has no daily commuting to Luohu and no playable land. The land between the two clusters (present-day Futian and Nanshan) is locked.
+Areas 1–7 are contiguous and playable. Areas 8–9 form the western cluster, which appears in Phase 1 **only through cards**. It has no daily commuting to Luohu and no playable land. The land between the two clusters is locked. Since Phase 2 its Futian and Shahe parts are areas 10–11, `access: closed`: on the map, uncounted, and opened by an event after the slice ([new-land](new-land.md)).
 
 - **The card-only areas:** the player cannot zone, build or lease in areas 8–9 at any point in the slice.
   - **Shekou** (8) competes with the player for investors, and becomes an enclave when its industrial zone begins (§7).
@@ -240,7 +240,7 @@ The slice uses the schemas from the owning specs, switched to their Phase 1 subs
 **Phase-1-only state** (sketched here; moves to the pops and authority specs when they are written):
 ```ts
 interface SliceArea { id: number; key: string; name: LocalizedString; cells: Uint32Array;
-  access: 'playable' | 'card_only';                       // areas 8–9 are card_only; locked land is in no area
+  access: 'playable' | 'card_only' | 'closed';            // areas 8–9 are card_only, 10–11 closed (new-land.md); other locked land is in no area
   flag?: 'shekou_enclave';
   utilities: { waterCap: number; powerCap: number };    // from built mains and lines
   facilities: { schoolPlaces: number; clinicVisits: number; policePosts: number };
@@ -267,7 +267,7 @@ interface Sweep { until?: YM }  // active from its answer through until; the vis
 This section owns the shared types that no other spec defines yet. Each later milestone adds its own state module from its owning spec. M1 adds no fiscal, physical, leadership or pop state.
 
 **Content.**
-- **`content/slice/areas.yaml`:** one record per area, with `id`, `key`, `name: { zh, en }`, `access: playable | card_only`, an optional `flag`, and `proxy_subdistricts`, a list of whole present-day subdistrict names without 街道. The areas' roles stay in this spec. They are not stored there.
+- **`content/slice/areas.yaml`:** one record per area, with `id`, `key`, `name: { zh, en }`, `access: playable | card_only | closed`, an optional `flag`, and `proxy_subdistricts`, a list of whole present-day subdistrict names without 街道. The areas' roles stay in this spec. They are not stored there.
 - **`content/slice/scenario.yaml`:** `start` (a `YYYY-MM` month), `turns`, `months_per_turn`, and `claims` for the dates. The sim reads the start month and the turn count from here, so no year appears in code.
 - **`data/starts/slice_areas.json`:** compiled by `pipeline/m1_areas.py` (generated, versioned, PLAN §6.6). It holds:
   - `format` (1) and `generated_by`;

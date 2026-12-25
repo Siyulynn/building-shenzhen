@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "register_sha256": "e9f3da9d5bc51cc070761ccc3c1c704be1fb15284be2f1a75187347cf4707c74",
+  "register_sha256": "bc1e0ade0add6e00f9044c8cf752ffe7de45e8168f8623d3581a6a399b9afcba",
   "grid": {
     "width": 931,
     "height": 686,
@@ -250,6 +250,166 @@
       "landCell": [
         147,
         448
+      ]
+    },
+    "site.futian": {
+      "cell": [
+        346,
+        389
+      ],
+      "landCell": [
+        346,
+        389
+      ]
+    },
+    "site.tianmian": {
+      "cell": [
+        342,
+        380
+      ],
+      "landCell": [
+        342,
+        380
+      ]
+    },
+    "site.shangchiwei": {
+      "cell": [
+        351,
+        390
+      ],
+      "landCell": [
+        351,
+        390
+      ]
+    },
+    "site.xiachiwei": {
+      "cell": [
+        350,
+        394
+      ],
+      "landCell": [
+        350,
+        394
+      ]
+    },
+    "site.gangxia": {
+      "cell": [
+        335,
+        383
+      ],
+      "landCell": [
+        335,
+        383
+      ]
+    },
+    "site.huanggang": {
+      "cell": [
+        328,
+        395
+      ],
+      "landCell": [
+        328,
+        395
+      ]
+    },
+    "site.shixia": {
+      "cell": [
+        317,
+        401
+      ],
+      "landCell": [
+        317,
+        401
+      ]
+    },
+    "site.xinzhou": {
+      "cell": [
+        313,
+        396
+      ],
+      "landCell": [
+        313,
+        396
+      ]
+    },
+    "site.shawei": {
+      "cell": [
+        306,
+        403
+      ],
+      "landCell": [
+        306,
+        403
+      ]
+    },
+    "site.shazui": {
+      "cell": [
+        303,
+        407
+      ],
+      "landCell": [
+        303,
+        407
+      ]
+    },
+    "site.shangsha": {
+      "cell": [
+        296,
+        397
+      ],
+      "landCell": [
+        296,
+        397
+      ]
+    },
+    "site.xiasha": {
+      "cell": [
+        291,
+        395
+      ],
+      "landCell": [
+        291,
+        395
+      ]
+    },
+    "site.shangmeilin": {
+      "cell": [
+        324,
+        351
+      ],
+      "landCell": [
+        324,
+        351
+      ]
+    },
+    "site.xiameilin": {
+      "cell": [
+        316,
+        350
+      ],
+      "landCell": [
+        316,
+        350
+      ]
+    },
+    "site.baishizhou": {
+      "cell": [
+        232,
+        385
+      ],
+      "landCell": [
+        232,
+        385
+      ]
+    },
+    "site.shahe_settlement": {
+      "cell": [
+        234,
+        376
+      ],
+      "landCell": [
+        234,
+        376
       ]
     }
   }

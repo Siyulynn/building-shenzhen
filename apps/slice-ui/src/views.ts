@@ -14,6 +14,7 @@ import {
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
+  areaGrid,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
@@ -44,6 +45,8 @@ export const pct = (x: number) => `${(100 * x).toFixed(1)}%`;
 export const SHORT_AREA: Readonly<Record<number, L>> = {
   2: { zh: '罗湖口岸', en: 'Luohu crossing' },
   4: { zh: '黄贝岭', en: 'Huangbeiling' },
+  10: { zh: '福田', en: 'Futian' },
+  11: { zh: '沙河', en: 'Shahe' },
 };
 /** R11.2: the core-basin January 1984 design map, copied by pipeline/m3d_historical_zones.py. Reference only. */
 export interface HistoricalZone {
@@ -340,6 +343,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
       return [then(B.ordersStructure!, S.STRUCTURE[e.structure] ?? raw(e.structure)),
         ...(yuanCost !== undefined ? [lv(B.cost!, yuan(yuanCost))] : [])];
     }
+    case 'open_area': return [then(B.opensArea!, slice.init.areas.areas.find((a) => a.id === e.area)?.name ?? raw(`${e.area}`))];
     case 'buy_power': return [lv(B.buyPower!, `${num(n.kw ?? 0)} kW`)];
     default: { const never: never = e; return never; }
   }
@@ -885,6 +889,12 @@ export function areaValue(s: GameState, layer: OverlayLayer, area: number): numb
   return 0;
 }
 
+/** The buildable cells the player can use now: closed and card-only land is left out (new-land §2). */
+function openLand(s: GameState, slice: Slice): number[] {
+  const g = areaGrid(s);
+  return [...(slice.tick.buildable?.cells ?? [])].filter((c) => g[c]! >= 0);
+}
+
 export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Uint8ClampedArray {
   const { width: W, height: H } = s.grid;
   const px = new Uint8ClampedArray(W * H * 4);
@@ -896,7 +906,7 @@ export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Ui
     const lc = slice.tick.landcover;
     if (lc) for (let c = 0; c < lc.classOf.length; c++) { const k = landCoverAt(lc, c); if (k) px.set(LAND_COVER_COLOR[k], c * 4); }
   } else if (layer === 'buildable') {
-    paint(slice.tick.buildable?.cells ?? [], [150, 190, 120, 110]);
+    paint(openLand(s, slice), [150, 190, 120, 110]);
     paint(cellsOfRuns(s.servicedLand, s.grid), [60, 200, 120, 220]);
   } else if (layer === 'traffic') {
     for (const [c, x] of trafficByCell(s, slice.params, 'peak')) px.set(TRAFFIC_COLOR[trafficBand(Math.max(x.ratio, x.crossing?.ratio ?? 0))], c * 4);

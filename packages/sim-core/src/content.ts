@@ -11,6 +11,7 @@ import { compileLandCover, type LandCoverContent } from './landcover.js';
 import { parseYM } from './ym.js';
 import { compileLandmarks } from './landmarks.js';
 import { compilePrices } from './living.js';
+import { compileNewLand } from './newLand.js';
 import { validateParams, type SliceParams } from './params.js';
 import type { SaveContent } from './save.js';
 import { compileStartNetwork, compileStartSites, type StartNetwork, type StartSite } from './sites.js';
@@ -72,6 +73,8 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const precedents = compilePrecedents(parse(text.precedents), areas);
   const investors = compileInvestors(parse(text.investors), params);
   const landcover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
+  const start = parse(text.start) as StartContent;
+  const newLand = compileNewLand(areas, start, landcover);
   const landmarks = compileLandmarks(JSON.parse(text.historicalZones), areas);
   const fiscal = compileFiscal({ regimes: parse(text.regimes), projects: parse(text.projects), teams: parse(text.teams) }, params);
   const events = compileEvents(parse(text.events), params, investors, fiscal, landmarks);
@@ -87,8 +90,8 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   return {
     startSites,
     startNetwork: network,
-    init: { scenario: checkScenario(parse(text.scenario) as ScenarioContent, events), areas, start: parse(text.start) as StartContent, params, leaders, events },
-    tick: { precedents, investors, buildable, landcover, fiscal, events, targets, network, gateways, gates, landmarks },
+    init: { scenario: checkScenario(parse(text.scenario) as ScenarioContent, events), areas, start, params, leaders, events },
+    tick: { precedents, investors, buildable, landcover, fiscal, events, targets, network, gateways, gates, landmarks, newLand },
     params,
     content: {
       areas_sha256: areas.areas_sha256, params_sha256: hash(text.params), precedents_sha256: hash(text.precedents),

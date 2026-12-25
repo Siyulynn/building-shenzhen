@@ -12,6 +12,8 @@ import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMo
 import { readBundled } from './load.js';
 import xu from './xu.json';
 import geo from './terrain.json';
+// Futian and Shahe (new-land.md): the area's id and its label's cell, on the plain clear of the shore.
+const WEST_LABELS = [[10, 318, 372], [11, 240, 374]];
 const tr = (en, cn) => document.documentElement.lang.startsWith('zh') ? cn : en;
 export function prepareAtlas(scene, slice, modern) {
     const s = scene.state, W = s.grid.width, lc = slice.tick.landcover;
@@ -718,6 +720,8 @@ export function prepareAtlas(scene, slice, modern) {
             label({ zh: chiwan.name.zh, en: 'Chiwan' }, [chiwan.cell[0] + .5, chiwan.cell[1] + .5], 1, 'dot', ink, 3);
             label(SHORT_AREA[2], [386.5, 395.5], 1, 'port');
             pin('shenzhen_reservoir', 1);
+            for (let [id, x, y] of WEST_LABELS)
+                label(SHORT_AREA[id], [x, y], 2);
         }
         else if (compare) {
             for (let a of zones)
@@ -758,7 +762,7 @@ export function prepareAtlas(scene, slice, modern) {
             }
             pin('shenzhen_station', 1, 'station');
             label(SHORT_AREA[2], [386.5, 395.5], 1, 'port');
-            for (let [id, x, y] of [[7, 356, 369], [5, 374, 347], [4, 410, 370], [3, 376, 382]])
+            for (let [id, x, y] of [[7, 356, 369], [5, 374, 347], [4, 410, 370], [3, 376, 382], ...WEST_LABELS])
                 label(SHORT_AREA[id] || areas.find(a => a.id === id).name, [x, y], 2);
             pin('wenjindu_crossing', 1, 'port');
             pin('sungang_freight', 1, 'station');
@@ -766,6 +770,8 @@ export function prepareAtlas(scene, slice, modern) {
             if (scale > 11 && !modern) {
                 for (let id of ['shuibei', 'nigang', 'tianbei_upper', 'hubei', 'xiangxi', 'yumin', 'shenzhen_middle_school'])
                     pin(id, 0);
+                for (let a of slice.startSites)
+                    if (a.area >= WEST_LABELS[0][0]) label(siteName(a), [a.cell[0] + .5, a.cell[1] + .5], 0, 'dot');
             }
             if (scale > 11 && !modern)
                 label(site('county_offices').name, [378.5, 376.5], 1);

@@ -510,7 +510,7 @@ export const T = {
   noModifiers: l('没有。', 'None.'),
   // R11.1 (playtest revision): map framing, the map key, the readiness target and the guided opening
   mapKey: l('图例', 'Map key'), playableArea: l('可开发片区', 'Playable area'),
-  cardOnlyArea: l('仅卡片片区', 'Card-only area'), cardsOnly: l('仅卡片', 'cards only'),
+  cardOnlyArea: l('尚不能建设的片区', 'Area you cannot build in yet'), cardsOnly: l('仅卡片', 'cards only'), closedLand: l('尚未开放', 'not open yet'),
   cityBorder: l('市界', 'City limit'),
   farmlandBuildable: l('农田（可平整，有补偿）', 'Lowland farmland (buildable, compensated)'),
   notFormable: l('不可平整（划区时显示红色斜线）', 'Not formable (red stripes while zoning)'),
@@ -531,7 +531,7 @@ export const T = {
   zoomIn: l('放大', 'Zoom in'), zoomOut: l('缩小', 'Zoom out'),
   mapGestureHint: l('左键拖动建设 · 右键拖动平移 · 滚轮缩放', 'Drag to build · right-drag to pan · scroll to zoom'),
   mapNavigationHint: l('右键拖动平移 · 滚轮缩放', 'Right-drag to pan · scroll to zoom'),
-  outsidePlayable: l('不在七个可开发片区之内，请在片区内选格', 'Outside the seven playable areas — choose a cell inside one'),
+  outsidePlayable: l('不在已开放的片区之内，请在片区内选格', 'Outside the areas open for building — choose a cell inside one'),
   frontageIfZoned: l('划区后可临路', 'Frontage if zoned'), noFrontageNear: l('附近没有临路条件', 'No road frontage nearby'),
   openingRoad: l('本格已有道路', 'Existing road on this cell'), completedRoad: l('本格道路已建成', 'Road built on this cell'),
   raised: l('提出', 'Raised'), allAnswered: l('已全部答复', 'all answered'), stacked: l('本季度共', 'This quarter:'),
@@ -851,7 +851,7 @@ export const BADGE: Readonly<Record<string, L>> = {
   opens: l('开放：', 'Opens '), months: l('个月', 'months'), monthsFor: l('，为期', ' for'),
   sooner: l('提前结束', 'end sooner by'), later: l('推迟结束', 'end later by'), effectsOf: l('的影响', "'s effects"),
   // R13 C2 (§5.8): a protected landmark designation, a city-funded structure and purchased power
-  setAside: l('留作保护用地：', 'Sets aside: '), ordersStructure: l('立项建设：', 'Orders: '),
+  setAside: l('留作保护用地：', 'Sets aside: '), opensArea: l('开放建设：', 'Opens for building: '), ordersStructure: l('立项建设：', 'Orders: '),
   buyPower: l('购买电力', 'Buys power'),
 };
 

@@ -406,3 +406,197 @@
   claims:
     - { id: site.military_land.exists_1979, use: encyclopedia }
   research: [Where building was not allowed]
+
+# ---- Futian and Shahe: closed in the slice (docs/design/systems/new-land.md) ----
+# Points are built clusters on the KH-9 photo of 1980-09-11. Which name belongs to which cluster is a lead.
+- id: site.futian
+  name: { zh: 福田村, en: Futian village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.07421, 22.53462], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.map.1982.futian_villages, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.tianmian
+  name: { zh: 田面村, en: Tianmian village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.07016, 22.54267], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.map.1982.futian_villages, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shangchiwei
+  name: { zh: 上赤尾, en: Upper Chiwei village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.07909, 22.53380], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.map.1982.futian_villages, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.xiachiwei
+  name: { zh: 下赤尾, en: Lower Chiwei village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.07819, 22.53018], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.map.1982.futian_villages, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.gangxia
+  name: { zh: 岗厦村, en: Gangxia village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.06342, 22.53983], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.map.1984.regional_river_topology, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.huanggang
+  name: { zh: 皇岗村, en: Huanggang village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.05685, 22.52888], proxy: kh9_1980_09_11_a048, confidence: 0.25 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.map.1984.regional_river_topology, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shixia
+  name: { zh: 石厦村, en: Shixia village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.04628, 22.52328], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.xinzhou
+  name: { zh: 新洲村, en: Xinzhou village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.04230, 22.52771], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shawei
+  name: { zh: 沙尾村, en: Shawei village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.03564, 22.52127], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shazui
+  name: { zh: 沙嘴村, en: Shazui village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.03280, 22.51761], proxy: kh9_1980_09_11_a048, confidence: 0.15 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shangsha
+  name: { zh: 上沙村, en: Shangsha village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.02581, 22.52651], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.xiasha
+  name: { zh: 下沙村, en: Xiasha village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.02092, 22.52822], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shangmeilin
+  name: { zh: 上梅林村, en: Shangmeilin village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.05212, 22.56851], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.xiameilin
+  name: { zh: 下梅林村, en: Xiameilin village }
+  kind: village
+  area: 10
+  geometry: { kind: point, lonlat: [114.04433, 22.56927], proxy: kh9_1980_09_11_a048, confidence: 0.2 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.baishizhou
+  name: { zh: 白石洲村, en: Baishizhou village }
+  kind: village
+  area: 11
+  geometry: { kind: point, lonlat: [113.96342, 22.53617], proxy: kh9_1980_09_11_a048, confidence: 0.25 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.shahe_settlement
+  name: { zh: 沙河村落, en: Shahe settlement }
+  kind: village
+  area: 11
+  geometry: { kind: point, lonlat: [113.96519, 22.54433], proxy: kh9_1980_09_11_a048, confidence: 0.15 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.west_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]

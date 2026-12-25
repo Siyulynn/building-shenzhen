@@ -52,3 +52,16 @@
   name: { zh: 南头, en: Nantou }
   access: card_only
   proxy_subdistricts: [南头]
+# Phase 2 land (docs/design/systems/new-land.md): on the map from 1979 but shut until an open_area event.
+# 莲花 and 福保 are present-day splits of the 1990 Futian subdistricts, so they belong to Futian too.
+- id: 10
+  key: futian
+  name: { zh: 福田, en: Futian }
+  access: closed
+  proxy_subdistricts: [南园, 福田, 华富, 莲花, 梅林, 香蜜湖, 沙头, 福保]
+  gives_way_to: [7]   # Shangbu's Shennan Road West corridor runs through 南园 and stays Shangbu's
+- id: 11
+  key: overseas_chinese_town
+  name: { zh: 沙河与华侨城, en: Shahe and Overseas Chinese Town }
+  access: closed
+  proxy_subdistricts: [沙河]
