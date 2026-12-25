@@ -1,7 +1,7 @@
 /** The drift report (docs/design/systems/drift-report.md): it reads whole years, compares like with like, and blocks nothing. */
 import { describe, expect, it } from 'vitest';
 import { loadStore, loadTargets } from '@sz/evidence';
-import { TARGET_MEASURES } from '@sz/sim-core';
+import { TARGET_MEASURES, runValue } from '@sz/sim-core';
 import { compare, driftHtml, driftText, wordFor } from '../src/compare.js';
 import { ROOT, loadSlice, play } from '../src/slice.js';
 
@@ -31,9 +31,9 @@ describe('the drift report', () => {
     expect(food.game).toBeCloseTo(100 * (1 + rate) ** 12, 6);
   });
   it('reads the history measures from the last state alone, as a running game has it', () => {
-    for (const [id, m] of Object.entries(TARGET_MEASURES)) if (m.from === 'history') {
+    for (const [id, m] of Object.entries(TARGET_MEASURES)) if (m.from === 'history' || m.reading) {
       const year = { index: 1, quarters: rec.quarterEnds.slice(4, 8) };
-      expect(m.of({ ...year, state: rec.final, quarters: [] }, slice.params), id).toBe(m.of({ ...year, state: rec.quarterEnds[7]! }, slice.params));
+      expect(runValue(id, rec.final, 1, slice.params), id).toBeCloseTo(m.of({ ...year, state: rec.quarterEnds[7]! }, slice.params), 9);
     }
   });
   it('keeps figures a person has checked apart from the rest', () => {

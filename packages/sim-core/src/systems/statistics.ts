@@ -11,6 +11,7 @@ import { reachClasses } from '../reach.js';
 import type { StartNetwork } from '../sites.js';
 import { accessibleAreas } from './migration.js';
 import type { Gateway } from '../freight.js';
+import { READINGS } from '../measures.js';
 
 /**
  * Nominal GDP at the state's current month (M4, §5.6): the firms' value added, base jobs and service posts at their
@@ -122,6 +123,10 @@ export function statistics(p?: SliceParams, network?: StartNetwork, gateways?: r
     h.exports.push(t.exports);
     h.valueAdded.push(t.valueAdded);
     h.electricity.push(p ? electricityMonthly(s, p) : 0);
+    if (p?.living && (s.date - s.scenario.start + 1) % 3 === 0) {
+      const r = h.readings ??= { from: s.date, pay: [], income: [], level: [], pupils: [] };
+      for (const k of ['pay', 'income', 'level', 'pupils'] as const) r[k].push(READINGS[k](s));
+    }
 
     // M4 (§5.6): nominal GDP, and the finance step's month
     let work = 0, spend = 0;

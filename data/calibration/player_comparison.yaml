@@ -1,0 +1,80 @@
+# What the game's History panel sets a run against (docs/design/systems/run-comparison.md): a short list, chosen for players.
+# No figures here, only names. `npm run evidence:comparison` reads the claims and writes data/reference/run_comparison.json,
+# which the game loads; packages/evidence/test/comparison.test.ts fails when that file is out of date.
+#
+# target    the calibration target (targets_1979_1992.yaml) that gives the real SEZ's figure and how to read the game
+# nation    the claim prefix of the national average, and a scale, for the same years
+# more      true where more is better: only these count as ahead or behind. Leave it out where neither is
+# digits    decimals shown
+
+- id: output
+  target: target.economy.output_per_person
+  nation: { series: phase2.national.gdp_per_person }
+  more: true
+  name: { en: "Output a person a year", zh: "人均年产值" }
+  note:
+    en: "GDP over everyone present at the year's end, newcomers included. A ranking by total GDP would only measure how much land you were given."
+    zh: "全年产值除以年末在场的所有人，外来人口也算。若按总量排名，比的只是地盘大小。"
+- id: pay
+  target: target.pay.month
+  nation: { series: phase1.wage.national.staff, scale: 0.0833333 }
+  more: true
+  name: { en: "Pay a month", zh: "月工资" }
+  note:
+    en: "Your factory pay, beside the average pay of staff on a payroll."
+    zh: "本市工厂工资，对比在册职工的平均工资。"
+- id: income
+  target: target.households.income
+  nation: { series: phase2.national.urban_income, scale: 0.0833333 }
+  more: true
+  name: { en: "Town income a person a month", zh: "城镇家庭人均月收入" }
+  note:
+    en: "Townspeople and skilled families only, as the household surveys counted them. Shenzhen's own survey starts in 1985."
+    zh: "只算城镇居民和技术人员家庭，与当年的住户调查一致。深圳的调查从1985年开始。"
+- id: level
+  derived: living_level             # from the income row, at the game's own prices; no claim gives a level
+  more: true
+  digits: 1
+  name: { en: "Standard of living (1 to 30)", zh: "城镇生活水平（1至30级）" }
+  note:
+    en: "Town families, on the same scale as the Population panel. The nation's and Shenzhen's levels are worked out by the game: what those incomes would buy at your city's prices."
+    zh: "城镇家庭，与人口面板同一标尺。全国和深圳的级别由游戏推算：同样的收入按本市物价能过上几级的生活。"
+
+- id: people
+  target: target.people.total
+  digits: 1
+  name: { en: "People, times the 1979 number", zh: "人口（1979年的倍数）" }
+  note:
+    en: "Growth only, because the real zone was larger than your land. The real zone's took in everyone, newcomers included."
+    zh: "只比增长倍数，因为真实特区比你的地盘大。两边都包括外来人口。"
+- id: newcomers
+  target: target.people.temporary_share
+  name: { en: "Temporary people, share of everyone", zh: "暂住人口比重" }
+  note:
+    en: "Workers from elsewhere without local registration. More is neither better nor worse."
+    zh: "没有本地户口的外来工人。多少本身没有好坏。"
+- id: services
+  target: target.economy.services_share
+  name: { en: "Services, share of output", zh: "第三产业占产值比重" }
+  note:
+    en: "Shops, trade, transport and public work. Counted as it was before the later census found more services."
+    zh: "商业、贸易、运输和公共部门。口径为后来第三产业普查之前的统计。"
+- id: power
+  target: target.power.per_person
+  name: { en: "Electricity a person a year (kWh)", zh: "人均年用电量（千瓦时）" }
+  note:
+    en: "All uses, factories included. The record counts power supplied up to 1985 and power sold from 1986."
+    zh: "包括工厂在内的全部用电。史料1985年以前为供电量，1986年起为售电量。"
+- id: pupils
+  target: target.services.pupils
+  digits: 1
+  name: { en: "Pupils per 100 settled residents", zh: "每百名常住居民中小学生" }
+  note:
+    en: "How far families have come and stayed, not how good the schools are."
+    zh: "反映有多少家庭来此定居，并不表示学校好坏。"
+- id: spending
+  target: target.budget.spending_over_revenue
+  name: { en: "City spending over revenue", zh: "财政支出与收入之比" }
+  note:
+    en: "Above 100% the city spent more than it took in. The record is the whole city's, not only the zone's."
+    zh: "超过100%表示入不敷出。史料为全市数字，不只是特区。"

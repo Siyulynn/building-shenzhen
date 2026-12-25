@@ -89,7 +89,7 @@
 /* Report tabs */
 #chips{
   bottom:var(--foot);left:var(--edge);width:min(55vw,730px);height:var(--tabs);max-width:none;
-  gap:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))
+  gap:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))
 }
 #chips .chip{
   position:relative;min-width:0;max-width:none;justify-content:center;gap:3px;box-shadow:none;
@@ -173,7 +173,7 @@
   :root{--edge:5px;--dock-x:66px;--dock-y:56px;--rail-w:54px;--tabs:86px;--seal:76px}
   #chips{width:calc(100vw - 184px);grid-template-columns:repeat(6,minmax(0,1fr))}
   #chips .chip{grid-column:span 2;gap:1px}
-  #chips .chip:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--rule)}
+  #chips .chip:nth-child(n+4){border-top:1px solid var(--rule)}
   #chips .chip:nth-child(n+3) .tip{left:auto;right:0}
   #quarter .when{font-size:15px}
   #quarter .quarteracts button{font-size:11px;padding:4px}

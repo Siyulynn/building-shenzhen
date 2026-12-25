@@ -15,6 +15,7 @@ The 3D atlas (`apps/snapshot-3d/`) is a separate viewer, not part of the Phase 1
 - `npm test`: Vitest.
 - `npm run evidence:validate`: checks the schemas and cross-references in `data/evidence/`.
 - `npm run drift`: the last part of `check`. It shows the scripted run beside the record's figures and blocks nothing; say in the pull request which rows a game change moved ([drift-report](docs/design/systems/drift-report.md)).
+- `npm run evidence:comparison`: rebuilds the figures behind the game's History panel after a claim changes ([run-comparison](docs/design/systems/run-comparison.md)).
 - `npm run evidence:status`: counts claims by status, and lists the open leads and conflicts.
 - `npm run evidence:compile`: the **draft** compile (the default in Phases 0–2). It writes `build/evidence/`, tagging every claim below its use's minimum status `[UNVERIFIED]`.
 - `npm run evidence:compile:strict`: fails whenever a use is below its minimum status. This is required from Phase 3, for Historical mode, calibration and release.

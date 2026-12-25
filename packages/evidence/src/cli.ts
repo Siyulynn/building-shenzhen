@@ -1,7 +1,9 @@
-import { resolve } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { loadStore } from './store.js';
 import { compile } from './compile.js';
 import { statusReport } from './status.js';
+import { COMPARISON_FILE, buildComparison, comparisonJson } from './comparison.js';
 
 const root = resolve(process.env.EVIDENCE_ROOT ?? process.cwd());
 const [cmd, ...flags] = process.argv.slice(2);
@@ -37,7 +39,11 @@ switch (cmd) {
     process.exitCode = failed ? 1 : 0;
     break;
   }
+  case 'comparison':
+    writeFileSync(join(root, COMPARISON_FILE), comparisonJson(buildComparison(root, store.claims)));
+    console.log(`wrote ${COMPARISON_FILE}`);
+    break;
   default:
-    console.log('usage: cli.ts validate | status | compile [--draft|--strict]');
+    console.log('usage: cli.ts validate | status | compile [--draft|--strict] | comparison');
     process.exitCode = 2;
 }

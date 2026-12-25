@@ -13,6 +13,7 @@
     "evidence:status": "tsx packages/evidence/src/cli.ts status",
     "evidence:compile": "tsx packages/evidence/src/cli.ts compile --draft",
     "evidence:compile:strict": "tsx packages/evidence/src/cli.ts compile --strict",
+    "evidence:comparison": "tsx packages/evidence/src/cli.ts comparison",
     "check": "npm run typecheck && npm test && npm run evidence:validate && npm run drift",
     "spike:location": "vitest run packages/sim-core/test/location-choice.test.ts",
     "spike:grid": "pipeline/.venv/Scripts/python -I pipeline/spike_a_grid.py",

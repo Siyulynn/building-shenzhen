@@ -5,7 +5,7 @@
 import { isMigrant } from './enums.js';
 import { priceOf } from './living.js';
 import type { SliceParams, SpendingKind } from './params.js';
-import type { GameState } from './state.js';
+import type { GameState, QuarterReadings } from './state.js';
 
 /**
  * One whole year of a run: its number from the opening (0 is the first), any state from its last month's end or later,
@@ -13,8 +13,13 @@ import type { GameState } from './state.js';
  */
 export interface MeasuredYear { index: number; state: GameState; quarters: readonly GameState[] }
 export type MeasureUnit = 'yuan' | 'share' | 'index' | 'number';
-/** `from`: `history` measures read any later state, so one running game or save is enough; `quarters` ones need the year's own states. */
-export interface TargetMeasure { unit: MeasureUnit; from: 'history' | 'quarters'; of: (y: MeasuredYear, p: SliceParams) => number }
+/** `from`: `history` measures read any later state, so one running game or save is enough; `quarters` ones need the year's own states, or what the history kept of them (`runValue`). */
+export interface TargetMeasure {
+  unit: MeasureUnit; from: 'history' | 'quarters'; of: (y: MeasuredYear, p: SliceParams) => number;
+  reading?: Reading; over?: 'mean' | 'end';       // a `quarters` one the history also keeps: which, and how the year is read
+}
+/** What the history keeps of each quarter end (state.ts QuarterReadings). */
+export type Reading = Exclude<keyof QuarterReadings, 'from'>;
 /** level: the value itself. growth: against the first year. chain: yearly rises, previous year = 100, multiplied up. */
 export type CompareAs = 'level' | 'growth' | 'chain';
 
@@ -29,10 +34,40 @@ const price = (kind: SpendingKind): TargetMeasure => ({ unit: 'index', from: 'hi
   const start = y.state.scenario.start + y.index * 12, at = (date: number) => priceOf({ ...y.state, date }, p.living!, kind);
   return 100 * at(start + 12) / at(start);
 } });
-const townIncome = (s: GameState): number => {
+/** Townspeople and skilled families, whom the household surveys cover; `per` is a group's own total. */
+const townMean = (s: GameState, per: (v: NonNullable<GameState['pops'][number]['living']>) => number): number => {
   const groups = s.pops.filter((g) => (g.kind === 'urban_resident' || g.kind === 'skilled') && g.living);
-  return sum(groups.map((g) => g.living!.month.income)) / 100 / sum(groups.map((g) => g.living!.size));   // kept in fen
+  return groups.length ? sum(groups.map((g) => per(g.living!))) / sum(groups.map((g) => g.living!.size)) : 0;
 };
+/** The readings of one state. The statistics step records them at each quarter end; the targets below read the same ones. */
+export const READINGS: Readonly<Record<Reading, (s: GameState) => number>> = {
+  pay: (s) => s.labour.wage.factory,
+  income: (s) => townMean(s, (v) => v.month.income) / 100,                                  // kept in fen
+  level: (s) => townMean(s, (v) => v.level * v.size),
+  pupils: (s) => {
+    const settled = s.pops.filter((g) => !isMigrant(g.kind) && g.kind !== 'hk_manager'), size = sum(settled.map((g) => g.size));
+    return size > 0 ? 100 * sum(settled.map((g) => g.pupils ?? 0)) / size : 0;
+  },
+};
+const ofReadings = (xs: readonly number[], over: 'mean' | 'end') => (over === 'mean' ? mean(xs) : xs[xs.length - 1]!);
+const quarterly = (unit: MeasureUnit, reading: Reading, over: 'mean' | 'end'): TargetMeasure =>
+  ({ unit, from: 'quarters', reading, over, of: (y) => ofReadings(y.quarters.map(READINGS[reading]), over) });
+
+/** A year of a reading from the history alone; undefined when the run didn't keep the whole year (an older save). */
+export function readingOf(s: GameState, index: number, reading: Reading, over: 'mean' | 'end'): number | undefined {
+  const r = s.history.readings;
+  if (!r) return undefined;
+  const at = (s.scenario.start + index * 12 + 2 - r.from) / 3, xs = r[reading].slice(Math.max(0, at), at + 4);
+  return at >= 0 && xs.length === 4 ? ofReadings(xs, over) : undefined;
+}
+
+/** A target's value in one whole year of a running game or a save, which hold only their latest state. */
+export function runValue(id: string, s: GameState, index: number, p: SliceParams): number | undefined {
+  const m = TARGET_MEASURES[id];
+  if (!m || index < 0 || s.history.months.length < (index + 1) * 12) return undefined;
+  if (m.from === 'history') return m.of({ index, state: s, quarters: [] }, p);
+  return m.reading ? readingOf(s, index, m.reading, m.over!) : undefined;
+}
 
 /** A series as compared: a level is itself; growth and chained indexes become "first year = 100". */
 export function asCompared(values: readonly number[], how: CompareAs): number[] {
@@ -48,14 +83,12 @@ export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
   'target.prices.clothing': price('goods'),
   'target.prices.daily_goods': price('goods'),
   'target.prices.services': price('services'),
-  'target.pay.month': { unit: 'yuan', from: 'quarters', of: (y) => mean(y.quarters.map((s) => s.labour.wage.factory)) },
-  'target.households.income': { unit: 'yuan', from: 'quarters', of: (y) => mean(y.quarters.map(townIncome)) },
+  'target.pay.month': quarterly('yuan', 'pay', 'mean'),
+  'target.households.income': quarterly('yuan', 'income', 'mean'),
   'target.people.temporary_share': { unit: 'share', from: 'history', of: (y) => atEnd(y, y.state.history.migrants) / atEnd(y, y.state.history.present) },
   'target.people.total': { unit: 'index', from: 'history', of: (y) => atEnd(y, y.state.history.present) },
-  'target.services.pupils': { unit: 'number', from: 'quarters', of: (y) => {
-    const settled = y.quarters[3]!.pops.filter((g) => !isMigrant(g.kind) && g.kind !== 'hk_manager');
-    return 100 * sum(settled.map((g) => g.pupils ?? 0)) / sum(settled.map((g) => g.size));
-  } },
+  'target.services.pupils': quarterly('number', 'pupils', 'end'),
+  'target.economy.output_per_person': { unit: 'yuan', from: 'history', of: (y) => total(y, y.state.history.gdp) / atEnd(y, y.state.history.present) },
   'target.economy.services_share': { unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector.tertiary) / total(y, y.state.history.gdp) },
   'target.economy.industry_share': { unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector.secondary) / total(y, y.state.history.gdp) },
   'target.budget.spending_over_revenue': { unit: 'share', from: 'history', of: (y) => {

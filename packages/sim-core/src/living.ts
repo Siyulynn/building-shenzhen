@@ -37,6 +37,13 @@ export function priceOf(s: GameState, L: LivingParams, kind: SpendingKind): numb
   return price * Math.pow(1 + L.price_growth_month[kind], steady);
 }
 
+/** The level a month's money per person would buy here at the state's prices, with nothing owed (run-comparison.md §2). */
+export function levelAtIncome(s: GameState, L: LivingParams, yuan: number): number {
+  let level = 1;
+  for (let i = 0; i < 40; i++) level = levelOf(yuan / pricesAt(s, L, level), L);   // the basket shifts a little with the level: it settles
+  return level;
+}
+
 /** The price of what people at a level buy, against the opening's: poorer people feel food prices more (spec §4.2). */
 export function pricesAt(s: GameState, L: LivingParams, level: number): number {
   const B = L.baskets, hi = B.findIndex((b) => b.level >= level);

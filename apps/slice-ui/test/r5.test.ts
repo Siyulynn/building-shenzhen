@@ -359,13 +359,13 @@ describe('R5: core zoom, overlays and the HUD', () => {
     expect([...heldPx.subarray(sc * 4, sc * 4 + 4)]).toEqual(RUNG_COLOR[cellConstraint(s, slice, sc).rung]);
   });
 
-  it('five chips of two values each, a cue with no numbers, and one drawer at a time', () => {
+  it('six chips of two values each, a cue with no numbers, and one drawer at a time', () => {
     const x = newSession(slice);
     const chips = chipsView(s, slice);
     expect(chips.map((c) => c.id)).toEqual([...DRAWERS]);
     for (const c of chips) expect(c.values.length).toBe(2);
     const v: View = { slice, x, lang: 'en', ui: initialUi(slice) };
-    expect((renderChips(v).match(/class="chip/g) ?? []).length).toBe(5);
+    expect((renderChips(v).match(/class="chip/g) ?? []).length).toBe(6);
     const cueText = renderCue(v).replace(/<[^>]*>/g, ' ');
     expect(cueText).not.toMatch(/\d/);
     const cue = icrCue(s, slice);
