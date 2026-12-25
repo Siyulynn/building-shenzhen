@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Shenzhen · the Phase 1 slice</title>
+  <title>Special Zone: Shenzhen · 特区：深圳</title>
   <style>
     /* phase1-slice.md §11.2: the map fills the window; the HUD floats over it.
        The look is a late-1970s municipal planning bureau: drafting paper, banknote guilloche, ink brown and maroon,
@@ -43,6 +43,11 @@
     .street-key { display: flex; gap: 10px; margin: 6px 0; font: 11px var(--type); }
     .street-key span::before { content: ''; display: inline-block; width: 15px; margin: 0 4px 3px 0; border-top: 4px solid #495354; }
     .street-key span:nth-child(2)::before { border-color: #a65d1b; border-top-style: dashed; }
+    .trip-key { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0; font: 11px var(--type); }
+    .trip-key i { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 1px solid #0006; }
+    .crowd-styles { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; }
+    .crowd-styles button { font-size: 11px; padding: 2px 7px; margin: 0; }
+    .crowd-styles button[aria-pressed="true"] { background: var(--maroon); color: var(--paper); border-color: var(--maroon); }
     .street-key span:last-child::before { border: 2px dashed #c28408; height: 8px; margin-bottom: -2px; }
     .city-draft { border-top: 1px dotted var(--rule); margin-top: 6px; padding-top: 4px; }
     .city-draft .refused { color: var(--red-ink); }
@@ -269,6 +274,26 @@
     .drawer-body table.multi td:first-child, #flyout table.multi td:first-child { width: auto; }
     .drawer-body td, #flyout td, #verdictBody td { overflow-wrap: break-word; }
     .drawer-body td.n, #flyout td.n, #verdictBody td.n { white-space: normal; overflow-wrap: break-word; }
+    /* run-comparison.md: the run beside the record. One hue a side everywhere; values stay in ink */
+    .cmp-you { --side: #b8322d; } .cmp-nation { --side: #b07a00; } .cmp-shenzhen { --side: #2b62a8; }
+    .cmp > summary, .cmp-head { display: grid; grid-template-columns: minmax(0, 1fr) 52px 54px 66px; gap: 4px; align-items: baseline; }
+    .cmp.pair > summary, .cmp-head.pair { grid-template-columns: minmax(0, 1fr) 58px 68px; }
+    .cmp > summary small span { white-space: nowrap; }
+    .cmp-head { font: 11px var(--type); color: var(--ink-2); padding: 2px 0; }
+    .cmp-head span + span { text-align: right; }
+    .cmp-head i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; background: var(--side); }
+    .cmp { border-top: 1px dotted var(--rule); }
+    .cmp > summary { cursor: pointer; padding: 4px 0; list-style: none; }
+    .cmp > summary::-webkit-details-marker { display: none; }
+    .cmp > summary .what::before { content: "▸ "; color: var(--maroon); } .cmp[open] > summary .what::before { content: "▾ "; }
+    .cmp > summary small { display: block; font: 10.5px/1.4 var(--type); }
+    .cmp > summary b { font: 12.5px var(--type); text-align: right; font-variant-numeric: tabular-nums; } .cmp > summary b.cmp-you { font-weight: bold; }
+    .cmp-body { padding: 0 0 8px 12px; }
+    .cmp-chart { display: block; width: 100%; height: auto; margin: 2px 0 4px; }
+    .cmp-chart text { font: 10px var(--type); fill: var(--ink-2); } .cmp-chart .axis { stroke: var(--rule); fill: none; }
+    .cmp-chart g > path { stroke: var(--side); stroke-width: 2; fill: none; stroke-linejoin: round; }
+    .cmp-chart circle { fill: var(--side); stroke: var(--paper); stroke-width: 1; } .cmp-chart .hit { fill: transparent; stroke: none; }
+    .cmp-chart .pt:hover circle:not(.hit) { r: 5px; }
     #hover { bottom: 120px; left: 50%; transform: translateX(-50%); font: 12px/1.3 var(--type); padding: 3px 9px; border-width: 1px; box-shadow: 1px 2px 0 rgba(43,29,23,.35); }
     #hover:empty { display: none; }
     /* R11.1: the guided opening card and the outline it puts on the real control */
@@ -367,32 +392,10 @@
     ::-webkit-scrollbar-track { background: var(--paper-2); border-left: 1px solid var(--rule); }
     ::-webkit-scrollbar-thumb { background: var(--maroon-2); border: 2px solid var(--paper-2); }
     ::-webkit-scrollbar-thumb:hover { background: var(--maroon); }
-    /* R12: the main menu and the Game menu */
-    #mainmenu { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 11;
-      background: radial-gradient(ellipse at center, rgba(43,29,23,.88), rgba(43,29,23,.97)); }
-    .menu-modal { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(43,29,23,.6); z-index: 10; }
-    #mainmenu > div, .menu-modal > div { background: var(--guilloche), var(--paper); color: var(--ink); border: 4px double var(--maroon);
-      padding: 18px 22px; width: min(520px, calc(100vw - 32px)); max-height: 86vh; overflow: auto;
-      box-shadow: inset 0 0 0 3px var(--paper), inset 0 0 0 4px rgba(168,50,45,.5), 4px 6px 0 rgba(43,29,23,.45); }
-    .menu-title { font-size: 26px; margin: 6px 0 2px; text-align: center; }
-    .menu-sub { text-align: center; color: var(--ink-2); margin-bottom: 16px; }
-    .menu-buttons { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin: 10px auto; max-width: 340px; }
-    .menu-buttons button.go { margin: 0; }
-    /* R13 C1: the guidance preference, shown on the title screen and in the Game menu */
-    .menu-guide { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 10px auto 0; max-width: 340px; }
-    .menu-guide button { flex: 1 1 140px; font-size: 11.5px; padding: 4px 6px; }
-    .menu-guide button.sel { background: var(--gold); color: var(--ink); box-shadow: inset 0 0 0 2px var(--maroon), 1px 1px 0 var(--maroon); }
-    .menu-note { margin-top: 10px; }
-    .slots { width: 100%; border-collapse: collapse; margin: 8px 0; }
-    .slots th, .slots td { border-bottom: 1px solid var(--rule); padding: 5px 4px; text-align: left; }
-    .slots .slot-acts { text-align: right; white-space: nowrap; } .slots .slot-acts button { margin-left: 4px; }
-    .menu-files { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
-    .menu-foot { display: flex; gap: 10px; justify-content: center; align-items: center; margin-top: 12px; }
-    .menu-foot button.go { margin: 0; } .menu-back { display: block; margin: 12px auto 0; }
     .gamebtn { margin-top: 4px; }
   </style>
-  <script type="module" crossorigin src="./assets/index-C3p5pDOH.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-JaeoeUzr.css">
+  <script type="module" crossorigin src="./assets/index-C6JI4qzY.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CmkJHTft.css">
 </head>
 <body>
   <canvas id="map"></canvas>
@@ -415,7 +418,9 @@
   <div id="preview" class="float"></div>
   <div id="verdict"><div id="verdictBody"></div></div>
   <div id="gamemenu" class="menu-modal"><div id="gamemenuBody"></div></div>
-  <div id="mainmenu"><div id="mainmenuBody"></div></div>
-  <input id="importFile" type="file" accept=".json,application/json" hidden>
+  <div id="mainmenu"><canvas id="menuFade"></canvas><div id="mainmenuBody"></div></div>
+  <div id="loadmenu" class="menu-modal"><div id="loadmenuBody" role="dialog" aria-modal="true"></div></div>
+  <div id="settings" class="menu-modal"><div id="settingsBody" role="dialog" aria-modal="true"></div></div>
+  <input id="importFile" type="file" accept=".json,application/json" hidden>
 </body>
 </html>
