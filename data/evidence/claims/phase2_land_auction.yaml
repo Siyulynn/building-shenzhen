@@ -44,3 +44,63 @@
   geography: "China"
   status: sourced
   extracted_by: ai:claude-new-land
+
+# The two sales before the auction, and what the three brought in. They set the game's land prices (params land_sale).
+- id: phase2.land.agreed_sale.1987
+  source: phase2_sz_reform_history_land
+  locator: "第五节, the paragraph on the first sale by agreement"
+  quote: "1987年9月9日，深圳市政府首次以协议方式将一幅面积为5321.8平方米的职工宿舍用地的使用权有偿有期出让给中航工贸中心，协议地价106万元，使用年限50年。"
+  value_raw: "106万元"
+  value: 1060000
+  unit: "yuan"
+  definition: "The agreed price for 50 years' use of 5,321.8 m² for staff housing; about 199 yuan a square metre"
+  geography: "Shenzhen SEZ"
+  reference_period: "1987-09"
+  status: sourced
+  extracted_by: ai:claude-zoning
+
+- id: phase2.land.agreed_sale_date.1987
+  source: phase2_ourchinastory_land_reform
+  locator: "Body, the paragraph on the first sale"
+  quote: "1987年9月8日，深圳以協商議標形式，出讓有償使用的第一塊國有土地。"
+  date: {value: "1987-09-08", precision: day}
+  summary: "Shenzhen's first paid transfer of land use, by agreement, dated 8 September 1987."
+  geography: "Shenzhen SEZ"
+  status: sourced
+  extracted_by: ai:claude-zoning
+
+- id: phase2.land.tender_sale.1987
+  source: phase2_sz_reform_history_land
+  locator: "第五节, the paragraph on the first tender"
+  quote: "1987年11月25日，深圳市首次以公开招标方式将一幅面积为46355平方米的商品住宅用地的使用权有偿出让给深华工程开发公司，地价为1705.88万元，使用期限50年。"
+  value_raw: "1705.88万元"
+  value: 17058800
+  unit: "yuan"
+  definition: "The price at the first public tender, for 50 years' use of 46,355 m² for commodity housing; about 368 yuan a square metre"
+  geography: "Shenzhen SEZ"
+  reference_period: "1987-11-25"
+  status: sourced
+  extracted_by: ai:claude-zoning
+
+- id: phase2.land.sales_total.1987
+  source: phase2_2005_sina_property_origins
+  locator: "Body, the paragraph on the first three sales"
+  quote: "通过协议、招标、拍卖方式有偿有期出让的三块土地，不仅使深圳政府得到了2336.88万元的土地费"
+  value_raw: "2336.88万元"
+  value: 23368800
+  unit: "yuan"
+  definition: "What the first three sales (by agreement, tender and auction) brought the city in 1987"
+  geography: "Shenzhen SEZ"
+  reference_period: "1987"
+  status: sourced
+  extracted_by: ai:claude-zoning
+
+- id: phase2.land.second_auction.1988
+  source: phase2_2005_sina_property_origins
+  locator: "Body, the paragraph on the second auction"
+  quote: "1988年11月18日下午，深圳市第二次土地拍卖在深圳会堂举行"
+  date: {value: "1988-11-18", precision: day}
+  summary: "The city's second land auction. The same article says Vanke won with a call of 20 million yuan; it gives no area."
+  geography: "Shenzhen SEZ"
+  status: sourced
+  extracted_by: ai:claude-zoning

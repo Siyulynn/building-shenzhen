@@ -1,0 +1,12 @@
+id: conflict.phase2.land.first_agreed_sale_date
+subject: "The day of Shenzhen's first paid land transfer, in September 1987"
+claims:
+  - phase2.land.agreed_sale.1987
+  - phase2.land.agreed_sale_date.1987
+diagnosis: >-
+  One retrospective gives 9 September 1987, the other 8 September. Both describe the same plot of about 5,321 m² for
+  1.06 million yuan. The two days may be the signing and the announcement, but neither source says so.
+resolution:
+  design_note: >-
+    No resolution. The game gives only the month. Read the contract or a newspaper of the day before naming a day.
+status: open

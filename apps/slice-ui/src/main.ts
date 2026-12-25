@@ -31,10 +31,12 @@ import {
 } from './render.js';
 import { sceneOf } from './scene.js';
 import { densityQuote, groundOffers, useQuote } from './change-block.js';
-import { markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
+import { saleOffer } from './sell-land.js';
+import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
-import { BLOCK_LESSON, CHANGE_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
-import { PLACEMENT, T } from './strings.js';
+import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
+import { PLACEMENT, SALE, T } from './strings.js';
+import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
 import { historicalPlan, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
@@ -44,7 +46,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
-import { type CellRuns, MAX_LINE_FLEET } from '@sz/sim-core';
+import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -104,7 +106,7 @@ const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.c
 const view = (): View => ({ slice, x, ui, lang, historical: historical ?? undefined,
   selectedSite: ui.selected ? siteAt(ui.selected) : undefined });
 /** Tools that work on one block, opened from its panel. */
-const OWN_PANEL = (t: Tool) => t === 'shape' || t === 'change';
+const OWN_PANEL = (t: Tool) => t === 'shape' || t === 'change' || t === 'sell';
 const isBuildTool = (t: Tool) => BUILD_TOOLS.includes(t);
 /** R13 B3: the single-click structure tools get a hover ghost and a pre-click card. */
 const isStructureTool = (t: Tool) => t === 'power' || t === 'station' || t === 'facility';
@@ -159,6 +161,16 @@ function gesture(from: Cell, to: Cell, done: boolean): void {
     const m = markPart(x, ui.opts.change.zone, ui.opts.change.part ?? [], [from.x, from.y], [to.x, to.y]);
     x = 'what' in m ? { ...x, error: { what: m.what } } : cleared(x);
     if ('runs' in m) ui.opts.change = { ...ui.opts.change, part: m.runs };
+    render();
+    return;
+  }
+  if (ui.tool === 'sell' && done && ui.opts.sell) {       // the same for a lot to sell
+    draft = null;
+    if (ui.opts.sell.part) {
+      const m = markLot(x, ui.opts.sell.zone, ui.opts.sell.part, [from.x, from.y], [to.x, to.y]);
+      x = 'what' in m ? { ...x, error: { what: m.what } } : cleared(x);
+      if ('runs' in m) ui.opts.sell = { ...ui.opts.sell, part: m.runs };
+    }
     render();
     return;
   }
@@ -460,6 +472,11 @@ function renderTitle(): void {
   frameBackdrop();
 }
 
+/** Bring the lot on offer into view, clear of its panel. */
+function showLot(): void {
+  const lot = ui.opts.sell && saleOffer(x, ui.opts.sell), W = x.state.grid.width;
+  if (lot?.runs.length && !inCity) map.centerOn(cellsOfRuns(lot.runs, x.state.grid).map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.68, innerHeight * 0.42, 16);
+}
 function render(): void {
   if (menu) { keepFocus(() => { renderTitle(); renderMenus(); }); return; }
   document.body.classList.remove('at-menu');
@@ -550,13 +567,16 @@ function render(): void {
   const tutCells = (tut?.tip === BLOCK_LESSON && ui.selected ? undefined : tut?.cells)?.map(([tx, ty]) => cellIndex(tx, ty, x.state.grid)) ?? null;
   // the part of a block marked for another use stays lit while its cards are open
   const marked = ui.tool === 'change' && ui.opts.change?.part?.length ? planGesture(x, { ...ui.opts }, markedGesture(ui.opts.change.part)) : null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked,
+  const lot = ui.tool === 'sell' && ui.opts.sell && !saleLesson(x.state, ui) ? saleOffer(x, ui.opts.sell) : undefined, onOffer = lot?.runs.length ? lotPlan(x, ui.opts.sell!.zone, lot.runs) : null;
+  const lit = lot?.runs.length ? { cells: cellsOfRuns(lot.runs, x.state.grid), label: SALE.thisLot } : ui.tool === 'sell' ? null
+    : tutCells ? { cells: tutCells, label: tut?.cellLabel ?? T.startHere } : null;
+  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked ?? onOffer,
     ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
-    tutorial: tutCells ? { cells: tutCells, label: lang === 'zh' ? (tut?.cellLabel ?? T.startHere).zh : (tut?.cellLabel ?? T.startHere).en } : null });
+    tutorial: lit && { cells: lit.cells, label: pick(lit.label, lang) } });
   map.subject = ui.subject ?? 'city';
   map.analytic = ui.layer !== 'land_use' && ui.layer !== 'plan_1984';
   const adapter = activeMap();
@@ -578,7 +598,7 @@ function render(): void {
   }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
   // the factories this lesson outlines may lie under its own panel or off the map: bring them into view, once
-  if (tut?.tip === 'convert' && tut.cells && focusedTip !== tut.tip && !inCity) map.centerOn(tut.cells, innerWidth * .42, innerHeight * .42, 12);
+  if ((tut?.tip === 'convert' || tut?.tip === 'land-sale') && tut.cells && focusedTip !== tut.tip && !inCity) map.centerOn(tut.cells, innerWidth * .42, innerHeight * .42, 12);
   focusedTip = tut?.tip;
   placePreview(editor ? null : plan);
   const verdict = renderVerdict(v);
@@ -892,6 +912,23 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'changeDone': ui.tool = 'select'; delete ui.opts.change; break;
+    case 'saleOpen': {
+      const zone = ui.selected && zoneAt(ui.selected);
+      if (zone) { setEditor(null); draft = null; ui.drawer = null; delete ui.density; ui.tool = 'sell'; ui.opts.sell = { zone }; showLot(); }
+      break;
+    }
+    case 'saleSize': if (ui.opts.sell) ui.opts.sell = { zone: ui.opts.sell.zone, size: Number(d.n) }; showLot(); break;
+    case 'saleMark': if (ui.opts.sell) ui.opts.sell = { zone: ui.opts.sell.zone, part: [] }; break;
+    case 'saleQueue': {
+      const o = ui.opts.sell && saleOffer(x, ui.opts.sell), plan = d.mode === 'agreed' ? o?.agreed : o?.auction;
+      if (plan) x = applyPlan(cleared(x), plan);
+      ui.tool = 'select';
+      delete ui.opts.sell;
+      break;
+    }
+    case 'saleDone': ui.tool = 'select'; delete ui.opts.sell; break;
+    case 'saleHelp': ui.saleHelp = true; break;
+    case 'saleRead': ui.saleHelp = false; markTip(SALE_LESSON); break;
     case 'shapeMode': if (ui.opts.shape) ui.opts.shape = { ...ui.opts.shape, mode: d.mode as 'add' | 'trim' }; break;
     case 'shapeDone': ui.tool = 'select'; delete ui.opts.shape; break;
     case 'busNewFleet': ui.opts.fleet = Math.max(1, Math.min(MAX_LINE_FLEET, (ui.opts.fleet ?? 3) + Number(d.d))); break;

@@ -35,7 +35,7 @@ export interface DensityQuote {
 /** The tiers a block may be planned at, and why one is closed. */
 export function densityChoices(x: Session, zone: number): DensityChoice[] {
   const z = zoneOf(x, zone);
-  if (!z || !isGrowthUse(z.use) || z.protected) return [];
+  if (!z || !isGrowthUse(z.use) || z.protected || z.sale) return [];
   return INTENSITIES.map((tier) => {
     const lock = gateLock(x.state, x.slice, `zone.intensity.${tier}`);
     return { tier, current: tier === (z.intensity ?? 'standard'), ...(lock ? { lock } : {}) };
@@ -66,7 +66,7 @@ export function densityQuote(x: Session, zone: number, to: Intensity): DensityQu
 export interface GroundOffer { kind: 'park' | 'prepare' | 'raise'; plan: Plan & { kind: 'actions' } }
 export function groundOffers(x: Session, zone: number): GroundOffer[] {
   const z = zoneOf(x, zone), s = x.state;
-  if (!z || z.protected || x.mode !== 'turn' || (z.use !== 'park' && !isGrowthUse(z.use))) return [];
+  if (!z || z.protected || z.sale || x.mode !== 'turn' || (z.use !== 'park' && !isGrowthUse(z.use))) return [];
   const cells = cellsOfRuns(z.runs, s.grid), served = new Set(cellsOfRuns(s.servicedLand, s.grid)), open = parkCells(s), tiers = landTiers(s);
   const offer = (kind: GroundOffer['kind'], a: PlayerAction): GroundOffer[] => {
     const plan = tryActions(x, [a], z.area);

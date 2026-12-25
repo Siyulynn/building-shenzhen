@@ -3,7 +3,7 @@
  * built and what holds builders back. It reads the simulation's own figures and changes nothing.
  */
 import {
-  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, officeCapM2, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
+  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, officeCapM2, saleCells, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -18,6 +18,8 @@ export interface BlockView {
   room?: { left: number; limit: number; full: boolean };
   offices?: { used: number; most: number; can: L; full: L; rest: L };   // what offices, hotels and warehouses hold here, and the most they may
   reason: L;
+  sellable?: number;                             // hectares that could be sold now; absent before land sales open
+  sale?: { status: 'offered' | 'sold' | 'unsold'; yuan: number; date: number; mode: string; buyer?: string };   // zoning §3.4
   park?: { open: number; total: number; people: number; upkeep: number };   // hectares, people served, yuan a month
   reserved?: true;                               // nobody builds here, so an empty site is not worth saying
   here: { floor: FloorLine[]; limit?: number };  // the selected hectare alone
@@ -68,13 +70,18 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
   const G = slice.params.growth;
   if (!G) return v;
   const ready = k.developable.get(z.id) ?? [], tiers = landTiers(s);
+  if (s.events.unlocked.includes('land.sales') && slice.params.land_sale) v.sellable = saleCells(s, z, { params: slice.params, network: slice.startNetwork }, ready).length;
+  const last = z.sale || z.unsold !== undefined ? s.landSales?.filter((x) => x.zone === z.id).at(-1) : undefined;
+  if (last && (last.status !== 'unsold' || s.date < last.date + (slice.params.land_sale?.relist_months ?? 0))) {
+    v.sale = { status: last.status, yuan: last.yuan, date: last.date, mode: last.mode, ...(last.buyer ? { buyer: last.buyer } : {}) };
+  }
   const usable = cells.filter((c) => { const r = cellConstraint(s, slice, c).rung; return k.served.has(c) || (r !== 'unbuildable' && !k.spatial.roads.component.has(c)); });
   v.prepared = { done: usable.filter((c) => k.served.has(c)).length, total: usable.length };
   const landM2 = zoneLandM2(s, z, ready, k.land, G), left = zoneRoomM2(s, z, landM2, G);
   const limit = Math.floor(landM2 * G.far[z.use] * intensityOf(G, z).far);
   v.room = { left, limit, full: limit > 0 && left < limit * NEARLY_FULL };
   const most = Math.floor(officeCapM2(z, landM2, G)), used = floorAt(s, new Set(cells)).get('office'), officeM2 = used ? used.built + used.building : 0;
-  if (most > 0) v.offices = { used: officeM2, most, ...(z.use === 'industrial' ? { can: S.BLOCK.warehousesCan, full: S.BLOCK.warehousesFull, rest: S.BLOCK.keptFactories } : { can: S.BLOCK.officesCan, full: S.BLOCK.officesFull, rest: S.BLOCK.keptShops }) };
+  if (most > 0 && !z.sale) v.offices = { used: officeM2, most, ...(z.use === 'industrial' ? { can: S.BLOCK.warehousesCan, full: S.BLOCK.warehousesFull, rest: S.BLOCK.keptFactories } : { can: S.BLOCK.officesCan, full: S.BLOCK.officesFull, rest: S.BLOCK.keptShops }) };
   if (k.served.has(cell)) {
     v.here.limit = Math.floor(k.land(cell) * G.far[z.use] * intensityOf(G, { intensity: effectiveTier(z, tiers.get(cell)) }).far);
   }

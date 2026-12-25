@@ -19,6 +19,7 @@ export const ACCOUNTS = ['general', 'land', 'debt', 'forex'] as const;
 export type AccountId = (typeof ACCOUNTS)[number];          // forex is a quota to buy, in USD; never added to yuan
 export type TxType = 'tax' | 'grant' | 'land_fee' | 'obligation' | 'project' | 'loan' | 'retention' | 'import'
   | 'customs'                                             // R10c (§5.13)
+  | 'land_sale'                                           // zoning-and-redevelopment §3.4
   | 'fare';                                               // traffic-and-logistics §8: bus fares
 export interface LedgerEntry { date: YM; type: TxType; account: AccountId; amount: number; ref: string }
 export type ObligationKind = 'payroll' | 'service' | 'maintenance' | 'transfer' | 'arrears'

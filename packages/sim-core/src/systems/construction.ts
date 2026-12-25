@@ -6,6 +6,7 @@
 import { BUILDER_OF, USE_OF } from '../enums.js';
 import { refreshServicedShares } from '../fiscal.js';
 import type { Buildable } from '../investors.js';
+import { settleLandSales } from '../land-sale.js';
 import type { WorksContent } from '../orders.js';
 import type { SliceParams } from '../params.js';
 import type { BlockStock, Cohort } from '../state.js';
@@ -99,6 +100,7 @@ export function construction(p: SliceParams, pool = false, buildable?: Buildable
     }
     // 3. R3 (b&c §13.3): organic builders, after the month's work and the village rental starts
     if (growth && p.growth) {
+      settleLandSales(ctx, { ...growth, params: p });      // zoning-and-redevelopment §3.4: a buyer may build this month
       growthPass(ctx, p, growth);
       placeFloor(s, growth, p.growth);
     }

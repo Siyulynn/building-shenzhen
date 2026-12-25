@@ -132,7 +132,7 @@ function convert(s: GameState, z: Zone, w: ChangeUseContent): void {
 }
 
 /** Give part of a block a zone of its own. Whatever stands there goes with the land; a firm goes with most of its floor. */
-function split(s: GameState, z: Zone, cells: readonly number[], avenueAt?: AvenueAt): Zone {
+export function splitLot(s: GameState, z: Zone, cells: readonly number[], avenueAt?: AvenueAt): Zone {
   const part = new Set(cells), rest = cellsOfRuns(z.runs, s.grid).filter((c) => !part.has(c));
   const live = new Set(s.worksOrders.filter(liveOrder).map((o) => o.id));
   for (const w of s.cellWorks) if (part.has(w.cell) && w.order !== undefined && live.has(w.order) && w.stage !== 'serviced') {
@@ -182,6 +182,7 @@ export function applyChangeUse(s: GameState, a: ChangeUse, w: ChangeUseContent, 
   let z = s.zones.find((q) => q.id === a.zone);
   if (!z) throw new Error(`no zone ${a.zone}`);
   if (z.protected) throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site`, { zone: z.id });
+  if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold or on offer`, { zone: z.id });
   if (!['industrial', 'commercial', 'residential', 'reserve'].includes(a.use)) {
     throw new SimValidationError(a.use === 'park' ? 'park_kind_fixed' : 'zone_use_reserved', `a block can't be turned into ${a.use}`, { zone: z.id });
   }
@@ -191,7 +192,7 @@ export function applyChangeUse(s: GameState, a: ChangeUse, w: ChangeUseContent, 
     const own = new Set(cellsOfRuns(z.runs, s.grid)), cells = [...new Set(cellsOfRuns(a.runs, s.grid))];
     if (!cells.length || cells.some((c) => !own.has(c))) throw new Error(`zone ${z.id} doesn't hold those cells`);
     if (cells.length === own.size) throw new Error('name a part of the zone, or leave runs out for all of it');
-    z = split(s, z, cells, avenueAt);
+    z = splitLot(s, z, cells, avenueAt);
   } else if (!a.convert && a.use === z.use && (a.housing ?? 'workers') === (z.housing ?? 'workers')) throw new Error(`zone ${z.id} is already ${a.use}`);
   z.use = a.use;
   if (checkHousing(a.housing, a.use) === 'family') z.housing = 'family'; else delete z.housing;

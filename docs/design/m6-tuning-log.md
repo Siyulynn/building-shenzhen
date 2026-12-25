@@ -1578,3 +1578,21 @@ The branch above joined the hectare records, block editing and `change_use` of z
 - **Trading companies pay for it in 1983.** Commercial land is short then, and offices take part of it: 67 trading companies are open at the end of 1983 instead of 102, and the city's income that year is 7% lower. More commercial land brings them back (73 with 16 more hectares), so it is a choice for the player.
 - **Difficulty holds.** Under the game's own gates, the aggressive and historical players pass and fail the same reviews through 1983 on seeds 1 to 4 as they do without offices.
 - **Two tests changed with it.** The aggressive player with every tool open from 1979 sat on the pass mark (0.603 against 0.600; seed 2 already failed) and now fails, so that test plays it under the real gates. The test that zones across roads leave the money alone runs without offices, which would otherwise measure what the extra land is worth.
+
+## Selling land (zoning step 5, 2026-12-25)
+
+The scripted players sell nothing, so every golden run and drift row is unchanged; only the content hashes moved. To see what selling does, the historical run (seed 1) then sold, each quarter from January 1988, the largest lot up to 5 hectares that buyers could pay for and that had less than a 30% chance of failing.
+
+| End of 1991 | Sells nothing | Agreed prices | Auctions |
+|---|---:|---:|---:|
+| Lots sold (hectares) | 0 | 17 (21) | 9 (10) |
+| Land money, 1988 to 1991, ¥M | 0 | 53 | 71 |
+| Reserve, ¥M | 91 | 130 | 139 |
+| Residents, thousand | 409 | 420 | 420 |
+| Output in 1991, ¥M | 5,353 | 5,501 | 5,491 |
+| Floor, thousand m² | 8,483 | 8,739 | 8,693 |
+
+- **It adds money to a city that already has too much.** Auctions brought ¥11M in 1988 and ¥23M in 1991, against ¥89M of yearly revenue. The script does not spend it; its reserve was too high before.
+- **It moves the city by 3%.** The buyer's land is built on first, and family flats come at no cost to the city.
+- **No auction failed** under that cautious rule. In January 1988 housing land finds no buyer at all, because there is plenty of free room.
+- **Guesses to revisit with calibration:** the buyers' purse (0.65% of output), demand, the spread of bids.

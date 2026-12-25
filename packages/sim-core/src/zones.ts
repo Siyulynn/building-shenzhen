@@ -102,6 +102,7 @@ function checkMutable(z: Zone, what: string): void {
   if (z.protected) {
     throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site: it cannot ${what}`, { zone: z.id });
   }
+  if (z.sale && what !== 'be renamed') throw new SimValidationError('zone_sold', `zone ${z.id} is sold or on offer: it cannot ${what}`, { zone: z.id });
 }
 
 /**

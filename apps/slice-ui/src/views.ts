@@ -723,8 +723,8 @@ export function projectCost(s: GameState, slice: Slice, template: string, cells 
 // ---- the queue, and zones drawn this turn ----
 
 /** Whether an action makes a new zone: drawing one, or changing the use of part of a block (zoning §4.3). */
-export const makesZone = (a: PlayerAction): a is PlayerAction & ({ type: 'create_zone' } | { type: 'change_use' }) =>
-  a.type === 'create_zone' || (a.type === 'change_use' && a.runs !== undefined);
+export const makesZone = (a: PlayerAction): a is PlayerAction & ({ type: 'create_zone' } | { type: 'change_use' } | { type: 'sell_land' }) =>
+  a.type === 'create_zone' || ((a.type === 'change_use' || a.type === 'sell_land') && a.runs !== undefined);
 /** The id the k-th queued action's zone will get, if it creates one: nextZoneId + the zones queued before it. */
 export function queuedZoneIds(s: GameState, queue: readonly PlayerAction[]): Map<number, number> {
   const out = new Map<number, number>();
@@ -780,6 +780,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     }
     case 'change_use': return cat(zoneRef(s, slice, a.zone), joinL([a.convert ? S.CHANGE.move : S.CHANGE.open, S.PLANNED_FOR[a.use] ?? raw(a.use),
       ...(a.runs ? [raw(`${cellsOfRuns(a.runs, s.grid).length} ha`)] : [])], ' · '), ': ');
+    case 'sell_land': return cat(zoneRef(s, slice, a.zone), joinL([S.SALE.open, S.SALE_MODE[a.mode]!, ...(a.runs ? [raw(`${cellsOfRuns(a.runs, s.grid).length} ha`)] : [])], ' · '), ': ');
     case 'rename_zone': return cat(S.T.zones, zoneRef(s, slice, a.zone), ': ');
     case 'commit_works': {
       const n = a.cells ? cellsOfRuns(a.cells, s.grid).length : undefined;
@@ -1959,7 +1960,7 @@ export function finishedWork(now: GameState, before: GameState | undefined): Fin
 
 // ---- the queue: removing an action keeps the others valid ----
 
-const ZONE_REF_TYPES = new Set(['commit_works', 'commit_project', 'edit_zone', 'change_use', 'remove_zone', 'rename_zone']);
+const ZONE_REF_TYPES = new Set(['commit_works', 'commit_project', 'edit_zone', 'change_use', 'sell_land', 'remove_zone', 'rename_zone']);
 const zoneRefOf = (a: PlayerAction): number | undefined => (ZONE_REF_TYPES.has(a.type) ? (a as { zone?: number }).zone : undefined);
 
 /**

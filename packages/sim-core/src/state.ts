@@ -67,7 +67,8 @@ export interface Cohort { era: number; use: FloorUse; stage: Stage; legality: Le
   builder?: OrganicBuilder;                // R3 (b&c §13.3): an organic cohort's builder; absent: BUILDER_OF[archetype]
   zone?: number }                          // R3: the zone an organic cohort was built in, kept if the zone is edited
 /** R3 (b&c §13.3): who built an organic cohort. Private and work-unit builds draw on the pool; village ones never do. */
-export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city' | 'organisation';   // the last two: family flats (needs-and-mood §4)
+export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city' | 'organisation'   // the last two: family flats (needs-and-mood §4)
+  | 'developer';                                                  // zoning-and-redevelopment §3.4: flats on land it bought
 /**
  * zoning-and-redevelopment §5: floor on one cell. `zone` is the zone it was built under, kept if the plan changes.
  * `due` tells one independent builder's site from another; `estimated` marks floor placed after the fact.
@@ -129,8 +130,18 @@ export interface Zone {
   intensity?: Intensity;      // R8b (§5.3): absent = standard
   servicedShare?: number;     // §5.5 hook: the share of its buildable cells serviced (三通一平), 0-1; absent = 1. Set by M4
   housing?: HousingFor;       // needs-and-mood §4: residential zones only; absent = workers' dormitories
+  sale?: 'offered' | 'sold';  // zoning-and-redevelopment §3.4: absent = the city's; a sold block keeps its plan
+  unsold?: YM;                // the same: when nobody bought it at an auction
   protected?: true;           // R13 C2 (§5.3): a designated park, set aside by an event; absent = an ordinary zone
   name: ZoneName;
+}
+
+/** zoning-and-redevelopment §3.4. By agreement at a set price, or at an auction. */
+export type SaleMode = 'agreed' | 'auction';
+/** One lot offered: `yuan` is what was paid, `start` where bidding opened, `buyer` a bidder's id in the params. */
+export interface LandSale {
+  id: number; zone: number; mode: SaleMode; status: 'offered' | 'sold' | 'unsold'; date: YM; hectares: number;
+  start: number; yuan: number; bidders?: number; buyer?: string;
 }
 
 /** phase1-slice.md §5.5. A firm is a fact on the ground: it keeps its area when its zone is edited or removed. */
@@ -190,6 +201,7 @@ export type PlayerAction =
   | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
   | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
   // zoning-and-redevelopment §4.3: a new plan for a block, or for the part named in `runs`; `convert` pays its factories to move
+  | { type: 'sell_land'; zone: number; mode: SaleMode; runs?: CellRuns }   // zoning-and-redevelopment §3.4
   | { type: 'change_use'; zone: number; use: LandUse; housing?: HousingFor; runs?: CellRuns; convert?: true }
   | { type: 'remove_zone'; zone: number }
   | { type: 'rename_zone'; zone: number; name: LocalizedString | null }
@@ -269,6 +281,7 @@ export interface GameState {
   landTier?: LandTier;        // zoning-and-redevelopment §5: absent = all standard
   parkLand?: CellRuns;        // §3.3 there: landscaped park cells, sorted runs; they stay a park whatever the plan says. Absent = none
   floor?: FloorRecord[];      // the same section: absent = a save from before the records, not placed yet
+  landSales?: LandSale[];     // §3.4 there: every lot offered, in order; absent = none
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
   structures: PlacedStructure[];   // R1: placed sources and facilities, id order
   nextStructureId: number;
@@ -594,6 +607,7 @@ export function cloneState(s: GameState): GameState {
     ...(s.landTier ? { landTier: { low: s.landTier.low.map((r) => [...r] as CellRuns[number]), high: s.landTier.high.map((r) => [...r] as CellRuns[number]) } } : {}),
     ...(s.parkLand ? { parkLand: s.parkLand.map((r) => [...r] as CellRuns[number]) } : {}),
     ...(s.floor ? { floor: s.floor.map((r) => ({ ...r })) } : {}),
+    ...(s.landSales ? { landSales: s.landSales.map((x) => ({ ...x })) } : {}),
     cellWorks: s.cellWorks.map((w) => ({ ...w })),
     structures: s.structures.map((x) => ({ ...x })),
     roads: [...s.roads],

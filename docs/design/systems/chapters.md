@@ -58,8 +58,8 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to a
 
 ## 8. The close of 1987
 
-- **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It changes no number. The verdict on 1987 comes in January 1988, once December's review is in (§10).
-- **Not built:** the auction as a choice, or as a way to raise money. An answer given in the last month would have no month left to act in, so both belong to the chapter that starts in January 1988.
+- **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It unlocks land sales from January 1988 and changes no number itself. The verdict on 1987 comes in January 1988, once December's review is in (§10).
+- **The auction as a choice, and as a way to raise money,** starts in the next chapter: see [zoning, step 5](zoning-and-redevelopment.md#what-was-agreed).
 - **Saves.** `npm run save:checkpoints` writes the bundled saves. `shenzhen-1987-10-checkpoint.json` stands at the start of October 1987 with the last quarter to play, for the tests; the title screen's 1988 start is `shenzhen-1988-01-checkpoint.json`. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
 
 ## 9. Look and advisors
@@ -77,7 +77,7 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to a
 
 ## 10. From January 1988 to the end of 1991
 
-The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machinery that lets those years play. The events that make them different (the price shock as a choice, land sales as income, the pause in investment, the west joining) are not here yet.
+The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machinery that lets those years play. The events that make them different (the price shock as a choice, the pause in investment, the west joining) are not here yet. Land sales are: see [zoning, step 5](zoning-and-redevelopment.md#what-was-agreed).
 
 | What | How | Record |
 |---|---|---|
@@ -101,6 +101,6 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 
 **What the run gives** (seed 1, with offices): 247,000 residents at the end of 1987, 409,000 at the end of 1991 (1.66 times; the record is 2.0). Without the four changes above, and before offices, it was 357,000. Output per person is ¥12,600 against ¥11,300, and pay ¥431 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
 
-**What is still off.** Industry and construction are 44% of output in 1991 where the record has 62%, floor area is 44% below the record's, and the script ends with about ¥91M unspent. Luohu is full from 1990, and Huanggang's exports are full by the end of 1991. The price shock, land sales and the pause are not in these years yet, and will move them again.
+**What is still off.** Industry and construction are 44% of output in 1991 where the record has 62%, floor area is 44% below the record's, and the script ends with about ¥91M unspent. Luohu is full from 1990, and Huanggang's exports are full by the end of 1991. The price shock and the pause are not in these years yet, and will move them again. The script sells no land.
 
 `npm run drift -- --chapter chapter.second` compares the run at the end of 1987; without it the report compares 1991.
