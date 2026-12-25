@@ -37,7 +37,7 @@ A plan may name a `then` plan that takes over from a turn (`SECOND_CHAPTER`, the
 
 ## 6. What the runs give
 
-Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about 206,000 (the zone's record is 2.10 times, the run about 2.3); a year's output ¥93M to about ¥354M (3.8 times; the record is 3.72); all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
+Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about 219,000 (the zone's record is 2.10 times, the run about 2.5, of which 11,800 people come with Futian and Shahe); a year's output ¥93M to about ¥367M (3.95 times; the record is 3.72); all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
 
 ## 7. Known gaps
 
@@ -45,4 +45,4 @@ Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about
 - Revenue outgrows spending from 1986: the scripted city spends about 0.7 of its revenue in 1987, against 0.80 in the record.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
-- Mortgage, housing reform and shop prices by quality are not here; nor are goods, gate or Spring Festival limits, which can now be measured again.
+- Mortgage, housing reform and shop prices by quality are not here; nor are gate or Spring Festival limits. Exports from Shangbu fill its one road from 1986 (traffic-and-logistics §8).

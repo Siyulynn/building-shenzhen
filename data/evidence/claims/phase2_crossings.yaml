@@ -1,0 +1,32 @@
+# Road crossings to Hong Kong, 1984-1989 (docs/design/systems/traffic-and-logistics.md §8). None is verified by a person.
+
+- id: "phase2.crossing.wenjindu_second_bridge.1984"
+  source: "phase2_wikipedia_man_kam_to"
+  locator: "History"
+  quote: "A second concrete bridge, located slightly upriver, was completed in 1984."
+  summary: "A second road bridge at Wenjindu (Man Kam To) was completed in 1984."
+  date: { value: "1984", precision: year }
+  geography: "Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-crossings"
+  notes: "No cost or traffic figure was found."
+
+- id: "phase2.crossing.shatoujiao.opened_1985"
+  source: "phase2_ourchinastory_huanggang"
+  locator: "Paragraph on Shatoujiao"
+  quote: "1985年，客货两用沙头角口岸开通，可是其规模小，处理能力有限"
+  summary: "The Shatoujiao crossing for passengers and goods opened in 1985, small and of limited capacity."
+  date: { value: "1985", precision: year }
+  geography: "Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-crossings"
+
+- id: "phase2.crossing.huanggang.goods_1989"
+  source: "phase2_ourchinastory_huanggang"
+  locator: "Paragraph on the opening"
+  quote: "皇岗口岸过境车辆使用的货检区，是1989年12月率先启用，旅客检查区则于1991年8月8日投入服务"
+  summary: "The goods yard at the Huanggang crossing opened in December 1989 and its passenger hall on 8 August 1991."
+  date: { value: "1989-12", precision: month }
+  geography: "Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:claude-crossings"
