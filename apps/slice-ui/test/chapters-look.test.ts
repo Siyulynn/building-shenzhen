@@ -4,7 +4,7 @@ import { cloneState, type GameState } from '@sz/sim-core';
 import { ADVISORS, CHAPTER_LOOKS, chapterLook, liangRetired, sloganOf } from '../src/chapters.js';
 import { newSession, type Session } from '../src/controller.js';
 import { loadSlice, readBundled, readLater } from '../src/load.js';
-import { renderGameMenu } from '../src/menu.js';
+import { renderSettings } from '../src/menu.js';
 import { initialUi, renderBriefing, renderQuarter, renderTutorial, type UiState } from '../src/render.js';
 import { sessionFromSave } from '../src/saves.js';
 import { TIPS, tutorialView } from '../src/tutorial.js';
@@ -37,7 +37,7 @@ describe('the chapters\' look', () => {
     const bar = (banner: boolean) => renderQuarter({ slice, x: at1987, ui: ui({ banner }), lang: 'zh' });
     expect(bar(true)).toContain('开拓、创新、献身');
     expect(bar(false)).not.toContain('开拓、创新、献身');
-    expect(renderGameMenu('en', at1987, [], undefined, 'full', false)).toContain('data-act="slogans" data-mode="off" class="sel"');
+    expect(renderSettings('en', { theme: 'auto', guidance: 'full', banner: false })).toContain('data-act="slogans" data-mode="off" class="sel"');
   });
 
   it('opens a chapter once, on its first briefing', () => {

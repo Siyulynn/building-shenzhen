@@ -5,7 +5,6 @@ import { loadFirstChapter, loadSlice, readBundled, readLater } from '../src/load
 import { cardView, newsView } from '../src/views.js';
 import { choose, enqueue, newSession, submit, unanswered, type Session } from '../src/controller.js';
 import { deriveLiveCity } from '../src/live-city.js';
-import { renderMainMenu } from '../src/menu.js';
 import { sceneOf } from '../src/scene.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave, writeSlot,
@@ -133,8 +132,6 @@ describe('R12 save and load', () => {
     const sc = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 379 }, plan: null });
     expect(deriveLiveCity(sc, slice, [387, 379]).plots.length).toBeGreaterThan(50);
     expect(deriveLiveCity(sc, slice, [360, 378]).plots.length).toBeGreaterThan(50);
-    expect(renderMainMenu('en', 'home', [])).toContain('data-id="1984"');
-    expect(renderMainMenu('zh', 'load', [])).toContain('1984年1月存档');
   });
 
   it('loads the October 1987 checkpoint with its last quarter to play and the western land open', async () => {
@@ -143,7 +140,6 @@ describe('R12 save and load', () => {
     expect(formatYM(session.state.date)).toBe('1987-10');
     expect(session.mode).toBe('turn');
     expect(session.state.areas.filter((a) => a.access === 'playable')).toHaveLength(9);
-    expect(renderMainMenu('zh', 'load', [])).toContain('1987年10月存档');
     expect(newsView(session.state, slice).flatMap((g) => g.items).filter((n) => n.letter)).toEqual([]);   // not 1979's letters
     // play on: the auction's card, then the verdict on 1987 with the next chapter's first quarter
     let x = session;

@@ -71,9 +71,9 @@ export const MODERN_PRESETS: readonly ModernPreset[] = [
   { id: 'luohu', zh: '罗湖口岸 · 国贸', en: 'Luohu Station & Guomao', target: [38750, 38150], dist: 1350, yaw: 0.45, pitch: 0.62 },
   { id: 'dongmen', zh: '东门 · 深圳墟', en: 'Dongmen / Shenzhenxu', target: [38950, 37450], dist: 1000, yaw: 0.35, pitch: 0.68 },
   { id: 'huaqiang', zh: '华强北 · 赛格广场', en: 'Huaqiangbei & SEG Plaza', target: [35750, 37550], dist: 1350, yaw: 0.6, pitch: 0.58 },
-  { id: 'nigang', zh: '泥岗立交（曲线与立交）', en: 'Nigang Interchange (Curves/Bridges)', target: [37100, 35350], dist: 1200, yaw: 0.5, pitch: 0.65 },
+  { id: 'nigang', zh: '泥岗立交', en: 'Nigang Interchange', target: [37100, 35350], dist: 1200, yaw: 0.5, pitch: 0.65 },
   { id: 'sungang', zh: '笋岗 · 洪湖公园', en: 'Sungang & Honghu Park', target: [38650, 35900], dist: 1600, yaw: 0.4, pitch: 0.58 },
-  { id: 'yinhu', zh: '银湖 · 笔架山坡地', en: 'Yinhu / Bijia Hill (Spare Terrain)', target: [35900, 34400], dist: 1850, yaw: 0.72, pitch: 0.52 },
+  { id: 'yinhu', zh: '银湖 · 笔架山坡地', en: 'Yinhu & Bijia Hill', target: [35900, 34400], dist: 1850, yaw: 0.72, pitch: 0.52 },
   { id: 'basin', zh: '全核心盆地全景', en: 'Full Core Basin Overview', target: [38100, 36500], dist: 5600, yaw: 0.42, pitch: 0.62 },
 ];
 

@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest';
 import { ROOT } from '../../cli/src/slice.js';
 import { loadSlice } from '../src/load.js';
 import { deriveLiveCity } from '../src/live-city.js';
-import { renderGameMenu, renderMainMenu } from '../src/menu.js';
 import { newSession } from '../src/controller.js';
 import { sessionFromSave } from '../src/saves.js';
 import { sceneOf } from '../src/scene.js';
@@ -62,17 +61,5 @@ describe('Modern Core-Basin Dual Stress Test', () => {
     expect(deriveLiveCity(scKk, slice, [378, 376]).plots.length).toBeGreaterThan(40);
     const scLh = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 381 }, plan: null });
     expect(deriveLiveCity(scLh, slice, [387, 381]).plots.length).toBeGreaterThan(40);
-  });
-
-  it('exposes both Dual Stress Test entries on Main Menu, Load page, and Game Menu in en and zh', () => {
-    for (const lang of ['en', 'zh'] as const) {
-      const home = renderMainMenu(lang, 'home', []);
-      const load = renderMainMenu(lang, 'load', []);
-      const game = renderGameMenu(lang, newSession(slice, 1), []);
-      for (const html of [home, load, game]) {
-        expect(html).toContain('data-act="menuModernVector"');
-        expect(html).toContain('data-act="menuModernRaster"');
-      }
-    }
   });
 });

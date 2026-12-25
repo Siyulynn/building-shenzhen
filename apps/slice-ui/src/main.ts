@@ -1,7 +1,11 @@
 import './bureau.css';
 import './modes.css';
 import './chapters.css';
-import { chapterLook, storeBanner } from './chapters.js';
+import './menu.css';
+import {
+  chapterLook, DEFAULT_CHAPTER, isThemePreference, MENU_CHAPTERS, readStoredTheme, resolveTheme, storeBanner, storeTheme,
+  type MenuChapter, type ThemePreference,
+} from './chapters.js';
 /// <reference types="vite/client" />
 /**
  * The slice in the browser (phase1-slice.md §11.1, §11.2): a full-bleed planning map with a HUD floating over it.
@@ -33,7 +37,7 @@ import { BLOCK_LESSON, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLO
 import { PLACEMENT, T } from './strings.js';
 import { removalImpact } from './placement.js';
 import { historicalPlan, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
-import { renderGameMenu, renderMainMenu, type MenuNote, type MenuPage } from './menu.js';
+import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
   storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
@@ -44,11 +48,11 @@ import { type CellRuns, MAX_LINE_FLEET } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
-  1984: 'data/saves/shenzhen-1984-01-checkpoint.json', 1987: 'data/saves/shenzhen-1987-10-checkpoint.json',
+  1984: 'data/saves/shenzhen-1984-01-checkpoint.json', 1988: 'data/saves/shenzhen-1988-01-checkpoint.json',
 };
 const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
+const BACKDROP_CORE: XY = [382, 377];            // between Shangbu and Luohu
 const MODERN_100M_URL = modern100mSaveUrl;
-const MODERN_100M_FOCUS: XY = [378, 376];       // KK100 / Caiwuwei core
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -87,6 +91,14 @@ let tutorialFocusStep = -1;                        // centre the starter block o
 let menu: MenuPage | null = 'home';
 let gameMenu = false;
 let menuNote: MenuNote | undefined;
+let settings = false;                              // over the title screen or the Game menu
+let look: ThemePreference = readStoredTheme();
+// main-menu-and-themes.md §3: the chapter picked on the desk, and each chapter's opening city for the map behind it.
+// These cities are only looked at; starting or continuing loads its own session.
+let picked: MenuChapter = MENU_CHAPTERS.find((c) => c.id === DEFAULT_CHAPTER)!;
+const backdrops = new Map<string, Session>();
+const backdropsAsked = new Set<string>();          // read once each, even when one fails
+let backdropShown: string | null = null;
 
 const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.cell[0] === c.x && s.cell[1] === c.y);
 const view = (): View => ({ slice, x, ui, lang, historical: historical ?? undefined,
@@ -391,7 +403,68 @@ function fitSidePanels(): void {
 }
 window.addEventListener('resize', fitSidePanels);
 
+const prefs = (): MenuPrefs => ({ theme: look, guidance: ui.guidanceMode, banner: ui.banner });
+
+/** The city behind the desk: the picked chapter's opening save, or a new game's town. */
+const backdropKey = (c: MenuChapter) => (c.menu.entry.kind === 'checkpoint' ? c.menu.entry.checkpoint : c.menu.backdrop ?? 'new');
+async function readBackdrop(key: string): Promise<void> {
+  if (backdropsAsked.has(key)) return;
+  backdropsAsked.add(key);
+  try {
+    backdrops.set(key, sessionFromSave(slice, await readLater(CHECKPOINT_PATH[key]!)).session);
+  } catch (error) {
+    console.error(error);
+    menuNote = { what: MENU.checkpointError, warn: true };
+  }
+  if (menu) render();
+}
+
+/** Put the core of the basin in the clear part of the window, between the dossier and the right edge. */
+function frameBackdrop(): void {
+  const left = innerWidth > 760 ? $('dossier').getBoundingClientRect().right : 0;
+  map.frame('basin');
+  map.centerOn([BACKDROP_CORE], (left + innerWidth) / 2, innerHeight * .5, 13);
+}
+window.addEventListener('resize', () => { if (menu && backdropShown) frameBackdrop(); });
+
+/** The last city fades out over the next one. */
+function fadeBackdrop(): void {
+  const from = $('map') as HTMLCanvasElement, fade = $('menuFade') as HTMLCanvasElement;
+  fade.width = from.width; fade.height = from.height;
+  fade.getContext('2d')!.drawImage(from, 0, 0);
+  fade.classList.remove('go');
+  fade.style.opacity = '1';
+  requestAnimationFrame(() => requestAnimationFrame(() => { fade.classList.add('go'); fade.style.opacity = '0'; }));
+}
+
+/** The title screen: the planning desk over the picked chapter's city. The session in play is never touched here. */
+function renderTitle(): void {
+  document.body.classList.add('at-menu');
+  document.body.classList.remove('modern-city');
+  document.documentElement.lang = htmlLang(lang);
+  const theme = resolveTheme(look, picked.theme), key = backdropKey(picked);
+  document.documentElement.dataset.chapter = theme;
+  document.title = pageTitle(lang);
+  if (key === 'new' && !backdrops.has(key)) backdrops.set(key, newSession(slice, seed));
+  const city = backdrops.get(key), latest = latestSlot(slice);
+  $('mainmenuBody').innerHTML = renderMainMenu({ lang, slice, chapter: picked, look: theme, prefs: prefs(),
+    ...(city ? { city } : {}), ...(latest ? { latest } : {}), ...(menuNote && menu === 'home' ? { note: menuNote } : {}) });
+  $('mainmenu').style.display = 'block';
+  if (!city) { void readBackdrop(key); return; }
+  if (backdropShown === key) return;
+  if (backdropShown) fadeBackdrop();
+  backdropShown = key;
+  map.modern = false; map.subject = 'city'; map.analytic = false;
+  map.setDrawMode(false); map.setPointMode(false); map.setZoneMode(false); map.setGhost(null);
+  map.setScene(sceneOf(city, slice, { layer: 'land_use', guide: false, historical, ground, plan: null, selected: null }));
+  frameBackdrop();
+}
+
 function render(): void {
+  if (menu) { keepFocus(() => { renderTitle(); renderMenus(); }); return; }
+  document.body.classList.remove('at-menu');
+  document.body.classList.toggle('modern-city', map.modern);
+  backdropShown = null;
   if (editor && x.mode !== 'turn') setEditor(null);
   if (x.mode !== 'turn' && isBuildTool(ui.tool)) ui.tool = 'select';   // tools are off mid-quarter and after the end
   if (x.mode === 'paused' && unanswered(x).length) { ui.decisions = true; ui.drawer = null; }
@@ -401,7 +474,7 @@ function render(): void {
   const tut = !editor && x.mode === 'turn' && !ui.briefing && !ui.decisions && !ui.drawer ? tutorialView(x, ui, slice) : undefined;
   if (tut) ui.tutorialStep = tut.step;                                  // action steps advance from the state
   document.documentElement.lang = htmlLang(lang);
-  document.documentElement.dataset.chapter = chapterLook(x.state, slice).theme;
+  document.documentElement.dataset.chapter = resolveTheme(look, map.modern ? 'glass' : chapterLook(x.state, slice).theme);
   document.title = pageTitle(lang);
   show('quarter', renderQuarter(v));
   const fixed = editor?.points.length ? editor : null;
@@ -509,18 +582,32 @@ function render(): void {
   focusedTip = tut?.tip;
   placePreview(editor ? null : plan);
   const verdict = renderVerdict(v);
-  if (verdict === undefined || menu || gameMenu || ui.inspectVerdict) $('verdict').style.display = 'none';
+  if (verdict === undefined || gameMenu || ui.inspectVerdict) $('verdict').style.display = 'none';
   else { $('verdictBody').innerHTML = verdict; $('verdict').style.display = 'flex'; }
-  renderMenus();
+  keepFocus(renderMenus);
 }
 
-/** R12: the title screen and the Game menu, over everything else. */
+/** The sheets over everything else: Load, the Game menu and Settings. */
 function renderMenus(): void {
   const slots = listSlots(slice);
-  if (menu) { $('mainmenuBody').innerHTML = renderMainMenu(lang, menu, slots, latestSlot(slice), menuNote, ui.guidanceMode); $('mainmenu').style.display = 'flex'; }
-  else $('mainmenu').style.display = 'none';
-  if (gameMenu && !menu) { $('gamemenuBody').innerHTML = renderGameMenu(lang, x, slots, menuNote, ui.guidanceMode, ui.banner); $('gamemenu').style.display = 'flex'; }
-  else $('gamemenu').style.display = 'none';
+  const sheet = (id: string, html: string | false) => {
+    $(id).style.display = html ? 'flex' : 'none';
+    if (html) $(`${id}Body`).innerHTML = html;
+  };
+  if (!menu) $('mainmenu').style.display = 'none';
+  sheet('loadmenu', menu === 'load' && renderLoad(lang, slots, menuNote));
+  sheet('gamemenu', gameMenu && !menu && renderGameMenu(lang, x, slots, menuNote));
+  sheet('settings', settings && (!!menu || gameMenu) && renderSettings(lang, prefs()));
+}
+
+/** The menus are drawn afresh on every change: give the keyboard back the button it was on, and the scroll its place. */
+function keepFocus(draw: () => void): void {
+  const at = document.activeElement as HTMLElement | null;
+  const box = at?.closest('#mainmenu, .menu-modal'), scroll = document.querySelector('.dossier-body')?.scrollTop ?? 0;
+  const same = at?.dataset.act ? Object.entries(at.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v ?? '')}"]`).join('') : '';
+  draw();
+  document.querySelector('.dossier-body')?.scrollTo(0, scroll);
+  if (box && same) (document.querySelector<HTMLElement>(`#${box.id} ${same}`))?.focus({ preventScroll: true });
 }
 
 /** R13 C1: switch guidance without touching the run; the choice is stored as the default for new games. */
@@ -547,6 +634,7 @@ function markTip(id: string): void {
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   resetViews();
   x = next;
+  ui.chapterStart = false;
   map.modern = false;
   map.frame('basin');
   ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false;
@@ -585,7 +673,7 @@ function loadText(text: string | undefined, source: string): void {
 }
 
 /** Load the rasterized modern Core Basin 100 m comparison save and jump straight to 3D at `focus`. */
-async function openModern100m(focus: XY = MODERN_100M_FOCUS): Promise<void> {
+async function openModern100m(focus: XY): Promise<void> {
   try {
     const res = await fetch(MODERN_100M_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -681,16 +769,6 @@ document.addEventListener('click', (e) => {
       return;
     case 'cancelDraft': draft = null; break;
     // R12: menus
-    case 'menuPilot':
-      t.setAttribute('disabled', '');
-      void import('./pilot/mount.js').then(({ mountPilot }) => {
-        if (t.isConnected) mountPilot(slice, lang, setLang);
-      }).catch((error) => {
-        console.error(error);
-        menuNote = { what: MENU.pilotError, warn: true };
-        render();
-      }).finally(() => t.removeAttribute('disabled'));
-      return;
     case 'menuModernVector': {
       t.setAttribute('disabled', '');
       const initialCell = !menu ? (focusCell() ?? undefined) : undefined;
@@ -698,6 +776,7 @@ document.addEventListener('click', (e) => {
         if (t.isConnected) mountModernStress({
           lang,
           ...(initialCell ? { initialCell } : {}),
+          onLang: setLang,
           onCompare100m: (cell) => { void openModern100m(cell); },
         });
       }).catch((error) => {
@@ -707,28 +786,28 @@ document.addEventListener('click', (e) => {
       }).finally(() => t.removeAttribute('disabled'));
       return;
     }
-    case 'menuModernRaster':
-      t.setAttribute('disabled', '');
-      void openModern100m(!menu ? (focusCell() ?? MODERN_100M_FOCUS) : MODERN_100M_FOCUS)
-        .finally(() => t.removeAttribute('disabled'));
-      return;
-    case 'menuNew': adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break;
-    case 'menuCheckpoint': {
-      const path = CHECKPOINT_PATH[d.id!]!;
+    case 'menuChapter': picked = MENU_CHAPTERS.find((c) => c.id === d.id) ?? picked; menuNote = undefined; break;
+    case 'menuStart': {
+      const entry = picked.menu.entry;
+      if (entry.kind === 'new') { adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break; }
+      if (entry.kind === 'upcoming') return;
+      const path = CHECKPOINT_PATH[entry.checkpoint]!;
       t.setAttribute('disabled', '');
       void readLater(path).then((text) => {
         loadText(text, path);
-        render();
-        if (d.view === '3d' && !menu && !gameMenu) void switchView();
+        ui.chapterStart = !menu && chapterLook(x.state, slice).id === picked.id;
       }).catch((error) => {
         console.error(error);
         menuNote = { what: MENU.checkpointError, warn: true };
-        render();
-      }).finally(() => t.removeAttribute('disabled'));
+      }).finally(render);
       return;
     }
     case 'menuLoadPage': menu = 'load'; menuNote = undefined; break;
+    case 'menuLoadClose': menu = 'home'; menuNote = undefined; break;
     case 'menuHome': resetViews(); menu = 'home'; gameMenu = false; menuNote = undefined; break;
+    case 'settings': settings = true; break;
+    case 'settingsClose': settings = false; break;
+    case 'theme': if (isThemePreference(d.mode)) { look = d.mode; storeTheme(look); } break;
     case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
     case 'menuDelete': deleteSlot(d.slot as SlotId); menuNote = undefined; break;
     case 'menuSave':
@@ -900,6 +979,7 @@ document.addEventListener('click', (e) => {
     case 'submit': {
       const before = x.turnStart;
       x = submit(x);
+      if (x.turnStart !== before) ui.chapterStart = false;
       if (x.turnStart !== before && x.mode === 'turn') { ui.briefing = true; ui.decisions = false; ui.drawer = null; autosave(); }
       if (x.mode === 'paused') { ui.decisions = true; ui.drawer = null; }
       if (x.mode === 'over') { ui.decisions = false; ui.drawer = null; }                   // R22: only the closing screen
@@ -983,6 +1063,7 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (e.key !== 'Escape') return;
+  if (settings) { settings = false; render(); return; }
   if (menu) { if (menu === 'load') { menu = 'home'; menuNote = undefined; render(); } return; }
   if (gameMenu) { gameMenu = false; menuNote = undefined; render(); return; }
   if (draft || activeMap().isDragging()) { draft = null; activeMap().cancelDrag(); render(); return; }

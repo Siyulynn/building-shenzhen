@@ -10,19 +10,51 @@ import type { L } from './strings.js';
 export type AdvisorId = 'liang' | 'fang' | 'su';
 export interface Advisor { id: AdvisorId; name: L; role: L }
 interface Slogan { text: L; after?: string; from?: YM }
-export interface ChapterLook { id: string; theme: string; title: L; page: L; focus: readonly L[]; slogans: readonly Slogan[] }
 
-export function compileLooks(raw: string): { chapters: readonly ChapterLook[]; advisors: Readonly<Record<AdvisorId, Advisor>> } {
-  const d = parse(raw) as { chapters: (Omit<ChapterLook, 'slogans'> & { slogans: { text: L; after?: string; from?: string }[] })[]; advisors: Advisor[] };
+/** The looks, each a block of custom properties in chapters.css (main-menu-and-themes.md §6). */
+export const THEME_IDS = ['founding', 'drafting', 'auction', 'spring', 'glass'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+/** 'auto' follows the chapter; a ThemeId keeps that look in every chapter. */
+export type ThemePreference = 'auto' | ThemeId;
+const isTheme = (v: unknown): v is ThemeId => (THEME_IDS as readonly unknown[]).includes(v);
+
+/** How a chapter is started from the title screen; `checkpoint` names a bundled save (main.ts CHECKPOINT_PATH). */
+export type ChapterEntry = { kind: 'new' } | { kind: 'checkpoint'; checkpoint: string } | { kind: 'upcoming' };
+/** A chapter's entry on the title screen (main-menu-and-themes.md §4): history in `context`, the game's part in `scope`. */
+export interface ChapterMenu {
+  year: string; default?: boolean; entry: ChapterEntry; backdrop?: string;
+  row: L; sub: L; heading: L; era: L; context: L; scope: L; start: L; place: L;
+}
+export interface ChapterLook {
+  id: string; theme: ThemeId; title: L; page: L; focus: readonly L[]; slogans: readonly Slogan[]; menu?: ChapterMenu;
+}
+/** One line of the title screen's chapter list, playable or not. */
+export interface MenuChapter { id: string; theme: ThemeId; menu: ChapterMenu; slogan?: L }
+
+export function compileLooks(raw: string): {
+  chapters: readonly ChapterLook[]; menu: readonly MenuChapter[]; advisors: Readonly<Record<AdvisorId, Advisor>>;
+} {
+  const d = parse(raw) as {
+    chapters: (Omit<ChapterLook, 'slogans'> & { slogans: { text: L; after?: string; from?: string }[] })[];
+    upcoming_chapters?: MenuChapter[]; advisors: Advisor[];
+  };
+  for (const c of [...d.chapters, ...d.upcoming_chapters ?? []]) if (!isTheme(c.theme)) throw new Error(`${c.id}: no look called ${String(c.theme)}`);
   return {
     chapters: d.chapters.map((c) => ({ ...c, focus: c.focus ?? [],
       slogans: c.slogans.map(({ from, ...s }) => ({ ...s, ...(from ? { from: parseYM(from) } : {}) })) })),
+    menu: [
+      ...d.chapters.flatMap(({ id, theme, menu, slogans }) => (menu ? [{ id, theme, menu, slogan: slogans[0]?.text }] : [])),
+      ...d.upcoming_chapters ?? [],
+    ],
     advisors: Object.fromEntries(d.advisors.map((a) => [a.id, a])) as Record<AdvisorId, Advisor>,
   };
 }
 const LOOKS = compileLooks(readBundled('content/slice/chapters.yaml'));
 export const CHAPTER_LOOKS = LOOKS.chapters;
 export const ADVISORS = LOOKS.advisors;
+/** The title screen's chapters in order, and the one it opens on. */
+export const MENU_CHAPTERS = LOOKS.menu;
+export const DEFAULT_CHAPTER = (MENU_CHAPTERS.find((c) => c.menu.default) ?? MENU_CHAPTERS[0]!).id;
 
 /** Which chapter a state is in, from 0: a chapter is over once its closing event has fired or its turns are played. */
 export function chapterIndex(s: GameState, slice: Slice): number {
@@ -50,3 +82,13 @@ export function readStoredBanner(storage: () => Storage = () => localStorage): b
 export function storeBanner(on: boolean, storage: () => Storage = () => localStorage): void {
   try { storage().setItem(BANNER_KEY, on ? 'on' : 'off'); } catch { /* storage blocked: the choice lasts this page only */ }
 }
+
+const THEME_KEY = 'sz.slice-ui.theme';
+export function readStoredTheme(storage: () => Storage = () => localStorage): ThemePreference {
+  try { const v = storage().getItem(THEME_KEY); return isTheme(v) ? v : 'auto'; } catch { return 'auto'; }
+}
+export function storeTheme(pref: ThemePreference, storage: () => Storage = () => localStorage): void {
+  try { storage().setItem(THEME_KEY, pref); } catch { /* storage blocked: the choice lasts this page only */ }
+}
+export const resolveTheme = (pref: ThemePreference, chapterTheme: ThemeId): ThemeId => (pref === 'auto' ? chapterTheme : pref);
+export const isThemePreference = (v: unknown): v is ThemePreference => v === 'auto' || isTheme(v);

@@ -1,7 +1,8 @@
 /// <reference types="vite/client" />
 /**
- * Modal host for the Modern Core-Basin Vector 3D Stress Test.
- * Isolated from normal Phase 1 sessions; shares `@sz/spatial` coordinates with the main app so the user
+ * 2025 · Core Basin 3D: today's basin to look at, not to build in (main-menu-and-themes.md §6). It began as an engine
+ * stress test, and that panel is still here, folded away.
+ * Isolated from the campaign's sessions; shares `@sz/spatial` coordinates with the main app so the user
  * can jump directly from any modern vector spot into the rasterized 100 m comparison save at the exact cell.
  */
 import * as T from 'three';
@@ -17,36 +18,40 @@ import './modern.css';
 export interface ModernMountOptions {
   lang: Lang;
   initialCell?: XY;
+  onLang(lang: Lang): void;
   onCompare100m(cell: XY): void;
 }
 
 export function mountModernStress(opts: ModernMountOptions): void {
-  const { lang, onCompare100m } = opts;
+  const { onCompare100m } = opts;
+  let lang = opts.lang;
   const tx = (en: string, zh: string) => (lang === 'zh' ? zh : en);
 
   const root = document.createElement('dialog');
   root.className = 'modern-stress';
   root.innerHTML = `
     <div class="ms-head">
-      <h2>${tx('Modern Core Basin · Vector 3D Stress Test', '现代核心盆地 · 矢量三维压力测试')}</h2>
-      <button data-ms="exit">${tx('← Main menu', '← 主菜单')}</button>
-      <button class="go" data-ms="compare100m">${tx('⇄ Compare same spot in 100m Engine', '⇄ 切到当前 100m 引擎同位置对比')}</button>
-      <button data-ms="camMode">${tx('Camera: Free Perspective', '视角：自由透视')}</button>
-      <button data-ms="relief">${tx('Relief: True 1×', '地形：真实 1×')}</button>
+      <button data-ms="exit"></button>
+      <h2></h2><span class="ms-badge"></span>
+      <button class="go" data-ms="compare100m"></button>
+      <button data-ms="camMode"></button>
+      <button data-ms="relief"></button>
+      <button data-ms="lang"></button>
     </div>
     <div class="ms-main">
       <canvas class="ms-canvas"></canvas>
       <div class="ms-pins"></div>
-      <aside class="ms-panel"></aside>
-      <div class="ms-help">${tx('Left-drag pan · Right-drag orbit · Scroll zoom · Click preset to jump', '左键拖动平移 · 右键拖动旋转 · 滚轮缩放 · 点预设跳转')}</div>
-      <div class="ms-loading">${tx('Loading modern Shenzhen OSM core basin (8,312 buildings, 7,689 road segments)…', '正在加载现代深圳核心盆地矢量数据（8,312 栋建筑、7,689 条路段）…')}</div>
+      <nav class="ms-places"></nav>
+      <details class="ms-panel"><summary></summary><div class="ms-engine"></div></details>
+      <div class="ms-help"></div>
+      <div class="ms-loading"></div>
     </div>
   `;
   document.body.append(root);
   root.showModal();
 
   const canvas = root.querySelector<HTMLCanvasElement>('.ms-canvas')!;
-  const panel = root.querySelector<HTMLElement>('.ms-panel')!;
+  const panel = root.querySelector<HTMLElement>('.ms-engine')!;
   const pinsHost = root.querySelector<HTMLElement>('.ms-pins')!;
   const loadingEl = root.querySelector<HTMLElement>('.ms-loading')!;
   const camBtn = root.querySelector<HTMLButtonElement>('[data-ms="camMode"]')!;
@@ -94,10 +99,30 @@ export function mountModernStress(opts: ModernMountOptions): void {
   const pinEls = KEY_PINS.map((p) => {
     const el = document.createElement('div');
     el.className = 'ms-pin';
-    el.textContent = lang === 'zh' ? p.zh : p.en;
     pinsHost.append(el);
     return { ...p, el };
   });
+
+  /** Every fixed line of text, so the language can change in place. */
+  function label(): void {
+    const put = (sel: string, en: string, zh: string) => { root.querySelector(sel)!.textContent = tx(en, zh); };
+    root.lang = lang === 'zh' ? 'zh-Hans' : 'en';
+    put('h2', '2025 · Core Basin 3D', '2025 · 核心盆地三维');
+    put('.ms-badge', 'View only · 8,312 buildings', '只看不建 · 8,312 栋建筑');
+    put('[data-ms=exit]', '← Main menu', '← 主菜单');
+    put('[data-ms=compare100m]', '⇄ Compare same spot in 100m Engine', '⇄ 切到 100m 引擎同位置对比');
+    put('[data-ms=lang]', '中文', 'EN');
+    put('.ms-help', 'Left-drag pan · Right-drag orbit · Scroll zoom · Click a landmark to jump', '左键拖动平移 · 右键拖动旋转 · 滚轮缩放 · 点击左侧地标跳转');
+    put('.ms-panel summary', 'Layers & engine figures', '图层与引擎数据');
+    camBtn.textContent = useOrtho ? tx('Camera: Fixed, as in play', '视角：同游戏内固定视角') : tx('Camera: Free Perspective', '视角：自由透视');
+    reliefBtn.textContent = reliefMode === 'real' ? tx('Relief: True 1×', '地形：真实 1×')
+      : reliefMode === 'engine' ? tx('Relief: Engine 2.4×', '地形：引擎 2.4× 夸张') : tx('Relief: Flat 0m', '地形：完全平坦');
+    if (!dataset) loadingEl.textContent = tx('Loading today\'s core basin (8,312 buildings)…', '正在加载今日核心盆地（8,312 栋建筑）…');
+    for (const p of pinEls) p.el.textContent = lang === 'zh' ? p.zh : p.en;
+    root.querySelector('.ms-places')!.innerHTML = `<h3>${tx('Landmarks', '核心地标')}</h3>${MODERN_PRESETS.map((p) =>
+      `<button data-preset="${p.id}">${lang === 'zh' ? p.zh : p.en}</button>`).join('')}`;
+    updatePanel();
+  }
 
   function currentCell(): XY {
     return [Math.round(cam.tx / 100), Math.round(cam.tz / 100)];
@@ -149,10 +174,7 @@ export function mountModernStress(opts: ModernMountOptions): void {
     const [cx, cy] = currentCell();
     const info = renderer.info.render;
     panel.innerHTML = `
-      <h3>${tx('Camera Presets', '地标与压力测试视角')}</h3>
-      <div class="ms-presets">${MODERN_PRESETS.map((p) =>
-        `<button data-preset="${p.id}">${lang === 'zh' ? p.zh : p.en}</button>`).join('')}</div>
-      <h3>${tx('Engine Diagnostics & Toggles', '引擎诊断图层')}</h3>
+      <h3>${tx('Layers', '图层')}</h3>
       <div class="ms-toggles">
         <label><input type="checkbox" data-toggle="grid" ${showGrid ? 'checked' : ''}> ${tx('100m engine cell grid', '叠加当前 100m 引擎网格')}</label>
         <label><input type="checkbox" data-toggle="slope" ${showSlope ? 'checked' : ''}> ${tx('Highlight slope drops (>3m / >6m)', '高亮坡地落差（>3m 黄 / >6m 红）')}</label>
@@ -169,7 +191,7 @@ export function mountModernStress(opts: ModernMountOptions): void {
         <tr><td>${tx('Triangles', '三角形数')}</td><td data-stat="tris">${info.triangles.toLocaleString('en-US')}</td></tr>
         <tr><td>${tx('FPS', '帧率')}</td><td data-stat="fps">${fps}</td></tr>
       </table>
-      <h3>${tx('Core Basin Engine Stress Audit', '现代核心盆地引擎压力统计')}</h3>
+      <h3>${tx('What the 100 m engine cannot hold', '100 m 引擎装不下的部分')}</h3>
       <table class="ms-table">
         <tr><td>${tx('Area covered', '范围')}</td><td>${a.extent.widthKm} × ${a.extent.heightKm} km</td></tr>
         <tr><td>${tx('Buildings / >100m / max', '建筑 / 超百米 / 最高')}</td><td>${a.buildings.total.toLocaleString()} / ${a.buildings.over100m} / ${a.buildings.maxHeightM}m</td></tr>
@@ -297,17 +319,16 @@ export function mountModernStress(opts: ModernMountOptions): void {
       case 'camMode':
         useOrtho = !useOrtho;
         camBtn.setAttribute('aria-pressed', String(useOrtho));
-        camBtn.textContent = useOrtho
-          ? tx('Camera: Campaign Ortho (Fixed)', '视角：引擎固定正交')
-          : tx('Camera: Free Perspective', '视角：自由透视');
+        label();
+        break;
+      case 'lang':
+        lang = lang === 'zh' ? 'en' : 'zh';
+        label();
+        opts.onLang(lang);
         break;
       case 'relief':
         reliefMode = reliefMode === 'real' ? 'engine' : reliefMode === 'engine' ? 'flat' : 'real';
-        reliefBtn.textContent = reliefMode === 'real'
-          ? tx('Relief: True 1×', '地形：真实 1×')
-          : reliefMode === 'engine'
-            ? tx('Relief: Engine 2.4×', '地形：引擎 2.4× 夸张')
-            : tx('Relief: Flat 0m', '地形：完全平坦');
+        label();
         rebuildRig();
         break;
     }
@@ -328,6 +349,7 @@ export function mountModernStress(opts: ModernMountOptions): void {
   });
   root.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
 
+  label();
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   resize();
