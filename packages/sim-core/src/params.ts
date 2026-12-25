@@ -398,6 +398,10 @@ export interface WorksParams {
   crew_per_front: number;
   maint_rate_year: number;           // R4 (phase1-slice §5.11): a done order's yearly maintenance, on its spending
   service: CellWorksParams; road: CellWorksParams; bridge: CellWorksParams;
+  /** zoning §4.2: an upgrade under standing buildings costs this many times one on empty land; absent = 1 */
+  retrofit_built?: number;
+  /** zoning §3.3: laying out a hectare of park, and what it costs to keep; absent = the player can't lay out parks */
+  park?: CellWorksParams & { staff_per_cell: number; upkeep_per_cell_month: number };
   roads?: { classes: Record<RoadClass, RoadClassParams> };   // R8d (§5.12): absent = every road a street, no capacity
   structures: {
     water_source: StructureWorksParams; power_source: StructureWorksParams;   // not offered from R8c; kept for old saves
@@ -425,6 +429,10 @@ function validateWorksParams(w: WorksParams): void {
     if (!whole(w[k]?.units_per_cell, 1) || !whole(w[k]?.yuan_per_cell, 0)) {
       throw new Error(`params: works.${k} needs whole units_per_cell >= 1 and yuan_per_cell >= 0`);
     }
+  }
+  if (w.retrofit_built !== undefined && !(w.retrofit_built >= 1)) throw new Error('params: works.retrofit_built must be >= 1');
+  if (w.park !== undefined && !(whole(w.park.units_per_cell, 1) && whole(w.park.yuan_per_cell, 0) && w.park.staff_per_cell >= 0 && w.park.upkeep_per_cell_month >= 0)) {
+    throw new Error('params: works.park needs whole units_per_cell >= 1 and yuan_per_cell >= 0, staff_per_cell and upkeep_per_cell_month >= 0');
   }
   // one road order mixes road and bridge cells: the same yuan per unit keeps its pro-rata cost exact after a cancel
   if (w.road.yuan_per_cell * w.bridge.units_per_cell !== w.bridge.yuan_per_cell * w.road.units_per_cell) {

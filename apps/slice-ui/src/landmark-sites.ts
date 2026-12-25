@@ -37,7 +37,7 @@ export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
   const { width, height } = s.grid, out: LandmarkSite[] = [];
   const roads = new Set([...s.roads, ...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)]);
   const taken = new Set([...slice.startNetwork.routes.flatMap(r => r.cells), ...roads, ...s.structures.map(x => x.cell),
-    ...s.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell), ...s.worksOrders.flatMap(o => (o.path ?? []).map(p => p.cell))]);
+    ...s.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell), ...s.worksOrders.flatMap(o => (o.path ?? []).map(p => p.cell))]);
   const developed = developedCells(s);
   for (const { id, name, kit, at, from, yaw = 0 } of landmarkContent.standing) {
     const centre = toWorld(at), [u, v] = worldToPlan(centre, SHENZHEN.cell_m), cell = Math.floor(v) * width + Math.floor(u);

@@ -1,7 +1,7 @@
 // Read-only planning sheet. Cache geometry per game state, not per pointer event.
 import { deadEnds } from './entrances.js';
 import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
-import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
+import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, parkCells, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
 import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
 import { deriveLiveCity } from './live-city.js';
@@ -107,7 +107,7 @@ export function prepareAtlas(scene, slice, modern) {
         path.rect(x - .5, y - .5, 1, 1);
     } return { ...a, path, outline: edge(a.cells, (_, n) => set.has(n)) }; });
     const formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
-    const developed = developedCells(s);
+    const developed = developedCells(s), parks = parkCells(s);
     const openingFabric = new Path2D();
     openingFabric.rect(0, 0, W, s.grid.height);
     for (let c of developed)
@@ -298,7 +298,7 @@ export function prepareAtlas(scene, slice, modern) {
     const liveUse = { industrial: '#966341', commercial: '#856178', residential: '#c08c2f', reserve: '#96935d', park: '#657f3f' };
     const liveZones = s.zones.map(q => {
         const cells = cellsOfRuns(q.runs, s.grid), own = new Set(cells);
-        return { colour: liveUse[q.use] || '#947343', all: rectPath(cells), served: rectPath(cells.filter(c => formed.has(c) || q.protected)), boundary: edge(cells, (_, d) => own.has(d)) };
+        return { colour: liveUse[q.use] || '#947343', all: rectPath(cells), served: rectPath(cells.filter(c => formed.has(c) || q.protected || (q.use === 'park' && parks.has(c)))), boundary: edge(cells, (_, d) => own.has(d)) };
     });
     const underway = new Set([...working, ...scene.building.map(a => a.cell), ...scene.structures.filter(a => !a.built).map(a => a.cell)]);
     const progressPath = rectPath(underway), progressEdge = edge(underway, (_, d) => underway.has(d));

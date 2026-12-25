@@ -52,7 +52,7 @@ export function entrances(scene: Scene, slice: Slice, city: LiveCity): Entrance[
   const ends = deadEnds(scene, slice, inner);
   if (!ends.size) return out;
   const cover = slice.tick.landcover, rail = slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells);
-  const shut = new Set([...scene.structures.map(s => s.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell), ...rail]);
+  const shut = new Set([...scene.structures.map(s => s.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell), ...rail]);
   const all = [...city.plots, ...city.houses], old = [...city.plots.filter(p => p.id.startsWith('site:')), ...city.houses];
   for (const [cell, back] of ends) {
     const at: Pair = [cell % width * 100, Math.floor(cell / width) * 100];

@@ -1,4 +1,4 @@
-import { cellsOfRuns, type GameState, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, parkCells, type GameState, type Slice } from '@sz/sim-core';
 import { cellFromIndex, type Pair } from '@sz/spatial';
 import { insideRing } from './old-town.js';
 
@@ -6,7 +6,7 @@ import { insideRing } from './old-town.js';
 
 /** One upright box: middle, full width along x, full depth along z and the heights of its foot and top, in metres. */
 export interface CivicBox { part: 'office' | 'wing' | 'canopy' | 'post' | 'dorm' | 'wall' | 'hedge'; x: number; z: number; w: number; d: number; from: number; to: number }
-export interface CivicPlaces { park: Set<number>; civic: Set<number>; boxes: CivicBox[]; paving: Omit<CivicBox, 'part' | 'from' | 'to'>[]; paths: Pair[][]; trees: { x: number; z: number; radius: number; lychee: boolean }[] }
+export interface CivicPlaces { lake?: true; park: Set<number>; civic: Set<number>; boxes: CivicBox[]; paving: Omit<CivicBox, 'part' | 'from' | 'to'>[]; paths: Pair[][]; trees: { x: number; z: number; radius: number; lychee: boolean }[] }
 
 // The lake in Lizhi Park, simplified by hand from the 2025 OpenStreetMap outline. `lead`: its shape when dug is unknown.
 export const lake: readonly Pair[] = [[36985, 37508], [37080, 37524], [37128, 37508], [37176, 37506], [37172, 37542], [37126, 37550],
@@ -37,24 +37,28 @@ export function civicPlaces(s: GameState, slice: Slice, noise: (x: number, z: nu
   const out: CivicPlaces = { park: new Set(), civic: new Set(), boxes: [], paving: [], paths: [], trees: [] };
   const { width } = s.grid, roads = new Set([...s.roads, ...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)]);
   const orchard = new Set(slice.tick.landmarks?.find(l => l.id === 'lizhi-park')?.cells ?? []);
-  const taken = new Set([...roads, ...s.structures.map(x => x.cell), ...s.cellWorks.map(w => w.cell)]);
+  const taken = new Set([...roads, ...s.structures.map(x => x.cell), ...s.cellWorks.filter(w => !w.park).map(w => w.cell)]), open = parkCells(s);
   // World metres start at the middle of the first square, so square `i` runs from 100i - 50 to 100i + 50.
   const cellAt = (x: number, z: number) => Math.round(z / 100) * width + Math.round(x / 100);
-  for (const zone of s.zones) {
-    if (!zone.protected || (zone.use !== 'park' && zone.use !== 'civic')) continue;
-    const cells = new Set(cellsOfRuns(zone.runs, s.grid).filter(c => !taken.has(c)));
+  // A site an event set aside, and every hectare of park the player has laid out, whatever is planned there now.
+  const places = [...s.zones.flatMap(z => (z.protected && (z.use === 'park' || z.use === 'civic') ? [{ use: z.use, on: cellsOfRuns(z.runs, s.grid) }] : [])),
+    ...(open.size ? [{ use: 'park' as const, on: [...open] }] : [])];
+  for (const zone of places) {
+    const cells = new Set(zone.on.filter(c => !taken.has(c)));
     if (!cells.size) continue;
     for (const c of cells) out[zone.use].add(c);
     const inside = (x: number, z: number, r = 0) => [[-r, -r], [r, -r], [r, r], [-r, r]].every(([a, b]) => cells.has(cellAt(x + a!, z + b!)));
     if (zone.use === 'park') {
-      out.paths.push(...parkPaths.map(p => [...p]));
+      // The lake and its paths belong to the orchard, once the park covers most of it.
+      const orchardPark = [...cells].filter(c => orchard.has(c)).length * 2 > orchard.size;
+      if (orchardPark) { out.lake = true; out.paths.push(...parkPaths.map(p => [...p])); }
       // Orchard rows, with the lake, the paths and a few glades left open. Other parks get loose trees.
       for (const c of cells) {
         const [i, j] = cellFromIndex(c, s.grid);
         if (!orchard.has(c)) {
-          for (let k = 0; k < 9; k++) {
-            const x = i * 100 - 44 + 88 * noise(c, 400 + k), z = j * 100 - 44 + 88 * noise(c, 420 + k), radius = 3 + 2.4 * noise(c, 440 + k);
-            if (inside(x, z, radius) && !insideRing([x, z], lake) && !near(x, z, lake, radius + 5, true)) out.trees.push({ x, z, radius, lychee: false });
+          for (let k = 0; k < 20; k++) {
+            const x = i * 100 - 44 + 88 * noise(c, 400 + k), z = j * 100 - 44 + 88 * noise(c, 430 + k), radius = 3 + 2.4 * noise(c, 460 + k);
+            if (inside(x, z, radius) && (!orchardPark || (!insideRing([x, z], lake) && !near(x, z, lake, radius + 5, true)))) out.trees.push({ x, z, radius, lychee: false });
           }
           continue;
         }

@@ -507,7 +507,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   // 3. servicing, phased to the crew pool. The usual plan runs one service order at a time, the zone with the least room
   // first. R12 (§5.9): a plan with design zones and several fronts forms every zone with a target side by side, each
   // front taking a share of the turn's crew, until the zone reaches its target.
-  const liveService = live.filter((o) => o.kind === 'service');
+  const liveService = live.filter((o) => o.kind === 'service' && !o.park);
   const fronts = Math.max(1, Math.floor(plan.service_fronts ?? 1));
   const targets = fronts > 1 ? designServiceTargets(s, tick, plan) : new Map<number, ServiceTarget>();
   const targetMode = targets.size > 0;

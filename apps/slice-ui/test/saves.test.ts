@@ -128,7 +128,7 @@ describe('R12 save and load', () => {
     expect(contentMatches).toBe(true);
     expect(formatYM(session.state.date)).toBe('1984-01');
     expect(session.mode).toBe('turn');                    // chapters.md §2: it plays on
-    expect(session.state.zones.find((z) => z.use === 'park')).toMatchObject({ protected: true, cellCount: 24 });
+    expect(session.state.zones.find((z) => z.use === 'park')).toMatchObject({ use: 'park', cellCount: 24 });
     expect(session.state.zones.find((z) => z.use === 'civic')).toMatchObject({ protected: true, cellCount: 20 });
     const sc = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 379 }, plan: null });
     expect(deriveLiveCity(sc, slice, [387, 379]).plots.length).toBeGreaterThan(50);

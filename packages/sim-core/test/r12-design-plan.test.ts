@@ -146,10 +146,10 @@ describe('R12 the historical plan follows the design map', () => {
     const end = rec.final;
     expect(end.date).toBe(parseYM('1984-01'));
     expect(end.ended?.reason).toBe('visit');
-    // Lizhi Park (24 cells) and Municipal Government Compound (20 cells) are both designated and protected
+    // the scripted player draws Lizhi Park (24 cells); the Municipal Government Compound (20 cells) is designated and protected
     const park = end.zones.find((z) => z.use === 'park');
     const civic = end.zones.find((z) => z.use === 'civic');
-    expect(park).toMatchObject({ protected: true, cellCount: 24 });
+    expect(park).toMatchObject({ use: 'park', cellCount: 24 });
     expect(civic).toMatchObject({ protected: true, cellCount: 20 });
     // Opening Shenzhenxu old-town footprint stays untouched by player zones and structures
     const oldTown = openingProtectedCells(slice.tick.landmarks);

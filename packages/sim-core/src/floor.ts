@@ -13,12 +13,15 @@ import { cellsOfRuns, runsOfCells } from './zones.js';
 
 // ---- the tier a cell was prepared for ----
 
-/** Record the tier newly serviced cells were prepared for. Standard is the default and is not stored. */
-export function setLandTier(s: GameState, cells: readonly number[], tier: Intensity | undefined): void {
-  if (!tier || tier === 'standard' || !cells.length) return;
-  const all = new Set([...cellsOfRuns(s.landTier?.[tier] ?? [], s.grid), ...cells]);
-  s.landTier = { low: s.landTier?.low ?? [], high: s.landTier?.high ?? [],
-    [tier]: runsOfCells([...all].sort((a, b) => a - b), s.grid.width) };
+/** Record the tier these cells are now prepared for, in place of an earlier one. Standard is the default and is not stored. */
+export function setLandTier(s: GameState, cells: readonly number[], tier: Intensity): void {
+  if (!cells.length || (tier === 'standard' && !s.landTier)) return;
+  const now = new Set(cells);
+  const list = (k: 'low' | 'high') => {
+    const rest = cellsOfRuns(s.landTier?.[k] ?? [], s.grid).filter((c) => !now.has(c));
+    return runsOfCells((k === tier ? [...rest, ...now] : rest).sort((a, b) => a - b), s.grid.width);
+  };
+  s.landTier = { low: list('low'), high: list('high') };
 }
 
 /** The tier of each serviced cell not at standard. */

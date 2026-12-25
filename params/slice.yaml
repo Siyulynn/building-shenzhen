@@ -268,6 +268,10 @@ works:                                   # R2 municipal works orders (buildings-
     push:    { units: 0.75, money: 1.25 }
     all_out: { units: 0.55, money: 1.6 }
   service: { units_per_cell: 40, yuan_per_cell: 18000 }   # project.site_preparation: 10 crew × 4 months; budget_per_cell
+  retrofit_built: 1.15                    # zoning-and-redevelopment §4.2: a denser upgrade under standing buildings, times one on empty land. A guess
+  # zoning-and-redevelopment §3.3. Guesses: ¥6,000 a hectare is near the ¥150,000 the 24-hectare Lizhi Park cost as an
+  # event; staff and upkeep per person served (needs.leisure.per_park_cell, 500) are the park facility's
+  park:    { units_per_cell: 8, yuan_per_cell: 6000, staff_per_cell: 0.6, upkeep_per_cell_month: 25 }
   road:    { units_per_cell: 12, yuan_per_cell: 30000 }    # project.road_link over its 2 km (20 cells): 40 × 6 ÷ 20; 600,000 ÷ 20
   bridge:  { units_per_cell: 48, yuan_per_cell: 120000 }   # a guess: four road cells, at a road's yuan per unit
   # R8d (phase1-slice §5.12): road tiers. A class costs its units at the road's yuan per unit (street = works.road);
@@ -450,7 +454,7 @@ events:                                  # by event id (content/slice/events.yam
   # R13 C2 (§5.8): the historical-flavour cards' placeholders. Design guesses, not claims.
   event.bamboo_garden: { standing: 3, investor_rate: 1.05, months: 12 }         # the hotel's trade makes the city known
   event.bamboo_garden.spine: { spine: 1.08, months: 9, standing: 1 }            # the commercial-spine directive
-  event.municipal_compound: { cost: 150000, standing: 4, scrutiny_gain: 0.85, months: 24 }   # Lizhi Park: civic cost, standing, scrutiny relief
+  event.lizhi_park_opens: { standing: 4, scrutiny_gain: 0.85, months: 24 }   # zoning-and-redevelopment §3.3: when the player's park opens on the orchard
   event.second_line: { order: 0.85, trade: 1.06, months: 9 }                    # the line's posture
   event.power_relief: { kw: 500 }                                              # the purchased-power option
   event.corps_transfer: { cost: 200000, standing: 4, market_pace: 0.9, market_rate: 1.05, months: 18 }   # organize / market

@@ -1,6 +1,6 @@
 # System spec: zoning, land release and redevelopment
 
-**v0.3 · Approved 2026-12-25, step 1 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
+**v0.3 · Approved 2026-12-25, steps 1 and 2 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
 
 **The mayor plans the neighbourhood. The city decides what gets built.** A designation can change in a turn. Installed infrastructure, buildings, commitments and land rights survive a change of plan.
 
@@ -27,7 +27,7 @@ Where the text below differs, this section wins.
 | Step | What the player gets | Lesson | Scope |
 |---|---|---|---|
 | 1 · Built | A block panel to read: plan, what stands there, room left and what holds it back. The game plays exactly as before. | Read a block | Z2's records |
-| 2 | Change a block's shape and density, and draw parks. | Lizhi Park · Make it denser | Z1, Z3 |
+| 2 · Built | Change a block's shape and density, and draw parks. | Lizhi Park · Make it denser | Z1, Z3 |
 | 3 | Change a block's use: turn factory floor into shops. | Change its use | Z5's physical rights, Z6b's conversion |
 | 4 | Offices, hotels and warehouses in zones, with a cap. | — | The offices branch |
 | 5 | Sell land, from 1988. | An offer | Z5's valuation, Z6a |
@@ -41,8 +41,17 @@ Not scheduled: Z4, and Z6b's clearing with compensation.
 - `GameState.landTier` lists the cells prepared for low or high. A block's limit counts the lower of its plan and what each cell was prepared for, so a denser plan alone adds nothing.
 - `zoneBuiltM2` counts the floor on a block's land, whoever's plan it was built under. Removing a block and drawing it again no longer empties it.
 - An older save has no records. Its floor is placed on loading and the panel says the places are estimates. Prepared tiers come from the blocks themselves, because a block with prepared land could never be raised.
-- Power, fees and shop trade still go by the zone a firm was built in (§2.2). Step 2 must move them to the land before the player can remove or split a built block.
-- The panel only reads. `Modify plan`, the three overlays, the profiles and stable site IDs come with the steps that need them.
+- Power, fees and shop trade still go by the zone a firm was built in (§2.2). That stays true in step 2, which keeps a built block whole. Step 3 has to move them to the land before a block with buildings can be split or change its use.
+- The panel only reads in this step. `Modify plan`, the three overlays, the profiles and stable site IDs come with the steps that need them.
+
+**As built in step 2** (`works.ts`, `orders.ts`, `zones.ts`; `apps/slice-ui/src/change-block.ts`; still save version 15, every new field is optional):
+
+- **Shape.** `edit_zone` adds free land that touches the block and trims land that is empty. A hectare with floor (`cell_has_building`) or an open park (`cell_is_park`) stays in its block, and the map tools won't erase a block with prepared land. The preview counts what will stay.
+- **Density.** The panel offers two prices side by side with neither chosen: the plan alone (¥0) and the plan with its ground works. `commit_works { upgrade: true }` raises prepared cells below the plan. It costs the difference between the two tiers' work, times `works.retrofit_built` (1.15) where floor stands, and pays no compensation again. Buildings stay open and nobody moves. A lower plan costs nothing, returns nothing and removes nothing.
+- **Parks.** The zone tool draws parks once `tools.parks` opens. `commit_works` on a park lays it out at the `works.park` rate, on hills too, and never over buildings, roads or structures. One entrance serves the whole park. Finished cells join `GameState.parkLand`: they count as leisure, cost gardeners and upkeep each month, stay parks when the plan changes, and can't be built on. A park can't turn into another use, or the reverse, by editing its block.
+- **Lizhi Park.** The municipal card only promises the park. A December 1981 notice opens the tool, Old Liang outlines the orchard, and the player draws it or doesn't. `event.lizhi_park_opens` names the park and pays its standing when an open park covers most of the orchard. Old saves keep the park the event gave them.
+- **Lessons.** `parks`, `park-gate` (its works wait for a road), `park-open` and `denser` (a full block that could go denser now).
+- `works.park`, `works.retrofit_built` and the opening event's effects are guesses, marked so in `params/slice.yaml`.
 
 ---
 

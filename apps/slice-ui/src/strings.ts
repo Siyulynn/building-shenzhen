@@ -167,8 +167,11 @@ export const RUNG: Readonly<Record<string, L>> = {
   building: l('正在建设', 'Building under way'), active: l('无：已在运转', 'Nothing: active'),
 };
 export const ORDER_KIND: Readonly<Record<string, L>> = {
-  service: l('三通一平工程', 'Site formation order'), road: l('道路', 'Road'), structure: l('设施', 'Structure'),
+  service: l('三通一平工程', 'Site formation order'), park: l('修公园', 'Park works'), upgrade: l('加密改造', 'Density works'), road: l('道路', 'Road'), structure: l('设施', 'Structure'),
 };
+/** A works order's name: laying out a park and raising a block's ground are service orders too. */
+export const orderKind = (o: { kind: string; park?: true; upgrade?: true }): L =>
+  ORDER_KIND[o.park ? 'park' : o.upgrade ? 'upgrade' : o.kind] ?? { zh: o.kind, en: o.kind };
 export const ORDER_STAGE: Readonly<Record<string, L>> = {
   queued: l('排队中', 'Queued'), working: l('施工中', 'Working'), done: l('完工', 'Done'), cancelled: l('已取消', 'Cancelled'),
 };
@@ -214,6 +217,41 @@ export const BLOCK = {
   reserve: l('留着的地，没人会来盖楼。', 'Held back. Nobody builds here.'),
   thisHectare: l('这一公顷', 'This hectare'), allows: l('最多可建', 'may hold up to'), details: l('本格详情', 'Details for this square'),
   help: l('怎么看这块地', 'How to read this'),
+  thisTurn: l('本回合已安排', 'Ordered this turn'), undo: l('撤回', 'Undo'), underway: l('正在施工', 'Under way'),
+  prepare: l('平整剩下的地', 'Prepare the rest'), raise: l('把地改造到规划密度', 'Raise the ground to the plan'), layOut: l('动工修公园', 'Lay out the park'),
+} as const;
+/** zoning-and-redevelopment.md §4.2: making a block denser, or the other way. */
+export const DENSITY = {
+  open: l('改密度', 'Change density'), close: l('先不改', 'Not now'), pick: l('改成多密？', 'How dense should it be?'), current: l('现在', 'now'),
+  holds: l('这块地最多能盖', 'The block may hold'), planOnly: l('只改规划', 'Plan only'), build: l('改规划并动工', 'Plan and build'),
+  planFree: l('只在图上改。现有的地还按老密度算，等你出钱改造。', 'A mark on the map. The ground still counts at its old density until you pay to raise it.'),
+  planLower: l('以后少盖。已有的楼一栋不拆，花过的钱不退。', 'Less gets built from now on. No building comes down, and nothing spent comes back.'),
+  planEnough: l('这块地早就平整到这个密度了，改了马上算数。', 'The ground is already prepared for this, so it counts at once.'),
+  planBare: l('地还没平整。之后平整时按新密度算价。', 'The ground is not prepared yet. Site work will be priced at the new density.'),
+  buildDoes: l('把水管、电线和道路加大，地才撑得起更高的楼。施工时老楼照常用。', 'Bigger pipes, lines and roads, so the ground can carry more floor. The block stays in use meanwhile.'),
+  months: l('个月左右', 'months or so'), nobody: l('楼都照常用，谁也不用搬。', 'Every building stays open. Nobody is moved.'),
+  unlock: l('还没开放', 'Not open yet'),
+} as const;
+/** zoning-and-redevelopment.md §4.4: a block's shape. */
+export const SHAPE = {
+  open: l('改形状', 'Edit shape'), add: l('加地', 'Add land'), trim: l('减地', 'Trim land'), done: l('改好了', 'Done'),
+  addHint: l('从这块地的边上往外拖。只有连着的空地会加进来，不花钱。', 'Drag outward from the edge of the block. Only free land that touches it joins, and it costs nothing.'),
+  trimHint: l('在这块地里拖。有楼的、开工的留下，空着的划出去。', 'Drag inside the block. Hectares with buildings or works stay; empty ones leave the plan.'),
+  nothingToAdd: l('这里没有连着这块地的空地', 'No free land here touches the block'),
+  nothingToTrim: l('这里不在这块地里', 'That is outside the block'),
+  allBuilt: l('这里都盖了楼或开了工，得留在这块地里', 'Everything here has buildings or works, so it stays in the block'),
+  wholeBlock: l('要整块取消，请用“撤销”工具', 'To remove the whole block, use the Erase tool'),
+  stay: l('公顷有楼或在施工，留在原处', 'hectares have buildings or works and stay'),
+} as const;
+/** zoning-and-redevelopment.md §3.3: parks. */
+export const PARK = {
+  open: l('公园，已开放', 'Park, open'), planned: l('规划中的公园', 'Planned park'), laying: l('公园在修', 'Park being laid out'),
+  now: l('现况', 'Now'), opened: l('已开放', 'Open'), visitors: l('每月可供休闲', 'People it serves'), upkeep: l('每月养护', 'Upkeep a month'),
+  onlyPlan: l('还只是图上的公园。没人来，也不用养护。', 'Only a plan so far: no visitors, and nothing to keep up.'),
+  noGate: l('没有路通到这里。修条路挨着它，公园才开得了门。', 'No road reaches it. Build one beside it and the park has its gate.'),
+  running: l('开着，天天有人来。', 'Open, and people come every day.'),
+  partly: l('开了一部分，剩下的还要动工。', 'Partly open. The rest still has to be laid out.'),
+  notes: l('一条路通到边上就够了。划在图上不花钱，动工才花钱，开放后每月要养护。', 'One road at its edge is enough. The plan is free, the works cost money, and an open park costs a little every month.'),
 } as const;
 /** R8d (§5.12): the road tiers. */
 /** R8b (§5.3): zone intensity tiers. */
@@ -243,7 +281,7 @@ export const WORK_STAGE: Readonly<Record<string, L>> = {
 };
 export const TOOL: Readonly<Record<string, L>> = {
   select: l('查看', 'Inspect'), road: l('道路', 'Roads'), zone: l('规划', 'Zones'), service: l('平整土地', 'Form site'),
-  erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
+  shape: l('改形状', 'Edit shape'), erase: l('撤销', 'Erase / cancel'), power: l('变电站', 'Substation'), station: l('电厂', 'Power station'), facility: l('公共设施', 'Facilities'),
   bus: l('公交', 'Buses'),
 };
 /** What each tool does, shown in its flyout. */
@@ -253,6 +291,7 @@ export const TOOL_HINT: Readonly<Record<string, L>> = {
     'Drag across, then vertically. Connect by a side, not a corner. You can extend even a queued or unfinished road. Crews wait for the connection to be built. A road drawn beside another joins it only at the two ends. Drag from one to the other to join them.'),
   zone: l('拖出一个矩形：划区并安排三通一平', 'Drag a rectangle: zone it and order its site formation'),
   service: l('点击区块安排三通一平；拖动只平整拖过的格', 'Click a zone to order its site formation; drag to form only the cells you drag over'),
+  shape: l('拖画来增减这块地', 'Drag to add land to the block or trim it'),
   erase: l('点击撤销未开工的工程或本回合的指令', "Click to cancel unstarted work or this turn's orders"),
   power: l('点击与道路共边的空格（斜角不算）。路未建成也可排队，待路建成后开工。变电站只沿道路向附近区块配电，不发电。',
     'Click a cell beside a road (side, not corner). You can queue now and wait for the road to be built. A substation distributes power along roads to nearby zones but generates none.'),
@@ -513,7 +552,7 @@ export const T = {
   builtRoad: l('已建成的道路不能拆除', 'A built road cannot be removed'),
   startRoad: l('原有道路不能拆除', 'A start road cannot be removed'),
   builtStructure: l('已建成的设施不能拆除', 'A built structure cannot be removed'),
-  zoneHasWorks: l('区块里有工程：先撤销工程', 'The zone has works: cancel them first'),
+  zoneHasWorks: l('这块地已经平整、有楼或在施工，不能整块取消', 'This block has prepared ground, buildings or works, so it cannot be erased'),
   existingStock: l('原有村镇是现有存量，不是规划', 'An existing settlement is stock, not zoning'),
   nothingToErase: l('这里没有可撤销的东西', 'Nothing to erase here'),
   worksQueue: l('工程队列', 'Works queue'), remaining: l('剩余费用', 'Remaining cost'),
@@ -858,6 +897,24 @@ export const T = {
   unlockCredit: l('基建贷款', 'Construction credit'),
   unlockQuota: l('进口审批', 'Import approval'),
   unlockIntensity: l('高强度开发', 'High intensity'),
+  unlockParks: l('划公园', 'Drawing parks'),
+  // zoning-and-redevelopment.md §6.3: the lessons on parks and on density
+  tipParksTitle: l('给城里留块绿地', 'Leave the city some green'),
+  tipParksBody: l('图上圈出来的是上步的荔枝园，盖了楼可就长不回来了。想留，点“规划”，选“公园”，照着圈拖过去。划在图上不花钱，铺路种树才花钱。不想留也行，这地盖厂也是好地，你定。',
+    'I have outlined the lychee orchard at Shangbu. Build on it and those trees are gone for good. To keep it, choose Zones, then Park, and drag over the outline. The plan is free; the paths and planting are what you pay for. If you would rather have factories there, that is good ground too. Your call.'),
+  tipParksPlainBody: l('现在可以划公园了：点“规划”，选“公园”，在空地上拖。划在图上不花钱，动工才花钱。挑住得挤、又挨着路的地方。',
+    'You can draw parks now: choose Zones, then Park, and drag over open ground. The plan is free, the works are not. Pick a spot beside a road, close to where people live packed together.'),
+  tipParksCells: l('荔枝园', 'The orchard'),
+  tipGateTitle: l('公园还没有门', 'The park has no gate'),
+  tipGateBody: l('公园的人手和树苗都进不去。修一条路挨着它的边，一条就够，工程自己就接着干。', 'Nobody can get in, not even the crew with the trees. Build one road up to its edge. One is enough, and the works carry on by themselves.'),
+  tipGateCells: l('公园在这里', 'The park'),
+  tipParkOpenTitle: l('公园开门了', 'The park is open'),
+  tipParkOpenBody: l('听，有人在树底下下棋。附近的人有地方歇脚，心情会好些；每月要付一点养护的钱。以后规划怎么改，它都还是公园。',
+    'Listen: somebody is playing chess under the trees. People nearby have somewhere to rest and will be a little happier; you pay a little each month to keep it. However the plan changes later, it stays a park.'),
+  tipDenserTitle: l('这块地盖满了', 'This block is full'),
+  tipDenserBody: l('空地没了，不一定要往外找。点一下圈出来的地，按“改密度”。只改规划不花钱，也不会多出地方；出钱把水电路加粗，才能往上盖。老厂照开，谁也不用搬。',
+    'Out of room does not have to mean moving out. Click the outlined block and press Change density. Changing the plan alone is free and adds nothing; paying for bigger pipes, lines and roads is what lets it grow upward. The old factories stay open and nobody is moved.'),
+  tipDenserCells: l('点这块地', 'Click this block'),
 } as const satisfies Record<string, L>;
 
 /** R13 A3: a refused action's words, keyed by the sim's stable `ValidationCode` (formatValidationError adds the site). */
@@ -888,7 +945,11 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   crews_over_max: l('单个工程施工队数量已达上限', 'Crews per order exceed the allowed limit'),
   attach_not_adjacent: l('接入点必须紧邻设施所在格', 'The road attachment must be adjacent to the structure cell'),
   zone_protected: l('这里是保护用地，不能修改或取消', 'This is protected land: it cannot be changed or removed'),
-  zone_use_reserved: l('公园与机关保护用地由事件划定，不能手工圈地', 'Park and civic land is set aside by an event, not painted as a zone'),
+  zone_use_reserved: l('机关用地由事件划定，不能手工圈地', 'Government land is set aside by an event, not painted as a zone'),
+  cell_has_building: l('这一格有楼，得留在这块地里', 'That hectare has a building on it, so it stays in its block'),
+  cell_is_park: l('这里是已开放的公园', 'This is an open park'),
+  park_kind_fixed: l('公园要单独划，不能由别的地块改成', 'Draw a park as a block of its own; another block cannot be turned into one'),
+  nothing_to_upgrade: l('这块地已经平整到规划的密度了', 'This ground is already prepared for its plan'),
   cell_protected_site: l('这里是保护用地，不能建设', 'This is protected land: nothing can be built on it'),
   bus_stops_count: l('一条线路需要 2 到 12 个不同的站', 'A line needs 2 to 12 different stops'),
   bus_stop_off_road: l('车站必须设在市区的道路上', 'A stop has to be on a road in the city'),
@@ -943,7 +1004,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
-  PLANNED_FOR, FLOOR_USE, BLOCK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
+  PLANNED_FOR, FLOOR_USE, BLOCK, DENSITY, SHAPE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,
 };

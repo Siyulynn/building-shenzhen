@@ -1,6 +1,6 @@
 import type { Entrance } from './entrances.js';
 import * as T from 'three';
-import { cellsOfRuns, isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
+import { cellsOfRuns, parkCells, isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
 import { drawReview } from './scene.js';
@@ -504,7 +504,7 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
   const pen = new Ink(), wash = new Ink(true), cover = slice.tick.landcover;
   // Public places and schools are drawn as what they are, so the plain land-use colour would only veil them.
   const drawn = new Set([...sc.structures.filter(x => x.kind === 'facility').map(x => x.cell),
-    ...sc.state.zones.filter(z => z.protected && (z.use === 'park' || z.use === 'civic')).flatMap(z => cellsOfRuns(z.runs, sc.state.grid))]);
+    ...sc.state.zones.filter(z => z.protected && (z.use === 'park' || z.use === 'civic')).flatMap(z => cellsOfRuns(z.runs, sc.state.grid)), ...parkCells(sc.state)]);
   const landUse = (px: Uint8ClampedArray, p: number) => Object.values(USE_COLOR).some(c => c.every((v, i) => px[p + i] === v));
   for (const cell of cells) {
     const [x, z] = centre(sc, cell), p = cell * 4;

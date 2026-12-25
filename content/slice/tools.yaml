@@ -19,3 +19,4 @@
 - { gate: road.avenue, requires: investors.sez, name: { zh: 大道, en: Avenues } }
 - { gate: structure.power_station, requires: investors.sez, name: { zh: 电厂, en: Power stations } }
 - { gate: zone.intensity.high, requires: intensity.high, name: { zh: 高强度开发, en: High intensity } }
+- { gate: zone.park, requires: tools.parks, name: { zh: 公园, en: Parks } }   # zoning-and-redevelopment §3.3

@@ -138,7 +138,7 @@ function complete(ctx: PoolContext, p: SliceParams, x: Project, network?: StartN
   else if (x.kind === 'power_line') area.utilities.powerCap += pp.power_kw ?? 0;
   else if (x.kind === 'site_preparation') {
     addServicedLand(s, x.cells ?? []);
-    setLandTier(s, cellsOfRuns(x.cells ?? [], s.grid), s.zones.find((z) => z.id === x.zone)?.intensity);
+    setLandTier(s, cellsOfRuns(x.cells ?? [], s.grid), s.zones.find((z) => z.id === x.zone)?.intensity ?? 'standard');
   }
   else if (x.kind === 'village_upgrade') legaliseFloor(s, x.area, x.m2 ?? 0);   // R22 (§5.6)
   else if (x.kind === 'school') {

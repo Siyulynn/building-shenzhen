@@ -473,6 +473,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
     if (t.target === 'zone') {
       const z = s.zones.find((x) => x.id === a.zone);
       if (!z) throw new Error(`${t.id} needs an existing zone`);
+      if (z.use === 'park') throw new Error(`zone ${z.id} is a park: it is laid out, not prepared for building`);
       // neither serviced nor already being serviced by a live site-preparation project
       const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
       for (const x of F.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);

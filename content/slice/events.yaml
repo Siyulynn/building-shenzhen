@@ -315,8 +315,8 @@
 - id: event.municipal_compound
   name: { zh: 市政府迁往上步，荔枝园旁, en: "The municipal compound moves to Shangbu, beside the lychee orchard" }
   description:
-    zh: "年底，市委、市政府机关搬上上步岭的新办公楼。选址时就留下了旁边的荔枝园，低洼处后来成了湖。现在可以把这片园子和湖留作公园，也可以留给城市开发。"
-    en: "At the end of the year the Party committee and municipal government move into the new office block on the Shangbu ridge. The site was chosen beside a lychee orchard, and the low hollow was turned into a lake. The orchard and lake can now be set aside as a park, or kept for building."
+    zh: "年底，市委、市政府机关搬上上步岭的新办公楼。选址时就留下了旁边的荔枝园，低洼处后来成了湖。要把这片园子留作公园，就在地图上亲手圈出来；也可以留给城市开发。"
+    en: "At the end of the year the Party committee and municipal government move into the new office block on the Shangbu ridge. The site was chosen beside a lychee orchard, and the low hollow was turned into a lake. To keep the orchard as a park, draw it on the map yourself; or leave the land for building."
   family: scripted                       # the claim gives the year and says late in it; the month is a design choice
   trigger: { date: 1981-12 }
   when: { site_free: lizhi-park }        # R13 C2: no zone, structure or non-road works; a road along the edge stays
@@ -324,14 +324,10 @@
   card:
     interrupting: true
     options:
-      - { id: set_aside, name: { zh: 留作荔枝公园, en: Set aside Lizhi Park } }
+      - { id: set_aside, name: { zh: 我来划这座公园, en: I will draw the park } }   # nothing happens until the player does
       - { id: keep_open, name: { zh: 留给开发, en: Keep the land open for development } }
   on_answer:
     - { kind: set_aside, site: municipal-civic }
-    - { kind: set_aside, site: lizhi-park, option: set_aside }
-    - { kind: cost, option: set_aside }
-    - { kind: standing, option: set_aside }
-    - { kind: modifier, target: scrutiny_gain, option: set_aside }
   claims:
     - { id: phase1.site.municipal_government.1981_move, use: design_note }
     - { id: phase1.site.municipal_government.site_choice, use: design_note }
@@ -354,6 +350,40 @@
   claims:
     - { id: phase1.site.municipal_government.1981_move, use: design_note }
     - { id: phase1.site.municipal_government.site_choice, use: design_note }
+
+# zoning-and-redevelopment.md §3.3: the park tool. Its own record, so a save already past this month gets it too.
+- id: news.1981q4.parks
+  name: { zh: 规划图上添了绿地, en: Green ground on the city plan }
+  family: news
+  trigger: { date: 1981-12 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "新市政府选址时，旁边留下了一片荔枝园。规划部门现在可以在图上划公园了：划地不花钱，铺路、种树要用人工和钱，建成后才有人来，也才要养护。"
+    en: "The new government office was sited beside a lychee orchard. Planners can now mark parks on the city plan: the plan is free, laying one out takes crews and money, and only an open park draws visitors and needs keeping up."
+  effects:
+    - { kind: unlock, key: tools.parks }
+  claims:
+    - { id: phase1.site.municipal_government.site_choice, use: encyclopedia }
+
+# The reward follows the park, not the promise: it comes when most of the orchard is an open park, whoever asked for it.
+- id: event.lizhi_park_opens
+  name: { zh: 荔枝公园开放, en: Lizhi Park opens }
+  description:
+    zh: "园门开了。上步的荔枝树留了下来，机关和工地上的人下了班就来走一走。上面来人看过，说城市建设里总算有一块不是工地的地方。"
+    en: "The gate is open. The lychee trees at Shangbu are still standing, and people from the offices and the building sites walk here after work. A visitor from above looks round and says there is at last one part of the city that is not a building site."
+  family: milestone
+  trigger: { condition: park_open }
+  when: { park_covers: lizhi-park }
+  card:
+    interrupting: false
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  effects:
+    - { kind: name_park, site: lizhi-park }
+    - { kind: standing }
+    - { kind: modifier, target: scrutiny_gain }
+  claims:
+    - { id: phase1.landcover.1980.lychee_park_hill, use: design_note }
 
 - id: event.land_rules
   name: { zh: 特区土地管理暂行规定施行, en: The land-use rules take effect }

@@ -117,7 +117,7 @@ describe('R8b intensity', () => {
 });
 
 describe('R8b formation is priced at the tier in force', () => {
-  it('refuses raising a zone once it has formed land; lowering it is allowed', () => {
+  it('keeps a cell at the tier its works were priced at when the plan is raised over it', () => {
     const s = initial();
     post(s, 'grant', 'general', 5_000_000, 'test.fund');
     apply(s, { type: 'create_zone', use: 'industrial', runs: besideRoad(s).runs, intensity: 'low' });
@@ -125,8 +125,10 @@ describe('R8b formation is priced at the tier in force', () => {
     apply(s, { type: 'edit_zone', zone: id, intensity: 'standard' });    // nothing formed yet: free to change
     apply(s, { type: 'edit_zone', zone: id, intensity: 'low' });
     apply(s, { type: 'commit_works', zone: id });
-    expect(() => apply(s, { type: 'edit_zone', zone: id, intensity: 'standard' })).toThrow(/can no longer be raised/);
-    expect(zoneOf(s).intensity).toBe('low');
+    const was = s.worksOrders[0]!.budget;
+    apply(s, { type: 'edit_zone', zone: id, intensity: 'standard' });    // zoning-and-redevelopment §4.2: a free plan
+    expect(zoneOf(s).intensity).toBeUndefined();
+    expect([s.cellWorks[0]!.tier, s.worksOrders[0]!.budget]).toEqual(['low', was]);
   });
 });
 

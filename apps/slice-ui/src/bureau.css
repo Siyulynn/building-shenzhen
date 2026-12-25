@@ -209,3 +209,13 @@
 #inspector .quiet{padding:2px 8px;font-size:12px}
 #inspector details[data-key=cell]{margin-top:7px;border-top:1px solid var(--rule);padding-top:5px}
 #inspector details[data-key=cell] summary{cursor:pointer;color:var(--ink-2);font-size:12px}
+/* What may be done to a block, priced side by side (zoning-and-redevelopment.md §6.2) */
+#inspector .block-now{margin:6px 0;padding:5px 8px;background:var(--paper-2);border-left:3px solid var(--rule)}
+#inspector .block-acts{display:flex;gap:6px;margin:8px 0 6px}
+#inspector .block-acts button{flex:1}
+#inspector .offer{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:6px;text-align:left}
+#inspector .offer span{white-space:nowrap}
+#inspector .density{margin:4px 0 8px;padding:7px 8px;border:1px solid var(--rule)}
+#inspector .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:6px;margin:6px 0}
+#inspector .choice{display:flex;flex-direction:column;gap:4px;align-items:flex-start;height:auto;padding:7px 8px;text-align:left;white-space:normal;font-size:12px}
+#inspector .choice strong{font-size:17px}
