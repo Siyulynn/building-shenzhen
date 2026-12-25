@@ -1,0 +1,11 @@
+id: conflict.phase2.sez_electricity.1992
+subject: Electricity used in the SEZ in 1992
+claims:
+  - phase2.power.sez_electricity_used.1992
+  - phase2.power.sez_electricity_used.1992.communique
+diagnosis: >-
+  The same yearbook prints 30.16亿 kWh in its electricity table (book p.428) and 33.19亿 in the year's communique (book p.25). The
+  communique's growth of 22.0% starts from the table's own 1991 figure (27.21亿), so it is not a misprint. No reason is printed.
+resolution:
+  calibration: Use the table, and its electricity sold line for a series that joins 1986 to 1990.
+status: open

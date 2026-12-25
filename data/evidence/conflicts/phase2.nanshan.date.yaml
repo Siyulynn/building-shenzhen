@@ -1,0 +1,12 @@
+id: conflict.phase2.nanshan.date
+subject: When Nanshan District was created in 1990
+claims:
+  - phase2.event.nanshan_merger.1990
+  - phase2.event.district_merger_approval.1990
+diagnosis: >-
+  The 1991 yearbook dates the State Council's approval to 4 February 1990. Two later official web pages say the district was
+  established in January 1990. A roadmap note says September; no source found supports it. Approval, announcement and opening may
+  be different days, and the State Council document has not been read.
+resolution:
+  calibration: Treat early 1990 as the date the districts merge. Do not use September.
+status: open

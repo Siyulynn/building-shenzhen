@@ -1,0 +1,21 @@
+id: conflict.phase2.budget_revenue.1987_1990
+subject: Shenzhen city budget revenue, 1987 to 1990
+claims:
+  - phase2.fiscal.budget_revenue.1987
+  - phase2.fiscal.city.revenue.1987
+  - phase2.fiscal.budget_revenue.1988
+  - phase2.fiscal.city.revenue.1988
+  - phase2.fiscal.budget_revenue.1989
+  - phase2.fiscal.city.revenue.1989
+  - phase2.fiscal.budget_revenue.1990
+  - phase2.fiscal.city.revenue.1990
+diagnosis: >-
+  The 1986-1990 book prints 76,921, 124,429, 187,696 and 216,963万; the 1993 yearbook prints 87,521, 146,521, 228,668 and
+  217,037万. In 1987 and 1988 the whole gap is in industrial and commercial tax (67,449 against 78,050; 109,604 against 131,696).
+  In 1989 that tax explains 23,060 of 40,972. Neither book gives a reason. Energy, transport and budget funds, the reason given
+  in an earlier draft, cannot explain a gap in this tax. Spending agrees in both books to 1989.
+resolution:
+  calibration: >-
+    Use the 1993 yearbook throughout, because one table covers 1979 to 1992 (phase2.fiscal.city.*). Spending over revenue in 1987
+    is 0.80 on it and 0.91 on the older book, so say which book a target uses.
+status: open
