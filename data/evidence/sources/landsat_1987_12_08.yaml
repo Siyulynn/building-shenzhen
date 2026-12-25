@@ -1,0 +1,22 @@
+id: landsat_1987_12_08
+title: Landsat 5 TM Collection 2 Level-2 scene LT05_L2SP_122044_19871208_20201014_02_T1
+issuer: U.S. Geological Survey Earth Resources Observation and Science Center
+doc_date: 1987-12-08
+url: https://doi.org/10.5066/P9IAXOVV
+retrieved: 2026-12-25
+local_copy:
+  path: data/raw/sources/landsat_1987_12_08/LT05_L2SP_122044_19871208_20201014_02_T1_MTL.txt
+  sha256: 5d6175d9fa4b0d0fe90ffc344b07a2accd1e050a2372621ca94835f6e996302c
+tier: B
+reuse: public_domain
+notes: >-
+  Downloaded via Microsoft Planetary Computer official USGS Landsat Collection 2
+  Level-2 STAC mirror (entity LT51220441987342BKT00, WRS-2 path 122 / row 044,
+  acquired 1987-12-08 02:20:33 UTC — seven days after the Dec 1, 1987 First Land
+  Auction). Tier 1 (L2SP), 30 m surface reflectance pixels, WGS 84 / UTM zone 49N
+  (EPSG:32649), 7671x6901 full grid, sun elevation 36.18 deg, geometric model
+  RMSE 5.570 m, 1.0% scene cloud cover. Across the Shenzhen SEZ + Airport crop
+  (113.78-114.28E, 22.45-22.68N): 0.00% fill and 0.06% QA cloud/shadow. Local
+  GeoTIFFs in data/raw/sources/landsat_1987_12_08/: SR_B1 (ac559bd16e80), SR_B2
+  (f4b5694f1902), SR_B3 (077b4b1a073e), SR_B4 (fed53f4d87c9), SR_B5
+  (ca3735c876f9), SR_B7 (a572a5f0134d), QA_PIXEL (fd95721cb3be).
