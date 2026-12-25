@@ -1806,7 +1806,7 @@ At most one gateway per face and mode. A gateway's **yard** is the set of road c
 **R11c: worksite sheds.** The works the crews build house part of the crews, at no land fee and with no floor:
 - `housing.sheds { beds_per_construction_job, scrutiny_per_1000 }` (1.0 and 0.5). `shedBeds(s, area, p)` derives each area's shed beds from its **own** under-construction floor × `labour.construction_jobs_per_m2`; `totalShedBeds` sums them. Nothing is stored: the beds rise and fall with the building, so there is no save bump.
 - The housing step adds them to the area's rental beds, so construction migrants can live beside the works; the village-build test and the growth streams count them too.
-- `climate.gain.shed_per_1000` adds scrutiny points a month per 1,000 shed beds: the province notices the shanties. The year point reports `shedBeds`; the verdict too.
+- `climate.gain.shed_per_1000` adds scrutiny points a month per 1,000 shed beds: the province notices the shanties. Above `shed_city_people` people they count as a share of the city (chapters.md §4). The year point reports `shedBeds`; the verdict too.
 - The corps card's sheds-and-tents choice stays what it was: the theme and the first arrival, not this mechanism.
 
 **The import-approval gate, re-examined (R10d's decision).** The setting is framed as **how strictly the zone applies the import rules** (审批松紧), not as a quota ceiling:

@@ -11,7 +11,7 @@ import {
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
   buildPrices, cityPrices, pricedWorks, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
-  constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, totalShedBeds,
+  constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
   areaGrid,
@@ -1730,7 +1730,7 @@ export function scrutinyView(s: GameState, slice: Slice) {
   const drivers: ScrutinyDriver[] = [
     { label: S.T.illegalShare, value: C.gain.illegal_share * realIllegalShare(s) * pf },
     { label: S.T.loosePermits, value: (s.policy.permitRegime === 'loose' ? C.gain.loose_permit : 0) * pf },
-    { label: S.T.scrutinySheds, value: (C.gain.shed_per_1000 ?? 0) * totalShedBeds(s, slice.params) / 1000 * pf },
+    { label: S.T.scrutinySheds, value: shedScrutiny(s, slice.params) * pf },
     { label: S.T.scrutinyQuota, value: lastFx < 0 ? quotaParams(slice.params, s.policy.importQuota).scrutiny_gain * pf : 0 },
   ];
   if (s.climate.scrutiny > 0) drivers.push({ label: S.T.scrutinyFade, value: -s.climate.scrutiny * C.scrutiny_decay });
