@@ -3,7 +3,7 @@
 # its claim gives it (chapters.test.ts compares them). Clothing and daily goods are kept apart here, as in the source;
 # the game sells one kind of goods, so its price rises by the mean of the two (design_note).
 # building: what the city's works cost. 1984 and 1985 are the yearbook's cost of a finished square metre, all buildings,
-# over the year before. No such figure was found for 1986 and 1987, so those take the cost-of-living index (design_note).
+# over the year before. No such figure was found from 1986 on, so those years take the cost-of-living index (design_note).
 # The years before 1984 leave `building` out: the first chapter was tuned on fixed building prices (chapters.md §4).
 - from: 1980-01
   food: 108.3
@@ -11,40 +11,40 @@
   daily_goods: 100.3
   services: 100.7
   claims:
-    - { id: phase2.cpi.food.1980, use: calibration }
-    - { id: phase2.cpi.clothing.1980, use: calibration }
-    - { id: phase2.cpi.daily_goods.1980, use: calibration }
-    - { id: phase2.cpi.services.1980, use: calibration }
+    - { id: phase2.cpi.food.1980, use: calibration_target }
+    - { id: phase2.cpi.clothing.1980, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1980, use: calibration_target }
+    - { id: phase2.cpi.services.1980, use: calibration_target }
 - from: 1981-01
   food: 117.9
   clothing: 99.2
   daily_goods: 101.3
   services: 101.6
   claims:
-    - { id: phase2.cpi.food.1981, use: calibration }
-    - { id: phase2.cpi.clothing.1981, use: calibration }
-    - { id: phase2.cpi.daily_goods.1981, use: calibration }
-    - { id: phase2.cpi.services.1981, use: calibration }
+    - { id: phase2.cpi.food.1981, use: calibration_target }
+    - { id: phase2.cpi.clothing.1981, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1981, use: calibration_target }
+    - { id: phase2.cpi.services.1981, use: calibration_target }
 - from: 1982-01
   food: 116.6
   clothing: 98.8
   daily_goods: 99.1
   services: 108.7
   claims:
-    - { id: phase2.cpi.food.1982, use: calibration }
-    - { id: phase2.cpi.clothing.1982, use: calibration }
-    - { id: phase2.cpi.daily_goods.1982, use: calibration }
-    - { id: phase2.cpi.services.1982, use: calibration }
+    - { id: phase2.cpi.food.1982, use: calibration_target }
+    - { id: phase2.cpi.clothing.1982, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1982, use: calibration_target }
+    - { id: phase2.cpi.services.1982, use: calibration_target }
 - from: 1983-01
   food: 105.9
   clothing: 96.6
   daily_goods: 98.3
   services: 100.9
   claims:
-    - { id: phase2.cpi.food.1983, use: calibration }
-    - { id: phase2.cpi.clothing.1983, use: calibration }
-    - { id: phase2.cpi.daily_goods.1983, use: calibration }
-    - { id: phase2.cpi.services.1983, use: calibration }
+    - { id: phase2.cpi.food.1983, use: calibration_target }
+    - { id: phase2.cpi.clothing.1983, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1983, use: calibration_target }
+    - { id: phase2.cpi.services.1983, use: calibration_target }
 - from: 1984-01
   food: 106.6
   clothing: 100.9
@@ -95,3 +95,51 @@
     - { id: phase2.cpi.daily_goods.1987, use: calibration_target }
     - { id: phase2.cpi.services.1987, use: calibration_target }
     - { id: phase2.cpi.living.1987, use: design_note }
+- from: 1988-01
+  food: 133.7
+  clothing: 117.8
+  daily_goods: 122.2
+  services: 112.2
+  building: 128.1
+  claims:
+    - { id: phase2.cpi.food.1988, use: calibration_target }
+    - { id: phase2.cpi.clothing.1988, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1988, use: calibration_target }
+    - { id: phase2.cpi.services.1988, use: calibration_target }
+    - { id: phase2.cpi.living.1988, use: design_note }
+- from: 1989-01
+  food: 126.6
+  clothing: 120.6
+  daily_goods: 121.6
+  services: 125.7
+  building: 125.4
+  claims:
+    - { id: phase2.cpi.food.1989, use: calibration_target }
+    - { id: phase2.cpi.clothing.1989, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1989, use: calibration_target }
+    - { id: phase2.cpi.services.1989, use: calibration_target }
+    - { id: phase2.cpi.living.1989, use: design_note }
+- from: 1990-01
+  food: 95.4
+  clothing: 110.4
+  daily_goods: 99.8
+  services: 127.7
+  building: 101.6
+  claims:
+    - { id: phase2.cpi.food.1990, use: calibration_target }
+    - { id: phase2.cpi.clothing.1990, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1990, use: calibration_target }
+    - { id: phase2.cpi.services.1990, use: calibration_target }
+    - { id: phase2.cpi.living.1990, use: design_note }
+- from: 1991-01
+  food: 99.2
+  clothing: 103.8
+  daily_goods: 101.1
+  services: 115.4
+  building: 103
+  claims:
+    - { id: phase2.cpi.food.1991, use: calibration_target }
+    - { id: phase2.cpi.clothing.1991, use: calibration_target }
+    - { id: phase2.cpi.daily_goods.1991, use: calibration_target }
+    - { id: phase2.cpi.services.1991, use: calibration_target }
+    - { id: phase2.cpi.living.1991, use: design_note }

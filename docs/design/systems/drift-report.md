@@ -2,7 +2,7 @@
 
 Shows where the game drifts from the record. The user chose it on 2026-12-25, after checking 147 figures by hand: after each game change a report appears by itself, and nothing gets blocked.
 
-- **Run it:** `npm run drift`, or `npm run check`, which ends with it. Add `-- --policy aggressive --seed 2` for another run. It takes about ten seconds and always exits 0, even if it breaks.
+- **Run it:** `npm run drift`, or `npm run check`, which ends with it. Add `-- --policy aggressive --seed 2` for another run. Add `-- --chapter chapter.second` to stop at the end of 1987. It takes about ten seconds and always exits 0, even if it breaks.
 - **What it plays:** the scripted historical run, seed 1, to the content's last turn. Seeds 1 to 3 end within a few points of each other on nearly every row.
 - **What it writes:** a short table in the console, and `build/drift/report.html` with a chart and every year for each target.
 - **What it compares with:** `data/calibration/targets_1979_1992.yaml`, which names claims and holds no figures. Targets whose claims a person has verified come first; the rest are listed apart as unchecked. A claim that is verified later moves its target up without any change here.

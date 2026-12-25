@@ -916,7 +916,7 @@ export const bi = (s: L) => `${s.zh} ${s.en}`;
 export const place = (s: L): L => ({ zh: bi(s), en: bi(s) });
 /** R12: the main menu and the in-game Game menu (save and load). */
 export const MENU = {
-  title: l('深圳 1979–1987', 'Shenzhen 1979–1987'),
+  title: l('深圳 1979–1991', 'Shenzhen 1979–1991'),
   subtitle: l('从边境小镇到经济特区', 'From a border market town to a special zone'),
   newGame: l('新游戏', 'New game'), continue: l('继续', 'Continue'), load: l('读取存档', 'Load'),
   checkpoints: l('历史存档', 'Historical checkpoints'),

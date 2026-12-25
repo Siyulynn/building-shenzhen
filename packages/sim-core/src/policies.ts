@@ -251,12 +251,14 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
 
 /** The first turn after the closing visit of the first chapter. */
 const SECOND_CHAPTER = 21;
+/** The first turn of the third chapter (chapters.md §10). */
+const THIRD_CHAPTER = 36;
 /**
  * The historical player's second plan: it finishes the design map's zones, then opens factory and housing land in
  * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. One servicing front, led by the room left,
  * replaces the first plan's cell budget.
  */
-const HISTORICAL_SECOND: MapPlan = {
+const HISTORICAL_LATER: MapPlan = {
   zones: [
     { use: 'residential', area: 2, cells: 40, from_turn: 21, housing: 'family' }, { use: 'industrial', area: 5, cells: 60, from_turn: 21 },
     { use: 'residential', area: 5, cells: 40, from_turn: 21 }, { use: 'residential', area: 7, cells: 40, from_turn: 23 },
@@ -269,6 +271,30 @@ const HISTORICAL_SECOND: MapPlan = {
   facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
 };
+/**
+ * chapters.md §10: streets off the old Guangzhou road into the Futian plain and the ground around Shahe, where the
+ * photo of the start shows fields. Design roads (design_note), not alignments of the time.
+ */
+const FUTIAN_STREETS: MapPlan['roads'] = [
+  [[332, 379], [332, 366]], [[318, 379], [318, 366]], [[332, 381], [332, 390]],
+  [[346, 379], [346, 366]], [[318, 381], [318, 390]], [[304, 380], [304, 368]], [[252, 384], [252, 372]]];
+/** The old Guangzhou road through Futian, widened from the east: the plain's goods all leave by it. */
+const FUTIAN_AVENUES: NonNullable<MapPlan['upgrades']> = [
+  { path: [[348, 380], [332, 380]], class: 'avenue' }, { path: [[332, 380], [318, 380]], class: 'avenue' }];
+/** The historical player's third plan: the city goes west into Futian, a factory block and homes for its workers at a time. */
+const HISTORICAL_THIRD: MapPlan = {
+  ...HISTORICAL_LATER,
+  zones: [
+    { use: 'industrial', area: 10, cells: 60, from_turn: 36 }, { use: 'residential', area: 10, cells: 60, from_turn: 36 },
+    { use: 'commercial', area: 10, cells: 24, from_turn: 38 }, { use: 'residential', area: 10, cells: 60, from_turn: 39, housing: 'family' },
+    { use: 'industrial', area: 10, cells: 60, from_turn: 41 }, { use: 'residential', area: 10, cells: 60, from_turn: 42 },
+    { use: 'industrial', area: 11, cells: 60, from_turn: 44 }, { use: 'residential', area: 11, cells: 60, from_turn: 44 },
+    { use: 'commercial', area: 10, cells: 30, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 47, housing: 'family' }],
+  roads: [...DESIGN_ROADS, ...FUTIAN_STREETS], upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES],
+  facilities_by_need: 6,
+  utilities: { ...HISTORICAL_LATER.utilities, max_sources: 24, max_stations: 14, station_headroom_kw: 14_000 },
+};
+const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_LATER, then: { from_turn: THIRD_CHAPTER, plan: HISTORICAL_THIRD } };
 
 /** The cautious player adds one factory block and one housing block, and never borrows. */
 const CAUTIOUS_SECOND: MapPlan = {

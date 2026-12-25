@@ -95,3 +95,45 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
   claims: []
+
+# chapters.md §10: the third chapter's reviews, 1988 to 1991, the same five measures.
+
+- id: review.10
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 540000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 54000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 66000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []
+
+- id: review.11
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 670000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 67000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 72000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []
+
+- id: review.12
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 800000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 80000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 78000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []
+
+- id: review.13
+  lightweight: false
+  indicators:
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 900000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 90000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 78000 }
+    - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
+    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+  claims: []
