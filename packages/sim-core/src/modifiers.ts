@@ -8,6 +8,7 @@ import type { YM } from './ym.js';
 /** The knobs a modifier may scale (a new target is a spec change). */
 export const MODIFIER_TARGETS = ['investor_rate', 'scrutiny_gain', 'cohort_crew', 'wage_drift',
   'output_drift',                       // chapters.md §4: what a job in a firm turns out is worth more, month by month
+  'firm_demand',                        // chapters.md §10: how many factories and traders of their own want to build
   'reserve_months', 'service_budget',   // R20 (§5.6): the reserve floor and the cuttable budget share
   'grant'] as const;                    // R22 (§5.8): the provincial grant, cut after a failed review
 export type ModifierTarget = (typeof MODIFIER_TARGETS)[number];

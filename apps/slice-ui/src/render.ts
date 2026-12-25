@@ -1120,9 +1120,19 @@ function drawerFreight(v: View): string {
   const fv = freightView(v.x.state, v.slice);
   if (!fv) return '';
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state;
+  /** A second bridge: what it adds and costs, or how far along it is. */
+  const bridgeRow = (b: (typeof fv.bridges)[number]) => {
+    const x = b.project, queued = v.x.queue.some((a) => a.type === 'commit_project' && a.template === b.id);
+    if (x?.stage === 'done') return `<div class="muted" data-bridge="done">${t(b.name)} · ${t(S.T.bridgeOpen)}</div>`;
+    if (x) return `<div data-bridge="building">${t(b.name)} · ${pct(x.workTotal ? x.workDone / x.workTotal : 0)}${x.waiting ? ` · ${t(S.WAITING[x.waiting]!)}` : ''}</div>`;
+    if (queued) return `<div class="hint up" role="status">${t(S.T.bridgeQueued)}</div>`;
+    return `<button data-act="villageProject" data-template="${b.id}" data-area="${b.area}" ${off(v)}>${t(b.name)} · ${yuan(b.cost)}</button>
+      <div class="hint">+${num(b.adds?.in ?? 0)} / +${num(b.adds?.out ?? 0)} ${t(S.T.bridgeAdds)} · ${b.months} ${t(S.T.bridgeMonths)}</div>`;
+  };
   return `<h2>${t(S.T.freight)}</h2>${stuckNote(v)}<div class="muted">${t(S.T.freightHint)}</div><table>
       ${fv.gateways.map((g) => tr({ zh: bi(g.name), en: bi(g.name) }, `${num(g.capacity.in)} / ${num(g.capacity.out)}${g.unmet.in + g.unmet.out > 0
-        ? ` · ${t(S.T.freightUnmet)} ${num(g.unmet.in)} / ${num(g.unmet.out)}` : ''}`)).join('')}</table>
+        ? ` · ${t(S.T.freightUnmet)} ${num(g.unmet.in)} / ${num(g.unmet.out)}` : ''}${g.road ? '' : ` · ${t(S.T.gateNoRoad)}`}`)).join('')}</table>
+    ${fv.bridges.map(bridgeRow).join('')}
     ${fv.areas.length && fv.hk ? `<div class="muted">${t(S.T.freightRoute)}${colon(v.lang)}${esc(bi(fv.hk))}</div><table>${fv.areas.map((a) =>
       tr(areaName(s, a.area), `${num(a.capacity)}${a.weakest ? ` · ${a.weakest[0]},${a.weakest[1]}` : ''}`)).join('')}</table>` : ''}`;
 }

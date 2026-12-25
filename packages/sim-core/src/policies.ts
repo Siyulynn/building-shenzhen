@@ -278,6 +278,8 @@ const HISTORICAL_LATER: MapPlan = {
 const FUTIAN_STREETS: MapPlan['roads'] = [
   [[332, 379], [332, 366]], [[318, 379], [318, 366]], [[332, 381], [332, 390]],
   [[346, 379], [346, 366]], [[318, 381], [318, 390]], [[304, 380], [304, 368]], [[252, 384], [252, 372]]];
+/** South from the Futian streets to the goods yard at Huanggang. */
+const HUANGGANG_ROAD: MapPlan['roads'][number] = [[332, 391], [332, 396], [344, 396], [344, 401]];
 /** The old Guangzhou road through Futian, widened from the east: the plain's goods all leave by it. */
 const FUTIAN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[348, 380], [332, 380]], class: 'avenue' }, { path: [[332, 380], [318, 380]], class: 'avenue' }];
@@ -290,7 +292,9 @@ const HISTORICAL_THIRD: MapPlan = {
     { use: 'industrial', area: 10, cells: 60, from_turn: 41 }, { use: 'residential', area: 10, cells: 60, from_turn: 42 },
     { use: 'industrial', area: 11, cells: 60, from_turn: 44 }, { use: 'residential', area: 11, cells: 60, from_turn: 44 },
     { use: 'commercial', area: 10, cells: 30, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 47, housing: 'family' }],
-  roads: [...DESIGN_ROADS, ...FUTIAN_STREETS], upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES],
+  roads: [...DESIGN_ROADS, ...FUTIAN_STREETS, HUANGGANG_ROAD],
+  upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES, { path: [[332, 380], [332, 390]], class: 'avenue' }, { path: HUANGGANG_ROAD, class: 'avenue' }],
+  crossing: { template: 'project.wenjindu_bridge', from_turn: 36 }, services_at_once: 3,
   facilities_by_need: 6,
   utilities: { ...HISTORICAL_LATER.utilities, max_sources: 24, max_stations: 14, station_headroom_kw: 14_000 },
 };

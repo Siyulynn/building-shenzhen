@@ -85,8 +85,9 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const network = compileStartNetwork(parse(text.network), sites, areas);
   // the formable cells are the buildable ones (§5.5), less what the roads take of them (b&c §13.4)
   const buildable = { cells: landcover.formable, network };
-  const startSites = compileStartSites(sites, JSON.parse(text.siteCells), areas, hash(text.sites));
-  const gateways = compileGateways(parse(text.gateways), startSites, network, areas);
+  const laterSites: StartSite[] = [];
+  const startSites = compileStartSites(sites, JSON.parse(text.siteCells), areas, hash(text.sites), laterSites);
+  const gateways = compileGateways(parse(text.gateways), [...startSites, ...laterSites], network, areas, events);
   return {
     startSites,
     startNetwork: network,

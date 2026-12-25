@@ -61,3 +61,12 @@
   target: area
   claims:
     - { id: phase1.land.village_house_rule_1982, use: design_note }
+
+# docs/design/systems/traffic-and-logistics.md §8, step 4: a second road bridge, so the crossing takes more goods. Built once
+- id: project.wenjindu_bridge
+  name: { zh: 文锦渡第二桥, en: Second bridge at Wenjindu }
+  kind: crossing
+  target: area
+  area: 4
+  claims:
+    - { id: phase2.crossing.wenjindu_second_bridge.1984, use: design_note }

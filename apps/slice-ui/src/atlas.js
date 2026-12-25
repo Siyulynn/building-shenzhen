@@ -1,7 +1,7 @@
 // Read-only planning sheet. Cache geometry per game state, not per pointer event.
 import { deadEnds } from './entrances.js';
 import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
-import { apartOf, openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
+import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
 import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
 import { deriveLiveCity } from './live-city.js';
@@ -778,6 +778,10 @@ export function prepareAtlas(scene, slice, modern) {
             if (scale > 11 && !modern)
                 label(site('county_offices').name, [378.5, 376.5], 1);
         }
+        // a crossing that opened after 1979 gets its name when it opens
+        if (!compare) for (const g of slice.tick.gateways ?? [])
+            if (g.requires && gatewayOpen(scene.state, g))
+                label(g.name, [g.cell % scene.state.grid.width + .5, Math.floor(g.cell / scene.state.grid.width) + .5], 1, 'port');
         if (!compare && !wide) {
             const placed = new Set();
             for (const a of scene.zoneLabels)

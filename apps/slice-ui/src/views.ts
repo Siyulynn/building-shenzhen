@@ -10,7 +10,7 @@ import {
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
   VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
-  buildPrices, cityPrices, pricedWorks, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
+  buildPrices, cityPrices, pricedWorks, gatewayOpen, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
@@ -1245,14 +1245,16 @@ export function powerView(s: GameState, slice: Slice) {
 
 /**
  * Freight for the Economy drawer (§5.12): each gateway's capacity and last month's unmet tonnes, and for each area
- * with shipping firms its path to the Hong Kong rail gateway and the weakest cell on it. Undefined without freight.
+ * with shipping firms its path to the Hong Kong rail gateway and the weakest cell on it. `road`: some area's roads reach
+ * it. `bridges`: the crossing projects a player can order, built once each. Undefined without freight.
  */
 export function freightView(s: GameState, slice: Slice) {
   const fc = freightContent(slice.params, slice.tick.network, slice.tick.gateways);
   if (!fc) return undefined;
   const net = freightNetwork(s, fc), W = s.grid.width;
   const unmet = (k: string) => last(s.history.freightUnmet?.[k] ?? []);
-  const gateways = fc.gateways.map((g) => ({ id: g.id, name: g.name as L, capacity: g.capacity,
+  const gateways = fc.gateways.filter((g) => gatewayOpen(s, g)).map((g) => ({ id: g.id, name: g.name as L, capacity: net.capacity(g),
+    road: s.areas.some((a) => a.access === 'playable' && net.path(a.id, g).capacity > 0),
     unmet: { in: unmet(`${g.id}:in`), out: unmet(`${g.id}:out`) } }));
   const hk = fc.gateways.find((g) => g.faces === 'hong_kong' && g.mode === 'rail');
   const shipping = [...new Set(s.firms.filter((f) => isOpenFirm(f, s.date) && firmFreight(f, fc.freight)).map((f) => f.area))].sort((a, b) => a - b);
@@ -1260,7 +1262,12 @@ export function freightView(s: GameState, slice: Slice) {
     const p = net.path(a, hk);
     return { area: a, capacity: p.capacity, ...(p.weakest !== undefined ? { weakest: [p.weakest % W, Math.floor(p.weakest / W)] as const } : {}) };
   }) : [];
-  return { gateways, areas, hk: hk?.name as L | undefined };
+  const bridges = (slice.tick.fiscal?.projects ?? []).filter((t) => t.kind === 'crossing' && t.area !== undefined && slice.params.projects[t.id]).map((t) => {
+    const pp = slice.params.projects[t.id]!;
+    return { id: t.id, area: t.area!, name: t.name as L, cost: projectCost(s, slice, t.id).yuan, months: pp.work_months, adds: pp.gate,
+      project: s.fiscal.projects.find((x) => x.template === t.id && x.stage !== 'cancelled') };
+  });
+  return { gateways, areas, bridges, hk: hk?.name as L | undefined };
 }
 
 /**

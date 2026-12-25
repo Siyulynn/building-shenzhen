@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Rng, aggressive, allocateFreight, applyTurnAction, areaShare, cloneState, createInitialState, createTickSteps,
-  firmFreight, firstOption, freightContent, freightNetwork, loadGame, parseYM, playQuarters, policyNamed, post,
+  firmFreight, firstOption, gateCapacity, sentOn, freightContent, freightNetwork, loadGame, parseYM, playQuarters, policyNamed, post,
   postFirmJobs, roadClasses, runMonths, saveGame, saveFromJson, saveToJson, setRoadClass, step, widestPaths,
   type FreightContent, type FreightNetwork, type GameState, type Gateway, type PlayerAction,
 } from '../src/index.js';
@@ -42,7 +42,7 @@ describe('R8d allocation', () => {
     capacity: { out: 100, in: 0 }, claims: [] };
   const fc: FreightContent = { ...FC, gateways: [g] };
   const net = (paths: Record<number, number>): FreightNetwork =>
-    ({ reach: [], access: new Map(), path: (area) => ({ capacity: paths[area] ?? 0 }) });
+    ({ reach: [], access: new Map(), path: (area) => ({ capacity: paths[area] ?? 0 }), away: () => 0, capacity: (x) => x.capacity });
 
   it('shares a full gateway pro rata to what each area can bring, by largest remainder in area order', () => {
     const d = (area: number, t: number) => ({ area, face: 'hong_kong' as const, mode: 'rail' as const, dir: 'out' as const, t });
@@ -66,14 +66,67 @@ describe('R8d allocation', () => {
     const two: FreightContent = { ...FC, gateways: [{ ...g, capacity: { out: 1000, in: 0 } }, road] };
     const d = (mode: 'rail' | 'road', t: number) => ({ area: 1, face: 'hong_kong' as const, mode, dir: 'out' as const, t });
     // the road gateway is not reached: the road flow joins the rail one, and the two together get the path's 30 t
-    const one: FreightNetwork = { reach: [], access: new Map(), path: (_a, x) => ({ capacity: x.id === 'gateway.test' ? 30 : 0 }) };
+    const one: FreightNetwork = { reach: [], access: new Map(), path: (_a, x) => ({ capacity: x.id === 'gateway.test' ? 30 : 0 }), away: () => 0, capacity: (x) => x.capacity };
     const a = allocateFreight(two, one, [d('rail', 40), d('road', 40)]);
     expect(a.areas).toEqual([expect.objectContaining({ gateway: 'gateway.test', demand: 80, flow: 30 })]);
     // a flow takes the wider path, its own mode's on a tie: a narrow road to the road gateway does not narrow it
-    const narrow: FreightNetwork = { reach: [], access: new Map(), path: (_a, x) => ({ capacity: x.id === 'gateway.test' ? 30 : 5 }) };
+    const narrow: FreightNetwork = { reach: [], access: new Map(), path: (_a, x) => ({ capacity: x.id === 'gateway.test' ? 30 : 5 }), away: () => 0, capacity: (x) => x.capacity };
     expect(allocateFreight(two, narrow, [d('road', 40)]).areas[0]).toMatchObject({ gateway: 'gateway.test', flow: 30 });
-    const even: FreightNetwork = { reach: [], access: new Map(), path: () => ({ capacity: 30 }) };
+    const even: FreightNetwork = { reach: [], access: new Map(), path: () => ({ capacity: 30 }), away: () => 0, capacity: (x) => x.capacity };
     expect(allocateFreight(two, even, [d('road', 40)]).areas[0]).toMatchObject({ gateway: 'gateway.road', flow: 30 });
+  });
+
+  it('sends what a full gateway turns away to the other one, in the room and over the path that one has', () => {
+    const road: Gateway = { ...g, id: 'gateway.road', mode: 'road', capacity: { out: 40, in: 0 } };
+    const two: FreightContent = { ...FC, gateways: [g, road] };
+    const d = (area: number, t: number) => ({ area, face: 'hong_kong' as const, mode: 'rail' as const, dir: 'out' as const, t });
+    const roads: FreightNetwork = { reach: [], access: new Map(), away: () => 0, capacity: (x) => x.capacity,
+      path: (area, x) => ({ capacity: x.id === 'gateway.test' ? 1e9 : area === 1 ? 10 : 1e9 }) };
+    const a = allocateFreight(two, roads, [d(1, 100), d(2, 100)]);
+    const out = (id: string) => a.gateways.find((x) => x.gateway === id && x.dir === 'out')!;
+    expect(out('gateway.test')).toMatchObject({ flow: 100, demand: 160 });           // 60 t are still left behind
+    expect(out('gateway.road')).toMatchObject({ flow: 40, demand: 40 });
+    expect(a.areas.filter((x) => x.from).map((x) => [x.area, x.flow])).toEqual([[1, 7], [2, 33]]);
+    expect(a.areas.reduce((n, x) => n + x.demand, 0)).toBe(200);                     // nothing is counted twice
+    expect(areaShare(a, 1, 'out')).toBeCloseTo(0.57, 12);
+    expect(sentOn(a, 1, 'gateway.test')).toEqual([{ gateway: 'gateway.road', share: 7 / 57 }]);
+    // with room at its own gateway, nothing is sent on
+    expect(sentOn(allocateFreight(two, roads, [d(1, 50), d(2, 50)]), 1, 'gateway.test')).toEqual([]);
+  });
+});
+
+describe('traffic-and-logistics §8, step 4a: a gateway that opens later', () => {
+  const later = gw('gateway.huanggang');
+  it('has no reach until its key is set, then reaches the roads beside it', () => {
+    const s = initial();
+    s.roads = [...s.roads, later.cell - 2 * W, later.cell - 3 * W].sort((a, b) => a - b);
+    const reached = () => freightNetwork(s, FC).reach.find((r) => r.gateway === later)!.width.size;
+    expect(reached()).toBe(0);
+    s.events.unlocked.push(later.requires!);
+    expect(reached()).toBeGreaterThan(0);
+  });
+  it('takes the nearest of two equal roads', () => {
+    const road = (id: string): Gateway => ({ id, name: { zh: '', en: '' }, site: '', cell: 0, faces: 'hong_kong', mode: 'road', capacity: { out: 100, in: 0 }, claims: [] });
+    const two: FreightContent = { ...FC, gateways: [road('gateway.far'), road('gateway.near')] };
+    const net: FreightNetwork = { reach: [], access: new Map(), path: () => ({ capacity: 10 }), capacity: (x) => x.capacity, away: (_a, x) => (x.id === 'gateway.far' ? 9 : 2) };
+    expect(allocateFreight(two, net, [{ area: 1, face: 'hong_kong', mode: 'road', dir: 'out', t: 5 }]).areas[0]!.gateway).toBe('gateway.near');
+  });
+});
+
+describe('traffic-and-logistics §8, step 4: a second bridge at Wenjindu', () => {
+  const bridge: PlayerAction = { type: 'commit_project', template: 'project.wenjindu_bridge', area: 4 };
+  it('is built once, in its own area, and raises only that crossing when it is done', () => {
+    const s = funded();
+    expect(() => apply(s, { ...bridge, area: 5 } as PlayerAction)).toThrow(/belongs in area 4/);
+    apply(s, bridge);
+    expect(() => apply(s, bridge)).toThrow(/built once/);
+    const before = gateCapacity(s, FC, gw('gateway.wenjindu'));
+    expect(before).toEqual(gw('gateway.wenjindu').capacity);
+    s.fiscal.projects[0]!.stage = 'done';
+    const add = params.projects['project.wenjindu_bridge']!.gate!;
+    expect(gateCapacity(s, FC, gw('gateway.wenjindu'))).toEqual({ in: before.in + add.in, out: before.out + add.out });
+    expect(gateCapacity(s, FC, gw('gateway.luohu'))).toEqual(gw('gateway.luohu').capacity);
+    expect(freightNetwork(s, FC).capacity(gw('gateway.wenjindu')).out).toBe(before.out + add.out);
   });
 });
 
@@ -148,7 +201,8 @@ describe('R8d where the shortfall lands', () => {
 
   it('a short materials flow slows a works order without losing money or work', () => {
     const tight = { ...UNGATED, gateways: UNGATED.gateways!.map((g) => g.id === 'gateway.shenzhen_station'
-      ? { ...g, capacity: { ...g.capacity, in: 20 * params.freight!.t_per_crew_month } } : g) };
+      ? { ...g, capacity: { ...g.capacity, in: 20 * params.freight!.t_per_crew_month } }
+      : g.id === 'gateway.guangshen_road' ? { ...g, capacity: { ...g.capacity, in: 0 } } : g) };   // or the rest would come by road
     const steps = { full: STEPS, tight: createTickSteps(params, tight) };
     const run = (k: keyof typeof steps) => {
       let s = funded();

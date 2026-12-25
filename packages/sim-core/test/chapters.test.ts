@@ -5,7 +5,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   Rng, SECTORS, buildPrices, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
-  isFinished, resumeRun, throughChapter, type GameState,
+  isFinished, resumeRun, throughChapter, allocateFreight, firmDemands, freightContent, freightNetwork, type GameState,
 } from '../src/index.js';
 import { ROOT, fullSlice, readRepo, slice } from './fixtures.js';
 
@@ -188,8 +188,19 @@ describe('chapters: from 1988 to the end of 1991 (chapters.md §10)', () => {
   });
 
   it('the scripted city goes on growing, into Futian', () => {
-    expect(full.final.history.resident.at(-1)! / run.final.history.resident.at(-1)!).toBeGreaterThan(1.3);   // 1.35: crews and crossings hold it (chapters.md §10); the record is 2.0
+    expect(full.final.history.resident.at(-1)! / run.final.history.resident.at(-1)!).toBeGreaterThan(1.5);   // 1.6; the record is 2.0
     expect(full.final.firms.some((f) => f.area === 10)).toBe(true);
+  });
+
+  it('builds the second Wenjindu bridge, and Futian ships through Huanggang once its goods yard opens', () => {
+    expect(full.final.fiscal.projects.find((x) => x.template === 'project.wenjindu_bridge')?.stage).toBe('done');
+    const fc = freightContent(fullSlice.params, fullSlice.tick.network, fullSlice.tick.gateways)!, id = 'gateway.huanggang';
+    const flows = (s: GameState) => allocateFreight(fc, freightNetwork(s, fc), firmDemands(s, fullSlice.params, fc, new Map(s.firms.map((f) => [f, f.posted]))));
+    const before = full.quarterEnds.find((s) => s.date === parseYM('1989-10'))!;
+    expect(flows(before).gateways.find((g) => g.gateway === id)!.flow).toBe(0);
+    expect(before.history.freightUnmet?.[`${id}:out`]).toBeUndefined();
+    expect(flows(full.final).areas.some((a) => a.area === 10 && a.gateway === id && a.dir === 'out' && a.flow > 0)).toBe(true);
+    expect(full.final.traffic!.access.some((a) => a.gateway === id)).toBe(true);
   });
 });
 

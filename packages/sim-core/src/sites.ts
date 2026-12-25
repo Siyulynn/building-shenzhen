@@ -66,7 +66,8 @@ export function compileStartNetwork(raw: unknown, register: unknown, areas: Area
   return { routes, maxFrontageDepth: data.max_frontage_depth, ...(w ? { roadWidthM: { ...w } } : {}) };
 }
 
-export function compileStartSites(raw: unknown, projection: Projection, areas: AreasContent, digest: string): StartSite[] {
+/** `later`: the places of sites that open after the start (`in_start_state: opens_later`), for gateways.yaml; the start map never has them. */
+export function compileStartSites(raw: unknown, projection: Projection, areas: AreasContent, digest: string, later?: StartSite[]): StartSite[] {
   const g = areas.grid, p = projection.grid;
   if (projection.format !== 1 || projection.register_sha256 !== digest || p.width !== g.width || p.height !== g.height
     || p.cell_m !== g.cell_m || p.crs !== g.crs || p.origin_top_left.some((v, i) => v !== g.origin_top_left[i])) {
@@ -95,7 +96,8 @@ export function compileStartSites(raw: unknown, projection: Projection, areas: A
       || !s.claims.some((c) => c.id && c.use === 'geometry') || !s.claims.some((c) => c.id && c.use === 'encyclopedia')) {
       throw new Error(`${s.id}: missing site label or evidence`);
     }
-    out.push({ ...pos, id: s.id, name: s.name, kind: s.kind, area: a.id, claims: s.claims,
+    const to = s.in_start_state === 'opens_later' ? later : out;
+    to?.push({ ...pos, id: s.id, name: s.name, kind: s.kind, area: a.id, claims: s.claims,
       proxy: s.geometry.proxy, confidence: s.geometry.confidence,
       layer: s.kind === 'town' || s.kind === 'village' ? 'settlement'
         : s.in_start_state === 'tracked_building' ? 'landmark' : 'landscape' });

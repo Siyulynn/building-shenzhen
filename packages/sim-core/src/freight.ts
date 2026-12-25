@@ -5,7 +5,8 @@
  * Everything here is recomputed from state and content, never stored.
  */
 import { apartOf, roadJoins, type RoadsApart } from './network.js';
-import { ROAD_CLASSES, type FreightParams, type RoadClass, type RoadClassParams, type SliceParams } from './params.js';
+import { ROAD_CLASSES, type GateWidening, type FreightParams, type RoadClass, type RoadClassParams, type SliceParams } from './params.js';
+import type { EventContent } from './events.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork, StartSite } from './sites.js';
 import type { AreasContent, Firm, GameState, LocalizedString } from './state.js';
@@ -19,21 +20,39 @@ export type Direction = 'in' | 'out';
 export interface Gateway {
   id: string; name: LocalizedString; site: string; cell: number;
   faces: Face; mode: FreightMode; capacity: Record<Direction, number>;
+  /** The unlock key that opens it (an event's effect); absent: open from the start. */
+  requires?: string;
   claims: readonly { id: string; use: string }[];
 }
 /** What the freight pass reads: the gateways, the start network, and the params. */
 export interface FreightContent {
   gateways: readonly Gateway[]; network: StartNetwork; freight: FreightParams; classes: Record<RoadClass, RoadClassParams>;
+  /** What a finished project adds to a gateway, by project template (traffic-and-logistics §8, step 4). */
+  widenings?: Record<string, GateWidening>;
 }
 
 /** The freight content when everything it needs is present (§5.12); otherwise freight never limits anything. */
 export function freightContent(p: SliceParams, network?: StartNetwork, gateways?: readonly Gateway[]): FreightContent | undefined {
   return p.freight && p.works?.roads && network && gateways?.length
-    ? { gateways, network, freight: p.freight, classes: p.works.roads.classes } : undefined;
+    ? { gateways, network, freight: p.freight, classes: p.works.roads.classes,
+      widenings: Object.fromEntries(Object.entries(p.projects).flatMap(([id, x]) => (x.gate ? [[id, x.gate]] : []))) } : undefined;
+}
+
+/** Whether a gateway is open now. */
+export const gatewayOpen = (s: GameState, g: Gateway): boolean => g.requires === undefined || s.events.unlocked.includes(g.requires);
+
+/** A gateway's capacity now: its content record and what finished projects have added. */
+export function gateCapacity(s: GameState, fc: FreightContent, g: Gateway): Record<Direction, number> {
+  const c = { ...g.capacity };
+  for (const x of s.fiscal.projects) {
+    const w = x.stage === 'done' ? fc.widenings?.[x.template] : undefined;
+    if (w?.gateway === g.id) { c.in += w.in; c.out += w.out; }
+  }
+  return c;
 }
 
 /** Compile gateways.yaml: each gateway's cell comes from its site's placement or its start route's end, never typed. */
-export function compileGateways(raw: unknown, sites: readonly StartSite[], network: StartNetwork, areas: AreasContent): Gateway[] {
+export function compileGateways(raw: unknown, sites: readonly StartSite[], network: StartNetwork, areas: AreasContent, events: EventContent = []): Gateway[] {
   if (!Array.isArray(raw)) throw new Error('gateways: expected a list');
   const W = areas.grid.width, seen = new Set<string>(), pairs = new Set<string>();
   return raw.map((r: Record<string, any>, i): Gateway => {
@@ -43,8 +62,10 @@ export function compileGateways(raw: unknown, sites: readonly StartSite[], netwo
     if (typeof r.name?.zh !== 'string' || typeof r.name?.en !== 'string') throw new Error(`${id}: name needs zh and en`);
     if (!(FACES as readonly string[]).includes(r.faces)) throw new Error(`${id}: faces must be ${FACES.join(' or ')}`);
     if (r.mode !== 'rail' && r.mode !== 'road') throw new Error(`${id}: mode must be rail or road`);
+    const opens = (key: string) => events.some((d) => [...d.effects, ...d.onAnswer].some((e) => e.kind === 'unlock' && e.key === key));
+    if (r.requires !== undefined && !(typeof r.requires === 'string' && opens(r.requires))) throw new Error(`${id}: no event unlocks ${r.requires}`);
     const pair = `${r.faces}:${r.mode}`;
-    if (pairs.has(pair)) throw new Error(`${id}: a second ${r.mode} gateway facing ${r.faces}`);
+    if (r.requires === undefined && pairs.has(pair)) throw new Error(`${id}: a second ${r.mode} gateway facing ${r.faces}`);
     pairs.add(pair);
     const cap = r.capacity_t_month;
     for (const d of ['in', 'out'] as const) {
@@ -64,7 +85,7 @@ export function compileGateways(raw: unknown, sites: readonly StartSite[], netwo
       cell = r.at.route_end === 'first' ? route.cells[0]! : route.cells[route.cells.length - 1]!;
     } else throw new Error(`${id}: at must be site or { route_end: first | last }`);
     return { id, name: { zh: r.name.zh, en: r.name.en }, site: r.site, cell, faces: r.faces, mode: r.mode,
-      capacity: { in: cap.in, out: cap.out }, claims: r.claims.map((c: any) => ({ id: c.id, use: c.use })) };
+      capacity: { in: cap.in, out: cap.out }, ...(r.requires !== undefined ? { requires: r.requires } : {}), claims: r.claims.map((c: any) => ({ id: c.id, use: c.use })) };
   });
 }
 
@@ -181,6 +202,10 @@ export interface FreightNetwork {
   reach: GatewayReach[]; access: Map<number, number[]>;
   /** An area's path capacity to a gateway (0: not reached), and the weakest cell on that path. */
   path(area: number, gateway: Gateway): { capacity: number; weakest?: number };
+  /** Cells from an area's nearest road to a gateway, by blocks: it only settles ties. */
+  away(area: number, gateway: Gateway): number;
+  /** What a gateway can pass this month (gateCapacity). */
+  capacity(gateway: Gateway): Record<Direction, number>;
 }
 
 export function freightNetwork(s: GameState, fc: FreightContent): FreightNetwork {
@@ -190,11 +215,14 @@ export function freightNetwork(s: GameState, fc: FreightContent): FreightNetwork
   const W = s.grid.width, R = fc.freight.yard_cells;
   const reach = fc.gateways.map((g): GatewayReach => {
     const gx = g.cell % W, gy = Math.floor(g.cell / W);
-    const yard = [...cap.keys()].filter((c) => Math.abs((c % W) - gx) + Math.abs(Math.floor(c / W) - gy) <= R);
+    const yard = !gatewayOpen(s, g) ? [] : [...cap.keys()].filter((c) => Math.abs((c % W) - gx) + Math.abs(Math.floor(c / W) - gy) <= R);
     return { gateway: g, ...widestPaths(W, cap, yard, apartOf(s)) };
   });
+  const capacities = new Map(fc.gateways.map((g) => [g, gateCapacity(s, fc, g)]));
   return {
     reach, access,
+    capacity: (gateway) => capacities.get(gateway)!,
+    away: (area, g) => Math.min(...(access.get(area) ?? []).map((c) => Math.abs((c % W) - (g.cell % W)) + Math.abs(Math.floor(c / W) - Math.floor(g.cell / W)))),
     path(area, gateway) {
       const r = reach.find((x) => x.gateway === gateway)!;
       let capacity = 0, weakest: number | undefined;
@@ -209,15 +237,22 @@ export function freightNetwork(s: GameState, fc: FreightContent): FreightNetwork
 
 /** One flow's demand from one area, in tonnes a month. */
 export interface FreightDemand { area: number; face: Face; mode: FreightMode; dir: Direction; t: number }
-export interface AreaFlow { area: number; face: Face; dir: Direction; gateway?: string; demand: number; flow: number }
+/** `from`: the full gateway these goods were turned away from. */
+export interface AreaFlow { area: number; face: Face; dir: Direction; gateway?: string; from?: string; demand: number; flow: number }
 export interface GatewayFlow { gateway: string; dir: Direction; demand: number; flow: number; capacity: number }
 export interface FreightAllocation { areas: AreaFlow[]; gateways: GatewayFlow[] }
 
-/** The face's gateway with the wider path from the area, its own mode's on a tie; none when neither is reached. */
+/** The face's gateway with the widest path from the area: its own mode's on a tie, then the nearest; none when none is reached. */
 export function gatewayFor(fc: FreightContent, net: FreightNetwork, area: number, face: Face, mode: FreightMode): Gateway | undefined {
-  const own = fc.gateways.find((g) => g.faces === face && g.mode === mode), other = fc.gateways.find((g) => g.faces === face && g.mode !== mode);
-  const width = (g?: Gateway) => (g ? net.path(area, g).capacity : 0);
-  return width(own) > 0 && width(own) >= width(other) ? own : width(other) > 0 ? other : undefined;
+  let best: Gateway | undefined, at: readonly number[] = [];
+  for (const g of fc.gateways) {
+    if (g.faces !== face) continue;
+    const width = net.path(area, g).capacity;
+    if (!(width > 0)) continue;
+    const rank = [width, g.mode === mode ? 1 : 0, -net.away(area, g)], k = rank.findIndex((x, i) => x !== at[i]);
+    if (!best || (k >= 0 && rank[k]! > at[k]!)) { best = g; at = rank; }
+  }
+  return best;
 }
 
 /**
@@ -225,7 +260,8 @@ export function gatewayFor(fc: FreightContent, net: FreightNetwork, area: number
  * mode's on a tie; with neither reached it is not constrained (no gateway, flow = demand). An area's flows into one
  * gateway and direction are summed before its path caps them, so together they never pass its weakest cell. A
  * gateway's capacity is shared pro rata to what each area can bring (min of demand and path), by largest remainder in
- * area order.
+ * area order. What a full gateway turns away tries the face's other gateways in content order, over each one's own path and in the
+ * room its own goods leave (traffic-and-logistics §8, step 4); its demand moves with it.
  */
 export function allocateFreight(fc: FreightContent, net: FreightNetwork, demands: readonly FreightDemand[]): FreightAllocation {
   const areas: AreaFlow[] = [], at = new Map<string, number>();
@@ -247,13 +283,44 @@ export function allocateFreight(fc: FreightContent, net: FreightNetwork, demands
   const gateways: GatewayFlow[] = [];
   for (const g of fc.gateways) for (const dir of ['in', 'out'] as const) {
     const q = queues.get(`${g.id}:${dir}`) ?? [];
-    const capacity = g.capacity[dir], total = q.reduce((n, x) => n + x.want, 0);
+    const capacity = net.capacity(g)[dir], total = q.reduce((n, x) => n + x.want, 0);
     const split = total <= capacity ? q.map((x) => x.want) : largestRemainder(capacity, q.map((x) => x.want));
     q.forEach((x, k) => { areas[x.i]!.flow = Math.min(x.want, split[k]!); });
     gateways.push({ gateway: g.id, dir, capacity, demand: q.reduce((n, x) => n + areas[x.i]!.demand, 0),
       flow: q.reduce((n, x) => n + areas[x.i]!.flow, 0) });
   }
+  for (const full of gateways.filter((g) => g.flow >= g.capacity)) {
+    const from = fc.gateways.find((g) => g.id === full.gateway)!;
+    const left = (queues.get(`${from.id}:${full.dir}`) ?? []).map(({ i, want }) => ({ x: areas[i]!, t: want - areas[i]!.flow }));
+    for (const to of fc.gateways) {
+      const other = gateways.find((g) => g.gateway === to.id && g.dir === full.dir)!;
+      if (to === from || to.faces !== from.faces || other.flow >= other.capacity) continue;
+      const turned = left.map((l) => {
+        const used = areas.reduce((n, y) => n + (y.area === l.x.area && y.gateway === to.id && y.dir === l.x.dir ? y.flow : 0), 0);
+        return { l, want: Math.max(0, Math.min(l.t, net.path(l.x.area, to).capacity - used)) };
+      }).filter((y) => y.want > 0);
+      const room = other.capacity - other.flow, total = turned.reduce((n, y) => n + y.want, 0);
+      const split = total <= room ? turned.map((y) => y.want) : largestRemainder(Math.floor(room), turned.map((y) => y.want));
+      turned.forEach(({ l, want }, k) => {
+        const t = Math.min(want, split[k]!), x = l.x;
+        if (!(t > 0)) return;
+        l.t -= t; x.demand -= t; full.demand -= t; other.demand += t; other.flow += t;
+        areas.push({ area: x.area, face: x.face, dir: x.dir, gateway: to.id, from: from.id, demand: t, flow: t });
+      });
+    }
+  }
   return { areas, gateways };
+}
+
+/** The shares of an area's goods for `gateway` that a full gateway sent on, by the gateway they went to. */
+export function sentOn(a: FreightAllocation, area: number, gateway: string): { gateway: string; share: number }[] {
+  const on = new Map<string, number>();
+  let all = 0;
+  for (const x of a.areas) if (x.area === area) {
+    if (x.from === gateway) { on.set(x.gateway!, (on.get(x.gateway!) ?? 0) + x.flow); all += x.flow; }
+    else if (x.from === undefined && x.gateway === gateway) all += x.flow;
+  }
+  return [...on].map(([g, t]) => ({ gateway: g, share: t / all }));
 }
 
 /** An area's share of a direction's demand that moves (1 when it has none). */
