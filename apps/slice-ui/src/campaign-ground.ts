@@ -11,7 +11,7 @@ import { paintRivers } from './campaign-river.js';
 import { cityAround } from './town-ground.js';
 import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
-import { developedCells, marketLanes, marketMouths, marketRing, marketStreets, settlementRings } from './old-town.js';
+import { developedCells, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, yardOf } from './old-town.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
@@ -292,14 +292,23 @@ function settled(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) =
   }
   ctx.clip();
   ctx.lineCap = ctx.lineJoin = 'round';
-  for (const ring of market ? [marketRing] : settlementRings) {
+  // The market fills its outline. Beside it the ground is only trodden round the houses that still stand.
+  const patches = market ? [marketRing] : city.houses.filter(h => !h.market).map(h => yardOf(h));
+  if (patches.length) {
     ctx.beginPath();
-    trace(ring);
-    ctx.closePath();
+    for (const patch of patches) {
+      patch.forEach((p, i) => { const q = planToWorld(p, size); if (i) ctx.lineTo(...q); else ctx.moveTo(...q); });
+      ctx.closePath();
+    }
     const earth = market ? '#b59d77' : '#b8a57a';
-    for (const [w, a] of [[34, '30'], [20, '48'], [8, '70']] as const) stroke(ctx, earth + a, w);
+    for (const [w, a] of market ? [[34, '30'], [20, '48'], [8, '70']] as const : [[14, '30'], [7, '58']] as const) stroke(ctx, earth + a, w);
     ctx.fillStyle = earth + (market ? 'ff' : 'd8');
     ctx.fill();
+  }
+  if (!market) for (const lane of nearLanes) {
+    ctx.beginPath();
+    trace(lane.points);
+    stroke(ctx, '#cdb98f', lane.half * 2 * size);
   }
   if (market) {
     ctx.fillStyle = '#d3bf98';

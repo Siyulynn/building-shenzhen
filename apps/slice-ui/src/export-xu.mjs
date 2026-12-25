@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {layOut} from './old-town-layout.mjs'
 const atlas=resolve('apps/snapshot-3d')
 const source=path=>import(pathToFileURL(resolve(atlas,'src',path+'.ts')).href)
 const {decode}=await source('grid'),{readRelief}=await source('procgen/ground')
@@ -53,7 +54,7 @@ console.log({lanePolygons:lanes.length,main,namedStreets:names.length,claims,the
 writeFileSync(new URL('xu.json',import.meta.url),JSON.stringify(data))
 
 // The settlements around the market, so the old town doesn't stop at its own outline. The envelopes
-// are September 1980 image picks. The atlas generator fills them, so no single house is a trace.
+// are September 1980 image picks. old-town-layout.mjs lays the lanes and houses, so none of them is a trace.
 const AROUND=['rail-market-edge','town-north-fabric','hubei-candidate-fabric','xiangxi-fabric']
 const settlements=AROUND.map(id=>{
   const cover=plan.basin.cover.filter(a=>a.parent===id)
@@ -61,14 +62,12 @@ const settlements=AROUND.map(id=>{
   const pick=map.layers.area_picks.find(a=>a.id===id)
   assert.deepEqual(pick.claims,[])
   return {id,name:{zh:pick.name_zh,en:pick.name_en},date:pick.date,source:pick.source,locator:pick.locator,basis:pick.basis,
-    ring:cover[0].poly.rings[0].map(point),
-    houses:plan.buildings.filter(b=>b.parent===cover[0].id).map(b=>[...point([b.x,b.z]),Number(b.a.toFixed(4)),
-      Number((b.w/100).toFixed(4)),Number((b.d/100).toFixed(4)),b.floors])}
+    ring:cover[0].poly.rings[0].map(point),...layOut(id,cover[0].poly.rings[0].map(point),ring)}
 })
 for(const s of settlements){
-  assert(s.houses.length>400&&s.houses.every(h=>h.length===6&&h.every(Number.isFinite)))
+  assert(s.houses.length>200&&s.houses.every(h=>h.length===6&&h.every(Number.isFinite)))
   console.log(s.id,s.houses.length)
 }
 writeFileSync(new URL('xu-around.json',import.meta.url),JSON.stringify({status:'lead',claims:[],settlements,
-  note:{en:'Illustrative atlas scenery. The settlement outlines are read from a September 1980 image. The houses inside them are generated.',
-    zh:'图集示意景观。聚落范围按一九八〇年九月影像判读，范围内的房屋为程序生成。'}}))
+  note:{en:'Illustrative scenery. The settlement outlines are read from a September 1980 image. The lanes and houses inside them are generated.',
+    zh:'示意景观。聚落范围按一九八〇年九月影像判读，范围内的巷道与房屋为程序生成。'}}))
