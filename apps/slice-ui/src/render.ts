@@ -141,7 +141,7 @@ export function renderOverlaySelect(v: View): string {
       ${a.held ? `<small class="heldline">${t(a.held.label)} (${num(a.held.cells)} ${t(S.T.cells)})</small>` : ''}</span></div>`).join('');
   const cardOnly = s.areas.filter((a) => a.access !== 'playable').map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(areaName(s, a.id))} · ${t(S.T.focusArea)}`)}">${a.id}</button>
-    <span class="muted">${esc(t(areaName(s, a.id)))} · ${t(S.T.cardsOnly)}</span></div>`).join('');
+    <span class="muted">${esc(t(areaName(s, a.id)))} · ${t(a.access === 'closed' ? S.T.closedLand : S.T.cardsOnly)}</span></div>`).join('');
   const tr = (en: string, zh: string) => v.lang === 'zh' ? zh : en;
   const subject = v.ui.subject ?? 'city';
   const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');

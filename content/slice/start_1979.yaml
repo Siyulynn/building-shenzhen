@@ -57,3 +57,22 @@ areas:
     housing_m2: { village_house: 16800, state_flats: 5900, village_rental: 360, dormitory: 0 }
     village_footprint_m2: 11200
     utilities: { water_m3_day: 60, power_kw: 120 }
+# Futian and Shahe are closed during the slice (docs/design/systems/new-land.md §3). These rows wait outside the state,
+# and outside the totals above, until event.western_land_opens brings them in. Design guesses at area 4's proportions.
+# All villagers together, open and closed, are 23,200: under the SEZ's 35,600 agricultural people of 1979, which also
+# covers Nantou, Shekou and the east coast. road: the main road west on the KH-9 photo of 1980-09-11, as [y, x0, x1].
+closed_areas:
+  - area: 10
+    pops: { urban_resident: 300, villager: 9000 }
+    base_jobs: { state: 90, farming_fishing: 3465, factory: 540, construction: 360, services: 480 }
+    housing_m2: { village_house: 151200, state_flats: 4400, village_rental: 0, dormitory: 0 }
+    village_footprint_m2: 100800
+    utilities: { water_m3_day: 60, power_kw: 100 }
+    road: [[380, 306, 348], [381, 299, 306], [382, 293, 299], [383, 288, 293], [384, 281, 288], [385, 276, 281], [386, 269, 276], [387, 264, 269], [388, 261, 264]]
+  - area: 11
+    pops: { urban_resident: 300, villager: 2200 }
+    base_jobs: { state: 90, farming_fishing: 847, factory: 146, construction: 95, services: 155 }
+    housing_m2: { village_house: 36960, state_flats: 4400, village_rental: 0, dormitory: 0 }
+    village_footprint_m2: 24640
+    utilities: { water_m3_day: 30, power_kw: 60 }
+    road: [[376, 224, 226], [377, 226, 229], [378, 229, 232], [379, 232, 234], [380, 234, 237], [381, 237, 239], [382, 239, 242], [383, 242, 244], [384, 244, 249], [385, 249, 254], [386, 254, 259], [387, 259, 261]]

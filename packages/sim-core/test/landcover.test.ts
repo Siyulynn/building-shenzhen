@@ -30,10 +30,10 @@ const oneCell = (c: number, use: 'industrial' | 'residential' = 'industrial'): P
 const compensations = (s: GameState) => s.fiscal.obligations.filter((o) => o.kind === 'compensation');
 
 describe('R8a: the land-cover layer', () => {
-  it('partitions every playable area: each cell one class, no gaps, nothing outside', () => {
+  it('partitions every playable and closed area: each cell one class, no gaps, nothing outside', () => {
     const s = initial();
     for (const a of s.areas) {
-      if (a.access !== 'playable') continue;
+      if (a.access === 'card_only') continue;
       const rec = RAW.areas.find((x) => x.id === a.id)!;
       expect(rec.cell_count).toBe(a.cells.length);
       for (const c of a.cells) expect(landCoverAt(LC, c)).toBeDefined();
@@ -41,9 +41,9 @@ describe('R8a: the land-cover layer', () => {
       for (const c of a.cells) counts[landCoverAt(LC, c)!]!++;
       expect(counts).toEqual(rec.counts);
     }
-    // nothing outside the playable areas has a class
+    // nothing outside the playable and closed areas has a class
     const inside = new Uint8Array(LC.classOf.length);
-    for (const a of s.areas) if (a.access === 'playable') for (const c of a.cells) inside[c] = 1;
+    for (const a of s.areas) if (a.access !== 'card_only') for (const c of a.cells) inside[c] = 1;
     let stray = 0;
     for (let c = 0; c < LC.classOf.length; c++) if (!inside[c] && LC.classOf[c] !== 255) stray++;
     expect(stray).toBe(0);

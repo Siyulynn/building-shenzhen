@@ -9,6 +9,7 @@ import { unhappiness, unhappinessOf } from './feedback.js';
 import { countLeft } from './rehousing.js';
 import { largestRemainder, stochRound } from './round.js';
 import type { StartNetwork } from './sites.js';
+import { joinedPeople } from './newLand.js';
 import type { GameState, PopGroup } from './state.js';
 import type { TickContext } from './step.js';
 import { groupFor, labourForce, leave, trimEmployed } from './systems/common.js';
@@ -50,7 +51,7 @@ export function publicPosts(s: GameState, p: SliceParams): Map<number, number> {
   if (!F) return out;
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
   const here = areas.map((a) => s.pops.reduce((n, g) => n + (g.area === a ? g.size : 0), 0));
-  const extra = Math.floor(F.public_posts.per_person * Math.max(0, here.reduce((a, b) => a + b, 0) - F.public_posts.from_people));
+  const extra = Math.floor(F.public_posts.per_person * Math.max(0, here.reduce((a, b) => a + b, 0) - F.public_posts.from_people - joinedPeople(s)));   // people who joined with their land bring no new posts
   const split = largestRemainder(extra, here);
   areas.forEach((a, i) => { if (split[i]! > 0) out.set(a, split[i]!); });
   for (const x of s.structures) {

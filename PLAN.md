@@ -1027,7 +1027,7 @@ The [two slices](#two-playable-slices-to-january-1992) are this phase's plan and
 
 - **Before slice A:** a person plays one full 1979–84 campaign; the zoomed-out 3D view comes inside its triangle limit.
 - **With slice A's Stage 3:** coloured silhouettes of people and vehicles, drawn from the traffic results. They change nothing in the sim, and their number on screen is capped. The worst road can be spotted by eye.
-- **Late in slice A:** the rest of Futian and the Overseas Chinese Town area open, as the [checkpoint plan](docs/design/checkpoints-1987-and-1992-plan.md) has it.
+- **Late in slice A:** the rest of Futian and the Overseas Chinese Town area open, as the [checkpoint plan](docs/design/checkpoints-1987-and-1992-plan.md) has it. The land is on the map and opens in February 1986 ([new-land](docs/design/systems/new-land.md)).
 - **With slice B:**
   - Nantou and Shekou joining the city in 1990; the western ports, the Huanggang crossing and the airport;
   - offices, warehouses and a science park; electronics, inland partner firms and trading houses; the eight cultural facilities; land sales, bonded zones and the stock exchange;
