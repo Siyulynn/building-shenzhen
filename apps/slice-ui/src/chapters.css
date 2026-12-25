@@ -1,7 +1,8 @@
 /* chapters.md §9: what a chapter changes. The first keeps the red bureau look, so only later chapters have rules here. */
 #quarter .slogan{font:700 12px/1 var(--prose);letter-spacing:.02em;color:var(--gold);border-block:1px solid #e2c07a88;padding:5px 6px;margin-left:4px;overflow:hidden;text-overflow:ellipsis}
 #quarter:lang(zh) .slogan{font-size:13px;letter-spacing:.08em}
-#tutorial .tuthead b{white-space:nowrap}
+#tutorial .tuthead{gap:5px}
+#tutorial .tuthead b{white-space:nowrap;font-size:14px}
 .chapter-page{border:1px solid var(--maroon);outline:1px solid var(--maroon);outline-offset:-4px;padding:12px 16px;margin:4px 0 10px;text-align:center}
 .chapter-page small{color:var(--ink-2)}
 .chapter-page h3{font:700 22px/1.25 var(--prose);color:var(--maroon);text-transform:none;letter-spacing:.02em;margin:2px 0 6px;border:0}
