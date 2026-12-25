@@ -35,7 +35,7 @@ Locked to **Option B** (concise archival stamp):
 | Field | Simplified Chinese (`zh`) | English (`en`) |
 |---|---|---|
 | **Main title** | **特区：深圳** | **Special Zone: Shenzhen** *(masthead lockup: tracked kicker `SPECIAL ZONE` over serif `Shenzhen`)* |
-| **Subtitle** | **在南海之滨打造改革** | **Building Reform on the Southern Frontier** |
+| **Subtitle** | **在南海之滨打造改革** | **The Making of China's Reform on the Southern Frontier** |
 | **Archival tag** | `深特档` | `SEZ FILE` |
 | **Browser `<title>`** | `特区：深圳` | `Special Zone: Shenzhen` |
 
@@ -240,7 +240,7 @@ Built as specified, with these differences.
 | What | Why |
 |---|---|
 | The approved copy for 1984, 1988 and 1992 was reworded (§4 holds the new text; the mock-up keeps the old) | **1984:** it was not the first central visit, because Hu Yaobang came in February 1983 (`phase1.politics.hu_yaobang_1983`); it was Deng Xiaoping's first. Living costs rose 2% in 1983 and took off in 1984-85. **1988:** no claim supports tighter credit in January, and land sales bring the player no money yet. **1992:** the results of the tour came later than January; the tour itself now has a claim, `phase2.politics.southern_tour.1992` |
-| The English subtitle is "Building Reform on the Southern Frontier"; the mock-up keeps the earlier wording | the user's choice, 2026-12-25 |
+| The English subtitle is "The Making of China's Reform on the Southern Frontier"; the mock-up keeps the earlier wording | the user's choice, 2026-12-25 |
 | Residents, budget and turn are read from each chapter's city, not written in `chapters.yaml` | a rebuilt save cannot leave a stale figure behind |
 | The 1992 entry shows the January 1988 city, and its caption says so | there is no 1992 save |
 | `ChapterMenuMeta` is `ChapterMenu`, with the row, heading, era, button and place lines beside `context` and `scope`; an upcoming chapter names the `backdrop` it borrows | every line on the page is content, in both languages |

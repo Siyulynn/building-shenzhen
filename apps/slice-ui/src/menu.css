@@ -131,12 +131,12 @@
 
 /* a tall window has room for larger reading text; a short one drops the second lines so nothing needs scrolling */
 @media (min-height:860px){
-  .dossier-body{gap:13px} .ch-list{gap:6px} #dossier .ch-row{padding-block:8px}
-  #dossier .brief{padding:11px 13px;gap:9px} #dossier .brief p{font-size:14px;line-height:1.55} #dossier .brief .scope{font-size:12.5px}
+  .dossier-body{gap:11px;padding-bottom:6px} .ch-list{gap:6px} #dossier .ch-row{padding-block:8px}
+  #dossier .brief{padding:11px 13px;gap:9px} #dossier .brief p{font-size:14px;line-height:1.5} #dossier .brief .scope{font-size:12.5px}
 }
 @media (max-height:800px){
   .ch-name small,.doc-code,#dossier h2 small{display:none} .dossier-body{gap:8px;padding-block:8px 6px} #dossier .ch-row{padding-block:6px}
-  #dossier h1{font-size:26px} #dossier .masthead p{margin-top:3px} #dossier .brief{padding:6px 10px;gap:5px} #dossier .brief p,#dossier .brief .scope{line-height:1.38} #dossier footer{padding-block:9px 9px}
+  #dossier h1{font-size:26px} #dossier .masthead p{margin-top:3px;font-size:12px;letter-spacing:-.01em} #dossier .brief{padding:6px 10px;gap:5px} #dossier .brief p,#dossier .brief .scope{line-height:1.38} #dossier footer{padding-block:9px 9px}
   #plate-2025 .thumb{height:76px}
 }
 @media (max-width:959px){#menu-bar .slogan-strip,#map-caption{display:none}}
