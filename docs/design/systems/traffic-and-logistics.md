@@ -289,8 +289,14 @@ Each step leaves the game playable. A step is shown before it is felt.
 | 1 | Journeys to work, school, services and the gateways on the real roads; rush-hour map; how people get to work | Built |
 | 2 | Traffic is felt: slow roads limit jobs, services and deliveries; widening relieves them | Built |
 | 3a | Bus lines (§3.2, §4.3), and who has a bicycle | Built |
-| 3b | Better crossings (§3.1) | Next |
+| 3b | Better crossings (§3.1) | Shelved until a crossing holds traffic up, by the project owner on 2026-12-25 |
 | 4 | Freight reservations, hubs and Spring Festival seats (§3.3, §4.5) | |
+
+**Limits measured before January 1984** (2026-12-25; figures in the [tuning log](../m6-tuning-log.md)):
+
+- **Crossings.** Only the old-town crossing goes over its limit, and widening the old-town track clears it.
+- **Gateways.** None passes 30% of its capacity. Goods fell short only where a narrow road led to the gateway, which today's freight rule already limits.
+- **Spring Festival.** The scripted city sends home about a fourteenth of the people the railway carried in an average month of 1983, so seats would run short only with an invented figure.
 
 **Step 1** is [`traffic.ts`](../../../packages/sim-core/src/traffic.ts), gated by `params.traffic`, at the tail of tick step 9. It writes `state.traffic`. Next month's choice between bicycle and ride uses last month's times. Every number in `params.traffic` is a placeholder.
 

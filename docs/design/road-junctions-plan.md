@@ -1,6 +1,6 @@
 # Plan: smooth roads, circles and overpasses
 
-Status: direction agreed 2026-12-23 (pieces on the grid). Step 1's smooth drawing and the shared joins function are built; junction pieces are not. It says what to add, in what order, and what the 2D redesign should leave room for.
+Status: direction agreed 2026-12-23 (pieces on the grid). Step 1's smooth drawing, the shared joins function and crossing limits are built; junction pieces are not. The project owner shelved them on 2026-12-25 until a crossing holds traffic up ([traffic §8](systems/traffic-and-logistics.md)). It says what to add, in what order, and what the 2D redesign should leave room for.
 
 ## The short version
 
@@ -8,12 +8,12 @@ Status: direction agreed 2026-12-23 (pieces on the grid). Step 1's smooth drawin
 2. **When traffic becomes a real limit:** add circles and overpasses as pieces placed on a crossing, on the same 100 m grid.
 3. **Only if the game needs it:** free-angle roads, using the vector road pilot that already exists.
 
-Don't start step 2 before junctions can be a bottleneck. Today they can't, so a circle or an overpass would be decoration with a bill.
+Don't start the pieces before a crossing is a real bottleneck. Crossings have limits now, but before 1984 only the old-town one passes its limit, and a wider road fixes it.
 
 ## Where the game stands
 
 - A road is a list of 100 m cells. Two road cells join when they share a side, so every crossing is a full junction. Nothing can pass over anything else.
-- Freight looks for the widest route, and the weakest **cell** on it sets the limit (`freight.ts`). A crossing costs nothing.
+- Freight looks for the widest route, and the weakest **cell** on it sets the limit (`freight.ts`). Journeys also queue at crossings, and a full one holds up goods (`traffic.ts`).
 - The road-to-power pilot (`packages/sim-core/src/pilot/`) already has roads at any angle, joined only at explicit nodes. It rejects a crossing that isn't a junction, and it has no levels.
 
 ## Step 1: smooth drawing
@@ -55,7 +55,7 @@ Click an existing crossing and choose the piece. The preview shows cost, land, t
 ### Order of work
 
 1. The shared road-links function. Every golden run must stay the same. **Done 2026-12-24:** `roadJoins` in `packages/sim-core/src/network.ts`, with the pairs kept apart ([§13.5](systems/buildings-and-construction.md)).
-2. Junction capacity and its calibration.
+2. Junction capacity and its calibration. **Built with traffic**; its numbers are placeholders.
 3. Circles.
 4. Overpasses, then interchanges.
 

@@ -1365,3 +1365,22 @@ Lines opened in the middle of 1981, four buses each, at the end of 1983 (seed 1)
 - **Length and place decide it.** A long line between homes and jobs about pays its running costs. A short one runs empty, because walking is as quick.
 - **Buses compete with roads for money.** Three lines of four buses cost the historical run ¥480,000 and put off widening the old town, so its jam lasted longer.
 - **Buses barely move city output**: 0.3% less with three lines in the historical run, 1.5% less with five, because of the later road. Their gain is a shorter way to work and mood: three lines took the aggressive run from 0.583 to 0.590.
+
+## Do crossings, gateways and holiday trains bite before 1984?
+
+Measured on 2026-12-25 at 1276305, with throwaway probes over 21 quarters. No parameter changed.
+
+| Load ÷ limit at the busiest crossing, first period, mid-1983 | Seed 1 | Seed 2 |
+|---|---:|---:|
+| Historical, old-town crossing (395,375) | 2.29 | 2.36 |
+| Historical, nine old-town track cells made streets from month 25 | 0.57 | 0.59 |
+| Aggressive, any crossing | 0.32 | 0.34 |
+
+| Highest demand ÷ capacity at a gateway, seed 1 | Historical | Aggressive | Cautious |
+|---|---:|---:|---:|
+| Luohu, out | 0.27 | 0.29 | 0.07 |
+| Luohu, in | 0.24 | 0.26 | 0.06 |
+| Any other | 0.19 | 0.04 | 0.03 |
+
+- **Goods:** the aggressive run left exports behind in 12 months, up to 4,466 tonnes. Luohu had room, so the road to it was the limit. No firm's goods came from an area without a road.
+- **Holiday trains:** about 38,000 migrants in mid-1983, of whom 60% go home, is about 23,000 people. The railway sent 3.85 million in 1983 (`phase2.transport.rail_passengers_sent.1983`, citywide, sourced, not verified), about 320,000 a month. That covers every direction, and the festival rush is shorter than a month, so it shows room on average, not on the worst day.
