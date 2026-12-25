@@ -1410,3 +1410,18 @@ The village with the most illegal floor, Shenzhen market town, at the start of 1
 - `output_drift` uses the same factors. Without it pay passed output per job; with it the ratio of pay to output stays between 1.03 and 1.15.
 - Land fees at 15 yuan a m² gave ¥18M a year by 1987, nearly as much as all taxes, and left the city ¥74M it could not use. At 0.4 yuan that is ¥25M.
 - Before the change a review-less run was removed in 1986 on seeds 1 to 4. With reviews 6 to 9 the historical plan passes on seeds 1 and 2, and seed 3 fails 1984 on a scandal and recovers.
+
+## Where exports get stuck, 1986 to 1987
+
+Measured on 2026-12-25 at 98b7c50, on the full 36 quarters. No parameter changed.
+
+| Seed 1 | Historical | Aggressive |
+|---|---:|---:|
+| Exports left behind in 1986, tonnes | 152,000 | 0 |
+| Exports left behind in 1987, tonnes | 283,000 | 25,000 |
+| Luohu, out, December 1987, demand after the road's limit ÷ capacity | 0.33 | 0.48 |
+| Shangbu's road, out, December 1987, load ÷ 30,000 | 0.99 | 1.00 |
+
+- **The road is the limit, not the crossing.** With a second Wenjindu bridge (+40,000 tonnes) and goods spilling over from a full crossing, not one tonne more got out on seeds 1 and 2.
+- **An avenue at 80,000 tonnes** instead of 30,000 clears it. 1987 output goes from ¥367M to ¥410M and residents from 218,600 to 234,200 (seed 1). Luohu is then 62% full.
+- **Why it was not raised:** output already grows 3.95 times from 1983 against 3.72 on record. Growth and the easy money after 1986 should be tuned together with it.

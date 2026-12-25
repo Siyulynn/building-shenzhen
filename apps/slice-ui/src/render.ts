@@ -17,7 +17,7 @@ import { liveFeedback, queueFeedback, queueEstimate, type Placement, type Remova
 import { pendingUnlocks, tutorialView } from './tutorial.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
-  DRAWERS, GROUND_COLOR, LAND_COVER_COLOR, powerView, freightView, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
+  DRAWERS, GROUND_COLOR, LAND_COVER_COLOR, powerView, freightView, stuckGoods, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, trustView, villageView, VILLAGE_CHOICES,
@@ -781,7 +781,7 @@ export function renderBriefing(v: View): string {
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
     <div class="modal-body">${warning}${failed}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
-    ${dip ? `<div class="hint">${t(dip)}</div>` : ''}
+    ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
       : `<div class="muted">${t(S.T.nothingHeld)}</div>`}</div>
     <div class="modal-foot"><button class="go" data-act="toMap">${t(S.T.toMap)}</button></div>`;
@@ -1087,12 +1087,21 @@ function drawerEconomy(v: View): string {
     <h2>${t(S.T.utilities)}</h2><table>${areas.map((a) => tr(a.name, `${num(a.utilities.powerCap)} kW`)).join('')}</table>${drawerFreight(v)}`;
 }
 
+/** Exports left behind last month: how many, what stopped them and what helps. Empty when all got out. */
+function stuckNote(v: View): string {
+  const g = stuckGoods(v.x.state, v.slice), t = tx(v.lang);
+  if (!g) return '';
+  const why = [...g.gates.map((n) => `<div>${t(n)}${t(S.T.goodsGateFull)}</div>`),
+    ...g.roads.map((r) => `<div>${t(areaName(v.x.state, r.area))}${t(r.widest ? S.T.goodsRoadWidest : S.T.goodsRoadNarrow)}</div>`)];
+  return `<div class="hint up" role="status" data-goods-stuck="1">${num(g.tonnes)}${v.lang === 'zh' ? ' ' : ''}${t(S.T.goodsStuck)}${why.join('')}</div>`;
+}
+
 /** R8d (§5.12): each gateway's capacity and unmet tonnes, and each shipping area's weakest link. */
 function drawerFreight(v: View): string {
   const fv = freightView(v.x.state, v.slice);
   if (!fv) return '';
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state;
-  return `<h2>${t(S.T.freight)}</h2><div class="muted">${t(S.T.freightHint)}</div><table>
+  return `<h2>${t(S.T.freight)}</h2>${stuckNote(v)}<div class="muted">${t(S.T.freightHint)}</div><table>
       ${fv.gateways.map((g) => tr({ zh: bi(g.name), en: bi(g.name) }, `${num(g.capacity.in)} / ${num(g.capacity.out)}${g.unmet.in + g.unmet.out > 0
         ? ` · ${t(S.T.freightUnmet)} ${num(g.unmet.in)} / ${num(g.unmet.out)}` : ''}`)).join('')}</table>
     ${fv.areas.length && fv.hk ? `<div class="muted">${t(S.T.freightRoute)}${colon(v.lang)}${esc(bi(fv.hk))}</div><table>${fv.areas.map((a) =>
