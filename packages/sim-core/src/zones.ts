@@ -141,7 +141,7 @@ function checkPlaceable(s: GameState, cells: readonly number[], except?: number,
   }
 }
 
-function setCells(s: GameState, z: Zone, cells: readonly number[]): void {
+export function setCells(s: GameState, z: Zone, cells: readonly number[]): void {
   z.runs = runsOfCells(cells, s.grid.width);
   z.cellCount = cells.length;
   z.area = majorityArea(s, cells);

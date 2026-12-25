@@ -63,6 +63,7 @@ export function gatesOf(s: GameState, a: PlayerAction): string[] {
       if (a.use !== undefined) out.push(`zone.${a.use}`);
       if (a.intensity !== undefined) out.push(`zone.intensity.${a.intensity}`);
       break;
+    case 'change_use': out.push(`zone.${a.use}`); break;
     case 'build_road':
       out.push(`road.${a.class ?? 'street'}`); pri(a.priority, a.pace);
       break;

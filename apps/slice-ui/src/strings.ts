@@ -949,6 +949,8 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   cell_has_building: l('这一格有楼，得留在这块地里', 'That hectare has a building on it, so it stays in its block'),
   cell_is_park: l('这里是已开放的公园', 'This is an open park'),
   park_kind_fixed: l('公园要单独划，不能由别的地块改成', 'Draw a park as a block of its own; another block cannot be turned into one'),
+  nothing_to_convert: l('这块地上没有开着的工厂可以搬', 'No open factory here can move'),
+  no_room_to_move: l('工厂没地方搬：先平整出更多工业用地', 'The factories have nowhere to go. Prepare more factory land first'),
   nothing_to_upgrade: l('这块地已经平整到规划的密度了', 'This ground is already prepared for its plan'),
   cell_protected_site: l('这里是保护用地，不能建设', 'This is protected land: nothing can be built on it'),
   bus_stops_count: l('一条线路需要 2 到 12 个不同的站', 'A line needs 2 to 12 different stops'),
