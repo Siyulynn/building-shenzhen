@@ -6,34 +6,36 @@
 # per       divide by this series, same year. scale multiplies the result.
 # compare   level   the value itself, already per person or per job, so the game's smaller area doesn't matter
 #           growth  only the change between years; the area or the group counted differs from the game's
+#           chain   each year against the one before (previous year = 100): the years multiply up from the first
 # game      what to read in the game, or null when the game has nothing like it yet
+# `npm run drift` plays the game and shows it beside these (docs/design/systems/drift-report.md).
 # Prices, pay and people to 1990 are `verified`; the rest are `sourced`. Moving one into content/slice needs a person's check first.
 
 - id: target.prices.food
   name: { en: "Food prices (previous year = 100)", zh: "食品价格（上年=100）" }
   series: phase2.cpi.food
   years: [1980, 1992]
-  compare: level
-  game: living.price_growth_month.food, compounded over twelve months
+  compare: chain
+  game: living.price_growth_month.food, compounded over twelve months; from 1984 content/slice/prices.yaml
   caution: Jumps in 1985, 1988 and 1989 mean one steady monthly rate can't follow it.
 - id: target.prices.clothing
   name: { en: "Clothing prices (previous year = 100)", zh: "衣着价格（上年=100）" }
   series: phase2.cpi.clothing
   years: [1980, 1992]
-  compare: level
-  game: living.price_growth_month.goods, compounded over twelve months
+  compare: chain
+  game: living.price_growth_month.goods, compounded over twelve months; from 1984 content/slice/prices.yaml
 - id: target.prices.daily_goods
   name: { en: "Daily goods prices (previous year = 100)", zh: "日用品价格（上年=100）" }
   series: phase2.cpi.daily_goods
   years: [1980, 1992]
-  compare: level
-  game: living.price_growth_month.goods, compounded over twelve months
+  compare: chain
+  game: living.price_growth_month.goods, compounded over twelve months; from 1984 content/slice/prices.yaml
 - id: target.prices.services
   name: { en: "Service prices (previous year = 100)", zh: "服务价格（上年=100）" }
   series: phase2.cpi.services
   years: [1980, 1992]
-  compare: level
-  game: living.price_growth_month.services, compounded over twelve months
+  compare: chain
+  game: living.price_growth_month.services, compounded over twelve months; from 1984 content/slice/prices.yaml
 
 - id: target.pay.month
   name: { en: "Average pay a month in the SEZ", zh: "特区职工月平均工资" }
@@ -41,7 +43,7 @@
   scale: 0.0833333
   years: [1979, 1992]
   compare: level
-  game: labour.wage, averaged over filled jobs and over the year
+  game: labour.wage.factory, averaged over the year, as the checks in content/slice read it
   caution: Staff on a payroll only. Piece-rate migrants and stallholders are not in it.
 - id: target.households.income
   name: { en: "Living income a person a month, urban worker families", zh: "城市职工家庭人均月生活费收入" }

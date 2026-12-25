@@ -11,9 +11,10 @@ A historical city-builder: Shenzhen, 1979–2009. Master plan: `PLAN.md`. Pillar
 The 3D atlas (`apps/snapshot-3d/`) is a separate viewer, not part of the Phase 1 game; its 深圳墟, 深南路 and landmark work is in `docs/design/shenzhenxu-fabric-and-3d-plan.md`, `shennan-road-atlas.md` and `special-buildings-policy.md`.
 
 ## Commands
-- `npm run check`: typecheck, tests and evidence validation. Run it before you finish any change.
+- `npm run check`: typecheck, tests, evidence validation and the drift report. Run it before you finish any change.
 - `npm test`: Vitest.
 - `npm run evidence:validate`: checks the schemas and cross-references in `data/evidence/`.
+- `npm run drift`: the last part of `check`. It shows the scripted run beside the record's figures and blocks nothing; say in the pull request which rows a game change moved ([drift-report](docs/design/systems/drift-report.md)).
 - `npm run evidence:status`: counts claims by status, and lists the open leads and conflicts.
 - `npm run evidence:compile`: the **draft** compile (the default in Phases 0–2). It writes `build/evidence/`, tagging every claim below its use's minimum status `[UNVERIFIED]`.
 - `npm run evidence:compile:strict`: fails whenever a use is below its minimum status. This is required from Phase 3, for Historical mode, calibration and release.

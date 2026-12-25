@@ -70,6 +70,8 @@ Two misprints: 234 clinics in 1986 should be 243, and 1991 income in the living-
 
 ## The game beside the record
 
+This table is a snapshot from 24 December 2026. `npm run drift` now makes a current one ([drift-report](../design/systems/drift-report.md)).
+
 Measured on `470532f` with the `historical_prologue` policy, seeds 1 to 4. All 22 existing checks still pass for seed 1. Nothing in the simulation was changed here.
 
 | What | Game | Record | Reading |

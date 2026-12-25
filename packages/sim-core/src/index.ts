@@ -44,6 +44,7 @@ export * from './reach.js';
 export * from './households.js';
 export * from './needs.js';
 export * from './living.js';
+export * from './measures.js';
 export * from './feedback.js';
 export * from './rehousing.js';
 export * from './traffic-state.js';
