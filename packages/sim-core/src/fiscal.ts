@@ -360,8 +360,9 @@ export function baselineDue(s: GameState, p: SliceParams): number {
   let resident = 0, present = 0, floor = 0;
   for (const g of s.pops) { resident += g.stayedSixMonths; present += g.present; }
   for (const b of s.blocks) for (const c of b.cohorts) if (c.stage === 'completed') floor += c.m2;
-  return Math.round(F.county_base_obligations_per_month + F.admin_per_resident_month * resident
-    + F.police_per_present_month * present + F.sanitation_per_m2_month * floor);
+  // chapters.md §4: from the dated years on, the city's own staff and supplies cost more as pay does
+  return Math.round((F.county_base_obligations_per_month + F.admin_per_resident_month * resident
+    + F.police_per_present_month * present + F.sanitation_per_m2_month * floor) * (s.labour.jobValue ?? 1));
 }
 /**
  * general is drawn for projects only down to reserve_months × last month's obligations due (§5.6); in the first

@@ -3,7 +3,7 @@ import {
   AGGRESSIVE_PLAN, Rng, SHORTCUT_CARD, createInitialState, createTickSteps, exitChecks, formatYM, historicalAnswers, mapPolicy,
   playMeasured, runSummary, withoutReviewStakes, type DecisionPolicy, type ExitChecks, type MeasuredPlay, type RunSummary, type Slice,
 } from '@sz/sim-core';
-import { analyse, declineLoan, loadBands, loadClaims, loadSlice } from './slice.js';
+import { analyse, declineLoan, loadBands, loadClaims, loadFirstChapter } from './slice.js';
 interface Diag { rec: MeasuredPlay; summary: RunSummary; checks: ExitChecks }
 const SEED = 1, FOREIGN = new Set(['hk_processing', 'joint_venture', 'foreign_owned', 'overseas_chinese']);
 
@@ -54,7 +54,7 @@ function row({ rec, summary: s, checks: c }: Diag) {
     },
   };
 }
-const slice = loadSlice(), quarters = slice.init.scenario.turns;
+const slice = loadFirstChapter(), quarters = slice.init.scenario.turns;
 const first = analyse(slice, { policy: 'cautious', seed: SEED, quarters });
 const rows: [string, Diag][] = [['cautious', { rec: first.rec, summary: first.a.summary, checks: first.a.checks }]];
 for (const policy of ['aggressive', 'historical_prologue'] as const) {

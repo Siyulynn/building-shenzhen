@@ -988,18 +988,98 @@
 - id: event.deng_visit
   name: { zh: 邓小平首次视察深圳经济特区, en: "Deng Xiaoping's first visit to the Shenzhen SEZ" }
   description:
-    zh: "邓小平首次视察深圳经济特区。试玩到此结束，卡片把游戏的结局与这次视察的史实并列。"
-    en: "Deng Xiaoping makes his first visit to the Shenzhen SEZ. The slice ends here, and the card sets the game's verdict beside the documented fact of the visit."
+    zh: "邓小平首次视察深圳经济特区。第一章到此收尾：卡片把到目前为止的成绩与这次视察的史实并列，城市接着建下去。"
+    en: "Deng Xiaoping makes his first visit to the Shenzhen SEZ. The first chapter closes here: the card sets the city's record so far beside the documented fact of the visit, and the building goes on."
   family: anchor
   trigger: { date: 1984-01 }             # in the events step, before that month's finance: the end-1983 state
   effects:
-    - { kind: end_run }                  # the card shows the documented fact of the visit beside the game's verdict
+    - { kind: chapter_end }              # the card shows the documented fact of the visit beside the game's verdict
   card:
     interrupting: true
     options:
       - { id: noted, name: { zh: 知道了, en: Noted } }
   claims:
     - { id: phase1.event.deng_first_visit, use: anchor_date }
+
+# ---- chapters.md §4: pay and what a job turns out, year by year from 1984 ----
+# Each beat reports the finished year from its claims and carries the coming months' growth (params.events.<id>). The
+# game's average pay is tuned to follow the zone's yearly figures; the monthly factors themselves are design notes.
+
+- id: news.1984q1.land_fee
+  name: { zh: 土地使用费收不上多少, en: Land fees bring in little }
+  family: news
+  trigger: { date: 1984-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "规划办的账：为了把项目引进来，不少地块的土地使用费往往免掉。以后修路、通水、通电，不能再指望这笔钱，要靠税收和贷款。"
+    en: "This office's tally: to bring projects in, the land-use fee is often waived. Roads, water and power can no longer count on that money; they will have to come from taxes and loans."
+  claims:
+    - { id: land.min_fee_waived, use: encyclopedia }
+    - { id: land.use_fee_share.1986, use: calibration }
+
+- id: news.1984q1.wages
+  name: { zh: 特区职工工资大幅上涨, en: Pay in the zone climbs fast }
+  family: news
+  trigger: { date: 1984-02 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资1610元。今年各单位的工资涨得更快，工厂的产值也跟着往上走。"
+    en: "Staff and workers in the zone averaged 1,610 yuan last year. This year pay is climbing faster, and what the factories turn out is climbing with it."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1983, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1984, use: calibration }
+    - { id: phase2.gdp.sez.total.1984, use: calibration }
+
+- id: news.1985q1.wages
+  name: { zh: 工资涨了，物价也涨了, en: "Pay is up, and so are prices" }
+  family: news
+  trigger: { date: 1985-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资2266元，比前一年高出四成。菜市场的价钱今年也在往上走。"
+    en: "Staff and workers in the zone averaged 2,266 yuan last year, two fifths more than the year before. Prices at the food market are rising this year too."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1983, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1984, use: encyclopedia }
+    - { id: phase2.cpi.food.1985, use: encyclopedia }
+
+- id: news.1986q1.wages
+  name: { zh: 工资几乎停住, en: Pay almost stands still }
+  family: news
+  trigger: { date: 1986-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资2524元，食品价格一年涨了近三成。今年的工资几乎没有动。"
+    en: "Staff and workers in the zone averaged 2,524 yuan last year, while food rose by nearly three tenths. This year pay hardly moves."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1985, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1986, use: calibration }
+    - { id: phase2.cpi.food.1985, use: encyclopedia }
+
+- id: news.1987q1.wages
+  name: { zh: 工资又开始涨, en: Pay starts to rise again }
+  family: news
+  trigger: { date: 1987-01 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "上年特区职工年平均工资2568元。今年工资重新往上走，食品价格走得更快。"
+    en: "Staff and workers in the zone averaged 2,568 yuan last year. This year pay is rising again, and food is rising faster."
+  effects:
+    - { kind: modifier, target: wage_drift }
+    - { kind: modifier, target: output_drift }
+  claims:
+    - { id: phase2.wage.sez.annual.1986, use: encyclopedia }
+    - { id: phase2.wage.sez.annual.1987, use: calibration }
+    - { id: phase2.cpi.food.1987, use: encyclopedia }
 
 # ---- R9.2 (revision plan, tempo): the 1982 investment programme ----
 

@@ -8,11 +8,13 @@ import { compileTools } from './gates.js';
 import { compileGateways } from './freight.js';
 import { compileInvestors } from './investors.js';
 import { compileLandCover, type LandCoverContent } from './landcover.js';
+import { parseYM } from './ym.js';
 import { compileLandmarks } from './landmarks.js';
+import { compilePrices } from './living.js';
 import { validateParams, type SliceParams } from './params.js';
 import type { SaveContent } from './save.js';
 import { compileStartNetwork, compileStartSites, type StartNetwork, type StartSite } from './sites.js';
-import { compileLeaders, type AreasContent, type LeaderContent, type ScenarioContent, type StartContent } from './state.js';
+import { compileLeaders, type AreasContent, type GameState, type LeaderContent, type ScenarioContent, type StartContent } from './state.js';
 import { compileTargets } from './systems/reviews.js';
 import type { TickContent } from './ticks.js';
 import { compilePrecedents } from './zones.js';
@@ -35,6 +37,7 @@ export const SLICE_FILES = Object.freeze({
   teams: 'content/slice/teams.yaml',
   events: 'content/slice/events.yaml',
   targets: 'content/slice/targets.yaml',
+  prices: 'content/slice/prices.yaml',             // chapters.md §4: the dated price years
   leaders: 'content/slice/leaders.yaml',
   tools: 'content/slice/tools.yaml',               // R9 (§5.8): the tool gates
   historicalZones: 'data/starts/slice_historical_zones.json',   // R13 C2 (§5.3): the named footprints
@@ -63,7 +66,9 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const text: Record<SliceFile, string> = Object.fromEntries(
     Object.entries(SLICE_FILES).map(([k, path]) => [k, read(path).replace(/\r\n/g, '\n')])) as Record<SliceFile, string>;
   const areas = JSON.parse(text.areas) as AreasContent;
-  const params = validateParams(parse(text.params));
+  const written = validateParams(parse(text.params));
+  const params = written.living
+    ? { ...written, living: { ...written.living, price_years: compilePrices(parse(text.prices)) } } : written;
   const precedents = compilePrecedents(parse(text.precedents), areas);
   const investors = compileInvestors(parse(text.investors), params);
   const landcover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
@@ -82,7 +87,7 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   return {
     startSites,
     startNetwork: network,
-    init: { scenario: parse(text.scenario) as ScenarioContent, areas, start: parse(text.start) as StartContent, params, leaders, events },
+    init: { scenario: checkScenario(parse(text.scenario) as ScenarioContent, events), areas, start: parse(text.start) as StartContent, params, leaders, events },
     tick: { precedents, investors, buildable, landcover, fiscal, events, targets, network, gateways, gates, landmarks },
     params,
     content: {
@@ -91,6 +96,43 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
       fiscal_sha256: hash([text.regimes, text.projects, text.teams].join('\n---\n')),
       events_sha256: hash(text.events), leaders_sha256: hash(text.leaders), targets_sha256: hash(text.targets),
       network_sha256: hash(text.network), gateways_sha256: hash(text.gateways), tools_sha256: hash(text.tools),
+      prices_sha256: hash(text.prices),
     },
   };
+}
+
+function checkScenario(sc: ScenarioContent, events: EventContent): ScenarioContent {
+  let before = 0;
+  for (const c of sc.chapters ?? []) {
+    if (!(Number.isInteger(c.turns) && c.turns > before)) throw new Error(`scenario: ${c.id} must end after the chapter before it`);
+    before = c.turns;
+    if (c.ends_with && !events.some((e) => e.id === c.ends_with && e.effects.some((x) => x.kind === 'chapter_end'))) {
+      throw new Error(`scenario: ${c.id} ends with ${c.ends_with}, which has no chapter_end effect`);
+    }
+  }
+  if (sc.chapters && before !== sc.turns) throw new Error('scenario: the last chapter must end on the last turn');
+  return sc;
+}
+
+/** The slice stopped at the end of a chapter (chapters.md §2): same content, fewer turns. */
+export function throughChapter(slice: Slice, id: string): Slice {
+  const sc = slice.init.scenario, c = sc.chapters?.find((x) => x.id === id);
+  if (!c) throw new Error(`no chapter ${id}`);
+  const { ends_with: _e, ...rest } = sc;
+  // the k-th review is the k-th December, so a shorter run has only the first ones
+  const reviews = Math.floor((parseYM(sc.start) % 12 + c.turns * sc.months_per_turn) / 12);
+  return { ...slice, tick: { ...slice.tick, ...(slice.tick.targets ? { targets: slice.tick.targets.slice(0, reviews) } : {}) }, init: { ...slice.init, scenario: { ...rest, turns: c.turns, ...(c.ends_with ? { ends_with: c.ends_with } : {}) } } };
+}
+
+/**
+ * Let a loaded run play on to where the content now ends (chapters.md §2): a run saved when the slice had fewer turns,
+ * or one that stopped at a chapter's end. A run that failed or was recalled stays over, and so does a state whose date
+ * is not its turn's (the inspect-only modern save).
+ */
+export function resumeRun(s: GameState, scenario: ScenarioContent): GameState {
+  const { start, monthsPerTurn } = s.scenario;
+  if (s.scenario.turns >= scenario.turns || s.date !== start + s.turn * monthsPerTurn + s.subStep) return s;
+  if (s.ended && s.ended.reason !== 'visit') return s;
+  const { ended: _e, ...open } = s;
+  return { ...open, scenario: { start, turns: scenario.turns, monthsPerTurn } };
 }

@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { POLICY_NAMES, crossRunChecks, type RunSummary } from '@sz/sim-core';
 import { exitFindings, reportHtml } from './report.js';
-import { GOLDEN_POLICIES, ROOT, analyse, goldenPath, goldenSummary, goldenText, loadSlice, runJson } from './slice.js';
+import { FULL_GOLDEN_POLICIES, GOLDEN_POLICIES, ROOT, analyse, fullGoldenPath, goldenPath, goldenSummary, goldenText, loadFirstChapter, loadSlice, runJson } from './slice.js';
 
 function flag(args: string[], name: string, fallback?: string): string | undefined {
   const k = args.indexOf(`--${name}`);
@@ -49,7 +49,7 @@ export function checkpointTable(summaries: readonly RunSummary[]): string {
 }
 
 function run(args: string[]): void {
-  const slice = loadSlice();
+  const slice = args.includes('--full') ? loadSlice() : loadFirstChapter();   // chapters.md §2
   const policy = flag(args, 'policy', 'default')!;
   if (!(POLICY_NAMES as readonly string[]).includes(policy)) throw new Error(`--policy must be one of ${POLICY_NAMES.join(', ')}`);
   const o = { policy, seed: whole(flag(args, 'seed', '1'), 'seed'),
@@ -70,24 +70,27 @@ function run(args: string[]): void {
 }
 
 function golden(args: string[]): void {
-  const slice = loadSlice();
+  const slice = loadFirstChapter(), full = loadSlice();
   const update = args.includes('--update');
   let moved = 0;
   const all: RunSummary[] = [];
-  for (const policy of GOLDEN_POLICIES) {
-    const path = join(ROOT, goldenPath(policy));
-    const summary = goldenSummary(slice, policy);
-    all.push(summary);
-    const text = goldenText(summary);
+  const check = (rel: string, summary: RunSummary) => {
+    const path = join(ROOT, rel), text = goldenText(summary);
     const old = existsSync(path) ? readFileSync(path, 'utf8').replace(/\r\n/g, '\n') : undefined;
-    if (old === text) { console.log(`  same   ${goldenPath(policy)}`); continue; }
+    if (old === text) { console.log(`  same   ${rel}`); return; }
     moved++;
     if (update) {
       mkdirSync(join(ROOT, 'data', 'golden', 'slice'), { recursive: true });
       writeFileSync(path, text);
-      console.log(`  wrote  ${goldenPath(policy)}${old === undefined ? ' (new)' : ''}`);
-    } else console.log(`  MOVED  ${goldenPath(policy)}`);
+      console.log(`  wrote  ${rel}${old === undefined ? ' (new)' : ''}`);
+    } else console.log(`  MOVED  ${rel}`);
+  };
+  for (const policy of GOLDEN_POLICIES) {
+    const summary = goldenSummary(slice, policy);
+    all.push(summary);
+    check(goldenPath(policy), summary);
   }
+  for (const policy of FULL_GOLDEN_POLICIES) check(fullGoldenPath(policy), goldenSummary(full, policy));
   const x = crossRunChecks(all);
   console.log(`criterion 1, response to choices: ${x.responds ? 'pass' : 'fail'} (${all.map((r) => {
     const e = r.years[r.years.length - 1]!; return `${r.policy}: ${e.residents} residents, GDP ${e.gdp}`; }).join('; ')})`);

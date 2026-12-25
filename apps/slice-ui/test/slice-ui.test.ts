@@ -11,7 +11,7 @@ import {
   type CardInstance, type GameState, type PlayRecord, type Slice,
 } from '@sz/sim-core';
 import { GOLDEN_POLICIES, ROOT, goldenPath, goldenText, loadSlice as loadNode } from '../../cli/src/slice.js';
-import { RAW, loadSlice } from '../src/load.js';
+import { RAW, loadFirstChapter } from '../src/load.js';
 import { sha256 } from '../src/sha256.js';
 import { choose, dequeue, enqueue, newSession, submit, type Session } from '../src/controller.js';
 import {
@@ -20,7 +20,7 @@ import {
 } from '../src/views.js';
 
 const nodeSha = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
-const slice: Slice = loadSlice();
+const slice: Slice = loadFirstChapter();
 
 describe('M6c: the browser loader', () => {
   it('sha256 matches node:crypto', () => {

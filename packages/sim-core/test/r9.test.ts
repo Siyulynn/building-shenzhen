@@ -106,8 +106,8 @@ ${body}`), params, slice.tick.investors!, slice.tick.fiscal);
   text: { zh: 甲, en: X }
   claims: [ { id: phase1.local.shekou_slogan_1981, use: encyclopedia } ]`;
 
-  it('has the 27 records, each with text in both languages and no card', () => {
-    expect(news).toHaveLength(27);
+  it('has the 32 records, each with text in both languages and no card', () => {
+    expect(news).toHaveLength(32);
     for (const d of news) {
       expect(d.text?.zh && d.text?.en, d.id).toBeTruthy();
       expect(d.card, d.id).toBeUndefined();
@@ -122,7 +122,7 @@ ${body}`), params, slice.tick.investors!, slice.tick.fiscal);
       expect(r.state.pendingCards.some((c) => c.card.startsWith('news.'))).toBe(false);
       s = r.state;
     }
-    for (const d of news) {
+    for (const d of news.filter((x) => !('date' in x.trigger) || x.trigger.date < s.date)) {   // the second chapter's come later
       const fired = s.events.fired.filter((f) => f.id === d.id);
       expect(fired, d.id).toHaveLength(1);
       if ('date' in d.trigger) expect(fired[0]!.date, d.id).toBe(d.trigger.date);
