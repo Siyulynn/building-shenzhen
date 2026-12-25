@@ -1044,7 +1044,7 @@ export const place = (s: L): L => ({ zh: bi(s), en: bi(s) });
 export const MENU = {
   // the masthead: Chinese on one line, English as a small line over the city's name
   kicker: l('', 'Special Zone'), title: l('特区：深圳', 'Shenzhen'),
-  subtitle: l('在南海之滨打造改革', 'The Making of Reforms on the Southern Frontier'),
+  subtitle: l('在南海之滨打造改革', 'Building Reform on the Southern Frontier'),
   archive: l('深圳市城市规划档案', 'Municipal Planning Archive'), file: l('深特档', 'SEZ File'),
   office: l('★ 深圳 · 规划建设局', '★ Shenzhen · Planning'),
   continue: l('继续', 'Continue'), load: l('读取存档', 'Load…'), loadTitle: l('读取存档', 'Load a save'), loadSlot: l('读取', 'Load'),
