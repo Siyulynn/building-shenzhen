@@ -6,8 +6,9 @@ import { Rng, type RngState } from './rng.js';
 import type { GameState } from './state.js';
 import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
+import { cellsOfRuns, runsOfCells } from './zones.js';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -118,6 +119,18 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
     const st = s.body.state as GameState;
     return { ...s, header: { ...s.header, version: 14 },
       body: { ...s.body, state: { ...st, pops: st.pops.map(({ living: _old, ...g }) => g) } } };
+  },
+  // zoning-and-redevelopment §5: the tier each cell was prepared for. A zone with formed land could never be raised,
+  // so its tier is what its land was priced at. `floor` stays absent, and placeFloor marks what it places estimated
+  14: (s) => {
+    const st = s.body.state as GameState, served = new Set(cellsOfRuns(st.servicedLand, st.grid));
+    const cells = (k: 'low' | 'high') => runsOfCells(st.zones.filter((z) => z.intensity === k)
+      .flatMap((z) => cellsOfRuns(z.runs, st.grid)).filter((c) => served.has(c)).sort((a, b) => a - b), st.grid.width);
+    const landTier = { low: cells('low'), high: cells('high') };
+    const tier = new Map(st.zones.map((z) => [z.id, z.intensity]));
+    return { ...s, header: { ...s.header, version: 15 }, body: { ...s.body, state: { ...st,
+      ...(landTier.low.length || landTier.high.length ? { landTier } : {}),
+      cellWorks: st.cellWorks.map((w) => ({ ...w, ...(tier.get(w.zone) ? { tier: tier.get(w.zone) } : {}) })) } } };
   },
 };
 

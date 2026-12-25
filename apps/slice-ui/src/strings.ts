@@ -183,6 +183,38 @@ export const FACILITY_UNIT: Readonly<Record<string, L>> = { school: l('个学位
   park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people') };
 /** needs-and-mood §4: who a residential zone is for. */
 export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
+/** zoning-and-redevelopment.md §6.1: a block, read from top to bottom. */
+export const PLANNED_FOR: Readonly<Record<string, L>> = {
+  industrial: l('工厂', 'Factories'), residential: l('工人宿舍', 'Worker dormitories'), commercial: l('商铺', 'Shops'),
+  reserve: l('留着以后用', 'Held for later'), park: l('公园', 'Park'), civic: l('机关院落', 'Government compound'),
+};
+export const FLOOR_USE: Readonly<Record<string, L>> = {
+  factory: l('厂房', 'Factories'), dormitory: l('宿舍', 'Dormitories'), shop: l('商铺', 'Shops'), residential_owner: l('家庭住宅', 'Family flats'),
+  residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('办公楼', 'Offices'),
+  warehouse: l('仓库', 'Warehouses'), vacant: l('空楼', 'Empty floors'),
+};
+export const BLOCK = {
+  hectares: l('公顷', 'hectares'), plan: l('规划', 'Plan'), density: l('密度', 'density'), onSite: l('现状', 'On site'), room: l('余量', 'Room'),
+  nothing: l('还没有楼房', 'Nothing built yet'), building: l('在建', 'being built'), left: l('还能建', 'left to build'),
+  nearlyFull: l('快满了：还剩', 'Nearly full:'), prepared: l('已平整', 'Prepared'), of: l('共', 'of'),
+  noRoom: l('现在还不能建', 'No room yet'),
+  estimated: l('旧存档没有记下每栋楼的位置，这里是估计。', 'This older save did not record where each building stands, so the places are estimated.'),
+  mismatch: l('规划改了，楼没拆。这里还有', 'The plan has changed, the buildings have not. Still here:'),
+  open: l('地方够，等有人来建。', 'There is space. Builders come when they need it.'),
+  noRoad: l('没有路通到这里，盖不了楼。', 'No road reaches it, so nobody can build.'),
+  unprepared: l('场地还没平整。用“平整场地”工具安排。', 'The ground is not prepared yet. Order it with the Form site tool.'),
+  prepareMore: l('平整好的地用满了，剩下的还没平整。', 'The prepared ground is full. The rest still needs site work.'),
+  atLimit: l('到了密度上限。', 'Held back by the density limit.'),
+  power: l('有地方，但电不够。', 'There is space, but not enough power.'),
+  fewFirms: l('有地方，但眼下来找厂房的企业不多。', 'There is space, but few firms are looking for a factory.'),
+  fewShoppers: l('有地方，但顾客还不够多，没人再开店。', 'There is space, but not enough customers for more shops.'),
+  bedsEnough: l('有地方，但附近的床位还够住。', 'There is space, but workers nearby still have beds.'),
+  noFamilies: l('有地方，但没有家庭在等房。', 'There is space, but no family is waiting for a flat.'),
+  protected: l('受保护，不会在这里盖楼。', 'Protected. Nothing gets built here.'),
+  reserve: l('留着的地，没人会来盖楼。', 'Held back. Nobody builds here.'),
+  thisHectare: l('这一公顷', 'This hectare'), allows: l('最多可建', 'may hold up to'), details: l('本格详情', 'Details for this square'),
+  help: l('怎么看这块地', 'How to read this'),
+} as const;
 /** R8d (§5.12): the road tiers. */
 /** R8b (§5.3): zone intensity tiers. */
 export const INTENSITY: Readonly<Record<string, L>> = { low: l('低', 'Low'), standard: l('标准', 'Standard'), high: l('高', 'High') };
@@ -461,7 +493,6 @@ export const T = {
   cell: l('地块', 'Cell'), use: l('用途', 'Use'), stage: l('阶段', 'Stage'), progress: l('工程进度', 'Work progress'),
   supplied: l('水电', 'Power and water'), noDemand: l('无需求', 'no demand'),
   areaShare: l('片区企业的水电保障', "The area's firms' utility share"),
-  zoneFloor: l('区块楼面（区块存量）', 'Floor in the zone (zone stock)'),
   villageFloor: l('村屋楼面（片区存量）', 'Village floor (area stock)'),
   areaJobsBeds: l('岗位与床位（片区存量）', 'Jobs and beds (area stock)'),
   perCell: l('本格的事实', 'This cell'), heldBackBy: l('受制于', 'Held back by'),
@@ -759,6 +790,12 @@ export const T = {
   margin: l('余量', 'Margin'),
   reviewTargetsAll: l('今年全部考核指标', "This year's targets"),
   // R13 C1: the one-time Old Liang dialogues (state-driven, never a calendar branch)
+  tipBlockTitle: l('认认这块地', 'Get to know a block'),
+  tipBlockBody: l('有楼盖起来了，过去瞧瞧。点一下我圈出来的那块地，它有什么、还缺什么，都写着呢。',
+    'Something has gone up out there. Go and look: click the block I have marked, and it will tell you what it has and what it lacks.'),
+  tipBlockCells: l('点这里看看', 'Click this block'),
+  blockLesson: l('“规划”是你想要什么，“现状”是地上真有什么。规划怎么改，盖好的楼都不会动。“余量”是还能盖多少，底下那句说的是卡在哪儿。先看那句，再决定花不花钱。',
+    '“Plan” is what you want here. “On site” is what really stands here, and it stays put whatever you plan. “Room” is how much more fits, and the line under it says what is in the way. Read that line before you spend anything.'),
   tipWenjinduRoadTitle: l('把去口岸的沙土路修宽', 'Upgrade the crossing road'),
   tipWenjinduRoadBody: l('东门往东通向口岸的那条还是土路，运力很低。趁早用道路工具顺着原路拖一遍，升成街道或大道，往后出口货运才不会卡在半道上。',
     'The road running east from the market town to the border crossing is still a narrow track with low freight capacity. Drag along it with the Roads tool to upgrade it to a street or avenue before export traffic bottlenecks there.'),
@@ -906,7 +943,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
-  TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
+  PLANNED_FOR, FLOOR_USE, BLOCK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,
 };

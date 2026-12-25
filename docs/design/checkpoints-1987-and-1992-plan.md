@@ -1,6 +1,6 @@
 # Building the 1987 and 1992 Checkpoints (Like the 1984 Checkpoint)
 
-**Status:** architectural & research blueprint (updated 2026-12-25 with Tier-A 1991–1992 yearbooks, Landsat 5 scenes, and narrative/sensitivity guides). **Builds on:** [r12-core-basin.md](r12-core-basin.md) (1984 checkpoint), [phase2-1985-1992-statistics-and-facts.md](../research/phase2-1985-1992-statistics-and-facts.md) (Tier-A 1979–1992 data), [population-and-needs.md](systems/population-and-needs.md), [traffic-and-logistics.md](systems/traffic-and-logistics.md), [landmarks.md](landmarks.md). The chapter guide and the sensitive-content guide are drafted and kept outside this repository for now.
+**Status:** architectural & research blueprint (updated 2026-12-25 with Tier-A 1991–1992 yearbooks, Landsat 5 scenes, and narrative/sensitivity guides). **Builds on:** [r12-core-basin.md](r12-core-basin.md) (1984 checkpoint), [phase2-1985-1992-statistics-and-facts.md](../research/phase2-1985-1992-statistics-and-facts.md) (Tier-A 1979–1992 data), [population-and-needs.md](systems/population-and-needs.md), [traffic-and-logistics.md](systems/traffic-and-logistics.md), [zoning-and-redevelopment.md](systems/zoning-and-redevelopment.md), [landmarks.md](landmarks.md). The chapter guide and the sensitive-content guide are drafted and kept outside this repository for now.
 
 
 **Read with** the [review against the running game](checkpoints-review.md): it corrects the build order and says what the game can do today. Every figure below is unverified by a person.

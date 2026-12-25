@@ -28,6 +28,7 @@ export * from './sites.js';
 export * from './network.js';
 export * from './land.js';
 export * from './works.js';
+export * from './floor.js';
 export * from './growth.js';
 export * from './orders.js';
 export * from './calibration.js';

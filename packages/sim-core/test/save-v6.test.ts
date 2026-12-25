@@ -45,9 +45,9 @@ const CASES: [string, () => string][] = [['built here', builtV5],
 
 describe("R8e save version 6 (and R9's 7, R9.2's 8)", () => {
   it('is the current version, and the header carries the gateways hash', () => {
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBe(15);
     const save = saveGame(initial(), new Rng(1), slice.content);
-    expect(save.header.version).toBe(14);
+    expect(save.header.version).toBe(15);
     expect(save.header.content.gateways_sha256).toMatch(/^[0-9a-f]{64}$/);
     expect(save.header.content.landcover_sha256).toMatch(/^[0-9a-f]{64}$/);
   });

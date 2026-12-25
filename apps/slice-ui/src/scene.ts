@@ -2,7 +2,7 @@
  * What the planning map draws (phase1-slice.md §11.2), as a pure function of the session, the UI's choices and the
  * gesture being drawn. No DOM: map.ts only paints this. Nothing here is saved, and the sim never reads it.
  */
-import { cellsOfRuns, expandPath, liveOrder, needsBridge, type GameState, type PlayerAction, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, expandPath, liveOrder, needsBridge, type GameState, type PlayerAction, type Slice, type Zone } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex } from '@sz/spatial';
 import type { Session } from './controller.js';
 import { queueFeedback, type Placement } from './placement.js';
@@ -141,6 +141,18 @@ export function drawReview(s: GameState, r: ReviewInk,
   }
 }
 
+/** The outline of the selected cell's whole zone, as edges in plan coordinates, each with the cell inside it. */
+export function blockEdges(s: GameState, z: Zone | undefined): { cell: number; a: XY; b: XY }[] {
+  if (!z) return [];
+  const cells = new Set(cellsOfRuns(z.runs, s.grid)), W = s.grid.width;
+  return [...cells].flatMap((cell) => {
+    const [x, y] = cellFromIndex(cell, s.grid);
+    const sides: [boolean, XY, XY][] = [[!cells.has(cell - W), [x, y], [x + 1, y]], [!cells.has(cell + W), [x, y + 1], [x + 1, y + 1]],
+      [x === 0 || !cells.has(cell - 1), [x, y], [x, y + 1]], [x === W - 1 || !cells.has(cell + 1), [x + 1, y], [x + 1, y + 1]]];
+    return sides.filter(([open]) => open).map(([, a, b]) => ({ cell, a, b }));
+  });
+}
+
 /** Everything map.ts draws, from the session and the UI's choices. */
 export const BUS_COLOR = ['#1f5f9e', '#7a3f98', '#b3541e', '#2b7a5b', '#a83264', '#5b6b1f'] as const;
 export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
@@ -194,7 +206,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
     review,
     preview: plan && plan.kind !== 'none' ? { cells: previewCells, ok: plan.kind !== 'refused' } : null,
     guide, historical: historical?.zones ?? null, historicalRoads: historical?.roads ?? null,
-    selected: ui.selected,
+    selected: ui.selected, block: ui.selected ? blockEdges(s, k.zoneAt.get(cellIndex(ui.selected.x, ui.selected.y, s.grid))) : [],
     tutorial: ui.tutorial ?? null,
     floor, floorUse,
     zoneLabels,

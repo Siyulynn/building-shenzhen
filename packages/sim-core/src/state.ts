@@ -68,6 +68,14 @@ export interface Cohort { era: number; use: FloorUse; stage: Stage; legality: Le
   zone?: number }                          // R3: the zone an organic cohort was built in, kept if the zone is edited
 /** R3 (b&c §13.3): who built an organic cohort. Private and work-unit builds draw on the pool; village ones never do. */
 export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city' | 'organisation';   // the last two: family flats (needs-and-mood §4)
+/**
+ * zoning-and-redevelopment §5: floor on one cell. `zone` is the zone it was built under, kept if the plan changes.
+ * `due` tells one independent builder's site from another; `estimated` marks floor placed after the fact.
+ */
+export interface FloorRecord { cell: number; zone: number; use: FloorUse; m2: number; firm?: number; builder?: OrganicBuilder;
+  building?: true; due?: YM; estimated?: true }
+/** §5 there: serviced cells prepared for a tier other than standard. */
+export type LandTier = Record<'low' | 'high', CellRuns>;
 export interface BlockEvent { date: YM; kind: BlockEventKind; use?: FloorUse; m2: number; builder: string }
 export interface BlockStock {
   blockId: number; cell: number; area: number; village?: number;
@@ -256,6 +264,8 @@ export interface GameState {
   buses?: BusState;           // traffic-and-logistics §3.2: the city's bus lines; absent until the first one
   fiscal: FiscalState;        // M4 (§5.6)
   servicedLand: CellRuns;     // serviced cells (三通一平), sorted runs
+  landTier?: LandTier;        // zoning-and-redevelopment §5: absent = all standard
+  floor?: FloorRecord[];      // the same section: absent = a save from before the records, not placed yet
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
   structures: PlacedStructure[];   // R1: placed sources and facilities, id order
   nextStructureId: number;
@@ -501,6 +511,7 @@ export function createInitialState(content: {
     nextFirmId: 1,
     fiscal: initialFiscal(params),
     servicedLand: [],
+    floor: [],
     cellWorks: [],
     structures: [],
     nextStructureId: 1,
@@ -573,6 +584,8 @@ export function cloneState(s: GameState): GameState {
     firms: s.firms.map((f) => ({ ...f, ...(f.terms ? { terms: { ...f.terms } } : {}) })),
     fiscal: cloneFiscal(s.fiscal),
     servicedLand: s.servicedLand.map((r) => [...r] as CellRuns[number]),
+    ...(s.landTier ? { landTier: { low: s.landTier.low.map((r) => [...r] as CellRuns[number]), high: s.landTier.high.map((r) => [...r] as CellRuns[number]) } } : {}),
+    ...(s.floor ? { floor: s.floor.map((r) => ({ ...r })) } : {}),
     cellWorks: s.cellWorks.map((w) => ({ ...w })),
     structures: s.structures.map((x) => ({ ...x })),
     roads: [...s.roads],

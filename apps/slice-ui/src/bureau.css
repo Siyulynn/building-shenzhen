@@ -200,3 +200,12 @@
   #rail .tool svg{height:13px}
   #rail{gap:2px}
 }
+/* A block read from top to bottom (zoning-and-redevelopment.md §6.1) */
+#inspector dl.block{display:grid;grid-template-columns:auto 1fr;gap:0 12px;margin:6px 0}
+#inspector dl.block>*{margin:0;padding:6px 0;border-top:1px solid var(--rule)}
+#inspector dl.block dt{color:var(--red-ink);font-weight:600;max-width:84px}
+#inspector .lesson{margin:8px 0 2px;padding:7px 9px;border-left:4px solid var(--maroon);background:var(--paper-2)}
+#inspector .lesson p{margin:3px 0 7px}
+#inspector .quiet{padding:2px 8px;font-size:12px}
+#inspector details[data-key=cell]{margin-top:7px;border-top:1px solid var(--rule);padding-top:5px}
+#inspector details[data-key=cell] summary{cursor:pointer;color:var(--ink-2);font-size:12px}

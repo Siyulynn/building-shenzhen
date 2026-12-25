@@ -19,7 +19,8 @@ import { cellsOfRuns } from './zones.js';
 import { flatBeds, organisationPeople } from './households.js';
 import { moneyForProjects, payProject } from './fiscal.js';
 import { reachClasses } from './reach.js';
-import { netLand, sumLand } from './land.js';
+import { netLand, sumLand, type CellLand } from './land.js';
+import { placeFloor, tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { freightNetwork, type FreightContent } from './freight.js';
 
 export interface GrowthContent { network: StartNetwork; buildable?: { cells: Uint32Array }; freight?: FreightContent }
@@ -37,14 +38,6 @@ function inSorted(sorted: Uint32Array, v: number): boolean {
   return false;
 }
 
-/** The floor of everything built or building in a zone: its firms' factories and dormitories, and its organic cohorts. */
-export function zoneBuiltM2(s: GameState, zone: number): number {
-  let m2 = 0;
-  for (const f of s.firms) if (f.zone === zone) m2 += f.floorM2 + f.dormM2;
-  for (const b of s.blocks) for (const c of b.cohorts) if (c.zone === zone && c.firm === undefined && c.stage !== 'demolished') m2 += c.m2;
-  return m2;
-}
-
 /** Each zone's developable cells (§13.3): buildable, serviced and within a road's reach, with land a road leaves free. */
 export function developableCells(s: GameState, g: GrowthContent): Map<number, number[]> {
   const views = spatialViews(s, g.network);
@@ -58,10 +51,12 @@ export function developableCells(s: GameState, g: GrowthContent): Map<number, nu
   return out;
 }
 
-/** Each zone's developable land in m² (§13.4): its developable cells, less what roads take. */
-export function developableLand(s: GameState, g: GrowthContent, cells = developableCells(s, g)): Map<number, number> {
+/** A zone's developable land in m² (§13.4): its developable cells, less what roads take and what a lower tier holds back. */
+export const zoneLandM2 = (s: GameState, z: Zone, cells: readonly number[], land: CellLand, G: GrowthParams | undefined): number =>
+  sumLand(cells, land) - tierShortfallM2(s, z, cells, land, G);
+export function developableLand(s: GameState, g: GrowthContent, G?: GrowthParams, cells = developableCells(s, g)): Map<number, number> {
   const land = netLand(s, g.network);
-  return new Map([...cells].map(([zone, cs]) => [zone, sumLand(cs, land)]));
+  return new Map(s.zones.map((z) => [z.id, zoneLandM2(s, z, cells.get(z.id) ?? [], land, G)]));
 }
 
 /** A utility amount by area: the placed sources' supply to the firms there (phase1-slice §5.11). */
@@ -285,7 +280,7 @@ export function gatewayAreas(s: GameState, g: GrowthContent): Set<number> | unde
 export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): void {
   const s = ctx.state;
   const G = p.growth!;
-  const land = developableLand(s, g);
+  const land = developableLand(s, g, G);
   const room = (z: Zone) => zoneRoomM2(s, z, land.get(z.id) ?? 0, G);
 
   // 1. industrial: banked demand becomes owner-built firms in the zone with the most room; R10b (§5.13): processing

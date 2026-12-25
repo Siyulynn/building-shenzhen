@@ -1,7 +1,7 @@
 # Phase 1.5: city building
 
 This spec owns spatial authority, selection and the build interaction from R15. It extends the
-[Phase 1 slice](phase1-slice.md) and [construction §13](buildings-and-construction.md#13-phase-1-subset).
+[Phase 1 slice](phase1-slice.md), [construction §13](buildings-and-construction.md#13-phase-1-subset) and [zoning and redevelopment](zoning-and-redevelopment.md) (the block panel, density, parks and changes of use).
 Those rules remain the regression baseline for cell actions. The milestones below are gates, not shipped features.
 
 ## R15 first increment: coordinates and selection only
@@ -360,7 +360,7 @@ The inspector reports cell facts and zone totals. Distinguish a road on the cell
 frontage for a zone; show identical bilingual area and site names once. Label massing as illustrative in both
 languages: only pick ground cells, never decorative objects. No inferred vector footprints.
 
-- Canvas `floorSpread` stays symbolic: changing frontage can reorder it. For each growth zone
+- Canvas `floorSpread` draws the floor recorded on each cell ([zoning](zoning-and-redevelopment.md#what-was-agreed)). For each growth zone
   use `zoneBuiltM2(scene.state, z.id)` once (built **plus building**, including firms and
   dorms; never add cohorts again). Fix candidates by
   zone ID, absolute cell and slot. Give each fixed increasing floor thresholds for appearance
