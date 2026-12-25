@@ -11,6 +11,7 @@ import {
   createTickSteps, loadGame, resumeRun, saveFromJson, saveGame, saveToJson,
   type GameState, type PlayerAction, type SaveContent, type Slice,
 } from '@sz/sim-core';
+import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'three/examples/jsm/libs/fflate.module.js';
 import { modeOf, type Session } from './controller.js';
 import { growthContent } from './views.js';
 import { normalizeSeenTips, seedSeenTips, UNLOCK_NOTICES } from './tutorial.js';
@@ -104,6 +105,14 @@ export function sessionFromSave(slice: Slice, text: string): { session: Session;
 interface StoredSlot { savedAt: string; date: number; turn: number; content: SaveContent; text: string }
 type Table = Partial<Record<SlotId, StoredSlot>>;
 
+/**
+ * A city of the late 1980s is a 4 MB save and browsers give a page about 5 MB, so slots hold the text gzipped (about a
+ * twelfth). The text itself, and an exported file, are unchanged; a slot from before this is read as it is.
+ */
+const PACKED = 'gz:';
+const pack = (text: string) => (text.startsWith(PACKED) ? text : PACKED + btoa(strFromU8(gzipSync(strToU8(text)), true)));
+const unpack = (text: string) => (text.startsWith(PACKED) ? strFromU8(gunzipSync(strToU8(atob(text.slice(PACKED.length)), true))) : text);
+
 function readTable(storage: () => Storage): Table {
   try { return JSON.parse(storage().getItem(KEY) ?? '{}') as Table; } catch { return {}; }
 }
@@ -122,11 +131,13 @@ export function writeSlot(x: Session, slot: SlotId, savedAt: string, storage: ()
   const text = sessionToSave(x, guidance);
   const t = readTable(storage);
   t[slot] = { savedAt, date: x.state.date, turn: x.state.turn, content: { ...x.slice.content }, text };
+  for (const s of Object.values(t)) s.text = pack(s.text);
   try { storage().setItem(KEY, JSON.stringify(t)); return true; } catch { return false; }
 }
 
 export function readSlot(slot: SlotId, storage: () => Storage = () => localStorage): string | undefined {
-  return readTable(storage)[slot]?.text;
+  const text = readTable(storage)[slot]?.text;
+  try { return text === undefined ? undefined : unpack(text); } catch { return undefined; }
 }
 
 export function deleteSlot(slot: SlotId, storage: () => Storage = () => localStorage): void {
