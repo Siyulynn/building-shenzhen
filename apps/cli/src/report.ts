@@ -6,13 +6,13 @@ import { formatYM, type BandResult, type Checkpoint, type ExitChecks } from '@sz
 import type { Analysis } from './slice.js';
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
-const esc = (t: unknown) => String(t).replace(/[&<>"]/g, (c) => ESC[c]!);
+export const esc = (t: unknown) => String(t).replace(/[&<>"]/g, (c) => ESC[c]!);
 const num = (x: number | undefined | null) => x == null ? '–' : !Number.isFinite(x) ? (x > 0 ? '∞' : '−∞')
   : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString('en-US') : Math.abs(x) >= 10 ? x.toFixed(1) : x.toFixed(3);
 
 interface Line { name: string; values: readonly number[]; color: string }
 /** A small line chart: months on x, one or more series on a shared y from 0 (or the minimum, if negative). */
-function chart(title: string, months: readonly string[], lines: Line[], w = 460, h = 180): string {
+export function chart(title: string, months: readonly string[], lines: Line[], w = 460, h = 180): string {
   const pad = { l: 64, r: 10, t: 22, b: 22 };
   const all = lines.flatMap((l) => l.values);
   const hi = Math.max(1, ...all), lo = Math.min(0, ...all);

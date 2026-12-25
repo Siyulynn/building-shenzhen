@@ -1,27 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
-import { loadStore } from '../src/index.js';
+import { loadStore, loadTargets, targetValue, type Target } from '../src/index.js';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
-interface Target {
-  id: string; name: { en: string; zh: string }; series: string | string[]; plus?: string; per?: string | string[]; scale?: number;
-  years: [number, number]; compare: 'level' | 'growth'; game: string | null; caution?: string;
-}
-const targets = parse(readFileSync(join(ROOT, 'data/calibration/targets_1979_1992.yaml'), 'utf8')) as Target[];
+const targets = loadTargets(ROOT);
 const { claims } = loadStore(ROOT);
-
-function read(series: string | string[], year: number): number {
-  for (const prefix of [series].flat()) {
-    const claim = claims.get(`${prefix}.${year}`)?.value;
-    if (claim && claim.status !== 'rejected' && claim.status !== 'superseded') return Number(claim.value);
-  }
-  throw new Error(`no claim ${[series].flat().join(' or ')} for ${year}`);
-}
-const valueOf = (t: Target, year: number) =>
-  ((read(t.series, year) + (t.plus ? read(t.plus, year) : 0)) / (t.per ? read(t.per, year) : 1)) * (t.scale ?? 1);
+const valueOf = (t: Target, year: number) => targetValue(claims, t, year).value;
 
 describe('calibration targets, 1979 to 1992', () => {
   it('have unique ids and names in both languages', () => {
@@ -30,7 +15,7 @@ describe('calibration targets, 1979 to 1992', () => {
   });
 
   it.each(targets.map((t) => [t.id, t] as const))('%s has a claim for every year it covers', (_id, t) => {
-    expect(['level', 'growth']).toContain(t.compare);
+    expect(['level', 'growth', 'chain']).toContain(t.compare);
     for (let year = t.years[0]; year <= t.years[1]; year++) expect(valueOf(t, year), String(year)).toBeGreaterThan(0);
   });
 

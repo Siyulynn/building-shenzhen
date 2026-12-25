@@ -1,0 +1,20 @@
+# The drift report
+
+Shows where the game drifts from the record. The user chose it on 2026-12-25, after checking 147 figures by hand: after each game change a report appears by itself, and nothing gets blocked.
+
+- **Run it:** `npm run drift`, or `npm run check`, which ends with it. Add `-- --policy aggressive --seed 2` for another run. It takes about ten seconds and always exits 0, even if it breaks.
+- **What it plays:** the scripted historical run, seed 1, to the content's last turn. Seeds 1 to 3 end within a few points of each other on nearly every row.
+- **What it writes:** a short table in the console, and `build/drift/report.html` with a chart and every year for each target.
+- **What it compares with:** `data/calibration/targets_1979_1992.yaml`, which names claims and holds no figures. Targets whose claims a person has verified come first; the rest are listed apart as unchecked. A claim that is verified later moves its target up without any change here.
+
+## Reading it
+
+- `level` targets compare the value itself. `growth` targets start both sides at 100 in the first year, because the game's land is smaller than the zone. `chain` targets multiply yearly price rises up from 100.
+- A gap is the game over the record, less one, in the last year played. Within 10% reads "close", within 25% "off", beyond that "far off". The words pick a colour and nothing else.
+- From 1984 the game takes its yearly price rises from the record (`content/slice/prices.yaml`), so a price gap in later years was made before 1984. Clothing and daily goods are one kind of goods in the game, so both can't fit.
+- A share near zero gives a huge gap: 3% of people against 1% in 1979 is +156%. Look at the values, not the percentage.
+- The run is one script, not a player. A gap can be the script's fault: floor space is low partly because the script stops ordering land.
+
+## Adding a measure
+
+Add the target's id to `TARGET_MEASURES` in `packages/sim-core/src/measures.ts`; the game's own screens can read the same ones. Targets without one are listed as not measured. Hard checks stay in `content/slice/`, and turning a row into one needs the user's decision and a verified claim.
