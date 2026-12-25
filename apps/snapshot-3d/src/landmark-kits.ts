@@ -19,6 +19,11 @@ export function landmarkKit(kind:string):Piece[]|undefined {
     const pitch=(to-from)/floors;
     for(let f=0;f<floors;f++)box(color,x,from+(f+.55)*pitch,z,w,pitch*open,d);
   };
+  /** A regular octagon, `w` across its flats, from four crossed boxes. */
+  const octagon=(color:string,x:number,z:number,w:number,from:number,to:number)=>{
+    // Each a little lower than the last, so the tops don't flicker.
+    for(let i=0;i<4;i++)add('box',color,x,(from+to)/2-i*.03,z,w,to-from,w*.4142,0,i*Math.PI/4);
+  };
   const base=(w:number,d:number)=>box(stone,0,-.65,0,w+.6,2.5,d+.6);
 
   if(kind==='electronics-proxy'){
@@ -139,6 +144,170 @@ export function landmarkKit(kind:string):Piece[]|undefined {
     box('#d2a03f',s/2-7,mast-3,0,56,1.5,1.7);
     box('#6d6f69',s/2+20,mast-5,0,6,3.4,3);
     rise('#5e6058',s/2-28,0,.35,.35,mast-26,mast-3);
+    return p;
+  }
+  if(kind==='luohu-terminal'){
+    // Twelve floors with one below ground, and three-floor wings to each side. White bays between red columns under
+    // stepped tile eaves follow the 1980s photographs. Heights and widths are scaled from them, not measured.
+    const red='#a8463a',tile='#b9603c',white='#ebe6da',dark='#4f5355';
+    base(96,60);
+    for(const x of [-38,38]){
+      rise('#ddd6c6',x,-4,18,46,0,13);
+      strips(glass,x,-4,18.3,46.3,.6,12.6,3,.45);
+      rise('#c7bfae',x,-4,18.6,46.6,13,14);
+    }
+    rise('#cfc8b8',0,0,60,40,0,11);
+    strips(glass,0,0,60.3,40.3,.8,10.6,2,.6);
+    rise(tile,0,1.6,62,43,11,12.2);
+    rise(white,0,-1,58,34,12.2,36);
+    strips(dark,0,-1,54,34.5,12.8,35.6,6,.42);
+    strips(dark,0,-1,58.5,30,12.8,35.6,6,.42);
+    for(let b=0;b<=20;b++)rise(white,(b/20-.5)*53,-1,.8,35.1,12.2,36);
+    for(const x of [-26.5,-16,16,26.5])rise(red,x,-1,1.7,36,12.2,36);
+    // Two tiers of eaves, the upper one set back.
+    const eaves=(w:number,d:number,y:number)=>{for(const [k,h] of [[0,.9],[1,1],[2,1]] as const)rise(k?'#a9552f':tile,0,-1,w-k*4.4,d-k*4.4,y+k*.95,y+k*.95+h);};
+    eaves(68,44,36);
+    rise(white,0,-1,46,24,38.8,43.4);
+    rise(dark,0,-1,43,24.4,39.8,42.4);
+    for(let b=0;b<=10;b++)rise(red,(b/10-.5)*44,-1,.9,25,38.8,43.4);
+    eaves(54,32,43.4);
+    rise(tile,0,-1,38,16,46.2,47);
+    box('#d8d1c1',0,6.4,25,70,.8,9);
+    for(let b=0;b<8;b++)rise('#cfc8b8',b*9.4-32.9,28.4,.8,.8,0,6);
+    return p;
+  }
+  if(kind==='shenzhen-arena'){
+    // A 90 m square roof on four columns (stated by the designers' account). Heights are scaled from a 1985 photograph.
+    const white='#e6e4dc',shade='#c2c0b7',dark='#3d4242';
+    base(96,96);
+    rise('#cfc9ba',0,0,96,96,.6,5.2);
+    rise(dark,0,0,90,96.3,1,4);rise(dark,0,0,96.3,90,1,4);
+    for(let b=0;b<=12;b++){const u=(b/12-.5)*94;rise('#cfc9ba',u,0,1,97,0,5.2);rise('#cfc9ba',0,u,97,1,0,5.2);}
+    rise('#dad5c8',0,0,97.4,97.4,5.2,6);
+    // Broad steps up to the deck on the front and back.
+    for(const s of [-1,1])for(let k=0;k<5;k++)rise('#c9c3b4',0,s*(48.6-k*.1),30,1+k*.2,k,k+1.04);
+    // The seating leans out over a glazed foyer.
+    rise(dark,0,0,66,66,6,9.4);
+    for(let k=0;k<4;k++)rise(k%2?white:'#dedcd3',0,0,68+k*2,68+k*2,9.4+k*2.2,11.6+k*2.2);
+    rise(dark,0,0,64,64,18.2,20.6);
+    for(const x of [-1,1])for(const z of [-1,1])octagon(shade,x*40,z*40,4.6,0,20.6);
+    rise('#8d8f8a',0,0,84,84,20.4,21);
+    rise(white,0,0,90,90,21,26);
+    for(const y of [21.7,25.2])rise(shade,0,0,90.3,90.3,y,y+.25);
+    rise('#b3b5ae',0,0,86,86,26,26.4);
+    return p;
+  }
+  if(kind==='science-museum'){
+    // A ten-floor octagon whose floors step outward, over octagonal wings joined by a hall (the architects' account).
+    // The outline follows later photographs of the same building; heights are 3.8 m a floor.
+    const white='#e9e8e2',dark='#474c4c';
+    base(94,74);
+    const tier=(x:number,z:number,w:number,from:number,open:number,wall:number)=>{
+      octagon(dark,x,z,w-1.6,from,from+open);octagon(white,x,z,w,from+open,from+open+wall);
+    };
+    octagon('#8f9691',-23,2,44,.5,6);octagon('#8f9691',24,4,42,.5,6);
+    rise('#6f7c7c',0,3,50,50,.5,6);
+    octagon(white,-23,2,47,6,12);octagon(white,24,4,45,6,12);
+    rise(white,0,6,46,50,6,11.4);
+    octagon(dark,24,4,41,12,13.6);octagon(white,24,4,43,13.6,17.6);
+    octagon('#b7b6ae',-23,2,44,12,12.5);
+    // The tower leans outward to its widest floor, then in again.
+    for(const [k,w] of [27,30,33,36,30,24].entries())tier(-2,-6,w,12+k*4.3,1.7,2.6);
+    octagon('#b7b6ae',-2,-6,18,37.8,38.4);
+    box('#cfcdc4',0,5.2,33.5,22,1,9);
+    for(const x of [-9,9])rise('#cfcdc4',x,36.6,1,1,0,5);
+    // Rooflights over the central hall.
+    for(const x of [5,9.4])for(const z of [14,18.4,22.8])rise('#9db0b1',x,z,3.4,3.4,11.4,12.6);
+    return p;
+  }
+  if(kind==='museum-old'){
+    // The exhibition block: four floors, 24 m (the museum's entry). Tan tile, dark upright slots and a white parapet
+    // follow later photographs. The site's other three buildings are left out.
+    const tan='#d3b48a',dark='#34332f',white='#e4e0d5';
+    base(66,58);
+    rise('#cbc3b1',0,0,72,64,.4,1.8);
+    rise(tan,0,-2,56,46,1.8,20.4);
+    for(const x of [-1,1])rise(tan,x*21,0,20,50,1.8,20.4);
+    for(const x of [-9.4,9.4])rise(dark,x,-2,3.2,47,2.4,19.6);
+    for(const z of [-14,8])rise(dark,0,z,63,2.6,2.4,19.6);
+    rise(white,0,-1,64,52,20.4,21.6);
+    rise(white,0,-3,30,26,21.6,24);
+    rise('#7f8f8e',0,-3,24,20,24,24.35);
+    for(const x of [-22,22])for(const z of [-18,14])rise(white,x,z,9,9,21.6,23.2);
+    box('#d9d2c2',0,5,24.4,17,.9,9);
+    for(const x of [-7,7])rise('#d9d2c2',x,27.6,1.2,1.2,1.8,4.6);
+    for(let k=0;k<4;k++)rise('#bfb7a6',0,31+k*1.1,26,1.2,.2,1.8-k*.38);
+    return p;
+  }
+  if(kind==='grand-theatre'){
+    // A long glazed band leaning out over a recessed ground floor, with the stage tower behind. The form follows later
+    // photographs; the glass was gold before the 2006 works, by the encyclopedia's account. Heights are guesses.
+    const gold='#d9b65e',sash='#a88d4b',roof='#c9c4b7';
+    box('#b8ae9b',0,.2,0,96,.8,188);
+    for(let k=0;k<6;k++)box(k%2?'#a69c8a':'#cbc2af',0,.62,90-k*7,92,.12,3.4);
+    rise('#4a4f4f',0,-6,80,100,.6,8);
+    for(let b=0;b<=12;b++)rise('#d6cfbf',(b/12-.5)*78,-6,.8,101,.6,8);
+    // Three slices make the lean.
+    for(let k=0;k<3;k++)rise(k===1?'#e6c873':gold,0,-6,86+k*2.4,106+k*2.4,8+k*2.8,10.8+k*2.8);
+    for(let b=0;b<=18;b++)rise(sash,(b/18-.5)*88,-6,.35,111.2,8,16.4);
+    for(let b=0;b<=20;b++)rise(sash,0,-6+(b/20-.5)*108,91.2,.35,8,16.4);
+    rise('#d9d4c8',0,-6,91.6,111.6,16.4,17.2);
+    rise(roof,-16,-2,48,84,17.2,19.4);
+    rise('#8d877b',22,8,34,40,17.2,20.4);
+    rise('#b9b3a5',-4,-52,46,30,17.2,25);
+    rise('#a7a194',-4,-56,34,24,25,34);
+    rise('#59595a',-4,-43.9,30,.4,26,33);
+    rise('#c3bdaf',0,-78,72,30,.6,13);
+    strips(glass,0,-78,72.3,30.3,1.4,12.6,3,.4);
+    return p;
+  }
+  if(kind==='development-center'){
+    // 165.3 m. Three quarters of the plan is a circle of 17.7 m radius with a 2.75 m overhang and one quarter is square;
+    // the upper balconies step back in a spiral (the encyclopedia's account of the structural paper).
+    const steel='#9fb0b8',band='#d8dad6',r=41;
+    base(90,62);
+    rise('#c9cbc6',0,0,90,62,0,19);
+    strips('#5b7079',0,0,90.3,62.3,1,18.6,4,.55);
+    rise('#dcdcd6',0,0,90.8,62.8,19,20);
+    // The square quarter, with its flat white walls.
+    rise('#e2e1da',-11,-11,22,22,19,154);
+    rise('#5f6f77',-18,-22.1,3,.3,24,150);rise('#5f6f77',-22.1,-18,.3,3,24,150);
+    add('drum',steel,0,(19+100)/2,0,r-3,81,r-3);
+    for(let y=24;y<100;y+=9.4)add('drum','#87999f',0,y,0,r-2.6,.5,r-2.6);
+    // From floor 29 up the ring balconies retreat floor by floor.
+    for(let k=0;k<7;k++){
+      const y=100+k*7.6,w=r-1.5-k;
+      add('drum','#54656d',0,y+2.4,0,w-3.4,5,w-3.4);add('drum',band,0,y+6.2,0,w,2.8,w);
+    }
+    rise('#e2e1da',-9,-9,20,20,153,158);
+    add('drum',band,0,154,0,26,1.6,26);
+    rise('#a9aeb0',-9,-9,1,1,158,165.3);
+    return p;
+  }
+  if(kind==='station-1991'){
+    // The east building: 210 m long and 53 m tall (the encyclopedia's entry). A white frame that steps down round dark
+    // glass, a great arch and an end tower follow photographs from the 1990s. Depth and bay sizes are guesses.
+    const white='#e6e6e0',blue='#40576b',sill='#5f7788';
+    box('#b3aa99',0,.2,20,226,.8,54);
+    rise('#d6d3c8',0,2,210,34,.6,13);
+    strips(glass,0,2,206,34.4,1.6,12.4,2,.55);
+    rise(white,0,0,210,30,13,40);
+    rise(blue,8,.4,150,30,16,36);
+    for(let y=19;y<36;y+=3.4)box(sill,8,y,.6,150,.35,30.2);
+    for(let b=0;b<=24;b++)rise(sill,8+(b/24-.5)*150,.6,.35,30.4,16,36);
+    // The white frame steps up the glass at both ends.
+    for(let k=0;k<4;k++){rise(white,-64+k*7,.9,8,30.4,13,30-k*4.6);rise(white,80-k*7,.9,8,30.4,13,32-k*4.6);}
+    // The arch, over the entrance.
+    add('drum',white,-30,17,15.4,39,1.6,39,Math.PI/2);
+    add('drum','#2f3b44',-30,17,15.9,32,1.8,32,Math.PI/2);
+    rise('#d6d3c8',-30,16.4,44,3,.6,13);
+    rise(white,97,0,16,33,13,53);
+    rise(blue,97,.2,6,33.2,18,49);
+    rise(white,-101,0,8,32,13,44);
+    rise('#cfcdc4',0,-1,196,24,40,41.4);
+    box('#a83f36',-30,14.6,19.4,46,2,3);
+    box('#d6d3c8',0,6.4,25,204,.9,10);
+    for(let b=0;b<=17;b++)rise('#cbc8bd',(b/17-.5)*200,29,.9,.9,.6,6);
     return p;
   }
   if(kind==='luohu-rail-bridge'){
