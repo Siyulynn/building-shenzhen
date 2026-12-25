@@ -23,9 +23,10 @@ Reviews 6 to 9 (December 1984 to 1987) use the first chapter's five measures. Th
 
 | What | How | Record |
 |---|---|---|
-| Prices | `content/slice/prices.yaml`: each year's index from its claim, spread evenly over twelve months. Before the first year and after the last, the steady rates hold | `phase2.cpi.*` |
+| Prices | `content/slice/prices.yaml`: each year's index from its claim, spread evenly over twelve months. From 1980; before the first year and after the last, the steady rates hold | `phase2.cpi.*` |
 | Pay | four news beats carry `wage_drift` modifiers | `phase2.wage.sez.annual.*` |
 | Output per job | the same beats carry `output_drift`, which raises `labour.jobValue` month by month and stays once earned. It multiplies a firm's output, exports included | `phase2.gdp.sez.total.*` over `phase2.pop.sez.total.*`: 1983 to 1987, output per person rose about as fast as pay |
+| Power a job uses | jobs' part of the electricity series is multiplied by `jobValue`: a job that turns out more does it with more machines. The series is a report; what firms need from the network is unchanged | `phase2.municipal.sez.electricity_supplied.*`: a yuan of output took 0.16 to 0.26 kWh every year |
 | The city's own costs | the baselines are multiplied by `jobValue` too: staff and supplies cost more as pay rises | design note |
 | Land fees | ¥0.4 a m² a year from January 1984, instead of ¥15 | `land.use_fee_share.1986`: 1.5% of revenue. The record gives no date for a cut, so the sudden step is a simplification |
 | Running costs of what the city built | upkeep, a facility's or a bus's monthly service and hired crews follow `jobValue` as well (`cityPrices`, obligations with `index: prices`) | design note |
@@ -42,7 +43,7 @@ The second plans service land at the pace a player's orders get (`crew_per_cell`
 
 ## 6. What the runs give
 
-Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about 274,500 (3.10 times; the zone's record is 2.10 times, to 599,600); a year's output ¥93M to about ¥471M (5.07 times; the record is 3.72). Both grow faster than the record because the game's 1983 city is less than a third of the real one; it ends 1987 at a bit under half. Serviced land grows from 161 to 385 squares; all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
+Seed 1, historical plan, end of 1983 to end of 1987: people present 96,600 to about 259,200 (2.7 times; the zone's record is 2.10 times, to 599,600); a year's output ¥297M to about ¥1,615M (5.4 times; the record is 3.72). Output per person rises 2.0 times, against 1.77. The city grows faster than the record because its 1983 is about a third of the real one; it ends 1987 at a bit over two fifths. Serviced land grows from 161 to 385 squares; all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
 
 ## 7. Known gaps
 

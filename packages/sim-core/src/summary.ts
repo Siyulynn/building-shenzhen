@@ -20,27 +20,14 @@ import type { TickContent } from './ticks.js';
 import { verdict, type Verdict } from './verdict.js';
 import { cellsOfRuns } from './zones.js';
 import { formatYM } from './ym.js';
-import { firmValueAdded, sectorValueAdded, type SectorGdp } from './systems/statistics.js';
+import { gdpBySector, type SectorGdp } from './systems/statistics.js';
 
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
 const sum = (xs: readonly number[]) => xs.reduce((a, x) => a + x, 0);
 const trailing = (xs: readonly number[]) => sum(xs.slice(-12));
 const last = (xs: readonly number[]) => xs[xs.length - 1] ?? 0;
 
-export type { SectorGdp } from './systems/statistics.js';
-/**
- * R9.3, R10a (§5.6, §5.13): the month's GDP split into the three sectors the claims report, with construction a part
- * of secondary. The construction work's value added is the residual of the recorded GDP over the firms and the base.
- * Pure, from state and params; never stored (the series is `history.gdpSector`).
- */
-export function gdpBySector(s: GameState, p: SliceParams): SectorGdp {
-  const h = s.history;
-  const firm = last(h.valueAdded), total = last(h.gdp), bySector = firmValueAdded(s, p);
-  const noWork = sectorValueAdded(s, p, bySector, 0);
-  const base = noWork.primary + noWork.secondary + noWork.tertiary - firm;
-  return sectorValueAdded(s, p, bySector, Math.max(0, total - firm - base));
-}
-
+export { gdpBySector, type SectorGdp } from './systems/statistics.js';
 /** R10a (§5.13): people present by registration, non-overlapping: registered + temporary.total = totalPresent. */
 export interface PopCategories {
   registered: number;

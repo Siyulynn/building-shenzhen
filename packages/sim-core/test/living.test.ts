@@ -83,7 +83,7 @@ describe('every month of a run', () => {
 
 describe('prices and pay rising together', () => {
   it('change nothing real', () => {
-    const flat: SliceParams = { ...P, living: { ...L, home_growth_month: 0, price_growth_month: Object.fromEntries(SPENDING.map((k) => [k, 0.01])) as typeof L.price_growth_month } };
+    const flat: SliceParams = { ...P, living: { ...L, price_years: [], home_growth_month: 0, price_growth_month: Object.fromEntries(SPENDING.map((k) => [k, 0.01])) as typeof L.price_growth_month } };
     const a = cloneState(full.quarterEnds[11]!), b = cloneState(a), up = Math.pow(1.01, 12);
     b.date += 12;
     for (const g of b.pops) {

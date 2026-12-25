@@ -74,7 +74,8 @@ describe('R3: organic industry on reachable land', () => {
   it('builds more under the SEZ regime than under the county budget', () => {
     const sez = run(landed([{ use: 'industrial', runs: CONNECTED }], SEZ), 24);
     const county = run(landed([{ use: 'industrial', runs: CONNECTED }], COUNTY), 24);
-    expect(organicFirms(sez).length).toBeGreaterThan(organicFirms(county).length);
+    const jobs = (s: GameState) => organicFirms(s).reduce((n, f) => n + f.jobs, 0);   // not firms: the county's are small workshops
+    expect(jobs(sez)).toBeGreaterThan(jobs(county));
   });
 
   it('builds no firm its area could not supply', () => {

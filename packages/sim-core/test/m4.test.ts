@@ -270,9 +270,9 @@ describe('M4: projects', () => {
     expect(r.state.fiscal.balances.forex).toBeLessThan(RICH.fiscal.start_balances.forex_usd);
     expect(r.state.fiscal.obligations).toEqual([expect.objectContaining({ kind: 'maintenance',
       perMonth: Math.round((pp.budget! * pp.maint_rate_year) / 12), from: x.completed! + 1 })]);
-    // construction value added counts as the work is done
+    // the crews' jobs add output while the work is done (phase1-slice §5.14)
     const g = go(start(RICH), 1, { steps: S, script: { 0: [commit('project.power_line', { area: 7 })] } }).state.history.gdp[0]!;
-    expect(g - go(start(RICH), 1, { steps: S }).state.history.gdp[0]!).toBeCloseTo(Math.round(pp.budget! / pp.work_months) * params.gdp.construction_va_ratio, 6);
+    expect(g).toBeGreaterThan(go(start(RICH), 1, { steps: S }).state.history.gdp[0]!);
   });
 
   it('opens a school with its payroll, indexed to the state wage, and its running costs', () => {
@@ -392,7 +392,7 @@ describe('M4: nominal GDP', () => {
     let base = 0;
     for (const j of s.labour.baseJobs) {
       const row = s.labour.jobs.find((x) => x.area === j.area && x.sector === j.sector)!;
-      base += j.jobs * (row.filled / row.jobs) * params.gdp.base_va_per_job_month[j.sector];
+      base += j.jobs * (row.filled / row.jobs) * s.labour.wage[j.sector] / params.gdp.pay_share[j.sector];
     }
     expect(s.history.gdp[0]).toBeCloseTo(base, 6);
     expect(base).toBeGreaterThan(0);

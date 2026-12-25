@@ -99,7 +99,7 @@ describe('R13 B3 — tool flyouts, pre-flight and hover', () => {
     expect(road).toContain('¥15,000');                       // track: 6 units at ¥2,500
     expect(road).toContain('¥30,000');                       // street
     expect(road).toContain('8,000 t/mo');
-    expect(road).toContain('30,000 t/mo');
+    expect(road).toContain('80,000 t/mo');
     expect(road).toContain(S.T.temporaryAlignmentHint.en);
   });
 

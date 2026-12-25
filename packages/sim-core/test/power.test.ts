@@ -5,11 +5,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  Rng, aggressive, parseYM, applyTurnAction, cloneState, createInitialState, createTickSteps, firstOption, importedKw, placedSupply,
+  Rng, aggressive, historical, parseYM, applyTurnAction, cloneState, createInitialState, createTickSteps, firstOption, importedKw, placedSupply,
   playQuarters, poolShares, post, powerPool, runMonths, step, utilityShares, electricityMonthly,
   type GameState, type PlayerAction,
 } from '../src/index.js';
-import { initial, params, slice, UNGATED } from './fixtures.js';
+import { fullSlice, initial, params, slice, UNGATED } from './fixtures.js';
 import { checkInvariants, checkLedger } from './invariants.js';
 
 const STEPS = createTickSteps(params, UNGATED);
@@ -103,19 +103,17 @@ describe('R8c structures', () => {
 });
 
 describe('R8c power binds', () => {
-  // the aggressive plan outgrows its power: a quarter where the pool shares fall below 1, by the 1982 report
-  const rec = playQuarters(createInitialState(slice.init), new Rng(1), STEPS, aggressive(params, UNGATED));
-  const short = rec.quarterEnds.findIndex((s) =>
-    [...utilityShares(s, placedSupply(s, growth, (f) => isOpen(f, s.date))).values()].some((v) => v < 0.99));
+  // the historical plan's factories outgrow its power, as the zone's did from 1984 (phase1.power.shortage.1984_1990)
+  const STEPS = createTickSteps(fullSlice.params, fullSlice.tick), growth = { network: fullSlice.startNetwork, buildable: fullSlice.tick.buildable! };
+  const rec = playQuarters(createInitialState(fullSlice.init), new Rng(1), STEPS, historical(fullSlice.params, fullSlice.tick), 26);
+  const s0 = rec.quarterEnds.find((s) => s.date === parseYM('1984-10'))!;
 
-  // R9: the survey card commits no road and the co-financing orders a substation near Luohu (§5.8): it binds a quarter later
-  it('binds in the aggressive run by the 1983-Q1 turn', () => {
-    expect(short).toBeGreaterThanOrEqual(0);
-    expect(rec.quarterEnds[short]!.date).toBeLessThanOrEqual(parseYM('1983-03'));
+  it('leaves the historical city short in the autumn of 1984', () => {
+    const shares = utilityShares(s0, placedSupply(s0, growth, (f) => isOpen(f, s0.date)));
+    expect(Math.min(...shares.values())).toBeLessThan(0.95);
   });
 
   it('a counterfactual with power to spare posts more jobs over the next quarter', () => {
-    const s0 = rec.quarterEnds[short - 1]!;
     const rich = cloneState(s0);
     rich.power = { purchases: [...(rich.power?.purchases ?? []), { kw: 1_000_000, from: rich.date }] };
     const posts = (s: GameState) => {

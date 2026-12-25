@@ -10,8 +10,8 @@ describe('R14: paired prologue choices', () => {
     expect(openingProbe(slice, 1, play)).toEqual({
       proven: true,
       alternatives: [
-        { path: [[372, 354], [372, 353]], completed: true, spend: 60000, moneyForProjects: 515918 },
-        { path: [[372, 357], [372, 353]], completed: true, spend: 150000, moneyForProjects: 425704 },
+        { path: [[372, 354], [372, 353]], completed: true, spend: 60000, moneyForProjects: 514740 },
+        { path: [[372, 357], [372, 353]], completed: true, spend: 150000, moneyForProjects: 424528 },
       ],
     });
   });

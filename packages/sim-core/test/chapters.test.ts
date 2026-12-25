@@ -74,9 +74,10 @@ describe('chapters: prices and pay follow the record', () => {
     }
   });
 
-  it('a price rises by its year\'s index over the year, and by the steady rate before the first one', () => {
+  it('a price rises by its year\'s index over the year, and by the steady rate before the first one and after the last', () => {
     const L = fullSlice.params.living!, at = (d: string) => priceOf({ ...run.final, date: parseYM(d) }, L, 'food');
-    expect(at('1984-01')).toBeCloseTo(Math.pow(1 + L.price_growth_month.food, 60), 9);
+    expect(at('1980-01')).toBeCloseTo(Math.pow(1 + L.price_growth_month.food, 12), 9);
+    expect(at('1984-01') / at('1980-01')).toBeCloseTo(1.083 * 1.179 * 1.166 * 1.059, 9);
     expect(at('1986-01') / at('1985-01')).toBeCloseTo(1.285, 9);
     expect(at('1985-07')).toBeGreaterThan(at('1985-01'));
     expect(at('1989-01') / at('1988-01')).toBeCloseTo(Math.pow(1 + L.price_growth_month.food, 12), 9);
@@ -84,7 +85,8 @@ describe('chapters: prices and pay follow the record', () => {
   });
 
   it('building follows the yearbook to 1985 and then the cost of living', () => {
-    const raw = parse(readRepo('content/slice/prices.yaml')) as { from: string; building: number }[];
+    const raw = (parse(readRepo('content/slice/prices.yaml')) as { from: string; building: number }[]).filter((y) => y.building !== undefined);
+    expect(raw[0]!.from).toBe('1984-01');
     const cost = (y: number) => claims.get(`phase2.build_cost.all.${y}`) as number;
     expect(raw[0]!.building).toBeCloseTo((100 * cost(1984)) / cost(1983), 1);
     expect(raw[1]!.building).toBeCloseTo((100 * cost(1985)) / cost(1984), 1);

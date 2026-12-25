@@ -4,7 +4,7 @@
 # Indicators: exports_usd and forex_earned_usd (the last 12 months), foreign_firm_jobs (posted now by firms of
 # foreign or Hong Kong origin), projects_completed (R13 B4: finished projects count one; an unfinished live project or
 # works order counts the share of its budget paid in the last 12 months), order_check (the visible illegal-floor share).
-# R20 design_note: the steep ramp in reviews 2–5 (including USD 86M exports)
+# R20 design_note: the steep ramp in reviews 2–5 (up to USD 94M of exports)
 # is a gameplay stretch target fitted to simulated policies, NOT historical statistics or official quotas.
 
 - id: review.1
@@ -18,8 +18,8 @@
 - id: review.2
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 4500000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 2100 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 5900000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 2600 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 3 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
   claims: []
@@ -27,27 +27,27 @@
 - id: review.3
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 21000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 2100000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 8000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 23000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 2300000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 8700 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
   claims: []
 
 - id: review.4
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 46000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 4600000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 17000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 54000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 5400000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 19000 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
   claims: []
 
 - id: review.5
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 86000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 8600000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 26000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 94000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 9400000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 28500 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
   claims: []
@@ -59,9 +59,9 @@
 - id: review.6
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 130000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 13000000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 28000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 185000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 18500000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 39000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.12 }
   claims: []
@@ -69,9 +69,9 @@
 - id: review.7
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 160000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 16000000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 31000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 235000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 23500000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 41000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
   claims: []
@@ -79,9 +79,9 @@
 - id: review.8
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 185000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 18500000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 34000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 330000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 33000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 60000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
   claims: []
@@ -89,9 +89,9 @@
 - id: review.9
   lightweight: false
   indicators:
-    - { indicator: exports_usd, weight: 2, floor: 0, target: 220000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 22000000 }
-    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 38000 }
+    - { indicator: exports_usd, weight: 2, floor: 0, target: 430000000 }
+    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 43000000 }
+    - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 64000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
   claims: []

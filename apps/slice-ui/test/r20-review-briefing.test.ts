@@ -53,11 +53,11 @@ describe('R20 failed annual review recap in the briefing', () => {
       expect(html).toContain(S.INDICATOR.order_check![lang]);
       expect(html).not.toContain(S.INDICATOR.forex_earned_usd![lang]);       // scored 1: met, so not listed
       if (lang === 'en') {
-        expect(html).toContain('data-indicator="exports_usd" data-actual="60000000" data-target="86000000"');
-        expect(html).toContain('Actual $60,000,000 / Target $86,000,000');
-        expect(html).toContain('Shortfall $26,000,000');
-        expect(html).toContain('Actual 12,000 / Target 26,000');
-        expect(html).toContain('Shortfall 14,000');
+        expect(html).toContain('data-indicator="exports_usd" data-actual="60000000" data-target="94000000"');
+        expect(html).toContain('Actual $60,000,000 / Target $94,000,000');
+        expect(html).toContain('Shortfall $34,000,000');
+        expect(html).toContain('Actual 12,000 / Target 28,500');
+        expect(html).toContain('Shortfall 16,500');
         expect(html).toContain('Actual 1.5 / Target 4.0');
         expect(html).toContain('Shortfall 2.5');
         expect(html).toContain('data-indicator="order_check" data-actual="0.18" data-target="0.1"');
@@ -65,10 +65,10 @@ describe('R20 failed annual review recap in the briefing', () => {
         expect(html).toContain('Over by 8.0 pts');
         expect(html).not.toContain('Shortfall 8.0');
       } else {
-        expect(html).toContain('实际 $60,000,000 / 目标 $86,000,000');
-        expect(html).toContain('缺口 $26,000,000');
-        expect(html).toContain('实际 12,000 / 目标 26,000');
-        expect(html).toContain('缺口 14,000');
+        expect(html).toContain('实际 $60,000,000 / 目标 $94,000,000');
+        expect(html).toContain('缺口 $34,000,000');
+        expect(html).toContain('实际 12,000 / 目标 28,500');
+        expect(html).toContain('缺口 16,500');
         expect(html).toContain('实际 1.5 / 目标 4.0');
         expect(html).toContain('缺口 2.5');
         expect(html).toContain('实际 18.0% / 目标 10.0%');

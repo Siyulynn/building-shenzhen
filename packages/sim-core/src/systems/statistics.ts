@@ -1,9 +1,9 @@
 /** Tick step 13: the month's series (phase1-slice.md §5.2). The three counts are filtered sums (PLAN §3.2). */
-import { SECTORS, isMigrant } from '../enums.js';
+import { SECTORS, isMigrant, type Sector } from '../enums.js';
 import type { SliceParams } from '../params.js';
 import type { TickContext } from '../step.js';
 import type { GameState } from '../state.js';
-import { illegalShare, underConstructionM2, valuePerJob, villageM2 } from './common.js';
+import { illegalShare, underConstructionM2, villageM2 } from './common.js';
 import { industryTotals } from './industry.js';
 import { principalOutstanding } from '../fiscal.js';
 import { electricityMonthly } from '../power.js';
@@ -13,75 +13,33 @@ import { accessibleAreas } from './migration.js';
 import type { Gateway } from '../freight.js';
 import { READINGS } from '../measures.js';
 
-/**
- * Nominal GDP at the state's current month (M4, §5.6): the firms' value added, base jobs and service posts at their
- * rows' fill, and `work` yuan of construction at `gdp.construction_va_ratio`. The series records it each month; R7's
- * briefing and chips read it with no work before the first month is recorded, so Turn 1 shows the starting economy.
- * Before any labour step (no job rows yet), the base jobs count as filled.
- */
-export function gdpNow(s: GameState, p: SliceParams, work = 0): number {
-  const t = industryTotals(s, p);
-  let base = 0;
-  // before the first labour step there are no job rows: the start's base jobs are held, as the first month fills them
-  const unrun = s.labour.jobs.length === 0;
-  for (const j of s.labour.baseJobs) {
-    const row = s.labour.jobs.find((r) => r.area === j.area && r.sector === j.sector);
-    if (row && row.jobs > 0) base += j.jobs * (row.filled / row.jobs) * valuePerJob(s, p, j.sector);
-    else if (!row && unrun) base += j.jobs * valuePerJob(s, p, j.sector);
-  }
-  base += publicVa(s, p);
-  // R4 (§5.11): service posts add value as base jobs do, at the services row's fill
-  for (const sp of s.labour.servicePosts) {
-    const row = s.labour.jobs.find((r) => r.area === sp.area && r.sector === 'services');
-    if (row && row.jobs > 0) base += (sp.formal + sp.informal) * (row.filled / row.jobs) * valuePerJob(s, p, 'services');
-  }
-  return t.valueAdded + base + work * p.gdp.construction_va_ratio;
-}
-
-/** needs-and-mood §4: the state posts added since the start (public work, organisations) add value as the base ones do. */
-function publicVa(s: GameState, p: SliceParams): number {
-  let va = 0;
-  for (const r of s.labour.jobs) {
-    if (r.sector !== 'state' || r.jobs <= 0) continue;
-    const start = s.labour.baseJobs.reduce((n, j) => n + (j.area === r.area && j.sector === 'state' ? j.jobs : 0), 0);
-    va += Math.max(0, r.jobs - start) * (r.filled / r.jobs) * valuePerJob(s, p, 'state');
-  }
-  return va;
-}
-
 /** R9.3, R10a (§5.6, §5.13): a month's value added by sector; `construction` is a part of `secondary`, not added to it. */
 export interface SectorGdp { primary: number; secondary: number; tertiary: number; construction: number }
 /**
- * The month's GDP by sector (§5.13): primary is the base farming economy; secondary is the firms' value added
- * in factories (`firmVa.factory`), the base factory and construction jobs and the month's construction work value
- * added (`workVa`); tertiary is state, services, the service posts and the services firms' value added (R10c). Construction is the base construction jobs plus `workVa`.
+ * A month's output by sector (§5.14, "what a job is worth"). Pay is only a part of what a job turns out: the rest is
+ * profit, wear on plant and taxes. So each filled job is worth its sector's wage ÷ `gdp.pay_share`. A firm's jobs also
+ * keep what sets it apart: its owner's value added a job against `gdp.firm_reference`, and what low mood, jams or
+ * short imports cost it. Primary is farming; secondary is factories and construction; tertiary is the state, services
+ * and trading firms. Before the first labour step there are no job rows, so the start's base jobs count as held.
  */
-export function sectorValueAdded(s: GameState, p: SliceParams, firmVa: FirmVa, workVa: number): SectorGdp {
-  const find = (area: number, sector: string) => s.labour.jobs.find((r) => r.area === area && r.sector === sector);
-  let primary = 0, secondary = 0, tertiary = 0, construction = 0;
-  for (const j of s.labour.baseJobs) {
-    const r = find(j.area, j.sector);
-    if (!r || r.jobs <= 0) continue;
-    const v = j.jobs * (r.filled / r.jobs) * valuePerJob(s, p, j.sector);
-    if (j.sector === 'farming_fishing') primary += v;
-    else if (j.sector === 'factory' || j.sector === 'construction') {
-      secondary += v;
-      if (j.sector === 'construction') construction += v;
-    } else tertiary += v;
+export function gdpBySector(s: GameState, p: SliceParams): SectorGdp {
+  const worth = (sector: Sector) => s.labour.wage[sector] / p.gdp.pay_share[sector];
+  const by = Object.fromEntries(SECTORS.map((k) => [k, 0])) as Record<Sector, number>;
+  if (s.labour.jobs.length === 0) for (const j of s.labour.baseJobs) by[j.sector] += j.jobs * worth(j.sector);
+  for (const r of s.labour.jobs) by[r.sector] += r.filled * worth(r.sector);
+  for (const f of s.firms) {
+    const sector = f.sector ?? 'factory', made = f.output * p.industry.by_ownership[f.ownership].value_added_ratio;
+    by[sector] += (made / (p.gdp.firm_reference[sector] * (s.labour.jobValue ?? 1)) - f.staffed) * worth(sector);
   }
-  tertiary += publicVa(s, p);
-  for (const sp of s.labour.servicePosts) {
-    const r = find(sp.area, 'services');
-    if (!r || r.jobs <= 0) continue;
-    tertiary += (sp.formal + sp.informal) * (r.filled / r.jobs) * valuePerJob(s, p, 'services');
-  }
-  secondary += firmVa.factory + workVa;
-  tertiary += firmVa.services;                 // R10c (§5.13): trading firms' value added is tertiary
-  construction += workVa;
-  return { primary, secondary, tertiary, construction };
+  return { primary: by.farming_fishing, secondary: by.factory + by.construction, tertiary: by.state + by.services, construction: by.construction };
+}
+/** The month's nominal output, all sectors. The briefing reads it before the first month too, so turn 1 shows the starting economy. */
+export function gdpNow(s: GameState, p: SliceParams): number {
+  const g = gdpBySector(s, p);
+  return g.primary + g.secondary + g.tertiary;
 }
 
-/** R10c (§5.13): the firms' value added this month, by their sector. */
+/** R10c (§5.13): the part of the firms' value added the city taxes this month, by their sector. */
 export interface FirmVa { factory: number; services: number }
 export function firmValueAdded(s: GameState, p: SliceParams): FirmVa {
   const out: FirmVa = { factory: 0, services: 0 };
@@ -129,17 +87,14 @@ export function statistics(p?: SliceParams, network?: StartNetwork, gateways?: r
     }
 
     // M4 (§5.6): nominal GDP, and the finance step's month
-    let work = 0, spend = 0;
+    let spend = 0;
     let fin: Record<string, number> | undefined;
     for (const e of ctx.events) {
-      if (e.kind === 'work') work += e.detail!.value as number;
-      else if (e.kind === 'project_paid') spend += e.detail!.amount as number;
+      if (e.kind === 'project_paid') spend += e.detail!.amount as number;
       else if (e.step === 'finance' && e.kind === 'month') fin = e.detail as Record<string, number>;
     }
-    h.gdp.push(p ? gdpNow(s, p, work) : 0);
-    // R10a (§5.13): the month's value added by sector, with the month's construction work
-    const sec = p ? sectorValueAdded(s, p, firmValueAdded(s, p), work * p.gdp.construction_va_ratio)
-      : { primary: 0, secondary: 0, tertiary: 0, construction: 0 };
+    const sec = p ? gdpBySector(s, p) : { primary: 0, secondary: 0, tertiary: 0, construction: 0 };
+    h.gdp.push(sec.primary + sec.secondary + sec.tertiary);
     for (const k of ['primary', 'secondary', 'tertiary', 'construction'] as const) h.gdpSector[k].push(sec[k]);
     h.revenue.push(fin?.revenue ?? 0);
     h.obligationsDue.push(fin?.due ?? 0);

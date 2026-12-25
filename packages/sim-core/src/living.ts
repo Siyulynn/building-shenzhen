@@ -134,12 +134,13 @@ export const judgeLiving = (p: SliceParams) => (ctx: TickContext): void => {
   }
 };
 
-/** The same file's building prices (chapters.md §4), as multiples of the year before. */
+/** The same file's building prices (chapters.md §4), as multiples of the year before. A year without one leaves building's price alone. */
 export function compileBuildPrices(raw: unknown): BuildYear[] {
   const years = compilePrices(raw);
-  return (raw as Record<string, unknown>[]).map((r, i) => {
+  return (raw as Record<string, unknown>[]).flatMap((r, i) => {
+    if (r.building === undefined) return [];
     if (typeof r.building !== 'number' || !(r.building > 0 && Number.isFinite(r.building))) throw new Error(`prices[${i}]: building must be above 0`);
-    return { from: years[i]!.from, building: r.building / 100 };
+    return [{ from: years[i]!.from, building: r.building / 100 }];
   });
 }
 /** content/slice/prices.yaml, compiled: each year's index (previous year = 100) as a multiple, in date order. */
