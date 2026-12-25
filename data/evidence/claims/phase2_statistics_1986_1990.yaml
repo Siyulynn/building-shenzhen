@@ -14,8 +14,10 @@
   definition: "Year-end total population, registered plus temporary"
   geography: Shenzhen SEZ
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.total.1987
   source: sz_stats_1986_1990
@@ -27,8 +29,10 @@
   definition: "Year-end total population, registered plus temporary"
   geography: Shenzhen SEZ
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.total.1988
   source: sz_stats_1986_1990
@@ -40,8 +44,10 @@
   definition: "Year-end total population, registered plus temporary"
   geography: Shenzhen SEZ
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.total.1989
   source: sz_stats_1986_1990
@@ -53,8 +59,10 @@
   definition: "Year-end total population, registered plus temporary"
   geography: Shenzhen SEZ
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.registered.1986
   source: sz_stats_1986_1990
@@ -66,8 +74,10 @@
   definition: "Year-end registered (常住) population"
   geography: Shenzhen SEZ
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.registered.1987
   source: sz_stats_1986_1990
@@ -79,8 +89,10 @@
   definition: "Year-end registered (常住) population"
   geography: Shenzhen SEZ
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.registered.1988
   source: sz_stats_1986_1990
@@ -92,8 +104,10 @@
   definition: "Year-end registered (常住) population"
   geography: Shenzhen SEZ
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.registered.1989
   source: sz_stats_1986_1990
@@ -105,8 +119,10 @@
   definition: "Year-end registered (常住) population"
   geography: Shenzhen SEZ
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.registered.1990
   source: sz_stats_1986_1990
@@ -118,8 +134,10 @@
   definition: "Year-end registered (常住) population"
   geography: Shenzhen SEZ
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.temporary.1986
   source: sz_stats_1986_1990
@@ -131,8 +149,10 @@
   definition: "Year-end temporary (暂住) population"
   geography: Shenzhen SEZ
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.temporary.1987
   source: sz_stats_1986_1990
@@ -144,8 +164,10 @@
   definition: "Year-end temporary (暂住) population"
   geography: Shenzhen SEZ
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.temporary.1988
   source: sz_stats_1986_1990
@@ -157,8 +179,10 @@
   definition: "Year-end temporary (暂住) population"
   geography: Shenzhen SEZ
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.temporary.1989
   source: sz_stats_1986_1990
@@ -170,8 +194,10 @@
   definition: "Year-end temporary (暂住) population"
   geography: Shenzhen SEZ
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 - id: phase2.pop.sez.temporary.1990
   source: sz_stats_1986_1990
@@ -183,8 +209,10 @@
   definition: "Year-end temporary (暂住) population"
   geography: Shenzhen SEZ
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 9", result: pass }
 
 # ---- Output, budget and wages ----
 
@@ -566,8 +594,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen SEZ
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.sez.annual.1987
   source: sz_stats_1986_1990
@@ -579,8 +609,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen SEZ
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.sez.annual.1988
   source: sz_stats_1986_1990
@@ -592,8 +624,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen SEZ
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.sez.annual.1989
   source: sz_stats_1986_1990
@@ -605,8 +639,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen SEZ
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.sez.annual.1990
   source: sz_stats_1986_1990
@@ -618,8 +654,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen SEZ
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.city.annual.1986
   source: sz_stats_1986_1990
@@ -631,8 +669,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen citywide
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.city.annual.1987
   source: sz_stats_1986_1990
@@ -644,8 +684,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen citywide
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.city.annual.1988
   source: sz_stats_1986_1990
@@ -657,8 +699,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen citywide
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.city.annual.1989
   source: sz_stats_1986_1990
@@ -670,8 +714,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen citywide
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 - id: phase2.wage.city.annual.1990
   source: sz_stats_1986_1990
@@ -683,8 +729,10 @@
   definition: "Average annual wage of staff and workers"
   geography: Shenzhen citywide
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 7", result: pass }
 
 # ---- Prices, previous year = 100 ----
 
@@ -698,8 +746,10 @@
   definition: "Worker cost-of-living index, food item"
   geography: Shenzhen
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.food.1987
   source: sz_stats_1986_1990
@@ -711,8 +761,10 @@
   definition: "Worker cost-of-living index, food item"
   geography: Shenzhen
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.food.1988
   source: sz_stats_1986_1990
@@ -724,8 +776,10 @@
   definition: "Worker cost-of-living index, food item"
   geography: Shenzhen
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.food.1989
   source: sz_stats_1986_1990
@@ -737,8 +791,10 @@
   definition: "Worker cost-of-living index, food item"
   geography: Shenzhen
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.food.1990
   source: sz_stats_1986_1990
@@ -750,8 +806,10 @@
   definition: "Worker cost-of-living index, food item"
   geography: Shenzhen
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.grain.1986
   source: sz_stats_1986_1990
@@ -763,8 +821,10 @@
   definition: "Worker cost-of-living index, grain item"
   geography: Shenzhen
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.grain.1987
   source: sz_stats_1986_1990
@@ -776,8 +836,10 @@
   definition: "Worker cost-of-living index, grain item"
   geography: Shenzhen
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.grain.1988
   source: sz_stats_1986_1990
@@ -789,8 +851,10 @@
   definition: "Worker cost-of-living index, grain item"
   geography: Shenzhen
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.grain.1989
   source: sz_stats_1986_1990
@@ -802,8 +866,10 @@
   definition: "Worker cost-of-living index, grain item"
   geography: Shenzhen
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.grain.1990
   source: sz_stats_1986_1990
@@ -815,8 +881,10 @@
   definition: "Worker cost-of-living index, grain item"
   geography: Shenzhen
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.clothing.1986
   source: sz_stats_1986_1990
@@ -828,8 +896,10 @@
   definition: "Worker cost-of-living index, clothing item"
   geography: Shenzhen
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.clothing.1987
   source: sz_stats_1986_1990
@@ -841,8 +911,10 @@
   definition: "Worker cost-of-living index, clothing item"
   geography: Shenzhen
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.clothing.1988
   source: sz_stats_1986_1990
@@ -854,8 +926,10 @@
   definition: "Worker cost-of-living index, clothing item"
   geography: Shenzhen
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.clothing.1989
   source: sz_stats_1986_1990
@@ -867,8 +941,10 @@
   definition: "Worker cost-of-living index, clothing item"
   geography: Shenzhen
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.clothing.1990
   source: sz_stats_1986_1990
@@ -880,8 +956,10 @@
   definition: "Worker cost-of-living index, clothing item"
   geography: Shenzhen
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 4", result: pass }
 
 - id: phase2.cpi.daily_goods.1986
   source: sz_stats_1986_1990
@@ -893,8 +971,10 @@
   definition: "Worker cost-of-living index, daily_goods item"
   geography: Shenzhen
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.daily_goods.1987
   source: sz_stats_1986_1990
@@ -906,8 +986,10 @@
   definition: "Worker cost-of-living index, daily_goods item"
   geography: Shenzhen
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.daily_goods.1988
   source: sz_stats_1986_1990
@@ -919,8 +1001,10 @@
   definition: "Worker cost-of-living index, daily_goods item"
   geography: Shenzhen
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.daily_goods.1989
   source: sz_stats_1986_1990
@@ -932,8 +1016,10 @@
   definition: "Worker cost-of-living index, daily_goods item"
   geography: Shenzhen
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.daily_goods.1990
   source: sz_stats_1986_1990
@@ -945,8 +1031,10 @@
   definition: "Worker cost-of-living index, daily_goods item"
   geography: Shenzhen
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.services.1986
   source: sz_stats_1986_1990
@@ -958,8 +1046,10 @@
   definition: "Worker cost-of-living index, services item"
   geography: Shenzhen
   reference_period: "1986"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.services.1987
   source: sz_stats_1986_1990
@@ -971,8 +1061,10 @@
   definition: "Worker cost-of-living index, services item"
   geography: Shenzhen
   reference_period: "1987"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.services.1988
   source: sz_stats_1986_1990
@@ -984,8 +1076,10 @@
   definition: "Worker cost-of-living index, services item"
   geography: Shenzhen
   reference_period: "1988"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.services.1989
   source: sz_stats_1986_1990
@@ -997,8 +1091,10 @@
   definition: "Worker cost-of-living index, services item"
   geography: Shenzhen
   reference_period: "1989"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 - id: phase2.cpi.services.1990
   source: sz_stats_1986_1990
@@ -1010,8 +1106,10 @@
   definition: "Worker cost-of-living index, services item"
   geography: Shenzhen
   reference_period: "1990"
-  status: sourced
+  status: verified
   extracted_by: ai:claude-statistics-check
+  assessments:
+    - { by: "person:Siyulynn", date: "2026-12-25", method: "Compared with the page image on checking sheet page 5", result: pass }
 
 # ---- 100 urban worker households (staff families only, no migrants) ----
 
