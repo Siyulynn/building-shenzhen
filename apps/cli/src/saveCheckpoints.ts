@@ -1,7 +1,7 @@
 /**
  * Writes the bundled checkpoint saves (data/saves/) by running `historical_prologue` (seed 1) from January 1979 and
- * wrapping the canonical sz-save in the slice-ui save envelope (sz-slice-ui-save v2). Each stops before its chapter's
- * last quarter, so the chapter's closing event is still to play (chapters.md §2, §8).
+ * wrapping the canonical sz-save in the slice-ui save envelope (sz-slice-ui-save v2). The first two stop before their
+ * chapter's last quarter, so its closing event is still to play; the third opens a chapter (chapters.md §2, §8).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,6 +15,7 @@ import { loadSlice, ROOT } from './slice.js';
 export const CHECKPOINTS = [
   { file: 'data/saves/shenzhen-1984-01-checkpoint.json', quarters: 20 },
   { file: 'data/saves/shenzhen-1987-10-checkpoint.json', quarters: 35 },
+  { file: 'data/saves/shenzhen-1988-01-checkpoint.json', quarters: 36 },
 ] as const;
 const UI_SAVE_FORMAT = 'sz-slice-ui-save';
 const UI_SAVE_VERSION = 2;
