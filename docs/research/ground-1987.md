@@ -21,15 +21,15 @@ Inside the game's areas, without Shekou and Nantou: 29.6 km² built and 12.7 km�
 
 | Area | Photo | Historical run: formed | Villages | Aggressive run: formed | Villages |
 |---|---:|---:|---:|---:|---:|
-| Shenzhen market town | 397 | 92 | 53 | 76 | 55 |
-| Luohu crossing and Yumin | 219 | 119 | 23 | 73 | 29 |
-| Caiwuwei | 221 | 75 | 14 | 53 | 14 |
-| Huangbeiling and Wenjindu | 305 | 68 | 10 | 8 | 17 |
-| Sungang | 455 | 57 | 38 | 52 | 34 |
+| Shenzhen market town | 397 | 91 | 53 | 76 | 55 |
+| Luohu crossing and Yumin | 219 | 145 | 23 | 103 | 29 |
+| Caiwuwei | 221 | 89 | 14 | 53 | 14 |
+| Huangbeiling and Wenjindu | 305 | 105 | 10 | 43 | 17 |
+| Sungang | 455 | 85 | 38 | 88 | 32 |
 | Donghu–Liantang | 372 | 0 | 4 | 0 | 4 |
-| Shangbu | 428 | 149 | 3 | 102 | 3 |
-| Futian | 1,421 | 103 | 177 | 106 | 177 |
+| Shangbu | 428 | 183 | 3 | 141 | 3 |
+| Futian | 1,421 | 104 | 177 | 105 | 177 |
 | Shahe | 414 | 50 | 15 | 49 | 15 |
-| **Total** | **4,232** | **713** | **337** | **519** | **348** |
+| **Total** | **4,232** | **852** | **337** | **658** | **346** |
 
-The scripted city covers about a quarter of the ground the real one did, villages included. It holds about 218,000 residents, against 599,600 people in the whole SEZ (`phase2.pop.sez.total.1987`). The October 1987 save has 156 of 2,770 crews at work, so the scripts stop ordering land long before the city runs out of workers. This describes the scripts, not what a player can reach, which is not measured yet.
+The scripted city covers 28% of the ground the real one did, villages included. It was 25% until the scripts' land orders were allowed a normal number of workers (tuning log, "Empty land in 1987"). It holds about 274,500 residents, against 599,600 people in the whole SEZ (`phase2.pop.sez.total.1987`). The largest gap is Futian, a third of the photo's ground, which the scripts zone almost nothing in. This describes the scripts, not what a player can reach, which is not measured yet.

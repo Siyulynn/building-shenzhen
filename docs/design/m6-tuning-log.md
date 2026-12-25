@@ -1442,3 +1442,21 @@ Measured on 2026-12-25 on 3d6cc89. Works, upkeep and services had stayed at 1979
 - **Tried and dropped:** building prices that follow pay (1.53 in 1984, 1.81 in 1987). The yearbook's building costs rose far less.
 - **Growth did not move:** 1987 output is 3.96 times 1983's (record 3.72), residents 2.47 times (record 2.10, and Futian and Shahe bring 0.13 of the difference). The same nine reviews pass. It was left alone: the city runs out of firms' sites and road room, not money.
 - **1979 to 1983 is unchanged** in the five first-chapter golden runs; only the content hash moved.
+
+## Empty land in 1987
+
+Measured on 2026-12-25 on 3e02553. The scripts' zones were full of road-reached land that was never serviced: each land order had at most 40 workers and only one ran at a time.
+
+| Seed 1, to January 1988 | Historical before | Historical now | Aggressive before | Aggressive now |
+|---|---:|---:|---:|---:|
+| Serviced squares | 210 | 385 | 70 | 217 |
+| Residents | 218,700 | 274,500 | 109,200 | 118,500 |
+| Residents, times 1983 (record 2.10) | 2.47 | 3.10 | 1.99 | 2.16 |
+| Output, times 1983 (record 3.72) | 3.96 | 5.07 | 4.06 | 4.58 |
+| State organisations' unmet floor demand, end of run | 35,800 | 24,100 | 7,600 | 8,000 |
+| City spending ÷ income, 1984 to 1987 | 1.17, 1.03, 0.91, 0.92 | 1.22, 1.21, 1.09, 0.80 | 1.62, 1.10, 0.70, 0.61 | 1.60, 1.22, 1.00, 0.67 |
+
+- **Growth is now further above the record's rate, and the size closer to its level** (274,500 against 599,600). The test bands were widened for that: residents to 3.4 times, output to 5.5.
+- **The province's rule on worksite sheds changed with it.** Shed beds were counted flat, so the faster city (14,800 beds, 5.6% of its people in April 1987) sat above 80 scrutiny for a year and was dismissed in April 1987. Above 120,000 people they now count as a share; scrutiny peaks at 73.
+- **Tried and dropped:** short spur roads into zones without road reach. Historical: 35 more road squares and 5 fewer serviced ones. Aggressive: 13 more roads and 17 more serviced, with no more residents to speak of.
+- **1979 to 1983 is unchanged** in the first-chapter golden runs; only the content hash moved.

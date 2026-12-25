@@ -87,7 +87,8 @@ export interface SliceParams {
     reform_wind: number; scrutiny_decay: number; failure_threshold: number; failure_quarters: number;
     permit_factor: Record<PermitRegime, number>;
     gain: { loose_permit: number; illegal_share: number; grey_land_per_100k: number; shortcut: number;
-      shed_per_1000?: number };   // R11c (§5.14): the province notices crowded worksite sheds
+      shed_per_1000?: number;     // R11c (§5.14): the province notices crowded worksite sheds
+      shed_city_people?: number };   // chapters.md §4: above this many people the beds count as a share of the city; absent = never
   };
   sweep: { cash_cost: number; mood_penalty: number; campaign_months: number; visible_cut: number; base_p: number };
   review: { pass_mark: number; standing_pass: number; standing_fail: number; scrutiny_relief: number; scrutiny_fail: number;
@@ -714,6 +715,7 @@ function validateM5bParams(p: SliceParams): void {
   if (!posIntM5(C.failure_quarters)) throw new Error('params: climate.failure_quarters must be a positive integer');
   need(C.gain, ['loose_permit', 'illegal_share', 'grey_land_per_100k', 'shortcut'], 'climate.gain');
   for (const [k, v] of Object.entries(C.gain)) if (!(v >= 0)) throw new Error(`params: climate.gain.${k} must be >= 0`);
+  if (C.gain.shed_city_people !== undefined && !(C.gain.shed_city_people > 0)) throw new Error('params: climate.gain.shed_city_people must be > 0');
   for (const r of PERMIT_REGIMES) if (!(C.permit_factor[r] >= 0)) throw new Error(`params: climate.permit_factor.${r} must be >= 0`);
   if (!(C.reform_wind >= -1 && C.reform_wind <= 1)) throw new Error('params: climate.reform_wind must be in [-1, 1]');
   if (!posIntM5(S.campaign_months)) throw new Error('params: sweep.campaign_months must be a positive integer');
