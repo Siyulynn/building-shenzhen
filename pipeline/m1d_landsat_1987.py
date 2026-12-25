@@ -28,7 +28,7 @@ SCENE = ROOT / "data/raw/sources/landsat_1987_12_08"
 PREFIX = "LT05_L2SP_122044_19871208_20201014_02_T1_SR_"
 AREAS = ROOT / "apps/map-spike/public/grid/areas.json"
 OUT = ROOT / "data/reference/ground_1987.json"
-WEST_BY_CARD = {8, 9}                  # Shekou and Nantou are played by cards, not on the map
+NOT_IN_THE_1987_CITY = {8, 9, 12}      # Shekou, Nantou and Nanshan: not played on the map by 1987
 SUB = 5                                # pixels to a cell side
 MNDWI_WATER, NIR_WATER = 0.0, 0.18
 NDVI_BARE, DRY_HILL = 0.22, 0.46
@@ -55,7 +55,7 @@ def runs_of(mask, box):
 
 def main():
     src = json.loads(AREAS.read_text(encoding="utf-8"))
-    grid, areas = src["grid"], [a for a in src["areas"] if a["id"] not in WEST_BY_CARD]
+    grid, areas = src["grid"], [a for a in src["areas"] if a["id"] not in NOT_IN_THE_1987_CITY]
     runs = [r for a in areas for r in a["runs"]]
     box = (min(r[1] for r in runs), min(r[0] for r in runs), max(r[2] for r in runs) + 1, max(r[0] for r in runs) + 1)
     owner = np.zeros((box[3] - box[1], box[2] - box[0]), dtype=np.uint8)

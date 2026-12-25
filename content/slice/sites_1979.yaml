@@ -600,3 +600,100 @@
     - { id: phase2.villages.west_names, use: encyclopedia }
     - { id: phase2.observation.kh9_1980.western_villages, use: geometry }
   research: [Village extent, population and the matching of names to clusters]
+
+# ---- Nanshan, Houhai and Shekou: not open yet (docs/design/systems/new-land.md §6) ----
+- id: site.daxin
+  name: { zh: 大新村, en: Daxin village }
+  kind: village
+  area: 9
+  geometry: { kind: point, lonlat: [113.91295, 22.53431], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: card_only
+  placeholder: true
+  claims:
+    - { id: phase2.villages.nanshan_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.beitou
+  name: { zh: 北头村, en: Beitou village }
+  kind: village
+  area: 12
+  geometry: { kind: point, lonlat: [113.91309, 22.52799], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.nanshan_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.nanshan
+  name: { zh: 南山村, en: Nanshan village }
+  kind: village
+  area: 12
+  geometry: { kind: point, lonlat: [113.91030, 22.52253], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.nanshan_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.xiangnan
+  name: { zh: 向南村, en: Xiangnan village }
+  kind: village
+  area: 12
+  geometry: { kind: point, lonlat: [113.91998, 22.52361], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.nanshan_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.guimiao
+  name: { zh: 桂庙村, en: Guimiao village }
+  kind: village
+  area: 12
+  geometry: { kind: point, lonlat: [113.92375, 22.52910], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.villages.nanshan_names, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.houhai
+  name: { zh: 后海村, en: Houhai village }
+  kind: village
+  area: 12
+  geometry: { kind: point, lonlat: [113.92500, 22.51649], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase1.shekou.villages.composition, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.nanshan_west_foot
+  name: { zh: 南山西麓聚落, en: Settlement below Nanshan’s western slope }
+  kind: village
+  area: 12
+  geometry: { kind: point, lonlat: [113.89518, 22.50328], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: block_stock
+  placeholder: true
+  claims:
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]
+
+- id: site.wanxia
+  name: { zh: 湾厦村, en: Wanxia village }
+  kind: village
+  area: 8
+  geometry: { kind: point, lonlat: [113.92742, 22.49488], proxy: kh9_1980_09_11_a048, confidence: 0.3 }
+  in_start_state: card_only
+  placeholder: true
+  claims:
+    - { id: phase1.shekou.villages.composition, use: encyclopedia }
+    - { id: phase2.observation.kh9_1980.nanshan_villages, use: geometry }
+  research: [Village extent, population and the matching of names to clusters]

@@ -142,7 +142,7 @@ Capacity arrives alongside (revision plan §4.5, §5.6): the county core of 200 
 | 8 | 蛇口工业区 Shekou Industrial Zone | 蛇口 + 招商 | **Card-only, the rival enclave** | lead |
 | 9 | 南头 Nantou | 南头 | **Card-only:** the old county town and its villages | lead |
 
-Areas 1–7 are contiguous and playable. Areas 8–9 form the western cluster, which appears in Phase 1 **only through cards**. It has no daily commuting to Luohu and no playable land. The land between the two clusters is locked. Since Phase 2 its Futian and Shahe parts are areas 10–11, `access: closed`: on the map, uncounted, and opened by an event after the slice ([new-land](new-land.md)).
+Areas 1–7 are contiguous and playable. Areas 8–9 form the western cluster, which appears in Phase 1 **only through cards**. It has no daily commuting to Luohu and no playable land. The land between the two clusters is locked. Since Phase 2 its Futian and Shahe parts are areas 10–11, `access: closed`: on the map, uncounted, and opened by an event after the slice. Nanshan and Houhai, between Nantou and Shekou, are area 12: closed, with no opening yet ([new-land](new-land.md)).
 
 - **The card-only areas:** the player cannot zone, build or lease in areas 8–9 at any point in the slice.
   - **Shekou** (8) competes with the player for investors, and becomes an enclave when its industrial zone begins (§7).

@@ -1015,7 +1015,7 @@
     en: "This office's tally: to bring projects in, the land-use fee is often waived. Roads, water and power can no longer count on that money; they will have to come from taxes and loans."
   claims:
     - { id: land.min_fee_waived, use: encyclopedia }
-    - { id: land.use_fee_share.1986, use: calibration }
+    - { id: land.use_fee_share.1986, use: calibration_target }
 
 - id: news.1984q1.wages
   name: { zh: 特区职工工资大幅上涨, en: Pay in the zone climbs fast }
@@ -1030,8 +1030,8 @@
     - { kind: modifier, target: output_drift }
   claims:
     - { id: phase2.wage.sez.annual.1983, use: encyclopedia }
-    - { id: phase2.wage.sez.annual.1984, use: calibration }
-    - { id: phase2.gdp.sez.total.1984, use: calibration }
+    - { id: phase2.wage.sez.annual.1984, use: calibration_target }
+    - { id: phase2.gdp.sez.total.1984, use: calibration_target }
 
 - id: news.1985q1.wages
   name: { zh: 工资涨了，物价也涨了, en: "Pay is up, and so are prices" }
@@ -1062,7 +1062,7 @@
     - { kind: modifier, target: output_drift }
   claims:
     - { id: phase2.wage.sez.annual.1985, use: encyclopedia }
-    - { id: phase2.wage.sez.annual.1986, use: calibration }
+    - { id: phase2.wage.sez.annual.1986, use: calibration_target }
     - { id: phase2.cpi.food.1985, use: encyclopedia }
 
 - id: news.1987q1.wages
@@ -1078,7 +1078,7 @@
     - { kind: modifier, target: output_drift }
   claims:
     - { id: phase2.wage.sez.annual.1986, use: encyclopedia }
-    - { id: phase2.wage.sez.annual.1987, use: calibration }
+    - { id: phase2.wage.sez.annual.1987, use: calibration_target }
     - { id: phase2.cpi.food.1987, use: encyclopedia }
 
 # ---- R9.2 (revision plan, tempo): the 1982 investment programme ----
