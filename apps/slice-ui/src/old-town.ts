@@ -33,6 +33,13 @@ const nearby = around.settlements.flatMap(s =>
 
 export const marketRing = market.ring as unknown as Pair[];
 export const settlementRings = around.settlements.map(s => s.ring as unknown as Pair[]);
+/** The lanes between the houses beside the market: a line and half its width, in plan units. */
+export const nearLanes = around.settlements.flatMap(s => s.lanes) as unknown as { half: number; points: Pair[] }[];
+/** Trodden ground round a house, `reach` metres past its walls, as a plan outline. Together they are a settlement's ground. */
+export function yardOf(h: OldHouse, reach = 6): Pair[] {
+  const c = Math.cos(h.yaw), s = Math.sin(h.yaw), a = (h.width / 2 + reach) / metre, b = (h.depth / 2 + reach) / metre;
+  return [[-a, -b], [a, -b], [a, b], [-a, b]].map(([u, v]): Pair => [h.plan[0] + c * u! - s * v!, h.plan[1] + s * u! + c * v!]);
+}
 export const marketLanes = market.lanes as unknown as Pair[][];
 export const marketTheatre = market.theatre as unknown as Pair[];
 // Where each main street leaves the houses, and the square side where the road outside begins.
