@@ -26,7 +26,7 @@ The January 1984 checkpoint (`checkpoint.1983q4`) is not just a date—it is a *
 ## 2. What Checkpoint 2 Looks Like — December 1987 ("Go West, 1984–87")
 
 ### 2.1 Timeline & Closing Anchor
-- **Span:** End of **1987-Q4** (Month 108 / Turn 36 from `1979-01`; or 16 quarterly turns starting directly from the bundled `1984-01` checkpoint save; followed by 16 turns / 48 months to Jan 1992 = 52 turns / 156 months total. *Note:* `population-and-needs.md` and `traffic-and-logistics.md` also note the alternative `1987-01` 32Q + 20Q split; align both specs to `1987-Q4` [First Land Auction] once Stage 4 begins).
+- **Span:** End of **1987-Q4** (Month 108 / Turn 36 from `1979-01`; or 16 quarterly turns starting directly from the bundled `1984-01` checkpoint save; followed by 16 turns / 48 months to Jan 1992 = 52 turns / 156 months total. The master plan and both system specs use this boundary since 2026-12-25).
 - **Closing Anchor:** **1 December 1987 — First Public Land Auction** (`8,588 m²` sold for ¥5.25m), opening paid land transfer as a new fiscal engine and marking the end of the post-1984 credit-tightening chapter.
 - **Role:** A **mid-campaign save boundary** (players can inspect their 1987 scorecard and continue seamlessly into 1988–92, or start Chapter 3 directly from the bundled Dec 1987 save).
 
