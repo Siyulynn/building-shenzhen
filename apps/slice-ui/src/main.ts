@@ -523,7 +523,8 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   $('tutorial').removeAttribute('style');
   const loadedOver = !fresh && x.mode === 'over';
   ui.briefing = !loadedOver;
-  ui.selected = loadedOver ? { x: CHECKPOINT_1984_FOCUS[0], y: CHECKPOINT_1984_FOCUS[1] } : null;
+  const at1984 = !fresh && x.state.turn >= 20;             // a built city opens on its core
+  ui.selected = at1984 ? { x: CHECKPOINT_1984_FOCUS[0], y: CHECKPOINT_1984_FOCUS[1] } : null;
   ui.drawer = null;
   ui.inspectVerdict = loadedOver;
   if (fresh) {

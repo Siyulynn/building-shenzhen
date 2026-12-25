@@ -5,7 +5,7 @@
  */
 import {
   FEN, FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, clearanceTrial, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
-  gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
+  gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, reachedEnd, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneBuiltM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
@@ -258,6 +258,13 @@ function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
       { label: S.T.readyLand, value: raw(pct(r.servicedLand)) }, { label: S.T.readyWaterPower, value: raw(pct(r.waterPower)) },
       { label: S.T.forecast, value: raw(String(r.forecastCards)) });
   }
+  if (pl.verdict) {                                        // chapters.md §2: the record at a chapter's end
+    const v = pl.verdict as ReturnType<typeof verdict>;
+    out.push({ label: S.T.residentsGrew, value: raw(`×${v.growth.residents.toFixed(1)}`) }, { label: S.T.gdpGrew, value: raw(`×${v.growth.gdp.toFixed(1)}`) },
+      { label: S.T.reserve, value: raw(yuan(v.ledger.reserve)) }, { label: S.T.debt, value: raw(yuan(v.ledger.debtOutstanding)) },
+      { label: S.T.illegalShare, value: raw(pct(v.illegalShare)) },
+      { label: S.T.reviewsPassed, value: raw(`${s.reviews.held.filter((r) => r.pass).length} / ${s.reviews.held.length}`) });
+  }
   if (pl.grantFactor !== undefined) {
     out.push({ label: S.T.grantFactor, value: raw(String(pl.grantFactor)) }, { label: S.T.recurring, value: raw(yuan(pl.recurring)) });
     if (pl.warning) out.push({ label: S.T.warning, value: raw(`${formatYM(pl.warning.from)} → ${pl.warning.factor}`) });
@@ -314,7 +321,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
     case 'first_wave': return [B.firstWave!];
     case 'orders': return [lv(B.orders!, `×${n.factor ?? 1}`)];
     case 'veto': return [B.veto!];
-    case 'end_run': return [B.endRun!];
+    case 'chapter_end': return [B.chapterEnd!];
     case 'readiness_check': case 'budget_report': return [B.report!];
     case 'modifier': {                                     // R9 (§11.2): "Investor arrivals ×0.75 for 9 months"
       const f = n[e.factor ?? e.target] ?? 1, m = n[e.months ?? 'months'] ?? 0, t = S.MODIFIER_TARGET[e.target] ?? raw(e.target);
@@ -668,7 +675,7 @@ export function reviewView(s: GameState, slice: Slice) {
 }
 
 export function verdictView(s: GameState, slice: Slice) {
-  return s.ended?.reason === 'visit' ? verdict(s, slice.params, slice.tick.fiscal!) : undefined;
+  return reachedEnd(s) ? verdict(s, slice.params, slice.tick.fiscal!) : undefined;
 }
 
 export function projectsView(s: GameState, slice: Slice) {
@@ -1567,7 +1574,8 @@ const grantPerMonth = (s: GameState): number => {
 };
 /** The annual review's illegal-floor target (lower is better), from the next target; a tenth without content. */
 export function illegalTargetOf(s: GameState, slice: Slice): number {
-  return reviewView(s, slice).next?.items.find((i) => i.indicator === 'order_check')?.target ?? 0.1;
+  const all = slice.tick.targets ?? [], next = all[Math.min(s.reviews.held.length, all.length - 1)];   // after the last review, its own
+  return next?.indicators.find((i) => i.indicator === 'order_check')?.target ?? 0.1;
 }
 /**
  * The city's bottlenecks, worst first (§11.2, R13 B1): power, stalled works, housing, fiscal/review risk and idle crews.

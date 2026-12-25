@@ -7,7 +7,7 @@
  * imported from a file. The wall-clock time on a slot is a label for the player only; the sim never reads it.
  */
 import {
-  createTickSteps, loadGame, saveFromJson, saveGame, saveToJson,
+  createTickSteps, loadGame, resumeRun, saveFromJson, saveGame, saveToJson,
   type GameState, type PlayerAction, type SaveContent, type Slice,
 } from '@sz/sim-core';
 import { modeOf, type Session } from './controller.js';
@@ -78,7 +78,8 @@ export function sessionFromSave(slice: Slice, text: string): { session: Session;
   if (d?.format !== UI_SAVE_FORMAT) throw new Error('not a save file');
   if (d.version > UI_SAVE_VERSION) throw new Error(`save file version ${d.version} is newer than ${UI_SAVE_VERSION}`);
   const sim = saveFromJson(d.sim);
-  const { state, rng } = loadGame(sim, { events: slice.tick.events });
+  const { state: saved, rng } = loadGame(sim, { events: slice.tick.events });
+  const state = resumeRun(saved, slice.init.scenario);   // chapters.md §2: an older or finished first chapter plays on
   const known = new Set(state.pendingCards.map((c) => c.id));
   const answers = Object.fromEntries(Object.entries(d.answers ?? {}).filter(([id]) => known.has(id)));
   const mode = modeOf(state);

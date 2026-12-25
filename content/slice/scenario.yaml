@@ -1,9 +1,20 @@
-# The slice's time frame (docs/design/systems/phase1-slice.md §2, §5.1). The sim reads the start month and the
-# number of turns from here; no year appears in code.
-# 21 quarterly turns of three monthly sub-steps: 1979-Q1 to 1984-Q1, closing with the January 1984 visit.
+# The slice's time frame (docs/design/systems/phase1-slice.md §2, §5.1; chapters.md §2). The sim reads the start month
+# and the number of turns from here; no year appears in code.
+# 36 quarterly turns of three monthly sub-steps: January 1979 to the end of December 1987. The January 1984 visit closes
+# the first chapter and the run plays on; January 1988 is the next chapter's first month.
 start: 1979-01
-turns: 21
+turns: 36
 months_per_turn: 3
+# Each chapter's `turns` counts from the opening. A run can also be stopped at the end of an earlier chapter: its
+# history checks, golden runs and tests do that (content.ts throughChapter).
+chapters:
+  - id: chapter.first
+    name: { zh: 特区初创, en: The first years of the zone }
+    turns: 21
+    ends_with: event.deng_visit          # it stops at the start of its last turn, on the end-1983 state
+  - id: chapter.second
+    name: { zh: 铺开摊子, en: The city spreads out }
+    turns: 36
 claims:
   - { id: phase1.event.shenzhen_city_approval, use: design_note }   # the prologue opens in the quarter of the change
-  - { id: phase1.event.deng_first_visit, use: design_note }         # the closing event, 1984-Q1
+  - { id: phase1.event.deng_first_visit, use: design_note }         # the first chapter's closing event, 1984-Q1

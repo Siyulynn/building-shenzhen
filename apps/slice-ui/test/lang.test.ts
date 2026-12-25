@@ -10,7 +10,7 @@ import {
   type CardInstance, type GameState, type LocalizedString, type PlayRecord, type Slice,
 } from '@sz/sim-core';
 import { GOLDEN_POLICIES, ROOT, goldenPath, goldenText } from '../../cli/src/slice.js';
-import { loadSlice } from '../src/load.js';
+import { loadFirstChapter } from '../src/load.js';
 import { choose, enqueue, newSession, simError, submit, type Session } from '../src/controller.js';
 import { LANGS, LANG_NAME, STORAGE_KEY, readStoredLang, resolveLang, storeLang, withLang, type Lang } from '../src/lang.js';
 import {
@@ -22,7 +22,7 @@ import { TOOLS, planGesture } from '../src/tools.js';
 import { ENFORCEMENT, TABLES, T, bi, place } from '../src/strings.js';
 import { SHORT_AREA, SITE_NAME, actionLabel, areaName, clipZone, previewZone, zoneName } from '../src/views.js';
 
-const slice: Slice = loadSlice();
+const slice: Slice = loadFirstChapter();
 const HAN = /\p{Script=Han}/u;
 const CJK_PUNCT = /[　-〿＀-￯]/u;
 

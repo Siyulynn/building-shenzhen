@@ -1,4 +1,5 @@
 /** params/slice.yaml, parsed (phase1-slice.md §5.2, §8). Validated once; never stored in GameState. */
+import type { YM } from './ym.js';
 import type { Enforcement, HousingArchetype, ImportQuota, Intensity, MigrantKind, Ownership, PermitRegime, PopKind, NeedKind, Sector, ServiceNeed } from './enums.js';
 import { PERIODS, TRIP_PURPOSES, type Period, type TripPurpose } from './traffic-state.js';
 import { ENFORCEMENT_LEVELS, HOUSING_ARCHETYPES, IMPORT_QUOTAS, MIGRANT_KINDS, OWNERSHIPS, PERMIT_REGIMES, POP_KINDS, SECTORS, NEEDS, SERVICE_NEEDS } from './enums.js';
@@ -148,10 +149,13 @@ export interface FeedbackParams {
   migration: { weight: number; half_gain: number };
   mood: { neutral: number; family_arrival: number; family_exit: number; quit: number; output_loss: number };
 }
+/** One dated year of prices: how many times dearer each kind is at its end than at its start. */
+export type PriceYear = { from: YM } & Record<SpendingKind, number>;
 export interface LivingParams {
   scale: { first: number; step: number };       // yuan a person a month at opening prices for level 1, and how much more each level costs
   baskets: { level: number; shares: Record<SpendingKind, number> }[];   // what people at a level spend on, by rising level
   price_growth_month: Record<SpendingKind, number>;
+  price_years?: readonly PriceYear[];           // chapters.md §4: compiled from content/slice/prices.yaml, never in params
   food_min: number;                             // yuan of basic food a person a month, at opening prices
   in_kind: Record<PopKind, number>;             // yuan a person a month from rations and subsidies; follows food prices
   sent_home: Record<PopKind, number>;           // share of wages

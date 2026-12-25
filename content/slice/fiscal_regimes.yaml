@@ -36,6 +36,9 @@
          local_share: 1 }
   land_fee:                              # yuan per m² of land per year, from the rules' in-force date
     - { from: 1982-01, per_m2_year: 15 } # placeholder; the 1981 ranges are a lead (land.regulations_1981)
+    # chapters.md §4: what the city really collects, set so a scripted run's fees in 1986 are near the recorded 1.5% of
+    # revenue; the drop in one month is the game's simplification, the record gives no date for it
+    - { from: 1984-01, per_m2_year: 0.4 }
   land_for_recurring: grey
   # R11a (§5.14): the state bank's construction line. R12: it opens with the SEZ in 1980, when the Luohu works begin,
   # not at the 1982 programme. The 1979-85 financing table shows bank loans at 25% of capital construction in 1980 and
@@ -56,4 +59,6 @@
     - { id: phase1.fiscal.luohu.ccb_project_loan, use: design_note }   # R12: the Luohu works were bank-financed
     - { id: phase1.event.land_rules_1981, use: anchor_date }
     - { id: land.regulations_1981, use: design_note }
+    - { id: land.use_fee_share.1986, use: calibration }
+    - { id: land.min_fee_waived, use: design_note }
     - { id: phase1.fiscal.sez_income_tax_1980, use: design_note }   # the SEZ's 15% income tax (§5.7)

@@ -380,7 +380,9 @@ export const T = {
   teams: l('施工队伍', 'Construction teams'), contract: l('签约（统筹使用）', 'Contract (pool)'), live: l('在场', 'on site'),
   verdict: l('结局', 'The verdict'), growth: l('增长（相对第一年）', 'Growth (over the first year)'),
   fiscalTest: l('财政检验（不计补助）', 'The fiscal test (without the grant)'), reserve: l('储备', 'Reserve'),
-  bankShare: l('基建贷款占比（1982–83）', 'Bank share of construction (1982–83)'),
+  bankShare: l('基建贷款占比（最近两年）', 'Bank share of construction (last two years)'),
+  residentsGrew: l('居民（相对第一年）', 'Residents, against the first year'), gdpGrew: l('产值（相对第一年）', 'Output, against the first year'),
+  reviewsPassed: l('通过的年度考核', 'Annual reviews passed'),
   debtToRevenue: l('债务 ÷ 年收入', 'Debt ÷ yearly revenue'), wage: l('工厂月工资', 'Factory monthly wage'),
   sheds: l('工棚床位', 'Worksite shed beds'), briefingLoan: l('1980年简报贷款', 'The 1980 briefing loan'),
   debtService: l('未来12个月还本付息', 'Debt service, next 12 months'),
@@ -825,6 +827,7 @@ export const DESK: Readonly<Record<string, L>> = {
 export const MODIFIER_TARGET: Readonly<Record<string, L>> = {
   investor_rate: l('投资者到来', 'Investor arrivals'), scrutiny_gain: l('上级关注的增长', 'Scrutiny gains'),
   cohort_crew: l('民间施工每平方米所需人力', "Builders' crew per m²"), wage_drift: l('名义工资增长', 'Nominal wage growth'),
+  output_drift: l('每个岗位产值的增长', 'Growth in what a job turns out'),
   reserve_months: l('财政储备月数', 'Fiscal reserve months'),
   service_budget: l('经常性支付比例', 'Recurring spending paid'),
   grant: l('省里补助', 'Provincial grant'),
@@ -843,7 +846,7 @@ export const BADGE: Readonly<Record<string, L>> = {
   regime: l('新的财政体制', 'A new fiscal regime'), unlockInvestment: l('开放投资', 'Unlocks investment'),
   unlock: l('开启新的一步', 'Unlocks the next step'), firstWave: l('第一批投资者', 'The first wave of investors'),
   orders: l('香港订单变化', 'Hong Kong orders change'), veto: l('今年考核一项不及格', "Fails one of this year's review items"),
-  endRun: l('试玩结束', 'Ends the slice'), report: l('一份汇报', 'A report'), noEffect: l('没有影响', 'No effect'),
+  chapterEnd: l('本章收尾，城市接着建', 'Closes this chapter; the city goes on'), report: l('一份汇报', 'A report'), noEffect: l('没有影响', 'No effect'),
   // R9 (§11.2): a key that opens tool gates, a timed modifier and its shift
   opens: l('开放：', 'Opens '), months: l('个月', 'months'), monthsFor: l('，为期', ' for'),
   sooner: l('提前结束', 'end sooner by'), later: l('推迟结束', 'end later by'), effectsOf: l('的影响', "'s effects"),
@@ -870,7 +873,7 @@ export const bi = (s: L) => `${s.zh} ${s.en}`;
 export const place = (s: L): L => ({ zh: bi(s), en: bi(s) });
 /** R12: the main menu and the in-game Game menu (save and load). */
 export const MENU = {
-  title: l('深圳 1979–1984', 'Shenzhen 1979–1984'),
+  title: l('深圳 1979–1987', 'Shenzhen 1979–1987'),
   subtitle: l('从边境小镇到经济特区', 'From a border market town to a special zone'),
   newGame: l('新游戏', 'New game'), continue: l('继续', 'Continue'), load: l('读取存档', 'Load'),
   checkpoints: l('历史存档', 'Historical checkpoints'),

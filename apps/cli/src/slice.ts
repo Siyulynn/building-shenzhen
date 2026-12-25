@@ -10,7 +10,7 @@ import { parse } from 'yaml';
 import { loadStore } from '@sz/evidence';
 import { openingProbe } from './opening.js';
 import {
-  LOAN_CARD, Rng, compileSlice, formatYM, createInitialState, createTickSteps, exitChecks, playMeasured, policyNamed, runSummary, withoutReviewStakes,
+  LOAN_CARD, Rng, compileSlice, formatYM, createInitialState, createTickSteps, exitChecks, playMeasured, policyNamed, runSummary, throughChapter, withoutReviewStakes,
   type BandFiles, type BandRecord, type Claims, type DecisionPolicy, type ExitChecks, type MeasuredPlay, type RunSummary,
   type Slice,
 } from '@sz/sim-core';
@@ -20,6 +20,8 @@ export const sha256 = (t: string) => createHash('sha256').update(t, 'utf8').dige
 const readRepo = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
 export const loadSlice = (): Slice => compileSlice(readRepo, parse, sha256);
+/** The first chapter alone (chapters.md §2), ending with the January 1984 visit: what the 1983 history checks measure. */
+export const loadFirstChapter = (): Slice => throughChapter(loadSlice(), 'chapter.first');
 
 /** Claims by id, with their value and status, from data/evidence/claims (never copied into content). */
 export function loadClaims(): Claims {
@@ -104,6 +106,10 @@ export function runJson(a: Analysis): string {
 export const GOLDEN_POLICIES = ['default', 'cautious', 'aggressive', 'decline_all', 'historical_prologue'] as const;
 export const GOLDEN_DIR = 'data/golden/slice';
 export const goldenPath = (policy: string, seed = 1) => join(GOLDEN_DIR, `${policy}-seed${seed}.json`);
+
+/** chapters.md §6: the runs kept to the content's last turn, for the scripted players that build in every chapter. */
+export const FULL_GOLDEN_POLICIES = ['historical_prologue', 'aggressive'] as const;
+export const fullGoldenPath = (policy: string, seed = 1) => join(GOLDEN_DIR, `${policy}-full-seed${seed}.json`);
 
 /** A golden summary's text: the summary as stable, readable JSON. */
 export const goldenText = (s: RunSummary) => JSON.stringify(s, null, 2) + '\n';

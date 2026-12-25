@@ -1,0 +1,48 @@
+# Chapters: playing on past January 1984
+
+Status: v1, built. This covers the simulation from 1984 to the end of 1987 on today's land. New land (Futian, Overseas Chinese Town), the 1987 land auction event, chapter saves and advisors are in `docs/design/checkpoints-1987-and-1992-plan.md`.
+
+## 1. What was wrong
+
+The January 1984 visit ended the run. With it removed, the game ran but stood still: no reviews after the fifth, so nothing lowered scrutiny and a sound city was removed in 1986; wages stopped at about ¥136 a month; the scripted players built nothing; and money piled up.
+
+## 2. Chapters
+
+- `content/slice/scenario.yaml` has 36 turns and a list of `chapters` (`id`, `name`, `turns` from the opening, `ends_with?`). The first ends with `event.deng_visit`, the second on the last turn. The dates are content; no code reads a year.
+- The event effect `end_run` is now **`chapter_end`**. It puts the verdict on its card, as before. It stops the run only when the state's `scenario.endsWith` names that event. Otherwise the month goes on.
+- `throughChapter(slice, id)` gives the same content stopped at a chapter's end. The systems' tests, the 1983 history checks and the first five golden runs use `chapter.first`: nothing before January 1984 moved.
+- `reachedEnd(state)`: the run got to its last turn or its closing event. The closing screen uses it.
+- `resumeRun(state, scenario)`: a save from when the slice had 21 turns plays on, and so does one stopped at the visit. A failed or recalled run stays over. The save version is unchanged: `endsWith` and `labour.jobValue` are optional.
+- The bundled January 1984 save now stands at the end of 1983 and can be played. The visit arrives with its first turn.
+
+## 3. Reviews
+
+Reviews 6 to 9 (December 1984 to 1987) use the first chapter's five measures. Their targets are gameplay guesses, in the money of their year, set so that a builder passes with a small margin and a player who stands still is recalled.
+
+## 4. Pay, prices, output and land fees
+
+| What | How | Record |
+|---|---|---|
+| Prices | `content/slice/prices.yaml`: each year's index from its claim, spread evenly over twelve months. Before the first year and after the last, the steady rates hold | `phase2.cpi.*` |
+| Pay | four news beats carry `wage_drift` modifiers | `phase2.wage.sez.annual.*` |
+| Output per job | the same beats carry `output_drift`, which raises `labour.jobValue` month by month and stays once earned. It multiplies a firm's output, exports included | `phase2.gdp.sez.total.*` over `phase2.pop.sez.total.*`: 1983 to 1987, output per person rose about as fast as pay |
+| The city's own costs | the baselines are multiplied by `jobValue` too: staff and supplies cost more as pay rises | design note |
+| Land fees | ¥0.4 a m² a year from January 1984, instead of ¥15 | `land.use_fee_share.1986`: 1.5% of revenue. The record gives no date for a cut, so the sudden step is a simplification |
+
+Building costs are not raised: the record shows little change from 1983 to 1985.
+
+## 5. The scripted players
+
+A plan may name a `then` plan that takes over from a turn (`SECOND_CHAPTER`, the turn after the visit). New fields: area zones with a `from_turn`; `max_stations` and `station_headroom_kw`, because the purchased line is full by 1984 and a station takes two years; and `facilities_by_need`, which places the school, clinic, hospital or other facility that reaches the most people for its money. These are test players, not history.
+
+## 6. What the runs give
+
+Seed 1, historical plan, January 1984 to January 1988: residents 88,600 to about 206,000 (the zone's record is 2.10 times, the run about 2.3); a year's output ¥93M to about ¥354M (3.8 times; the record is 3.72); all nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
+
+## 7. Known gaps
+
+- Exports are in dollars at a fixed rate and reach about $130M to $195M; the yuan's fall is not modelled.
+- Revenue outgrows spending from 1986: the scripted city spends about 0.7 of its revenue in 1987, against 0.80 in the record.
+- Village added floors settle at about 30% of village floor.
+- There is no credit squeeze: no lending series has been found yet.
+- Mortgage, housing reform and shop prices by quality are not here; nor are goods, gate or Spring Festival limits, which can now be measured again.

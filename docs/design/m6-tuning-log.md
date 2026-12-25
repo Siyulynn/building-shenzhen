@@ -1402,3 +1402,11 @@ The village with the most illegal floor, Shenzhen market town, at the start of 1
 - **One village barely moves the city.** Output, jobs and reviews are within the noise of the draws. The choice is felt in that village's rents, in who stays and in scrutiny.
 - **Clearing doesn't lower the area's mood.** It rises by about 0.003, because the unhappiest leave or crowd in elsewhere. Mood alone therefore can't tell the player who was hurt, so the panel counts the people.
 - **Nothing moves in runs that don't use it.** The goldens change only in their content hashes.
+
+## Playing on to December 1987 (chapters.md)
+
+- 1979 to 1983 is unchanged in all five golden runs: only the content hashes moved, and the January 1984 land-fee news is listed as fired.
+- Pay: `wage_drift` 1.055 for eight months from February 1984, then 1.004 a month in 1985, none in 1986 and 1.01 in 1987. The scripted run's average pay stays within a tenth of 189, 210, 214 and 233 yuan a month.
+- `output_drift` uses the same factors. Without it pay passed output per job; with it the ratio of pay to output stays between 1.03 and 1.15.
+- Land fees at 15 yuan a m² gave ¥18M a year by 1987, nearly as much as all taxes, and left the city ¥74M it could not use. At 0.4 yuan that is ¥25M.
+- Before the change a review-less run was removed in 1986 on seeds 1 to 4. With reviews 6 to 9 the historical plan passes on seeds 1 and 2, and seed 3 fails 1984 on a scandal and recovers.

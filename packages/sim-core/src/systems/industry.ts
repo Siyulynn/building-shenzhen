@@ -3,6 +3,7 @@
  * production in tick step 6. output = min(orders, staffed, floor, utilities): staffed ≤ posted ≤ each cap.
  */
 import { factoryLoss } from '../feedback.js';
+import { modifierFactor } from '../modifiers.js';
 import { lateLoss } from '../traffic-state.js';
 import { BUILDER_OF, USE_OF, type Ownership } from '../enums.js';
 import { quotaParams, zonePowerKw, type SliceParams } from '../params.js';
@@ -180,8 +181,11 @@ export function production(p: SliceParams) {
     const I = p.industry, s = ctx.state;
     // needs-and-mood §17: what low mood costs each area's factories; traffic-and-logistics §8: what late workers cost every firm
     const lost = new Map(s.areas.map((a) => [a.id, { mood: factoryLoss(s, p, a.id), late: lateLoss(s.traffic, p.traffic, a.id) }]));
+    const drift = modifierFactor(s, 'output_drift');                     // chapters.md §4: kept once earned, like the wage
+    if (drift !== 1) s.labour.jobValue = (s.labour.jobValue ?? 1) * drift;
+    const worth = s.labour.jobValue ?? 1;
     for (const f of s.firms) {
-      const factor = f.premises === 'existing' ? I.premises_output_factor : 1;
+      const factor = worth * (f.premises === 'existing' ? I.premises_output_factor : 1);
       f.output = f.staffed * I.by_ownership[f.ownership].output_per_job_month * factor
         * (f.sector === 'services' ? 1 : 1 - lost.get(f.area)!.mood) * (1 - lost.get(f.area)!.late);
     }

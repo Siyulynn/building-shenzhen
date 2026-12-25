@@ -8,10 +8,10 @@ import { describe, expect, it } from 'vitest';
 import { crossRunChecks, formatYM, isBand, moneyForProjects, parseYM } from '@sz/sim-core';
 import { exitFindings, reportHtml } from '../src/report.js';
 import {
-  GOLDEN_POLICIES, ROOT, analyse, goldenPath, goldenSummary, goldenText, loadBands, loadClaims, loadSlice, runJson,
+  GOLDEN_POLICIES, ROOT, analyse, goldenPath, goldenSummary, goldenText, loadBands, loadClaims, loadFirstChapter, runJson,
 } from '../src/slice.js';
 
-const slice = loadSlice();
+const slice = loadFirstChapter();
 
 describe('M6a: the golden runs', () => {
   const summaries = GOLDEN_POLICIES.map((p) => goldenSummary(slice, p));

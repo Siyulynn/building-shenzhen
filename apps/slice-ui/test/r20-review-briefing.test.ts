@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { formatYM, type GameState } from '@sz/sim-core';
 import { newSession, type Session } from '../src/controller.js';
-import { loadSlice } from '../src/load.js';
+import { loadFirstChapter } from '../src/load.js';
 import { initialUi, renderBriefing, type View } from '../src/render.js';
 import * as S from '../src/strings.js';
 import { failedReviewsView } from '../src/views.js';
 
-const slice = loadSlice();
+const slice = loadFirstChapter();
 const base = newSession(slice);
 type Held = GameState['reviews']['held'][number];
 const targetIndex = slice.tick.targets!.length - 1;

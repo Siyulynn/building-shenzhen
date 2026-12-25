@@ -1,7 +1,8 @@
 /** R12: saving and loading a session (src/saves.ts). */
 import { describe, expect, it } from 'vitest';
 import { formatYM, policyNamed, saveGame, saveToJson, type GameState } from '@sz/sim-core';
-import { loadSlice, readBundled } from '../src/load.js';
+import { loadFirstChapter, loadSlice, readBundled } from '../src/load.js';
+import { cardView } from '../src/views.js';
 import { choose, enqueue, newSession, submit, type Session } from '../src/controller.js';
 import { deriveLiveCity } from '../src/live-city.js';
 import { renderMainMenu } from '../src/menu.js';
@@ -10,7 +11,7 @@ import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave, writeSlot,
 } from '../src/saves.js';
 
-const slice = loadSlice();
+const slice = loadFirstChapter(), full = loadSlice();
 const policy = policyNamed('historical_prologue', slice.params, 1, slice.tick);
 
 /** Give the policy's answers and actions for the current pending cards, without submitting. */
@@ -100,16 +101,33 @@ describe('R12 save and load', () => {
     expect(listSlots(slice, memory(true))).toEqual([]);
   });
 
+  it('a run saved when the slice ended with the visit plays on (chapters.md §2)', () => {
+    let x = playTo(20);
+    for (const c of x.state.pendingCards) if (x.answers[c.id] === undefined) x = choose(x, c.id, c.options[0]);
+    const open = sessionFromSave(full, sessionToSave(x)).session;
+    expect(open.state.scenario).toMatchObject({ turns: 36 });
+    expect(open.state.scenario.endsWith).toBeUndefined();
+    let y = submit(open);
+    expect(y.error).toBeUndefined();
+    expect(y.state.ended).toBeUndefined();
+    const visit = y.state.pendingCards.find((c) => c.card === 'event.deng_visit')!;
+    expect(cardView(y.state, full, visit).lines.length).toBeGreaterThan(4);
+    for (const c of y.state.pendingCards) y = choose(y, c.id, c.options[0]);
+    y = submit(y);
+    expect(y.mode).toBe('turn');
+    expect(formatYM(y.state.date)).toBe('1984-04');
+  }, 30_000);
+
   it('names an export by the game date and turn', () => {
     expect(exportName(newSession(slice, 1).state)).toBe('shenzhen-1979-01-turn1.json');
   });
 
   it('loads the bundled 1984-01 checkpoint directly and derives live 3D city plots', () => {
     const text = readBundled('data/saves/shenzhen-1984-01-checkpoint.json');
-    const { session, contentMatches } = sessionFromSave(slice, text);
+    const { session, contentMatches } = sessionFromSave(full, text);
     expect(contentMatches).toBe(true);
     expect(formatYM(session.state.date)).toBe('1984-01');
-    expect(session.mode).toBe('over');
+    expect(session.mode).toBe('turn');                    // chapters.md §2: it plays on
     expect(session.state.zones.find((z) => z.use === 'park')).toMatchObject({ protected: true, cellCount: 24 });
     expect(session.state.zones.find((z) => z.use === 'civic')).toMatchObject({ protected: true, cellCount: 20 });
     const sc = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 379 }, plan: null });

@@ -24,6 +24,7 @@ export function build1984CheckpointSave(seed = 1): { json: string; date: string;
     rng,
     steps,
     policyNamed('historical_prologue', slice.params, seed, slice.tick),
+    20,                                                  // the end of 1983: the visit comes with the next turn (chapters.md §2)
   );
   const end = rec.final;
   const sim = saveToJson(saveGame(end, rng, slice.content));

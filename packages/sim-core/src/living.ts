@@ -4,7 +4,8 @@
  * feedback.ts. Money here is in fen, whole numbers, so every month balances exactly.
  */
 import { SECTORS, isMigrant } from './enums.js';
-import { SPENDING, type LivingParams, type SliceParams, type SpendingKind } from './params.js';
+import { SPENDING, type LivingParams, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
+import { parseYM } from './ym.js';
 import { largestRemainder } from './round.js';
 import { m2ByArchetype } from './systems/common.js';
 import type { GameState, MonthBudget, PopGroup } from './state.js';
@@ -21,8 +22,20 @@ export function levelOf(real: number, L: LivingParams): number {
   return Math.min(TOP_LEVEL, 1 + Math.log(Math.max(L.scale.first, real) / L.scale.first) / Math.log(L.scale.step));
 }
 
-/** One kind of price now against the opening's. */
-export const priceOf = (s: GameState, L: LivingParams, kind: SpendingKind): number => Math.pow(1 + L.price_growth_month[kind], s.date - s.scenario.start);
+/**
+ * One kind of price now against the opening's: the steady rate, then from the first dated year each year's own rise
+ * (content/slice/prices.yaml, chapters.md §4), spread evenly over its twelve months. After the last dated year the
+ * steady rate resumes.
+ */
+export function priceOf(s: GameState, L: LivingParams, kind: SpendingKind): number {
+  let price = 1, steady = s.date - s.scenario.start;
+  for (const y of L.price_years ?? []) {
+    const months = Math.max(0, Math.min(12, s.date - y.from));
+    steady -= months;
+    price *= Math.pow(y[kind], months / 12);
+  }
+  return price * Math.pow(1 + L.price_growth_month[kind], steady);
+}
 
 /** The price of what people at a level buy, against the opening's: poorer people feel food prices more (spec §4.2). */
 export function pricesAt(s: GameState, L: LivingParams, level: number): number {
@@ -113,3 +126,18 @@ export const judgeLiving = (p: SliceParams) => (ctx: TickContext): void => {
     }
   }
 };
+
+/** content/slice/prices.yaml, compiled: each year's index (previous year = 100) as a multiple, in date order. */
+export function compilePrices(raw: unknown): PriceYear[] {
+  if (!Array.isArray(raw)) throw new Error('prices: expected a list');
+  const out = raw.map((r: Record<string, unknown>, i) => {
+    const index = (k: string): number => {
+      const v = r[k];
+      if (typeof v !== 'number' || !(v > 0 && Number.isFinite(v))) throw new Error(`prices[${i}]: ${k} must be above 0`);
+      return v / 100;
+    };
+    return { from: parseYM(String(r.from)), food: index('food'), goods: (index('clothing') + index('daily_goods')) / 2, services: index('services') };
+  });
+  out.forEach((y, i) => { if (i > 0 && y.from < out[i - 1]!.from + 12) throw new Error('prices: the years must be in order and not overlap'); });
+  return out;
+}
