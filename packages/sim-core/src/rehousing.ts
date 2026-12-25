@@ -10,8 +10,8 @@ import type { GameState, MonthBudget, PopGroup, Queue6 } from './state.js';
 import type { TickContext } from './step.js';
 import { groupFor, labourForce, sortHeld, trimEmployed } from './systems/common.js';
 
-/** People of one group who must find another room. `forced`: theirs is gone, so any room under the cap will do. */
-export interface RoomSeekers { g: PopGroup; n: number; forced: boolean }
+/** People of one group who must find another room. `forced`: theirs is gone, so any room under the cap will do. `most`: no fuller than this, whatever the cap. */
+export interface RoomSeekers { g: PopGroup; n: number; forced: boolean; most?: number }
 
 const jobsOf = (g: PopGroup) => SECTORS.reduce((n, k) => n + g.employed[k], 0);
 const tenantsIn = (s: GameState, area: number) => s.pops.reduce((n, g) => n + (g.area === area && isMigrant(g.kind) ? g.size : 0), 0);
@@ -89,8 +89,8 @@ export function rehome(ctx: TickContext, step: string, seekers: readonly RoomSee
   const order = wanting.map((x) => ({ ...x, home: crowdingOf(x.g.area) }))
     .sort((a, b) => Number(b.forced) - Number(a.forced) || b.home - a.home);
   const out: RoomSeekers[] = [];
-  for (const { g, n, forced, home } of order) {
-    const most = forced ? p.housing.crowding_max : Math.min(p.housing.crowding_max, home - R.less_crowded);
+  for (const { g, n, forced, home, most: limit } of order) {
+    const most = limit !== undefined ? Math.min(p.housing.crowding_max, limit) : forced ? p.housing.crowding_max : Math.min(p.housing.crowding_max, home - R.less_crowded);
     const budget = g.size > 0 ? (R.rent_share * jobsOf(g) * g.wage) / g.size : 0;
     const room = s.housing.map((m) => {
       if (m.area === g.area || classOf.get(m.area) !== classOf.get(g.area) || classOf.get(m.area) === undefined) return 0;

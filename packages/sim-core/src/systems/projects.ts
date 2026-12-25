@@ -4,7 +4,12 @@
  * project outside the pool; village self-build never draws on it. Work stays in whole months: allocated crew units
  * go into a bank, and a full crew in the bank is a month of work.
  */
-import { isVillageFloor, legaliseFloor } from './common.js';
+import { isMigrant } from '../enums.js';
+import { reachClasses } from '../reach.js';
+import { rehome } from '../rehousing.js';
+import { largestRemainder } from '../round.js';
+import type { StartNetwork } from '../sites.js';
+import { bedsByPool, clearFloor, groupsIn, isVillageFloor, legaliseFloor } from './common.js';
 import {
   PRIORITIES, addObligation, addServicedLand, liveProject, payProject, projectFunds, type Project,
 } from '../fiscal.js';
@@ -12,7 +17,7 @@ import { orderMonth, workArea, type WorksContent } from '../orders.js';
 import { allocateFreight, freightEvents, freightNetwork, materialBudgets, materialDemands } from '../freight.js';
 import type { SliceParams } from '../params.js';
 import { liveOrder, type WorksOrder } from '../works.js';
-import type { Cohort, GameState } from '../state.js';
+import { cloneState, type Cohort, type GameState } from '../state.js';
 import { modifierFactor } from '../modifiers.js';
 import type { TickContext } from '../step.js';
 
@@ -65,7 +70,7 @@ function affordable(ctx: PoolContext, p: SliceParams, x: Project, units: number)
 }
 
 /** Give a project `units` crew units of work this month: pay for them, bank them, and complete it if it is done. */
-function work(ctx: PoolContext, p: SliceParams, x: Project, units: number): void {
+function work(ctx: PoolContext, p: SliceParams, x: Project, units: number, network?: StartNetwork): void {
   const s = ctx.state;
   if (units <= 0) return;
   const pay = costAt(x, units);
@@ -79,12 +84,49 @@ function work(ctx: PoolContext, p: SliceParams, x: Project, units: number): void
   x.crewBank += units;
   if (x.crewBank >= x.crew) { x.workDone += 1; x.crewBank -= x.crew; }
   x.stage = 'building';
-  if (x.workDone >= x.workTotal) complete(ctx, p, x);
+  if (x.workDone >= x.workTotal) complete(ctx, p, x, network);
+}
+
+/**
+ * village-choice §3: pull `m2` of an area's village floor down on `s`. The people it leaves without a room are those
+ * who no longer fit at today's crowding (or a bed each). With `rehouse` they move to rooms in reach, no fuller than
+ * that; `unplaced` counts those who find none.
+ */
+function pullDown(s: GameState, events: PoolContext['events'], p: SliceParams, area: number, m2: number, rehouse: boolean, network?: StartNetwork) {
+  const b = s.blocks.find((q) => q.area === area)!, m = s.housing.find((q) => q.area === area)!;
+  const tenants = groupsIn(s, area).filter((g) => isMigrant(g.kind)), living = tenants.reduce((n, g) => n + g.size, 0);
+  const most = Math.max(1, living / Math.max(1, bedsByPool(b, p).rental));
+  clearFloor(s, area, m2);
+  m.beds = bedsByPool(b, p);
+  const people = Math.max(0, living - Math.floor(most * m.beds.rental));
+  if (!rehouse || people === 0) return { people, unplaced: 0 };
+  const seekers = largestRemainder(people, tenants.map((g) => g.size)).map((n, i) => ({ g: tenants[i]!, n, forced: true, most }));
+  const none = rehome({ state: s, events } as TickContext, 'construction', seekers, reachClasses(s, network), p);
+  return { people, unplaced: none.reduce((n, q) => n + q.n, 0) };
+}
+
+/** What clearing `m2` in an area would do today: who would lose their room, and how many of them would find no other. */
+export const clearanceTrial = (s: GameState, p: SliceParams, area: number, m2: number, network?: StartNetwork) =>
+  pullDown(cloneState(s), [], p, area, m2, true, network);
+
+/** A clearance's end (village-choice §3). False, with nothing changed, while `rehouse` tenants have nowhere to go. */
+function clearVillage(ctx: PoolContext, p: SliceParams, x: Project, network?: StartNetwork): boolean {
+  const pp = p.projects[x.template]!, s = ctx.state, m2 = x.m2 ?? 0;
+  if (pp.rehouse && clearanceTrial(s, p, x.area, m2, network).unplaced > 0) return false;
+  const { people } = pullDown(s, ctx.events, p, x.area, m2, pp.rehouse === true, network);
+  if (pp.rehouse) { x.people = 0; x.moved = people; } else {
+    x.people = people;                                    // they petition up the line
+    s.climate.scrutiny = Math.min(100, s.climate.scrutiny + ((pp.scrutiny_per_100 ?? 0) * people) / 100);
+  }
+  const plot = s.villagePlots.find((v) => v.area === x.area);
+  if (plot) plot.noBuildUntil = Math.max(plot.noBuildUntil ?? 0, s.date + pp.no_build_months!);
+  return true;
 }
 
 /** Apply a finished project's asset, then its obligations (§5.6). */
-function complete(ctx: PoolContext, p: SliceParams, x: Project): void {
+function complete(ctx: PoolContext, p: SliceParams, x: Project, network?: StartNetwork): void {
   const s = ctx.state;
+  if (x.kind === 'village_clearance' && !clearVillage(ctx, p, x, network)) { x.waiting = 'rooms'; x.crewBank = 0; return; }
   const pp = p.projects[x.template]!;
   const area = s.areas.find((a) => a.id === x.area)!;
   x.stage = 'done'; x.completed = s.date; x.crewBank = 0;
@@ -129,7 +171,7 @@ function materials(ctx: PoolContext, wc: WorksContent, wants: [number | undefine
  * Allocate this month's pool (§5.6) and work the city's projects. Returns the crew units given to each firm cohort;
  * the construction step banks them. Order: priority, start month, firm cohorts before projects, id, then cohort order.
  */
-export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent): Map<Cohort, number> {
+export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent, network?: StartNetwork): Map<Cohort, number> {
   const s = ctx.state;
   // one queue in priority order: firm cohorts and pooled projects share the pool; dedicated projects draw only cash,
   // but in the same order, so a low-priority dedicated project never pays ahead of a high-priority pooled one
@@ -206,6 +248,7 @@ export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent
     const x = j.project!;
     // a fall from grace freezes the city's projects (§5.8): no work, no spending, no draw on the pool
     if (s.fiscal.frozenUntil !== undefined && s.date <= s.fiscal.frozenUntil) { x.waiting = 'frozen'; continue; }
+    if (x.workDone >= x.workTotal) { complete(ctx, p, x, network); continue; }   // a clearance that waited for rooms
     if (x.contract !== undefined) {                       // a dedicated contract: outside the pool
       const k = s.fiscal.contracts.find((c) => c.id === x.contract)!;
       if (s.date < k.starts) { x.waiting = 'mobilization'; continue; }
@@ -215,7 +258,7 @@ export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent
       if (got < want) x.waiting = 'finance';
       else if (got < full) x.waiting = 'capacity';
       if (got === 0) { x.stage = 'stalled'; continue; }
-      work(ctx, p, x, got);
+      work(ctx, p, x, got, network);
       spend(j.area, got);
       continue;
     }
@@ -225,7 +268,7 @@ export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent
     spend(j.area, got);
     if (got < Math.min(x.crew, x.crew * x.workTotal - delivered(x))) x.waiting = got < want ? 'finance' : 'capacity';
     if (got === 0) { if (x.waiting === 'finance') x.stage = 'stalled'; continue; }
-    work(ctx, p, x, got);
+    work(ctx, p, x, got, network);
   }
   return out;
 }

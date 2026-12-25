@@ -20,7 +20,7 @@ import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
-  failedReviewsView, trustView, upgradeView, VILLAGE_UPGRADE,
+  failedReviewsView, trustView, villageView, VILLAGE_CHOICES,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
@@ -703,6 +703,7 @@ export function renderInspector(v: View): string {
       ${c.villageFloorM2 !== undefined ? tr(S.T.villageFloor, `${num(c.villageFloorM2)} m²`) : ''}
       ${c.areaShare !== undefined ? tr(S.T.areaShare, pct(c.areaShare)) : ''}
       ${tr(S.T.jobs, `${num(c.jobs.filled)} / ${num(c.jobs.posted)}`)}${tr(S.T.beds, `${num(c.beds.occupants)} / ${num(c.beds.beds)}`)}</table>
+    ${c.villageArea !== undefined ? `<button data-act="villageOpen" data-area="${c.villageArea}">${t(S.T.villageDecide)}</button>` : ''}
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
 }
@@ -1008,7 +1009,7 @@ function drawerPopulation(v: View): string {
     ${v.slice.params.feedback ? effectsBlock(v) : ''}
     <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
       ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
-      ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${upgradeBlock(v)}`;
+      ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${villageBlock(v)}`;
 }
 
 /** R22 (§5.8): what the last failed review is costing now, and the last warning. */
@@ -1020,15 +1021,23 @@ function reviewCost(v: View): string {
     · ${t(S.T.provinceTrust)} ${num(trust.trust)} / 100</div>`;
 }
 
-/** R22 (§5.6): the village upgrade for the picked area: what it covers, its price, or its progress. */
-function upgradeBlock(v: View): string {
-  const t = tx(v.lang), tr = row(v.lang), area = v.ui.area!, u = upgradeView(v.x.state, v.slice, area);
-  const queued = v.x.queue.some((a) => a.type === 'commit_project' && a.template === VILLAGE_UPGRADE && a.area === area);
-  const body = u.live ? `<div>${t(S.T.upgradeLive)} · ${num(u.live.m2 ?? 0)} m² · ${pct(u.live.workTotal ? u.live.workDone / u.live.workTotal : 0)}</div>`
+/** village-choice §4: leave the picked area's village alone, improve it, clear it, or rehouse its tenants first. */
+function villageBlock(v: View): string {
+  const t = tx(v.lang), tr = row(v.lang), area = v.ui.area!, u = villageView(v.x.state, v.slice, area), x = u.live;
+  const queued = v.x.queue.some((a) => a.type === 'commit_project' && a.area === area && (VILLAGE_CHOICES as readonly string[]).includes(a.template));
+  const open = u.choices.filter((c) => c.enough), none = u.trial?.unplaced ?? 0;
+  const effect = (c: (typeof open)[number]) => !c.clears ? t(S.T.villageImproveEffect)
+    : !c.rehouse ? `${num(u.trial?.people ?? 0)}${t(S.T.villageClearEffect)}`
+      : none > 0 ? `${t(S.T.villageRehouseWait)} ${num(none)}` : t(S.T.villageRehouseReady);
+  const body = x ? `<div>${t(S.VILLAGE_CHOICE[x.template]!)} · ${num(x.m2 ?? 0)} m² · ${pct(x.workTotal ? x.workDone / x.workTotal : 0)}${x.waiting ? ` · ${t(S.WAITING[x.waiting]!)}` : ''}</div>
+      ${x.waiting === 'rooms' ? `<div class="hint up" role="status">${t(S.T.villageNeedRooms)}${none > 0 ? ` ${t(S.T.villageRehouseWait)} ${num(none)}` : ''}</div>` : ''}`
     : queued ? `<div class="hint up" role="status">${t(S.T.upgradeQueued)}</div>`
-      : u.enough ? `<button data-act="villageUpgrade" data-area="${area}" ${off(v)}>${t(S.T.villageUpgrade)} ${num(u.m2)} m² · ${yuan(u.cost)}</button>`
+      : open.length ? `<div class="muted">${t(S.T.villageLeave)}</div>${open.map((c) => `<div class="village-choice"><button data-act="villageProject" data-template="${c.id}" data-area="${area}" ${off(v)}>${
+        t(S.VILLAGE_CHOICE[c.id]!)} · ${yuan(c.cost)}</button><div class="hint">${effect(c)}</div></div>`).join('')}`
         : `<div class="muted">${t(S.T.upgradeTooLittle)}</div>`;
-  return `<h2>${t(S.T.villageUpgrade)}</h2><table>${tr(S.T.villageUncoded, `${num(u.all)} m²`)}</table>${body}<div class="hint">${t(S.T.upgradeHint)}</div>`;
+  const done = u.last?.people !== undefined ? `<table>${tr(S.T.villageLostRoom, num(u.last.people))}${tr(S.T.villageMoved, num(u.last.moved ?? 0))}</table>` : '';
+  return `<h2 id="village-choice">${t(S.T.villageTitle)}</h2><table>${tr(S.T.villageUncoded, `${num(u.all)} m²`)}${u.ban !== undefined ? tr(S.T.villageBan, formatYM(u.ban)) : ''}</table>${body}${done}
+    <div class="hint">${t(S.T.villageHint)}</div>`;
 }
 
 function drawerEconomy(v: View): string {

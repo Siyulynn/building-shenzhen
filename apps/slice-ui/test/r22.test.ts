@@ -5,7 +5,7 @@ import { loadSlice } from '../src/load.js';
 import { enqueue, newSession, submit, type Session } from '../src/controller.js';
 import { initialUi, renderDrawer, renderVerdict, type UiState, type View } from '../src/render.js';
 import { queuedBudget } from '../src/tools.js';
-import { VILLAGE_UPGRADE, trustView, upgradeView } from '../src/views.js';
+import { VILLAGE_CHOICES, VILLAGE_UPGRADE, trustView, villageView } from '../src/views.js';
 import * as S from '../src/strings.js';
 
 const slice: Slice = loadSlice(), base = newSession(slice);
@@ -49,16 +49,31 @@ describe('R22: spare money', () => {
     c.m2 -= 4000; b.cohorts.push({ ...c, m2: 4000, legality: 'unpermitted_tolerated' });
     s.fiscal.balances.general += 5_000_000;
   });
-  it('the Population panel offers an upgrade, and queueing it counts against the money left', () => {
-    const u = upgradeView(illegal.state, slice, 2);
-    expect(u).toMatchObject({ enough: true, cost: u.m2 * slice.params.projects[VILLAGE_UPGRADE]!.budget_per_m2! });
-    expect(renderDrawer(view(illegal, { drawer: 'population', area: 2 }))).toContain('data-act="villageUpgrade"');
+  it('the Population panel offers the village choices, and queueing one counts against the money left and hides the rest', () => {
+    const all = villageView(illegal.state, slice, 2), u = all.choices.find((c) => c.id === VILLAGE_UPGRADE)!;
+    expect(all.choices.map((c) => c.id)).toEqual([...VILLAGE_CHOICES]);
+    for (const c of all.choices) expect(c).toMatchObject({ enough: true, cost: c.m2 * slice.params.projects[c.id]!.budget_per_m2! });
+    for (const lang of ['en', 'zh'] as const) {
+      const html = renderDrawer(view(illegal, { drawer: 'population', area: 2 }, lang));
+      for (const id of VILLAGE_CHOICES) { expect(html).toContain(`data-template="${id}"`); expect(html).toContain(S.VILLAGE_CHOICE[id]![lang]); }
+      expect(html).toContain(S.T.villageLeave[lang]);
+    }
     const x = enqueue(illegal, { type: 'commit_project', template: VILLAGE_UPGRADE, area: 2 });
     expect(x.error).toBeFalsy();
     expect(queuedBudget(x) - queuedBudget(illegal)).toBe(u.cost);
     const after = renderDrawer(view(x, { drawer: 'population', area: 2 }));
     expect(after).toContain(S.T.upgradeQueued.en);
-    expect(after).not.toContain('data-act="villageUpgrade"');
+    expect(after).not.toContain('data-act="villageProject"');
+  });
+  it('a clearance that waits says how many people still need a room, and a done one says who lost theirs', () => {
+    const project = (over: object) => withState((s) => {
+      s.blocks = structuredClone(illegal.state.blocks);
+      s.fiscal.projects.push({ id: 9, template: 'project.village_rehousing', kind: 'village_clearance', area: 2, m2: 4000, budget: 120000, spent: 120000,
+        crew: 40, workTotal: 2, workDone: 2, crewBank: 0, priority: 'normal', committed: s.date, stage: 'building', ...over });
+    });
+    const html = (x: Session) => renderDrawer(view(x, { drawer: 'population', area: 2 }));
+    expect(html(project({ waiting: 'rooms' }))).toContain(S.T.villageNeedRooms.en);
+    expect(html(project({ stage: 'done', people: 321, moved: 0 }))).toMatch(/Lost their room in the last clearing[^]*321/);
   });
   it('the Budget panel offers early repayment up to what is owed and affordable', () => {
     const x = withState((s) => {

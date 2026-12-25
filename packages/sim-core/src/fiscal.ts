@@ -35,20 +35,23 @@ export interface Loan {
   /** R22 (§5.6): principal repaid early, outside the schedule. Absent = none. */
   prepaid?: number;
 }
-export const PROJECT_KINDS = ['road', 'water_main', 'power_line', 'site_preparation', 'school', 'village_upgrade'] as const;
+export const PROJECT_KINDS = ['road', 'water_main', 'power_line', 'site_preparation', 'school', 'village_upgrade', 'village_clearance'] as const;
 export type ProjectKind = (typeof PROJECT_KINDS)[number];
+/** The projects that act on an area's village floor, priced per m²; an area has one at a time. */
+export const VILLAGE_PROJECTS: readonly ProjectKind[] = ['village_upgrade', 'village_clearance'];
 export const PRIORITIES = ['high', 'normal', 'low'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export interface Project {
   id: number; template: string; kind: ProjectKind;
   area: number; zone?: number; cells?: CellRuns;
-  m2?: number;                               // R22 (§5.6): the village floor an upgrade brings up to code
+  m2?: number;                               // R22 (§5.6): the village floor an upgrade brings up to code, or a clearance pulls down
+  people?: number; moved?: number;           // village-choice §3: the tenants a done clearance left without a room, and those found another first
   budget: number; spent: number;
   crew: number; workTotal: number; workDone: number; crewBank: number;
   priority: Priority; contract?: number;
   committed: YM; completed?: YM;
   stage: 'committed' | 'building' | 'stalled' | 'done' | 'cancelled';
-  waiting?: 'capacity' | 'finance' | 'mobilization' | 'frozen';   // frozen: a fall from grace (§5.8)
+  waiting?: 'capacity' | 'finance' | 'mobilization' | 'frozen' | 'rooms';   // frozen: a fall from grace (§5.8); rooms: its tenants have nowhere to go yet
   cofinanced?: true;                         // M5b (§5.8): paid by an investor; budget 0
 }
 export type TeamMode = 'pool' | 'dedicated';
@@ -152,7 +155,8 @@ export function compileFiscal(raw: { regimes: unknown; projects: unknown; teams:
     if ((r.kind === 'site_preparation') !== (pp.budget_per_cell !== undefined)) {
       throw new Error(`${r.id}: site preparation is priced per cell, every other project by budget`);
     }
-    if ((r.kind === 'village_upgrade') !== (pp.budget_per_m2 !== undefined)) throw new Error(`${r.id}: only a village upgrade is priced per m²`);
+    if (VILLAGE_PROJECTS.includes(r.kind) !== (pp.budget_per_m2 !== undefined)) throw new Error(`${r.id}: only a village project is priced per m²`);
+    if ((r.kind === 'village_clearance') !== (pp.no_build_months !== undefined)) throw new Error(`${r.id}: a village clearance, and only that, sets no_build_months`);
     return { id: r.id, name: nameOf(r, r.id), kind: r.kind, target };
   });
   const teams = list(raw.teams, 'teams').map((r): TeamTemplate => {
@@ -467,10 +471,10 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
       const ar = s.areas.find((x) => x.id === a.area);
       if (!ar || ar.access !== 'playable') throw new Error(`${t.id} needs a playable area`);
       area = ar.id; crew = pp.crew!;
-      if (t.kind === 'village_upgrade') {                  // R22 (§5.6): priced by the floor it brings up to code
-        if (F.projects.some((x) => x.kind === t.kind && x.area === area && liveProject(x))) throw new Error(`area ${area} already has a village upgrade under way`);
+      if (VILLAGE_PROJECTS.includes(t.kind)) {             // R22 (§5.6), village-choice §3: priced by the floor it covers
+        if (F.projects.some((x) => VILLAGE_PROJECTS.includes(x.kind) && x.area === area && liveProject(x))) throw new Error(`area ${area} already has a village project under way`);
         m2 = Math.min(pp.m2_max!, upgradableM2(s, area));
-        if (m2 < pp.m2_min!) throw new Error(`area ${area} has too little village floor to upgrade`);
+        if (m2 < pp.m2_min!) throw new Error(`area ${area} has too little village floor not up to code`);
         budget = pp.budget_per_m2! * m2;
       } else budget = pp.budget!;
     }
@@ -539,7 +543,7 @@ export function applyFiscalAction(s: GameState, p: SliceParams, fc: FiscalConten
  */
 export function commitCofinanced(s: GameState, p: SliceParams, fc: FiscalContent, template: string, area: number): Project {
   const t = fc.projects.find((x) => x.id === template);
-  if (!t || t.target !== 'area' || t.kind === 'village_upgrade') throw new Error(`${template} is not an area project template`);
+  if (!t || t.target !== 'area' || VILLAGE_PROJECTS.includes(t.kind)) throw new Error(`${template} is not an area project template`);
   const ar = s.areas.find((x) => x.id === area);
   if (!ar || ar.access !== 'playable') throw new Error(`${template} needs a playable area`);
   const pp = projectParams(p, t.id);

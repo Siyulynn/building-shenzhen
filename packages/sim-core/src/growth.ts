@@ -325,7 +325,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   for (const b of s.blocks) {
     const plot = s.villagePlots.find((v) => v.area === b.area);
     const villagers = s.pops.find((x) => x.area === b.area && x.kind === 'villager')?.size ?? 0;
-    if (!plot || plot.footprintM2 <= 0 || villagers <= 0) continue;
+    if (!plot || plot.footprintM2 <= 0 || villagers <= 0 || s.date < (plot.noBuildUntil ?? 0)) continue;
     const want = (induced.get(b.area) ?? 0) * (1 - G.services.formal_share) * G.village_shops.m2_per_job;
     const stock = sumM2(b, (c) => building(c) && isVillageShop(c));
     const era = b.cohorts[0]?.era ?? 0;

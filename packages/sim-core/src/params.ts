@@ -451,7 +451,8 @@ function validateWorksParams(w: WorksParams): void {
 /** A project template's numbers (§5.6). Site preparation has budget_per_cell and crew_per_cell instead of budget and crew. */
 export interface ProjectParams {
   budget?: number; budget_per_cell?: number;
-  budget_per_m2?: number; m2_max?: number; m2_min?: number;   // R22 (§5.6): a village upgrade, by the floor it covers
+  budget_per_m2?: number; m2_max?: number; m2_min?: number;   // R22 (§5.6): a village project, by the floor it covers
+  no_build_months?: number; rehouse?: boolean; scrutiny_per_100?: number;   // village-choice §3: a clearance's ban on rebuilding; homes first; petitions per 100 people put out
   crew?: number; crew_per_cell?: number;
   work_months: number; maint_rate_year: number; forex_usd?: number;
   road_km?: number; water_m3_day?: number; power_kw?: number;
@@ -813,6 +814,8 @@ function validateFiscalParams(p: SliceParams): void {
       : perCell ? !(t.budget_per_cell! >= 0 && t.crew_per_cell! > 0) : !(t.budget! >= 0 && posInt(t.crew))) {
       throw new Error(`params: projects.${id} needs budget and a whole crew, budget_per_cell and crew_per_cell, or budget_per_m2, crew and whole m2_min <= m2_max`);
     }
+    if (t.no_build_months !== undefined && !(Number.isInteger(t.no_build_months) && t.no_build_months >= 0)) throw new Error(`params: projects.${id}.no_build_months must be a whole number of months`);
+    if (t.scrutiny_per_100 !== undefined && !(t.scrutiny_per_100 >= 0)) throw new Error(`params: projects.${id}.scrutiny_per_100 must be >= 0`);
     if (!posInt(t.work_months)) throw new Error(`params: projects.${id}.work_months must be a positive integer`);
     if (!(t.maint_rate_year >= 0)) throw new Error(`params: projects.${id}.maint_rate_year must be >= 0`);
     for (const k of ['forex_usd', 'road_km', 'water_m3_day', 'power_kw', 'school_places', 'staff', 'service_per_place_month'] as const) {

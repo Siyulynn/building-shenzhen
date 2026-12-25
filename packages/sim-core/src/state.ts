@@ -232,7 +232,8 @@ export interface GameState {
   areas: SliceArea[];
   pops: PopGroup[];
   blocks: BlockStock[];
-  villagePlots: { area: number; footprintM2: number }[];
+  /** `noBuildUntil` (village-choice §3): after a clearance villagers start no floor before this month. */
+  villagePlots: { area: number; footprintM2: number; noBuildUntil?: YM }[];
   labour: LabourMarket;
   housing: HousingMarket[];
   migration: MigrationState;

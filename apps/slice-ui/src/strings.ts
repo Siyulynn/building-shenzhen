@@ -145,10 +145,14 @@ export const STAGE: Readonly<Record<string, L>> = {
   committed: l('已立项', 'Committed'), building: l('施工中', 'Building'), stalled: l('停工', 'Stalled'),
   done: l('完工', 'Done'), cancelled: l('取消', 'Cancelled'),
 };
+export const VILLAGE_CHOICE: Readonly<Record<string, L>> = {
+  'project.village_upgrade': l('改造村屋', 'Improve it'), 'project.village_clearance': l('直接清拆违建', 'Clear it now'),
+  'project.village_rehousing': l('先安置，再清拆', 'Rehouse first, then clear'),
+};
 export const WAITING: Readonly<Record<string, L>> = {
   capacity: l('等施工力量', 'waiting for crews'), finance: l('等资金', 'waiting for money'),
   mobilization: l('等进场', 'mobilising'), frozen: l('冻结', 'frozen'),
-  paused: l('已暂停', 'paused'), access: l('道路未通', 'no road access'),
+  rooms: l('等空房', 'waiting for rooms'), paused: l('已暂停', 'paused'), access: l('道路未通', 'no road access'),
 };
 
 // ---- R5: the planning map (§11.2) ----
@@ -389,14 +393,24 @@ export const T = {
   trustRule: l('信任归零后再有考核不过，就会被召回，游戏结束。', 'If a failed review leaves trust at zero, you are recalled and the game ends.'),
   trustPassFail: l('考核通过 / 未通过', 'Review passed / failed'),
   lastWarning: l('最后警告：下一次考核再不通过，你们就会被召回，游戏结束。', 'Last warning: fail the next review and you are recalled. The game ends.'),
-  villageUpgrade: l('村屋改造', 'Village upgrade'),
   villageUncoded: l('未达标的村屋面积', 'Village floor not up to code'),
-  upgradeHint: l('为村屋加装水管、排水和消防通道，使其合法，违建比例会真正下降。村民仍会继续加建。',
-    'Adds water, drains and fire lanes so the floor becomes legal and the illegal share really falls. Villagers keep building.'),
-  upgradeLive: l('改造进行中', 'Upgrade under way'), upgradeQueued: l('已加入本季计划', 'Queued for this quarter'),
+  villageTitle: l('这个村怎么办', 'What to do with the village'), villageDecide: l('决定这个村怎么办', 'Decide what to do with this village'),
+  villageLeave: l('什么都不做：村民照旧加建，房租不受影响，但违建越多，上面查得越紧。',
+    'Do nothing: villagers keep adding cheap rooms, but the more of them are illegal, the harder the province looks.'),
+  villageImproveEffect: l('加装水管、排水和消防通道，违建变合法。没人搬走，以后每年要付维护费。',
+    'Adds water, drains and fire lanes, so the rooms become legal. Nobody moves. You pay upkeep every year.'),
+  villageClearEffect: l('人失去住处。便宜、快，但他们会上访，附近房租会涨。', ' people lose their room. Cheap and quick, but they petition and rents nearby rise.'),
+  villageRehouseReady: l('先让租客搬进够得着的空房，再拆。现在的空房够住。', 'Tenants move to other rooms in reach first, then it is cleared. There are enough rooms now.'),
+  villageRehouseWait: l('现在还缺住处的人数：', 'People with nowhere to go yet:'),
+  villageNeedRooms: l('要等有了足够的空房才拆。可以划宿舍用地来加快。', 'Clearing waits until there are enough rooms. Zone dormitories to speed it up.'),
+  villageLostRoom: l('上次清拆失去住处的人', 'Lost their room in the last clearing'), villageMoved: l('上次清拆前安置的人', 'Rehoused before the last clearing'),
+  villageBan: l('禁止加建至', 'No new building until'),
+  villageHint: l('只涉及村里违规加建的房间，村民自己的老屋不动。价格和安置办法是游戏设定，并非史实记录。',
+    "This covers only rooms added outside the rules. The villagers' own houses stay. Prices and rehousing are game rules, not records."),
+  upgradeQueued: l('已加入本季计划', 'Queued for this quarter'),
   upgradeTooLittle: l('这里的违建太少，不值得立项。', 'Too little illegal floor here for a project.'),
-  upgradePointer: l('清查只是暂时压住数字。想真正降下来，请到“人口”面板做村屋改造。',
-    'A sweep only hides the number for a while. To lower it for good, fund a village upgrade in the Population panel.'),
+  upgradePointer: l('清查只是暂时压住数字。想真正降下来，请到“人口”面板处理村里的违建。',
+    'A sweep only hides the number for a while. To lower it for good, deal with the village in the Population panel.'),
   repayLoan: l('提前还款', 'Repay early'),
   repayHint: l('提前还款会减少以后每年的还本付息，用的是可用于项目的钱。', 'Repaying early lowers every later payment. It uses money for projects.'),
   repayQueued: l('已加入本季还款计划', 'Repayment queued'),
@@ -841,7 +855,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 /** Every table above, for the tests: each entry has an en and a zh. */
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
-  VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
+  VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,

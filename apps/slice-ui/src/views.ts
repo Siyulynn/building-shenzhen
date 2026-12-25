@@ -4,7 +4,7 @@
  * and never re-derive them. main.ts only renders what these return.
  */
 import {
-  FEN, FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
+  FEN, FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, clearanceTrial, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
@@ -618,15 +618,25 @@ export function trustView(s: GameState, slice: Slice) {
   const R = slice.params.review, trust = secretaryStanding(s);
   return { trust, pass: R.standing_pass, fail: R.standing_fail, last: trust - R.standing_fail <= R.recall_at };
 }
-/** R22 (§5.6): the village upgrade an area can take now. */
+/** village-choice §2: what the city can do about an area's illegal village floor, besides nothing. */
 export const VILLAGE_UPGRADE = 'project.village_upgrade';
-export const upgradeM2 = (s: GameState, slice: Slice, area: number) =>
-  Math.min(slice.params.projects[VILLAGE_UPGRADE]?.m2_max ?? 0, upgradableM2(s, area));
-export function upgradeView(s: GameState, slice: Slice, area: number) {
-  const m2 = upgradeM2(s, slice, area);
-  return { all: upgradableM2(s, area), m2, cost: projectCost(slice, VILLAGE_UPGRADE, 0, m2).yuan,
-    enough: m2 >= (slice.params.projects[VILLAGE_UPGRADE]?.m2_min ?? Infinity),
-    live: s.fiscal.projects.find((x) => x.template === VILLAGE_UPGRADE && x.area === area && liveProject(x)) };
+export const VILLAGE_CHOICES = [VILLAGE_UPGRADE, 'project.village_clearance', 'project.village_rehousing'] as const;
+/** The floor a village project would cover in an area now. */
+export const villageProjectM2 = (s: GameState, slice: Slice, template: string, area: number) =>
+  Math.min(slice.params.projects[template]?.m2_max ?? 0, upgradableM2(s, area));
+const trials = new WeakMap<GameState, Map<number, { people: number; unplaced: number }>>();
+export function villageView(s: GameState, slice: Slice, area: number) {
+  const all = upgradableM2(s, area), ban = s.villagePlots.find((v) => v.area === area)?.noBuildUntil;
+  const choices = VILLAGE_CHOICES.filter((id) => slice.params.projects[id]).map((id) => {
+    const m2 = villageProjectM2(s, slice, id, area), pp = slice.params.projects[id]!;
+    return { id, m2, cost: projectCost(slice, id, 0, m2).yuan, months: pp.work_months, enough: m2 >= pp.m2_min!, clears: pp.no_build_months !== undefined, rehouse: pp.rehouse === true };
+  });
+  const clearing = choices.find((c) => c.clears && c.enough), of = trials.get(s) ?? new Map<number, { people: number; unplaced: number }>();
+  trials.set(s, of);
+  if (clearing && !of.has(area)) of.set(area, clearanceTrial(s, slice.params, area, clearing.m2, slice.tick.network));
+  const here = s.fiscal.projects.filter((x) => x.area === area && (VILLAGE_CHOICES as readonly string[]).includes(x.template));
+  return { all, choices, trial: clearing ? of.get(area) : undefined, live: here.find(liveProject),
+    last: here.filter((x) => x.stage === 'done').at(-1), ban: ban !== undefined && ban > s.date ? ban : undefined };
 }
 export function leadersView(s: GameState, slice: Slice) {
   return {
@@ -1351,7 +1361,7 @@ export interface InspectorView {
   /** R11.1: an unzoned cell's frontage if it were zoned now, so scouting does not read "no access" beside a road. */
   prospectiveFrontage?: { depth: number; max: number };
   share?: CellShare; areaShare?: number;
-  zoneFloorM2?: number; villageFloorM2?: number;
+  zoneFloorM2?: number; villageFloorM2?: number; villageArea?: number;   // the area whose village it is
   jobs: { filled: number; posted: number }; beds: { occupants: number; beds: number };
   site?: L; route?: L;
   /** R13: a built or in-progress structure on this cell, so the inspector reads as a structure, not "not zoned". */
@@ -1425,7 +1435,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
     if (p) v.prospectiveFrontage = { depth: p.depth, max: slice.startNetwork.maxFrontageDepth };
   }
   if (share) { v.share = share; v.areaShare = utilityShare(s, z?.area ?? areaId); }
-  if (areaId && village > 0) v.villageFloorM2 = village;
+  if (areaId && village > 0) { v.villageFloorM2 = village; v.villageArea = areaId; }
   const label = site && distinctSiteName(site, v.area);
   if (label) v.site = label;
   if (route) v.route = place(route.name);
