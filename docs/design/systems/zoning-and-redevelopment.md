@@ -1,6 +1,6 @@
 # System spec: zoning, land release and redevelopment
 
-**v0.3 · Approved 2026-12-25, steps 1 and 2 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
+**v0.3 · Approved 2026-12-25, steps 1, 2 and 3 built.** What changed from the draft, and the order to build in, is in [What was agreed](#what-was-agreed). This spec owns campaign zone profiles, physical capacity, edits, release and the zoning tutorial. The [opening rules](phase1-slice.md) describe the legacy behaviour. [Construction](buildings-and-construction.md) owns buildings, [city building](city-building.md) owns the shared controls, [finance](fiscal-and-macro.md) owns the books and [village choice](village-choice.md) governs village land. Read household effects with [population and needs](population-and-needs.md) and [the implemented rules](needs-and-mood.md).
 
 **The mayor plans the neighbourhood. The city decides what gets built.** A designation can change in a turn. Installed infrastructure, buildings, commitments and land rights survive a change of plan.
 
@@ -28,7 +28,7 @@ Where the text below differs, this section wins.
 |---|---|---|---|
 | 1 · Built | A block panel to read: plan, what stands there, room left and what holds it back. The game plays exactly as before. | Read a block | Z2's records |
 | 2 · Built | Change a block's shape and density, and draw parks. | Lizhi Park · Make it denser | Z1, Z3 |
-| 3 | Change a block's use: turn factory floor into shops. | Change its use | Z5's physical rights, Z6b's conversion |
+| 3 · Built | Change a block's use, split it, and turn factory floor into shops. | Change its use | Z5's physical rights, Z6b's conversion |
 | 4 | Offices, hotels and warehouses in zones, with a cap. | — | The offices branch |
 | 5 | Sell land, from 1988. | An offer | Z5's valuation, Z6a |
 
@@ -41,7 +41,7 @@ Not scheduled: Z4, and Z6b's clearing with compensation.
 - `GameState.landTier` lists the cells prepared for low or high. A block's limit counts the lower of its plan and what each cell was prepared for, so a denser plan alone adds nothing.
 - `zoneBuiltM2` counts the floor on a block's land, whoever's plan it was built under. Removing a block and drawing it again no longer empties it.
 - An older save has no records. Its floor is placed on loading and the panel says the places are estimates. Prepared tiers come from the blocks themselves, because a block with prepared land could never be raised.
-- Power, fees and shop trade still go by the zone a firm was built in (§2.2). That stays true in step 2, which keeps a built block whole. Step 3 has to move them to the land before a block with buildings can be split or change its use.
+- Power, fees and shop trade still go by the zone a firm was built in (§2.2). That stayed true in step 2, which keeps a built block whole. Step 3 splits built blocks, so it moves the zone id with the land (below).
 - The panel only reads in this step. `Modify plan`, the three overlays, the profiles and stable site IDs come with the steps that need them.
 
 **As built in step 2** (`works.ts`, `orders.ts`, `zones.ts`; `apps/slice-ui/src/change-block.ts`; still save version 15, every new field is optional):
@@ -52,6 +52,17 @@ Not scheduled: Z4, and Z6b's clearing with compensation.
 - **Lizhi Park.** The municipal card only promises the park. A December 1981 notice opens the tool, Old Liang outlines the orchard, and the player draws it or doesn't. `event.lizhi_park_opens` names the park and pays its standing when an open park covers most of the orchard. Old saves keep the park the event gave them.
 - **Lessons.** `parks`, `park-gate` (its works wait for a road), `park-open` and `denser` (a full block that could go denser now).
 - `works.park`, `works.retrofit_built` and the opening event's effects are guesses, marked so in `params/slice.yaml`.
+
+**As built in step 3** (`packages/sim-core/src/change-use.ts`; `apps/slice-ui/src/change-block.ts`; still save version 15):
+
+- **One action.** `change_use { zone, use, housing?, runs?, convert? }`. Without `runs` it covers the whole block. With them, those hectares become a new block (its id is `nextZoneId`). `runs` with the block's own use only splits it. Parks, civic and protected blocks refuse, and so do hectares with works under way. It needs the gate of the use it sets.
+- **What stands goes with its land.** On a split, a firm joins the side that holds most of its floor, and independent builders' floor moves hectare by hectare. Power, fees and shop trade read the zone id, so they follow.
+- **Plan only.** ¥0. Every building stays and every firm runs on. New building follows the new plan.
+- **Move the factories out** (`convert`, only to shops). Each open factory goes to prepared industrial land with room, its own area first. The city pays `works.convert.move_yuan_per_m2` at the month's building price, due the next month. The firm is shut until its new hall is built. The old hall counts once, as shops being fitted out for at least `works.convert.shop_months`. Dormitories stay, tax holidays don't restart, and factories still being built stay. It refuses with `no_room_to_move` or `nothing_to_convert`. A stopped move is not offered: the order can be taken back only before the quarter ends.
+- **The screen** asks how much, then what, then shows both prices with neither chosen. It also shows how much more shop floor customers could fill and what the shop blocks can still hold, because converting more than that leaves shops empty.
+- **Lesson.** `convert` appears when customers could fill at least 5,000 m² more shops and the shop blocks have room for under half of it, and outlines the nearest factory block whose firms can all move. The scripted city keeps so much shop land that it never appears there.
+- **Measured** on the scripted city of January 1988 (seed 1). Moving all of a 70-hectare block costs ¥37.6M against ¥29M in hand, and a year later leaves 825 firms open instead of 1,034. Twelve hectares cost ¥9.6M. There the factories reopened after 5 months and the shops after 12, because independent builders wait behind other work. The card therefore gives a range: the fitting-out time alone, up to the time today's builders need for everything under way plus this (`queueMonths`, 21 months there). Later orders can still push it past that.
+- **Known simplifications.** Fitting out counts as full construction value in output. The price and both times are guesses, marked so in `params/slice.yaml`. The conversion of Shangbu's factories into an electronics market is only a lead (`precedent.cluster.huaqiangbei_electronics`), so no text in the game states it.
 
 ---
 

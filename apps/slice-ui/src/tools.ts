@@ -3,7 +3,7 @@
  * PlayerActions the gesture queues, with a preview. map.ts only turns pointer events into gestures; main.ts sends the
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
-import {
+import { splittable,
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
@@ -14,19 +14,20 @@ import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, ty
 export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, villageProjectM2 } from './views.js';
+import { makesZone, actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, villageProjectM2 } from './views.js';
 
 export const TOOLS = ['select', 'road', 'bus', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 /** `shape` is opened from a block's panel, not from the rail. */
-export type Tool = (typeof TOOLS)[number] | 'shape';
+export type Tool = (typeof TOOLS)[number] | 'shape' | 'change';
 /** The tools that build: off while a card interrupts the quarter, and after the end. */
-export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus', 'shape'];
+export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus', 'shape', 'change'];
 export interface ToolOptions {
   use: LandUse; planOnly: boolean; facility: string;
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
   shape?: { zone: number; mode: 'add' | 'trim' };   // zoning-and-redevelopment §4.4: the block being reshaped
+  change?: { zone: number; use?: LandUse; housing?: HousingFor; part?: CellRuns };   // zoning-and-redevelopment §4.3: the block, its new use, and the part marked (absent: all of it; empty: none marked yet)
   pace?: WorksPace;         // R9 (§5.6): absent = normal
   stops?: readonly number[]; fleet?: number;   // traffic-and-logistics §3.2: the bus line being drawn
 }
@@ -85,7 +86,7 @@ export function answeredCardCost(x: Session): number {
 }
 export function queuedBudget(x: Session): number {
   const p = x.queue.length ? queueEstimate(x) : undefined;
-  const queueCost = p?.ok ? p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
+  const queueCost = p?.ok ? p.relocation + p.orders.reduce((n, o) => n + o.budget + o.compensation, 0) : 0;
   // R13: answers are not the queue: they change without x.queue, so this part stays outside the WeakMap cache
   // R22 (§5.6): area projects and early repayments also spend the money for projects
   const other = x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount
@@ -169,11 +170,12 @@ export function tryActions(x: Session, actions: PlayerAction[], area: number, ce
   if (!p.ok) return refusedBy(x, p);
   const preview = summarize(p.orders, area, cells, note);
   if (p.placements.length) preview.placements = p.placements;
+  preview.compensation += p.relocation;
   return { kind: 'actions', actions, preview };
 }
 
 /** The id the next queued create_zone will get (§11.1). */
-const nextQueuedZone = (x: Session) => x.state.nextZoneId + x.queue.filter((a) => a.type === 'create_zone').length;
+const nextQueuedZone = (x: Session) => x.state.nextZoneId + x.queue.filter(makesZone).length;
 
 /** A zone and, unless Plan only, its servicing (§11.2). */
 function zonePlan(x: Session, o: ToolOptions, a: PlayerAction & { type: 'create_zone' }): Plan {
@@ -221,7 +223,8 @@ export function roadWaypoints(a: XY, b: XY): [number, number][] {
 
 /** A zone's cells once this turn's changes to its shape are applied. */
 function shapeNow(x: Session, z: { id: number; runs: CellRuns }): CellRuns {
-  const edits = x.queue.flatMap((a) => (a.type === 'edit_zone' && a.zone === z.id && (a.add || a.remove) ? [a] : []));
+  const edits = x.queue.flatMap((a) => (a.type === 'edit_zone' && a.zone === z.id && (a.add || a.remove) ? [a]
+    : a.type === 'change_use' && a.zone === z.id && a.runs ? [{ remove: a.runs } as { add?: CellRuns; remove?: CellRuns }] : []));
   if (!edits.length) return z.runs;
   const { grid } = x.state, cells = new Set(cellsOfRuns(z.runs, grid));
   for (const a of edits) {
@@ -263,11 +266,22 @@ function shapePlan(x: Session, o: NonNullable<ToolOptions['shape']>, from: XY, t
     kept ? { zh: `${kept}${S.SHAPE.stay.zh}`, en: `${kept} ${S.SHAPE.stay.en}` } : undefined);
 }
 
+/** The hectares of a block a drag marks for a change of use (§4.3); a refusal says why none did. */
+export function markPart(x: Session, zone: number, part: CellRuns, from: XY, to: XY): { runs: CellRuns } | { what: L } {
+  const { grid } = x.state, W = grid.width, z = x.state.zones.find((q) => q.id === zone);
+  const own = new Set(z ? cellsOfRuns(shapeNow(x, z), grid) : []), free = new Set(cellsOfRuns(splittable(x.state, zone), grid));
+  const [ax, bx] = [Math.min(from[0], to[0]), Math.max(from[0], to[0])], [ay, by] = [Math.min(from[1], to[1]), Math.max(from[1], to[1])];
+  const hit = [...own].filter((c) => { const cx = c % W, cy = Math.floor(c / W); return cx >= ax && cx <= bx && cy >= ay && cy <= by; });
+  if (!hit.length) return { what: S.CHANGE.notHere };
+  const ok = hit.filter((c) => free.has(c));
+  return ok.length ? { runs: runsOfCells([...new Set([...cellsOfRuns(part, grid), ...ok])].sort((a, b) => a - b), W) } : { what: S.CHANGE.busy };
+}
+
 /** The zones a gesture can name: the state's and those queued this turn, with their runs. */
 function zonesNow(x: Session): { id: number; runs: CellRuns }[] {
   const ids = queuedZoneIds(x.state, x.queue);
   return [...x.state.zones.map((z) => ({ id: z.id, runs: shapeNow(x, z) })),
-    ...x.queue.flatMap((a, k) => (a.type === 'create_zone' ? [{ id: ids.get(k)!, runs: a.runs }] : []))];
+    ...x.queue.flatMap((a, k) => (makesZone(a) ? [{ id: ids.get(k)!, runs: a.runs! }] : []))];
 }
 
 /** The queued action (latest first) that covers a cell, if any. */
@@ -409,6 +423,12 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
       return tryActions(x, [{ type: 'commit_works', zone: z.id, cells: runsOfCells(cells, s.grid.width) }], playableAreaOf(s, cells[0]!));
     }
     case 'erase': return erasePlan(x, g.to);
+    case 'change': {
+      if (!o.change) return { kind: 'none' };
+      const m = markPart(x, o.change.zone, o.change.part ?? [], g.from, g.to);
+      return 'what' in m ? refused(m.what) : { kind: 'actions', actions: [{ type: 'change_use', zone: o.change.zone, use: o.change.use ?? 'industrial', runs: m.runs }],
+        preview: { ...summarize([], fromArea, cellsOfRuns(m.runs, s.grid).length), note: S.CHANGE.picked } };
+    }
     case 'shape': return o.shape ? shapePlan(x, o.shape, g.from, g.to) : { kind: 'none' };
   }
 }

@@ -189,6 +189,8 @@ export type PlayerAction =
   | { type: 'set_permit_regime'; regime: PermitRegime }
   | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
   | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
+  // zoning-and-redevelopment §4.3: a new plan for a block, or for the part named in `runs`; `convert` pays its factories to move
+  | { type: 'change_use'; zone: number; use: LandUse; housing?: HousingFor; runs?: CellRuns; convert?: true }
   | { type: 'remove_zone'; zone: number }
   | { type: 'rename_zone'; zone: number; name: LocalizedString | null }
   // M4 (§5.6): owned by the finance step

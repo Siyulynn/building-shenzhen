@@ -8,7 +8,7 @@ import type { Session } from './controller.js';
 import { queueFeedback, type Placement } from './placement.js';
 import { busesNow, type Plan, type XY } from './tools.js';
 import type { BusInk } from './map.js';
-import {
+import { makesZone,
   USE_COLOR, constraintContext, floorSpread, groundRgba, isBuildable, overlayRgba, villageFloors, zoneName,
   type GroundPhoto, type HistoricalPlan, type OverlayLayer, type RGBA,
 } from './views.js';
@@ -41,7 +41,7 @@ export function zonesRgba(s: GameState, slice: Slice): Uint8ClampedArray {
 function actionCells(s: GameState, queue: readonly PlayerAction[], actions: readonly PlayerAction[], placements: readonly Placement[]): number[] {
   const zoneRuns = new Map(s.zones.map((z) => [z.id, z.runs]));
   let next = s.nextZoneId;
-  for (const a of queue) if (a.type === 'create_zone') zoneRuns.set(next++, a.runs);
+  for (const a of queue) if (makesZone(a)) zoneRuns.set(next++, a.runs!);
   const out = placements.flatMap(p => p.path?.map(c => cellIndex(...c, s.grid)) ?? []);
   for (const a of actions) {
     if (a.type === 'create_zone') { out.push(...cellsOfRuns(a.runs, s.grid)); if (!queue.includes(a)) zoneRuns.set(next++, a.runs); }
@@ -51,7 +51,10 @@ function actionCells(s: GameState, queue: readonly PlayerAction[], actions: read
       if (a.cells) out.push(...cellsOfRuns(a.cells, s.grid));
       else { const o = s.worksOrders.find((q) => q.id === a.order); if (o?.placement) out.push(o.placement.cell); }
     } else if (a.type === 'edit_zone') out.push(...cellsOfRuns([...(a.add ?? []), ...(a.remove ?? [])], s.grid));
-    else if (a.type === 'remove_zone') { const r = zoneRuns.get(a.zone); if (r) out.push(...cellsOfRuns(r, s.grid)); }
+    else if (a.type === 'change_use') {
+      out.push(...cellsOfRuns(a.runs ?? zoneRuns.get(a.zone) ?? [], s.grid));
+      if (a.runs && !queue.includes(a)) zoneRuns.set(next++, a.runs);
+    } else if (a.type === 'remove_zone') { const r = zoneRuns.get(a.zone); if (r) out.push(...cellsOfRuns(r, s.grid)); }
   }
   return [...new Set(out)];
 }

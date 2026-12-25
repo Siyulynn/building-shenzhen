@@ -269,6 +269,9 @@ works:                                   # R2 municipal works orders (buildings-
     all_out: { units: 0.55, money: 1.6 }
   service: { units_per_cell: 40, yuan_per_cell: 18000 }   # project.site_preparation: 10 crew × 4 months; budget_per_cell
   retrofit_built: 1.15                    # zoning-and-redevelopment §4.2: a denser upgrade under standing buildings, times one on empty land. A guess
+  # zoning-and-redevelopment §4.3. Guesses: half of what a new factory costs (construction.cost_per_m2), the firm pays the
+  # rest; fitting out shops takes less than building them (growth.build_months, 6) and must stay below it
+  convert: { move_yuan_per_m2: 60, shop_months: 4 }
   # zoning-and-redevelopment §3.3. Guesses: ¥6,000 a hectare is near the ¥150,000 the 24-hectare Lizhi Park cost as an
   # event; staff and upkeep per person served (needs.leisure.per_park_cell, 500) are the park facility's
   park:    { units_per_cell: 8, yuan_per_cell: 6000, staff_per_cell: 0.6, upkeep_per_cell_month: 25 }

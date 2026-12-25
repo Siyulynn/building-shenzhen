@@ -141,7 +141,7 @@ function checkPlaceable(s: GameState, cells: readonly number[], except?: number,
   }
 }
 
-function setCells(s: GameState, z: Zone, cells: readonly number[]): void {
+export function setCells(s: GameState, z: Zone, cells: readonly number[]): void {
   z.runs = runsOfCells(cells, s.grid.width);
   z.cellCount = cells.length;
   z.area = majorityArea(s, cells);
@@ -166,7 +166,7 @@ export function checkHigh(s: GameState, cells: readonly number[], avenueAt?: Ave
 }
 
 /** Who a zone houses (needs-and-mood §4): only a residential zone chooses. */
-function checkHousing(h: unknown, use: LandUse): HousingFor | undefined {
+export function checkHousing(h: unknown, use: LandUse): HousingFor | undefined {
   if (h === undefined) return undefined;
   if (!(HOUSING_FOR as readonly unknown[]).includes(h)) throw new Error(`unknown housing ${String(h)}`);
   if (use !== 'residential') throw new Error('only a residential zone chooses who it houses');

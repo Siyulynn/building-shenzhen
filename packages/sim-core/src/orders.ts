@@ -3,6 +3,7 @@
  * monthly work inside the construction pool, and the preview. Orders are paid as their work is done, through the
  * ledger, at one yuan-per-unit rate per order: the cost of k more units is round(rate × (unitsDone + k)) − spent.
  */
+import { applyChangeUse } from './change-use.js';
 import {
   PRIORITIES, addObligation, buildPrices, cityPrices, liveProject, moneyForProjects, payProject, post, projectFunds, type Priority,
 } from './fiscal.js';
@@ -872,7 +873,12 @@ export function worksHooks(wc: WorksContent | undefined): Pick<TickStep, 'act' |
   if (!wc) return {};
   return {
     avenueAt: avenueAt(wc),
-    act: (s, a) => { if (!isWorksAction(a)) return false; applyWorksAction(s, wc, a); return true; },
+    act: (s, a) => {
+      if (a.type === 'change_use') { applyChangeUse(s, a, wc, avenueAt(wc)); return true; }
+      if (!isWorksAction(a)) return false;
+      applyWorksAction(s, wc, a);
+      return true;
+    },
     afterAction: (s, a) => {
       if (a.type === 'edit_zone' || a.type === 'remove_zone') syncWorksToZones(s, wc);
     },
@@ -887,7 +893,8 @@ export interface WorksEstimate {
   byClass?: Partial<Record<LandCoverClass, number>>;   // a service order's cells by land-cover class, with the layer
   crewPerMonth: number; months: number;     // at full pace: the per-cell/per-front cap a month
 }
-export type WorksPreview = { ok: true; orders: WorksEstimate[] }
+/** `relocation`: what changes of use (zoning §4.3) owe the factories they move, next month. */
+export type WorksPreview = { ok: true; orders: WorksEstimate[]; relocation: number }
   | { ok: false; error: string; code?: ValidationCode; meta?: ValidationMeta };
 
 /**
@@ -905,7 +912,8 @@ export function previewWorks(s: GameState, w: WorksParams, actions: readonly Pla
   const views = network ? spatialViews(c, network) : undefined;
   const forex = (id: number) => c.fiscal.ledger.filter((l) => l.ref === `works.${id}` && l.account === 'forex')
     .reduce((n, l) => n - l.amount, 0);
-  return { ok: true, orders: c.worksOrders.filter((o) => o.id >= s.nextOrderId).map((o): WorksEstimate => ({
+  const relocation = c.fiscal.obligations.filter((o) => o.id >= s.fiscal.nextId.obligation && o.createdBy?.startsWith('change_use.')).reduce((n, o) => n + o.perMonth, 0);
+  return { ok: true, relocation, orders: c.worksOrders.filter((o) => o.id >= s.nextOrderId).map((o): WorksEstimate => ({
     order: o.id, kind: o.kind,
     cells: o.kind === 'service' ? c.cellWorks.filter((x) => x.order === o.id).length : o.kind === 'road' ? o.path!.length : 1,
     bridges: o.path?.filter((p) => p.bridge).length ?? 0,

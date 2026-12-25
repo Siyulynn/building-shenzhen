@@ -148,7 +148,7 @@ export function previewOrders(x: Session, actions: readonly PlayerAction[]) {
   if (!base.ok) return base;
   const { result, feedback } = replay(x, [...x.queue, ...actions]);
   if (!result.ok) return result;
-  return { ok: true as const, orders: result.orders.slice(base.orders.length),
+  return { ok: true as const, relocation: result.relocation - base.relocation, orders: result.orders.slice(base.orders.length),
     placements: actions.flatMap((_, i) => feedback.get(x.queue.length + i) ?? []) };
 }
 

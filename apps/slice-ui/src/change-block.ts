@@ -3,13 +3,14 @@
  * the plan the map tools would make, so its price is sim-core's own and queuing it is applyPlan.
  */
 import {
-  cellsOfRuns, cloneState, INTENSITIES, landTiers, liveOrder, parkCells, setLandTier, type Intensity, type PlayerAction, type Zone,
+  applyTurnAction, cellsOfRuns, cloneState, commercialTargetM2, conversionQuote, developableLand, inducedServiceJobs, moneyForProjects, zoneRoomM2, INTENSITIES, landTiers, liveOrder, parkCells, setLandTier, type ChangeUseContent, type ConversionQuote,
+  type GameState, type HousingFor, type Intensity, type LandUse, type PlayerAction, type Slice, type Zone,
 } from '@sz/sim-core';
 import { blockView } from './block-view.js';
 import type { Session } from './controller.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
-import { tryActions, type Plan } from './tools.js';
+import { queuedBudget, tryActions, type Plan, type ToolOptions } from './tools.js';
 import { actionLabel, gateLock, isGrowthUse, zoneName } from './views.js';
 
 const rank = (k: Intensity | undefined) => INTENSITIES.indexOf(k ?? 'standard');
@@ -81,3 +82,55 @@ export function groundOffers(x: Session, zone: number): GroundOffer[] {
 /** The works already under way on a block. */
 export const worksOn = (x: Session, zone: number) => x.state.worksOrders.filter((o) => o.kind === 'service' && o.zone === zone && liveOrder(o))
   .map((o) => ({ label: S.orderKind(o), done: o.unitsDone, total: o.unitsTotal, waiting: o.waiting }));
+
+// ---- another use (§4.3) ----
+
+export interface UseQuote {
+  hectares: number;
+  plan?: Plan;                      // absent until there is something to order
+  move?: Plan;                      // only for shops, on a block with open factories
+  quote?: ConversionQuote;
+  tooDear: boolean;
+  shops: { wanted: number; room: number };   // m² of shops customers could still fill, and room left in the shop blocks
+}
+export const cityContent = (slice: Slice): ChangeUseContent => ({ params: slice.params, network: slice.startNetwork,
+  ...(slice.tick.buildable ? { buildable: slice.tick.buildable } : {}) });
+
+/** Shop floor the city's customers could still fill (b&c §13.3), and the room its shop blocks have for more. */
+export function shopDemand(s: GameState, slice: Slice): { wanted: number; room: number } {
+  const p = slice.params, G = p.growth;
+  if (!G) return { wanted: 0, room: 0 };
+  const land = developableLand(s, cityContent(slice), G);
+  const stock = s.blocks.flatMap((b) => b.cohorts).filter((c) => c.archetype === 'shop_market' && c.builder === 'private' && c.stage !== 'demolished').reduce((n, c) => n + c.m2, 0);
+  return { wanted: Math.max(0, commercialTargetM2(inducedServiceJobs(s, p), G) - stock),
+    room: s.zones.filter((z) => z.use === 'commercial' && !z.protected).reduce((n, z) => n + zoneRoomM2(s, z, land.get(z.id) ?? 0, G), 0) };
+}
+
+/** Both ways to give a block, or the part marked on it, another use: the plan alone, and moving its factories out for shops. */
+export function useQuote(x: Session, o: NonNullable<ToolOptions['change']>): UseQuote | undefined {
+  const z = zoneOf(x, o.zone);
+  if (!z) return undefined;
+  const all = !o.part || cellsOfRuns(o.part, x.state.grid).length === z.cellCount, hectares = all ? z.cellCount : cellsOfRuns(o.part!, x.state.grid).length;
+  const out: UseQuote = { hectares, tooDear: false, shops: shopDemand(x.state, x.slice) };
+  if (!o.use || !hectares) return out;
+  const change: PlayerAction = { type: 'change_use', zone: z.id, use: o.use, ...(o.housing ? { housing: o.housing } : {}), ...(all ? {} : { runs: o.part! }) };
+  if (!all || !sameUse(z, o.use, o.housing)) out.plan = tryActions(x, [change], z.area, hectares);
+  if (o.use !== 'commercial') return out;
+  const s = cloneState(x.state);
+  try { for (const a of [...x.queue, ...(all && o.use === z.use ? [] : [change])]) applyTurnAction(s, a, x.steps); } catch { return out; }
+  const quote = conversionQuote(s, all ? z.id : s.zones.at(-1)!.id, cityContent(x.slice));
+  if (!quote?.firms) return out;
+  out.quote = quote;
+  out.move = tryActions(x, [{ ...change, convert: true }], z.area, hectares);
+  out.tooDear = out.move.kind === 'actions' && queuedBudget(x) + quote.yuan > moneyForProjects(x.state, x.slice.params);
+  return out;
+}
+
+/** The uses a block may be given, and why one is closed. */
+export const useChoices = (x: Session, zone: number): { use: LandUse; housing?: HousingFor; current: boolean; lock?: L }[] =>
+  ([{ use: 'industrial' }, { use: 'residential' }, { use: 'residential', housing: 'family' }, { use: 'commercial' }] as { use: LandUse; housing?: HousingFor }[])
+    .filter((c) => !c.housing || x.slice.params.households?.families).map((c) => {
+      const lock = gateLock(x.state, x.slice, `zone.${c.use}`), z = zoneOf(x, zone);
+      return { ...c, current: !!z && sameUse(z, c.use, c.housing), ...(lock ? { lock } : {}) };
+    });
+export const sameUse = (z: Zone, use: LandUse | undefined, housing?: HousingFor) => z.use === use && (z.housing ?? 'workers') === (housing ?? 'workers');

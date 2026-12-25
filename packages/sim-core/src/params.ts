@@ -400,6 +400,8 @@ export interface WorksParams {
   service: CellWorksParams; road: CellWorksParams; bridge: CellWorksParams;
   /** zoning §4.2: an upgrade under standing buildings costs this many times one on empty land; absent = 1 */
   retrofit_built?: number;
+  /** zoning §4.3: what the city pays a factory to move, per m² of its hall, and the months its old hall takes to open as shops; absent = nobody moves */
+  convert?: { move_yuan_per_m2: number; shop_months: number };
   /** zoning §3.3: laying out a hectare of park, and what it costs to keep; absent = the player can't lay out parks */
   park?: CellWorksParams & { staff_per_cell: number; upkeep_per_cell_month: number };
   roads?: { classes: Record<RoadClass, RoadClassParams> };   // R8d (§5.12): absent = every road a street, no capacity
@@ -431,6 +433,9 @@ function validateWorksParams(w: WorksParams): void {
     }
   }
   if (w.retrofit_built !== undefined && !(w.retrofit_built >= 1)) throw new Error('params: works.retrofit_built must be >= 1');
+  if (w.convert !== undefined && !(w.convert.move_yuan_per_m2 >= 0 && whole(w.convert.shop_months, 1))) {
+    throw new Error('params: works.convert needs move_yuan_per_m2 >= 0 and whole shop_months >= 1');
+  }
   if (w.park !== undefined && !(whole(w.park.units_per_cell, 1) && whole(w.park.yuan_per_cell, 0) && w.park.staff_per_cell >= 0 && w.park.upkeep_per_cell_month >= 0)) {
     throw new Error('params: works.park needs whole units_per_cell >= 1 and yuan_per_cell >= 0, staff_per_cell and upkeep_per_cell_month >= 0');
   }

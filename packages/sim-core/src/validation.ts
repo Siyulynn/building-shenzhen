@@ -36,6 +36,8 @@ export type ValidationCode =
   | 'cell_is_park'
   | 'park_kind_fixed'
   | 'nothing_to_upgrade'
+  | 'nothing_to_convert'
+  | 'no_room_to_move'
   | 'cell_protected_site'
   | 'bus_stops_count'
   | 'bus_stop_off_road'

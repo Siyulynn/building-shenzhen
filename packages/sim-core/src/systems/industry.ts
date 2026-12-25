@@ -20,7 +20,7 @@ export interface FirmOffer {
 export type FirmSite = { premises: 'new_factory'; area: number; zone: number } | { premises: 'existing'; area: number };
 
 /** A firm archetype's numbers: an investor card's, or the organic firm's (b&c §13.3). */
-const archetypeParams = (p: SliceParams, id: string): { dorm_beds_per_job: number; build_months: number; ramp_months: number;
+export const archetypeParams = (p: SliceParams, id: string): { dorm_beds_per_job: number; build_months: number; ramp_months: number;
   tax_holiday_months?: number } => {
   const G = p.growth;
   const stream = [G?.industrial, G?.collective, G?.commercial].find((x) => x?.archetype === id);
