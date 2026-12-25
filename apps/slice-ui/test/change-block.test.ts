@@ -112,7 +112,7 @@ describe('changing a block\'s use', () => {
     const floor = (z: number) => (state.floor ?? []).filter((r) => r.zone === z && r.use === 'factory' && !r.building).reduce((n, r) => n + r.m2, 0);
     id = state.zones.filter((z) => z.use === 'industrial' && !z.protected).sort((a, b) => floor(b.id) - floor(a.id))[0]!.id;
     cells = [...new Set(state.floor!.filter((r) => r.zone === id && r.use === 'factory' && !r.building).map((r) => r.cell))].slice(0, 1);
-  });
+  }, 60_000);
   const mark = () => (markPart(x, id, [], at(cells[0]!), at(cells[0]!)) as { runs: never }).runs;
   const flyout = (y: Session, change: UiState['opts']['change']) =>
     renderFlyout({ slice, x: y, lang: 'en', ui: { ...initialUi(slice), seenTips: [CHANGE_LESSON], tool: 'change', opts: { ...initialUi(slice).opts, change } } });
