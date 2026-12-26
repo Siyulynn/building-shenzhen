@@ -4,13 +4,17 @@
 # the game sells one kind of goods, so its price rises by the mean of the two (design_note).
 # building: what the city's works cost. 1984 and 1985 are the yearbook's cost of a finished square metre, all buildings,
 # over the year before. No such figure was found from 1986 on, so those years take the cost-of-living index (design_note).
+# living_space: square metres a person in the year, from the statistics book. New family flats grow with it
+# (needs-and-mood.md §4). No figure of the same kind was found from 1986 on, so flats keep the last size (design_note).
 # The years before 1984 leave `building` out: the first chapter was tuned on fixed building prices (chapters.md §4).
 - from: 1980-01
   food: 108.3
   clothing: 100
   daily_goods: 100.3
   services: 100.7
+  living_space: 6.6
   claims:
+    - { id: phase2.municipal.sez.living_space.1980, use: calibration_target }
     - { id: phase2.cpi.food.1980, use: calibration_target }
     - { id: phase2.cpi.clothing.1980, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1980, use: calibration_target }
@@ -20,7 +24,9 @@
   clothing: 99.2
   daily_goods: 101.3
   services: 101.6
+  living_space: 6.84
   claims:
+    - { id: phase2.municipal.sez.living_space.1981, use: calibration_target }
     - { id: phase2.cpi.food.1981, use: calibration_target }
     - { id: phase2.cpi.clothing.1981, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1981, use: calibration_target }
@@ -30,7 +36,9 @@
   clothing: 98.8
   daily_goods: 99.1
   services: 108.7
+  living_space: 8.17
   claims:
+    - { id: phase2.municipal.sez.living_space.1982, use: calibration_target }
     - { id: phase2.cpi.food.1982, use: calibration_target }
     - { id: phase2.cpi.clothing.1982, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1982, use: calibration_target }
@@ -40,7 +48,9 @@
   clothing: 96.6
   daily_goods: 98.3
   services: 100.9
+  living_space: 8.6
   claims:
+    - { id: phase2.municipal.sez.living_space.1983, use: calibration_target }
     - { id: phase2.cpi.food.1983, use: calibration_target }
     - { id: phase2.cpi.clothing.1983, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1983, use: calibration_target }
@@ -51,7 +61,9 @@
   daily_goods: 100.1
   services: 119.3
   building: 117.8
+  living_space: 9.35
   claims:
+    - { id: phase2.municipal.sez.living_space.1984, use: calibration_target }
     - { id: phase2.cpi.food.1984, use: calibration_target }
     - { id: phase2.cpi.clothing.1984, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1984, use: calibration_target }
@@ -64,7 +76,9 @@
   daily_goods: 105.9
   services: 117.2
   building: 108.7
+  living_space: 9.35
   claims:
+    - { id: phase2.municipal.sez.living_space.1985, use: calibration_target }
     - { id: phase2.cpi.food.1985, use: calibration_target }
     - { id: phase2.cpi.clothing.1985, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1985, use: calibration_target }

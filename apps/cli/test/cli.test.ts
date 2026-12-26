@@ -61,16 +61,16 @@ describe('M6a: the CLI', () => {
     const { a } = analyse(slice, { ...o, policy: 'historical_prologue' }, claims, bands);
     const { c2 } = a.checks;
     expect(a.checks.c3.passed).toBe(22);
-    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: -802, tight: true, close: true });
-    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 9972 });
+    expect(c2.years[0]).toMatchObject({ minMonth: parseYM('1980-10'), minMoneyForProjects: -801, tight: true, close: true });
+    expect(c2.loan.years[1]).toMatchObject({ graceInterest: 144000, repayment: 0, lineService: 9790 });
     const eligible = c2.loan.years.flatMap((y) => y.months);
     expect(eligible).toHaveLength(32);
     expect(formatYM(eligible[0]!.date)).toBe('1981-05');
     expect(eligible.filter((m) => m.difference < 0)).toHaveLength(12);
-    expect(c2.loan.worst).toMatchObject({ date: parseYM('1981-10'), difference: -498547 });
+    expect(c2.loan.worst).toMatchObject({ date: parseYM('1981-10'), difference: -508953 });
     expect(c2).toMatchObject({ result: 'pass', everyYear: true, loan: { squeezed: true } });
     const html = reportHtml(a, 0);
-    for (const text of ['-802', '1980-10', '-498,547', 'First contract: on_time']) expect(html).toContain(text);
+    for (const text of ['-801', '1980-10', '-508,953', 'First contract: on_time']) expect(html).toContain(text);
     expect(exitFindings(a.checks)).toContain('C2 PASS');
   }, 20_000);
   it('does not promote a pending end-of-run card, an acknowledgement or missing years into evidence', () => {

@@ -81,7 +81,7 @@ describe('the price', () => {
   });
 
   it('falls with the free land builders can use instead', () => {
-    const s = needy(copy(base)), cells = lot(s, homes, 1), before = landQuote(s, homes, cells, w)!;
+    const s = needy(copy(base), 56000), cells = lot(s, homes, 1), before = landQuote(s, homes, cells, w)!;
     needy(s, 10000);
     const after = landQuote(s, homes, cells, w)!;
     expect(before.demand).toBeLessThan(1);

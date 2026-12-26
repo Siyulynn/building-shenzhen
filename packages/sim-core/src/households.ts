@@ -12,7 +12,7 @@ import type { StartNetwork } from './sites.js';
 import { joinedPeople } from './newLand.js';
 import type { GameState, PopGroup } from './state.js';
 import type { TickContext } from './step.js';
-import { groupFor, labourForce, leave, trimEmployed } from './systems/common.js';
+import { bedM2, groupFor, labourForce, leave, trimEmployed } from './systems/common.js';
 
 export interface LifeStages { smallChildren: number; pupils: number; adults: number }
 
@@ -39,7 +39,7 @@ const isFlatKind = (k: PopKind): k is FlatKind => (FLAT_KINDS as readonly PopKin
 /** An area's family flats: the beds in completed `state_flats` floor, and the people in the kinds that live there. */
 export function flatBeds(s: GameState, area: number, p: SliceParams): { beds: number; people: number } {
   const b = s.blocks.find((x) => x.area === area);
-  const m2 = b ? b.cohorts.reduce((n, c) => n + (c.stage === 'completed' && c.archetype === 'state_flats' ? c.m2 : 0), 0) : 0;
+  const m2 = b ? b.cohorts.reduce((n, c) => n + (c.stage === 'completed' && c.archetype === 'state_flats' ? bedM2(c) : 0), 0) : 0;
   return { beds: Math.floor(m2 / p.housing.m2_per_bed.state_flats),
     people: s.pops.reduce((n, g) => n + (g.area === area && isFlatKind(g.kind) ? g.size : 0), 0) };
 }

@@ -178,8 +178,10 @@ function moveCohorts(s: GameState, from: number, to: number, r: { use: FloorUse;
     const take = Math.min(left, c.m2);
     left -= take;
     if (take === c.m2) { c.zone = to; continue; }
-    b.cohorts.push({ ...c, m2: take, zone: to });
+    const extra = c.extraM2 ? Math.round(c.extraM2 * take / c.m2) : 0;
+    b.cohorts.push({ ...c, m2: take, zone: to, ...(c.extraM2 ? { extraM2: extra } : {}) });
     c.m2 -= take;
+    if (c.extraM2) c.extraM2 -= extra;
   }
 }
 

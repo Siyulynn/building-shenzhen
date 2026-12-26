@@ -1955,3 +1955,27 @@ Spending over revenue, historical script, seed 1:
 **What it shows.** From 1984 to 1991 the city's average falls from 1.22 to 1.04, against 0.87 in the record, so about half of the overspending was the count. The rest is real. In 1979 and 1980 the row gets worse: the real budget spent far more than its own revenue, and the game covers that gap with bank loans.
 
 **Left alone.** Repayments stay in; without them too, 1984 to 1991 averages 0.96. The national note leaves out state debt payments but says nothing of a city's bank loans. The checkpoint bands of 1979 to 1983 keep the old count, because the opening is tuned to it and fails its 1979 and 1980 bands without the loans.
+
+## Roomier flats (2026-12-26)
+
+**What was wrong.** The 1987 city had 21% less floor than the record. The zone's housing went from 4.8 to 9.9 m² a person between 1979 and 1987; the game's homes stayed near 7, because every family flat took 14 m² a person for good.
+
+**Changes.** New family flats grow with the record's living space a person, up to 1.42 times by 1984 (`needs-and-mood.md` §4). The space is sourced; giving its growth to new flats only is a design choice. The city's monthly share for its own flats goes from 2% to 1.5% of the money for projects, a fit, because larger flats took seed 1's 1983 spending just over its bound (1.204 of 1.2035).
+
+`npm run drift`, historical script, seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Floor space, 1979 = 100, 1983 | 376 | 308 | 320 |
+| Floor space, 1979 = 100, 1985 | 804 | 629 | 671 |
+| Floor space, 1979 = 100, 1987 | 1,198 | 952 | 1,027 |
+| People, 1979 = 100, 1991 | 1,678 | 1,665 | 1,645 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,246 | ¥12,455 |
+| Pupils per 100 registered residents, 1991 | 21.0 | 17.7 | 16.3 |
+| Spending over revenue, 1991 | 89% | 109% | 114% |
+
+1987 floor is 1,010 to 1,030 on seeds 1 to 4 (seeds 1 and 4 had 952). The 1983 bounds: all four seeds pass all 22; seed 4 failed the spending one before. The average gap over all rows stays where it was (12.0 on seed 1 from 11.7, 12.3 on seed 4 from 11.9), because the 1991 pupils and spending rows get a little worse.
+
+**Tried and dropped.** Factories bringing 1.5 or 2 times the dormitory beds: 1987 floor didn't move, since work units then build fewer. Flats 1.8 times as large from 1986: 1,060 to 1,070, but no source gives such a size.
+
+**Still off.** 14% of the 1987 floor. The game has about 11 m² a person of workplaces and public buildings, and the record 14.

@@ -70,6 +70,7 @@ export interface Cohort { era: number; use: FloorUse; stage: Stage; legality: Le
   crewBank?: number;                       // pool crew units banked toward its next month of work (M4, §5.6)
   firm?: number;                           // the firm whose factory or dormitory this is, until completion
   builder?: OrganicBuilder;                // R3 (b&c §13.3): an organic cohort's builder; absent: BUILDER_OF[archetype]
+  extraM2?: number;                        // of a family flat's m²: what makes it roomier than the opening's, and so adds no beds (needs-and-mood §4)
   zone?: number }                          // R3: the zone an organic cohort was built in, kept if the zone is edited
 /** R3 (b&c §13.3): who built an organic cohort. Private and work-unit builds draw on the pool; village ones never do. */
 export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city' | 'organisation'   // the last two: family flats (needs-and-mood §4)

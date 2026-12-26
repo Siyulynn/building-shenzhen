@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, fiscalFlows, isPowerStation, powerImportMaxKw,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, newFlatM2, fiscalFlows, isPowerStation, powerImportMaxKw,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, newcomerGain, sweepActive, zoneFrontage,
   landMarket, saleCells, type LandMarket,
   type Intensity, type Slice, type StartSite,
@@ -589,7 +589,7 @@ export function renderFlyout(v: View): string {
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
     const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' || ui.opts.use === 'civic' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
     // needs-and-mood §4: a residential zone is for workers or for families; organisations and the city pay for family flats
-    const forWhom = ui.opts.housing ?? 'workers', perPerson = cityFlatCostPerM2(v.x.state, slice.params) * slice.params.housing.m2_per_bed.state_flats;
+    const forWhom = ui.opts.housing ?? 'workers', perPerson = cityFlatCostPerM2(v.x.state, slice.params) * newFlatM2(v.x.state, slice.params);
     const homes = ui.opts.use !== 'residential' || !slice.params.households?.families ? '' : `<div class="muted">${t(S.T.housingFor)}</div>
       <div class="opts">${HOUSING_FOR.map((k) => `<button data-act="housingFor" data-for="${k}" class="${forWhom === k ? 'sel' : ''}"
         title="${esc(k === 'family' ? `${t(S.T.flatsHint)} ${t(S.T.flatCost)}: ${yuan(perPerson)}` : t(S.T.dormHint))}">${t(S.HOUSING_FOR[k]!)}</button>`).join('')}</div>
