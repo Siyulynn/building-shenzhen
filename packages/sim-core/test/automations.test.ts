@@ -124,6 +124,27 @@ describe('Track 3 standing automations', () => {
     checkLedger(onState, rOn.state);
   });
 
+  it('never builds a power station faster than its own schedule', () => {
+    const run = (auto: boolean) => {
+      const s = initial();
+      post(s, 'grant', 'general', 20_000_000, 'test.fund');
+      s.fiscal.balances.forex += 1_000_000;
+      s.crew.push({ team: 'team.test', crew: 2_000, from: s.date });
+      const roads = new Set(slice.startNetwork.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells)), W = s.grid.width;
+      for (const attach of roads) for (const cell of [attach + 1, attach - 1, attach + W, attach - W]) {
+        const t = cloneState(s);
+        try { applyTurnAction(t, { type: 'place_structure', kind: 'power_station', cell: [cell % W, Math.floor(cell / W)], attach: [attach % W, Math.floor(attach / W)] }, STEPS); } catch { continue; }
+        applyTurnAction(t, { type: 'set_auto_crews', enabled: auto }, STEPS);
+        const r = step(t, [], new Rng(1), STEPS);
+        if (r.status === 'advanced') return r.state.worksOrders[0]!.unitsDone;
+      }
+      throw new Error('no site for a station');
+    };
+    const own = run(false);
+    expect(own).toBeGreaterThan(0);
+    expect(run(true)).toBe(own);
+  });
+
   it('persists all three standing policies cleanly through saveGame/loadGame', () => {
     const s = initial();
     applyTurnAction(s, { type: 'set_auto_power', enabled: true, maxBudgetShare: 0.25 }, STEPS);

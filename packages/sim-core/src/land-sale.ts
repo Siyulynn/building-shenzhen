@@ -129,6 +129,18 @@ function auctionOdds(P: LandSaleParams, mid: number, demand: number) {
   };
 }
 
+/** Whether anyone would buy this kind of land now, before any lot is chosen (§3.4). `own` is a lot's room builders get for free today. */
+export interface LandMarket { wantedM2: number; freeM2: number; demand: number; buyers: 'set_price' | 'auction' | 'none' }
+export function landMarket(s: GameState, use: 'commercial' | 'residential', w: LandSaleContent, own = 0): LandMarket | undefined {
+  const P = params(w);
+  if (!P || !w.params.growth) return undefined;
+  const { wanted, free } = market(s, use, w), demand = Math.min(1, wanted / Math.max(1, free + own));
+  // a lot's price scales the same way in all three figures, so whether one would sell doesn't depend on where it is
+  const fail = auctionOdds(P, P.auction_yuan_per_m2 * demand, demand).none(P.opening_yuan_per_m2);
+  return { wantedM2: Math.floor(wanted), freeM2: Math.floor(free + own), demand,
+    buyers: purseNow(s, P) <= 0 || fail > 0.95 ? 'none' : P.auction_yuan_per_m2 * demand >= P.agreed_yuan_per_m2 ? 'set_price' : 'auction' };
+}
+
 /** The value of a lot (§3.4): the record's prices, moved by building prices, the plan, the neighbourhood and demand. */
 export function landQuote(s: GameState, zone: number, cells: readonly number[], w: LandSaleContent): LandQuote | undefined {
   const z = s.zones.find((q) => q.id === zone), P = params(w), G = w.params.growth;

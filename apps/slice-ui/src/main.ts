@@ -520,6 +520,7 @@ function render(): void {
   const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
   if (cellFold && cellOpen) cellFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
+  const held = document.activeElement?.closest<HTMLElement>('#drawer, #flyout') ? sameControl(document.activeElement as HTMLElement) : '';
   show('rail', renderRail(v));
   show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer ? '' : renderFlyout(v));
   if (inCity) {
@@ -542,6 +543,7 @@ function render(): void {
     const nextBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
     if (nextBody) nextBody.scrollTop = prevDrawerScroll;
   }
+  if (held) document.querySelector<HTMLElement>(held)?.focus({ preventScroll: true });   // a slider keeps the keyboard while it is moved
   lastDrawer = ui.drawer;
   show('tutorial', tut && !ui.selected && review === null ? renderTutorial(v) : '');
   applyTutorialFocus(tut?.target);
@@ -630,11 +632,17 @@ function renderMenus(): void {
 /** The menus are drawn afresh on every change: give the keyboard back the button it was on, and the scroll its place. */
 function keepFocus(draw: () => void): void {
   const at = document.activeElement as HTMLElement | null;
-  const box = at?.closest('#mainmenu, .menu-modal'), scroll = document.querySelector('.dossier-body')?.scrollTop ?? 0;
-  const same = at?.dataset.act ? Object.entries(at.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v ?? '')}"]`).join('') : '';
+  const box = at?.closest('#mainmenu, .menu-modal'), same = box && at?.dataset.act ? sameControl(at) : '', scroll = document.querySelector('.dossier-body')?.scrollTop ?? 0;
   draw();
   document.querySelector('.dossier-body')?.scrollTo(0, scroll);
-  if (box && same) (document.querySelector<HTMLElement>(`#${box.id} ${same}`))?.focus({ preventScroll: true });
+  if (same) document.querySelector<HTMLElement>(same)?.focus({ preventScroll: true });
+}
+
+/** A selector for the same control after its panel is drawn again; empty for one without a name of its own. */
+function sameControl(at: HTMLElement): string {
+  const box = at.closest('[id]:not(input):not(button)');
+  if (!box || !(at.dataset.act || at.dataset.ui)) return '';
+  return `#${box.id} ${Object.entries(at.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v ?? '')}"]`).join('')}`;
 }
 
 /** R13 C1: switch guidance without touching the run; the choice is stored as the default for new games. */
@@ -872,6 +880,14 @@ document.addEventListener('click', (e) => {
       map.centerOn([[gx, gy]], innerWidth * 0.66, innerHeight * 0.56, 12);
       break;
     }
+    case 'showLot': {
+      const at: [number, number] = [Number(d.x), Number(d.y)];
+      ui.tool = 'select'; draft = null; ui.drawer = null; ui.selected = { x: at[0], y: at[1] };
+      if (inCity) { locate(at); break; }
+      map.ensureBuildView();
+      map.centerOn([at], innerWidth * 0.5, innerHeight * 0.5, 12);
+      break;
+    }
     case 'mapFitOld': map.frame('old'); return;
     case 'mapFitBasin': map.frame('basin'); return;
     case 'mapExample': map.frame('example'); return;
@@ -989,13 +1005,10 @@ document.addEventListener('click', (e) => {
       let next = x;
       let boosted = 0;
       for (const w of rows) {
-        if (w.cancelling || w.crewDefault <= 0) continue;
-        const target = Math.min(w.crewMax, w.crewDefault * 4);
-        if (w.crew < target) {
-          next = { ...next, queue: next.queue.filter((a) => !(a.type === 'set_works_crews' && a.order === w.id)) };
-          next = enqueue(next, { type: 'set_works_crews', order: w.id, crews: target });
-          boosted++;
-        }
+        if (w.boost === undefined) continue;
+        next = { ...next, queue: next.queue.filter((a) => !(a.type === 'set_works_crews' && a.order === w.id)) };
+        next = enqueue(next, { type: 'set_works_crews', order: w.id, crews: w.boost });
+        boosted++;
       }
       x = next;
       if (boosted > 0) ui.toast = T.boostAllQueued;

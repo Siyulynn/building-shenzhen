@@ -69,7 +69,7 @@
   padding:7px 10px;
   pointer-events:auto;
 }
-#overlay .atlas-key[open] > summary { color:var(--paper); background:var(--maroon); }
+#right-hud #overlay .atlas-key[open] > summary { color:var(--paper); background:var(--maroon); }
 #overlay .atlas-key section {
   margin-top:4px;
   width:min(310px, 83vw);

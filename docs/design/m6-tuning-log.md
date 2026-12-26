@@ -1629,3 +1629,9 @@ Playtesting and a 1979–1991 fiscal audit showed that the city ended 1991 with 
 - **1979–1983 calibration preserved:** `historical_prologue` (seed 1) passes all 22/22 bands, `r12-design-plan.test.ts` passes 9/9, and `chapters.test.ts` passes all 22 tests including 1984–1987 spending-to-revenue `[0.75, 1.25]` (110%, 111%, 120%, 84%).
 - **Aggressive solvency:** `aggressive` finishes 1991 at ¥0.68M reserve (down from ¥55.2M), creating genuine late-1980s financing and land-sale pressure.
 
+**Corrections, after review** (2026-12-26). The table above was measured before the fiscal pass in the same change. `npm run drift` now gives, for 1991: people 1,432, temporary share 50%, spending over revenue 99%, output per person ¥12,974 (+15%, was +8% before this work), industry and construction 49%, services 49%, floor area 1,876, pay ¥461 (+6%), electricity 1,953 kWh. Three statements above no longer hold:
+- `baseline_scale` stays at 1.12 from 1988. It does not rise to 1.22.
+- The aggressive run's ¥0.68M is land money. Its general cash ends 1991 at zero, on short loans.
+- Pupils now count children who reach a school place, 5.4 against the record's 21.0. The 20.2 counted all children of school age.
+
+The second playtest round changes no golden run: the scripts use no standing orders and sell no land.

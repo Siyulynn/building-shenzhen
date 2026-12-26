@@ -18,7 +18,7 @@ import {
 import { orderMonth, workArea, type WorksContent } from '../orders.js';
 import { allocateFreight, freightEvents, freightNetwork, materialBudgets, materialDemands } from '../freight.js';
 import type { SliceParams } from '../params.js';
-import { liveOrder, type WorksOrder } from '../works.js';
+import { isPowerStation, liveOrder, type WorksOrder } from '../works.js';
 import { cloneState, type Cohort, type GameState } from '../state.js';
 import { modifierFactor } from '../modifiers.js';
 import type { TickContext } from '../step.js';
@@ -282,6 +282,7 @@ export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent
       if (left <= 0 || !j.order) continue;
       const o = j.order;
       if (o.paused || !liveOrder(o)) continue;
+      if (o.placement && isPowerStation(o.placement.kind)) continue;   // R8c: a station has had its month's work above
       const usable = month.usable(o);
       if (usable <= 0) continue;
       const extraCap = month.cap(o) * 3;

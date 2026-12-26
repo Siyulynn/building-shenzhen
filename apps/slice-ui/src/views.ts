@@ -31,7 +31,7 @@ const lv = (l: L, v: string): L => ({ zh: `${l.zh} ${v}`, en: `${l.en} ${v}` });
 const joinL = (xs: readonly L[], sep: string): L => ({ zh: xs.map((x) => x.zh).join(sep), en: xs.map((x) => x.en).join(sep) });
 export const yuan = (x: number) => {
   const r = Math.round(x);
-  return `¥${(Object.is(r, -0) ? 0 : r).toLocaleString('en-US')}`;
+  return `${r < 0 ? '−' : ''}¥${Math.abs(r).toLocaleString('en-US')}`;
 };
 export const num = (x: number) => {
   const r = Math.round(x);
@@ -605,7 +605,8 @@ export function ledgerView(s: GameState, slice: Slice) {
     recurring: v.recurring, projects: v.projects, forexUsd: v.importAccessUSD, borrowing: v.borrowingCapacity,
     balances: { ...s.fiscal.balances },
     obligations: Object.entries(v.obligationsByKind).map(([k, x]) => ({ label: S.OBLIGATION[k] ?? raw(k), value: x })),
-    loans: v.loans.map((l) => ({ id: l.id, kind: S.LOAN_KIND[l.kind] ?? raw(l.kind), outstanding: l.outstanding,
+    settledLoans: v.loans.filter((l) => l.outstanding <= 0).length,
+    loans: v.loans.filter((l) => l.outstanding > 0).map((l) => ({ id: l.id, kind: S.LOAN_KIND[l.kind] ?? raw(l.kind), outstanding: l.outstanding,
       next: l.schedule.filter((e) => e.date >= s.date).slice(0, 4).map((e) => ({ at: formatYM(e.date), principal: e.principal, interest: e.interest })) })),
     regime: named(slice.tick.fiscal?.regimes, s.fiscal.regime) ?? raw(s.fiscal.regime),
   };
@@ -1894,6 +1895,8 @@ export interface WorkRow {
   done: number; total: number; spent: number; budget: number;
   crew: number; crewDefault: number; crewMax: number;    // R11.2/R13: this order's cap and the drawer's choices
   crewPerCell?: number; crewReachable?: number;          // R13 B2: a service order's per-cell step and reached cells
+  ownPace?: true;                                         // R8c: a power station keeps its own schedule, whatever crews it has
+  boost?: number;                                         // the crews `Boost all` would set; absent when more crews change nothing
   crewPending?: boolean;                                  // R11.2: a new allocation is queued this turn
   cancelling: boolean;                                   // R11.2: a cancel is queued for this order
   compensation?: number;                                 // R11.2: land compensation owed by this order
@@ -1932,12 +1935,17 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
     const reachable = o.kind === 'service' && works ? orderReachableCells(s, o, views) : undefined;
     const defaultCrew = works ? orderCrewCap(s, o, works, views) : 0;
     const dirs = Math.max(1, reachable ?? 1);
+    const crew = crewsQueued.get(o.id) ?? o.crew ?? (reachable === 0 ? 0 : defaultCrew);
+    const crewMax = works ? Math.max(works.crew_per_front, works.crew_per_cell) * 10 * dirs : 0;
+    const ownPace = !!o.placement && isPowerStation(o.placement.kind);
+    // more crews help only an order that is at work and can use them
+    const boost = Math.min(crewMax, defaultCrew * 4);
+    const canBoost = !ownPace && !o.paused && o.waiting !== 'access' && reachable !== 0 && !cancelling.has(o.id) && defaultCrew > 0 && crew < boost;
     return {
       id: o.id, kind: S.orderKind(o), where: orderWhere(s, slice, o), stage: S.ORDER_STAGE[o.stage]!,
       ...(o.waiting ? { waiting: S.WAITING[o.waiting] ?? raw(o.waiting) } : {}), paused: o.paused, priority: o.priority,
       done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget,
-      crew: crewsQueued.get(o.id) ?? o.crew ?? defaultCrew, crewDefault: defaultCrew,
-      crewMax: works ? Math.max(works.crew_per_front, works.crew_per_cell) * 10 * dirs : 0,
+      crew, crewDefault: defaultCrew, crewMax, ...(ownPace ? { ownPace } : {}), ...(canBoost ? { boost } : {}),
       ...(o.kind === 'service' && works ? { crewPerCell: works.crew_per_cell, crewReachable: reachable } : {}),
       ...(crewsQueued.has(o.id) ? { crewPending: true } : {}), cancelling: cancelling.has(o.id),
       ...(compensation > 0 ? { compensation } : {}), ...(byClass && Object.keys(byClass).length ? { byClass } : {}),

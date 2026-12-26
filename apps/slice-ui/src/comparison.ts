@@ -55,9 +55,17 @@ export function comparisonView(s: GameState, slice: Slice): Comparison | undefin
   });
   const above = (k: 'nation' | 'shenzhen') => {
     const both = rows.filter((r) => r.more && r.now.you !== undefined && r.now[k] !== undefined);
-    return { met: both.filter((r) => r.now.you! >= r.now[k]!).length, of: both.length };
+    return { met: both.filter((r) => against(r, k)! >= 0).length, of: both.length };
   };
   return { year: years[count - 1]!, rows, above: { nation: above('nation'), shenzhen: above('shenzhen') } };
+}
+
+/** Above (1), level (0) or below (-1), judged on the figures as they are shown, so two equal figures never read as a gap. */
+export function against(r: Pick<ComparisonRow, 'unit' | 'digits' | 'now'>, k: 'nation' | 'shenzhen'): -1 | 0 | 1 | undefined {
+  const { you } = r.now, them = r.now[k];
+  if (you === undefined || them === undefined) return undefined;
+  if (show(r, you) === show(r, them)) return 0;
+  return you > them ? 1 : -1;
 }
 
 /** The chip's two values: how many of the comparable rows stand above each. */
@@ -94,9 +102,11 @@ export function renderComparison(s: GameState, slice: Slice, lang: Lang): string
   const t = (l: LocalizedString | undefined) => pick(l!, lang), c = comparisonView(s, slice);
   if (!c) return `<div class="muted">${t(S.T.cmpNotYet)}</div>`;
   const word = (r: ComparisonRow) => !r.more || r.now.you === undefined ? '' : (['nation', 'shenzhen'] as const).flatMap((k) => {
-    const v = r.now[k];
-    return v === undefined ? [] : [`<span class="${r.now.you! >= v ? 'up' : 'down'}">${r.now.you! >= v ? '▲' : '▼'} ${
-      t(k === 'nation' ? (r.now.you! >= v ? S.T.cmpAboveNation : S.T.cmpBelowNation) : (r.now.you! >= v ? S.T.cmpAboveShenzhen : S.T.cmpBelowShenzhen))}</span>`];
+    const d = against(r, k), nation = k === 'nation';
+    if (d === undefined) return [];
+    if (d === 0) return [`<span class="muted">= ${t(nation ? S.T.cmpLevelNation : S.T.cmpLevelShenzhen)}</span>`];
+    return [`<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${
+      t(nation ? (d > 0 ? S.T.cmpAboveNation : S.T.cmpBelowNation) : (d > 0 ? S.T.cmpAboveShenzhen : S.T.cmpBelowShenzhen))}</span>`];
   }).join(' ');
   const shown = (more: boolean) => (more ? SIDES : SIDES.filter((k) => k !== 'nation'));   // no national figure for what the city is like
   const row = (r: ComparisonRow) => `<details class="cmp${r.more ? '' : ' pair'}" data-key="cmp-${r.id}"><summary><span class="what">${t(r.name)}${r.unchecked ? '*' : ''}<small>${word(r)}</small></span>${

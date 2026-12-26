@@ -1019,6 +1019,16 @@ type DeficitOption = 'borrow_short' | 'use_land_money' | 'austerity';
 - **The preview:** gains cash, retained tax and new obligations, and stays pure.
 - **Determinism:** save, load and continue, and replay, with projects, contracts, loans and the deficit card. Input not changed.
 
+**Standing orders** (2026-12-26). Three optional fields of `PolicyLevers` let the city repeat a chore each month. All are off until the player turns them on, and an older save has none of them.
+
+| Order | Field | What it does each month |
+|---|---|---|
+| `set_auto_power` | `autoPower { enabled, maxBudgetShare }` | After the month's bills, buys imported power for the shortfall, counting power on order. Steps of 500 kW, or 100 kW when the budget allows less. Stops at the line's limit, or when the power bill reaches its share (0.01 to 0.80) of average revenue. Behind the `power.buy` gate |
+| `set_auto_repay` | `autoRepay { enabled, reserveMonths }` | Repays the dearest loans from project money above that many months (1 to 36) of bills due |
+| `set_auto_crews` | `autoCrews` | After every job has had its normal share, gives idle crews to works orders, up to three more times their cap. A power station gets none: it keeps its own schedule |
+
+The drawers quote what the month end will do, so a purchase already queued this turn counts. "Boost all" skips orders that are paused, have no road, or keep their own schedule.
+
 ### 5.7 Events, the SEZ chain, readiness and the first wave (M5a)
 M5 is built in two parts. **M5a** (this section) is the investor arc: the events step, the guaranteed first contract, the SEZ chain with its new origins and incentives, readiness and the first wave, Shekou's capture of lost investors, and the deal-maker's shortcut. **M5b** (§5.8) builds the rest of §12's M5 row on top of it: the review and the sweep, the climate value, the remaining events and prologue beats, the budget cards and the closing visit.
 

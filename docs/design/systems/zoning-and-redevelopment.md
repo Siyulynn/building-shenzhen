@@ -226,6 +226,8 @@ Display an **estimated range** for the selected vacant lot, using conservative a
 
 Post the funded premium once on binding settlement to the [municipal land account](fiscal-and-macro.md#5-land-finance), keyed by agreement ID. Record compensation, clearance and servicing separately once when incurred. Show net proceeds after these costs. `moneyForProjects` reads the ledger. Neither zoning, completion, occupancy nor reloading posts another receipt. Preserve any agreed ongoing fees through site references. Rent responds to actual supply, demand and household choices. An auction has no direct rent multiplier.
 
+**Who would buy now** (built 2026-12-26). `landMarket` answers this for a kind of land before any lot is chosen: the floor builders want in a year beside the room they already have for free. The answer is the same all over the city, because place moves the price and the opening bid together. The Budget drawer shows it for commercial and housing land, with the blocks that have a lot ready. The block panel shows it before the land is prepared, so nobody pays for works on land that won't sell.
+
 ---
 
 ## 4. Modifying, upgrading and converting existing zones
