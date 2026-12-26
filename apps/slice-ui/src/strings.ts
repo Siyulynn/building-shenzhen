@@ -1233,6 +1233,7 @@ export const CITY_VIEW = {
   planning: l('规划', 'Planning'),
   hint: l('建设时自动显示规划颜色。', 'Planning colours appear while you build.'),
   dismissHint: l('知道了', 'Got it'),
+  centreToBuild: l('将此处移至画面中心再建设', 'Centre the view here to build'),
   reasonTool: l('规划工具已显示规划图层', 'Plan shown for zoning'),
   reasonDraft: l('当前草案需要规划图层', 'Plan shown for draft'),
   reasonLesson: l('引导步骤已显示规划图层', 'Plan shown for lesson'),

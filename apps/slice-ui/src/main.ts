@@ -37,7 +37,7 @@ import { saleOffer } from './sell-land.js';
 import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
 import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
-import { PLACEMENT, SALE, T } from './strings.js';
+import { CITY_VIEW, PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
 import { NO_FILTERS, renderPlaceRows, type PlacesUi } from './places-view.js';
@@ -256,12 +256,19 @@ const handlers: MapHandlers = {
       render();
     }
   },
-  hover: (c, client) => {
+  hover: (c, client, away) => {
     cursor = client;
+    const note = $('hover'), far = !!away && x.mode === 'turn' && (!!editor || isBuildTool(ui.tool));
+    if (far) {
+      note.style.setProperty('--x', client.x + 'px');
+      note.style.setProperty('--y', client.y + 'px');
+      note.textContent = pick(CITY_VIEW.centreToBuild, lang);
+    } else if (note.classList.contains('away')) note.textContent = '';
+    note.classList.toggle('away', far);
     const moved = hoverCell?.x !== c?.x || hoverCell?.y !== c?.y;
     hoverCell = c ? { x: c.x, y: c.y } : null;
     if (editor && !moved) return;
-    $('hover').textContent = c ? hoverText(view(), c) : '';
+    if (!far) note.textContent = c ? hoverText(view(), c) : '';
     if (editor) { showTentative(c); return; }
     updateGhost();
     placePreview();
@@ -294,7 +301,7 @@ function suspendInput(): void {
   }
   activeMap().cancelDrag();
   activeMap().setGhost(null);
-  hoverCell = null; hoverPlan = null; $('hover').textContent = '';
+  hoverCell = null; hoverPlan = null; $('hover').textContent = ''; $('hover').classList.remove('away');
 }
 
 function activate(three: boolean): void {

@@ -19,7 +19,8 @@ export interface CityBorder {
 export interface Cell { x: number; y: number; area: number }
 export interface PointSample { x: number; y: number; time: number; frame: symbol; pointerType: string }
 export interface MapHandlers {
-  hover(cell: Cell | null, client: { x: number; y: number }): void;
+  /** `away`: the pointer is on the map but past the 3D view's detailed squares, so there is no cell to build on. */
+  hover(cell: Cell | null, client: { x: number; y: number }, away?: boolean): void;
   click(cell: Cell): void;
   point?(cell: Cell, sample: PointSample): void;
   interrupt?(): void;
