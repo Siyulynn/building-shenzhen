@@ -5,7 +5,7 @@
  */
 import { valuePerJob } from './common.js';
 import {
-  DEFICIT_CARD, DEFICIT_OPTIONS, LOAN_CARD, addObligation, baselineDue, borrowingCapacity, debtServiceAt,
+  DEFICIT_CARD, DEFICIT_OPTIONS, LOAN_CARD, addObligation, baselineDue, borrowingCapacity, customsLocalShare, debtServiceAt,
   drawConstructionCredit, grantFactor, isLive, landFeeRate, loanSchedule, moneyForProjects, obligationDue, post,
   regimeOf, takeConstructionLoan, type AccountId, type DeficitOption, type FiscalContent, type ObligationKind,
 } from '../fiscal.js';
@@ -127,11 +127,11 @@ export function finance(p: SliceParams, fc: FiscalContent) {
         if (fr) inputs += f.output * p.industry.by_ownership[f.ownership].export_share * fr.input_ratio;
       }
       const duty = inputs * C.input_rate + importsYuan(s, p) * C.import_rate;
-      revenue += post(s, 'customs', 'general', duty * P.collection_efficiency * C.local_share, 'customs');
+      revenue += post(s, 'customs', 'general', duty * P.collection_efficiency * customsLocalShare(r, s.date, C.local_share), 'customs');
     }
 
     // 2. what is due
-    const baseline = baselineDue(s, p);
+    const baseline = baselineDue(s, p, r);
     const lines: Line[] = [{ ref: 'baseline', kind: 'baseline', amount: baseline }];
     for (const o of F.obligations) if (isLive(o, s.date)) lines.push({ ref: o.createdBy, kind: o.kind, amount: obligationDue(o, s) });
     for (const l of F.loans) {

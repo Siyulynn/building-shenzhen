@@ -51,6 +51,13 @@
     - { from: 1979-01, factor: 1 }
     - { from: 1983-01, factor: 0.5 }
     - { from: 1984-01, factor: 0 }
+  customs_local_share:                   # customs duty is central revenue; SEZ rebate narrows after the early buildup
+    - { from: 1979-01, share: 0.5 }
+    - { from: 1984-01, share: 0.30 }
+    - { from: 1988-01, share: 0.24 }
+  baseline_scale:                        # municipal service scope widens modestly after 1988 plan-listing
+    - { from: 1979-01, factor: 1.0 }
+    - { from: 1988-01, factor: 1.05 }
   claims:
     - { id: phase1.fiscal.contracting_retain, use: fiscal_rule }
     - { id: phase1.fiscal.provincial_base.1982, use: fiscal_rule }

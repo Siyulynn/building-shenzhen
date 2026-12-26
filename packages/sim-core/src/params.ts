@@ -105,6 +105,7 @@ export interface SliceParams {
     county_base_revenue_per_month: number;
     county_base_obligations_per_month: number;
     admin_per_resident_month: number; police_per_present_month: number; sanitation_per_m2_month: number;
+    school_per_pupil_month?: number;         // fiscal-and-macro §6.1: per-pupil municipal education baseline; absent = 0
     collection_efficiency: number;
     reserve_months: number;
     forex: { retention_share: number; yuan_per_usd: number };
@@ -877,6 +878,9 @@ function validateFiscalParams(p: SliceParams): void {
   for (const k of ['provincial_base_grant_per_year', 'county_base_revenue_per_month', 'county_base_obligations_per_month',
     'admin_per_resident_month', 'police_per_present_month', 'sanitation_per_m2_month', 'reserve_months'] as const) {
     if (!(F[k] >= 0)) throw new Error(`params: fiscal.${k} must be >= 0`);
+  }
+  if (F.school_per_pupil_month !== undefined && !(F.school_per_pupil_month >= 0)) {
+    throw new Error('params: fiscal.school_per_pupil_month must be >= 0');
   }
   for (const k of ['collection_efficiency', 'austerity_max_cut', 'cancel_penalty'] as const) {
     if (!(F[k] >= 0 && F[k] <= 1)) throw new Error(`params: fiscal.${k} must be in [0, 1]`);

@@ -273,7 +273,7 @@ const HISTORICAL_LATER: MapPlan = {
   // the last street opens area 4's north side to the family zone there
   roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
-  utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
+  utilities: { headroom_jobs: 400, max_sources: 24, import_kw: 3000, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
   facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
 };
@@ -294,15 +294,18 @@ const HISTORICAL_THIRD: MapPlan = {
   ...HISTORICAL_LATER,
   zones: [
     { use: 'industrial', area: 10, cells: 60, from_turn: 36 }, { use: 'residential', area: 10, cells: 60, from_turn: 36 },
-    { use: 'commercial', area: 10, cells: 24, from_turn: 38 }, { use: 'residential', area: 10, cells: 60, from_turn: 39, housing: 'family' },
+    { use: 'industrial', area: 10, cells: 60, from_turn: 37 }, { use: 'commercial', area: 10, cells: 40, from_turn: 38 },
+    { use: 'residential', area: 10, cells: 60, from_turn: 39, housing: 'family' },
     { use: 'industrial', area: 10, cells: 60, from_turn: 41 }, { use: 'residential', area: 10, cells: 60, from_turn: 42 },
-    { use: 'industrial', area: 11, cells: 60, from_turn: 44 }, { use: 'residential', area: 11, cells: 60, from_turn: 44 },
-    { use: 'commercial', area: 10, cells: 30, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 47, housing: 'family' }],
+    { use: 'industrial', area: 11, cells: 60, from_turn: 43 }, { use: 'residential', area: 11, cells: 60, from_turn: 44 },
+    { use: 'industrial', area: 11, cells: 60, from_turn: 45 },
+    { use: 'commercial', area: 10, cells: 40, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 47, housing: 'family' }],
   roads: [...DESIGN_ROADS, ...FUTIAN_STREETS, HUANGGANG_ROAD],
   upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES, { path: [[332, 380], [332, 390]], class: 'avenue' }, { path: HUANGGANG_ROAD, class: 'avenue' }],
   crossing: { template: 'project.wenjindu_bridge', from_turn: 36 },
+  room_ahead_m2: 100_000, services_at_once: 4,
   facilities_by_need: 6,
-  utilities: { ...HISTORICAL_LATER.utilities, max_sources: 24, max_stations: 14, station_headroom_kw: 14_000 },
+  utilities: { ...HISTORICAL_LATER.utilities, import_kw: 6000, max_sources: 60, max_stations: 5, station_headroom_kw: 10_000 },
 };
 const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_LATER, then: { from_turn: THIRD_CHAPTER, plan: HISTORICAL_THIRD } };
 

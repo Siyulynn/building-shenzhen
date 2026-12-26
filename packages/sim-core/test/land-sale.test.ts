@@ -26,13 +26,14 @@ const premiums = (s: GameState) => s.fiscal.ledger.filter((e) => e.type === 'lan
 let base: GameState, shops: number, homes: number;            // the scripted city of January 1988
 beforeAll(() => {
   base = play(slice, { policy: 'historical_prologue', seed: 1, quarters: 36 }).final;
-  const most = (use: string) => base.zones.filter((z) => z.use === use).sort((a, b) => saleCells(base, b, w).length - saleCells(base, a, w).length)[0]!.id;
+  const most = (use: string) => base.zones.filter((z) => z.use === use)
+    .sort((a, b) => suggestLot(base, b, w, 2).length - suggestLot(base, a, w, 2).length || saleCells(base, b, w).length - saleCells(base, a, w).length)[0]!.id;
   shops = most('commercial'); homes = most('residential');
 });
 const lot = (s: GameState, id: number, n: number) => suggestLot(s, zone(s, id), w, n);
 const sell = (s: GameState, id: number, mode: 'agreed' | 'auction', n = 1) => apply(s, { type: 'sell_land', zone: id, mode, runs: lotRuns(s, lot(s, id, n)) });
 /** Families short of flats, so developers have someone to sell to. */
-const needy = (s: GameState, waiting = 40000) => { s.housing.find((m) => m.area === zone(s, homes).area)!.waiting = waiting; return s; };
+const needy = (s: GameState, waiting = 80000) => { s.housing.find((m) => m.area === zone(s, homes).area)!.waiting = waiting; return s; };
 
 describe('who may sell, and what', () => {
   it('opens with the first land auction, for older saves too', () => {
@@ -72,7 +73,8 @@ describe('the price', () => {
     const q = landQuote(base, shops, lot(base, shops, 1), w)!;
     expect(q.demand).toBe(1);
     expect(q.fail).toBeLessThan(0.01);
-    expect(q.agreed / 1e4).toBeGreaterThan(199 * 0.8); expect(q.agreed / 1e4).toBeLessThan(199 * 1.6);
+    const agreed = params.land_sale!.agreed_yuan_per_m2;
+    expect(q.agreed / 1e4).toBeGreaterThan(agreed * 0.8); expect(q.agreed / 1e4).toBeLessThan(agreed * 1.6);
     expect(q.opening).toBeGreaterThan(q.agreed); expect(q.low).toBeGreaterThan(q.opening); expect(q.high).toBeGreaterThan(q.low);
   });
 

@@ -10,7 +10,7 @@ eras:
   - { id: slice_early, structural_max_floors: 4 }
 
 labour:
-  participation: { villager: 0.55, urban_resident: 0.5, migrant_factory: 0.95, migrant_construction: 0.95, hk_manager: 1.0, skilled: 0.55 }
+  participation: { villager: 0.55, urban_resident: 0.58, migrant_factory: 0.95, migrant_construction: 0.95, hk_manager: 1.0, skilled: 0.59 }
   # fill order per sector: who may take these jobs, in the order they are offered
   fill_order:
     state: [skilled, urban_resident]
@@ -28,11 +28,11 @@ labour:
   jobs_per_crew_unit: 1                  # R4: a crew unit is one worker-month (§5.6), so one job for the month
 
 households:                              # needs-and-mood.md §3: the share of each kind's people who are children. Placeholders
-  small_children: { villager: 0.13, urban_resident: 0.12, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.12 }   # below school age
-  pupils: { villager: 0.2, urban_resident: 0.18, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.15 }            # of school age
+  small_children: { villager: 0.14, urban_resident: 0.14, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.14 }   # below school age
+  pupils: { villager: 0.22, urban_resident: 0.23, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.22 }            # of school age
   families:                              # needs-and-mood.md §3, §4: births, growing up, moving in and out
     small_years: 7
-    school_years: 9
+    school_years: 10
     birth_month: 0.0021                  # per adult
     death_month: 0.0005                  # per adult
     arrival_response: 0.25               # share of the families wanted who come in a month, if there is a flat
@@ -201,10 +201,11 @@ fiscal:
   # surplus, so the grant cliff of 1983–84 (the regime content's schedule) opens the first recurring gap.
   provincial_base_grant_per_year: 1380000
   county_base_revenue_per_month: 168000  # the town's and county's existing taxes and fees
-  county_base_obligations_per_month: 100000   # county administration beyond the per-head baselines
+  county_base_obligations_per_month: 90000   # county administration beyond the per-head baselines
   admin_per_resident_month: 1            # per resident (stayed six months)
   police_per_present_month: 0.3          # per person present
-  sanitation_per_m2_month: 0.01          # per m² of completed floor
+  sanitation_per_m2_month: 0.015         # per m² of completed floor (including offices)
+  school_per_pupil_month: 0.8            # fiscal-and-macro §6.1: municipal education baseline per pupil
   collection_efficiency: 0.9
   reserve_months: 1                      # projects never draw general below this many months of obligations due
   forex: { retention_share: 0.1, yuan_per_usd: 1.5 }   # share of exports retained as quota; conversion for it
@@ -222,7 +223,7 @@ fiscal:
     tiers:                               # late-80s grid expansions: Shenzhen stays primarily reliant on imported electricity
       - { requires: power.grid_220kv, max_kw: 14000 }   # 1985: 220 kV entry (tight during 1985–86 crunch)
       - { requires: power.shajiao_b,  max_kw: 28000 }   # 1987: Shajiao B 2×350 MW bulk supply arrives
-      - { requires: power.grid_1990,  max_kw: 44000 }   # 1990: 220 kV provincial grid reinforcement
+      - { requires: power.grid_1990,  max_kw: 64000 }   # 1990: 220 kV provincial grid reinforcement
 
 capacity:                                # the construction-capacity pool (§5.6), in crew units (organised worker-months)
   local_crew: 600                        # R9 (§5.6): the county's core; arrivals add to it. A placeholder set against the 1979 spending floor
@@ -261,7 +262,7 @@ teams:                                   # by team id (content/slice/teams.yaml)
   team.investment_corps:  { crew: 400, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R9.2: the 1982 programme's crews
   team.sez_builders:      { crew: 150, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R9: with the SEZ
   team.municipal_construction: { crew: 500, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R13 C2: the 1983 conversion
-  team.outside_builders:  { crew: 2500, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # chapters.md §10: from 1988
+  team.outside_builders:  { crew: 6000, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # chapters.md §10: from 1988
 
 works:                                   # R2 municipal works orders (buildings-and-construction §13.2). Placeholders taken
                                          # from the M4 templates' rates above, not sourced. Units are crew units (worker-months)
@@ -387,7 +388,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
     floor_m2_per_month: 6500             # m² of demand a month at order index 1 and regime factor 1; R9.1: 6000 → 8000; R10b: 4500; doubled for the job mix (m6-tuning-log.md, last section)
     min_utility_share: 0.3               # no firm builds where its area's supply would fall below this share
     regime_factor: { default: 1, regime.county_1979: 0.4 }   # by fiscal regime id: the SEZ's regime favours firms (R9.1)
-    max_backlog_m2: 40000                # R9 (b&c §13.3): no new organic firm in a zone with more floor under construction (placeholder)
+    max_backlog_m2: 250000               # R9 (b&c §13.3): no new organic firm in a zone with more floor under construction (placeholder)
   collective:                            # R10b (phase1-slice §5.13): local collectives (集体), workshop-sized, domestic sales
     archetype: organic.local_collective  # no freight entry: they sell at home by the old ways
     firm: { dorm_beds_per_job: 0.1, build_months: 4, ramp_months: 2 }
@@ -396,7 +397,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
     floor_m2_per_month: 1500             # placeholder
     min_utility_share: 0.3
     regime_factor: { default: 0.6, regime.county_1979: 1 }   # strongest before the SEZ's contracting regime
-    max_backlog_m2: 40000                # counts the processing firms' floor too, so it can't be lower than theirs (placeholder)
+    max_backlog_m2: 250000               # counts the processing firms' floor too, so it can't be lower than theirs (placeholder)
   commercial:                            # R10c (phase1-slice §5.13): trading companies on commercial zones within reach
     archetype: organic.trading_company   # of a Hong Kong gateway by road
     firm: { dorm_beds_per_job: 0, build_months: 4, ramp_months: 2 }
@@ -435,11 +436,12 @@ growth:                                  # R3 organic growth (buildings-and-cons
     town:         { cost: 1.2, compensation: 1.5 }   # the town fringe; existing users move
 
 land_sale:                               # zoning-and-redevelopment §3.4: selling the use of prepared land, from December 1987
-  agreed_yuan_per_m2: 199                # ¥1.06M for 5,321.8 m² by agreement, September 1987 (phase2.land.agreed_sale.1987)
-  auction_yuan_per_m2: 611               # ¥5.25M for 8,588 m² at auction, December 1987 (phase2.land.auction_price.1987)
-  opening_yuan_per_m2: 233               # bidding opened at ¥2M for those 8,588 m² (the same claim)
+  # Scaled (~0.35x) to the game's subset-budget revenue scale while preserving exact 1987 agreed/opening/auction ratios
+  agreed_yuan_per_m2: 70                 # 1987 record ¥199/m² (phase2.land.agreed_sale.1987), scaled to subset budget
+  auction_yuan_per_m2: 214               # 1987 record ¥611/m² (phase2.land.auction_price.1987), scaled to subset budget
+  opening_yuan_per_m2: 82                # 1987 record ¥233/m² (the same claim), scaled to subset budget
   price_index: 1.55                      # works.build_years' level that month. Both prices then follow it, which is a guess
-  purse_share: 0.0065                    # the three 1987 sales' ¥23.37M (phase2.land.sales_total.1987) over the SEZ's 1987 output (phase2.gdp.sez.total.1987)
+  purse_share: 0.0023                    # 1987 record 0.0065 (phase2.land.sales_total.1987 / SEZ GDP), scaled to subset budget
   max_hectares: 5                        # the largest of the three was 4.6 ha (phase2.land.tender_sale.1987)
   # From here on every number is a guess
   relist_months: 12
@@ -502,7 +504,7 @@ events:                                  # by event id (content/slice/events.yam
   news.1986q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1987q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
   news.1988q1.wages: { wage_drift: 1.028, output_drift: 1.028, months: 12 }
-  news.1988q1.coastal: { firm_demand: 2, months: 46 }   # chapters.md §10: to the end of 1991. A guess
+  news.1988q1.coastal: { firm_demand: 5.5, months: 46 }   # chapters.md §10: to the end of 1991. A guess
   news.1989q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1990q1.wages: { wage_drift: 1.009, output_drift: 1.009, months: 12 }
   news.1991q1.wages: { wage_drift: 1.013, output_drift: 1.013, months: 12 }

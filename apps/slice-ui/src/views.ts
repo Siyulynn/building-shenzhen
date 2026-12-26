@@ -598,7 +598,7 @@ export function failedReviewsView(now: GameState, slice: Slice, before?: GameSta
 // ---- panels ----
 
 export function ledgerView(s: GameState, slice: Slice) {
-  const v = fiscalViews(s, slice.params);
+  const v = fiscalViews(s, slice.params, slice.tick.fiscal);
   return {
     recurring: v.recurring, projects: v.projects, forexUsd: v.importAccessUSD, borrowing: v.borrowingCapacity,
     balances: { ...s.fiscal.balances },
