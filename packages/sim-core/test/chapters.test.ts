@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Rng, SECTORS, buildPrices, flatBeds, newFlatM2, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
+  Rng, SECTORS, besidePay, buildPrices, flatBeds, newFlatM2, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
   isFinished, resumeRun, throughChapter, allocateFreight, firmDemands, freightContent, freightNetwork, type GameState,
 } from '../src/index.js';
 import { ROOT, fullSlice, readRepo, slice } from './fixtures.js';
@@ -107,6 +107,22 @@ describe('chapters: prices and pay follow the record', () => {
     expect(at('1979-06')).toBe(P.housing.m2_per_bed.state_flats);
     expect(at('1984-01') / at('1980-01')).toBeCloseTo(9.35 / 6.6, 9);
     expect(at('1991-12')).toBe(at('1984-01'));
+  });
+  it('from the first survey year town families have more than their pay, by the national survey\'s share', () => {
+    const rows = raw.filter((y) => y.beside_pay !== undefined);
+    expect(rows.length).toBe(2);
+    for (const y of rows) {
+      const of = (k: string) => {
+        const id = `phase2.national.household_income.${k}.${y.from.slice(0, 4)}`;
+        expect(y.claims.map((c) => c.id)).toContain(id);
+        return claims.get(id) as number;
+      };
+      expect(y.beside_pay).toBeCloseTo(of('total') / (of('state_wages') + of('collective_wages') + of('unit_extras')), 2);
+    }
+    const at = (d: string) => besidePay(parseYM(d), fullSlice.params.living!.beside_pay);
+    expect(at('1984-12')).toBe(1);
+    expect(at('1987-07')).toBeCloseTo((at('1985-01') + at('1990-01')) / 2, 9);
+    expect(at('1991-12')).toBe(at('1990-01'));
   });
   it('a roomier flat adds floor but no more beds, and merging and saving keep both', () => {
     const P = fullSlice.params, base = P.housing.m2_per_bed.state_flats;

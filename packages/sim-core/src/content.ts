@@ -11,7 +11,7 @@ import { compileInvestors } from './investors.js';
 import { compileLandCover, type LandCoverContent } from './landcover.js';
 import { parseYM } from './ym.js';
 import { compileLandmarks } from './landmarks.js';
-import { compileBuildPrices, compileFlatSizes, compilePrices } from './living.js';
+import { compileBesidePay, compileBuildPrices, compileFlatSizes, compilePrices } from './living.js';
 import { compileNeighbours } from './neighbours.js';
 import { compileNewLand } from './newLand.js';
 import { validateParams, type SliceParams } from './params.js';
@@ -73,7 +73,7 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
   const areas = JSON.parse(text.areas) as AreasContent;
   const written = validateParams(parse(text.params));
   const params = written.living
-    ? { ...written, housing: { ...written.housing, flat_sizes: compileFlatSizes(parse(text.prices)) }, living: { ...written.living, price_years: compilePrices(parse(text.prices)) }, ...(written.works ? { works: { ...written.works, build_years: compileBuildPrices(parse(text.prices)) } } : {}) } : written;
+    ? { ...written, housing: { ...written.housing, flat_sizes: compileFlatSizes(parse(text.prices)) }, living: { ...written.living, price_years: compilePrices(parse(text.prices)), beside_pay: compileBesidePay(parse(text.prices)) }, ...(written.works ? { works: { ...written.works, build_years: compileBuildPrices(parse(text.prices)) } } : {}) } : written;
   const precedents = compilePrecedents(parse(text.precedents), areas);
   const investors = compileInvestors(parse(text.investors), params);
   const cover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
