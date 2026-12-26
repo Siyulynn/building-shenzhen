@@ -142,7 +142,12 @@ export function finance(p: SliceParams, fc: FiscalContent) {
     const due = lines.reduce((a, l) => a + l.amount, 0);
 
     // 3. the reserve, then the deficit rule
-    const cuttableLines = lines.filter((l) => CUTTABLE.includes(l.kind));
+    // Fixed energy contracts still supply the full pool. Their bills cannot be discounted by cutting civic services.
+    const energy = new Set<string>();
+    // The provincial grant still backstops early grid purchases until the city takes over the full bill.
+    if (grantFactor(r, s.date) === 0) energy.add('power_import');
+    for (const o of s.worksOrders) if (o.placement?.kind === 'gas_turbine') energy.add('works.' + o.id);
+    const cuttableLines = lines.filter((l) => CUTTABLE.includes(l.kind) && !energy.has(l.ref));
     const cuttableSum = cuttableLines.reduce((a, l) => a + l.amount, 0);
     const maxCut = Math.floor(P.austerity_max_cut * cuttableSum);
     // R20 (§5.6): a live service_budget pays only that fraction of the cuttable lines; total cuts stay within the

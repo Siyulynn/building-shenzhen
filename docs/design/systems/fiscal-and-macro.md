@@ -180,9 +180,12 @@ The player can underfund a baseline (austerity, §7.1) but cannot remove it.
 
 Payroll is indexed to wages, and service and maintenance costs to the price index.
 
+**Slice assumptions.** In fiscal regime content, optional `office_sanitation_from` sets the first month offices receive municipal cleaning. Absent means private cleaning. The dated `baseline_scale` applies to operating costs independently of which floor is covered. Hold that scale at 1.12 after the first increase while `school_per_pupil` funds education administration and supplies per eligible child, separate from the staff and upkeep of individual schools. These are design assumptions. Model the provincial base grant as a backstop for purchase contracts while it lasts. Once the grant ends, the city bears the full cost of contracted electricity. Turbine fuel is always a fixed commitment. Neither budget trims nor emergency austerity can discount them. Unpaid bills still become arrears.
+
 ### 6.2 Projects (money for projects)
 - **Committing** to a project reserves its whole budget against *money for projects*. Spending then follows the project's spend curve.
 - **Cancelling** a project recovers what hasn't been spent, minus a penalty. What has been spent is sunk.
+- The city pays for family flats at the per-square-metre base cost times the same building price index used for works, fixed when the floor starts.
 - **Delays** follow from the builder's capacity, labour, materials and the Mayor's traits.
 
 **Calibration point:** basic construction was 35.5% of municipal-level spending in 1994 [V5].
@@ -197,6 +200,8 @@ Payroll is indexed to wages, and service and maintenance costs to the price inde
 | **Money for projects** | accumulated recurring surplus + eligible grants + net land receipts − Σ remaining commitments on started projects |
 | **Borrowing capacity** | min(lender limit from debt-service cover, collateral value × loan-to-value) − debt outstanding. Debt-service cover = (recurring surplus + project income) / debt service. Both thresholds are in `params`, and the lender's appetite moves with `creditConditions` |
 | **Import access** (regime before 1994) | forex quota in USD, plus the yuan needed at the swap rate. Retention gives a *quota to buy* foreign exchange [V12]. Abolished when the 1994 regime activates [V12] |
+
+The slice's `fiscalFlows(state, from, to)` reports inclusive monthly periods in yuan. Sum project debits once across general, land and debt accounts, including buses and family flats. This sum feeds `history.projectSpend`. Report loan draws by purpose, early repayments, scheduled principal and interest due, and rolled bills due separately. Scheduled amounts describe commitments, since a shortfall can defer payment. Deduct rolled arrears from gross obligations due to measure newly incurred bills. General reserve excludes land, borrowing proceeds earmarked for construction and foreign exchange. The spending ratio measures cash paid for obligations and projects against recurring revenue. It includes scheduled principal paid and projects financed outside the general account.
 
 ### 7.1 Recurring deficits
 If **recurring money available** goes negative in a month, the sim resolves it in this order, so it can never deadlock:

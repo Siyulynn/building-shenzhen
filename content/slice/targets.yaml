@@ -104,13 +104,13 @@
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
-# chapters.md §10: the third chapter's reviews, 1988 to 1991, the same five measures.
+# chapters.md §10: the third chapter's reviews, 1988 to 1991, score coverage in place of forex earned. The thresholds are design guesses.
 
 - id: review.10
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 565000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 56500000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 75000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
@@ -121,7 +121,7 @@
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 800000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 80000000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 95000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
@@ -132,7 +132,7 @@
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 1060000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 106000000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 110000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
@@ -143,7 +143,7 @@
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 1240000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 124000000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 110000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }

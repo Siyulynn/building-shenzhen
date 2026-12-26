@@ -58,7 +58,7 @@
   baseline_scale:                        # municipal service scope widens as the city matures and is plan-listed
     - { from: 1979-01, factor: 1.0 }
     - { from: 1986-01, factor: 1.12 }
-    - { from: 1988-01, factor: 1.22 }
+  office_sanitation_from: 1986-01       # design assumption, independent of the cost multiplier
   school_per_pupil:                      # fiscal-and-macro §6.1: per-pupil municipal education baseline from 1986
     - { from: 1979-01, per_pupil_month: 0 }
     - { from: 1986-01, per_pupil_month: 0.8 }

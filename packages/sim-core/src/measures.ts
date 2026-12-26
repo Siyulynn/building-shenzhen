@@ -20,7 +20,7 @@ export interface TargetMeasure {
   reading?: Reading; over?: 'mean' | 'end';       // a `quarters` one the history also keeps: which, and how the year is read
 }
 /** What the history keeps of each quarter end (state.ts QuarterReadings). */
-export type Reading = Exclude<keyof QuarterReadings, 'from'>;
+export type Reading = Exclude<keyof QuarterReadings, 'from' | 'servedPupils'>;
 /** level: the value itself. growth: against the first year. chain: yearly rises, previous year = 100, multiplied up. */
 export type CompareAs = 'level' | 'growth' | 'chain';
 
@@ -66,7 +66,10 @@ export function readingOf(s: GameState, index: number, reading: Reading, over: '
 export function runValue(id: string, s: GameState, index: number, p: SliceParams): number | undefined {
   const m = TARGET_MEASURES[id];
   if (!m || index < 0 || s.history.months.length < (index + 1) * 12) return undefined;
-  if (m.from === 'history') return m.of({ index, state: s, quarters: [] }, p);
+  if (m.from === 'history') {
+    const value = m.of({ index, state: s, quarters: [] }, p);
+    return Number.isFinite(value) ? value : undefined;
+  }
   return m.reading ? readingOf(s, index, m.reading, m.over!) : undefined;
 }
 
@@ -88,7 +91,12 @@ export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
   'target.households.income': quarterly('yuan', 'income', 'mean'),
   'target.people.temporary_share': { unit: 'share', from: 'history', of: (y) => atEnd(y, y.state.history.migrants) / atEnd(y, y.state.history.present) },
   'target.people.total': { unit: 'index', from: 'history', of: (y) => atEnd(y, y.state.history.present) },
-  'target.services.pupils': quarterly('number', 'pupils', 'end'),
+  'target.services.pupils': { unit: 'number', from: 'history', of: ({ state, index }) => {
+    const r = state.history.readings;
+    if (!r?.servedPupils) return NaN;
+    const quarter = (state.scenario.start + index * 12 + 11 - r.from) / 3;
+    return r.servedPupils[quarter - r.pay.length + r.servedPupils.length] ?? NaN;
+  } },
   'target.economy.output_per_person': { unit: 'yuan', from: 'history', of: (y) => total(y, y.state.history.gdp) / atEnd(y, y.state.history.present) },
   'target.economy.services_share': { unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector.tertiary) / total(y, y.state.history.gdp) },
   'target.economy.industry_share': { unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector.secondary) / total(y, y.state.history.gdp) },

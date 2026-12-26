@@ -238,18 +238,21 @@
 - id: event.review_budget
   name: { zh: 年度考核前的预算, en: "The budget before the annual review" }
   description:
-    zh: "年度考核前，市里要在两份预算里选一份。削减经常性开支能省出钱来投入工程，却会失去省里的信任；保住服务、多留一般现金作储备，能缓解考核压力，却会束缚工程投入。"
-    en: "Before the annual review the city must choose between two budgets. Trimming recurring spending frees cash for works but costs the province's trust; protecting services by holding more general cash in reserve eases scrutiny but ties up money for works."
+    zh: "削减开支可腾出工程资金，但会失去省里的信任。适度节支会小幅削减服务开支并增加储备。保住服务能减轻审查压力，但要留出更多现金。"
+    en: "Trimming spending frees cash for works but costs the province's trust. A smaller cut lets you build a modest reserve. Protecting services eases scrutiny but ties up more cash."
   family: recurring
   trigger: { month_of_year: 9, recurring: true }   # October, before December's review
   card:
     interrupting: true
     options:
       - { id: trim, name: { zh: 削减开支, en: Trim spending } }
+      - { id: balanced, name: { zh: 适度节支, en: Make a smaller cut } }
       - { id: protect, name: { zh: 保住服务, en: Protect services } }
   on_answer:
     - { kind: modifier, target: service_budget, months: trim_months, option: trim }
     - { kind: standing, option: trim }
+    - { kind: modifier, target: service_budget, factor: balanced_service, option: balanced }
+    - { kind: modifier, target: reserve_months, factor: balanced_reserve, option: balanced }
     - { kind: modifier, target: reserve_months, option: protect }
     - { kind: scrutiny, option: protect }
   claims: []                             # R20 (§5.9): a design mechanic

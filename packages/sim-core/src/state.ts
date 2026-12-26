@@ -251,7 +251,7 @@ export interface History {
   // R10a (§5.13): the month's value added by sector, aligned with months; construction is a part of secondary. From save v9
   gdpSector: SectorSeries;
 }
-export interface QuarterReadings { from: YM; pay: number[]; income: number[]; level: number[]; pupils: number[] }
+export interface QuarterReadings { from: YM; pay: number[]; income: number[]; level: number[]; pupils: number[]; servedPupils?: number[] }
 export interface SectorSeries { primary: number[]; secondary: number[]; tertiary: number[]; construction: number[] }
 
 export interface GameState {
@@ -652,7 +652,7 @@ export function cloneState(s: GameState): GameState {
         construction: [...h.gdpSector.construction] },
       ...(h.freightUnmet ? { freightUnmet: Object.fromEntries(Object.entries(h.freightUnmet).map(([k, v]) => [k, [...v]])) } : {}),
       ...(h.readings ? { readings: { from: h.readings.from, pay: [...h.readings.pay], income: [...h.readings.income], level: [...h.readings.level],
-        pupils: [...h.readings.pupils] } } : {}),
+        pupils: [...h.readings.pupils], ...(h.readings.servedPupils ? { servedPupils: [...h.readings.servedPupils] } : {}) } } : {}),
     },
   };
 }

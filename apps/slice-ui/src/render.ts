@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busPrice, busUpkeep, cellTraffic, cityPrices, isPowerStation,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busPrice, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, fiscalFlows, isPowerStation,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Intensity, type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -526,7 +526,7 @@ export function renderFlyout(v: View): string {
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
     const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' || ui.opts.use === 'civic' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
     // needs-and-mood §4: a residential zone is for workers or for families; organisations and the city pay for family flats
-    const forWhom = ui.opts.housing ?? 'workers', perPerson = slice.params.construction.cost_per_m2.state_flats * slice.params.housing.m2_per_bed.state_flats;
+    const forWhom = ui.opts.housing ?? 'workers', perPerson = cityFlatCostPerM2(v.x.state, slice.params) * slice.params.housing.m2_per_bed.state_flats;
     const homes = ui.opts.use !== 'residential' || !slice.params.households?.families ? '' : `<div class="muted">${t(S.T.housingFor)}</div>
       <div class="opts">${HOUSING_FOR.map((k) => `<button data-act="housingFor" data-for="${k}" class="${forWhom === k ? 'sel' : ''}"
         title="${esc(k === 'family' ? `${t(S.T.flatsHint)} ${t(S.T.flatCost)}: ${yuan(perPerson)}` : t(S.T.dormHint))}">${t(S.HOUSING_FOR[k]!)}</button>`).join('')}</div>
@@ -1095,6 +1095,9 @@ function drawerReadiness(v: View): string {
 function drawerBudget(v: View): string {
   const t = tx(v.lang), tr = row(v.lang);
   const l = ledgerView(v.x.state, v.slice);
+  const h = v.x.state.history, end = h.months.at(-1);
+  const flows = end === undefined ? undefined : fiscalFlows(v.x.state, end - 11, end);
+  const total = (xs: number[]) => xs.slice(-12).reduce((n, x) => n + x, 0);
   const m = commitments(v.x.state, v.slice, queuedBudget(v.x));
   const ft = fiscalTestView(v.x.state, v.slice), cv = creditView(v.x.state, v.slice);
   const queuedCredit = v.x.queue.reduce((n, a) => n + (a.type === 'draw_credit' ? a.amount : 0), 0);
@@ -1121,6 +1124,16 @@ function drawerBudget(v: View): string {
   return `<div class="muted">${t(l.regime)}</div>
     <h2>${t(S.T.recurring)}</h2><table>${tr(S.T.revenue, yuan(l.recurring.revenue))}${tr(S.T.due, yuan(l.recurring.due))}
       ${tr(S.T.available, yuan(l.recurring.available))}${tr(S.T.perYear, yuan(l.recurring.perYear))}</table>
+    ${flows ? `<details data-key="flows-12m"><summary>${t(S.T.flows12mTitle)}</summary><table>
+      ${tr(S.T.flowsRevLessBills, yuan(total(h.revenue) - total(h.obligationsDue) + flows.arrearsDue))}
+      ${tr(S.T.flowsProjGeneral, yuan(flows.projects.general))}
+      ${tr(S.T.flowsProjLand, yuan(flows.projects.land))}
+      ${tr(S.T.flowsProjDebt, yuan(flows.projects.debt))}
+      ${tr(S.T.flowsPrincipalDue, yuan(flows.principalDue))}
+      ${tr(S.T.flowsInterestDue, yuan(flows.interestDue))}
+      ${tr(S.T.flowsPrepaid, yuan(flows.prepaid))}
+      ${tr(S.T.flowsShortBorrow, yuan(flows.shortBorrowing))}
+    </table></details>` : ''}
     <h2>${t(S.T.fiscalExGrant)}</h2><table>${tr(S.T.revenueLastMonth, yuan(ft.revenue))}${tr(S.T.grantOfRevenue, yuan(ft.grant))}
       ${tr(S.T.due, yuan(ft.due))}${tr(S.T.balanceExGrant, yuan(ft.exGrant))}</table>
     <h2>${t(S.T.grantSchedule)}</h2><table>${tr(S.T.grantFactor, pct(ft.grantFactor))}${tr(S.T.grantMonthly, yuan(ft.grantBase * ft.grantFactor))}

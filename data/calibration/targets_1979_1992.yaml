@@ -84,7 +84,7 @@
   scale: 100
   years: [1979, 1992]
   compare: level
-  game: lifeStages(...).pupils of settled groups, per 100 of them
+  game: children served by the December school catchment per 100 registered residents, a proxy for enrolment
   caution: Vocational schools are left out. Temporary residents' children may be missing from the count.
 - id: target.services.beds
   name: { en: "Hospital beds per 1,000 people", zh: "每千人病床数" }

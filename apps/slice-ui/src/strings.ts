@@ -113,6 +113,7 @@ export const INDICATOR: Readonly<Record<string, L>> = {
   exports_usd: l('出口（美元）', 'Exports (USD)'), forex_earned_usd: l('留成外汇（美元）', 'Forex earned (USD)'),
   foreign_firm_jobs: l('外资企业岗位', 'Jobs at foreign firms'), projects_completed: l('完工项目', 'Projects completed'),
   order_check: l('违建比例（可见）', 'Illegal floor share (visible)'),
+  recurring_coverage: l('经常性收入对到期支出的覆盖率（含还本付息）', 'Bills covered by recurring revenue (incl. debt service)'),
   city_mood: l('市民满意度', 'Civic mood'),
 };
 /** R20: the reasons an annual review can be vetoed, in the player's language. */
@@ -1000,6 +1001,15 @@ export const T = {
   tipDenserBody: l('空地没了，不一定要往外找。点一下圈出来的地，按“改密度”。只改规划不花钱，也不会多出地方；出钱把水电路加粗，才能往上盖。老厂照开，谁也不用搬。',
     'Out of room does not have to mean moving out. Click the outlined block and press Change density. Changing the plan alone is free and adds nothing; paying for bigger pipes, lines and roads is what lets it grow upward. The old factories stay open and nobody is moved.'),
   tipDenserCells: l('点这块地', 'Click this block'),
+  flows12mTitle: l('近十二个月收支', 'Last 12 months of accounts'),
+  flowsRevLessBills: l('经常收支差额（扣除重复欠款）', 'Revenue less new bills due'),
+  flowsProjGeneral: l('一般资金支付工程', 'Projects from general cash'),
+  flowsProjLand: l('土地资金支付工程', 'Projects from land funds'),
+  flowsProjDebt: l('贷款支付工程', 'Projects from loans'),
+  flowsPrincipalDue: l('应还本金', 'Principal due'),
+  flowsInterestDue: l('应付利息', 'Interest due'),
+  flowsPrepaid: l('提前还本', 'Early repayments'),
+  flowsShortBorrow: l('新增短期借款', 'New short loans'),
 } as const satisfies Record<string, L>;
 
 /** R13 A3: a refused action's words, keyed by the sim's stable `ValidationCode` (formatValidationError adds the site). */
