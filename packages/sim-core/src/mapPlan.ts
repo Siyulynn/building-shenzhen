@@ -18,7 +18,8 @@ import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
 import { developableCells, developableLand, zoneRoomM2 } from './growth.js';
 import { CELL_M2, netLand } from './land.js';
-import { coverFactors, landCoverAt, needsBridge } from './landcover.js';
+import { bridgeAt } from './fill.js';
+import { coverFactors, landCoverAt } from './landcover.js';
 import { railwayCells } from './sites.js';
 import { catchment, facilityGain, travelDistances } from './needs.js';
 import { openingProtectedCells } from './landmarks.js';
@@ -276,7 +277,7 @@ function roadOrder(s: GameState, tick: TickContent, p: SliceParams, waypoints: r
   const touches = (c: number) => neighbours(c, w).some((n) => roads.has(n));
   if (!touches(cells[0]!) && !touches(cells[cells.length - 1]!)) return 'blocked';
   let cost = 0;
-  const bridge = (c: number) => tick.landcover ? needsBridge(tick.landcover, c) : !!tick.buildable && !inSorted(tick.buildable.cells, c);
+  const bridge = (c: number) => tick.landcover ? bridgeAt(s, tick.landcover, c) : !!tick.buildable && !inSorted(tick.buildable.cells, c);
   for (const c of cells) cost += bridge(c) ? W.bridge.yuan_per_cell : W.road.yuan_per_cell;
   return { cells, cost };
 }

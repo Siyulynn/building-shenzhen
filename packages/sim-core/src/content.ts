@@ -3,6 +3,7 @@
  * Pure: the caller reads the files, parses YAML and hashes; sim-core does no IO and imports no parser or hash.
  */
 import { compileEvents, type EventContent } from './events.js';
+import { compileFill } from './fill.js';
 import { compileFiscal } from './fiscal.js';
 import { compileTools } from './gates.js';
 import { compileGateways } from './freight.js';
@@ -24,6 +25,7 @@ import { compilePrecedents } from './zones.js';
 export const SLICE_FILES = Object.freeze({
   areas: 'data/starts/slice_areas.json',
   landcover: 'data/starts/slice_landcover.json',     // R8a (§5.5): replaces slice_buildable.json
+  fill: 'content/slice/fill.yaml',                   // land-reclamation.md: the water that can be filled
   sites: 'content/slice/sites_1979.yaml',
   siteCells: 'data/starts/slice_site_cells.json',
   network: 'content/slice/start_network.yaml',
@@ -72,7 +74,8 @@ export function compileSlice(read: (path: string) => string, parse: (text: strin
     ? { ...written, living: { ...written.living, price_years: compilePrices(parse(text.prices)) }, ...(written.works ? { works: { ...written.works, build_years: compileBuildPrices(parse(text.prices)) } } : {}) } : written;
   const precedents = compilePrecedents(parse(text.precedents), areas);
   const investors = compileInvestors(parse(text.investors), params);
-  const landcover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
+  const cover = compileLandCover(JSON.parse(text.landcover) as LandCoverContent, areas);
+  const landcover = { ...cover, fill: compileFill(parse(text.fill), areas, cover) };
   const start = parse(text.start) as StartContent;
   const newLand = compileNewLand(areas, start, landcover);
   const landmarks = compileLandmarks(JSON.parse(text.historicalZones), areas);

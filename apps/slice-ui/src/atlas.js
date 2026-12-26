@@ -12,13 +12,14 @@ import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMo
 import { readBundled } from './load.js';
 import xu from './xu.json';
 import geo from './terrain.json';
+import { landNow } from './land-now.js';
 // Futian, Shahe and the west (new-land.md): the area's id and its label's cell, clear of the shore and the villages.
 const WEST_LABELS = [[10, 318, 372], [11, 240, 374], [12, 172, 418]];
 const CARD_LABELS = [[8, 180, 436], [9, 186, 368]];   // the wide view already names Shekou and Nantou by their sites
 const WEST_FROM = 8;   // Shekou and every area after it lie west of Shangbu
 const tr = (en, cn) => document.documentElement.lang.startsWith('zh') ? cn : en;
 export function prepareAtlas(scene, slice, modern) {
-    const s = scene.state, W = s.grid.width, lc = slice.tick.landcover;
+    const s = scene.state, W = s.grid.width, lc = landNow(s, slice);
     const plan = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), W), routes = slice.startNetwork.routes;
     const cell = c => [c % W + .5, Math.floor(c / W) + .5];
     const oldCore = openingProtectedCells(slice.tick.landmarks);
@@ -119,7 +120,7 @@ export function prepareAtlas(scene, slice, modern) {
     const region = rectPath(all), districts = areas.map(a => rectPath(a.cells)), farms = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c)));
     // Field strips stop where the city has closed in. The Land layer still marks the farmland.
     const around = cityAround(s), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5));
-    const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
+    const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c, s) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
     const wetNow = rectPath(all.filter(c => cover(c) === 'water')), dryNow = rectPath(all.filter(c => cover(c) !== 'water'));
     const backdrop = new Path2D();
     backdrop.rect(-W, -W, 3 * W, 3 * W);

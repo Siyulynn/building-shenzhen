@@ -2,7 +2,7 @@
  * What the planning map draws (phase1-slice.md §11.2), as a pure function of the session, the UI's choices and the
  * gesture being drawn. No DOM: map.ts only paints this. Nothing here is saved, and the sim never reads it.
  */
-import { cellsOfRuns, expandPath, liveOrder, needsBridge, type GameState, type PlayerAction, type Slice, type Zone } from '@sz/sim-core';
+import { cellsOfRuns, expandPath, liveOrder, bridgeAt, type GameState, type PlayerAction, type Slice, type Zone } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex } from '@sz/spatial';
 import type { Session } from './controller.js';
 import { queueFeedback, type Placement } from './placement.js';
@@ -204,7 +204,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
     roads: s.roads,
     building,
     bridges: new Set(s.roads.filter((c) => slice.tick.landcover
-      ? needsBridge(slice.tick.landcover, c) : !isBuildable(slice, c))),
+      ? bridgeAt(s, slice.tick.landcover, c) : !isBuildable(slice, c))),
     structures,
     queued: actionCells(s, x.queue, x.queue, x.queue.some(a => a.type === 'build_road') ? [...queueFeedback(x).values()].flat() : []),
     review,

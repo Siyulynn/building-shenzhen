@@ -3,6 +3,7 @@
  * (buildings-and-construction §13.1, R1). No action or tick step calls these in R1: they are the records and helpers
  * that R2's placement actions and crews will drive. Work is in integer units; money stays in the ledger (R2).
  */
+import type { FillKind } from './fill.js';
 import { addServicedLand } from './fiscal.js';
 import type { Intensity } from './enums.js';
 import { setLandTier } from './floor.js';
@@ -27,6 +28,7 @@ export interface CellWork {
   tier?: Intensity;           // zoning-and-redevelopment §5: the tier it prepares the cell for; absent = standard
   upgrade?: true;             // zoning §4.2: raises a cell already prepared, which stays usable at its old tier meanwhile
   park?: true;                // zoning §3.3: lays out a park, never prepares for building
+  fill?: FillKind;            // land-reclamation.md: fills water, so it settles before it is prepared land
   order?: number;             // R2: the live works order that owns it; absent = detached, or committed outside the queue
 }
 
@@ -151,7 +153,7 @@ export function advanceCellWorks(s: GameState, units: number, frontage: Readonly
     if (w.stage === 'serviced') finished.push(w);
   }
   if (finished.length) {
-    const park = finished.filter((w) => w.park).map((w) => w.cell), prepared = finished.filter((w) => !w.park);
+    const park = finished.filter((w) => w.park).map((w) => w.cell), prepared = finished.filter((w) => !w.park && !w.fill);
     if (park.length) s.parkLand = runsOfCells([...cellsOfRuns(s.parkLand ?? [], s.grid), ...park].sort((a, b) => a - b), s.grid.width);
     if (prepared.length) addServicedLand(s, runsOfCells(prepared.map((w) => w.cell).sort((a, b) => a - b), s.grid.width));
     for (const tier of ['low', 'standard', 'high'] as const) {

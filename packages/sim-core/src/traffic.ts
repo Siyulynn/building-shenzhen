@@ -5,7 +5,8 @@
  */
 import { SERVICE_NEEDS, isMigrant, type PopKind, type Sector } from './enums.js';
 import { Heap, allocateFreight, areaGrid, firmDemands, firmFreight, freightNetwork, gatewayFor, gatewayOpen, roadClasses, sentOn, type FreightContent } from './freight.js';
-import { needsBridge, type LandCover } from './landcover.js';
+import { bridgeAt } from './fill.js';
+import type { LandCover } from './landcover.js';
 import { catchment, travelDistances } from './needs.js';
 import { apartOf, roadJoins, type RoadsApart } from './network.js';
 import { FACILITY_STOCK, ROAD_CLASSES, type RoadClass, type SliceParams, type TrafficParams } from './params.js';
@@ -162,7 +163,7 @@ function wander(from: number, s: GameState, lc: LandCover | undefined, reach: nu
     if (n >= reach || ring.some(stop)) break;
     const next: number[] = [];
     for (const c of ring) for (const m of [c - W, c - 1, c + 1, c + W]) {
-      if (m < 0 || m >= W * H || Math.abs((m % W) - (c % W)) > 1 || steps.has(m) || !inside(m) || (!stop(m) && lc && needsBridge(lc, m))) continue;
+      if (m < 0 || m >= W * H || Math.abs((m % W) - (c % W)) > 1 || steps.has(m) || !inside(m) || (!stop(m) && lc && bridgeAt(s, lc, m))) continue;
       steps.set(m, n + 1); next.push(m);
     }
     ring = next.sort((a, b) => a - b);
