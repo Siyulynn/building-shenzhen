@@ -596,6 +596,13 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
       pen.frame(p, 49, '#fff6a1', 2.8);
     }
   }
+  if (sc.tutorial) {
+    for (const cell of sc.tutorial.cells) if (cells.has(cell)) {
+      const p = centre(sc, cell), [x, z] = p;
+      pen.line('#e2c07a', [x - 44, z], [x + 44, z], 88, .28);
+      pen.frame(p, 46, '#a8322d', 5, true);
+    }
+  }
   if (sc.review) drawReview(sc.state, sc.review, (a, b, width, color) => {
     pen.line(color, planToWorld(a, size), planToWorld(b, size), width * size);
   }, cells);

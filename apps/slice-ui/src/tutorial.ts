@@ -230,7 +230,8 @@ export const TIPS: readonly TipDef[] = [
     title: S.T.tipPowerTitle, body: powerTipBody,
     when: (s) => unlocked(s, 'power.purchase') || unlocked(s, 'power.substations') },
   { id: 'power-deficit', helper: 'economy',
-    title: S.T.tipDeficitTitle, body: S.T.tipDeficitBody,
+    title: S.T.tipDeficitTitle,
+    body: (s, slice) => (powerView(s, slice).room > 0 ? S.T.tipDeficitBody : S.T.tipDeficitCeilingBody),
     when: (s, slice) => { const pw = powerView(s, slice); return pw.sited > 0 && pw.spare <= 0; } },
   { id: 'stalled', helper: 'building',
     title: S.T.tipStalledTitle, body: S.T.tipStalledBody,
@@ -253,7 +254,8 @@ export const TIPS: readonly TipDef[] = [
       const next = reviewView(s, slice).next;
       // the score is only a tempo cue near year end once the year has some play behind it, never a calendar branch
       const toDecember = (11 - (s.date % 12) + 12) % 12;
-      return next !== undefined && toDecember <= 3 && next.score < 0.85 && s.history.months.length >= 6;
+      const warnUnder = (slice.params.review?.pass_mark ?? 0.6) + 0.1;
+      return next !== undefined && toDecember <= 3 && next.score < warnUnder && s.history.months.length >= 6;
     } },
 ];
 
@@ -314,7 +316,7 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
   }
   if (!ui.tutorial) {
     // R11.1: the first scrutiny score gets one explanation, pointing at Politics and its thresholds.
-    if (!ui.scrutinySeen && x.state.climate.scrutiny > 0) {
+    if (!ui.scrutinySeen && Math.round(x.state.climate.scrutiny) > 0) {
       return { step: 0, kind: 'scrutiny', title: S.T.tutScrutinyTitle, body: S.T.tutScrutinyBody,
         waiting: false, action: 'scrutiny', helper: 'politics' };
     }

@@ -343,7 +343,8 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
     case 'modifier_shift': {                               // R9: "‹source›'s effects end 3 months sooner"
       const m = n[e.months ?? 'months'] ?? 0, src = slice.tick.events.find((x) => x.id === e.source)?.name ?? raw(e.source);
       const w = m < 0 ? B.sooner! : B.later!;
-      return [{ zh: `${src.zh}${B.effectsOf!.zh}${w.zh}${Math.abs(m)}${B.months!.zh}`, en: `${src.en}${B.effectsOf!.en} ${w.en} ${Math.abs(m)} ${B.months!.en}` }];
+      const possessive = src.en.endsWith('s') ? "' effects" : B.effectsOf!.en;
+      return [{ zh: `${src.zh}${B.effectsOf!.zh}${w.zh}${Math.abs(m)}${B.months!.zh}`, en: `${src.en}${possessive} ${w.en} ${Math.abs(m)} ${B.months!.en}` }];
     }
     case 'credit_draw': return [lv(B.credit!, yuan(n.credit ?? 0))];
     case 'name_park': return [];                            // the card's own title says it
@@ -1641,7 +1642,10 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
   // 2. stalled works and projects, naming the cause the queue gives
   const causes = new Map<string, number>();
   for (const o of s.worksOrders) if (liveOrder(o) && o.waiting) causes.set(o.waiting, (causes.get(o.waiting) ?? 0) + 1);
-  for (const x of s.fiscal.projects) if (liveProject(x) && x.waiting) causes.set(x.waiting, (causes.get(x.waiting) ?? 0) + 1);
+  for (const x of s.fiscal.projects) if (liveProject(x) && (x.waiting || x.stage === 'stalled')) {
+    const why = x.waiting ?? 'paused';
+    causes.set(why, (causes.get(why) ?? 0) + 1);
+  }
   const stalled = [...causes.values()].reduce((a, n) => a + n, 0);
   if (stalled > 0) {
     const order = ['access', 'finance', 'capacity', 'mobilization', 'frozen', 'paused'];
@@ -1671,9 +1675,11 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
   if (s.climate.scrutiny >= threshold / 2) { issues.push({ label: S.T.bnScrutinyHigh, value: `${num(s.climate.scrutiny)} / ${num(threshold)}` }); politicalRisk = true; }
   if (issues.length) {
     const first = issues[0]!;
-    out.push({ id: 'fiscal', rank: 4, label: S.T.bnFiscal, value: raw(first.value),
+    const label = fiscalRisk ? S.T.bnFiscal : first.label === S.T.bnIllegalOver ? S.T.bnIllegalRisk : S.T.bnPolitical;
+    const extra = !fiscalRisk && illegal > illegalTarget ? [S.T.bnIllegalHint] : [];
+    out.push({ id: 'fiscal', rank: 4, label, value: raw(first.value),
       // R13.1: the first issue's figure is already the pill's value, so its detail line names it once without repeating it
-      detail: joinL([first.label, ...issues.slice(1).map((i) => cat(i.label, raw(i.value), ' '))], ' · '),
+      detail: joinL([first.label, ...issues.slice(1).map((i) => cat(i.label, raw(i.value), ' ')), ...extra], ' · '),
       drawer: fiscalRisk || !politicalRisk ? 'budget' : 'politics' });
   }
   // 5. the annual review, in the quarter before December while a target is unmet

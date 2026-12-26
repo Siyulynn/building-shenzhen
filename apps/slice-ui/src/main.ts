@@ -38,7 +38,7 @@ import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STA
 import { PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
-import { historicalPlan, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
+import { formatValidationError, historicalPlan, powerView, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
@@ -46,7 +46,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
-import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET } from '@sz/sim-core';
+import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -307,7 +307,10 @@ function resetViews(failure = false): void {
 async function switchView(): Promise<void> {
   if (menu || gameMenu || ui.decisions || (ui.briefing && x.mode === 'turn') || $('verdict').style.display === 'flex') return;
   if (opening) { generation++; opening = false; render(); return; }
-  const focus = focusCell() ?? map.centre();
+  const rawFocus = focusCell() ?? map.centre();
+  // When switching from zoomed-out Whole city view with nothing selected, centre on the basin instead of empty water.
+  const focus: XY | null = rawFocus && (focusCell() || playableAreaOf(x.state, cellIndex(Math.round(rawFocus[0]), Math.round(rawFocus[1]), x.state.grid)) !== 0)
+    ? rawFocus : BACKDROP_CORE;
   suspendInput();
   if (inCity) { activate(false); render(); return; }
   if (!city && focus) {
@@ -347,6 +350,7 @@ function locate(at: XY): void {
 function bindTutorialDrag(): void {
   const el = $('tutorial');
   function place(left: number, top: number) {
+    el.classList.add('dragged');
     Object.assign(el.style, {
       right: 'auto', bottom: 'auto',
       left: Math.max(6, Math.min(left, innerWidth - el.offsetWidth - 6)) + 'px',
@@ -597,8 +601,11 @@ function render(): void {
     tutorialFocusStep = 3;
   }
   else if (tut?.step !== 3) tutorialFocusStep = -1;
-  // the factories this lesson outlines may lie under its own panel or off the map: bring them into view, once
-  if ((tut?.tip === 'convert' || tut?.tip === 'land-sale') && tut.cells && focusedTip !== tut.tip && !inCity) map.centerOn(tut.cells, innerWidth * .42, innerHeight * .42, 12);
+  // the factories, orchard or land this lesson outlines may lie under its own panel or off the map: bring them into view, once
+  if ((tut?.tip === 'convert' || tut?.tip === 'land-sale' || tut?.tip === 'parks') && tut.cells?.length && focusedTip !== tut.tip) {
+    if (inCity) locate(tut.cells[0]!);
+    else map.centerOn(tut.cells, innerWidth * .42, innerHeight * .42, 12);
+  }
   focusedTip = tut?.tip;
   placePreview(editor ? null : plan);
   const verdict = renderVerdict(v);
@@ -659,6 +666,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   map.frame('basin');
   ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false;
   $('tutorial').removeAttribute('style');
+  $('tutorial').classList.remove('dragged');
   const loadedOver = !fresh && x.mode === 'over';
   ui.briefing = !loadedOver;
   const at1984 = !fresh && x.state.turn >= 20;             // a built city opens on its core
@@ -694,11 +702,13 @@ function loadText(text: string | undefined, source: string): void {
 
 /** Load the rasterized modern Core Basin 100 m comparison save and jump straight to 3D at `focus`. */
 async function openModern100m(focus: XY): Promise<void> {
+  const prevGuidance = ui.guidanceMode;
   try {
     const res = await fetch(MODERN_100M_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
     loadText(text, 'shenzhen-modern-100m-stress.json');
+    ui.guidanceMode = prevGuidance;
     if (!menu && !gameMenu) {
       map.modern = true;
       const gx = Math.max(0, Math.min(x.state.grid.width - 1, focus[0]));
@@ -869,11 +879,23 @@ document.addEventListener('click', (e) => {
       ui.subject = d.id as UiState['subject']; ui.layer = 'land_use'; break;
     case 'mapPlan': ui.guide = !ui.guide; break;
     case 'mapGround': ui.layer = ui.layer === 'ground_1987' ? 'land_use' : 'ground_1987'; break;
-    case 'dockGuide': $('tutorial').removeAttribute('style'); break;
+    case 'dockGuide': $('tutorial').removeAttribute('style'); $('tutorial').classList.remove('dragged'); break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
     case 'mapZoomIn': activeMap().zoomBy(1.25); return;
     case 'mapZoomOut': activeMap().zoomBy(1 / 1.25); return;
+    case 'focusZone': {
+      const z = x.state.zones.find((q) => q.id === Number(d.zone));
+      if (!z) break;
+      const cells = cellsOfRuns(z.runs, x.state.grid), W = x.state.grid.width;
+      if (!cells.length) break;
+      ui.briefing = false; ui.decisions = false; ui.drawer = null;
+      const first = cells[0]!;
+      ui.selected = { x: first % W, y: Math.floor(first / W) };
+      if (inCity) locate([ui.selected.x, ui.selected.y]);
+      else map.centerOn(cells.map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.5, innerHeight * 0.45, 16);
+      break;
+    }
     case 'focusArea':
       ui.selected = null;                       // R11.2: do not leave a stale inspector on another area
       map.focusArea(Number(d.id));
@@ -903,7 +925,13 @@ document.addEventListener('click', (e) => {
     }
     case 'changeTo': if (ui.opts.change) { const { housing: _h, ...rest } = ui.opts.change; ui.opts.change = { ...rest, use: d.use as LandUse, ...(d.for ? { housing: d.for as HousingFor } : {}) }; } break;
     case 'changeAll': if (ui.opts.change) { const { part: _part, ...rest } = ui.opts.change; ui.opts.change = rest; } break;
-    case 'changePart': if (ui.opts.change) ui.opts.change = { ...ui.opts.change, part: [] }; break;
+    case 'changePart':
+      if (ui.opts.change) {
+        ui.opts.change = { ...ui.opts.change, part: [] };
+        const z = x.state.zones.find((q) => q.id === ui.opts.change!.zone), W = x.state.grid.width;
+        if (z && !inCity) map.centerOn(cellsOfRuns(z.runs, x.state.grid).map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.68, innerHeight * 0.44, 15);
+      }
+      break;
     case 'changeQueue': {
       const q = ui.opts.change && useQuote(x, ui.opts.change), plan = d.move === '1' ? q?.move : q?.plan;
       if (plan) x = applyPlan(cleared(x), plan);
@@ -918,7 +946,13 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'saleSize': if (ui.opts.sell) ui.opts.sell = { zone: ui.opts.sell.zone, size: Number(d.n) }; showLot(); break;
-    case 'saleMark': if (ui.opts.sell) ui.opts.sell = { zone: ui.opts.sell.zone, part: [] }; break;
+    case 'saleMark':
+      if (ui.opts.sell) {
+        ui.opts.sell = { zone: ui.opts.sell.zone, part: [] };
+        const z = x.state.zones.find((q) => q.id === ui.opts.sell!.zone), W = x.state.grid.width;
+        if (z && !inCity) map.centerOn(cellsOfRuns(z.runs, x.state.grid).map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.68, innerHeight * 0.44, 15);
+      }
+      break;
     case 'saleQueue': {
       const o = ui.opts.sell && saleOffer(x, ui.opts.sell), plan = d.mode === 'agreed' ? o?.agreed : o?.auction;
       if (plan) x = applyPlan(cleared(x), plan);
@@ -1031,6 +1065,14 @@ document.addEventListener('click', (e) => {
     case 'team': return act({ type: 'contract_team', team: d.id!, mode: 'pool' });
     case 'buyPower': {
       const kw = Number(d.kw);
+      const pw = powerView(x.state, slice);
+      const queuedBuyKw = x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
+      const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
+      if (kw <= 0 || kw > remainingRoom) {
+        const max = slice.params.fiscal.power_import.max_kw;
+        x = { ...x, error: { what: formatValidationError(x.state, 'power_import_cap', { max, used: max - remainingRoom }) } };
+        break;
+      }
       ui.toast = { zh: `+${kw} kW · ${T.powerBuyQueued.zh}`, en: `+${kw} kW · ${T.powerBuyQueued.en}` };
       return act({ type: 'buy_power', kw });
     }

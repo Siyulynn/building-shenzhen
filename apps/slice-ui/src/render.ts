@@ -86,6 +86,15 @@ const PORTRAIT = {
 
 /** The language's text of a string, escaped. */
 const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
+const EN_SINGULAR: Readonly<Record<string, string>> = {
+  hectares: 'hectare', 'quarters left': 'quarter left', 'firms opened': 'firm opened',
+  cells: 'cell', 'cells held back': 'cell held back', facilities: 'facility', sources: 'source',
+  'works done': 'work done', 'serviced cells': 'serviced cell', 'road cells': 'road cell',
+};
+const countUnit = (n: number, label: L, lang: Lang): string => {
+  const text = pick(label, lang);
+  return esc(lang === 'en' && n === 1 ? (EN_SINGULAR[text] ?? text) : text);
+};
 /** R13.1: Chinese copy uses full-width punctuation; English keeps its half-width marks. */
 const colon = (lang: Lang) => (lang === 'zh' ? '：' : ': ');
 const parens = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : `(${text})`);
@@ -528,7 +537,7 @@ export function renderFlyout(v: View): string {
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
         ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${park ? tr(S.PARK.visitors, num(slice.params.needs?.leisure.per_park_cell ?? 0)) + tr(S.PARK.upkeep, yuan(parkUpkeep(v.x.state, park, 1))) : tr(S.T.floorCap, `${num(floorCap)} m²`)}
         ${tr(S.T.buildMonthsCol, num(cellMonths))}</table>
-      ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div><table class="params">${officeRows(v)}</table>` : ''}
+      ${ui.opts.use === 'commercial' ? `<div class="hint">${t(S.T.commercialUpside)}</div><table class="params">${officeRows(v)}</table>` : ''}
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
       ${ui.opts.planOnly ? '' : park ? paceRow(v) : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
       <label><input type="checkbox" data-ui="planOnly" ${ui.opts.planOnly ? 'checked' : ''}> ${t(S.T.planOnly)}</label>
@@ -752,7 +761,7 @@ function renderBlock(v: View, b: BlockView): string {
   const line = (label: L, body: string) => `<dt>${t(label)}</dt><dd>${body}</dd>`;
   const teller = blockLesson(v.x.state, v.ui, b.onSite.length > 0), who = teller && ADVISORS[teller];
   const here = b.here.floor.reduce((n, x) => n + x.built + x.building, 0);
-  const head = `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${t(B.hectares)} · ${t(b.area)}</div>`, change = renderChange(v, b);
+  const head = `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${countUnit(b.hectares, B.hectares, v.lang)} · ${t(b.area)}</div>`, change = renderChange(v, b);
   // The density card takes the panel over, so both prices are on screen without scrolling.
   if (change.card) return head + change.card;
   return `${head}${change.orders}
@@ -800,8 +809,8 @@ function renderChangeUse(v: View, o: NonNullable<View['ui']['opts']['change']>):
     ${q.shops.room > 0 ? `${t(C.roomElsewhere)} ${m2(q.shops.room)}${zh ? '。' : '. '}` : ''}${(x.state.growth.officeM2 ?? 0) >= 1 ? `${t(C.offices)} ${m2(Math.floor(x.state.growth.officeM2!))}${zh ? '。' : '.'}` : ''}</div>` : '';
   const who = changeLesson(x.state, v.ui);
   if (who) return `<div class="change-use"><b>${t(zoneName(x.state, slice, z.id))}</b><div class="lesson"><b>${t(ADVISORS[who].name)}</b><p>${t(S.T.changeLesson)}</p><button class="go" data-act="changeRead">${t(S.T.tipGotIt)}</button></div></div>`;
-  return `<div class="change-use"><b>${t(zoneName(x.state, slice, z.id))}</b>
-    <div class="muted">${t(C.howMuch)}</div><div class="opts"><button data-act="changeAll" class="${part ? '' : 'sel'}" aria-pressed="${!part}">${t(C.all)} · ${num(z.cellCount)} ${t(S.BLOCK.hectares)}</button>
+  return `<div class="change-use${part ? ' marking' : ''}"><b>${t(zoneName(x.state, slice, z.id))}</b>
+    <div class="muted">${t(C.howMuch)}</div><div class="opts"><button data-act="changeAll" class="${part ? '' : 'sel'}" aria-pressed="${!part}">${t(C.all)} · ${num(z.cellCount)} ${countUnit(z.cellCount, S.BLOCK.hectares, v.lang)}</button>
       <button data-act="changePart" class="${part ? 'sel' : ''}" aria-pressed="${part}">${t(part && q?.hectares ? C.again : C.part)}</button></div>
     ${part ? `<div class="mark">${q?.hectares ? `<b>${num(q.hectares)}${gap}${t(C.picked)}</b> ` : ''}${t(C.dragHint)}</div>` : ''}
     <div class="muted">${t(C.to)}</div><div class="opts">${uses}</div>${lockNote(choices.map((c) => c.lock), v.lang)}
@@ -823,13 +832,15 @@ function renderSale(v: View, o: NonNullable<View['ui']['opts']['sell']>): string
   const card = (mode: string, p: Plan | undefined, title: L, price: string, says: string) => `<button class="choice" data-act="${mode === 'keep' ? 'saleDone' : 'saleQueue'}" data-mode="${mode}" ${mode === 'keep' || p?.kind === 'actions' && !(mode === 'auction' && none) ? '' : 'disabled'}>
     <b>${t(title)}</b><strong>${price}</strong>${says}</button>`;
   const no = (p: Plan | undefined) => (p?.kind === 'refused' ? p.what : undefined);
+  const agreedPrice = !q ? '—' : no(f.agreed) ? (q.agreed > 0 ? `<s>${compactMoney(yuan(q.agreed), v.lang)}</s>` : '—') : compactMoney(yuan(q.agreed), v.lang);
+  const auctionPrice = !q ? '—' : no(f.auction) || none ? (q.opening > 0 ? `<s>${compactMoney(yuan(q.opening), v.lang)}</s>` : '—') : q.high <= q.low ? `≈ ${about(q.high)}` : `${about(q.low)} – ${about(q.high)}`;
   const cards = !q ? '' : `<div class="choices">${card('keep', undefined, A.keep, '¥0', line(t(A.keepDoes)))}
-    ${card('agreed', f.agreed, A.agreed, no(f.agreed) ? '¥0' : compactMoney(yuan(q.agreed), v.lang), no(f.agreed) ? line(t(no(f.agreed)!), true) : line(t(A.agreedDoes)))}
-    ${card('auction', f.auction, A.auction, no(f.auction) || none || !q ? '¥0' : q.high <= q.low ? `≈ ${about(q.high)}` : `${about(q.low)} – ${about(q.high)}`, no(f.auction) ? line(t(no(f.auction)!), true) : none ? line(t(A.noBidder), true)
+    ${card('agreed', f.agreed, A.agreed, agreedPrice, no(f.agreed) ? line(t(no(f.agreed)!), true) : line(t(A.agreedDoes)))}
+    ${card('auction', f.auction, A.auction, auctionPrice, no(f.auction) ? line(t(no(f.auction)!), true) : none ? line(t(A.noBidder), true)
       : line(t(A.estimate)) + line(`${t(A.opens)} ${compactMoney(yuan(q.opening), v.lang)}${stop}`) + (q.fail < 0.05 ? line(t(q.high >= q.purse ? A.most : A.sure)) : line(`${t(A.risk)} ${Math.round(q.fail * 100)}%${stop}`, q.fail > 0.25) + line(t(A.ifNone))))}</div>`;
   const why = !q ? '' : `<div class="muted">${t(A.why)}</div><ul class="why"><li>${t(A.wanted)} ${m2(q.wantedM2)}${zh ? '，' : ' '}${t(A.free)} ${m2(q.freeM2)}${stop}${gap}${t(q.demand >= 0.9 ? A.scarce : q.demand >= 0.35 ? A.some : A.plenty)}</li>
     <li>${t(A.around)}${gap}${Math.round(q.busy * 100)}%${stop}${gap}${t(A.aroundHint)}</li><li>${t(A.purse)}${gap}${compactMoney(yuan(q.purse), v.lang)}</li></ul>`;
-  return `<div class="change-use sale">${head}<div class="muted">${t(A.howBig)}</div><div class="opts">${sizes}<button data-act="saleMark" class="${o.part ? 'sel' : ''}" aria-pressed="${!!o.part}">${t(o.part?.length ? A.again : A.mark)}</button></div>
+  return `<div class="change-use sale${o.part ? ' marking' : ''}">${head}<div class="muted">${t(A.howBig)}</div><div class="opts">${sizes}<button data-act="saleMark" class="${o.part ? 'sel' : ''}" aria-pressed="${!!o.part}">${t(o.part?.length ? A.again : A.mark)}</button></div>
     ${o.part ? `<div class="mark">${f.hectares ? `<b>${num(f.hectares)}${gap}${t(S.CHANGE.picked)}</b> ` : ''}${t(A.dragHint)} ${num(max)} ${t(S.BLOCK.hectares)}${stop}</div>` : ''}${cards}${why}
     <div class="hint">${t(z.use === 'residential' ? A.flats : A.shops)} ${t(A.fixed)}</div>${foot}</div>`;
 }
@@ -905,7 +916,7 @@ export function renderBriefing(v: View): string {
   const fin = finishedWork(s, x.lastTurnStart).map((f) => {
     const parts: [number, L][] = [[f.serviced, S.T.servicedCells], [f.roads, S.T.roadCells], [f.sources, S.T.sourcesPlaced],
       [f.facilities, S.T.facilitiesPlaced], [f.orders, S.T.ordersDone], [f.firms, S.T.firmsOpened]];
-    return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
+    return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${countUnit(n, l, v.lang)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
   }).join('') || `<div class="muted">${t(S.T.noWorkFinished)}</div>`;
   const counts = worksCounts(s);
   const failedReviewList = failedReviewsView(s, slice, x.lastTurnStart);
@@ -933,7 +944,8 @@ export function renderBriefing(v: View): string {
     <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
     <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
   const sales = (s.landSales ?? []).filter((q) => q.status !== 'offered' && x.lastTurnStart && q.date >= x.lastTurnStart.date).map((q) => {
-    const zh = v.lang === 'zh', at = `${t(zoneName(s, slice, q.zone))} · ${num(q.hectares)} ${t(S.BLOCK.hectares)}${colon(v.lang)}`;
+    const zh = v.lang === 'zh', link = `<button class="quiet" data-act="focusZone" data-zone="${q.zone}">${t(zoneName(s, slice, q.zone))}</button>`;
+    const at = `${link} · ${num(q.hectares)} ${countUnit(q.hectares, S.BLOCK.hectares, v.lang)}${colon(v.lang)}`;
     return `<div${q.status === 'sold' ? '' : ' class="down"'}>${at}${q.status === 'sold' ? `<b>${yuan(q.yuan)}</b> ${t(S.SALE_MODE[q.mode]!)}${q.mode === 'auction' ? `${zh ? '，' : ', '}${num(q.bidders ?? 0)}${zh ? '' : ' '}${t(S.SALE.bidders)}` : ''}${zh ? '，' : ', '}${t(S.SALE.to)}${zh ? '是' : ' '}${t(S.BUYER[q.buyer!]!)}${zh ? '。' : '.'}` : t(S.SALE.nobody)}</div>`;
   }).join('');
   const sold = sales ? `<h3>${t(S.SALE.results)}</h3>${sales}` : '';
@@ -949,13 +961,17 @@ export function renderBriefing(v: View): string {
     n.text ? (n.letter ? `<article class="news letter"><div class="letterhead">${t(n.name)}</div><p>${t(n.text)}</p></article>`
       : `<div class="news"><b>${t(n.name)}</b><p>${t(n.text)}</p></div>`)
       : `<div class="news headline">${t(n.name)}</div>`).join('')}</div>`).join('') || `<div class="muted">${t(S.T.noNews)}</div>`;
-  const mods = modifiersView(s, slice).map((m) => `<div>${t(m.target)} ×${String(Math.round(m.factor * 100) / 100)} · ${num(m.quartersLeft)} ${t(S.T.quartersLeft)} · ${t(m.source)}</div>`).join('')
+  const mods = modifiersView(s, slice).map((m) => {
+    const factor = String(Math.round(m.factor * 1000) / 1000);
+    const left = v.lang === 'zh' ? `剩余 ${num(m.quartersLeft)} 个季度` : `${num(m.quartersLeft)} ${countUnit(m.quartersLeft, S.T.quartersLeft, 'en')}`;
+    return `<div>${t(m.target)} ×${factor} · ${left} · ${t(m.source)}</div>`;
+  }).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
     <div class="modal-body">${warning}${failed}${chapterPage(v)}${sold}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
-    <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
+    <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${countUnit(held.cells, S.T.cellsHeld, v.lang)}`)}</div>`
       : `<div class="muted">${t(S.T.nothingHeld)}</div>`}</div>
     <div class="modal-foot"><button class="go" data-act="toMap">${t(S.T.toMap)}</button></div>`;
 }
@@ -988,7 +1004,7 @@ export function renderDecisions(v: View): string {
     return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}"${offers.has(c.id) ? ' data-open-offer' : ''}>
       <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
-      ${c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
+      ${c.card === 'event.deng_visit' && v.ui.chapterStart ? `<p class="desc">${t(S.T.chapter2VisitDesc)}</p>` : c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
       ${c.lines.map((l) => `<div class="line">${t(l.label)}${colon(v.lang)}${t(l.value)}</div>`).join('')}
       ${options}</div>`;
   };
@@ -1104,8 +1120,14 @@ function drawerBudget(v: View): string {
     <h2>${t(S.T.creditLine)}</h2>${credit}
     <h2>${t(S.T.obligations)}</h2><table>${l.obligations.map((o) => tr(o.label, yuan(o.value))).join('')}</table>
     <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>${repay}
-    ${l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
-      <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('') || `<div class="muted">${t(S.T.noLoans)}</div>`}`;
+    ${(() => {
+      if (!l.loans.length) return `<div class="muted">${t(S.T.noLoans)}</div>`;
+      const items = l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
+      <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('');
+      return l.loans.length > 5
+        ? `<details data-key="loans"><summary>${num(l.loans.length)} ${t(S.T.loansCount)} · ${t(S.T.loansShowAll)}</summary>${items}</details>`
+        : items;
+    })()}`;
 }
 
 /** needs-and-mood §16: last month's moves between areas, and who left the city, here and in the whole city. */
@@ -1225,6 +1247,10 @@ function drawerEconomy(v: View): string {
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
   const pw = powerView(s, v.slice);
   const queuedBuyKw = v.x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
+  const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
+  const buyStep = Math.min(500, remainingRoom);
+  const pi = v.slice.params.fiscal.power_import;
+  const buyCostNote = buyStep > 0 ? ` · ${yuan(buyStep * pi.yuan_per_kw_month)}/${t(S.T.month)} · ${num(pi.lead_months)} ${t(S.BADGE.months!)}` : '';
   // R13 B3: GDP by sector with the quarter's deltas, and the one-line cause of the movement
   const sectors = gdpSectorView(s), drivers = gdpDrivers(s, v.slice), comm = commercialView(s, v.slice);
   const sectorRows = sectors.map((r) => `<tr><td>${t(r.label)}${r.share !== undefined ? ` <span class="muted">${pct(r.share)}</span>` : ''}</td>
@@ -1234,7 +1260,7 @@ function drawerEconomy(v: View): string {
       ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
     <div class="muted">${t(S.T.buyPowerHint)}</div>
     ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)+ lockNote([buyLock], v.lang)   // R9 (§11.2)
-      : `<button data-act="buyPower" data-kw="${pw.step}" ${pw.step > 0 ? off(v) : 'disabled'}>${t(S.T.buyPower)} ${num(pw.step)} kW</button>`}
+      : `<button data-act="buyPower" data-kw="${buyStep}" ${buyStep > 0 ? off(v) : 'disabled'}>${buyStep > 0 ? `${t(S.T.buyPower)} ${num(buyStep)} kW${buyCostNote}` : t(S.T.powerAtCap)}</button>`}
     ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
     <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
