@@ -90,6 +90,37 @@ function merged(floor: readonly FloorRecord[]): FloorRecord[] {
   return out;
 }
 
+/** A hall an estate company built that no firm has taken yet (b&c §13.3). */
+export const isEstate = (c: Cohort): boolean => c.archetype === 'standard_factory' && c.builder === 'organisation' && c.firm === undefined && c.zone !== undefined;
+const isEstateRecord = (r: FloorRecord) => r.use === USE_OF.standard_factory && r.builder === 'organisation' && r.firm === undefined;
+
+/** Finished estate floor waiting for a tenant in a zone, in m². */
+export const emptyHallsM2 = (s: GameState, zone: number): number => s.blocks.reduce((n, b) =>
+  n + b.cohorts.reduce((k, c) => k + (c.zone === zone && c.stage === 'completed' && isEstate(c) ? c.m2 : 0), 0), 0);
+
+/** Take finished empty hall out of a zone's estate stock; the caller says whose it becomes. The records' m² pass through `give`. */
+export function takeHall(s: GameState, zone: number, m2: number, give: (r: FloorRecord) => void): void {
+  let left = m2;
+  for (const b of s.blocks) {
+    for (const c of b.cohorts) {
+      if (left <= 0) break;
+      if (c.zone !== zone || c.stage !== 'completed' || !isEstate(c)) continue;
+      const take = Math.min(left, c.m2);
+      c.m2 -= take; left -= take;
+    }
+    b.cohorts = b.cohorts.filter((c) => c.m2 > 0);
+  }
+  if (left > 1e-6) throw new Error(`zone ${zone} is ${left} m² short of empty hall`);
+  let map = m2;
+  for (const r of [...s.floor ?? []]) {
+    if (map <= 0) return;
+    if (r.zone !== zone || r.building || !isEstateRecord(r)) continue;
+    const take = Math.min(map, r.m2);
+    map -= take;
+    if (take < r.m2) { r.m2 -= take; const part = { ...r, m2: take }; s.floor!.push(part); give(part); } else give(r);
+  }
+}
+
 type Part = Omit<FloorRecord, 'cell'>;
 export interface FloorContent { network: StartNetwork; buildable?: { cells: Uint32Array } }
 
@@ -101,9 +132,9 @@ export function placeFloor(s: GameState, g: FloorContent, G: GrowthParams): void
   const estimated = s.floor === undefined;
   const floor = s.floor ??= [];
   const zones = new Set(s.zones.map((z) => z.id));
-  const firms = new Set<number>(), lots = new Set<string>();
+  const firms = new Set<string>(), lots = new Set<string>();
   const lot = (c: { zone?: number; use: FloorUse; builder?: string; due?: number }) => `${c.zone}|${c.use}|${c.builder}|${c.due}`;
-  for (const r of floor) if (r.firm !== undefined) firms.add(r.firm); else if (r.building) lots.add(lot(r));
+  for (const r of floor) if (r.firm !== undefined) firms.add(`${r.firm}|${r.use}`); else if (r.building) lots.add(lot(r));
 
   const jobs = new Map<number, Part[][]>();
   const add = (zone: number, parts: Part[]) => {
@@ -112,10 +143,10 @@ export function placeFloor(s: GameState, g: FloorContent, G: GrowthParams): void
   };
   const sites = new Set(s.blocks.flatMap((b) => b.cohorts.flatMap((c) => (c.firm !== undefined && c.stage === 'under_construction' ? [`${c.firm}|${c.use}`] : []))));
   for (const f of s.firms) {
-    if (f.zone === undefined || firms.has(f.id) || !zones.has(f.zone)) continue;
+    if (f.zone === undefined || !zones.has(f.zone)) continue;
     const zone = f.zone;
     add(zone, ([[USE_OF[f.sector === 'services' ? 'shop_market' : 'standard_factory'], f.floorM2], [USE_OF.dormitory, f.dormM2]] as const)
-      .map(([use, m2]) => ({ zone, use, m2, firm: f.id, ...(sites.has(`${f.id}|${use}`) ? { building: true as const } : {}) })));
+      .filter(([use]) => !firms.has(`${f.id}|${use}`)).map(([use, m2]) => ({ zone, use, m2, firm: f.id, ...(sites.has(`${f.id}|${use}`) ? { building: true as const } : {}) })));
   }
   for (const b of s.blocks) for (const c of b.cohorts) {
     if (c.zone === undefined || c.firm !== undefined || c.stage === 'demolished' || !zones.has(c.zone)) continue;

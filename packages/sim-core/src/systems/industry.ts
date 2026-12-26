@@ -17,7 +17,7 @@ export interface FirmOffer {
   archetype: string; ownership: Ownership; sector: FirmSector;   // R10c (§5.13): the ownership's sector
   jobs: number; floorM2: number; dormM2: number; powerKw: number; waterM3Day: number;
 }
-export type FirmSite = { premises: 'new_factory'; area: number; zone: number } | { premises: 'existing'; area: number };
+export type FirmSite = { premises: 'new_factory'; area: number; zone: number; hallMonths?: number } | { premises: 'existing'; area: number };
 
 /** A firm archetype's numbers: an investor card's, or the organic firm's (b&c §13.3). */
 export const archetypeParams = (p: SliceParams, id: string): { dorm_beds_per_job: number; build_months: number; ramp_months: number;
@@ -60,13 +60,15 @@ export function firmTerms(p: SliceParams, archetype: string, shortcut?: string, 
 /**
  * Create a firm at a site (§5.5). In a new factory it starts its factory and dormitory floor under construction in
  * its area's block, needing build_months of work; work begins this month, and the firm opens when its factory
- * completes (construction.ts). In existing premises it builds nothing and opens the next month. `shortcut` names
+ * completes (construction.ts). In existing premises it builds nothing and opens the next month. With `hallMonths` the
+ * factory is an estate company's hall that stands already (b&c §13.3): the firm builds only its dormitory and opens that
+ * many months later. `shortcut` names
  * the leader whose shortcut sited it (§5.7).
  */
 export function createFirm(s: GameState, p: SliceParams, offer: FirmOffer, site: FirmSite, shortcut?: string,
   concession?: FirmTerms): Firm {
   const a = archetypeParams(p, offer.archetype);
-  const existing = site.premises === 'existing';
+  const existing = site.premises === 'existing', hall = site.premises === 'new_factory' ? site.hallMonths : undefined;
   const terms = firmTerms(p, offer.archetype, shortcut, concession);
   const f: Firm = {
     id: s.nextFirmId, archetype: offer.archetype, ownership: offer.ownership, sector: offer.sector ?? 'factory',
@@ -75,7 +77,7 @@ export function createFirm(s: GameState, p: SliceParams, offer: FirmOffer, site:
     // R8b (§5.3): a firm built in a zone draws the zone tier's power
     powerKw: site.premises === 'new_factory' ? zonePowerKw(p.growth, s.zones.find((z) => z.id === site.zone), offer.powerKw) : offer.powerKw,
     waterM3Day: offer.waterM3Day,
-    accepted: s.date, ...(existing ? { opens: s.date + 1 } : {}),
+    accepted: s.date, ...(existing ? { opens: s.date + 1 } : hall !== undefined ? { opens: s.date + hall, rents: true as const } : {}),
     posted: 0, staffed: 0, output: 0,
     ...(terms ? { terms } : {}),
   };
@@ -86,7 +88,7 @@ export function createFirm(s: GameState, p: SliceParams, offer: FirmOffer, site:
     // R10c (§5.13): a services firm's premises are shop floor
     const premises = f.sector === 'services' ? 'shop_market' : 'standard_factory';
     for (const [archetype, m2] of [[premises, f.floorM2], ['dormitory', f.dormM2]] as const) {
-      if (m2 <= 0) continue;
+      if (m2 <= 0 || (hall !== undefined && archetype === premises)) continue;   // a rented hall stands already
       b.cohorts.push({ era, use: USE_OF[archetype], stage: 'under_construction', legality: 'permitted', m2, archetype,
         due: s.date + a.build_months - 1, workDone: 0, workTotal: a.build_months, firm: f.id });
       b.events.push({ date: s.date, kind: 'start', use: USE_OF[archetype], m2, builder: BUILDER_OF[archetype] });

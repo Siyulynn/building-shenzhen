@@ -228,6 +228,15 @@ export interface OfficeParams {
   opening_m2_per_job: number;            // what the opening town has for each job off the land
 }
 
+/** Factory estates (b&c §13.3): halls a development company puts up before a tenant signs. */
+export interface EstateParams {
+  ahead_months: number;                  // unlet floor, standing and building, at most this many months of the renting firms' demand
+  build_months: number;
+  fit_out_months: number;                // from a firm taking a hall to its opening
+  zone_share: number;                    // of a factory zone's free room, the most a month's start may take
+  min_m2: number;                        // the smallest start: one hall
+}
+
 /** R3 organic growth (b&c §13.3). Placeholders, not sourced. */
 export interface GrowthParams {
   pool_priority: 'high' | 'normal' | 'low';
@@ -239,6 +248,7 @@ export interface GrowthParams {
   collective?: OrganicStream;            // R10b (phase1-slice §5.13): local collectives, a second stream; absent = none
   commercial?: OrganicStream;            // R10c (§5.13): trading firms on commercial zones; absent = none
   offices?: OfficeParams;                // b&c §13.3: offices, hotels and warehouses; absent = none
+  estates?: EstateParams;                // b&c §13.3: factory halls built ahead of their tenants; absent = none
   services: { spend_per_job_month: number; formal_share: number; m2_per_job: number; tax_rate: number };
   residential: { min_crowding: number };
   village_shops: { m2_per_job: number };
@@ -356,6 +366,12 @@ function validateGrowthParams(g: GrowthParams, p: SliceParams): void {
   }
   const pos = (n: unknown) => typeof n === 'number' && n > 0;
   const share = (n: unknown) => typeof n === 'number' && n >= 0 && n <= 1;
+  const H = g.estates;
+  if (H) {
+    if (!pos(H.ahead_months) || !pos(H.min_m2)) throw new Error('params: growth.estates.ahead_months and min_m2 must be > 0');
+    if (!(H.zone_share > 0 && H.zone_share <= 1)) throw new Error('params: growth.estates.zone_share must be in (0, 1]');
+    for (const k of ['build_months', 'fit_out_months'] as const) if (!Number.isInteger(H[k]) || H[k] < 1) throw new Error(`params: growth.estates.${k} must be a positive integer`);
+  }
   if (!['high', 'normal', 'low'].includes(g.pool_priority)) throw new Error('params: growth.pool_priority must be high, normal or low');
   if (!share(g.response) || !share(g.spend_share)) throw new Error('params: growth.response and growth.spend_share must be in [0, 1]');
   if (!Number.isInteger(g.build_months) || g.build_months < 1) throw new Error('params: growth.build_months must be a positive integer');

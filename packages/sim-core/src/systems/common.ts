@@ -4,6 +4,7 @@ import {
 } from '../enums.js';
 import { largestRemainder } from '../round.js';
 import { staffFirms } from './industry.js';
+import { isEstate } from '../floor.js';
 import type { SliceParams } from '../params.js';
 import { REGISTRATION } from '../enums.js';
 import type { BlockStock, Cohort, GameState, HeldJobs, JobRow, PopGroup, Queue6, Stage } from '../state.js';
@@ -115,11 +116,12 @@ export function totalShedBeds(s: GameState, p: SliceParams): number {
 /**
  * Scrutiny points a month from the worksite sheds, before the permit factor (R11c, §5.14). A city past
  * `shed_city_people` is judged by their share, not their number (chapters.md §4): a city twice as large may have twice the sheds.
- * The camps on the ministries' and joint ventures' own sites (offices, b&c §13.3) are not held against the city.
+ * The camps on the ministries', joint ventures' and estate companies' own sites (offices and factory estates, b&c §13.3)
+ * are not held against the city.
  */
 export function shedScrutiny(s: GameState, p: SliceParams): number {
   const G = p.climate.gain, people = s.pops.reduce((n, g) => n + g.size, 0);
-  return ((G.shed_per_1000 ?? 0) * s.blocks.reduce((a, b) => a + shedBedsOf(b, p, (c) => c.archetype !== 'office'), 0) / 1000) * (G.shed_city_people ? Math.min(1, G.shed_city_people / Math.max(1, people)) : 1);
+  return ((G.shed_per_1000 ?? 0) * s.blocks.reduce((a, b) => a + shedBedsOf(b, p, (c) => c.archetype !== 'office' && !isEstate(c)), 0) / 1000) * (G.shed_city_people ? Math.min(1, G.shed_city_people / Math.max(1, people)) : 1);
 }
 
 export const groupsIn = (s: GameState, area: number) => s.pops.filter((g) => g.area === area);

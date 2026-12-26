@@ -31,7 +31,7 @@ import {
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
   reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, GROUND_COLOR, trustView, villageView, VILLAGE_CHOICES,
-  bottlenecks, gdpSectorView, gdpDrivers, commercialView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
+  bottlenecks, gdpSectorView, gdpDrivers, commercialView, hallsView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
   PLAN_IDS, PLAN_USE_COLOR, type PlanId,
   neighbourLabel,
@@ -495,6 +495,12 @@ export function renderRail(v: View): string {
   return tools.map((item, i) => TOOLS[i] === 'erase' ? group + item : utility(TOOLS[i]!) ? '' : item).join('');
 }
 
+/** b&c §13.3: the halls development companies have standing empty and under way, once they build any. */
+function hallRows(v: View): string {
+  const tr = row(v.lang), o = hallsView(v.x.state), m2 = (x: number) => `${num(x)} m²`;
+  return o.empty || o.building ? tr(S.T.hallsEmpty, m2(o.empty)) + tr(S.T.hallsBuilding, m2(o.building)) : '';
+}
+
 /** b&c §13.3: the offices, hotels and warehouses the city holds, builds and still has no land for. */
 function officeRows(v: View): string {
   const tr = row(v.lang), o = officesView(v.x.state), m2 = (x: number) => `${num(x)} m²`;
@@ -875,7 +881,7 @@ function renderBlock(v: View, b: BlockView): string {
         ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}${b.settling ? `<div class="muted">${num(b.settling.hectares)} ${t(B.settlingNow)} ${formatYM(b.settling.ready)}</div>` : ''}
         ${b.estimated ? `<div class="muted">${t(B.estimated)}</div>` : ''}`)}
       ${line(b.park ? S.PARK.now : B.room, `${b.room ? `<div class="${b.room.full ? 'down' : ''}">${!b.room.limit ? t(B.noRoom) : b.room.full ? `${t(B.nearlyFull)} ${m2(b.room.left)}`
-        : zh ? `${t(B.left)} ${m2(b.room.left)}` : `${m2(b.room.left)} ${t(B.left)}`}</div>` : ''}<div>${t(b.reason)}</div>${b.offices ? `<div class="muted">${b.offices.used >= b.offices.most ? t(b.offices.full) : `${t(b.offices.can)} ${m2(b.offices.most)}${zh ? '。' : '.'}`} ${t(b.offices.rest)}</div>` : ''}`)}
+        : zh ? `${t(B.left)} ${m2(b.room.left)}` : `${m2(b.room.left)} ${t(B.left)}`}</div>` : ''}<div>${t(b.reason)}</div>${b.emptyHalls ? `<div class="muted">${t(B.emptyHalls)}${zh ? '' : ' '}${m2(b.emptyHalls)}</div>` : ''}${b.offices ? `<div class="muted">${b.offices.used >= b.offices.most ? t(b.offices.full) : `${t(b.offices.can)} ${m2(b.offices.most)}${zh ? '。' : '.'}`} ${t(b.offices.rest)}</div>` : ''}`)}
       ${here > 0 || b.here.limit !== undefined ? line(B.thisHectare, `${b.here.floor.map(floor).join('') || t(B.nothing)}
         ${b.here.limit !== undefined ? `<div class="muted">${t(B.allows)} ${m2(b.here.limit)}</div>` : ''}`) : ''}
     </dl>${change.offers}${who ? '' : `<button class="quiet" data-act="blockHelp">${t(B.help)}</button>`}`;
@@ -1556,7 +1562,7 @@ function drawerEconomy(v: View): string {
     ${autoPowerBox}
     ${ledger('power-detail', t(S.T.powerDetailLedger), powerDetailBody)}
     <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
-      ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
+      ${tr(S.T.firms, String(s.firms.length))}${hallRows(v)}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
     ${gdpBar}${gdpChart}
     ${ledger('gdp-detail', t(S.T.gdpDetailLedger), gdpDetailBody)}
     ${ledger('commercial-detail', t(S.T.commercialLedger), commercialBody)}${drawerFreight(v)}`;

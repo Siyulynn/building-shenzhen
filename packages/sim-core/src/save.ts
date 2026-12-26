@@ -8,7 +8,7 @@ import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -151,6 +151,12 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
       body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'tools.fill_sea'] } } : st } };
   },
   18: (s) => ({ ...s, header: { ...s.header, version: 19 } }),   // semi-independent-zones.md §6: a run past the opening of Shahe keeps the land, and its later cards need a key it lacks
+  // b&c §13.3: a run past the decision on factory estates gets its key; the congress news came the same month
+  19: (s) => {
+    const st = s.body.state as GameState, open = st.events.fired.some((f) => f.id === 'news.1982q3.congress') && !st.events.unlocked.includes('industry.estates');
+    return { ...s, header: { ...s.header, version: 20 },
+      body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'industry.estates'] } } : st } };
+  },
 };
 
 /** JSON turns NaN and Infinity into null without a word: a save must fail instead. */

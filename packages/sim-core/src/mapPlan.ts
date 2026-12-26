@@ -393,8 +393,10 @@ function publicSite(s: GameState, tick: TickContent, facility: string, zoneCells
   };
   // where every roadside cell is zoned, a housing or shop zone's own unformed cell
   const inZones = new Set(s.zones.flatMap((z) => (z.use === 'residential' || z.use === 'commercial' ? cellsOfRuns(z.runs, s.grid).filter((c) => zoneCells.has(c)) : [])));
-  return structureSite(s, tick, zoneCells, used, false, undefined, undefined, score)
+  const site = structureSite(s, tick, zoneCells, used, false, undefined, undefined, score)
     ?? structureSite(s, tick, zoneCells, used, true, undefined, undefined, (cell) => (inZones.has(cell) ? score(cell) : -1));
+  // with two of its type this close already, the roads have no room left for a third; schools are too short of seats to wait
+  return site && (facility === 'school' || same.filter((c) => steps(site[0], c) <= ANY_TYPE_APART).length < 2) ? site : undefined;
 }
 
 /**

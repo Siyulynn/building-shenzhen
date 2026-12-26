@@ -4,7 +4,7 @@
  * and never re-derive them. main.ts only renders what these return.
  */
 import {
-  FEN, FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, clearanceTrial, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
+  isEstate, FEN, FAILURE_CARD, RECALL_CARD, LOAN_CARD, modifierFactor, secretaryStanding, upgradableM2, clearanceTrial, buildableCells, DEFICIT_CARD, REVIEW_CARD, SHORTCUT_CARD, contractLive, fiscalViews, formatYM, indicatorValue,
   gdpNow, liveProject, moneyForProjects, obligationDue, unspentCommitments, previewOffer, runsOfCells, reachedEnd, scoreReview, tripChance, verdict,
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
@@ -1811,6 +1811,13 @@ export function officesView(s: GameState): { standing: number; building: number;
   const floor = (stage: 'completed' | 'under_construction') => s.blocks.reduce((n, b) =>
     n + b.cohorts.reduce((k, c) => k + (c.archetype === 'office' && c.stage === stage ? c.m2 : 0), 0), 0);
   return { standing: floor('completed'), building: floor('under_construction'), waiting: s.growth.officeM2 ?? 0 };
+}
+
+/** Factory estates (b&c §13.3): halls standing empty and halls being built, in m². */
+export function hallsView(s: GameState): { empty: number; building: number } {
+  const floor = (stage: 'completed' | 'under_construction') => s.blocks.reduce((n, b) =>
+    n + b.cohorts.reduce((k, c) => k + (c.stage === stage && isEstate(c) ? c.m2 : 0), 0), 0);
+  return { empty: floor('completed'), building: floor('under_construction') };
 }
 
 export function commercialView(s: GameState, slice: Slice) {

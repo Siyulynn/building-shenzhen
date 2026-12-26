@@ -162,6 +162,7 @@ export interface Firm {
   posted: number; staffed: number; output: number;   // this month's: jobs posted, jobs filled, gross output (yuan)
   terms?: FirmTerms;               // M5a (§5.7): absent = no tax holiday, the full land-use fee
   origin?: 'organic';              // R3 (b&c §13.3): built with no card; absent = a card or an event's offer
+  rents?: true;                    // b&c §13.3: its factory is a hall an estate company built
 }
 /** R10c (§5.13): the labour row a firm posts in, and its GDP sector: factory (secondary) or services (tertiary). */
 export type FirmSector = 'factory' | 'services';

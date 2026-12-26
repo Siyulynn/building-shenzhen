@@ -5,6 +5,7 @@
  */
 import { USE_OF, type HousingFor, type LandUse } from './enums.js';
 import { addObligation, buildPrices } from './fiscal.js';
+import { emptyHallsM2, takeHall } from './floor.js';
 import { developableLand, zoneRoomM2, type GrowthContent } from './growth.js';
 import type { SliceParams } from './params.js';
 import { liveOrder } from './works.js';
@@ -19,7 +20,7 @@ export type ChangeUse = { type: 'change_use'; zone: number; use: LandUse; housin
 
 /** What turning a block's factories into shops takes, and what it does to them. */
 export interface ConversionQuote {
-  firms: number; jobs: number; m2: number;                   // open factories that would move, and the floor that turns into shops
+  firms: number; jobs: number; m2: number;                   // open factories that would move, and the floor, empty estate halls too, that turns into shops
   yuan: number;                                              // what the city pays them to move, due next month
   shopMonths: number;                                        // until the shops open
   queueMonths: number;                                       // to finish every building under way and this, with today's builders
@@ -62,11 +63,11 @@ export function conversionQuote(s: GameState, zone: number, w: ChangeUseContent)
   if (!z || !C || !w.params.growth) return undefined;
   const firms = movable(s, zone), { moves, shortM2 } = destinations(s, z, w);
   const crewOf = (floor: number) => Math.ceil(floor * w.params.capacity.crew_per_m2);
-  const m2 = firms.reduce((n, f) => n + f.floorM2, 0), to = new Map<number, number>();
+  const moved = firms.reduce((n, f) => n + f.floorM2, 0), m2 = moved + emptyHallsM2(s, zone), to = new Map<number, number>();
   for (const q of moves.values()) to.set(q.id, (to.get(q.id) ?? 0) + 1);
   return {
     firms: firms.length, jobs: firms.reduce((n, f) => n + f.jobs, 0), m2,
-    yuan: Math.round(m2 * C.move_yuan_per_m2 * buildPrices(s, w.params.works)),
+    yuan: Math.round(moved * C.move_yuan_per_m2 * buildPrices(s, w.params.works)),
     shopMonths: C.shop_months, queueMonths: Math.ceil((backlog(s, w.params) + firms.reduce((n, f) => n + crewOf(f.floorM2) * (C.shop_months + archetypeParams(w.params, f.archetype).build_months), 0))
       / Math.max(1, crewPool(s, w.params))), closedMonths: firms.reduce((n, f) => Math.max(n, archetypeParams(w.params, f.archetype).build_months), 0),
     to: [...to].map(([id, n]) => ({ zone: id, firms: n })), shortM2,
@@ -122,6 +123,11 @@ function convert(s: GameState, z: Zone, w: ChangeUseContent): void {
     }
     Object.assign(f, { area: dest.area, zone: dest.id, dormM2: 0, posted: 0, staffed: 0, output: 0 });
     delete f.opens;
+  }
+  const empty = emptyHallsM2(s, z.id), stock = s.blocks.find((b) => b.area === z.area);   // an estate's empty halls turn too
+  if (empty > 0 && stock) {
+    takeHall(s, z.id, empty, (r) => Object.assign(r, { use: USE_OF.shop_market, builder: 'private', building: true, due } satisfies Partial<FloorRecord>));
+    halls.set(stock, (halls.get(stock) ?? 0) + empty);
   }
   for (const [b, m2] of halls) {
     b.cohorts.push({ era: b.cohorts[0]?.era ?? 0, use: USE_OF.shop_market, stage: 'under_construction', legality: 'permitted', m2, archetype: 'shop_market',
