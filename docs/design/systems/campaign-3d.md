@@ -69,7 +69,7 @@ In `planningInk`, outline Plan perimeters once along edges where zone IDs differ
 
 ## 2.5. Named places, hosts and the register
 
-[Spec, implementation sequence and acceptance tests](campaign-landmarks.md). Resolve named places once for the campaign, list them by tile and across the city, and locate them using the existing camera. Keep a tenant separate from the building it occupies. This is the read-only foundation for Parts 3 and 5. Dedicated shots stay deferred.
+Steps 1 to 4 are built. [Spec, implementation sequence and acceptance tests](campaign-landmarks.md). Resolve named places once for the campaign, list them by tile and across the city, and locate them using the existing camera. Keep a tenant separate from the building it occupies. This is the read-only foundation for Parts 3 and 5. Dedicated shots stay deferred.
 
 ## 3. Connect buildings to streets
 

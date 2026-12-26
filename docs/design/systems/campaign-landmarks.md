@@ -1,6 +1,16 @@
 # Part 2.5 · Named places in the playable city
 
-**Approved design, implementation pending.** Between [City and Planning and the street pass](campaign-3d.md) introduce a read-only directory of places in the current campaign. Follow the [placement and evidence policy](../special-buildings-policy.md) and [existing admission rules](../landmarks.md). This spec owns the presentation records below. [Buildings and construction](buildings-and-construction.md) retains ownership of physical stock and future tracked buildings.
+**Steps 1 to 4 are built (2026-12-26). Step 5 waits for evidence.** Between [City and Planning and the street pass](campaign-3d.md) introduce a read-only directory of places in the current campaign. Follow the [placement and evidence policy](../special-buildings-policy.md) and [existing admission rules](../landmarks.md). This spec owns the presentation records below. [Buildings and construction](buildings-and-construction.md) retains ownership of physical stock and future tracked buildings.
+
+## What is built
+
+- **Catalogue.** `landmarks.json` carries each place's kind, placement, tier, ground outline and real date, with the claim behind the date. `clears_squares` marks the 12 older entries that empty whole squares, and a test holds the list to those. `catalogueErrors` in `places.ts` names every fault in a catalogue.
+- **Directory.** `placeDirectory` in `places.ts` resolves the places once for a state and slice, by ID and by square. The 3D view, the flat map, the square's panel and the register all read it. A building that only reaches into the board is drawn whole, once.
+- **Squares.** A place covers a square when its walls stand on some of it. The 1991 station is 226 m by 40 m and crosses a line between columns, so it covers eight squares. The three in its record are the forecourt it clears.
+- **Panel and register.** `places-view.ts`. The register opens from **Places / 场所名录** beside the 2D and 3D switch, on both maps.
+- **Shops inside buildings.** The rules are built and tested on a made-up building with two shops. The catalogue has none yet, and nothing draws a shop front yet: Part 3 owns that edge.
+
+**Why there is no McDonald's yet.** The sources agree on 光华楼 in 西华宫 on 解放路, and on 8 October 1990. None gives the building's position, size or building date, and the game has no building there that could be it. The two accounts of its floors also disagree. A plan of 西华宫, or a dated photo that shows 光华楼 beside a known building, would settle the position.
 
 ## Player experience
 

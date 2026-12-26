@@ -277,3 +277,16 @@ body:has(#stack .updates:not(:empty)) #tutorial:not(.dragged){bottom:calc(var(--
   body:has(#inspector:not(:empty)) #overlay .atlas-key > summary{max-width:51px;padding-inline:5px;box-sizing:border-box;overflow:hidden}
   body:has(#inspector:not(:empty)) #overlay .atlas-key section{margin-right:calc(min(310px,75vw) + 62px)}
 }
+
+/* named places: the square's list and the register (campaign-landmarks.md) */
+#inspector .places{margin:6px 0;border-top:1px solid var(--rule);padding-top:5px}
+#inspector .places summary{cursor:pointer;font-weight:600}
+#inspector .places ul{list-style:none;margin:4px 0;padding:0}
+#inspector .places li{padding:5px 0}
+#inspector .places li ul{margin-left:4px;padding-left:10px;border-left:2px solid var(--rule)}
+#drawer .place-filters{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:8px 0}
+#drawer .place-filters input{grid-column:1/-1}
+#drawer .place-filters :is(input,select){min-width:0;font:inherit;padding:4px 6px;border:1px solid var(--rule);background:var(--paper);color:var(--ink)}
+#drawer .place.sel{border-left:4px solid var(--maroon);background:var(--paper-2)}
+#drawer .place button:disabled{opacity:.5;cursor:not-allowed}
+#drawer :is(.place button,.place-filters input,.place-filters select):focus-visible,#inspector .places :is(button,summary):focus-visible{outline:2px solid var(--maroon);outline-offset:1px}

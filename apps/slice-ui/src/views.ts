@@ -1661,8 +1661,8 @@ export function villageFloors(s: GameState): Map<number, number> {
 // ---- the chips ----
 
 export const DRAWERS = ['building', 'budget', 'population', 'economy', 'politics', 'history'] as const;
-/** Chip drawers plus the prologue readiness detail panel (R11.1). */
-export type DrawerId = (typeof DRAWERS)[number] | 'readiness';
+/** Chip drawers plus the prologue readiness detail panel (R11.1) and the register of named places. */
+export type DrawerId = (typeof DRAWERS)[number] | 'readiness' | 'places';
 export interface Chip { id: DrawerId; label: L; values: readonly [string, string]; captions: [L, L];                  // R7: the visible caption above each stat
   hints: readonly [L, L] }
 const signedYuan = (v: number) => `${v < 0 ? '−' : '+'}${yuan(Math.abs(v))}`;

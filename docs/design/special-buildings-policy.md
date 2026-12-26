@@ -14,7 +14,7 @@ game follows gradually, after Phase 1.
 
 ## Campaign amendment · Part 2.5
 
-Approved design, pending implementation. The [campaign spec and delivery plan](systems/campaign-landmarks.md) govern the live view. The atlas keeps its own placement pipeline. Sections 1–3 below still govern evidence, measured footprints and later project offers. Apply the following distinctions before choosing a model.
+The register and the rules for shops inside buildings are built; no such shop is placed yet. The [campaign spec and delivery plan](systems/campaign-landmarks.md) govern the live view. The atlas keeps its own placement pipeline. Sections 1–3 below still govern evidence, measured footprints and later project offers. Apply the following distinctions before choosing a model.
 
 **What is significant?** A named establishment can be historically significant inside an ordinary building. Give the establishment its own identity and evidence. Admit a documented name without promising a bespoke model. Evidence for a tenant does not establish the host's complete architecture, exact entrance, or continued operation. A generated host remains inferred. Preserve the signage and photo rules in §4.
 

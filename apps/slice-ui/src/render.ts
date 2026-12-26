@@ -38,6 +38,7 @@ import {
   neighbourLabel,
 } from './views.js';
 import { groundLabel } from './land-now.js';
+import { drawerPlaces, NO_FILTERS, renderNamedPlaces, type PlacesUi } from './places-view.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
 export interface UiState {
@@ -76,11 +77,12 @@ export interface UiState {
   powerBuyKw?: number;                         // Track 3: manual power purchase slider value
   creditDrawAmt?: number;                      // Track 3: construction credit draw slider value
   repayAmt?: number;                           // Track 3: loan repayment slider value
+  places: PlacesUi;                            // the register of named places: its filters and the way back
 }
 export const initialUi = (slice: Slice): UiState => ({
   subject: 'city', layer: 'land_use', cityView: 'city', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
   tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
-  scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
+  places: NO_FILTERS, scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
 /** Everything a screen reads. */
@@ -88,6 +90,7 @@ export interface View {
   readonly slice: Slice; readonly x: Session; readonly ui: Readonly<UiState>; readonly lang: Lang;
   readonly selectedSite?: StartSite | undefined;
   readonly historical?: import('./views.js').HistoricalPlan | undefined;   // the plan in force, the chapter's or the picked one
+  readonly placesHeld?: boolean;               // a draft is open, so the register may not move the map
 }
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -894,11 +897,12 @@ export function renderInspector(v: View): string {
     ${c.villageArea !== undefined ? `<button data-act="villageOpen" data-area="${c.villageArea}">${t(S.T.villageDecide)}</button>` : ''}
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
-  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x);
+  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x),
+    places = renderNamedPlaces(v, c.y * x.state.grid.width + c.x);
   const neighbour = neighbourView(x.state, slice, c.y * x.state.grid.width + c.x);
-  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
-  return block ? `${close}${renderBlock(v, block)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
-    : `${close}<h3>${title}</h3>${onPlan}${cell}`;
+  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
+  return block ? `${close}${renderBlock(v, block)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
+    : `${close}<h3>${title}</h3>${onPlan}${places}${cell}`;
 }
 
 /** semi-independent-zones.md §7: who runs it, what it has built, and what it needs from the city. */
@@ -1725,8 +1729,8 @@ export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) =>
 export function renderDrawer(v: View): string {
   const d = v.ui.drawer;
   if (!d) return '';
-  const title = d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
-  const body = d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
+  const title = d === 'places' ? tx(v.lang)(S.PLACES.register) : d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
+  const body = d === 'places' ? drawerPlaces(v) : d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
   return `<div class="drawer-head"><h2>${title}</h2>${closeBtn(v.lang, 'closeDrawer')}</div><div class="drawer-body">${body}</div>`;
 }
 export { DRAWERS };

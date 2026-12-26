@@ -40,6 +40,10 @@ import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STA
 import { PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
+import { NO_FILTERS, renderPlaceRows, type PlacesUi } from './places-view.js';
+import { placeDirectory } from './places.js';
+import { landmarkContent } from './landmark-sites.js';
+import type { L } from './strings.js';
 import { formatValidationError, historicalPlan, targetPlans, PLAN_IDS, powerView, worksView, yuan, num, type DrawerId, type OverlayLayer, type GroundPhoto } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
@@ -112,7 +116,7 @@ const backdropsAsked = new Set<string>();          // read once each, even when 
 let backdropShown: string | null = null;
 
 const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.cell[0] === c.x && s.cell[1] === c.y);
-const view = (): View => ({ slice, x, ui, lang, historical: planNow(),
+const view = (): View => ({ slice, x, ui, lang, historical: planNow(), placesHeld: !!draft || !!editor,
   selectedSite: ui.selected ? siteAt(ui.selected) : undefined });
 /** Tools that work on one block, opened from its panel. */
 const OWN_PANEL = (t: Tool) => t === 'shape' || t === 'change' || t === 'sell';
@@ -350,6 +354,52 @@ async function switchView(): Promise<void> {
   render();
 }
 
+/** The register, from the bar or from a square's list. `id` is the row to show, whatever the filters say. */
+function openPlaces(id?: string): void {
+  const { focus: _focus, from: _from, gone: _gone, ...filters } = ui.places;
+  ui.places = !id || !ui.selected ? filters : { ...filters, focus: id, from: { ...ui.selected, scroll: $('inspector').scrollTop, id } };
+  ui.drawer = 'places'; ui.briefing = false; ui.decisions = false;
+  render();
+  const row = id && document.querySelector<HTMLElement>(`#placeRows [data-place="${CSS.escape(id)}"]`);
+  if (row) { row.scrollIntoView({ block: 'nearest' }); row.querySelector('button')?.focus({ preventScroll: true }); }
+  else document.querySelector<HTMLElement>('[data-ui="placeQuery"]')?.focus();
+}
+/** Put the square's panel back the way it was, with its list open on one place. */
+function showPlaceIn(at: { x: number; y: number }, id: string, scroll?: number): void {
+  ui.drawer = null;
+  ui.selected = { x: at.x, y: at.y };
+  render();
+  const panel = $('inspector'), fold = panel.querySelector<HTMLDetailsElement>('details[data-key=places]');
+  if (fold) fold.open = true;
+  const link = panel.querySelector<HTMLElement>(`[data-act="placeRegister"][data-id="${CSS.escape(id)}"]`);
+  if (scroll !== undefined) panel.scrollTop = scroll;
+  link?.focus({ preventScroll: scroll !== undefined });
+}
+function closePlaces(): void {
+  const from = ui.places.from;
+  if (from) showPlaceIn(from, from.id, from.scroll);
+  else { ui.drawer = null; render(); document.querySelector<HTMLElement>('#overlay [data-drawer="places"]')?.focus({ preventScroll: true }); }
+}
+/** Go to a named place. It is looked up again first: the row may be older than the city. */
+function locatePlace(id: string): void {
+  if (draft || editor) return;
+  const p = placeDirectory(x.state, slice).byId.get(id), W = x.state.grid.width;
+  if (!p) {
+    const known = ['standing', 'earned', 'public', 'hosted'] as const;
+    const name = known.flatMap((k) => landmarkContent[k] as readonly { id: string; name: L }[]).find((e) => e.id === id)?.name;
+    ui.places = { ...ui.places, gone: name ?? { zh: id, en: id } };
+    delete ui.places.focus;
+    render();
+    return;
+  }
+  const at = { x: p.cell % W, y: Math.floor(p.cell / W) };
+  ui.tool = 'select';
+  delete ui.density;
+  if (inCity) city!.jump([at.x, at.y]);
+  else map.centerOn([[at.x, at.y]], innerWidth / 2, innerHeight / 2, 0);   // the zoom stays as it was
+  showPlaceIn(at, id);
+}
+
 function locate(at: XY): void {
   if (inCity) city!.jump(at);
   else map.centerOn([at], innerWidth / 2, innerHeight / 2, 18);
@@ -546,6 +596,7 @@ function render(): void {
     : undefined;
   show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle, {
     modern: map.modern,
+    placesOpen: ui.drawer === 'places',
     presentation,
     layerSelect,
     planningLegend,
@@ -557,12 +608,15 @@ function render(): void {
   // A held draft takes visual priority, without changing the player's selection.
   const focused = document.activeElement?.closest<HTMLElement>('#inspector [data-act]')?.dataset.act;
   const cellOpen = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]')?.open;
+  const placesOpen = !newlySelected && $('inspector').querySelector<HTMLDetailsElement>('details[data-key=places]')?.open;
   show('inspector', fixed && plan ? renderReview(plan, v, {
     tool: fixed.tool, points: fixed.points, ...(fixed.attach ? { attach: fixed.attach } : {}),
     choices: fixed.tool === 'station' ? roadChoices(x, fixed.points[0]!).length : 0, changed: changedQuote,
   }) : review === null && !editor && !OWN_PANEL(ui.tool) ? renderInspector(v) : '');   // these tools need the map its panel would cover
   const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
   if (cellFold && cellOpen) cellFold.open = true;
+  const placesFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=places]');
+  if (placesFold && placesOpen) placesFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
   const held = document.activeElement?.closest<HTMLElement>('#drawer, #flyout') ? sameControl(document.activeElement as HTMLElement) : '';
   show('rail', renderRail(v));
@@ -728,6 +782,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   const at1984 = !fresh && x.state.turn >= 20;             // a built city opens on its core
   ui.selected = at1984 ? { x: CHECKPOINT_1984_FOCUS[0], y: CHECKPOINT_1984_FOCUS[1] } : null;
   ui.drawer = null;
+  ui.places = NO_FILTERS;
   ui.inspectVerdict = loadedOver;
   if (fresh) {
     ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
@@ -1094,10 +1149,19 @@ document.addEventListener('click', (e) => {
     case 'drawer':
       // R13 A2: a locked must-answer modal owns the screen; opening a drawer closes the briefing and decisions
       if (ui.decisions && unanswered(x).length) return;
+      if (d.drawer === 'places') { if (ui.drawer === 'places') closePlaces(); else openPlaces(); return; }
       ui.drawer = ui.drawer === d.drawer ? null : d.drawer as DrawerId;
       if (ui.drawer !== null) { ui.briefing = false; ui.decisions = false; }
       break;
-    case 'closeDrawer': ui.drawer = null; break;
+    case 'closeDrawer': if (ui.drawer === 'places') { closePlaces(); return; } ui.drawer = null; break;
+    case 'placeRegister': if (!(ui.decisions && unanswered(x).length)) openPlaces(d.id); return;
+    case 'placeLocate': locatePlace(d.id!); return;
+    case 'placesBack': closePlaces(); return;
+    case 'placesClear':
+      ui.places = { ...NO_FILTERS, ...(ui.places.from ? { from: ui.places.from } : {}) };
+      render();
+      document.querySelector<HTMLElement>('[data-ui="placeQuery"]')?.focus();
+      return;
     case 'bottleneck': {
       // R13 B1: a sick pill opens its drawer and, when it has one, its overlay at the same time
       if (ui.decisions && unanswered(x).length) return;
@@ -1219,6 +1283,13 @@ function selectLayer(layer: OverlayLayer) {
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   const k = t.dataset.ui;
+  if (k === 'placeQuery') {
+    // Only the rows change, so a Chinese input method can keep composing in the box.
+    const { focus: _focus, gone: _gone, ...rest } = ui.places;
+    ui.places = { ...rest, query: t.value };
+    $('placeRows').innerHTML = renderPlaceRows(view());
+    return;
+  }
   if (!k || t.type !== 'range') return;
   const readout = document.querySelector<HTMLElement>(`[data-live="${k}"]`);
   if (!readout) return;
@@ -1234,6 +1305,14 @@ document.addEventListener('change', (e) => {
   switch (t.dataset.ui) {
     case 'layer': {
       selectLayer(t.value as OverlayLayer);
+      break;
+    }
+    case 'placeArea': case 'placeKind': {
+      const { focus: _focus, gone: _gone, area, kind, ...rest } = ui.places, next: PlacesUi = { ...rest };
+      const a = t.dataset.ui === 'placeArea' ? (t.value === '' ? undefined : Number(t.value)) : area, q = t.dataset.ui === 'placeKind' ? t.value : kind;
+      if (a !== undefined) next.area = a;
+      if (q) next.kind = q;
+      ui.places = next;
       break;
     }
     case 'facility': ui.opts.facility = t.value; break;
@@ -1326,6 +1405,7 @@ document.addEventListener('keydown', (e) => {
     else return;                                         // R13: a must-answer modal locks the Escape key
   }
   else if (OWN_PANEL(ui.tool)) ui.tool = 'select';
+  else if (ui.drawer === 'places') { closePlaces(); return; }
   else if (ui.drawer) ui.drawer = null;
   else if (ui.briefing) leaveBriefing();
   else if (ui.selected) { ui.selected = null; delete ui.accessStart; }

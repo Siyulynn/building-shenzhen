@@ -6,7 +6,7 @@
 - Places, dates and claims: `apps/slice-ui/src/landmarks.json`.
 - When each one shows: `apps/slice-ui/src/landmark-sites.ts`.
 
-**Planned extension.** [Part 2.5](systems/campaign-landmarks.md) adds hosted places and a shared tile and register lookup. The whole-square rule below describes legacy replacements only.
+**Register.** [Part 2.5](systems/campaign-landmarks.md) lists these buildings by square and across the city, and says how a shop inside a building will be recorded. The whole-square rule below is for the older entries marked `clears_squares`; nothing new may use it.
 
 ## 1. When a building shows
 

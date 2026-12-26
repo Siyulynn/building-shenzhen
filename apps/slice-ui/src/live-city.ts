@@ -10,7 +10,8 @@ import { sampleLine } from './road-geometry.js';
 import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
-import { landmarkSites, type LandmarkSite } from './landmark-sites.js';
+import type { LandmarkSite } from './landmark-sites.js';
+import { placeDirectory } from './places.js';
 import { landNow } from './land-now.js';
 import { isGrowthUse } from './views.js';
 
@@ -379,8 +380,9 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   city.houses = oldHouses(scene, slice, new Set(city.cells));
   // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   const window = new Set(city.cells);
-  city.landmarks = landmarkSites(state, slice).filter(l => window.has(l.cell));
-  const squares = new Set(city.landmarks.filter(l => l.size).flatMap(l => l.cells)), towers = city.landmarks.filter(l => !l.size);
+  // One that only reaches into the board is drawn too, whole and once.
+  city.landmarks = placeDirectory(state, slice).places.flatMap(p => p.site && [...p.cells, ...p.site.cells].some(c => window.has(c)) ? [p.site] : []);
+  const squares = new Set(city.landmarks.filter(l => l.clearsSquares).flatMap(l => l.cells)), towers = city.landmarks.filter(l => !l.size);
   if (squares.size) city.plots = city.plots.filter(p => !squares.has(p.cell));
   city.houses = city.houses.filter(h => !towers.some(({ centre: [x, z] }) => {
     const dx = x - h.centre[0], dz = z - h.centre[1], c = Math.cos(h.yaw), s = Math.sin(h.yaw);

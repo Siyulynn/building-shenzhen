@@ -4,7 +4,7 @@ import { pick } from './lang.js';
 import {
   CROWD_STYLES, CROWD_STYLE_LABEL, DEFAULT_CROWD_STYLE, TRIP_COLOUR, type CrowdStyle,
 } from './street-colours.js';
-import { CITY_VIEW, OVERLAYS, TRIP } from './strings.js';
+import { CITY_VIEW, OVERLAYS, PLACES, TRIP } from './strings.js';
 import type { XY } from './tools.js';
 
 export interface CityBarOptions {
@@ -12,6 +12,8 @@ export interface CityBarOptions {
   layerSelect?: string;
   planningLegend?: string;
   showHint?: boolean;
+  /** The register of named places is open. */
+  placesOpen?: boolean;
   /** The 2025 reference city is on show. */
   modern?: boolean;
 }
@@ -67,7 +69,8 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     ${jump}
     ${modePair}
     <div class="camera-pair"><button ${city || loading ? 'data-act="switchView" aria-keyshortcuts="V"' : 'disabled'} aria-pressed="${!city}">${loading ? toggle : '2D'}</button>
-      <button ${city || loading ? 'disabled' : 'data-act="switchView" aria-keyshortcuts="V"'} aria-pressed="${city}">3D · V</button></div></div>
+      <button ${city || loading ? 'disabled' : 'data-act="switchView" aria-keyshortcuts="V"'} aria-pressed="${city}">3D · V</button></div>
+    ${modern || review !== null ? '' : `<div class="camera-pair"><button data-act="drawer" data-drawer="places" aria-pressed="${!!opts.placesOpen}">${pick(PLACES.register, lang)}</button></div>`}</div>
     ${zoom}
     <div class="atlas-credit">${city || modern ? '' : t('Water', '水域') + ' · USGS Landsat 3 MSS ⸱ '}Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.${modern ? ' ⸱ © OpenStreetMap contributors (ODbL) · Overture Maps · Shi et al. 2023 (CC BY 4.0)' : ''}</div>
     ${status ? `<div role="status" class="atlas-status ${failed ? 'err' : 'city-note'}">${status}</div>` : hint}
