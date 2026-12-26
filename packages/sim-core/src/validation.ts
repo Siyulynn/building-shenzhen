@@ -38,6 +38,7 @@ export type ValidationCode =
   | 'park_kind_fixed'
   | 'nothing_to_upgrade'
   | 'nothing_to_firm'
+  | 'fill_from_shore'
   | 'nothing_to_convert'
   | 'no_room_to_move'
   | 'zone_sold'

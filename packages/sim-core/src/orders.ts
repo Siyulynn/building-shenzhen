@@ -23,7 +23,7 @@ import {
 } from './works.js';
 import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
 import { cellsOfRuns, checkHigh, parkCells, type AvenueAt } from './zones.js';
-import { bridgeAt, buildableNow, fillableNow, firmGround, startSettling, type FillKind } from './fill.js';
+import { bridgeAt, buildableNow, fillableNow, firmGround, offshore, startSettling, type FillKind } from './fill.js';
 import { coverFactors, groundAt, landCoverAt, type LandCover, type LandCoverClass } from './landcover.js';
 
 export interface WorksContent {
@@ -351,6 +351,14 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
       throw new SimValidationError('zone_no_formable', `zone ${z.id} has no formable land`, { zone: z.id });
     }
     cells = inZone.filter((c) => buildable(c) && eligible(c));
+  }
+  if (wc.landcover?.fill) {                      // land-reclamation.md: sea is filled outward from the shore
+    const far = offshore(s, wc.landcover, cells);
+    if (far.size && (a.cells !== undefined || far.size === cells.length)) {
+      const cell = Math.min(...far);
+      throw new SimValidationError('fill_from_shore', `cell ${cell} is sea with no land or filled ground beside the order`, { cell });
+    }
+    if (far.size) cells = cells.filter((c) => !far.has(c));
   }
   if (!cells.length && a.upgrade) throw new SimValidationError('nothing_to_upgrade', `zone ${z.id} is already prepared for its plan`, { zone: z.id });
   if (!cells.length) throw new SimValidationError('zone_no_cells_left', `zone ${z.id} has no cells left for site formation`, { zone: z.id });

@@ -13,18 +13,23 @@ import { SimValidationError } from './validation.js';
 import type { CellWork } from './works.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 
-/** The kinds of water that can be filled. Shallow sea joins when the west opens. */
-export const FILL_KINDS = ['wetland'] as const;
+/** The kinds of water that can be filled, each opened by its own unlock key. */
+export const FILL_KINDS = ['wetland', 'sea'] as const;
 export type FillKind = (typeof FILL_KINDS)[number];
-/** Which water can be filled, which of it is nature reserve, and the unlock key that lets the city start. */
-export interface FillLayer { opens: string; kinds: ReadonlyMap<number, FillKind>; reserve: ReadonlySet<number> }
+/** Which water can be filled, which of it is nature reserve, and the unlock key that lets the city start on each kind. */
+export interface FillLayer { opens: Readonly<Record<FillKind, string>>; kinds: ReadonlyMap<number, FillKind>; reserve: ReadonlySet<number> }
 /** Filled ground that is still settling: prepared land from `ready`. */
 export interface SettlingCell { cell: number; ready: number; kind: FillKind; tier?: 'low' | 'high'; firmed?: true }
 
 /** Compile content/slice/fill.yaml: every cell once, in an area, and water or tidal flat on the land-cover layer. */
 export function compileFill(raw: unknown, areas: AreasContent, lc: LandCover): FillLayer {
-  const r = raw as { opens?: unknown; reserve?: CellRuns } & Partial<Record<FillKind, CellRuns>>;
-  if (typeof r?.opens !== 'string' || !r.opens) throw new Error('fill: opens names an unlock key');
+  const r = raw as { opens?: Partial<Record<FillKind, unknown>>; reserve?: CellRuns } & Partial<Record<FillKind, CellRuns>>;
+  const opens = {} as Record<FillKind, string>;
+  for (const kind of FILL_KINDS) {
+    const key = r?.opens?.[kind];
+    if (typeof key !== 'string' || !key) throw new Error(`fill: opens names an unlock key for ${kind}`);
+    opens[kind] = key;
+  }
   const kinds = new Map<number, FillKind>();
   for (const kind of FILL_KINDS) for (const c of cellsOfRuns(r[kind] ?? [], areas.grid)) {
     const cover = landCoverAt(lc, c);
@@ -34,17 +39,33 @@ export function compileFill(raw: unknown, areas: AreasContent, lc: LandCover): F
   }
   const reserve = new Set(cellsOfRuns(r.reserve ?? [], areas.grid));
   for (const c of reserve) if (!kinds.has(c)) throw new Error(`fill: reserve cell ${c} can't be filled`);
-  return { opens: r.opens, kinds, reserve };
+  return { opens, kinds, reserve };
 }
 
 const isFilled = (s: Pick<GameState, 'filled'>, cell: number) => !!s.filled?.includes(cell);
 /** The kind of water at a cell that the city may fill now, or undefined: not listed, still locked, or filled already. */
 export function fillableNow(s: Pick<GameState, 'events' | 'filled'>, lc: LandCover | undefined, cell: number): FillKind | undefined {
   const kind = lc?.fill?.kinds.get(cell);
-  return kind && s.events.unlocked.includes(lc!.fill!.opens) && !isFilled(s, cell) ? kind : undefined;
+  return kind && s.events.unlocked.includes(lc!.fill!.opens[kind]) && !isFilled(s, cell) ? kind : undefined;
 }
 /** A road here is a bridge: over water nobody has filled. */
 export const bridgeAt = (s: Pick<GameState, 'filled'>, lc: LandCover, cell: number): boolean => needsBridge(lc, cell) && !isFilled(s, cell);
+
+/**
+ * The sea among these cells that can't be filled from the shore: fill goes out from dry land, or from ground already
+ * filled, through cells of the same order.
+ */
+export function offshore(s: Pick<GameState, 'filled' | 'grid'>, lc: LandCover, cells: readonly number[]): Set<number> {
+  const sea = new Set(cells.filter((c) => lc.fill?.kinds.get(c) === 'sea' && !isFilled(s, c)));
+  if (!sea.size) return sea;
+  const w = s.grid.width, order = new Set(cells), filled = new Set(s.filled);
+  const near = (c: number) => [c - w, c + w, ...(c % w ? [c - 1] : []), ...((c + 1) % w ? [c + 1] : [])];
+  const shore = (c: number) => { const k = landCoverAt(lc, c); return filled.has(c) || (k !== undefined && k !== 'water' && k !== 'tidal_flat') || (order.has(c) && !sea.has(c)); };
+  const queue = [...sea].filter((c) => near(c).some(shore));
+  for (const c of queue) sea.delete(c);
+  for (const c of queue) for (const n of near(c)) if (sea.delete(n)) queue.push(n);
+  return sea;
+}
 
 const MERGED = new WeakMap<readonly number[], { base: Uint32Array; cells: Uint32Array }>();
 /** The buildable cells with the filled ones among them. A run that has filled nothing gets its own layer back. */
@@ -66,11 +87,11 @@ const DRY = LAND_COVER_CLASSES.indexOf('lowland_farm');
  * may fill counts as formable. Without either it is the layer itself.
  */
 export function landCoverNow(s: Pick<GameState, 'events' | 'filled'>, lc: LandCover): LandCover {
-  const open = lc.fill && s.events.unlocked.includes(lc.fill.opens) ? lc.fill.kinds : undefined;
-  if (!open && !s.filled?.length) return lc;
+  const open = FILL_KINDS.filter((k) => lc.fill && s.events.unlocked.includes(lc.fill.opens[k]));
+  if (!open.length && !s.filled?.length) return lc;
   const classOf = lc.classOf.slice();
   for (const c of s.filled ?? []) classOf[c] = DRY;
-  const extra = new Set([...(open?.keys() ?? []), ...(s.filled ?? [])]);
+  const extra = new Set([...[...(lc.fill?.kinds ?? [])].flatMap(([c, k]) => (open.includes(k) ? [c] : [])), ...(s.filled ?? [])]);
   return { ...lc, classOf, formable: Uint32Array.from([...lc.formable, ...extra]).sort(), extra };
 }
 /** Whether site formation can work a cell now. */

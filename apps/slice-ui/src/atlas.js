@@ -296,6 +296,7 @@ export function prepareAtlas(scene, slice, modern) {
     function drawPlanRoads(g, scale, wide) { printRoads(g, planPrint, scale, wide, blue); }
     const wetCells = new Set(all.filter(c => ['water', 'pond'].includes(cover(c))));
     const fixedEdge = edge(oldCore, (_, d) => oldCore.has(d));
+    const filled = new Set(s.filled), filledGround = rectPath(filled), filledShore = edge(filled, (_, d) => !wetCells.has(d));   // land-reclamation.md
     const waterMark = rectPath(wetCells), waterEdge = edge(wetCells, (_, d) => wetCells.has(d));
     const liveUse = { industrial: '#966341', commercial: '#856178', residential: '#c08c2f', reserve: '#96935d', park: '#657f3f' };
     const liveZones = s.zones.map(q => {
@@ -446,6 +447,10 @@ export function prepareAtlas(scene, slice, modern) {
                 grad.addColorStop(1, color + (ri === 2 ? '00' : 'ff'));
                 stroke(g, r.p, grad, Math.max(1.15 * px, r.width) + extra * px);
             }
+        if (filled.size) {                       // new land covers the old water, with a bank where it meets the rest
+            fill(g, filledGround, paper);
+            stroke(g, filledShore, bank, .82 * px);
+        }
         for (let c of wetCells) {
             if (cover(c) !== 'pond')
                 continue;
