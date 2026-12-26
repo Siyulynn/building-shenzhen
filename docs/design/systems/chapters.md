@@ -111,3 +111,14 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 **Gaps in that earlier run.** Industry and construction are 44% of output in 1991 where the record has 62%, floor area is 44% below the record's, and the script ends with about ¥91M unspent. Luohu is full from 1990, and Huanggang's exports are full by the end of 1991. The price shock and the pause are not in these years yet, and will move them again. The script sells no land.
 
 `npm run drift -- --chapter chapter.second` compares the run at the end of 1987; without it the report compares 1991.
+
+## 11. The plan on the map
+
+The map's plan button draws one reference plan: `plan_1984` in the first chapter, `plan_1987` in the second and `plan_1992` in the third (`plan` in `content/slice/chapters.yaml`). While it is on, three year buttons beside it pick another. A pick lasts until another game is loaded or started. The plan creates no orders, and no check, review or script reads it.
+
+- **1984** is the design map of [phase1-slice](phase1-slice.md) §5.9, unchanged.
+- **1987 and 1992** are `data/reference/target_plans.json`, made by `pipeline/m3e_target_plans.py` from `pipeline/target_plans.yaml`. How they were read and how far to trust them: [target-plans-1987-1992](../../research/target-plans-1987-1992.md). Each block has a use, whether it was built, under construction or kept empty, and a `basis`.
+- **Known and guessed.** A solid edge means a registered source names the place, a dashed edge that its use comes from the mid-1990s land-use map, a dotted edge a guess. Selecting a cell says the same in words.
+- **Land that can't be built on yet** (Shekou, Nantou and Nanshan, and Futian and Shahe before they open) prints faint. It follows `access` in the state, so it needs no date.
+
+The two later plans share each block's cells, so a district never shrinks between them.

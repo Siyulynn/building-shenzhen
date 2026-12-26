@@ -1,0 +1,742 @@
+# What stood where in December 1987 and January 1992, block by block: the source of data/reference/target_plans.json
+# (pipeline/m3e_target_plans.py). How it was drawn: docs/research/target-plans-1987-1992.md.
+# Every pair is [December 1987, January 1992]. `use` ~ means nothing had started there, so the block is not drawn.
+# `state`: built, works (bare earth or half built) or held (kept empty). Boxes are cells, [x0, y0, x1, y1], both ends included.
+# `basis`: record (a registered source names the place; the edges are still ours), later_map (the use is read from the
+# mid-1990s land-use map, phase2.map.land_use.mid_1990s) or guess. All of it is a lead. `on_fill` keeps cells that were
+# water in 1979 and that the January 1992 photo shows filled or drained.
+blocks:
+- id: plan.oldtown
+  name: { zh: 深圳墟旧城, en: "Market town" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [site.shenzhen_market_town.location]
+  boxes: [[385, 372, 390, 377]]
+  note: "Kept as it was."
+- id: plan.compound
+  name: { zh: 市政府, en: "City government" }
+  use: [civic, civic]
+  state: [built, built]
+  basis: record
+  claims: [phase1.map.1982.municipal_government_compound]
+  boxes: [[365, 376, 368, 379]]
+- id: plan.lizhi
+  name: { zh: 荔枝公园, en: "Lizhi Park" }
+  use: [park, park]
+  state: [built, built]
+  basis: record
+  claims: [phase1.landcover.1980.lychee_park_hill]
+  boxes: [[369, 371, 372, 379]]
+- id: plan.hongling
+  name: { zh: 红岭路东, en: "East of Hongling Road" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[378, 364, 383, 376], [374, 371, 377, 376]]
+  note: "Homes with some public buildings on the 1996 plan’s map."
+- id: plan.hongshops
+  name: { zh: 红岭路口商业, en: "Shops at Hongling and Sungang" }
+  use: [commercial, commercial]
+  state: [built, built]
+  basis: later_map
+  boxes: [[374, 364, 377, 370]]
+  note: "Shops on the 1996 plan’s map."
+- id: plan.caiwuwei
+  name: { zh: 深南东路沿线, en: "Shennan Road, Caiwuwei side" }
+  use: [commercial, commercial]
+  state: [built, built]
+  basis: guess
+  boxes: [[374, 377, 384, 379]]
+  note: "The 1996 plan’s map shows shops only at the two ends, with homes and public buildings between. Kept as a guess."
+- id: plan.luohucore
+  name: { zh: 罗湖商业中心, en: "Luohu centre" }
+  use: [commercial, commercial]
+  state: [built, built]
+  basis: record
+  claims: [phase1.guomao.ground_break]
+  boxes: [[386, 378, 396, 384]]
+  note: "Guomao Tower and the streets around it, with edges from the 1984 plan."
+- id: plan.station
+  name: { zh: 罗湖口岸与车站, en: "Luohu crossing and station" }
+  use: [yard, yard]
+  state: [built, built]
+  basis: record
+  claims: [site.luohu_crossing.location, site.shenzhen_station.location]
+  boxes: [[384, 388, 388, 396]]
+  note: "Terminal and tracks, plain in both photos."
+- id: plan.luohuhousing
+  name: { zh: 罗湖南部住宅, en: "South Luohu housing" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[385, 385, 388, 387], [389, 385, 396, 389]]
+  note: "Homes with shops mixed in on the 1996 plan’s map."
+- id: plan.wenjindu
+  name: { zh: 文锦渡口岸, en: "Wenjindu crossing" }
+  use: [yard, yard]
+  state: [built, built]
+  basis: record
+  claims: [site.wenjindu_crossing.location]
+  boxes: [[397, 380, 403, 383]]
+  note: "The 1996 plan’s map shows a smaller crossing at the river, with homes behind it."
+- id: plan.sungangyard
+  name: { zh: 笋岗货场, en: "Sungang freight yard" }
+  use: [yard, yard]
+  state: [built, built]
+  basis: record
+  claims: [site.sungang.location]
+  boxes: [[383, 345, 386, 361]]
+  note: "The rail yard is on record. Its west edge moved after the 1996 plan’s map."
+- id: plan.sungangwh
+  name: { zh: 笋岗仓库区, en: "Sungang warehouses" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  claims: [phase2.map.land_use.mid_1990s.north_warehouses]
+  boxes: [[374, 345, 382, 362]]
+  note: "About half was still bare earth in 1987."
+- id: plan.bagualing
+  name: { zh: 八卦岭工业区, en: "Bagualing factories" }
+  use: [industrial, industrial]
+  state: [built, built]
+  basis: record
+  claims: [phase1.zoning.bagualing.area_gazetteer, phase1.zoning.bagualing.road_envelope_gazetteer]
+  boxes: [[361, 354, 372, 357], [364, 358, 372, 362]]
+- id: plan.yuanling
+  name: { zh: 园岭住宅区, en: "Yuanling housing" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: record
+  claims: [phase1.photo.1984.yuanling_grain_shop_queue]
+  boxes: [[365, 364, 372, 370]]
+- id: plan.baishaling
+  name: { zh: 白沙岭住宅区, en: "Baishaling housing" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[355, 364, 363, 370]]
+- id: plan.bijiafoot
+  name: { zh: 笔架山南麓, en: "South foot of Bijiashan" }
+  use: [civic, civic]
+  state: [works, built]
+  basis: later_map
+  boxes: [[355, 358, 363, 362]]
+  note: "Government and public buildings on the 1996 plan’s map."
+- id: plan.huaxin
+  name: { zh: 华新村、华富村, en: "Huaxin and Huafu housing" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[349, 364, 354, 370]]
+  note: "The 1996 plan’s map ends the homes here and shows green to the west."
+- id: plan.hqb
+  name: { zh: 华强路南段, en: "South Huaqiang Road" }
+  use: [industrial, commercial]
+  state: [built, built]
+  basis: later_map
+  claims: [precedent.cluster.huaqiangbei_electronics, phase2.map.land_use.mid_1990s.huaqiang_road]
+  boxes: [[353, 376, 357, 379]]
+  note: "The SEG electronics market opened in March 1988. By the mid-1990s the 1996 plan’s map shows shops running all the way up to Hongli Road, but nothing says that had happened by January 1992, so only the south end is shops here."
+- id: plan.shangbu
+  name: { zh: 上步工业区, en: "Shangbu factories" }
+  use: [industrial, industrial]
+  state: [built, built]
+  basis: record
+  claims: [precedent.zone.shangbu_industrial.location]
+  boxes: [[355, 371, 363, 375], [353, 371, 354, 375], [358, 376, 363, 379]]
+- id: plan.shangbuwest
+  name: { zh: 上步工业区西侧, en: "West side of Shangbu" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[349, 371, 352, 379]]
+  note: "Homes on the 1996 plan’s map, not factories."
+- id: plan.futianvil
+  name: { zh: 福田村, en: "Futian village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[345, 384, 348, 391]]
+- id: plan.xiabumiao
+  name: { zh: 下步庙住宅区, en: "Xiabumiao housing" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[349, 387, 353, 391]]
+  note: "Edges guessed."
+- id: plan.nanyuan
+  name: { zh: 南园住宅区, en: "Nanyuan housing" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[357, 384, 359, 385]]
+  note: "Edges guessed."
+- id: plan.binhe
+  name: { zh: 滨河住宅区, en: "Binhe housing" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[367, 386, 372, 388]]
+  note: "The 1996 plan’s map colours part of it as public buildings."
+- id: plan.southshangbu
+  name: { zh: 上步南部, en: "South Shangbu" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[345, 381, 372, 383], [349, 384, 356, 386], [360, 384, 366, 386], [357, 386, 359, 386], [354, 387, 360, 390], [367, 384, 372, 385]]
+  note: "Homes on the 1996 plan’s map."
+- id: plan.southhongling
+  name: { zh: 红岭路南段, en: "South Hongling Road" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[374, 381, 384, 382], [374, 383, 383, 388]]
+  note: "Homes on the 1996 plan’s map, with shops at the Shennan Road corner."
+- id: plan.shuibei
+  name: { zh: 水贝工业区, en: "Shuibei factories" }
+  use: [industrial, industrial]
+  state: [built, built]
+  basis: record
+  claims: [phase1.zoning.shuibei.area_gazetteer, phase1.zoning.shuibei.road_envelope_gazetteer]
+  boxes: [[391, 346, 398, 355]]
+- id: plan.honghu
+  name: { zh: 洪湖, en: "Honghu" }
+  use: [~, park]
+  state: [~, built]
+  basis: later_map
+  boxes: [[387, 346, 390, 362]]
+  note: "Open low ground in 1987. A lake on the 1996 plan’s map."
+- id: plan.renmin
+  name: { zh: 人民公园, en: "Renmin Park" }
+  use: [park, park]
+  state: [built, built]
+  basis: guess
+  boxes: [[385, 364, 388, 369]]
+  note: "The park’s usual spot today, green in both photos. The 1996 plan’s map does not mark a park here."
+- id: plan.cuizhu
+  name: { zh: 翠竹、田贝, en: "Cuizhu and Tianbei" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[389, 364, 398, 370], [391, 356, 398, 362]]
+  note: "Homes, with shops and public buildings mixed in, on the 1996 plan’s map."
+- id: plan.hubei
+  name: { zh: 湖贝、黄贝岭, en: "Hubei and Huangbeiling" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[391, 371, 398, 376], [400, 365, 409, 376]]
+  note: "Homes on the 1996 plan’s map, over old villages from the 1984 plan."
+- id: plan.bibo
+  name: { zh: 碧波花园, en: "Bibo Garden" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[408, 357, 414, 362]]
+  note: "Edges guessed."
+- id: plan.yijing
+  name: { zh: 怡景花园, en: "Yijing Garden" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[410, 364, 416, 367]]
+  note: "Edges guessed."
+- id: plan.buxin
+  name: { zh: 布心住宅区, en: "Buxin housing" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[407, 336, 413, 343]]
+  note: "Homes sit on the east side on the 1996 plan’s map."
+- id: plan.buxinind
+  name: { zh: 布心工业区, en: "Buxin factories" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  boxes: [[393, 341, 402, 343], [403, 337, 406, 343]]
+  note: "A strip of factories along the road on the 1996 plan’s map."
+- id: plan.ocentre
+  name: { zh: 福田中心区, en: "Futian centre" }
+  use: [reserve, reserve]
+  state: [held, held]
+  basis: record
+  claims: [phase2.event.futian_hopewell_ended.1986, phase1.landcover.1980.futian_center]
+  boxes: [[317, 371, 330, 391], [331, 371, 334, 379]]
+  note: "Kept empty after the Hopewell deal was cancelled in 1986. The land was bought up in 1990. Edges guessed."
+- id: plan.gangxia
+  name: { zh: 岗厦村, en: "Gangxia village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[331, 381, 339, 387]]
+- id: plan.shangxiasha
+  name: { zh: 上沙、下沙, en: "Shangsha and Xiasha" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[290, 392, 299, 398]]
+- id: plan.shawei
+  name: { zh: 沙尾、沙嘴, en: "Shawei and Shazui" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[301, 399, 308, 405]]
+- id: plan.xinzhou
+  name: { zh: 新洲村, en: "Xinzhou village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[310, 393, 315, 399]]
+- id: plan.shixia
+  name: { zh: 石厦村, en: "Shixia village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[314, 400, 319, 403]]
+- id: plan.huanggangvil
+  name: { zh: 皇岗村, en: "Huanggang village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[324, 393, 329, 400]]
+- id: plan.ftz
+  name: { zh: 福田保税区, en: "Futian free trade zone" }
+  use: [~, industrial]
+  state: [~, works]
+  basis: record
+  on_fill: true
+  claims: [phase2.land.ftz_before.1991, phase2.land.ftz_reserve.1991]
+  boxes: [[316, 413, 331, 419], [320, 411, 331, 412]]
+  note: "Approved in 1991, about 135 hectares. Still being filled in January 1992. The 1996 plan’s map shows laid-out streets with empty plots."
+- id: plan.huanggang
+  name: { zh: 皇岗口岸, en: "Huanggang crossing" }
+  use: [yard, yard]
+  state: [works, built]
+  basis: record
+  claims: [site.huanggang_crossing.location, phase2.crossing.huanggang.goods_1989]
+  boxes: [[341, 393, 347, 405]]
+  note: "Building since May 1985. Open for freight from December 1989 and for people from August 1991. The west edge follows the 1996 plan’s map."
+- id: plan.huangwest
+  name: { zh: 皇岗口岸西侧, en: "West of the Huanggang crossing" }
+  use: [~, residential]
+  state: [~, works]
+  basis: later_map
+  boxes: [[336, 393, 339, 403]]
+  note: "Homes and public buildings on the 1996 plan’s map, not port."
+- id: plan.southfutian
+  name: { zh: 福田南部, en: "South Futian" }
+  use: [~, reserve]
+  state: [~, held]
+  basis: later_map
+  on_fill: true
+  claims: [phase2.map.land_use.mid_1990s.futian_open_land]
+  boxes: [[300, 394, 309, 398], [320, 393, 323, 410], [330, 393, 334, 407], [324, 401, 329, 410]]
+  note: "Fields and ponds in 1987, cleared by 1992."
+- id: plan.shazuieast
+  name: { zh: 沙嘴东, en: "East of Shazui" }
+  use: [~, residential]
+  state: [~, works]
+  basis: later_map
+  boxes: [[309, 400, 313, 408], [314, 404, 319, 410]]
+  note: "Homes, public buildings and a few factories on the 1996 plan’s map. Freshly cleared in 1992."
+- id: plan.chegongmiao
+  name: { zh: 车公庙工业区, en: "Chegongmiao factories" }
+  use: [~, industrial]
+  state: [~, built]
+  basis: later_map
+  boxes: [[285, 385, 298, 390]]
+  note: "By 1992 it is clearly built."
+- id: plan.golf
+  name: { zh: 深圳高尔夫, en: "Golf course" }
+  use: [park, park]
+  state: [built, built]
+  basis: later_map
+  boxes: [[300, 383, 313, 391]]
+  note: "The golf club just east of Chegongmiao on the 1996 plan’s map."
+- id: plan.xiangmihu
+  name: { zh: 香蜜湖度假村, en: "Xiangmihu resort" }
+  use: [park, park]
+  state: [built, built]
+  basis: record
+  claims: [phase1.video.1984.xiangmihu_resort, phase1.site.xiangmihu.reservoir_name]
+  boxes: [[293, 364, 304, 379]]
+  note: "Opened in 1985. The lake is plain in both photos."
+- id: plan.xiangmiwest
+  name: { zh: 香蜜湖西, en: "West of Xiangmihu" }
+  use: [~, ~]
+  state: [~, ~]
+  basis: later_map
+  boxes: [[285, 367, 292, 381], [280, 367, 284, 376]]
+  note: "One very large public or government site on the 1996 plan’s map. Still fields and scattered buildings in both photos."
+- id: plan.xiangmieast
+  name: { zh: 香蜜湖东, en: "East of Xiangmihu" }
+  use: [residential, residential]
+  state: [works, works]
+  basis: later_map
+  boxes: [[306, 372, 315, 379]]
+  note: "Homes and public buildings on the 1996 plan’s map."
+- id: plan.jingtian
+  name: { zh: 景田, en: "Jingtian" }
+  use: [~, residential]
+  state: [~, works]
+  basis: later_map
+  boxes: [[305, 364, 315, 369]]
+  note: "Homes, some public buildings and a few factories on the 1996 plan’s map."
+- id: plan.jingtiannorth
+  name: { zh: 景田北, en: "North Jingtian" }
+  use: [~, reserve]
+  state: [~, held]
+  basis: later_map
+  boxes: [[296, 358, 304, 363]]
+  note: "Cleared in 1992, and still mostly empty on the 1996 plan’s map."
+- id: plan.jingtianeast
+  name: { zh: 景田东北, en: "North-east Jingtian" }
+  use: [~, residential]
+  state: [~, works]
+  basis: later_map
+  boxes: [[305, 358, 313, 363]]
+  note: "Homes on the 1996 plan’s map."
+- id: plan.lianhuashan
+  name: { zh: 莲花山, en: "Lianhua Hill" }
+  use: [reserve, reserve]
+  state: [held, held]
+  basis: later_map
+  boxes: [[317, 360, 332, 369], [333, 362, 334, 369]]
+  note: "Green on the 1996 plan’s map. A bare hill in 1987 and 1992, not a park yet."
+- id: plan.lianhuabei
+  name: { zh: 莲花北村, en: "Lianhua North Village" }
+  use: [~, residential]
+  state: [~, works]
+  basis: later_map
+  claims: [phase2.map.land_use.mid_1990s.lianhua_north]
+  boxes: [[314, 357, 321, 359]]
+  note: "Ground just being broken in January 1992."
+- id: plan.meilinvil
+  name: { zh: 上梅林、下梅林, en: "Meilin villages" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[314, 350, 323, 354]]
+  note: "The 1996 plan’s map shows factories mixed in."
+- id: plan.meilinind
+  name: { zh: 梅林工业区, en: "Meilin factories" }
+  use: [~, industrial]
+  state: [~, built]
+  basis: later_map
+  boxes: [[324, 343, 334, 352]]
+  note: "Factories on the 1996 plan’s map. The Zhongkang glass company also gave a Shangmeilin address in 1997."
+- id: plan.meilinwest
+  name: { zh: 下梅林西, en: "West Meilin" }
+  use: [~, residential]
+  state: [~, built]
+  basis: later_map
+  boxes: [[305, 350, 313, 356]]
+  note: "Homes with a few factories on the 1996 plan’s map."
+- id: plan.seg
+  name: { zh: 赛格日立, en: "SEG-Hitachi tube plant" }
+  use: [~, industrial]
+  state: [~, built]
+  basis: later_map
+  boxes: [[333, 359, 334, 361], [336, 352, 339, 362]]
+  note: "The very large bright roofs in 1992. The 1996 plan’s map also shows factories here, south of Beihuan."
+- id: plan.lianhua123
+  name: { zh: 莲花一村至三村, en: "Lianhua Villages 1 to 3" }
+  use: [~, residential]
+  state: [~, built]
+  basis: later_map
+  boxes: [[336, 364, 339, 369], [336, 371, 339, 380]]
+  note: "Built 1989 to 1991. The 1996 plan’s map puts the homes between Caitian and Huanggang roads only."
+- id: plan.centrepark
+  name: { zh: 中心公园一带, en: "Center Park strip" }
+  use: [~, reserve]
+  state: [~, held]
+  basis: later_map
+  boxes: [[341, 364, 348, 369], [341, 371, 348, 379], [341, 381, 343, 391]]
+  note: "A green strip on the 1996 plan’s map, all the way from Sungang Road to Binhe Road. Mostly bare ground in 1992."
+- id: plan.zhuzilin
+  name: { zh: 竹子林, en: "Zhuzilin" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[272, 377, 284, 382], [272, 383, 283, 384]]
+  note: "Homes on the 1996 plan’s map, with a little industry on the north side."
+- id: plan.shahe
+  name: { zh: 沙河工业区, en: "Shahe factories" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  boxes: [[230, 363, 238, 370]]
+  note: "Factories with much empty ground between them on the 1996 plan’s map."
+- id: plan.baishizhou
+  name: { zh: 白石洲村, en: "Baishizhou village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.west_names]
+  boxes: [[231, 372, 236, 378]]
+- id: plan.octind
+  name: { zh: 华侨城北部, en: "North Overseas Chinese Town" }
+  use: [industrial, industrial]
+  state: [works, works]
+  basis: later_map
+  claims: [phase2.map.land_use.mid_1990s.oct_east]
+  boxes: [[250, 369, 259, 376]]
+  note: "Bare earth in 1987 and still partly bare in 1992."
+- id: plan.octhouse
+  name: { zh: 华侨城东部, en: "East Overseas Chinese Town" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[254, 377, 256, 385]]
+  note: "Homes on the 1996 plan’s map, but only this western third."
+- id: plan.octeast
+  name: { zh: 华侨城东部工业区, en: "East OCT factories" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  claims: [phase2.map.land_use.mid_1990s.oct_east]
+  boxes: [[257, 377, 262, 385]]
+  note: "Factories around a warehouse on the 1996 plan’s map, which fits the big roof in the 1992 photo."
+- id: plan.octcentre
+  name: { zh: 华侨城中部, en: "Central Overseas Chinese Town" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[241, 379, 250, 384]]
+  note: "Homes and public buildings on the 1996 plan’s map."
+- id: plan.octtour
+  name: { zh: 锦绣中华、民俗村, en: "Splendid China and Folk Village" }
+  use: [park, park]
+  state: [works, built]
+  basis: record
+  claims: [phase2.oct.splendid_china.1989, phase2.map.tourist_sites_west]
+  boxes: [[242, 386, 262, 391]]
+  note: "Opened November 1989 and October 1991. Edges guessed."
+- id: plan.scipark
+  name: { zh: 科技工业园, en: "Science and industry park" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  boxes: [[206, 369, 218, 376]]
+  note: "Factories mixed with homes on the 1996 plan’s map."
+- id: plan.szu
+  name: { zh: 深圳大学, en: "Shenzhen University" }
+  use: [civic, civic]
+  state: [works, built]
+  basis: record
+  claims: [phase1.szu.permanent_campus.ground_break]
+  boxes: [[198, 379, 205, 387], [194, 384, 197, 391]]
+  note: "Campus on record. Edges follow the 1996 plan’s map."
+- id: plan.nantouind
+  name: { zh: 南头东部, en: "East Nantou" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  boxes: [[186, 364, 195, 369]]
+  note: "Factories and homes mixed on the 1996 plan’s map."
+- id: plan.nantou
+  name: { zh: 南头城南, en: "South of Nantou" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[180, 370, 187, 375]]
+  note: "Dense homes on the 1996 plan’s map, with shops along the main road."
+- id: plan.daxin
+  name: { zh: 大新、北头, en: "Daxin and Beitou" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.nanshan_names]
+  boxes: [[178, 377, 184, 394]]
+- id: plan.nantoueast
+  name: { zh: 南头南部, en: "South Nantou" }
+  use: [~, residential]
+  state: [~, built]
+  basis: later_map
+  boxes: [[186, 384, 193, 394]]
+  note: "Homes with factories mixed in on the 1996 plan’s map."
+- id: plan.nanshanvil
+  name: { zh: 南山村, en: "Nanshan village" }
+  use: [village, village]
+  state: [built, built]
+  basis: record
+  claims: [phase2.villages.nanshan_names]
+  boxes: [[174, 396, 179, 406]]
+- id: plan.nanyou
+  name: { zh: 南油工业区, en: "Nanyou" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: record
+  claims: [phase2.nanyou.company.1984]
+  boxes: [[181, 396, 190, 403], [181, 404, 189, 414]]
+  note: "The 1996 plan’s map shows factories with homes mixed in at the north end."
+- id: plan.nanyoueast
+  name: { zh: 南油东, en: "East Nanyou" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[190, 404, 193, 414]]
+  note: "Homes on the 1996 plan’s map, not factories."
+- id: plan.shekounorth
+  name: { zh: 蛇口北部工业, en: "North Shekou factories" }
+  use: [industrial, industrial]
+  state: [works, works]
+  basis: later_map
+  boxes: [[181, 418, 184, 424]]
+  note: "A narrow strip of factories on the 1996 plan’s map."
+- id: plan.shekouhouse
+  name: { zh: 蛇口东部, en: "East Shekou" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[185, 416, 193, 436]]
+  note: "Homes on the 1996 plan’s map."
+- id: plan.shekouind
+  name: { zh: 蛇口工业区, en: "Shekou factories" }
+  use: [industrial, industrial]
+  state: [built, built]
+  basis: later_map
+  boxes: [[174, 425, 180, 437], [181, 425, 184, 426], [181, 435, 184, 437], [174, 438, 177, 443]]
+  note: "Factories on the 1996 plan’s map."
+- id: plan.shekoumid
+  name: { zh: 蛇口中部住宅, en: "Central Shekou homes" }
+  use: [residential, residential]
+  state: [built, built]
+  basis: later_map
+  boxes: [[181, 427, 184, 434]]
+  note: "Homes and public buildings on the 1996 plan’s map, not factories."
+- id: plan.dongjiaotou
+  name: { zh: 东角头码头, en: "Dongjiaotou pier" }
+  use: [yard, yard]
+  state: [built, built]
+  basis: later_map
+  boxes: [[195, 434, 205, 441]]
+- id: plan.shekouport
+  name: { zh: 蛇口港, en: "Shekou port" }
+  use: [yard, yard]
+  state: [built, built]
+  basis: later_map
+  boxes: [[166, 444, 176, 454]]
+  note: "The container terminal opened in 1991."
+- id: plan.chiwan
+  name: { zh: 赤湾港, en: "Chiwan port" }
+  use: [yard, yard]
+  state: [built, built]
+  basis: record
+  claims: [phase2.event.chiwan_port.1983, site.chiwan.location]
+  boxes: [[138, 443, 156, 450], [149, 451, 165, 460]]
+  note: "Quays plain in both photos."
+- id: plan.mawan
+  name: { zh: 妈湾港, en: "Mawan port" }
+  use: [yard, yard]
+  state: [works, works]
+  basis: record
+  claims: [phase2.event.mawan_port.1990]
+  boxes: [[139, 421, 155, 427], [153, 412, 160, 420], [156, 404, 169, 411]]
+  note: "Opened in October 1990. The 1996 plan’s map still shows most of it empty, with a few factories, so it stays under construction."
+- id: plan.houhai
+  name: { zh: 后海填海, en: "Houhai fill" }
+  use: [~, reserve]
+  state: [~, held]
+  basis: later_map
+  boxes: [[194, 405, 197, 429]]
+  note: "New land. Held for later or empty on the 1996 plan’s map."
+- id: plan.northnigang
+  name: { zh: 布吉路东, en: "East of Buji Road" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[388, 333, 392, 343], [393, 337, 397, 340]]
+  note: "Homes on the 1996 plan’s map. The hill behind them is left out."
+- id: plan.qingshuihe
+  name: { zh: 清水河仓库区, en: "Qingshuihe warehouses" }
+  use: [industrial, industrial]
+  state: [works, built]
+  basis: later_map
+  claims: [phase2.map.land_use.mid_1990s.north_warehouses]
+  boxes: [[374, 332, 387, 343]]
+  note: "A second big block of warehouses on the 1996 plan’s map, north of Nigang Road."
+- id: plan.tianbeieast
+  name: { zh: 翠竹路东, en: "East of Cuizhu Road" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[400, 345, 412, 351], [408, 352, 412, 355]]
+  note: "Homes and public buildings on the 1996 plan’s map. The empty hill to the south is left out."
+- id: plan.zhuzilinsouth
+  name: { zh: 竹子林南, en: "South of Zhuzilin" }
+  use: [reserve, reserve]
+  state: [held, held]
+  basis: later_map
+  boxes: [[265, 387, 284, 391]]
+  note: "Empty on the 1996 plan’s map."
+- id: plan.bijiashan
+  name: { zh: 笔架山北, en: "North of Bijiashan" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[358, 346, 371, 351]]
+  note: "Homes on the 1996 plan’s map, with public buildings along the road."
+- id: plan.luofang
+  name: { zh: 沿河路两侧, en: "Along Yanhe Road" }
+  use: [residential, residential]
+  state: [works, built]
+  basis: later_map
+  boxes: [[411, 368, 422, 373], [406, 377, 414, 380]]
+  note: "Mostly homes on the 1996 plan’s map."
+- id: plan.liantang
+  name: { zh: 莲塘, en: "Liantang" }
+  use: [industrial, industrial]
+  state: [works, works]
+  basis: later_map
+  boxes: [[434, 355, 444, 361]]
+  note: "A mix of factories, homes and empty land on the 1996 plan’s map."
+
+# Roads as straight runs between cells. `from` is the first plan that draws the road.
+roads:
+- { name: { zh: 深南路, en: "Shennan Road" }, class: avenue, from: 1984, basis: plan_1984, path: [[344, 380], [385, 380], [385, 377], [395, 377], [395, 376], [400, 376], [400, 375], [405, 375], [405, 374], [417, 374]] }
+- { name: { zh: 深南路西段, en: "Shennan Road, west" }, class: street, from: 1987, basis: photo, path: [[344, 380], [313, 380], [313, 381], [303, 381], [303, 382], [296, 382]] }
+- { name: { zh: 深南大道, en: "Shennan Boulevard" }, class: avenue, from: 1992, basis: photo, path: [[296, 382], [291, 382], [291, 383], [286, 383], [286, 384], [280, 384], [280, 385], [274, 385], [274, 386], [264, 386], [264, 385], [253, 385], [253, 384], [241, 384], [241, 381], [238, 381], [238, 380], [235, 380], [235, 379], [232, 379], [232, 378], [228, 378], [228, 377], [180, 377], [180, 374], [177, 374], [177, 370]] }
+- { name: { zh: 笋岗路, en: "Sungang Road" }, class: avenue, from: 1987, basis: photo, path: [[355, 363], [399, 363]] }
+- { name: { zh: 笋岗西路, en: "West Sungang Road" }, class: street, from: 1992, basis: photo, path: [[335, 363], [355, 363]] }
+- { name: { zh: 泥岗路, en: "Nigang Road" }, class: avenue, from: 1987, basis: photo, path: [[360, 353], [366, 353], [366, 352], [372, 352], [372, 350], [375, 350], [375, 348], [379, 348], [379, 346], [382, 346], [382, 344], [415, 344]] }
+- { name: { zh: 侨香路, en: "Qiaoxiang Road" }, class: street, from: 1987, basis: photo, path: [[275, 374], [275, 371], [279, 371], [279, 364], [282, 364], [282, 361], [285, 361], [285, 359]] }
+- { name: { zh: 北环路, en: "Beihuan Road" }, class: street, from: 1987, basis: photo, path: [[285, 359], [303, 359], [303, 357], [315, 357], [315, 355], [328, 355], [328, 353], [333, 353], [333, 351], [343, 351], [343, 349], [348, 349], [348, 347], [357, 347], [357, 350], [360, 350], [360, 353]] }
+- { name: { zh: 华富路, en: "Huafu Road" }, class: avenue, from: 1987, basis: photo, path: [[360, 353], [360, 356], [357, 356], [357, 360], [354, 360], [354, 364], [351, 364], [351, 367], [348, 367], [348, 380]] }
+- { name: { zh: 布吉路, en: "Buji Road" }, class: street, from: 1987, basis: later_map, path: [[386, 330], [388, 330], [388, 336], [390, 336], [390, 344], [391, 344], [391, 345]] }
+- { name: { zh: 宝安路, en: "Bao’an Road" }, class: street, from: 1992, basis: later_map, path: [[378, 349], [378, 370], [380, 370], [380, 386]] }
+- { name: { zh: 香蜜湖路, en: "Xiangmihu Road" }, class: street, from: 1992, basis: later_map, path: [[287, 359], [287, 365], [289, 365], [289, 369], [291, 369], [291, 373], [293, 373], [293, 383], [295, 383], [295, 388], [297, 388], [297, 392]] }
+- { name: { zh: 香梅路, en: "Xiangmei Road" }, class: street, from: 1992, basis: later_map, path: [[297, 358], [297, 361], [300, 361], [300, 364], [303, 364], [303, 367], [305, 367], [305, 380]] }
+- { name: { zh: 工业大道, en: "Gongye Road, Shekou" }, class: street, from: 1987, basis: later_map, path: [[184, 424], [181, 424], [181, 428], [179, 428], [179, 432], [177, 432], [177, 436], [175, 436], [175, 443], [173, 443], [173, 447], [169, 447]] }
+- { name: { zh: 红岭路, en: "Hongling Road" }, class: avenue, from: 1987, basis: photo, path: [[373, 340], [373, 389]] }
+- { name: { zh: 上步路, en: "Shangbu Road" }, class: avenue, from: 1987, basis: photo, path: [[361, 354], [361, 357], [363, 357], [363, 361], [364, 361], [364, 386]] }
+- { name: { zh: 华强路, en: "Huaqiang Road" }, class: street, from: 1984, basis: plan_1984, path: [[354, 380], [354, 365]] }
+- { name: { zh: 华强南路, en: "South Huaqiang Road" }, class: street, from: 1987, basis: photo, path: [[354, 380], [354, 391]] }
+- { name: { zh: 滨河路, en: "Binhe Road" }, class: street, from: 1987, basis: photo, path: [[364, 386], [380, 386]] }
+- { name: { zh: 人民南路, en: "Renmin South Road" }, class: street, from: 1984, basis: plan_1984, path: [[387, 378], [388, 378], [388, 388]] }
+- { name: { zh: 文锦路, en: "Wenjin Road" }, class: street, from: 1987, basis: photo, path: [[399, 344], [399, 379]] }
+- { name: { zh: 爱国路, en: "Aiguo Road" }, class: street, from: 1987, basis: photo, path: [[394, 364], [396, 364], [396, 367], [399, 367], [399, 370]] }
+- { name: { zh: 沿河路, en: "Yanhe Road" }, class: avenue, from: 1987, basis: photo, path: [[406, 381], [409, 381], [409, 378], [411, 378], [411, 374], [414, 374], [414, 371], [417, 371], [417, 365], [418, 365], [418, 360], [419, 360], [419, 355]] }
+- { name: { zh: 福田路, en: "Futian Road" }, class: street, from: 1987, basis: photo, path: [[344, 380], [344, 404]] }
+- { name: { zh: 皇岗路, en: "Huanggang Road" }, class: street, from: 1992, basis: photo, path: [[340, 351], [340, 402]] }
+- { name: { zh: 彩田路, en: "Caitian Road" }, class: avenue, from: 1992, basis: photo, path: [[335, 346], [335, 404]] }
+- { name: { zh: 新洲路, en: "Xinzhou Road" }, class: avenue, from: 1992, basis: photo, path: [[314, 358], [314, 363], [316, 363], [316, 398], [313, 398], [313, 404]] }
+- { name: { zh: 红荔路, en: "Hongli Road" }, class: avenue, from: 1992, basis: photo, path: [[305, 372], [310, 372], [310, 371], [316, 371], [316, 370], [364, 370]] }
+- { name: { zh: 滨河路, en: "Binhe Road, west" }, class: avenue, from: 1992, basis: photo, path: [[316, 392], [349, 392], [349, 391], [360, 391], [360, 389], [364, 389], [364, 386]] }
+- { name: { zh: 海边路, en: "Shore road" }, class: street, from: 1987, basis: photo, path: [[286, 394], [289, 394], [289, 399], [294, 399], [294, 402], [298, 402], [298, 404], [301, 404], [301, 406], [305, 406], [305, 409], [310, 409]] }
+- { name: { zh: 广深高速线, en: "Shore road, east" }, class: street, from: 1992, basis: photo, path: [[310, 409], [310, 411], [319, 411], [319, 410], [327, 410], [327, 407], [332, 407], [332, 404], [335, 404]] }
+- { name: { zh: 南头路, en: "Nantou Road" }, class: street, from: 1987, basis: photo, path: [[187, 377], [187, 402], [180, 402], [180, 407], [183, 407], [183, 413], [185, 413], [185, 419]] }
+- { name: { zh: 南海大道, en: "Nanhai Road" }, class: street, from: 1992, basis: photo, path: [[187, 402], [184, 402], [184, 419], [184, 433]] }
+- { name: { zh: 南油路, en: "Nanyou Road" }, class: street, from: 1987, basis: photo, path: [[203, 377], [203, 379], [199, 379], [199, 383], [194, 383], [194, 390], [191, 390], [191, 402], [189, 402], [189, 416], [192, 416], [192, 430]] }
+- { name: { zh: 科技路, en: "Keji Road" }, class: street, from: 1992, basis: photo, path: [[196, 363], [196, 372], [195, 372], [195, 386]] }
+- { name: { zh: 妈湾路, en: "Mawan Road" }, class: street, from: 1992, basis: photo, path: [[180, 407], [172, 407], [172, 405], [161, 405], [161, 409], [158, 409], [158, 416], [154, 416], [154, 421], [149, 421], [149, 424], [140, 424]] }
+- { name: { zh: 沙河街, en: "Shahe Road" }, class: street, from: 1987, basis: photo, path: [[275, 374], [265, 374], [265, 376], [256, 376], [256, 372], [252, 372], [252, 369], [248, 369], [248, 366], [244, 366], [244, 363], [240, 363], [240, 361], [232, 361], [232, 363], [178, 363]] }

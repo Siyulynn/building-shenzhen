@@ -81,8 +81,8 @@ export interface Scene {
   preview: { cells: readonly number[]; ok: boolean } | null;
   review?: ReviewInk | null;
   guide: readonly number[] | null;         // the fallback historical footprint; commits nothing
-  historical: readonly HistoricalZone[] | null;   // R11.2: the 1984 proposal's named zones
-  historicalRoads: readonly HistoricalRoad[] | null;   // R11.2: the 1984 road plan
+  historical: readonly HistoricalZone[] | null;   // the shown plan's named zones
+  historicalRoads: readonly HistoricalRoad[] | null;   // and its roads
   selected: { x: number; y: number } | null;
   block: readonly { cell: number; a: readonly [number, number]; b: readonly [number, number] }[];   // the selected cell's zone, outlined
   tutorial: { cells: readonly number[]; label: string } | null;   // R11.1: the suggested first block
@@ -305,7 +305,7 @@ export class SliceMap {
     const w=this.canvas.width/this.dpr,h=this.canvas.height/this.dpr;
     this.paint ??= prepareAtlas(sc,this.slice,this.modern);
     this.paint(ctx,w,h,this.cellPx,(this.canvas.width/2-view.ox)/view.scale,(this.canvas.height/2-view.oy)/view.scale,
-      this.subject,!!sc.historical,this.drawMode || this.zoneMode,sc.selected,this.overlay,() => {
+      this.subject,sc.historical && {zones:sc.historical,roads:sc.historicalRoads ?? []},this.drawMode || this.zoneMode,sc.selected,this.overlay,() => {
         ctx.save();
         ctx.setTransform(view.scale,0,0,view.scale,view.ox,view.oy);
         this.drawNonFormable();

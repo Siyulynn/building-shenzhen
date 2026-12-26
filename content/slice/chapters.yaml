@@ -5,6 +5,7 @@
 chapters:
   - id: chapter.first
     theme: founding                       # the red bureau look
+    plan: plan_1984                       # what the plan button draws (chapters.md §11)
     title: { zh: 摸着石头过河, en: Crossing the river by feeling the stones }
     page:
       zh: "一个边境小镇，几条土路，一枚还没刻好的公章。先站住脚。"
@@ -42,6 +43,7 @@ chapters:
 
   - id: chapter.second
     theme: drafting                       # bronze and drawing-office blue
+    plan: plan_1987
     title: { zh: 拓荒牛, en: The Pioneering Ox }
     page:
       zh: "样板给人看过了，接下来要把一座城铺开。今年7月，市委大院里会立起一头铜牛，低着头，把老树根往外拉。"
@@ -85,6 +87,7 @@ chapters:
 
   - id: chapter.third
     theme: auction                        # newsprint, slate and cinnabar
+    plan: plan_1992
     title: { zh: 土地与物价, en: Land & Prices }
     page:
       zh: "什么都在涨价，工资在后面追。福田的路修到哪里，工厂和宿舍就跟到哪里。"
