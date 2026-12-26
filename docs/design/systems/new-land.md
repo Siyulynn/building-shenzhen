@@ -42,6 +42,8 @@ The rows are content, not state. Nothing in the simulation counts a closed area.
 
 Futian touches the old Guangzhou road, so trade reaches it at once. Shahe needs the avenue through Shangbu to be built.
 
+**Overseas Chinese Town keeps its own land.** 442 of Shahe's 1,545 hectares, and 46 of Futian's, are held by the zone from the day they open. The player can build roads there and nothing else: [semi-independent-zones](semi-independent-zones.md).
+
 ## 5. Not done yet
 - **The villagers stand still until 1986.** They join with their 1979 numbers and houses. By then real villages had grown and taken in migrants.
 - The city's population jumps by 11,800 in the opening month. The history charts don't mark the jump.

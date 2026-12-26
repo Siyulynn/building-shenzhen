@@ -21,7 +21,9 @@ import { isOpeningBeat } from './opening.js';
 import { LAND_COVER_CLASSES, type LandCover } from './landcover.js';
 import { OFFERED_STRUCTURES, STRUCTURE_KINDS, isPowerStation, liveOrder, type StructureKind } from './works.js';
 import { MODIFIER_TARGETS, dropExpired, modifierFactor, type ModifierTarget } from './modifiers.js';
-import { orderCityStructure, orderCofinanced } from './orders.js';
+import { applyWorksAction, orderCityStructure, orderCofinanced, type WorksContent } from './orders.js';
+import { neighbourJoins, neighbourOpens, neighbourStarts, publicRoadPath, type NeighbourDef } from './neighbours.js';
+import type { SimValidationError } from './validation.js';
 import { buyPower, powerPool } from './power.js';
 import { ROAD_CLASSES, type RoadClass } from './params.js';
 import { cellsOfRuns, designateZone, parkCells } from './zones.js';
@@ -62,11 +64,17 @@ export type EventEffect = { option?: string } & (
   | { kind: 'name_park'; site: string }              // zoning-and-redevelopment §3.3: the player's park on a landmark takes its name
   | { kind: 'order_structure'; structure: StructureKind; area?: number }
   | { kind: 'buy_power' }
-  | { kind: 'open_area'; area: number });            // new-land §4: a closed area joins the city
+  | { kind: 'open_area'; area: number }              // new-land §4: a closed area joins the city
+  // semi-independent-zones.md §3: somebody else's land joins, starts to build, is backed, and opens a place to visitors
+  | { kind: 'neighbour_joins'; neighbour: string }
+  | { kind: 'neighbour_starts'; neighbour: string; public_road?: boolean }
+  | { kind: 'neighbour_backed'; neighbour: string }
+  | { kind: 'neighbour_opens'; neighbour: string; block: string });
 const EFFECT_KINDS = ['offer', 'readiness_check', 'unlock', 'set_regime', 'sez_open', 'first_wave', 'scrutiny', 'cost',
   'standing', 'set_permit', 'commit_choice', 'offer_loan', 'cofinance', 'contract_team', 'rush', 'orders', 'budget_report',
   'sweep', 'veto', 'chapter_end', 'modifier', 'modifier_shift', 'credit_draw', 'crew_arrival',
-  'set_aside', 'name_park', 'order_structure', 'buy_power', 'open_area'] as const;
+  'set_aside', 'name_park', 'order_structure', 'buy_power', 'open_area', 'neighbour_joins', 'neighbour_starts',
+  'neighbour_backed', 'neighbour_opens'] as const;
 /** The effect kinds whose number is params.events.<id>.<field>. */
 const NUMBER_OF: Partial<Record<EventEffect['kind'], string[]>> = {
   scrutiny: ['scrutiny'], cost: ['cost'], standing: ['standing'], orders: ['factor', 'months'],
@@ -244,7 +252,7 @@ function situationsOf(raw: unknown, id: string, what: string, p: SliceParams,
  * keys of params.sez.priorities; a per-option effect names one of its card's options.
  */
 export function compileEvents(raw: unknown, p: SliceParams, investors: readonly InvestorArchetype[],
-  fiscal?: FiscalContent, landmarks: readonly Landmark[] = []): EventDef[] {
+  fiscal?: FiscalContent, landmarks: readonly Landmark[] = [], neighbours: readonly NeighbourDef[] = []): EventDef[] {
   if (!Array.isArray(raw)) throw new Error('events: expected a list');
   for (const [pr, mix] of Object.entries(p.sez.priorities)) {
     for (const a of Object.keys(mix)) if (!investors.some((x) => x.id === a)) throw new Error(`params: sez.priorities.${pr} names unknown archetype ${a}`);
@@ -350,6 +358,11 @@ export function compileEvents(raw: unknown, p: SliceParams, investors: readonly 
       if ((e.kind === 'sez_open' || e.kind === 'first_wave') && !onAnswer.includes(e)) throw new Error(`${r.id}: ${e.kind} runs on answer`);
       if ((e.kind === 'set_aside' || e.kind === 'order_structure' || e.kind === 'buy_power') && !onAnswer.includes(e)) {
         throw new Error(`${r.id}: ${e.kind} runs on answer`);
+      }
+      if ('neighbour' in e) {
+        const n = neighbours.find((x) => x.id === e.neighbour);
+        if (!n) throw new Error(`${r.id}: ${e.kind} names no neighbour ${e.neighbour}`);
+        if (e.kind === 'neighbour_opens' && !n.blocks.some((b) => b.id === e.block && b.opens)) throw new Error(`${r.id}: ${e.neighbour} has no block ${e.block} to open`);
       }
       if (e.kind === 'set_aside' || e.kind === 'name_park') {
         const lm = landmarks.find((x) => x.id === e.site);
@@ -472,7 +485,7 @@ function situationHolds(s: GameState, x: Situation, c: SituationContent): boolea
     case 'formed_use': {
       const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
       const liveZones = new Set(s.worksOrders.filter((o) => o.kind === 'service' && liveOrder(o) && o.zone !== undefined).map((o) => o.zone!));
-      return s.zones.some((z) => z.use === x.arg
+      return s.zones.some((z) => z.use === x.arg && !z.owner
         && (liveZones.has(z.id) || cellsOfRuns(z.runs, s.grid).some((q) => served.has(q))));
     }
     case 'commercial_corridor':
@@ -530,7 +543,8 @@ export function budgetReport(s: GameState, p: SliceParams, fc: FiscalContent) {
 export function events(p: SliceParams, content: {
   events?: EventContent; investors?: readonly InvestorArchetype[]; buildable?: Buildable; fiscal?: FiscalContent;
   landcover?: LandCover; network?: StartNetwork; landmarks?: readonly Landmark[]; newLand?: NewLand;
-}) {
+  neighbours?: readonly NeighbourDef[];
+}, works?: WorksContent) {
   const defs = content.events ?? [];
   const byId = new Map(defs.map((d) => [d.id, d]));
   const archetypes = content.investors ?? [];
@@ -714,6 +728,29 @@ export function events(p: SliceParams, content: {
           if (!content.newLand) return undefined;
           const people = openArea(s, p, content.newLand, e.area, content.network);
           if (people !== undefined) ev('area_opened', { area: e.area, people, by: d.id });
+          return undefined;
+        }
+        case 'neighbour_joins': case 'neighbour_starts': case 'neighbour_backed': case 'neighbour_opens': {   // semi-independent-zones.md §3
+          const n = content.neighbours?.find((x) => x.id === e.neighbour), P = p.neighbours?.[e.neighbour];
+          if (!n || !P) return undefined;
+          if (e.kind === 'neighbour_joins') neighbourJoins(s, n);
+          else if (e.kind === 'neighbour_backed') { const x = s.neighbours?.find((q) => q.id === n.id); if (x) x.backed = true; }
+          else if (e.kind === 'neighbour_opens') neighbourOpens(s, n, e.block);
+          else {
+            let road: number[] | undefined;
+            if (e.public_road && works) {
+              try {
+                applyWorksAction(s, works, { type: 'build_road', path: n.publicRoad.path, class: n.publicRoad.class });
+                road = publicRoadPath(n, s.grid.width);
+              } catch (err) {
+                // the city's own wide road may stand there already: then it is the public road
+                if ((err as SimValidationError).code === 'road_no_new') road = publicRoadPath(n, s.grid.width);
+                else ev('event_action_failed', { action: e.kind, by: d.id, reason: (err as Error).message });
+              }
+            }
+            neighbourStarts(s, n, P, road);
+          }
+          ev(e.kind, { neighbour: n.id, by: d.id });
           return undefined;
         }
         case 'modifier': {                                         // R9 (§5.8): a timed modifier from this month

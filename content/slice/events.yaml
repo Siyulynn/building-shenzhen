@@ -1149,13 +1149,15 @@
 - id: event.western_land_opens
   name: { zh: 福田与沙河开放建设, en: Futian and Shahe open for building }
   description:
-    zh: "总体规划印发，特区向西发展。福田的土地收回由市里自己开发，沙河一带也开始建设。从现在起可以在这两片土地上规划。那里的村民、农田和村落原本就在，现在一并计入全市人口。"
-    en: "The master plan is printed and the zone turns west. The city takes Futian back to develop itself, and building begins around Shahe. You can now plan on both. The villagers, fields and villages were there all along; from now on they count in the city's figures."
+    zh: "总体规划印发，特区向西发展。福田的土地收回由市里自己开发，沙河一带也开始建设。从现在起可以在这两片土地上规划，只有华侨城除外：那片地交给香港中旅集团，由它自己规划、自己建设。那里的村民、农田和村落原本就在，现在一并计入全市人口。"
+    en: "The master plan is printed and the zone turns west. The city takes Futian back to develop itself, and building begins around Shahe. You can now plan on both, except in Overseas Chinese Town: that land goes to China Travel Service (Hong Kong), which plans and builds there itself. The villagers, fields and villages were there all along; from now on they count in the city's figures."
   family: anchor
   trigger: { date: 1986-02 }             # the plan's printing; the return of Futian is known only to the year
   effects:
     - { kind: open_area, area: 10 }
     - { kind: open_area, area: 11 }
+    - { kind: neighbour_joins, neighbour: oct }     # semi-independent-zones.md: held from its first day
+    - { kind: unlock, key: neighbour.oct }
   card:
     interrupting: false
     options:
@@ -1164,6 +1166,67 @@
     - { id: phase2.event.master_plan_1986.printed, use: anchor_date }
     - { id: phase2.event.futian_hopewell_ended.1986, use: design_note }
     - { id: phase2.event.oct_founding.1985, use: design_note }
+    - { id: phase2.oct.self_rule_model.1985, use: design_note }
+
+# ---- Overseas Chinese Town (semi-independent-zones.md §3). Each needs the key its joining set, so an older save skips them ----
+
+- id: event.oct_plan
+  name: { zh: 华侨城送来自己的规划, en: "Overseas Chinese Town sends its plan" }
+  description:
+    zh: "华侨城的总体规划画好了，送到市里审批。土地归它自己建，市里管不着里面，但城市的路要从它中间过。照图批准，它马上动工，只修自己的小路。要求留一条穿过全区的公共大道，路由市里出钱修，它要晚半年动工，但路修好后它会建得更快，北边的农田也有了出路。"
+    en: "Overseas Chinese Town has drawn its master plan and sent it to the city for approval. What happens inside is its own affair, but the city's roads have to get past it. Approve it as drawn and it starts at once, laying only its own streets. Ask for a public road right through and the city pays for the road. The zone then starts six months later but builds faster once the road is done, and the farmland to its north gets a way out."
+  family: anchor
+  requires: neighbour.oct
+  trigger: { date: 1986-08 }             # the approval's month is a lead; that the city could ask for a road is design
+  card:
+    interrupting: false
+    options:
+      - { id: approve, name: { zh: 照图批准, en: Approve it as drawn } }
+      - { id: public_road, name: { zh: 要求一条公共大道, en: Ask for a public road } }
+    lapse: approve
+  on_answer:
+    - { kind: neighbour_starts, neighbour: oct, option: approve }
+    - { kind: neighbour_starts, neighbour: oct, public_road: true, option: public_road }
+  claims:
+    - { id: phase2.oct.plan_city_approved, use: design_note }
+    - { id: phase2.oct.tied_to_city.1984, use: design_note }
+
+- id: event.oct_tourist_park
+  name: { zh: 华侨城要建旅游景区, en: "Overseas Chinese Town wants a tourist park" }
+  description:
+    zh: "华侨城要在深南路南边建一座“锦绣中华”微缩景区。有人反对，说这违背了建设华侨城的初衷。景区它自己会建，用不着市里点头。市里公开支持，来的游客会更多，上面也会有人批评。不表态，就两不相干。"
+    en: "Overseas Chinese Town wants to build Splendid China, a park of miniature landmarks south of the old Guangzhou road. Some object that a tourist park betrays what the zone was set up for. It will build the park with or without the city. If the city backs it in public, more visitors will come, and so will criticism from above. If the city stays out of it, there is neither."
+  family: anchor
+  requires: neighbour.oct
+  trigger: { date: 1987-09 }             # building starts; the city's stand is design
+  card:
+    interrupting: false
+    options:
+      - { id: stay_out, name: { zh: 不表态, en: Stay out of it } }
+      - { id: back, name: { zh: 公开支持, en: Back it in public } }
+    lapse: stay_out
+  on_answer:
+    - { kind: neighbour_backed, neighbour: oct, option: back }
+    - { kind: scrutiny, option: back }
+  claims:
+    - { id: phase2.oct.tourism_doubted, use: design_note }
+
+- id: event.oct_splendid_china
+  name: { zh: 锦绣中华开业, en: Splendid China opens }
+  description:
+    zh: "11月22日，锦绣中华微缩景区在华侨城开业。游客要吃饭、住宿、买东西，周围的服务业岗位跟着多起来。"
+    en: "On 22 November Splendid China opens in Overseas Chinese Town. Its visitors need meals, beds and shops, so service jobs around the zone grow."
+  family: anchor
+  requires: neighbour.oct
+  trigger: { date: 1989-11 }
+  effects:
+    - { kind: neighbour_opens, neighbour: oct, block: splendid_china }
+  card:
+    interrupting: false
+    options:
+      - { id: noted, name: { zh: 知道了, en: Noted } }
+  claims:
+    - { id: phase2.oct.splendid_china.1989, use: anchor_date }
 
 # ---- The second chapter's close (chapters.md §8) ----
 

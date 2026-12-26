@@ -47,7 +47,7 @@ export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed)
     if (need === 'leisure') {
       // a site an event set aside, and what the player laid out (zoning-and-redevelopment §3.3); a plan alone serves nobody
       const inArea = new Set(a.cells), paved = new Set(s.roads);
-      const park = s.zones.reduce((n, z) => n + (z.area === id && z.use === 'park' && z.protected ? z.cellCount : 0), 0)
+      const park = s.zones.reduce((n, z) => n + (z.area === id && z.use === 'park' && z.protected && !z.owner ? z.cellCount : 0), 0)
         + cellsOfRuns(s.parkLand ?? [], s.grid).filter((c) => inArea.has(c) && !paved.has(c)).length;
       // merchants already live off the villages, homes and shop zones: private, so the city's austerity never cuts them
       const posts = s.labour.servicePosts.find((x) => x.area === id), row = s.labour.jobs.find((x) => x.area === id && x.sector === 'services');

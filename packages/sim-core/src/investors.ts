@@ -103,7 +103,7 @@ export function zoneCapacityM2(s: GameState, z: Zone, p: SliceParams, buildable?
 export const zoneUsedM2 = (s: GameState, zone: number) => zoneBuiltM2(s, zone);   // R3: its organic cohorts too
 
 const zoneFits = (s: GameState, z: Zone, o: FirmOffer, p: SliceParams, b?: Buildable, raw = false) =>
-  z.use === 'industrial' && zoneUsedM2(s, z.id) + o.floorM2 + o.dormM2 <= zoneCapacityM2(s, z, p, b, raw);
+  z.use === 'industrial' && !z.owner && zoneUsedM2(s, z.id) + o.floorM2 + o.dormM2 <= zoneCapacityM2(s, z, p, b, raw);
 const premisesJobs = (s: GameState, area: number) =>
   s.firms.reduce((t, f) => t + (f.area === area && f.premises === 'existing' ? f.jobs : 0), 0);
 const premisesFit = (s: GameState, area: number, o: FirmOffer, p: SliceParams) =>

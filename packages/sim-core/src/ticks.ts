@@ -22,6 +22,7 @@ import { climate, reviews, type TargetContent } from './systems/reviews.js';
 import { zoning, type Precedent } from './zones.js';
 import type { LandCover } from './landcover.js';
 import type { NewLand } from './newLand.js';
+import type { NeighbourDef } from './neighbours.js';
 import { traffic } from './traffic.js';
 import { applyBusAction, isBusAction } from './buses.js';
 import { freightContent, type Gateway } from './freight.js';
@@ -44,6 +45,7 @@ export interface TickContent {
   gateways?: readonly Gateway[];                 // R8d (§5.12): with params.freight and works.roads, freight limits firms and building
   gates?: ToolContent;                           // R9 (§5.8): the tool gates; without them nothing is gated
   newLand?: NewLand;                             // new-land §4: the closed areas an event may open
+  neighbours?: readonly NeighbourDef[];          // semi-independent-zones.md: whose land the events hand over
   landmarks?: readonly Landmark[];               // R13 C2 (§5.3): named footprints an event may set aside
 }
 
@@ -74,7 +76,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
   const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params), travel = traffic(params, freight, content.landcover);   // needs-and-mood §3 to §6, §14
   const impl: Record<string, (ctx: TickContext) => void> = {
     ...(content.events?.length ? {
-      events: events(params, content),
+      events: events(params, content, wc),
       stability: climate(params),
       reviews: reviews(params, content.targets),
     } : {}),

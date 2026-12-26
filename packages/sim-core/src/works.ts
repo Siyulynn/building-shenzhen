@@ -3,6 +3,7 @@
  * (buildings-and-construction §13.1, R1). No action or tick step calls these in R1: they are the records and helpers
  * that R2's placement actions and crews will drive. Work is in integer units; money stays in the ledger (R2).
  */
+import { holderOf } from './neighbours.js';
 import type { FillKind } from './fill.js';
 import { addServicedLand } from './fiscal.js';
 import type { Intensity } from './enums.js';
@@ -170,6 +171,8 @@ export interface StructurePlacement { kind: StructureKind; cell: number; attach:
 export function checkPlacement(s: GameState, p: StructurePlacement, protectedCells?: ReadonlySet<number>): void {
   if (!(STRUCTURE_KINDS as readonly string[]).includes(p.kind)) throw new Error(`unknown structure kind ${p.kind}`);
   if (!onGrid(s, p.cell) || !onGrid(s, p.attach)) throw new SimValidationError('cell_off_grid', 'structure cell off the grid');
+  const by = holderOf(s, p.cell);
+  if (by) throw new SimValidationError('held_by_neighbour', `cell ${p.cell} is run by ${by.id}`, { cell: p.cell, neighbour: by.id });
   // R13 C2 & opening protection (§5.3): a protected park, civic or historic site cannot be built over
   if (protectedCells?.has(p.cell) || s.zones.some((z) => z.protected && cellsOfRuns(z.runs, s.grid).includes(p.cell))) {
     throw new SimValidationError('cell_protected_site', `cell ${p.cell} is a protected site`, { cell: p.cell });

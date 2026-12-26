@@ -3,6 +3,7 @@ import {prepareAtlas, type Subject} from './atlas.js';
 import { FACILITY_MARK } from './facility-marks.js';
 import { isFormable, landCoverAt, openingProtectedCells, type GameState, type LandCover, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, pickPlan, type GridSize, type Pair } from '@sz/spatial';
+import type { NeighbourMark } from './neighbour-view.js';
 import type { L } from './strings.js';
 import { drawReview, type ReviewInk } from './scene.js';
 import { areaAt, areaBox, playableBox, sliceBox, type HistoricalRoad, type HistoricalZone } from './views.js';
@@ -89,6 +90,7 @@ export interface Scene {
   floor: ReadonlyMap<number, number>;      // core zoom: each developable cell's share of its zone's floor
   floorUse: ReadonlyMap<number, string>;
   zoneLabels: readonly { name: L; x: number; y: number }[];   // R13 C2: designated parks
+  neighbours: readonly NeighbourMark[];    // semi-independent-zones.md §7: land somebody else runs, striped
   villages: ReadonlyMap<number, number>;   // core zoom: village floor over footprint, by area
   buses: readonly BusInk[];                // the bus lines, on the rush-hour layer and under the bus tool
 }
@@ -320,6 +322,7 @@ export class SliceMap {
       for (const c of sc.planned) { const [x, y] = at(c); ctx.moveTo(x, y + 1); ctx.lineTo(x + 1, y); ctx.moveTo(x, y + .5); ctx.lineTo(x + .5, y); ctx.moveTo(x + .5, y + 1); ctx.lineTo(x + 1, y + .5); }
       ctx.stroke();
     }
+    this.drawNeighbours(sc);
     this.drawStructures(sc);
     this.drawBuses(sc);
     const outline = (cells: readonly number[], color: string, dash: number[]) => {
@@ -451,6 +454,30 @@ export class SliceMap {
     }
     ctx.restore();
   }
+  /** Land somebody else runs: stripes across it, a dashed edge, and its name in both languages (place labels stay bilingual). */
+  private drawNeighbours(sc: Scene) {
+    if (!sc.neighbours.length) return;
+    const { ctx } = this, px = devicePixelRatio / this.view.scale;
+    ctx.save(); ctx.lineCap = 'butt';
+    for (const n of sc.neighbours) {
+      const every = this.cellPx >= 5 ? 1 : 2;                  // one stripe a cell, or every other cell from far away
+      ctx.setLineDash([]); ctx.beginPath();
+      for (const c of n.cells) { const [x, y] = cellFromIndex(c, sc.state.grid); if ((x + y) % every === 0) { ctx.moveTo(x, y + 1); ctx.lineTo(x + 1, y); } }
+      ctx.strokeStyle = 'rgba(86,52,104,.5)'; ctx.lineWidth = Math.min(Math.max(1.3 * px, .1), .3); ctx.stroke();
+      ctx.beginPath();
+      for (const { a, b } of n.edges) { ctx.moveTo(...a); ctx.lineTo(...b); }
+      ctx.strokeStyle = 'rgba(243,236,216,.8)'; ctx.lineWidth = Math.max(4 * px, .14); ctx.stroke();
+      ctx.setLineDash([.55, .45]);
+      ctx.strokeStyle = 'rgb(86,52,104)'; ctx.lineWidth = Math.max(2.2 * px, .08); ctx.stroke();
+      if (this.cellPx < 2.5) continue;
+      ctx.setLineDash([]); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.font = `bold ${12 * px}px "Courier New", Courier, ui-monospace, SimHei, "Heiti SC", "Microsoft YaHei", sans-serif`;
+      ctx.lineWidth = 4 * px; ctx.strokeStyle = 'rgba(243,236,216,.95)'; ctx.fillStyle = 'rgb(86,52,104)';
+      [n.name.zh, n.name.en].forEach((text, i) => { const y = n.at[1] + (i * 15 - 2) * px; ctx.strokeText(text, n.at[0], y); ctx.fillText(text, n.at[0], y); });
+    }
+    ctx.restore();
+  }
+
   private drawStructures(sc: Scene) {
     const { ctx } = this, px = devicePixelRatio / this.view.scale;
     const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', gas_turbine: '#ff6428', water_source: '#50aaff', facility: '#c878ff' };

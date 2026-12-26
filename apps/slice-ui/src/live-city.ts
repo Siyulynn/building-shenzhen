@@ -11,6 +11,7 @@ import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
 import { landmarkSites, type LandmarkSite } from './landmark-sites.js';
 import { landNow } from './land-now.js';
+import { isGrowthUse } from './views.js';
 
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot {
@@ -276,7 +277,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   for (const w of state.cellWorks) if (w.stage !== 'serviced' && !w.upgrade) free.delete(w.cell);
   const land = netLand(state, slice.startNetwork), densities = zoneDensity(state, slice);
   for (const z of state.zones) {
-    if (z.protected || (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential')) continue;
+    if ((z.protected && !z.owner) || (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential')) continue;
     const floor = zoneBuiltM2(state, z.id);
     const density = densities.get(z.id)!;
     for (const cell of eligible.get(z.id) ?? []) {
@@ -308,7 +309,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   // Never let the illustrative fringe reclaim formed ground when frontage changes.
   for (const cell of cellsOfRuns(state.servicedLand, grid)) free.delete(cell);
   for (const cell of parkCells(state)) free.delete(cell);
-  for (const z of state.zones) if (z.protected) for (const cell of cellsOfRuns(z.runs, grid)) free.delete(cell);
+  for (const z of state.zones) if (z.protected && !isGrowthUse(z.use)) for (const cell of cellsOfRuns(z.runs, grid)) free.delete(cell);
   for (const site of slice.startSites) {
     if (site.layer !== 'settlement') continue;
     const floors = scene.villages.get(site.area) ?? 0;

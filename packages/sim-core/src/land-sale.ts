@@ -172,6 +172,7 @@ export function applySellLand(s: GameState, a: SellLand, w: LandSaleContent, ave
   if (!P || !w.params.growth) throw new Error('selling land needs its params');
   if (a.mode !== 'agreed' && a.mode !== 'auction') throw new Error(`unknown sale ${String(a.mode)}`);
   if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold or on offer`, { zone: z.id });
+  if (z.owner) throw new SimValidationError('held_by_neighbour', `zone ${z.id} is run by ${z.owner}`, { zone: z.id, neighbour: z.owner });
   if (z.protected) throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site`, { zone: z.id });
   if (restingLot(s, z, P)) throw new SimValidationError('lot_unsold', `nobody bought zone ${z.id} at its last auction`, { zone: z.id });
   const all = cellsOfRuns(z.runs, s.grid), cells = a.runs ? [...new Set(cellsOfRuns(a.runs, s.grid))].sort((x, y) => x - y) : all;

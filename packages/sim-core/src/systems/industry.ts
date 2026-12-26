@@ -23,7 +23,7 @@ export type FirmSite = { premises: 'new_factory'; area: number; zone: number } |
 export const archetypeParams = (p: SliceParams, id: string): { dorm_beds_per_job: number; build_months: number; ramp_months: number;
   tax_holiday_months?: number } => {
   const G = p.growth;
-  const stream = [G?.industrial, G?.collective, G?.commercial].find((x) => x?.archetype === id);
+  const stream = [G?.industrial, G?.collective, G?.commercial, ...Object.values(p.neighbours ?? {}).map((n) => n.factories)].find((x) => x?.archetype === id);
   const a = p.investors.archetypes[id] ?? stream?.firm;
   if (!a) throw new Error(`params: no firm archetype ${id} in investors.archetypes or growth.industrial`);
   return a;

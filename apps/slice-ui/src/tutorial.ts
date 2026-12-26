@@ -131,7 +131,7 @@ function convertible(s: GameState, slice: Slice): number | undefined {
   const known = candidates.get(s);
   if (known) return known.zone;
   const find = () => {
-    const shops = s.zones.filter((z) => z.use === 'commercial');
+    const shops = s.zones.filter((z) => z.use === 'commercial' && !z.owner);
     if (!shops.length) return undefined;
     const d = shopDemand(s, slice);
     if (d.wanted < SHORT_OF_SHOPS_M2 || d.room * 2 > d.wanted) return undefined;
@@ -221,7 +221,7 @@ export const TIPS: readonly TipDef[] = [
   // zoning-and-redevelopment.md §6.3: the player draws the park the event only talks about
   { id: 'parks', historical: true, cellLabel: S.T.tipParksCells, title: S.T.tipParksTitle,
     body: (s, slice) => (orchardFree(s, slice).length ? S.T.tipParksBody : S.T.tipParksPlainBody),
-    when: (s) => unlocked(s, 'tools.parks') && !s.zones.some((z) => z.use === 'park'), cells: orchardFree },
+    when: (s) => unlocked(s, 'tools.parks') && !s.zones.some((z) => z.use === 'park' && !z.owner), cells: orchardFree },
   { id: 'park-gate', title: S.T.tipGateTitle, body: S.T.tipGateBody, cellLabel: S.T.tipGateCells,
     when: (s) => s.worksOrders.some((o) => o.park && liveOrder(o) && o.waiting === 'access'),
     cells: (s) => zoneXY(s, s.worksOrders.find((o) => o.park && liveOrder(o) && o.waiting === 'access')?.zone) },

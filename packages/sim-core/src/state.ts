@@ -1,4 +1,5 @@
 /** The slice's game state (phase1-slice.md §5, §5.1, §5.2). Later milestones add modules from their specs. */
+import type { Neighbour } from './neighbours.js';
 import type { SettlingCell } from './fill.js';
 import {
   HOUSING_ARCHETYPES, POP_KINDS, REGISTRATION, SECTORS, USE_OF, isMigrant,
@@ -138,6 +139,7 @@ export interface Zone {
   housing?: HousingFor;       // needs-and-mood §4: residential zones only; absent = workers' dormitories
   sale?: 'offered' | 'sold';  // zoning-and-redevelopment §3.4: absent = the city's; a sold block keeps its plan
   unsold?: YM;                // the same: when nobody bought it at an auction
+  owner?: string;             // semi-independent-zones.md: whose block it is; absent = the city's. Always protected too
   protected?: true;           // R13 C2 (§5.3): a designated park, set aside by an event; absent = an ordinary zone
   name: ZoneName;
 }
@@ -310,6 +312,7 @@ export interface GameState {
   growth: { carry: number; collectiveCarry?: number; commercialCarry?: number; officeM2?: number };
   events: EventsState;        // M5a (§5.7)
   sez: SezState;
+  neighbours?: Neighbour[];       // semi-independent-zones.md: land somebody else runs, in joining order; absent = none
   joined?: JoinedArea[];          // new-land §4: the areas opened during the run; absent = none
   shekou: ShekouState;
   leadership: LeadershipState;
@@ -626,6 +629,8 @@ export function cloneState(s: GameState): GameState {
     ...(s.settling ? { settling: s.settling.map((x) => ({ ...x })) } : {}),
     ...(s.floor ? { floor: s.floor.map((r) => ({ ...r })) } : {}),
     ...(s.landSales ? { landSales: s.landSales.map((x) => ({ ...x })) } : {}),
+    ...(s.neighbours ? { neighbours: s.neighbours.map((n) => ({ ...n, runs: n.runs.map((r) => [...r] as CellRuns[number]), streets: [...n.streets],
+      ...(n.publicRoad ? { publicRoad: [...n.publicRoad] } : {}), bank: { ...n.bank } })) } : {}),
     cellWorks: s.cellWorks.map((w) => ({ ...w })),
     structures: s.structures.map((x) => ({ ...x })),
     roads: [...s.roads],
