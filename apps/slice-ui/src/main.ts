@@ -810,8 +810,8 @@ document.addEventListener('click', (e) => {
     case 'menuModernVector': {
       t.setAttribute('disabled', '');
       const initialCell = !menu ? (focusCell() ?? undefined) : undefined;
-      void import('./stress/modern-mount.js').then(({ mountModernStress }) => {
-        if (t.isConnected) mountModernStress({
+      void import('./city-2025/view.js').then(({ openCity2025 }) => {
+        if (t.isConnected) openCity2025({
           lang,
           ...(initialCell ? { initialCell } : {}),
           onLang: setLang,

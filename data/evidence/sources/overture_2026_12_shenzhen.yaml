@@ -1,0 +1,11 @@
+id: overture_2026_12_shenzhen
+title: Overture Maps, release 2026-12-16.0, buildings, roads, water and land over Shenzhen
+issuer: Overture Maps Foundation
+url: https://overturemaps.org/
+retrieved: 2026-12-26
+tier: D
+reuse: open_share_alike
+notes: >-
+  Present-day map for the 2025 view and its limits (pipeline/city_2025.py). Roads, water, land use and about a third of the
+  buildings come from OpenStreetMap (ODbL); the other building outlines come from Shi et al. 2023, Zenodo 8174931 (CC BY 4.0).
+  Not evidence for any historical building, road or height.

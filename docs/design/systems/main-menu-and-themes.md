@@ -247,7 +247,7 @@ Built as specified, with these differences.
 | Browser saves are stored gzipped (`saves.ts`) | a 1988 city is a 4 MB save and a page gets about 5 MB: saving and autosave were refused from about 1987. Save text, exported files and save versions are unchanged, and older slots still load |
 | Starting the third chapter from the menu shows its opening page | a loaded save does not count as a new chapter, so it was never seen |
 | The 100 m comparison city hides the turn, budget, seal and slogan | it is for looking at |
-| The engine figures in the 2025 view are folded into one panel | they are for developers |
+| The 2025 view is now the whole city from Luohu to Shekou, with no engine figures; [city-2025](city-2025.md) replaces what this page says about the Core Basin 3D explorer | the user's choice, 2026-12-26 |
 
 Starting in January 1984 shows the bronze look on the title screen and the red one for the first quarter, because the second chapter begins when the visit has come ([chapters.md](chapters.md) §9).
 
