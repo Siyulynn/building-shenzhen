@@ -528,7 +528,7 @@ export function renderFlyout(v: View): string {
       <div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
         ${tr(S.T.costPerCell, `${yuan(cellCost)} · $0`)}${park ? tr(S.PARK.visitors, num(slice.params.needs?.leisure.per_park_cell ?? 0)) + tr(S.PARK.upkeep, yuan(parkUpkeep(v.x.state, park, 1))) : tr(S.T.floorCap, `${num(floorCap)} m²`)}
         ${tr(S.T.buildMonthsCol, num(cellMonths))}</table>
-      ${ui.opts.use === 'commercial' || gateLock(v.x.state, slice, 'zone.commercial') ? `<div class="hint">${t(S.T.commercialUpside)}</div><table class="params">${officeRows(v)}</table>` : ''}
+      ${ui.opts.use === 'commercial' ? `<div class="hint">${t(S.T.commercialUpside)}</div><table class="params">${officeRows(v)}</table>` : ''}
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
       ${ui.opts.planOnly ? '' : park ? paceRow(v) : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
       <label><input type="checkbox" data-ui="planOnly" ${ui.opts.planOnly ? 'checked' : ''}> ${t(S.T.planOnly)}</label>
@@ -988,7 +988,7 @@ export function renderDecisions(v: View): string {
     return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}"${offers.has(c.id) ? ' data-open-offer' : ''}>
       <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
-      ${c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
+      ${c.card === 'event.deng_visit' && v.ui.chapterStart ? `<p class="desc">${t(S.T.chapter2VisitDesc)}</p>` : c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
       ${c.lines.map((l) => `<div class="line">${t(l.label)}${colon(v.lang)}${t(l.value)}</div>`).join('')}
       ${options}</div>`;
   };
@@ -1104,8 +1104,14 @@ function drawerBudget(v: View): string {
     <h2>${t(S.T.creditLine)}</h2>${credit}
     <h2>${t(S.T.obligations)}</h2><table>${l.obligations.map((o) => tr(o.label, yuan(o.value))).join('')}</table>
     <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>${repay}
-    ${l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
-      <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('') || `<div class="muted">${t(S.T.noLoans)}</div>`}`;
+    ${(() => {
+      if (!l.loans.length) return `<div class="muted">${t(S.T.noLoans)}</div>`;
+      const items = l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
+      <div class="muted">${n.next.map((e) => `${e.at}: ${yuan(e.principal)} + ${yuan(e.interest)}`).join(' · ')}</div></div>`).join('');
+      return l.loans.length > 5
+        ? `<details data-key="loans"><summary>${num(l.loans.length)} ${t(S.T.loansCount)} · ${t(S.T.loansShowAll)}</summary>${items}</details>`
+        : items;
+    })()}`;
 }
 
 /** needs-and-mood §16: last month's moves between areas, and who left the city, here and in the whole city. */
@@ -1225,6 +1231,10 @@ function drawerEconomy(v: View): string {
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
   const pw = powerView(s, v.slice);
   const queuedBuyKw = v.x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
+  const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
+  const buyStep = Math.min(500, remainingRoom);
+  const pi = v.slice.params.fiscal.power_import;
+  const buyCostNote = buyStep > 0 ? ` · ${yuan(buyStep * pi.yuan_per_kw_month)}/${t(S.T.month)} · ${num(pi.lead_months)} ${t(S.BADGE.months!)}` : '';
   // R13 B3: GDP by sector with the quarter's deltas, and the one-line cause of the movement
   const sectors = gdpSectorView(s), drivers = gdpDrivers(s, v.slice), comm = commercialView(s, v.slice);
   const sectorRows = sectors.map((r) => `<tr><td>${t(r.label)}${r.share !== undefined ? ` <span class="muted">${pct(r.share)}</span>` : ''}</td>
@@ -1234,7 +1244,7 @@ function drawerEconomy(v: View): string {
       ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
     <div class="muted">${t(S.T.buyPowerHint)}</div>
     ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)+ lockNote([buyLock], v.lang)   // R9 (§11.2)
-      : `<button data-act="buyPower" data-kw="${pw.step}" ${pw.step > 0 ? off(v) : 'disabled'}>${t(S.T.buyPower)} ${num(pw.step)} kW</button>`}
+      : `<button data-act="buyPower" data-kw="${buyStep}" ${buyStep > 0 ? off(v) : 'disabled'}>${buyStep > 0 ? `${t(S.T.buyPower)} ${num(buyStep)} kW${buyCostNote}` : t(S.T.powerAtCap)}</button>`}
     ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
     <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>

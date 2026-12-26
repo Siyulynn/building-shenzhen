@@ -88,4 +88,4 @@
   #quarter,#rail .tool{border-radius:var(--radius)}
 }
 /* The present-day city in the 100 m engine is for looking at: no turn, money, slogan or seal. */
-.modern-city :is(#rail,#chips,#stack,#cue,#indicators,#tutorial,#quarter .when,#quarter .slogan,#inspector button:not(.x)){display:none!important}
+.modern-city :is(#rail,#chips,#stack,#cue,#indicators,#tutorial,#quarter .when,#quarter > .muted,#quarter .slogan,#inspector button:not(.x)){display:none!important}
