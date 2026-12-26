@@ -37,11 +37,11 @@ it('fades as the squares around a field are built, and never back', () => {
 it('touches a few edge fields in 1984 and most hemmed-in ones in the modern city', () => {
   const gone = (f: string) => { const s = load(f), around = cityAround(s), all = fields(s); return all.filter(c => around(c) >= .5).length / all.length; };
   expect(gone('../../../data/saves/shenzhen-1984-01-checkpoint.json')).toBeLessThan(.1);
-  expect(gone('../public/modern/shenzhen-modern-100m-stress.json')).toBeGreaterThan(.2);
+  expect(gone('../public/city-2025/game-save.json')).toBeGreaterThan(.2);
 });
 
 it('keeps handcarts in 1984 and brings cars to the modern city', () => {
   const density = (f: string) => cityDensity(load(f), slice);
   expect(density('../../../data/saves/shenzhen-1984-01-checkpoint.json')).toBeLessThanOrEqual(DENSE);
-  expect(density('../public/modern/shenzhen-modern-100m-stress.json')).toBeGreaterThan(DENSE);
+  expect(density('../public/city-2025/game-save.json')).toBeGreaterThan(DENSE);
 });

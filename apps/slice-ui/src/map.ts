@@ -144,15 +144,23 @@ export class SliceMap {
     private h: MapHandlers) {
     this.points = new PointInput(h);
     this.ctx = canvas.getContext('2d')!;
+    this.stand(slice);
+    this.resize(); this.frame('basin');
+    addEventListener('resize', () => { this.resize(); this.request(); });
+    this.bind();
+  }
+  /** Take the land from `slice` from now on. */
+  stand(slice: Slice, modern = false): void {
+    this.modern = modern;
+    this.slice = slice;
+    this.paint = undefined;
+    this.nonFormable.clear();
     const lc = slice.tick.landcover;
     if (lc) for (let c = 0; c < lc.classOf.length; c++) {
       const k = landCoverAt(lc, c);
       if (k !== undefined && !isFormable(lc, c)) this.nonFormable.set(c, k === 'village' ? 'village' : k === 'hill' ? 'hill' : 'other');
     }
     for (const c of openingProtectedCells(slice.tick.landmarks)) this.nonFormable.set(c,'other');
-    this.resize(); this.frame('basin');
-    addEventListener('resize', () => { this.resize(); this.request(); });
-    this.bind();
   }
   frame(key: 'basin'|'old'|'example') {
     this.points.invalidate();

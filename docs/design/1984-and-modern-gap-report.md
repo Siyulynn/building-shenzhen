@@ -1,5 +1,7 @@
 # 1984 Checkpoint & Modern Core-Basin Stress Test: Gap Analysis and Proposed Fixes
 
+> 2026-12-26: the modern files and `stress:modern` named here are gone. [city-2025](systems/city-2025.md) replaces them.
+
 **Date:** 2026-12-23  
 **Status:** Design & engineering report (informs Phase 1.5 R15–R18 continuation and Phase 2+ architecture; makes no Phase 1 `sim-core` rule changes)  
 **Scope:** Core Basin (Areas 1–5, 7: Shenzhenxu/Dongmen, Luohu, Caiwuwei, Shangbu/Huaqiangbei, Sungang, Bagualing, Huangbeiling; `10.3 × 9.1 km`, cells `330..432, 309..399`)  

@@ -13,7 +13,7 @@ import { spareLand } from '../src/spare-land.js';
 
 const slice = loadSlice();
 const load = (f: string) => sessionFromSave(slice, readFileSync(join(__dirname, f), 'utf8')).session;
-const old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json'), modern = load('../public/modern/shenzhen-modern-100m-stress.json');
+const old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json'), modern = load('../public/city-2025/game-save.json');
 function at(s: Session, x: number, y: number) {
   const scene = sceneOf(s, slice, { layer: 'areas', guide: false, selected: { x, y }, plan: null });
   const city = deriveLiveCity(scene, slice, [x, y]);
@@ -43,7 +43,7 @@ it('never takes land that is already in use', () => {
 });
 
 it('gives the modern city every kind, and keeps a square the same from any view', () => {
-  const a = at(modern, 381, 376).spare, b = at(modern, 390, 382).spare;
+  const a = at(modern, 381, 376).spare, b = at(modern, 386, 379).spare;
   expect(new Set(windows.flatMap(([x, y]) => [...at(modern, x, y).spare.values()]))).toEqual(new Set(['garden', 'court', 'nursery', 'yard', 'green']));
   const shared = [...a].filter(([c]) => b.has(c));
   expect(shared.length).toBeGreaterThan(10);

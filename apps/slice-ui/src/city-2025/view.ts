@@ -20,8 +20,8 @@ async function read<R>(name: string): Promise<R> {
   return r.json() as Promise<R>;
 }
 
-/** The squares the 100 m comparison city covers; elsewhere it has nothing to show. */
-const ENGINE = { x0: 334, x1: 428, y0: 313, y1: 395 };
+/** The squares the game's own land lies in; beyond them its version has nothing to show. */
+const ENGINE = { x0: 43, x1: 492, y0: 299, y1: 532 };
 type Layer = 'buildings' | 'roads' | 'under' | 'tags' | 'guess' | 'grid';
 
 export interface CityOptions {
@@ -115,7 +115,7 @@ export function openCity2025(opts: CityOptions): void {
     const a = nearest();
     const go = $<HTMLButtonElement>('[data-ms=engine]');
     go.disabled = !inEngine();
-    go.title = go.disabled ? tx('The game\'s version covers Luohu and Shangbu only for now', '游戏画面版目前只覆盖罗湖与上步一带') : '';
+    go.title = go.disabled ? tx('The game has no land here', '这里不在游戏范围内') : '';
     if (!a || a.id === areaShown) return;
     areaShown = a.id;
     const row = (en: string, zh: string, v: string) => `<tr><td>${tx(en, zh)}</td><td>${v}</td></tr>`, pct = (v: number) => `${Math.round(v * 100)}%`;

@@ -63,7 +63,7 @@ Also worth knowing: road and building figures count some pieces twice where map 
 ## Housekeeping before this work is shared
 
 - **None of it is committed or on GitHub.** That covers the report, the modern city, the 1984 save and the menu changes.
-- `npm run stress:modern` can't be repeated elsewhere. Its 30 source map tiles are in the ignored `build/` folder and no script downloads them.
+- *(2026-12-26: replaced by `npm run city:2025:game`, [city-2025](systems/city-2025.md) §6, which runs anywhere and keeps public buildings apart.)* `npm run stress:modern` can't be repeated elsewhere. Its 30 source map tiles are in the ignored `build/` folder and no script downloads them.
 - The modern save has no civic zones. The script shortens both "civic" and "commercial" to `c`, so schools and hospitals become commercial.
 - The 1984 save (1.3 MB) is packed into the game's main download for every player. Load it on demand, as the modern save already is.
 - Loading any finished game now hides its verdict and jumps to Luohu, because the 1984 save's special case applies to all finished saves.
