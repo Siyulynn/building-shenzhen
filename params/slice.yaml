@@ -244,7 +244,7 @@ projects:                                # by template id (content/slice/project
   project.power_line:       { budget: 500000, crew: 25, work_months: 6, maint_rate_year: 0.02, power_kw: 500, forex_usd: 20000 }
   project.site_preparation: { budget_per_cell: 130000, crew_per_cell: 10, work_months: 4, maint_rate_year: 0.01 }
   project.school:           { budget: 300000, crew: 20, work_months: 8, maint_rate_year: 0.03,
-                              school_places: 400, staff: 12, service_per_place_month: 0.5 }
+                              school_places: 600, staff: 12, service_per_place_month: 0.5 }
   # R22 (§5.6): water, drains, fire lanes and checked structures for village floor above the legal storeys. Placeholders
   project.village_upgrade:  { budget_per_m2: 60, m2_max: 15000, m2_min: 1000, crew: 40, work_months: 4, maint_rate_year: 0.05 }
   # traffic-and-logistics §8, step 4. The second bridge is on record (completed in 1984); its cost and tonnes are guesses
@@ -306,7 +306,9 @@ works:                                   # R2 municipal works orders (buildings-
     power_station: { units: 720, yuan: 1500000, capacity: 6000, build_months: 24 }   # generation for the pool; 30 crew a month
     gas_turbine: { units: 300, yuan: 2400000, capacity: 10000, forex_usd: 150000, build_months: 10, fuel_per_month: 95000 }   # mid-game oil-fired peaking plant (1989): fast build, forex + fuel cost
   facilities:
-    school: { units: 160, yuan: 300000, capacity: 400, staff: 12, service_per_place_month: 0.5 }   # project.school: 20 × 8; places, staff and service
+    # project.school: 20 × 8. Places: the zone's 49,180 pupils over its 82 primary and middle schools in 1985
+    # (phase2.school.sez.{primary,middle}_{pupils,schools}.1985). Price, staff and service are placeholders
+    school: { units: 160, yuan: 300000, capacity: 600, staff: 12, service_per_place_month: 0.5 }
     # needs-and-mood §7. Placeholders, not sourced. Capacity is a month's visits for health, people for the rest
     clinic: { units: 80, yuan: 120000, capacity: 2500, staff: 10, service_per_place_month: 0.1 }
     hospital: { units: 720, yuan: 1000000, capacity: 12000, staff: 100, service_per_place_month: 0.15 }
