@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   Rng, addObligation, baselineDue, cityFlatCostPerM2, createTickSteps, fiscalFlows,
-  payProject, post, step, takeConstructionLoan,
+  payProject, post, saleWorks, step, takeConstructionLoan,
 } from '../src/index.js';
 import { buildable, fiscal, initial, params, precedents } from './fixtures.js';
 
@@ -54,4 +54,16 @@ it('prices city flats at building prices and schedules office cleaning independe
   const r = { ...fiscal.regimes[0]!, baselineScale: [{ from: s.date, factor: 1 }] };
   const clean = { ...r, officeSanitationFrom: s.date };
   expect(baselineDue(s, p, clean) - baselineDue(s, p, r)).toBe(10_000 * p.fiscal.sanitation_per_m2_month);
+});
+
+it('works count as paid with land-sale money only once the land account\'s other money has run out', () => {
+  const s = initial(), other = s.fiscal.balances.land + 50;
+  post(s, 'land_sale', 'land', 1000, 'land_sale.1');
+  post(s, 'land_fee', 'land', 50, 'test.land');
+  post(s, 'project', 'land', -(other + 300), 'works.1');
+  expect(saleWorks(s, s.date, s.date)).toBe(300);
+  post(s, 'land_fee', 'land', 80, 'test.land');
+  post(s, 'project', 'land', -100, 'works.2');
+  expect(saleWorks(s, s.date, s.date)).toBe(320);
+  expect(saleWorks(s, s.date + 1, s.date + 1)).toBe(0);
 });

@@ -2046,3 +2046,21 @@ Floor area, 1979 = 100, historical script, seed 1:
 **Tried and dropped** (seed 1, before Yuanling moved). Development companies preparing office ground themselves, as they do for factories: 1987 floor 1,050 alone, and 1,100 with two tall blocks instead of 1,080, but 1983 gets 4% more people when it is at its bound already. Offices on 75% of a commercial zone instead of 60%: 1,090, but 1991 spending goes to 122% of revenue. Every commercial block tall: 1,080. The three and `southhongling`: 1,120, with a larger average gap.
 
 **Still off.** 8% of the 1987 floor. Part of it is counting: the city's schools, clinics and halls have no floor in the game. At the price of an office they would be about 150,000 m² in 1987, near 3 points of the 8. One 24-hectare commercial block, `hongling`'s shop side, never gets a road.
+
+## Half of the 1991 overspending was the count (2026-12-26)
+
+**What was wrong.** The drift report had the city spending 111% of its revenue in 1991, against 89% in the record. Works paid with land-sale money were in the spending and the sales were not in the revenue. The city's own report on the 1990 budget names no land sales among its revenue ([drift-report](systems/drift-report.md)), so both sides now leave them out. No game number moved.
+
+City spending over revenue, historical script, seed 1:
+
+| | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|
+| Record | 0.80 | 0.76 | 0.76 | 0.91 | 0.89 |
+| Before | 0.98 | 1.03 | 1.05 | 1.00 | 1.11 |
+| Now | 0.98 | 0.86 | 1.01 | 0.93 | 1.01 |
+
+On seeds 2, 3 and 4, 1991 is now 0.99, 1.05 and 1.01.
+
+**What is left is mostly the bill for bought power,** ¥19.8M of ¥86.5M revenue in 1991. The 1990 report names no such spending. The player's city pays that bill, so it still counts. Without it the game would be 16 points *below* the record in 1990 and 11 in 1991, so the city would have room for more schools and works.
+
+**Tried and dropped** (seed 1). Holding works to 35%, 30% or 25% of revenue instead of 40%: 1991 spending stays at 1.01 to 1.03, with 2 to 6% fewer people and 1990 or 1991 short of pupils. Buying power in smaller steps: 0.98 to 1.00, but up to 5% fewer people in 1989. Bought power a quarter cheaper: 0.94, but no source gives a price.
