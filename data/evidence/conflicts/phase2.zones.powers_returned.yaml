@@ -1,0 +1,9 @@
+id: "conflict.phase2.zones.powers_returned"
+subject: "When planning and land powers came back to the city"
+claims:
+  - "phase2.zones.planning_powers_returned.1999"
+  - "phase2.zones.powers_returned.1998"
+diagnosis: "A history of the city's reforms says 1998. The order itself is dated 26 October 1999. The 1998 decision may have announced what the 1999 order carried out."
+resolution:
+  encyclopedia: "Use the 1999 order. Either way it is after January 1992."
+status: "open"
