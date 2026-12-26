@@ -109,6 +109,22 @@ describe('what a building can do', () => {
     expect(gain).toBeLessThanOrEqual(N.weights.urban_resident.leisure + N.bottleneck);
     expect(targetMood(g, P)).toBeLessThan(0.85);
   });
+  it('sends people a full place turns away to one with room nearby, and no further', () => {
+    const s = settled(), ids = [1, 2];
+    for (const g of s.pops) if (g.area !== 1) g.size = 0;                       // only the town asks
+    s.needs!.start = [];
+    for (const a of s.areas) a.facilities.schoolPlaces = 0;
+    const [here, near] = ids.map((id) => s.areas.find((a) => a.id === id)!), at = (km: number) => new Map([[1, new Map([[1, 0], [2, km]])]]);
+    const asked = catchment(s, P, 'school', at(1)).demand.get(1)!;
+    here!.facilities.schoolPlaces = Math.floor(asked / 2); near!.facilities.schoolPlaces = Math.ceil(asked);
+    const close = catchment(s, P, 'school', at(N.retry_km)), far = catchment(s, P, 'school', at(N.retry_km + 1));
+    expect(close.served.get(1)).toBeCloseTo(asked, 6);
+    expect(close.ratio.get(1)).toBeGreaterThanOrEqual(1 - 1e-9);
+    expect(far.served.get(1)!).toBeLessThan(asked * 0.6);
+    for (const c of [close, far]) for (const [area, cap] of serviceCapacity(s, P, 'school')) {
+      expect(c.flows.filter((x) => x.to === area).reduce((n, x) => n + x.n, 0)).toBeLessThanOrEqual(cap + 1e-6);
+    }
+  });
   it('an area no road reaches gets nothing from the others', () => {
     const s = settled(), d = areaDistances(s, slice.tick.network);
     const alone = [...d].filter(([, row]) => row.size === 1).map(([a]) => a);

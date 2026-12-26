@@ -59,6 +59,7 @@ needs:                                   # needs-and-mood.md §5, §6: what each
   old_schools: { full: 2.1, growth_year: 0.1 }
   leisure: { per_park_cell: 500, per_trader: 5 }           # people a hectare of park, or a trader at work (shop, stall or village street), gives somewhere to go
   beta_per_km: { school: 0.8, health: 0.4, leisure: 0.5, culture: 0.2 }
+  retry_km: 8                              # people a full place turns away go on to another this near, jams counted. A guess
   expected_wage: { villager: 40, urban_resident: 52, skilled: 55, migrant_factory: 50, migrant_construction: 55, hk_manager: 60 }
   fair_rent_share: 0.25
   matters_from: 0.1
