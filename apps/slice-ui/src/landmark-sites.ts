@@ -16,6 +16,8 @@ export interface LandmarkSite {
   /** The older whole-square rule: every square in `cells` loses its ordinary buildings (campaign-landmarks.md). */
   clearsSquares: boolean;
   stage: 'works' | 'built';
+  /** Ground its walls and forecourt take from the old houses, as corners in the world. */
+  plot?: Pair[];
 }
 export type PlaceKind = 'transport' | 'culture' | 'commerce' | 'housing' | 'heritage';
 export type Placement = 'standalone' | 'complex' | 'embedded' | 'hosted' | 'feature' | 'area';
@@ -26,7 +28,11 @@ export interface CatalogueEntry { id: string; name: { zh: string; en: string }; 
   from?: string; history?: History; claims: string[] }
 interface Entry extends CatalogueEntry { kit: string; at: number[]; clears_squares?: boolean }
 /** `outline` is its solid ground plan before turning: left, back, right and front, in metres from its middle. */
-export interface Standing extends Entry { yaw?: number; outline: number[] }
+export interface Standing extends Entry { yaw?: number; outline: number[];
+  /** Width, depth and height, for one that came after 1979 or that has a shop inside. */
+  size?: number[];
+  /** Ground it takes from the old houses, in the same order as `outline`. It may reach past the walls to a forecourt. */
+  plot?: number[] }
 export interface Earned extends Entry {
   works?: { kit: string; from: string; topped: string }; uses: string[]; floor_m2: number; size: number[]; from: string;
 }
@@ -38,6 +44,8 @@ export interface Public extends Entry { from: string; floor_m2: number; size: nu
   beside?: { row: number; east: number }; works?: { kit: string; from: string; rises: string } }
 /** A place inside another place's building. `bays` runs along that edge in metres, from the left as seen from the street. */
 export interface Hosted extends CatalogueEntry { host: string; edge: Edge; bays: number[];
+  /** Its signs and shop front, drawn in the building's own axes. */
+  kit?: string;
   /** First and last storey. Left out while the sources disagree. */
   storeys?: number[]; until?: string }
 export type Edge = 'front' | 'right' | 'back' | 'left';
@@ -49,6 +57,12 @@ export const REACH = 3.5;
 /** How far, in squares, the built floor around a public building counts as its neighbourhood. */
 export const NEIGHBOURHOOD = 12;
 const toWorld = (at: number[]) => utmToWorld(at as unknown as Pair, SHENZHEN) as Pair;
+/** A point in a building's own axes (metres, +z out of its front), turned and moved into the world. */
+export const turn = ([x, z]: Pair, yaw: number, [cx, cz]: Pair): Pair =>
+  [cx + Math.cos(yaw) * x + Math.sin(yaw) * z, cz - Math.sin(yaw) * x + Math.cos(yaw) * z];
+/** The corners of a left, back, right, front box, turned the same way. */
+export const corners = ([l, b, r, f]: readonly number[], yaw: number, at: Pair): Pair[] =>
+  ([[l, b], [r, b], [r, f], [l, f]] as Pair[]).map(p => turn(p, yaw, at));
 const cache = new WeakMap<GameState, WeakMap<Slice, LandmarkSite[]>>();
 
 export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
@@ -59,10 +73,11 @@ export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
   const taken = new Set([...slice.startNetwork.routes.flatMap(r => r.cells), ...roads, ...s.structures.map(x => x.cell),
     ...s.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell), ...s.worksOrders.flatMap(o => (o.path ?? []).map(p => p.cell))]);
   const developed = developedCells(s);
-  for (const { id, name, kit, at, from, yaw = 0 } of landmarkContent.standing) {
+  for (const { id, name, kit, at, from, yaw = 0, size, plot } of landmarkContent.standing) {
     const centre = toWorld(at), [u, v] = worldToPlan(centre, SHENZHEN.cell_m), cell = Math.floor(v) * width + Math.floor(u);
     if ((from && s.date < parseYM(from)) || developed.has(cell)) continue;
-    out.push({ id, name, kit, centre, yaw, cell, cells: [cell], clearsSquares: false, stage: 'built' });
+    out.push({ id, name, kit, centre, yaw, cell, cells: [cell], clearsSquares: false, stage: 'built',
+      ...(size ? { size: { width: size[0]!, depth: size[1]!, height: size[2]! } } : {}), ...(plot ? { plot: corners(plot, yaw, centre) } : {}) });
   }
   const eligible = developableCells(s, { network: slice.startNetwork, buildable: slice.tick.buildable });
   for (const { id, name, kit, at, from, works, uses, floor_m2, size, clears_squares } of landmarkContent.earned) {

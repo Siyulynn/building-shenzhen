@@ -15,7 +15,7 @@ const root = join(__dirname, '../../..'), slice = loadSlice();
 const late = sessionFromSave(slice, readFileSync(join(root, 'data/saves/shenzhen-1984-01-checkpoint.json'), 'utf8')).session;
 const on = (x: Session, date: string): Session => ({ ...x, state: { ...x.state, date: parseYM(date) } });
 const ids = (s: GameState) => landmarkSites(s, slice).map(l => l.id);
-const kinds = [...landmarkContent.standing.map(l => l.kit), ...landmarkContent.earned.map(l => l.kit), ...landmarkContent.public.map(l => l.kit), 'guomao-works:0', 'guomao-works:1', 'station-1991-works:0', 'station-1991-works:1'];
+const kinds = [...landmarkContent.standing.map(l => l.kit), ...landmarkContent.earned.map(l => l.kit), ...landmarkContent.public.map(l => l.kit), ...landmarkContent.hosted.flatMap(l => l.kit ?? []), 'guomao-works:0', 'guomao-works:1', 'station-1991-works:0', 'station-1991-works:1'];
 
 it('opens in 1979 with only what already stood there', () => {
   expect(ids(newSession(slice, 1).state)).toEqual(['luohu-rail-bridge', 'wenjindu-crossing', 'shenzhen-theatre',
@@ -90,7 +90,7 @@ it('draws each kit to its stated height, inside one square and the triangle budg
 it('cites a claim in the register for every landmark', () => {
   const dir = join(root, 'data/evidence/claims');
   const known = new Set(readdirSync(dir).flatMap(f => [...readFileSync(join(dir, f), 'utf8').matchAll(/^- id: "?([^"\s]+)"?/gm)].map(m => m[1]!)));
-  for (const l of [...landmarkContent.standing, ...landmarkContent.earned, ...landmarkContent.public]) {
+  for (const l of [...landmarkContent.standing, ...landmarkContent.earned, ...landmarkContent.public, ...landmarkContent.hosted]) {
     expect(l.claims.length, l.id).toBeGreaterThan(0);
     for (const c of l.claims) expect(known.has(c), c).toBe(true);
   }

@@ -14,7 +14,7 @@ game follows gradually, after Phase 1.
 
 ## Campaign amendment · Part 2.5
 
-The register and the rules for shops inside buildings are built; no such shop is placed yet. The [campaign spec and delivery plan](systems/campaign-landmarks.md) govern the live view. The atlas keeps its own placement pipeline. Sections 1–3 below still govern evidence, measured footprints and later project offers. Apply the following distinctions before choosing a model.
+The register and the rules for shops inside buildings are built; the first is the 1990 McDonald's in 光华楼. The [campaign spec and delivery plan](systems/campaign-landmarks.md) govern the live view. The atlas keeps its own placement pipeline. Sections 1–3 below still govern evidence, measured footprints and later project offers. Apply the following distinctions before choosing a model.
 
 **What is significant?** A named establishment can be historically significant inside an ordinary building. Give the establishment its own identity and evidence. Admit a documented name without promising a bespoke model. Evidence for a tenant does not establish the host's complete architecture, exact entrance, or continued operation. A generated host remains inferred. Preserve the signage and photo rules in §4.
 
@@ -94,6 +94,11 @@ limits are in [`landmarks.md`](landmarks.md).
 5. **Trademarks and signage.** Brands such as McDonald's, or shop signs and logos copied from photos, raise
    trademark and likeness risk. Default to generic or period-plausible signage. Reproduce a real sign only when the
    sign is itself the evidence, and only with the author's sign-off.
+   - **Private companies get parody names** (author, 2026-12-26). From the chapters with private enterprise on, a
+     real private brand appears to players under an altered name and mark, in both languages, on signs, in news and
+     in lists. The first is 瓦当劳 WcDonalds.
+   - The evidence register, source titles and design documents keep the real name, and the content cites the real claims.
+   - Proposed, not yet decided: state bodies, state firms and place names keep their real names (招商局, 华侨城, 赛格).
 6. **Photo rights.** Most source photos have `reuse: unknown`. Modelling geometry from them is fine. Shipping the
    photos, or textures cut from them, is not.
 7. **Sensitive places.** PLAN §11 applies. The 1930s casinos, police or detention sites, border controls and

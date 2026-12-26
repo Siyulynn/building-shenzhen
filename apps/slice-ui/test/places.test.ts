@@ -42,9 +42,11 @@ describe('the catalogue', () => {
   it('gives each fixed landmark the ground its model stands on', () => {
     for (const { id, kit: kind, outline } of landmarkContent.standing) {
       const solid = kit(kind).filter(p => p.y + p.h / 2 > 1);
-      const reach = [Math.min(...solid.map(p => p.x - p.w / 2)), Math.min(...solid.map(p => p.z - p.d / 2)),
-        Math.max(...solid.map(p => p.x + p.w / 2)), Math.max(...solid.map(p => p.z + p.d / 2))];
-      reach.forEach((n, i) => expect(Math.abs(n - outline[i]!), `${id} side ${i}`).toBeLessThan(.6));
+      // Eaves may hang past the walls. A part turned a quarter swaps its sides.
+      const half = (p: (typeof solid)[number]) => Math.abs(Math.sin(p.yaw ?? 0)) > .5 ? [p.d / 2, p.w / 2] as const : [p.w / 2, p.d / 2] as const;
+      const reach = [Math.min(...solid.map(p => p.x - half(p)[0])), Math.min(...solid.map(p => p.z - half(p)[1])),
+        Math.max(...solid.map(p => p.x + half(p)[0])), Math.max(...solid.map(p => p.z + half(p)[1]))];
+      reach.forEach((n, i) => expect(Math.abs(n - outline[i]!), `${id} side ${i}`).toBeLessThan(.9));
     }
   });
 
@@ -122,7 +124,7 @@ describe('the city as it stands', () => {
   it('lists each building once, on squares it covers, wherever the save starts', () => {
     for (const x of [newSession(slice, 1), early, saved('1988-01'), last]) {
       const d = placeDirectory(x.state, slice), sites = landmarkSites(x.state, slice);
-      expect(d.places.map(p => p.id)).toEqual(sites.map(l => l.id));
+      expect(d.places.filter(p => !p.host).map(p => p.id)).toEqual(sites.map(l => l.id));
       for (const p of d.places) {
         expect(p.cells, p.id).toContain(p.cell);
         expect(new Set(p.cells).size, p.id).toBe(p.cells.length);
@@ -153,6 +155,28 @@ describe('the city as it stands', () => {
     expect(drawn(Math.min(...rows) - 13)).toBe(0);
     expect(drawn(Math.max(...rows) + 12)).toBe(1);
     expect(drawn(rows[1]!)).toBe(1);
+  });
+
+  it('opens the first WcDonalds in its building, on the old houses\u2019 ground and nobody else\u2019s', () => {
+    const at = (date: string) => ({ ...last, state: dated(last.state, date) });
+    const list = (date: string) => [...placeDirectory(at(date).state, slice).byId.keys()].filter(id => id.startsWith('guanghua'));
+    expect([list('1990-06'), list('1990-07'), list('1990-10')]).toEqual([[], ['guanghua-building'], ['guanghua-building', 'guanghua-mcdonalds']]);
+    const city = (date: string) => deriveLiveCity(sceneOf(at(date), slice, { layer: 'areas', guide: false, selected: null, plan: null }), slice, [386, 374]);
+    const before = city('1990-06'), host = city('1990-07'), open = city('1990-10');
+    const { plot, centre } = host.landmarks.find(l => l.id === 'guanghua-building')!;
+    const gone = before.houses.filter(h => !host.houses.some(o => o.id === h.id));
+    expect(gone.length).toBeGreaterThan(5);
+    expect(gone.length).toBeLessThan(25);
+    for (const h of gone) expect(h.market && Math.hypot(h.centre[0] - centre[0], h.centre[1] - centre[1]) < 45, h.id).toBe(true);
+    expect(plot).toHaveLength(4);
+    // The shop adds its signs and moves nothing: same houses, same plots, same building.
+    expect([open.houses, open.plots]).toEqual([host.houses, host.plots]);
+    const signs = open.landmarks.find(l => l.id === 'guanghua-mcdonalds')!, building = open.landmarks.find(l => l.id === 'guanghua-building')!;
+    expect(building).toEqual(host.landmarks.find(l => l.id === 'guanghua-building'));
+    expect([signs.centre, signs.yaw, signs.size]).toEqual([building.centre, building.yaw, undefined]);
+    // Roads through the old town take the building, and its shop with it.
+    const paved = dated(last.state, '1991-01');
+    expect([...placeDirectory({ ...paved, roads: [...paved.roads, building.cell] }, slice).byId.keys()].filter(id => id.startsWith('guanghua'))).toEqual([]);
   });
 
   it('comes back the same after a save and a load', () => {

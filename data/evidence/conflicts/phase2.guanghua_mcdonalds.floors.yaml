@@ -1,0 +1,10 @@
+id: "conflict.phase2.guanghua_mcdonalds.floors"
+subject: "Which floors the first McDonald's used in 1990"
+claims:
+  - "atlas.shenzhenxu.first_mcdonalds_1990"
+  - "phase2.landmark.guanghua_mcdonalds.three_storeys"
+  - "phase2.landmark.guanghua_mcdonalds.east_wing_floors_2_3"
+diagnosis: "The archive puts the tills on the second floor. A former manager says three storeys. A newspaper says the second and third. The opening photographs show its sign over a ground-floor entrance. They may describe the tills, the seats and the whole premises."
+resolution:
+  game: "The register gives no floors."
+status: "open"
