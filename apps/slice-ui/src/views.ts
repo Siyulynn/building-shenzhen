@@ -252,7 +252,7 @@ function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
     const verdictL = joinL([r.pass ? S.T.pass : S.T.fail, ...(r.vetoed ? [S.T.vetoed] : [])], ', ');
     out.push({ label: S.T.score, value: cat(raw(`${r.score.toFixed(2)} (`), cat(verdictL, raw(')'), ''), '') });
     for (const it of r.items) {
-      const v = it.indicator === 'order_check' ? `${num(it.value * 100)}%` : it.indicator === 'projects_completed' ? it.value.toFixed(1) : num(it.value);
+      const v = it.indicator === 'order_check' || it.indicator === 'city_mood' ? `${num(it.value * 100)}%` : it.indicator === 'projects_completed' ? it.value.toFixed(1) : num(it.value);
       out.push({ label: S.INDICATOR[it.indicator] ?? raw(it.indicator), value: raw(`${v} → ${it.score.toFixed(2)}`) });
     }
   }
@@ -525,7 +525,7 @@ export interface FailedReviewReport {
 
 /** Format a review indicator using the UI's shared number, percentage and money forms. */
 export const reviewIndicatorText = (indicator: string, x: number): string =>
-  indicator === 'order_check' ? pct(x)
+  indicator === 'order_check' || indicator === 'city_mood' ? pct(x)
     : indicator === 'projects_completed' ? x.toFixed(1)
       : indicator === 'exports_usd' || indicator === 'forex_earned_usd' ? `$${num(x)}`
         : num(x);
@@ -685,7 +685,7 @@ export function reviewView(s: GameState, slice: Slice) {
   return {
     next: t && now ? { lightweight: t.lightweight, score: now.score, items: t.indicators.map((x, k) => ({
       label: S.INDICATOR[x.indicator] ?? raw(x.indicator), indicator: x.indicator, floor: x.floor, target: x.target, weight: x.weight,
-      value: now.items[k]!.value, score: now.items[k]!.score, share: x.indicator === 'order_check' })) } : undefined,
+      value: now.items[k]!.value, score: now.items[k]!.score, share: x.indicator === 'order_check' || x.indicator === 'city_mood' })) } : undefined,
     held: s.reviews.held.map((r) => ({ at: formatYM(r.date), score: r.score, pass: r.pass, vetoed: r.vetoed })),
     indicatorNow: (k: Parameters<typeof indicatorValue>[2]) => indicatorValue(s, slice.params, k),
   };

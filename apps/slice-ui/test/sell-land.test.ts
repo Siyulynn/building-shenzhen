@@ -1,6 +1,6 @@
 /** zoning-and-redevelopment.md §3.4 as the player meets it: the lesson, the three cards, a lot marked by hand and the result. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cellsOfRuns, cloneState, saleCells, type GameState } from '@sz/sim-core';
+import { cellsOfRuns, cloneState, saleCells, suggestLot, type GameState } from '@sz/sim-core';
 import { loadSlice, play } from '../../cli/src/slice.js';
 import { cityContent } from '../src/change-block.js';
 import { newSession, type Session } from '../src/controller.js';
@@ -15,7 +15,9 @@ let base: Session, shops: number, homes: number;
 beforeAll(() => {
   const state = play(slice, { policy: 'historical_prologue', seed: 1, quarters: 36 }).final;
   base = { ...newSession(slice), state };
-  const most = (use: string) => state.zones.filter((z) => z.use === use).map((z) => ({ id: z.id, n: saleCells(state, z, cityContent(slice)).length })).sort((a, b) => b.n - a.n)[0]!.id;
+  const w = cityContent(slice);
+  const most = (use: string) => state.zones.filter((z) => z.use === use)
+    .sort((a, b) => suggestLot(state, b, w, 2).length - suggestLot(state, a, w, 2).length || saleCells(state, b, w).length - saleCells(state, a, w).length)[0]!.id;
   shops = most('commercial'); homes = most('residential');
 }, 120_000);
 const having = (change: (s: GameState) => void): Session => { const state = cloneState(base.state); change(state); return { ...base, state }; };

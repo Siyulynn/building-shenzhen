@@ -113,6 +113,7 @@ export const INDICATOR: Readonly<Record<string, L>> = {
   exports_usd: l('出口（美元）', 'Exports (USD)'), forex_earned_usd: l('留成外汇（美元）', 'Forex earned (USD)'),
   foreign_firm_jobs: l('外资企业岗位', 'Jobs at foreign firms'), projects_completed: l('完工项目', 'Projects completed'),
   order_check: l('违建比例（可见）', 'Illegal floor share (visible)'),
+  city_mood: l('市民满意度', 'Civic mood'),
 };
 /** R20: the reasons an annual review can be vetoed, in the player's language. */
 export const VETO_REASON: Readonly<Record<string, L>> = {

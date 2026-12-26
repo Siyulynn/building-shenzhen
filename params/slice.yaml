@@ -10,7 +10,7 @@ eras:
   - { id: slice_early, structural_max_floors: 4 }
 
 labour:
-  participation: { villager: 0.55, urban_resident: 0.58, migrant_factory: 0.95, migrant_construction: 0.95, hk_manager: 1.0, skilled: 0.59 }
+  participation: { villager: 0.55, urban_resident: 0.5, migrant_factory: 0.95, migrant_construction: 0.95, hk_manager: 1.0, skilled: 0.55 }
   # fill order per sector: who may take these jobs, in the order they are offered
   fill_order:
     state: [skilled, urban_resident]
@@ -201,11 +201,10 @@ fiscal:
   # surplus, so the grant cliff of 1983–84 (the regime content's schedule) opens the first recurring gap.
   provincial_base_grant_per_year: 1380000
   county_base_revenue_per_month: 168000  # the town's and county's existing taxes and fees
-  county_base_obligations_per_month: 90000   # county administration beyond the per-head baselines
+  county_base_obligations_per_month: 100000   # county administration beyond the per-head baselines
   admin_per_resident_month: 1            # per resident (stayed six months)
   police_per_present_month: 0.3          # per person present
-  sanitation_per_m2_month: 0.015         # per m² of completed floor (including offices)
-  school_per_pupil_month: 0.8            # fiscal-and-macro §6.1: municipal education baseline per pupil
+  sanitation_per_m2_month: 0.01          # per m² of completed floor
   collection_efficiency: 0.9
   reserve_months: 1                      # projects never draw general below this many months of obligations due
   forex: { retention_share: 0.1, yuan_per_usd: 1.5 }   # share of exports retained as quota; conversion for it
@@ -379,7 +378,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
                                          # set so no tier is cheapest per m² of floor in money, work and power at once
     low:      { far: 0.6, formation_cost: 0.7, formation_work: 0.5, power: 0.8 }
     standard: { far: 1.0, formation_cost: 1.0, formation_work: 1.0, power: 1.0 }
-    high:     { far: 1.8, formation_cost: 2.2, formation_work: 1.5, power: 1.3 }
+    high:     { far: 1.8, formation_cost: 1.6, formation_work: 1.5, power: 1.3 }
   industrial:                            # small Hong Kong processing firms that build and occupy their own premises
     archetype: organic.small_processing  # the firms' archetype id; not an investor card
     firm: { dorm_beds_per_job: 0.3, build_months: 5, ramp_months: 2 }   # as an investors.archetypes entry; R9.1: 6/3

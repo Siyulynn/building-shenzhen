@@ -273,8 +273,8 @@ const HISTORICAL_LATER: MapPlan = {
   // the last street opens area 4's north side to the family zone there
   roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
-  utilities: { headroom_jobs: 400, max_sources: 24, import_kw: 3000, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
-  facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
+  utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
+  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
 };
 /**

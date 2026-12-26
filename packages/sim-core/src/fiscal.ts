@@ -92,6 +92,8 @@ export interface Regime {
   customsLocalShare?: { from: YM; share: number }[];
   /** Optional dated multiplier on municipal baseline obligations as city service scope expands; absent = 1. */
   baselineScale?: { from: YM; factor: number }[];
+  /** Optional dated per-pupil municipal education baseline (yuan/pupil/month at opening prices); absent = 0. */
+  schoolPerPupil?: { from: YM; perPupilMonth: number }[];
 }
 export interface ProjectTemplate { id: string; name: LocalizedString; kind: ProjectKind; target: 'area' | 'zone'; area?: number }   // area: a crossing's only place
 /** eventOnly: contracted only by an event (§5.8), never by the player's contract_team. */
@@ -159,10 +161,17 @@ export function compileFiscal(raw: { regimes: unknown; projects: unknown; teams:
           return { factor: e.factor as number };
         })
       : undefined;
+    const schoolPerPupil = r.school_per_pupil !== undefined
+      ? dated(r.school_per_pupil, r.id, 'school_per_pupil', (e) => {
+          if (!(e.per_pupil_month >= 0)) throw new Error(`${r.id}: school_per_pupil per_pupil_month must be >= 0`);
+          return { perPupilMonth: e.per_pupil_month as number };
+        })
+      : undefined;
     return { id: r.id, name: nameOf(r, r.id), tax: { value_added_rate: { ...rates }, local_share: r.tax.local_share },
       landFee, landForRecurring: r.land_for_recurring, credit, grantSchedule,
       ...(customsLocalShare ? { customsLocalShare } : {}),
-      ...(baselineScale ? { baselineScale } : {}) };
+      ...(baselineScale ? { baselineScale } : {}),
+      ...(schoolPerPupil ? { schoolPerPupil } : {}) };
   });
   if (!regimes.some((r) => r.id === p.fiscal.start_regime)) throw new Error(`params: fiscal.start_regime ${p.fiscal.start_regime} is not a regime`);
   const projects = list(raw.projects, 'projects').map((r): ProjectTemplate => {
@@ -246,6 +255,8 @@ export const customsLocalShare = (r: Regime, t: YM, fallback: number) =>
   r.customsLocalShare?.length ? scheduleAt(r.customsLocalShare, t, (e) => e.share) : fallback;
 export const baselineScaleAt = (r: Regime | undefined, t: YM) =>
   r?.baselineScale?.length ? scheduleAt(r.baselineScale, t, (e) => e.factor) : 1;
+export const schoolPerPupilAt = (r: Regime | undefined, t: YM) =>
+  r?.schoolPerPupil?.length ? scheduleAt(r.schoolPerPupil, t, (e) => e.perPupilMonth) : 0;
 /** R11a (§5.14): the construction-credit entry in force in month t, or undefined before the line opens. */
 export function creditAt(r: Regime, t: YM) {
   let v: Regime['credit'][number] | undefined;
@@ -394,17 +405,21 @@ const last = (a: readonly number[]) => (a.length ? a[a.length - 1]! : 0);
 /** The baselines due this month (fiscal §6.1, §5.6): the county's own spending, per head and per m² of completed floor. */
 export function baselineDue(s: GameState, p: SliceParams, r?: Regime): number {
   const F = p.fiscal;
+  const scale = baselineScaleAt(r, s.date);
+  const perPupil = F.school_per_pupil_month ?? schoolPerPupilAt(r, s.date);
   let resident = 0, present = 0, pupils = 0, floor = 0;
   for (const g of s.pops) {
     resident += g.stayedSixMonths;
     present += g.present;
-    pupils += g.pupils ?? Math.floor(g.size * (p.households?.pupils[g.kind] ?? 0));
+    if (perPupil > 0) pupils += g.pupils ?? Math.floor(g.size * (p.households?.pupils[g.kind] ?? 0));
   }
-  for (const b of s.blocks) for (const c of b.cohorts) if (c.stage === 'completed') floor += c.m2;
+  for (const b of s.blocks) for (const c of b.cohorts) {
+    if (c.stage === 'completed' && (scale > 1 || c.archetype !== 'office')) floor += c.m2;
+  }
   // chapters.md §4: from the dated years on, the city's own staff and supplies cost more as pay does
   return Math.round((F.county_base_obligations_per_month + F.admin_per_resident_month * resident
     + F.police_per_present_month * present + F.sanitation_per_m2_month * floor
-    + (F.school_per_pupil_month ?? 0) * pupils) * cityPrices(s) * baselineScaleAt(r, s.date));
+    + perPupil * pupils) * cityPrices(s) * scale);
 }
 /**
  * general is drawn for projects only down to reserve_months × last month's obligations due (§5.6); in the first
