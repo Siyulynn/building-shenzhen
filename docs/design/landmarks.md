@@ -11,6 +11,7 @@
 ## 1. When a building shows
 
 - **Already there in 1979:** Luohu railway bridge, Wenjindu crossing, Shenzhen Theatre and three watchtowers. They give way if the player forms, zones or paves their square.
+- **光华楼 Guanghua Building,** the first McDonald's: from July 1990, in the protected old town where the player cannot zone. Its evidence is in [Part 2.5](systems/campaign-landmarks.md).
 - **Luohu footbridge:** from January 1981. It was a joint work with Hong Kong, not a player decision.
 - **Everything later** needs all of these, so a date alone never raises one:
   - the month in its claim has come;

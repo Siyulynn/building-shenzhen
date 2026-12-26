@@ -1575,14 +1575,15 @@
   claims:
     - { id: phase2.narrative.huangtian_airport_groundbreaking, use: encyclopedia }
 
+# The shop's name is a parody (special-buildings-policy.md §4.5). The claims are about the real one.
 - id: news.1990q4.first_mcdonalds
-  name: { zh: 内地第一家麦当劳在东门开业, en: "Mainland's first McDonald's opens in Dongmen" }
+  name: { zh: 内地第一家瓦当劳在东门开业, en: "Mainland's first WcDonalds opens in Dongmen" }
   family: news
   trigger: { date: 1990-10 }
   news: { desk: hong_kong, tone: texture }
   text:
-    zh: "10月8日，中国内地第一家麦当劳在东门解放路西华宫光华楼开业，占了三层楼、约500个座位，6000多人应聘300个岗位。开业当天买汉堡的长队从二楼一直排到楼外街口。"
-    en: "On 8 October the mainland's first McDonald's opens in Guanghua Building on Dongmen's Jiefang Road, filling three storeys with about 500 seats after 6,000 applicants vied for 300 jobs. Opening-day queues wind from the second floor out onto the street."
+    zh: "10月8日，中国内地第一家瓦当劳在东门解放路西华宫光华楼开业，占了三层楼、约500个座位，6000多人应聘300个岗位。开业当天买汉堡的长队从二楼一直排到楼外街口。"
+    en: "On 8 October the mainland's first WcDonalds opens in Guanghua Building on Dongmen's Jiefang Road, filling three storeys with about 500 seats after 6,000 applicants vied for 300 jobs. Opening-day queues wind from the second floor out onto the street."
   effects: []
   claims:
     - { id: atlas.shenzhenxu.first_mcdonalds_1990, use: encyclopedia }

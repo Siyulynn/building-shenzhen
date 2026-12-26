@@ -10,8 +10,8 @@ import { sampleLine } from './road-geometry.js';
 import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
-import type { LandmarkSite } from './landmark-sites.js';
-import { placeDirectory } from './places.js';
+import { corners, type LandmarkSite } from './landmark-sites.js';
+import { overlap, placeDirectory } from './places.js';
 import { landNow } from './land-now.js';
 import { isGrowthUse } from './views.js';
 
@@ -388,6 +388,12 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     const dx = x - h.centre[0], dz = z - h.centre[1], c = Math.cos(h.yaw), s = Math.sin(h.yaw);
     return Math.abs(c * dx + s * dz) < h.width / 2 + 3.6 && Math.abs(c * dz - s * dx) < h.depth / 2 + 3.6;
   }));
+  // One with a plot of its own takes every old house that stands on it.
+  const plots = city.landmarks.flatMap(l => l.plot ? [l.plot] : []);
+  if (plots.length) city.houses = city.houses.filter(h => {
+    const walls = corners([-h.width / 2, -h.depth / 2, h.width / 2, h.depth / 2], -h.yaw, h.centre);
+    return !plots.some(p => overlap(walls, p));
+  });
   city.entrances = entrances(scene, slice, city);
   return city;
 }

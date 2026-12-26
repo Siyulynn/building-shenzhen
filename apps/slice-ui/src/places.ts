@@ -1,7 +1,7 @@
 import { parseYM, type GameState, type Slice } from '@sz/sim-core';
 import { SHENZHEN, type Pair } from '@sz/spatial';
 import {
-  landmarkContent, landmarkSites, type Catalogue, type CatalogueEntry, type Edge, type History, type LandmarkSite, type Placement, type PlaceKind,
+  corners, landmarkContent, landmarkSites, turn, type Catalogue, type CatalogueEntry, type Edge, type History, type LandmarkSite, type Placement, type PlaceKind,
 } from './landmark-sites.js';
 
 // The named places in the current city (docs/design/systems/campaign-landmarks.md). Read-only: nothing here reaches
@@ -27,37 +27,36 @@ export interface Place {
   target: Pair;
   /** Only what has already happened by now. */
   history?: History;
-  /** What the 3D view draws. A tenant draws nothing of its own yet. */
+  /** What the 3D view draws. A tenant's is only its signs, set on its building. */
   site?: LandmarkSite;
 }
 export interface Directory { places: readonly Place[]; byId: ReadonlyMap<string, Place>; byCell: ReadonlyMap<number, readonly Place[]> }
 
 type Box = readonly [left: number, back: number, right: number, front: number];
 const M = SHENZHEN.cell_m, EPS = 1e-6;
-const turn = ([x, z]: Pair, yaw: number, [cx, cz]: Pair): Pair =>
-  [cx + Math.cos(yaw) * x + Math.sin(yaw) * z, cz - Math.sin(yaw) * x + Math.cos(yaw) * z];
-const corners = ([l, b, r, f]: Box, yaw: number, at: Pair): Pair[] => ([[l, b], [r, b], [r, f], [l, f]] as Pair[]).map(p => turn(p, yaw, at));
 const mid = (a: Pair, b: Pair): Pair => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+const axesOf = (shape: readonly Pair[]) => [1, 3].map((i): Pair => {
+  const dx = shape[i]![0] - shape[0]![0], dz = shape[i]![1] - shape[0]![1], l = Math.hypot(dx, dz) || 1;
+  return [dx / l, dz / l];
+});
+const span = (points: readonly Pair[], [ax, az]: Pair) => {
+  const v = points.map(([x, z]) => x * ax + z * az);
+  return [Math.min(...v), Math.max(...v)] as const;
+};
+/** Do two turned rectangles share some ground? Touching along an edge is not enough. */
+export const overlap = (a: readonly Pair[], b: readonly Pair[]) => [...axesOf(a), ...axesOf(b)].every(axis => {
+  const s = span(a, axis), o = span(b, axis);
+  return Math.min(s[1], o[1]) - Math.max(s[0], o[0]) > EPS;
+});
 
 /** Squares a turned rectangle covers some ground of. */
 export function touched(shape: readonly Pair[], width: number, height: number): number[] {
-  const axes: Pair[] = [[1, 0], [0, 1], ...[1, 3].map((i): Pair => {
-    const dx = shape[i]![0] - shape[0]![0], dz = shape[i]![1] - shape[0]![1], l = Math.hypot(dx, dz) || 1;
-    return [dx / l, dz / l];
-  })];
-  const span = (points: readonly Pair[], [ax, az]: Pair) => {
-    const v = points.map(([x, z]) => x * ax + z * az);
-    return [Math.min(...v), Math.max(...v)] as const;
-  };
-  const own = axes.map(a => span(shape, a)), out: number[] = [];
+  const own = ([[1, 0], [0, 1]] as Pair[]).map(a => span(shape, a)), out: number[] = [];
   const range = ([lo, hi]: readonly [number, number], most: number) => [Math.max(0, Math.floor(lo / M + .5)), Math.min(most - 1, Math.floor(hi / M + .5))] as const;
   const [x0, x1] = range(own[0]!, width), [z0, z1] = range(own[1]!, height);
   for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-    const square = corners([-M / 2, -M / 2, M / 2, M / 2], 0, [x * M, z * M]);
-    if (axes.every((a, i) => {
-      const s = span(square, a), o = own[i]!;
-      return Math.min(s[1], o[1]) - Math.max(s[0], o[0]) > EPS;
-    })) out.push(z * width + x);
+    if (overlap(corners([-M / 2, -M / 2, M / 2, M / 2], 0, [x * M, z * M]), shape)) out.push(z * width + x);
   }
   return out;
 }
@@ -114,6 +113,7 @@ export function resolvePlaces(s: GameState, sites: readonly LandmarkSite[], cont
     const cell = nearest(cells, centre, width);
     add({ id: e.id, name: e.name, kind: e.kind, placement: 'hosted', stage: 'built', area: areaAt(s, cell), host: host.id, cell, cells,
       centre, yaw: host.yaw, outline: [], target: centre,
+      ...(e.kit ? { site: { id: e.id, name: e.name, kit: e.kit, centre: host.centre, yaw: host.yaw, cell: host.cell, cells: [host.cell], clearsSquares: false, stage: 'built' as const } } : {}),
       frontage: { from, to, edge: e.edge, ...(e.storeys ? { storeys: e.storeys as unknown as readonly [number, number] } : {}) }, ...known(s, e) });
   }
   return { places, byId, byCell };
@@ -131,7 +131,7 @@ export function placeDirectory(s: GameState, slice: Slice): Directory {
 
 /** Everything wrong with a catalogue, one line each. Empty when it is sound. */
 export function catalogueErrors(c: Catalogue, claims?: ReadonlySet<string>): string[] {
-  const out: string[] = [], seen = new Set<string>(), hosts = new Map([...c.earned, ...c.public].map(e => [e.id, e]));
+  const out: string[] = [], seen = new Set<string>(), hosts = new Map([...c.standing, ...c.earned, ...c.public].map(e => [e.id, e]));
   const all: CatalogueEntry[] = [...c.standing, ...c.earned, ...c.public, ...c.hosted], hosted = new Map(c.hosted.map(e => [e.id, e]));
   for (const e of all) {
     if (seen.has(e.id)) out.push(`${e.id}: this ID is used twice`);
@@ -148,6 +148,7 @@ export function catalogueErrors(c: Catalogue, claims?: ReadonlySet<string>): str
   for (const e of c.standing) {
     const [l, b, r, f] = e.outline ?? [];
     if (!(l! < r! && b! < f!)) out.push(`${e.id}: its outline is empty`);
+    if (e.size && (e.size[0] !== r! - l! || e.size[1] !== f! - b!)) out.push(`${e.id}: its size and its outline disagree`);
   }
   for (const e of c.hosted) {
     for (let at: string | undefined = e.host, path = [e.id]; at && hosted.has(at); at = hosted.get(at)!.host) {
@@ -155,7 +156,7 @@ export function catalogueErrors(c: Catalogue, claims?: ReadonlySet<string>): str
       path = [...path, at];
     }
     const host = hosts.get(e.host), [a, b] = e.bays ?? [];
-    if (!host) { out.push(`${e.id}: host ${e.host} is not a building in the catalogue`); continue; }
+    if (!host?.size) { out.push(`${e.id}: host ${e.host} is not a building in the catalogue with a size`); continue; }
     const long = edgeLength(e.edge, { width: host.size[0]!, depth: host.size[1]! });
     if (!(a! >= 0 && b! > a! && b! <= long)) out.push(`${e.id}: bays ${a} to ${b} m do not fit the ${e.edge} of ${e.host}, ${long} m long`);
     if (e.storeys && !(Number.isInteger(e.storeys[0]) && Number.isInteger(e.storeys[1]) && e.storeys[0]! >= 1 && e.storeys[1]! >= e.storeys[0]!)) {
