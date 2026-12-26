@@ -1,0 +1,15 @@
+id: "szbaike_2022_seg_electronics_market"
+title: "赛格电子配套市场"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/course/system/state-owned/2022-03-15/1374.html", date: "2022-03-15" }
+url: "http://szbaike.com/course/system/state-owned/2022-03-15/1374.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1374.html", sha256: "93f0604ad0d91eaa9cba70abe0288139baae619456d14b8dc408a905dcb88c3d" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on the SEG Electronics Supporting Market, its 1988 opening and floor area.
+  Local HTML copy under data/raw/szbaike/articles/1374.html. Tier D because the carrier is a
+  secondary compilation, not a primary document.

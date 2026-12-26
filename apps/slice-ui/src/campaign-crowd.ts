@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
+import { openBox } from './pilot/station-kit.js';
 import {
   DEFAULT_CROWD_STYLE, PERIOD_BUSES, PERIOD_LORRIES, PERIOD_SHIRTS, PERIOD_VANS,
   TRIP_COLOUR, type CrowdStyle,
@@ -74,7 +75,7 @@ const KIND_BOX: Readonly<Record<FigureKind, { w: number; l: number; h: number; v
 function solid(blocks: readonly Block[]) {
   const c = new T.Color();
   const parts = blocks.map(([x, y, z, w, h, d, hex, tint]) => {
-    const g = new T.BoxGeometry(w, h, d).translate(x, y, z);
+    const g = openBox(w, h, d).translate(x, y, z);
     c.set(hex);
     const n = g.getAttribute('position').count;
     const cols = new Float32Array(n * 3);

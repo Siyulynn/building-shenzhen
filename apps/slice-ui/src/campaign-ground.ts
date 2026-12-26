@@ -471,16 +471,6 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   ctx.fillStyle = ctx.createPattern(tile, 'repeat')!;
   ctx.fillRect(left * .8, top * .8, canvas.width, canvas.height);
   ctx.restore();
-  for (const cell of city.cells) {
-    const [x, z] = centre(cell);
-    const p = cell * 4, a = sc.zones[p + 3]!;
-    if (!a || places.park.has(cell) || places.civic.has(cell)) continue;
-    ctx.fillStyle = `rgba(${sc.zones[p]},${sc.zones[p + 1]},${sc.zones[p + 2]},${.15 + a / 340})`;
-    ctx.fillRect(x - 50, z - 50, size, size);
-    ctx.strokeStyle = '#563a32bd';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x - 49, z - 49, 98, 98);
-  }
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;

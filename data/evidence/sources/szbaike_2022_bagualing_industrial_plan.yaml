@@ -1,0 +1,15 @@
+id: "szbaike_2022_bagualing_industrial_plan"
+title: "八卦岭工业区规划"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/social/construction/city-planning/2022-03-18/1582.html", date: "2022-03-18" }
+url: "http://szbaike.com/social/construction/city-planning/2022-03-18/1582.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1582.html", sha256: "be6688ce7bd86211d331d9efe8097d23f6feae89a4a6878422fcef1255790b36" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on the Bagualing Industrial Zone plan, its groundbreaking and early industries.
+  Local HTML copy under data/raw/szbaike/articles/1582.html. Tier D because the carrier is a
+  secondary compilation, not a primary document.

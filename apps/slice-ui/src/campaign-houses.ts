@@ -2,6 +2,7 @@ import * as T from 'three';
 import { eye, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { OldHouse } from './old-town.js';
+import { openBox } from './pilot/station-kit.js';
 
 // Dense old fabric: a few shared shapes, one instance per house. Lime-washed and brick walls under grey tile.
 const walls = ['#d9c8a8', '#c9b390', '#e0d3b8', '#b98d70', '#cfc0a2', '#c2a582', '#d4c5a6'];
@@ -20,6 +21,8 @@ const slopes = () => shape([
   -.5, 0, .5, .5, 0, .5, .5, 1, 0, -.5, 0, .5, .5, 1, 0, -.5, 1, 0,
   .5, 0, -.5, -.5, 0, -.5, -.5, 1, 0, .5, 0, -.5, -.5, 1, 0, .5, 1, 0]);
 const gables = () => shape([.5, 0, .5, .5, 0, -.5, .5, 1, 0, -.5, 0, -.5, -.5, 0, .5, -.5, 1, 0]);
+// Both pitched roofs and overhanging flat trim cover +Y; ground covers -Y.
+const wallsOnly = () => openBox(1, 1, 1, false).translate(0, .5, 0);
 const body = () => new T.BoxGeometry().translate(0, .5, 0);
 // Two openings on one storey, facing +z.
 const openings = () => shape([-.25, .25].flatMap(x => {
@@ -49,8 +52,9 @@ class Batch {
 }
 
 export function houseModel(houses: readonly OldHouse[], lod: CampaignLod) {
-  const group = new T.Group(), walling = new Batch(body), roofing = new Batch(slopes), ends = new Batch(gables);
+  const group = new T.Group(), walling = new Batch(wallsOnly), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
+  const far = lod.band === 'far';
   for (const p of houses) {
     const [x, z] = p.centre;
     if (!lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2)) continue;
@@ -68,9 +72,11 @@ export function houseModel(houses: readonly OldHouse[], lod: CampaignLod) {
       ends.add(wall, x, floor + h - .06, z, w, rise * .95, d, p.yaw);
     }
     // The view never turns, so only the long side towards the camera needs openings.
+    // In the far band omit subpixel upper windows and tiny domestic doors, keeping market frontages.
     const side = -s * eye[0] + c * eye[2] > 0 ? 1 : -1, out = side * (d / 2 + .06);
     const front = side === 1, turn = p.yaw + (front ? 0 : Math.PI);
-    for (let i = 0; i < p.floors; i++) {
+    const floors = far ? (front && p.market ? 1 : 0) : p.floors;
+    for (let i = 0; i < floors; i++) {
       const door = i === 0 && front, bays = p.market ? 1 : Math.max(1, Math.round(w / 11)), bay = w / bays;
       for (let k = 0; k < bays; k++) {
         const u = (k + .5) * bay - w / 2;
