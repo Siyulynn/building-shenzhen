@@ -18,6 +18,8 @@ import { isGrowthUse } from './views.js';
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot {
   cell: number;
+  /** Resolved use of this shell, including secondary frontage on mixed plots. */
+  builtUse?: ShellUse;
   /** A dense cell's building. Its height comes from the zone's density (city-building.md, "Height from density"). */
   form?: 'block' | 'podium' | 'rental';
   tower?: { width: number; depth: number; height: number };
@@ -152,7 +154,7 @@ function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, sig
   // A planned group is built to one height.
   const h = layout === 'plots' ? sample(id + ':height') : .35 + .5 * sample(`${cell}:${layout}:height`);
   const stage = forcedStage ?? (progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended');
-  city.plots.push({ ...box, id, cell, stage,
+  city.plots.push({ ...box, id, cell, builtUse: use, stage,
     roof: neutral ? 'terrace' : layout === 'sheds' ? 'monitor' : layout !== 'plots' ? 'terrace' : factory && roof < .66 ? 'monitor' : roof < .08 ? 'lean' : roof < .36 ? 'gable' : 'terrace',
     height: neutral ? 6 + Math.floor(4 * h) : factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((use === 'commercial' ? 10 : 7) * h ** 1.6)),
     palette: neutral ? 2 : Math.floor(6 * sample(layout === 'plots' ? id + ':paint' : `${cell}:${layout}:paint`)),
@@ -208,7 +210,7 @@ function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, flo
   for (const { p: { id, ...box }, width, depth, pull } of plan) {
     const storeys = Math.max(towers ? 6 : 3, Math.min(cap, Math.round(unit * pull)));
     const height = (towers ? base : storeys) * STOREY;
-    city.plots.push({ ...box, id, cell, stage: 'settled', roof: 'terrace', height, palette: Math.floor(6 * sample(id + ':paint')),
+    city.plots.push({ ...box, id, cell, builtUse: use, stage: 'settled', roof: 'terrace', height, palette: Math.floor(6 * sample(id + ':paint')),
       form: towers ? 'podium' : 'block', ...(court && !towers ? { court: true as const } : {}), ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
   }
 }
@@ -381,8 +383,11 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   const window = new Set(city.cells);
   // One that only reaches into the board is drawn too, whole and once.
-  city.landmarks = placeDirectory(state, slice).places.flatMap(p => p.site && [...p.cells, ...p.site.cells].some(c => window.has(c)) ? [p.site] : []);
-  const squares = new Set(city.landmarks.filter(l => l.clearsSquares).flatMap(l => l.cells)), towers = city.landmarks.filter(l => !l.size);
+  const directory = placeDirectory(state, slice);
+  city.landmarks = directory.places.flatMap(p => p.site && [...p.cells, ...p.site.cells].some(c => window.has(c)) ? [p.site] : []);
+  const squares = new Set(city.landmarks.filter(l => l.clearsSquares).flatMap(l => l.cells));
+  // Hosted signs share their building's footprint and need no clearance of their own.
+  const towers = city.landmarks.filter(l => !l.size && !directory.byId.get(l.id)?.host);
   if (squares.size) city.plots = city.plots.filter(p => !squares.has(p.cell));
   city.houses = city.houses.filter(h => !towers.some(({ centre: [x, z] }) => {
     const dx = x - h.centre[0], dz = z - h.centre[1], c = Math.cos(h.yaw), s = Math.sin(h.yaw);
