@@ -1696,3 +1696,37 @@ The temporary share, output shares, pay and electricity under "Before" are from 
 **Still off.** Floor area is 18% low in 1987 and 36% in 1991 (the record jumps 78% in 1988 alone, which looks like a change in what is counted). Pupils served are a third of the record. Electricity a person is 26% low in 1987. Spending is 160% of revenue in 1988, when the script opens Futian. The 1989 city has 10 to 17% fewer people than the record, whose count rises by a third that year and then falls.
 
 The careful script still loses its post in December 1984 on seeds 1 to 4, and the aggressive one still finishes on seeds 1 to 3.
+
+## Schools for the children (2026-12-26)
+
+The script's schools had places for four children in ten. Distance was not the reason: there were too few places. A game school took 400 pupils, a guess. The record's 49,180 pupils in 82 primary and middle schools make 600 each in 1985, the last year with a count of schools.
+
+**Changes.** The size comes from the record. The rest are choices for the scripts.
+
+| What | Before | Now |
+|---|---|---|
+| Pupils a school takes (price unchanged) | 400 | 600 |
+| Schools under way at once, historical script | 3 | 3, and 6 from July 1986 |
+| Land sales from January 1988, historical and aggressive scripts | none | one auction a quarter |
+
+`npm run drift`, historical script, seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Pupils per 100 registered residents, 1987 | 22.2 | 7.5 | 11.3 |
+| Pupils per 100 registered residents, 1991 | 21.0 | 7.7 | 12.6 |
+| Children with a place, 1987 | | 37% | 56% |
+| Children with a place, 1991 | | 41% | 67% |
+| People, 1979 = 100, 1991 | 1,678 | 1,591 | 1,587 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,983 | ¥12,875 |
+| Pay a month, 1991 | ¥433 | ¥459 | ¥445 |
+| Spending over revenue, 1991 | 89% | 104% | 104% |
+| Spending over revenue, 1987 | 80% | 93% | 108% |
+
+On seeds 1 to 4, children with a place in 1991 go from 38-42% to 67-74%. Land sales bring in ¥33M to ¥37M over the four years.
+
+**Tried and dropped.** Five schools at once from 1984 or 1985 served two thirds of the children by 1987, but the city then spent 1.30 or 1.31 times its income in 1984 or 1985, above the limit the tests take from the record. Without the land sales, faster building left the 1991 city about 8% smaller. Placing each school where it would seat the most children in the whole city needed more schools for no gain. Charging the running fee only for children with places changed almost nothing and would reward neglect.
+
+**Still off.** Even with every child in school the 1991 city would have about 19 pupils per 100 registered residents against 21, so most of the gap left is places. In 1983 one new school serves 38% of the children; that year's city already overspends.
+
+The script's outcomes are as before: 6 of 8 seeds reach the end (5 and 6 end on failed reviews), the careful script loses its post in December 1984 on seeds 1 to 3, and the aggressive one finishes on seeds 1 to 3.
