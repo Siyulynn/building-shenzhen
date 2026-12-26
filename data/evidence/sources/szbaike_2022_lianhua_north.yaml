@@ -1,0 +1,15 @@
+id: "szbaike_2022_lianhua_north"
+title: "莲花北社区"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/social/construction/construction-col/2022-03-18/1563.html", date: "2022-03-18" }
+url: "http://szbaike.com/social/construction/construction-col/2022-03-18/1563.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1563.html", sha256: "705b0c968ea861443e8be9a92ee39918e33d101c62724143e32c0d8bc04db9c3" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on Lianhua North Community, its construction date, site area, floor area and
+  housing blocks. Local HTML copy under data/raw/szbaike/articles/1563.html. Tier D because the
+  carrier is a secondary compilation, not a primary document.

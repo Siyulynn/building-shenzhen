@@ -1,0 +1,272 @@
+# 1984-1992 Shenzhen district architecture, street interfaces, construction methods and narrative milestones for Phase 2. None is verified by a person.
+
+# Section A: Late-1980s Dongmen & First McDonald's (1988-1990)
+
+- id: "phase2.dongmen.plan_1988_unexecuted"
+  source: "szbaike_2022_dongmen_old_town_plan"
+  locator: "Body paragraph, 1988 first redevelopment plan"
+  quote: "1988年以“保护历史街区为主，适当进行改造”为宗旨编制了第一次改造规划"
+  summary: "Dongmen drafted its first conservation-led redevelopment plan in 1988, but it went unexecuted due to insufficient government funding; old fabric persisted through 1988-1992 until the 1997-2002 pedestrian-street rebuild."
+  date: { value: "1988", precision: year }
+  geography: "Dongmen, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.landmark.guanghua_mcdonalds.three_storeys"
+  source: "szbaike_2024_chen_yinghong_mcdonalds_2"
+  locator: "Final paragraph describing the opening restaurant layout"
+  quote: "当时餐厅占据光华楼三层楼，共设有约500个座位。"
+  summary: "At its October 1990 opening, China's first McDonald's occupied three storeys of Guanghua Building with about 500 seats, red floor tiles, apple-tree decor, and a Ronald McDonald bench."
+  date: { value: "1990-10-08", precision: day }
+  geography: "Dongmen, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.landmark.guanghua_mcdonalds.exterior_signage_1990"
+  source: "szbaike_2024_chen_yinghong_mcdonalds_1"
+  locator: "Opening paragraph, summer 1990 recruitment"
+  quote: "东门光华楼外墙印上了两行醒目的红底白色繁体字：“深圳第一间麦当劳餐厅，即将开幕！麦当劳，味道美，多欢笑！”"
+  summary: "In summer 1990, Guanghua Building's exterior wall carried two lines of traditional Chinese white lettering on red announcing the opening of Shenzhen's first McDonald's; 6,000+ applicants applied for 300 staff and 10 trainee manager posts."
+  date: { value: "1990", precision: year }
+  geography: "Dongmen, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.photo.dongmen.renmin_erhengjie_streetscape"
+  source: "phase2_commons_old_shenzhen_dongmen"
+  locator: "Whole frame (street plaque 人民二横街 at right)"
+  quote: "深圳舊貌"
+  summary: "Undated archival B&W streetscape of Dongmen's Renmin 2nd Cross Street shows 2-3 storey commercial shophouses with ground-floor storefronts, projecting awnings, crowded vertical and horizontal signs (国营药店, 医药保健商场, 首饰加工店), and overhead utility wires across the narrow lane. Supports campaign-3d.md Parts 3 & 5 Dongmen market-row edge treatment."
+  geography: "Dongmen (人民二横街), Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+# Section B: campaign-3d.md Parts 3 & 5 — District Architecture & Street Interfaces (1984-1992)
+
+- id: "phase2.district.luohu.guomao_podium_atrium"
+  source: "szbaike_2022_guomao_tower"
+  locator: "Body paragraph, podium description"
+  quote: "塔楼北侧为5层（地下1层）长150米的裙楼,裙楼内设有一玻璃拱形顶中庭"
+  value_raw: "150米"
+  value: 150
+  unit: "m"
+  summary: "North of Guomao's 53-storey tower stood a 5-storey (1 basement), 150 m long commercial podium with a vaulted glass atrium, musical fountain, shops and restaurants—exemplifying 1985-1992 Luohu podium-plus-tower commercial frontages (campaign-3d.md Parts 3 & 5)."
+  date: { value: "1985-12", precision: month }
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.yuanling.connected_walkways"
+  source: "szbaike_2024_yuanling_bagualing_life"
+  locator: "Opening paragraph on Yuanling New Village"
+  quote: "小区内建有4至7层的住宅楼共112栋，建成之初就成为当时的深圳一景：楼宇之间用通廊连接"
+  summary: "Yuanling New Village consisted of 4-7 storey walk-up residential blocks (112 blocks cited here; 120 in szbaike_2022_yuanling_residential) linked by covered walkways (通廊) with sitting decks above and rain/sun shelter below—supporting campaign-3d.md Parts 3 & 5 planned housing courts."
+  date: { value: "1985", precision: year }
+  geography: "Yuanling, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.yuanling.estate_scale"
+  source: "szbaike_2022_yuanling_residential"
+  locator: "Body paragraph"
+  quote: "由园岭新村多层住宅共120栋及园东花园、园中花园、园岭花园、南国大厦共12栋高层住宅组成"
+  value_raw: "58万平方米"
+  value: 580000
+  unit: "m2"
+  summary: "Yuanling Residential District, Shenzhen's earliest large planned housing estate, occupies 580,000 m2 bounded by Sungang, Hongling, Hongli and Shangbu Middle roads, with 120 multi-storey blocks and 12 high-rises plus schools, squares and neighbourhood shops."
+  geography: "Yuanling, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.lianhua_ercun.bicycle_undercroft"
+  source: "phase2_wikipedia_lianhua_ercun"
+  locator: "历史 & 风波"
+  quote: "莲花二村多层建筑一楼原设计用于摆放自行车的架空层"
+  summary: "Lianhua 2nd Village (built 1989, completed 1990, occupied 1991; 163,476 m2, 44 multi-storey blocks + 1 high-rise, 2,834 units) originally designed open ground-floor undercrofts (架空层) in its multi-storey blocks for bicycle parking—grounding campaign-3d.md Part 3 housing bicycle shelters."
+  date: { value: "1990", precision: year }
+  geography: "Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.lianhua_north.1994_estate"
+  source: "szbaike_2022_lianhua_north"
+  locator: "Body paragraph"
+  quote: "1994年兴建。位于福田区莲花路，南接莲花山公园。占地面积48万平方米"
+  value_raw: "48万平方米"
+  value: 480000
+  unit: "m2"
+  summary: "Lianhua North Community (started 1994, 480,000 m2 site, 640,000 m2 floor, 75 multi-storey + 11 high-rise blocks, 6,052 units) marks the early-1990s scale-up of municipal welfare housing estates."
+  date: { value: "1994", precision: year }
+  geography: "Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.bagualing.industrial_zone"
+  source: "szbaike_2022_bagualing_industrial_plan"
+  locator: "Opening sentences"
+  quote: "1982年9月破土动工，占地2.5平方千米"
+  value_raw: "2.5平方千米"
+  value: 2.5
+  unit: "km2"
+  summary: "Bagualing Industrial Zone at Hongling × Sungang broke ground in September 1982 on 2.5 km2, incubating garment, electronics, hardware, printing and building-materials factories before later logistics/wholesale conversion."
+  date: { value: "1982-09", precision: month }
+  geography: "Bagualing, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.huaqiangbei.seg_group_and_market"
+  source: "szbaike_2025_huaqiangbei_pioneer"
+  locator: "电子交易市场掀起入驻热潮 paragraph"
+  quote: "到了1986年，中国电子工业第一家大型集团公司——深圳电子集团公司（后更名为深圳赛格集团有限公司）成立"
+  summary: "Shenzhen Electronics Group (later SEG) formed in 1986 uniting 117 electronics enterprises; in 1988 it opened China's first electronics trading market, drawing 170+ manufacturers (including 10 HK firms) and initiating Shangbu's shift from factory sheds to commercial electronics blocks."
+  date: { value: "1986", precision: year }
+  geography: "Huaqiangbei / Shangbu, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.huaqiangbei.seg_market_1988_area"
+  source: "szbaike_2022_seg_electronics_market"
+  locator: "Opening sentences"
+  quote: "创建于1988年，开业时面积1400平方米。"
+  value_raw: "1400平方米"
+  value: 1400
+  unit: "m2"
+  summary: "SEG Electronics Supporting Market opened on Huaqiang North Road in 1988 with 1,400 m2 of floor space as China's first production-materials specialty market."
+  date: { value: "1988", precision: year }
+  geography: "Huaqiangbei, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.shangbu.organic_retrofit"
+  source: "szbaike_2022_shangbu_industrial_plan"
+  locator: "Main planning measures"
+  quote: "引导“一层皮”式的商业街向整体商业街区转变"
+  summary: "The Shangbu Industrial Zone (Huaqiangbei) planning entry documents its transition from an electronics factory zone via functional replacement and shallow street-front commercial conversions ('一层皮') toward integrated ground-and-second-floor pedestrian commercial blocks."
+  geography: "Shangbu / Huaqiangbei, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.yumin.handshake_buildings_post_1992"
+  source: "szbaike_2022_yumin_redevelopment"
+  locator: "Body paragraph, post-1992 change"
+  quote: "1992年后，许多村民在原有的住宅上加层搭建房后出租，形成了不少“握手楼”。"
+  summary: "In Yumin Village, villagers began adding extra storeys onto existing houses for rental after 1992, creating closely packed 'handshake buildings' (握手楼) with minimal spacing—dating the dense multi-storey village morphology to 1992+ rather than the 1984-1991 villa era."
+  date: { value: "1992", precision: year }
+  geography: "Yumin Village, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.district.hubei.village_and_market"
+  source: "szbaike_2022_hubei_village"
+  locator: "Body paragraph"
+  quote: "全村面积为11万平方米，人口1600人"
+  value_raw: "11万平方米"
+  value: 110000
+  unit: "m2"
+  summary: "Hubei Village covers 110,000 m2 inside Dongmen's commercial core and hosts Dongmen Market (6,000 m2, 200 shops, 1,500 stalls, ~100,000 daily visitors)."
+  geography: "Hubei Village, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+# Section C: campaign-3d.md Part 6 — Construction Methods & Mid-80s Retrenchment
+
+- id: "phase2.photo.1982.luohu_roadside_construction"
+  source: "phase2_commons_1982_luohu_construction"
+  locator: "Whole frame (slide dated 1982)"
+  quote: "Shenchen in 1982"
+  summary: "1982 Luohu slide shows unpaved roadside dirt/gravel spoil mounds, an exposed concrete culvert, utility poles, painted project billboards (Nanyang Building twin towers over podium; Haifengyuan), and a 5-6F flat-roofed concrete-frame block with exterior stair flights. Baseline for campaign-3d.md Part 6 construction sites."
+  date: { value: "1982", precision: year }
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.construction.scaffolding_vs_slipform"
+  source: "szbaike_2024_li_chuanfang_guomao_2"
+  locator: "Opening paragraphs comparing 翻模 and 滑模"
+  quote: "传统施工中采用翻模工艺，使用这种工艺时，要在大楼外部搭建脚手架，一直搭到最顶层"
+  summary: "Guomao slipform engineer Li Chuanfang contrasts ordinary 1980s construction (full-height exterior scaffolding from ground to roof with climbing formwork) against Guomao's hydraulic slipform platform, concrete batching plant, pump and climbing tower cranes (爬塔)—directly grounding campaign-3d.md Part 6 construction visuals."
+  date: { value: "1984", precision: year }
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.construction.1986_seventh_fyp_scale_pivot"
+  source: "szbaike_2023_seventh_fyp_1986"
+  locator: "第一章 “六五”计划执行情况, final paragraph"
+  quote: "基建规模偏大，投资结构不尽合理"
+  summary: "The August 1986 Seventh Five-Year Plan outline (citing Guofa [1986] No. 21) diagnoses excessive basic-construction scale and imbalanced investment after 1985's ¥2.876 bn surge, pivoting the 1986-1990 agenda from 'laying out sites and foundations' to production efficiency and consolidation."
+  date: { value: "1986-08", precision: month }
+  geography: "Shenzhen SEZ"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+# Section D: Missing 1984-1992 Campaign Narrative Milestones
+
+- id: "phase2.narrative.1985_finance_reforms"
+  source: "szbaike_2024_wang_xiyi_finance_1"
+  locator: "Final paragraph, first six months in Shenzhen (1985)"
+  quote: "第一件事是建立招商财务公司，后来发展成为招商银行；第二是建立了中国第一家证券公司"
+  summary: "PBOC Shenzhen head Wang Xiyi recalls arriving in 1985 (crossing rice paddies by bicycle from Luohu Station to Guoshang) and launching three financial-reform firsts within six months: China Merchants Finance (later CMB), China's first securities firm (Shenzhen SEZ Securities), and the Foreign Exchange Adjustment Center."
+  date: { value: "1985", precision: year }
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.narrative.splendid_china_oct"
+  source: "phase2_wikipedia_splendid_china"
+  locator: "Lead / 序言"
+  quote: "整個園區佔地30萬平方米"
+  value_raw: "30萬平方米"
+  value: 300000
+  unit: "m2"
+  summary: "Splendid China Miniature Park in OCT (300,000 m2, 82 1:15 miniature landmarks) is dated to 1988 creation here (secondary accounts date public opening to Nov 1989; check before strict compile), followed by China Folk Culture Village (24 full-scale ethnic villages) in 1991."
+  date: { value: "1988", precision: year }
+  geography: "OCT, Nanshan, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.narrative.szse_opening_1990_1991"
+  source: "phase2_wikipedia_szse"
+  locator: "Lead / 序言 & 历史 -> 成立初期"
+  quote: "1990年12月1日开始集中交易（试营业）"
+  summary: "Shenzhen Stock Exchange began preparation on 15 Nov 1989, started centralized trial trading on 1 Dec 1990, and formally opened on 3 Jul 1991; corroborated by phase2_commons_1991_stock_rush showing the 1991 stock-buying crowd."
+  date: { value: "1990-12-01", precision: day }
+  geography: "Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.narrative.huangtian_airport_1991"
+  source: "szbaike_2022_baoan_airport"
+  locator: "Body paragraph, phase 1 completion"
+  quote: "1991年10月，一期工程建成国际标准跑道，36个停机位和24万平方米的货运停机坪，候机楼4万平方米"
+  value_raw: "4万平方米"
+  value: 40000
+  unit: "m2"
+  summary: "Shenzhen Huangtian (now Bao'an) Airport broke ground 28 Dec 1988 (phase2_wikipedia_baoan_airport: 11 km2, ¥980M, 3,400x45 m runway; opening cited as 12 Oct vs 21 Oct 1991) and completed phase 1 in Oct 1991 with a 40,000 m2 terminal, 36 stands and 240,000 m2 freight apron, opening as an international port in Feb 1992."
+  date: { value: "1991-10", precision: month }
+  geography: "Huangtian, Bao'an, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.photo.1991.stock_buying_rush"
+  source: "phase2_commons_1991_stock_rush"
+  locator: "Whole frame & Commons caption"
+  quote: "图为1990年代在深圳，人们疯狂抢购股票的情景。"
+  summary: "1991 public-domain photo documents crowds rushing to buy shares outside a white-tiled low-rise building apron alongside security officers—visual evidence for both 1991 streetscape aprons and the stock-fever narrative beat."
+  date: { value: "1991", precision: year }
+  geography: "Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"
+
+- id: "phase2.narrative.huangtian_airport_groundbreaking"
+  source: "phase2_wikipedia_baoan_airport"
+  locator: "历史沿革"
+  quote: "1988年尾，深圳機場動工興建，並於12月28日舉行奠基儀式"
+  value_raw: "3400米"
+  value: 3400
+  unit: "m"
+  summary: "Huangtian Airport held its groundbreaking on 28 Dec 1988 on an 11 km2 site (¥980M phase 1, 3,400x45 m runway 15/33); note internal page conflict between Oct 12 (infobox/history) and Oct 21 (lead) 1991 opening dates."
+  date: { value: "1988-12-28", precision: day }
+  geography: "Huangtian, Bao'an, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:szbaike-browser-deepseek-intake"

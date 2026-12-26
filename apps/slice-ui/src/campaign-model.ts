@@ -1,8 +1,9 @@
 import type { Entrance } from './entrances.js';
 import * as T from 'three';
-import { cellsOfRuns, parkCells, isFormable, liveOrder, playableAreaOf, type Slice, type WorksOrder } from '@sz/sim-core';
+import { cellsOfRuns, landCoverAt, parkCells, isFormable, liveOrder, playableAreaOf, type GameState, type Slice, type WorksOrder } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene, SliceMap } from './map.js';
+import type { CityPresentation } from './campaign-presentation.js';
 import { drawReview } from './scene.js';
 import { powerView, USE_COLOR } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
@@ -38,15 +39,16 @@ class Facades {
   indices: number[] = [];
   tint = new T.Color();
 
-  finish(group: T.Group) {
+  finish(group: T.Group, material: T.Material, shadow = true) {
     if (!this.indices.length) return;
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
     geometry.setIndex(this.indices);
     geometry.computeVertexNormals();
-    const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
-    mesh.castShadow = mesh.receiveShadow = true;
+    const mesh = new T.Mesh(geometry, material);
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
     group.add(mesh);
   }
 }
@@ -66,7 +68,7 @@ function plinth(kit: Kit, x: number, z: number, w: number, d: number, yaw: numbe
   return level;
 }
 
-function silhouette(kit: Kit, faces: Facades, p: LivePlot, level: number) {
+function silhouette(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, level: number, far: boolean, scale: number) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -78,53 +80,74 @@ function silhouette(kit: Kit, faces: Facades, p: LivePlot, level: number) {
     }
     return;
   }
-  kit.box(walls[p.palette]!, x, h / 2, z, w, h, d, -p.yaw);
+  kit.wall(walls[p.palette]!, x, h / 2, z, w, h, d, -p.yaw);
   const terrace = p.roof === 'terrace', tile = terrace ? '#aaa28f' : tiles[p.palette]!;
-  function face(color: string, ...xyz: number[]) {
-    const base = faces.positions.length / 3, tint = faces.tint.set(color);
+  function face(target: Facades, color: string, ...xyz: number[]) {
+    const base = target.positions.length / 3, tint = target.tint.set(color);
     for (let i = 0; i < xyz.length; i += 3) {
       const a = xyz[i]!, b = xyz[i + 2]!;
-      faces.positions.push(x + c * a - s * b, level + xyz[i + 1]!, z + s * a + c * b);
-      faces.colors.push(tint.r, tint.g, tint.b);
+      target.positions.push(x + c * a - s * b, level + xyz[i + 1]!, z + s * a + c * b);
+      target.colors.push(tint.r, tint.g, tint.b);
     }
-    faces.indices.push(base, base + 1, base + 2);
-    if (xyz.length === 12) faces.indices.push(base, base + 2, base + 3);
+    target.indices.push(base, base + 1, base + 2);
+    if (xyz.length === 12) target.indices.push(base, base + 2, base + 3);
   }
-  if (terrace) kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
-  else {
+  if (terrace) {
+    if (far) kit.cap(tile, x, h + .04, z, w + .6, d + .6, -p.yaw);
+    else kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
+  } else {
     const a = w / 2 + .36, b = d / 2 + .35, lean = p.roof === 'lean';
     const ridge = lean ? -b : 0;
     const top = h + (lean ? Math.min(1.6, d * .17) : Math.min(2.6, d * (p.roof === 'monitor' ? .12 : .23)));
-    face(tile, -a, top, ridge, -a, h, b, a, h, b, a, top, ridge);
-    if (lean) face(tile, a, h, -b, -a, h, -b, -a, top, -b, a, top, -b);
-    else face(tile, a, top, 0, a, h, -b, -a, h, -b, -a, top, 0);
+    face(faces, tile, -a, top, ridge, -a, h, b, a, h, b, a, top, ridge);
+    if (lean) face(faces, tile, a, h, -b, -a, h, -b, -a, top, -b, a, top, -b);
+    else face(faces, tile, a, top, 0, a, h, -b, -a, h, -b, -a, top, 0);
     for (const sign of [-1, 1]) {
       const end = sign * w / 2;
-      face(walls[p.palette]!, end, h, sign * b, end, h, -sign * b, end, top, ridge);
+      face(faces, walls[p.palette]!, end, h, sign * b, end, h, -sign * b, end, top, ridge);
     }
     if (p.roof === 'monitor') kit.box('#46565a', x, top + .35, z, w * .82, 1.2, 1.5, -p.yaw);
   }
-  const floors = Math.max(1, Math.round(h / 3.3));
-  for (let i = 0; i < floors; i++) {
-    const y = (i + .55) * h / floors;
-    for (const sign of [-1, 1]) for (const bay of [-.22, .22]) {
-      const front = sign * (d / 2 + .09), side = sign * (w / 2 + .09);
-      const l = w * bay - sign * .96, r = w * bay + sign * .96;
-      const m = d * bay + sign * .89, n = d * bay - sign * .89;
-      face('#394647', l, y - .57, front, r, y - .57, front, r, y + .57, front, l, y + .57, front);
-      face('#526061', side, y - .53, m, side, y - .53, n, side, y + .53, n, side, y + .53, m);
+  const frontSign = -s * eye[0] + c * eye[2] > 0 ? 1 : -1;
+  const sideSign = c * eye[0] + s * eye[2] > 0 ? 1 : -1;
+  const front = frontSign * (d / 2 + .09), side = sideSign * (w / 2 + .09);
+  if (!far) {
+    const floors = Math.max(1, Math.round(h / 3.3));
+    for (let i = 0; i < floors; i++) {
+      const y = (i + .55) * h / floors;
+      for (const bay of [-.22, .22]) {
+        const l = w * bay - frontSign * .96, r = w * bay + frontSign * .96;
+        const m = d * bay + sideSign * .89, n = d * bay - sideSign * .89;
+        face(openings, '#394647', l, y - .57, front, r, y - .57, front, r, y + .57, front, l, y + .57, front);
+        face(openings, '#526061', side, y - .53, m, side, y - .53, n, side, y + .53, n, side, y + .53, m);
+      }
+    }
+  } else if (h * scale >= 6) {
+    // At default zoom (1.24 px/m), keep inexpensive horizontal storefront/window bands on
+    // readable façades while preserving far-zoom savings on tiny distant buildings.
+    if (w * scale >= 12) {
+      const l = -frontSign * w * .38, r = frontSign * w * .38;
+      const bands = h >= 8 && h * scale >= 11 ? [h * .28, h * .68] : [h * .52];
+      for (const y of bands) {
+        face(openings, '#394647', l, y - .58, front, r, y - .58, front, r, y + .58, front, l, y + .58, front);
+      }
+    }
+    if (d * scale >= 11) {
+      const m = sideSign * d * .35, n = -sideSign * d * .35, y = h * .55;
+      face(openings, '#526061', side, y - .55, m, side, y - .55, n, side, y + .55, n, side, y + .55, m);
     }
   }
   if ((layout.key & 6) === 2 || p.roof === 'lean' || p.roof === 'monitor') {
     const front = d / 2;
-    face('#526d67', -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
+    face(faces, '#526d67', -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
       w * .42, 2.2, front + 1.6, w * .42, 2.6, front);
   }
   if (p.stage === 'extended') {
     const a = p.width * (layout.court - layout.x), b = d / 2 - p.depth * layout.annex / 2 + .46;
     const rise = Math.min(3.6, h * .68);
-    kit.box('#b49579', x + c * a - s * b, rise / 2, z + s * a + c * b, p.width * .205, rise, p.depth * layout.annex, -p.yaw);
-    kit.box('#77807b', x + c * a - s * b, rise + .24, z + s * a + c * b, p.width * .25, .48, p.depth * layout.annex + .44, -p.yaw);
+    kit.wall('#b49579', x + c * a - s * b, rise / 2, z + s * a + c * b, p.width * .205, rise, p.depth * layout.annex, -p.yaw);
+    if (far) kit.cap('#77807b', x + c * a - s * b, rise + .04, z + s * a + c * b, p.width * .25, p.depth * layout.annex + .44, -p.yaw);
+    else kit.box('#77807b', x + c * a - s * b, rise + .24, z + s * a + c * b, p.width * .25, .48, p.depth * layout.annex + .44, -p.yaw);
   }
 }
 
@@ -450,16 +473,19 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
-  const faces = new Facades();
+  const faces = new Facades(), openings = new Facades();
   const levels = new Map<LivePlot, number>();
+  const far = lod.band === 'far';
   for (const p of plots) {
-    const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, lod.band === 'far' ? 1.8 : .5);
+    const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
     levels.set(p, level);
-    if (p.form) tall(kit, faces, p, level);
-    else if (!near.has(p)) silhouette(kit, faces, p, level);
+    if (p.form) tall(kit, openings, p, level);
+    else if (!near.has(p)) silhouette(kit, faces, openings, p, level, far, lod.scale);
   }
   kit.sit(null);
-  faces.finish(model);
+  const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+  faces.finish(model, facadeMat, true);
+  openings.finish(model, facadeMat, false);
   return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)), fabricModel([...near], p => levels.get(p)!), trees.finish(), houseModel(city.houses, lod));
 }
 
@@ -507,23 +533,109 @@ class Ink {
   }
 }
 
+export interface InkPresentation {
+  mode: CityPresentation;
+  showZones: boolean;
+}
+
+const ZONE_IDS = new WeakMap<GameState, Map<number, number>>();
+function zoneIdsOf(state: GameState): Map<number, number> {
+  let map = ZONE_IDS.get(state);
+  if (!map) {
+    map = new Map();
+    for (const z of state.zones) for (const c of cellsOfRuns(z.runs, state.grid)) map.set(c, z.id);
+    ZONE_IDS.set(state, map);
+  }
+  return map;
+}
+
+/**
+ * Plan perimeter edges in world metres, emitted once wherever zone IDs differ (including adjacent
+ * zones of the same use and edges against unzoned or excluded land). Consults neighbours outside
+ * the visible board so shared borders never appear or drop across the board edge.
+ */
+export function planPerimeterEdges(
+  state: GameState,
+  visibleCells: ReadonlySet<number>,
+  excluded: ReadonlySet<number>,
+): { a: Pair; b: Pair }[] {
+  const zoneAt = zoneIdsOf(state), { width: W, height: H } = state.grid;
+  const owner = (c: number) => (excluded.has(c) ? undefined : zoneAt.get(c));
+  const out: { a: Pair; b: Pair }[] = [];
+  for (const cell of visibleCells) {
+    const id = owner(cell);
+    if (id === undefined) continue;
+    const col = cell % W, row = Math.floor(cell / W);
+    const [x, z] = planToWorld(cellCentrePlan(col, row), size);
+    const sides: readonly [number, Pair, Pair][] = [
+      [row > 0 ? cell - W : -1, [x - 50, z - 50], [x + 50, z - 50]],
+      [row + 1 < H ? cell + W : -1, [x - 50, z + 50], [x + 50, z + 50]],
+      [col > 0 ? cell - 1 : -1, [x - 50, z - 50], [x - 50, z + 50]],
+      [col + 1 < W ? cell + 1 : -1, [x + 50, z - 50], [x + 50, z + 50]],
+    ];
+    for (const [nb, a, b] of sides) {
+      const nid = nb >= 0 ? owner(nb) : undefined;
+      if (nid === id) continue;
+      // Draw shared borders between two visible zones once (from the smaller cell index).
+      if (nid !== undefined && visibleCells.has(nb) && cell > nb) continue;
+      out.push({ a, b });
+    }
+  }
+  return out;
+}
+
+const isSimWater = (cover: NonNullable<Slice['tick']['landcover']>, c: number) => {
+  const k = landCoverAt(cover, c);
+  return k === 'water' || k === 'pond';
+};
+
 export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: boolean, zoning: boolean,
-  ghost: Parameters<SliceMap['setGhost']>[0]) {
+  ghost: Parameters<SliceMap['setGhost']>[0], lod?: CampaignLod,
+  presentation: InkPresentation = { mode: 'planning', showZones: true }) {
   const pen = new Ink(), wash = new Ink(true), cover = landNow(sc.state, slice);
+  const { width: W, height: H } = sc.state.grid;
   // Public places and schools are drawn as what they are, so the plain land-use colour would only veil them.
   const drawn = new Set([...sc.structures.filter(x => x.kind === 'facility').map(x => x.cell),
     ...sc.state.zones.filter(z => z.protected && (z.use === 'park' || z.use === 'civic')).flatMap(z => cellsOfRuns(z.runs, sc.state.grid)), ...parkCells(sc.state)]);
   const landUse = (px: Uint8ClampedArray, p: number) => Object.values(USE_COLOR).some(c => c.every((v, i) => px[p + i] === v));
+  const visibleGround = new Set<number>();
+  const showWash = presentation.mode === 'planning';
   for (const cell of cells) {
     const [x, z] = centre(sc, cell), p = cell * 4;
+    if (lod && !lod.includes([x, z], size / Math.SQRT2)) continue;
     // Marks ignore depth so roofs never cover them; the area wash stays on the ground. Ground behind a ridge must not show through.
     if (behindRidge(x, z)) continue;
-    const px = sc.overlay;
-    if (px?.[p + 3] && !(drawn.has(cell) && landUse(px, p))) wash.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
-      [x - 50, z], [x + 50, z], 100, px[p + 3]! / 480);
+    visibleGround.add(cell);
+    if (showWash) {
+      if (presentation.showZones) {
+        const a = sc.zones[p + 3]!;
+        if (a && !drawn.has(cell)) {
+          wash.line((sc.zones[p]! << 16) | (sc.zones[p + 1]! << 8) | sc.zones[p + 2]!,
+            [x - 50, z], [x + 50, z], 100, .12 + a / 480);
+        }
+      } else {
+        const px = sc.overlay;
+        if (px?.[p + 3] && !(drawn.has(cell) && landUse(px, p))) {
+          wash.line((px[p]! << 16) | (px[p + 1]! << 8) | px[p + 2]!,
+            [x - 50, z], [x + 50, z], 100, px[p + 3]! / 480);
+        }
+      }
+    }
     if (draw || zoning) {
       pen.line(ink, [x - 50, z - 50], [x + 50, z - 50], 1.2, .4);
       pen.line(ink, [x - 50, z - 50], [x - 50, z + 50], 1.2, .4);
+      if (cover && isSimWater(cover, cell)) {
+        const col = cell % W, row = Math.floor(cell / W);
+        const edges: readonly [number, Pair, Pair][] = [
+          [row > 0 ? cell - W : -1, [x - 50, z - 50], [x + 50, z - 50]],
+          [row + 1 < H ? cell + W : -1, [x - 50, z + 50], [x + 50, z + 50]],
+          [col > 0 ? cell - 1 : -1, [x - 50, z - 50], [x - 50, z + 50]],
+          [col + 1 < W ? cell + 1 : -1, [x + 50, z - 50], [x + 50, z + 50]],
+        ];
+        for (const [nb, a, b] of edges) {
+          if (nb < 0 || !isSimWater(cover, nb)) wash.line('#304f40', a, b, 3.2, .85);
+        }
+      }
     }
     if (zoning && cover && !isFormable(cover, cell)) {
       for (const side of [-1, 1]) pen.line('#8e3029', [x - 23, z + side * 23], [x + 23, z - side * 23], 4, .7);
@@ -539,6 +651,26 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
       const from = planToWorld(a, size), to = planToWorld(b, size), at = (t: number): Pair => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
       pen.line('#f3ecd8', at(.2), at(.8), 9, .8);
       pen.line('#563468', at(.2), at(.8), 5);
+    }
+  }
+  if (showWash && presentation.showZones) {
+    for (const { a, b } of planPerimeterEdges(sc.state, visibleGround, drawn)) {
+      wash.line('#563a32', a, b, 2.8, .78);
+    }
+  }
+  for (const bus of sc.buses) {
+    const seq = bus.path ?? bus.stops;
+    for (let i = 1; i < seq.length; i++) {
+      const a = seq[i - 1]!, b = seq[i]!;
+      if (!cells.has(a) && !cells.has(b)) continue;
+      const pa = centre(sc, a), pb = centre(sc, b);
+      pen.line('#fffcf0', pa, pb, 7, .92);
+      pen.line(bus.color, pa, pb, 4, .95);
+    }
+    for (const stop of bus.stops) if (cells.has(stop)) {
+      const p = centre(sc, stop);
+      pen.frame(p, 16, '#fffcf0', 6);
+      pen.frame(p, 16, bus.color, 3.5);
     }
   }
   function progress(cell: number, fraction: number, order?: WorksOrder) {

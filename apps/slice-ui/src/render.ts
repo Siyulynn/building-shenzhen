@@ -26,6 +26,7 @@ import { saleOffer } from './sell-land.js';
 import { densityChoices, densityQuote, groundOffers, queuedFor, sameUse, useChoices, useQuote, worksOn } from './change-block.js';
 import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
+import type { CityPresentation } from './campaign-presentation.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
   commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
@@ -37,11 +38,15 @@ import {
   neighbourLabel,
 } from './views.js';
 import { groundLabel } from './land-now.js';
+import { drawerPlaces, NO_FILTERS, renderNamedPlaces, type PlacesUi } from './places-view.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
 export interface UiState {
   subject?: 'city' | 'land' | 'net' | 'area';
   layer: OverlayLayer;
+  cityView: CityPresentation;                  // campaign-3d.md §2: session-local 3D preference, initially City
+  cityHintSeen?: boolean;                      // campaign-3d.md §2: one-time contextual hint on first 3D use
+  inspectorLayer?: OverlayLayer | null;        // optional layer required while an inspector row is focused
   tool: Tool;
   reviewMode?: boolean;
   opts: ToolOptions;
@@ -72,11 +77,12 @@ export interface UiState {
   powerBuyKw?: number;                         // Track 3: manual power purchase slider value
   creditDrawAmt?: number;                      // Track 3: construction credit draw slider value
   repayAmt?: number;                           // Track 3: loan repayment slider value
+  places: PlacesUi;                            // the register of named places: its filters and the way back
 }
 export const initialUi = (slice: Slice): UiState => ({
-  subject: 'city', layer: 'land_use', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
+  subject: 'city', layer: 'land_use', cityView: 'city', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
   tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
-  scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
+  places: NO_FILTERS, scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
 /** Everything a screen reads. */
@@ -84,6 +90,7 @@ export interface View {
   readonly slice: Slice; readonly x: Session; readonly ui: Readonly<UiState>; readonly lang: Lang;
   readonly selectedSite?: StartSite | undefined;
   readonly historical?: import('./views.js').HistoricalPlan | undefined;   // the plan in force, the chapter's or the picked one
+  readonly placesHeld?: boolean;               // a draft is open, so the register may not move the map
 }
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -188,6 +195,63 @@ export function renderCue(v: View): string {
     return `<div class="cue${b.low ? ' low' : ''}"><b>${t(S.CUE[k]!)}</b>${bar(b.level)}
       <span class="tip">${b.inputs.map((i) => t(i.label)).join('<br>')}${b.low ? `<br><em>${t(S.T.low)}</em>` : ''}</span></div>`;
   }).join('');
+}
+
+/** Shared layer swatch HTML for 2D and 3D Planning legends (campaign-3d.md §2). */
+export function renderLayerDetail(layer: OverlayLayer, lang: Lang): string {
+  const t = tx(lang), tr = (en: string, zh: string) => lang === 'zh' ? zh : en;
+  const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
+  const rgb = (color: readonly number[]) => `rgba(${color.slice(0, 3).join(',')},.75)`;
+  const shades = (colors: Record<string, readonly number[]>, labels: Readonly<Record<string, L>>) =>
+    Object.entries(colors).map(([k, c]) => sample(rgb(c), t(labels[k]!))).join('');
+  switch (layer) {
+    case 'land_use': return `<b>${t(S.T.zoneKey)}</b>
+      ${(['industrial', 'residential', 'commercial', 'park', 'civic'] as const).map((k) => sample(rgb(USE_COLOR[k]!), t(S.LAND_USE[k]!))).join('')}
+      <div><i class="sw zone-edge"></i>${t(S.CITY_VIEW.zoneOutline)}</div>`;
+    case 'land_cover': return shades(LAND_COVER_COLOR, S.LAND_COVER);
+    case 'ground_1987': return `${shades(GROUND_COLOR, S.GROUND)}<div class="muted">${t(S.GROUND_NOTE)}</div>`;
+    case 'held': return shades(RUNG_COLOR, S.RUNG);
+    case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
+    case 'network': return sample('linear-gradient(to right,#1e6ed2,#8cdcff)', tr('Shallow to deep frontage', '临路由近至远')) + sample('#be141e', tr('No frontage', '不临路'));
+    case 'traffic': return shades(TRAFFIC_COLOR, S.TRAFFIC);
+    case 'utilities':
+    case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
+    case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
+    case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture':
+      return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Well served to unserved', '服务充足至没有服务'));
+    case 'illegal':
+    case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));
+    case 'buildable': return sample('rgba(150,190,120,.75)', tr('Formable', '可平整')) + sample('rgba(60,200,120,.85)', t(S.WORK_STAGE.serviced!));
+    case 'areas': return sample('rgba(255,236,120,.65)', t(S.T.playableArea)) + sample('rgba(200,150,80,.65)', t(S.T.cardOnlyArea));
+    default: return '';
+  }
+}
+
+/** 3D layer selector shared by City and Planning Key panels so keyboard focus never drops across layer switches. */
+export function renderCityLayerSelect(
+  layer: OverlayLayer, showZones: boolean, preference: CityPresentation, lang: Lang, forced = false,
+): string {
+  const t = tx(lang), active: OverlayLayer = showZones ? 'land_use' : layer;
+  const baseLabel = preference === 'planning' || forced ? S.CITY_VIEW.planLayer : S.CITY_VIEW.cityNoOverlay;
+  const groups: readonly [L, readonly OverlayLayer[]][] = [
+    [S.CITY_VIEW.onSite, ['stages', 'land_cover', 'buildable', 'ground_1987']],
+    [S.CITY_VIEW.infrastructure, ['network', 'utilities', 'traffic', 'held', 'demand']],
+    [S.CITY_VIEW.districts, ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal']],
+  ];
+  return `<label class="city-layer-pick">${t(S.T.overlay)} <select data-ui="layer"${forced ? ' disabled' : ''}>
+    <option value="land_use" ${active === 'land_use' ? 'selected' : ''}>${t(baseLabel)}</option>
+    ${groups.map(([label, list]) => `<optgroup label="${t(label)}">${list.map((l) =>
+      `<option value="${l}" ${active === l ? 'selected' : ''}>${t(S.OVERLAYS[l]!)}</option>`).join('')}</optgroup>`).join('')}
+  </select></label>`;
+}
+
+/** 3D Planning active legend swatches (shown only in Planning mode, hidden in City mode; campaign-3d.md §2). */
+export function renderCityPlanningLegend(layer: OverlayLayer, showZones: boolean, building: boolean, lang: Lang): string {
+  const t = tx(lang), active: OverlayLayer = showZones ? 'land_use' : layer;
+  return `<div class="key city-plan-key">
+    ${renderLayerDetail(active, lang)}
+    ${building ? `<div><i class="sw water-edge"></i>${t(S.CITY_VIEW.waterBoundary)}</div>` : ''}
+  </div>`;
 }
 
 /** The overlay switcher (top right): the dropdown, the map controls and the key (R11.1). */
@@ -833,11 +897,12 @@ export function renderInspector(v: View): string {
     ${c.villageArea !== undefined ? `<button data-act="villageOpen" data-area="${c.villageArea}">${t(S.T.villageDecide)}</button>` : ''}
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
-  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x);
+  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x),
+    places = renderNamedPlaces(v, c.y * x.state.grid.width + c.x);
   const neighbour = neighbourView(x.state, slice, c.y * x.state.grid.width + c.x);
-  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
-  return block ? `${close}${renderBlock(v, block)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
-    : `${close}<h3>${title}</h3>${onPlan}${cell}`;
+  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
+  return block ? `${close}${renderBlock(v, block)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
+    : `${close}<h3>${title}</h3>${onPlan}${places}${cell}`;
 }
 
 /** semi-independent-zones.md §7: who runs it, what it has built, and what it needs from the city. */
@@ -1664,8 +1729,8 @@ export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) =>
 export function renderDrawer(v: View): string {
   const d = v.ui.drawer;
   if (!d) return '';
-  const title = d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
-  const body = d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
+  const title = d === 'places' ? tx(v.lang)(S.PLACES.register) : d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
+  const body = d === 'places' ? drawerPlaces(v) : d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
   return `<div class="drawer-head"><h2>${title}</h2>${closeBtn(v.lang, 'closeDrawer')}</div><div class="drawer-body">${body}</div>`;
 }
 export { DRAWERS };

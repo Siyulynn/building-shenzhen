@@ -1,0 +1,15 @@
+id: "szbaike_2022_hubei_village"
+title: "湖贝村"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/humanity/village/2022-03-20/1614.html", date: "2022-03-20" }
+url: "http://szbaike.com/humanity/village/2022-03-20/1614.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1614.html", sha256: "60cf909c647f5160bd8cb8466f539f186716961c0519848888428167cdf91418" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on Hubei Village, its area, population and Dongmen Market. Local HTML copy
+  under data/raw/szbaike/articles/1614.html. Tier D because the carrier is a secondary compilation,
+  not a primary document.
