@@ -1,0 +1,9 @@
+id: "conflict.phase2.oct.area"
+subject: "The size of Overseas Chinese Town in 1985"
+claims:
+  - "phase2.event.oct_founding.1985"
+  - "phase2.oct.self_rule_model.1985"
+diagnosis: "4.8 square kilometres in company and press accounts, about 5 in the planner's interview. An essay (phase2_jinxinyi_2021_parks) gives 5.1 as confirmed and says the 4.8 included 0.7 meant for a university."
+resolution:
+  encyclopedia: "Use 4.8 as the approved figure and call the edge approximate."
+status: "open"
