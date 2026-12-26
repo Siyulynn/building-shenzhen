@@ -44,10 +44,10 @@ describe('over a whole run', () => {
     }
   });
   it('changes nothing else: the same run without needs ends in the same city', () => {
-    const { felt: _t, ...traffic } = P.traffic!, { feedback: _f, ...off } = { ...P, traffic }, { needs: _needs, ...rest } = off;      // shown only, with §17 off
+    const { felt: _t, ...traffic } = P.traffic!, { feedback: _f, needs: _needs, ...rest } = { ...P, traffic };      // shown only, with §17 and the old schools' bills off
     const bare = (s: GameState) => { const x = cloneState(s); delete x.needs; delete x.traffic; delete x.history.readings?.servedPupils;   // no needs, no journeys or places counted at school or the clinic
       for (const g of x.pops) { delete g.needs; g.mood = 0; } for (const a of x.areas) a.serviceGap = 0; return x; };
-    expect(bare(play(rest, 8).final)).toEqual(bare(play(off, 8).final));
+    expect(bare(play(rest, 8).final)).toEqual(bare(play({ ...rest, needs: { ...N, old_schools: undefined } }, 8).final));
   });
   it('starts close to rest and falls as the city outgrows the services of 1979', () => {
     const mood = (s: GameState) => { const gs = s.pops.filter((g) => g.kind === 'villager'); return gs.reduce((n, g) => n + g.mood * g.size, 0) / gs.reduce((n, g) => n + g.size, 0); };
@@ -122,6 +122,46 @@ describe('what a building can do', () => {
     b.fiscal.austerity = 0.2;
     judge(a); judge(b);
     expect(town(b).needs!.health).toBeLessThan(town(a).needs!.health!);
+  });
+});
+
+describe('the opening services', () => {
+  const yearLater = () => {
+    const s = createInitialState(slice.init);
+    judge(s);
+    s.date = s.scenario.start + 12;
+    return s;
+  };
+
+  it('schools take in more each year while children go without, up to their full size, and the city pays', () => {
+    const s = yearLater(), x = s.needs!.start[0]!, first = x.school, bills = s.fiscal.obligations.length;
+    judge(s);
+    expect(x.school).toBe(Math.round(first * (1 + N.old_schools!.growth_year)));
+    expect(s.fiscal.obligations.length).toBeGreaterThan(bills);
+    for (let k = 2; k < 30; k++) { s.date += 12; judge(s); }
+    expect(x.school).toBeLessThanOrEqual(Math.round(first * N.old_schools!.full));
+  });
+
+  it('schools stay as they are where every child has a place, and between the yearly steps', () => {
+    const s = yearLater();
+    for (const a of s.areas) a.facilities.schoolPlaces += 50_000;
+    const before = s.needs!.start.map((x) => x.school);
+    judge(s);
+    expect(s.needs!.start.map((x) => x.school)).toEqual(before);
+    for (const a of s.areas) a.facilities.schoolPlaces = 0;
+    s.date += 1;
+    judge(s);
+    expect(s.needs!.start.map((x) => x.school)).toEqual(before);
+  });
+
+  it('come with an area that joins the city later', () => {
+    const s = createInitialState(slice.init), late = s.areas.find((a) => a.access === 'playable' && s.pops.some((g) => g.area === a.id && g.size > 0))!;
+    late.access = 'closed';
+    judge(s);
+    expect(s.needs!.start.some((x) => x.area === late.id)).toBe(false);
+    late.access = 'playable';
+    judge(s);
+    expect(s.needs!.start.find((x) => x.area === late.id)!.school).toBeGreaterThan(0);
   });
 });
 

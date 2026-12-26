@@ -135,7 +135,7 @@ export function statistics(p?: SliceParams, network?: StartNetwork, gateways?: r
       }
       for (const g of gateways) if (gatewayOpen(s, g)) for (const d of ['in', 'out']) {
         const k = `${g.id}:${d}`, row = fu[k] ?? (fu[k] = h.months.slice(0, -1).map(() => 0));
-        row.push(Math.round(unmet.get(k) ?? 0));
+        row.push(Math.round(unmet.get(k) ?? 0) || 0);              // never -0, which a save would turn into 0
       }
     }
   };
