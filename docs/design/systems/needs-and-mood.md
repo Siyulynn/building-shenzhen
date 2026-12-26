@@ -226,6 +226,7 @@ opening savings + income = rent + basic food + money home + other spending + clo
 ```
 
 1. **Income:** wages, rations and subsidies, and for villagers the rent that tenants really paid, less upkeep.
+   - **Money beside the pay (2026-12-26).** From 1985 townspeople and skilled families get either the rations or a share on top of their pay, whichever is more: whole income is 1.22 times pay in 1985 and 1.35 times in 1990, evenly between, and 1.35 after (`beside_pay` in `content/slice/prices.yaml`). Pensions, savings, side work and gifts are in it, unsplit. The multiples are the *national* survey's total income over all the work unit paid. Shenzhen's own share is an inference: one official article puts wages at 90.8% of its registered households' income in 1985, which would be about 1.1. The money comes from outside the city's budget, and nobody in the game pays it.
 2. **Rent, then basic food, then money home,** each paid as far as the money goes. What is missing is recorded as `unpaid` and `hungry`; savings never go below zero.
 3. **The rest:** opening savings are kept, except a share released to soften a fall below last month's level. Of new money, `save_share` is saved and the rest is spent.
 4. Newcomers bring no savings, and whoever leaves takes a share of the group's.

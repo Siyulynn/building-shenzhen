@@ -163,6 +163,8 @@ export interface FeedbackParams {
 }
 /** One dated year of building prices, as a multiple of the year before. */
 export interface BuildYear { from: YM; building: number }
+/** In this month a town family's whole income is `times` its pay; between two of these it changes evenly (needs-and-mood.md §14). */
+export interface BesidePay { from: YM; times: number }
 /** From this month a new family flat takes `times` the opening's floor a person (needs-and-mood.md §4). */
 export interface FlatSize { from: YM; times: number }
 /** One dated year of prices: how many times dearer each kind is at its end than at its start. */
@@ -171,6 +173,7 @@ export interface LivingParams {
   scale: { first: number; step: number };       // yuan a person a month at opening prices for level 1, and how much more each level costs
   baskets: { level: number; shares: Record<SpendingKind, number> }[];   // what people at a level spend on, by rising level
   price_growth_month: Record<SpendingKind, number>;
+  beside_pay?: readonly BesidePay[];            // needs-and-mood.md §14: compiled from content/slice/prices.yaml, never in params
   price_years?: readonly PriceYear[];           // chapters.md §4: compiled from content/slice/prices.yaml, never in params
   food_min: number;                             // yuan of basic food a person a month, at opening prices
   in_kind: Record<PopKind, number>;             // yuan a person a month from rations and subsidies; follows food prices

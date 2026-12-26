@@ -3,9 +3,9 @@
  * 1 to 30 scale its money buys, and the level its people have come to expect. What it changes is in
  * feedback.ts. Money here is in fen, whole numbers, so every month balances exactly.
  */
-import { SECTORS, isMigrant } from './enums.js';
-import { SPENDING, type LivingParams, type BuildYear, type FlatSize, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
-import { parseYM } from './ym.js';
+import { SECTORS, isMigrant, type PopKind } from './enums.js';
+import { SPENDING, type LivingParams, type BesidePay, type BuildYear, type FlatSize, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
+import { parseYM, type YM } from './ym.js';
 import { largestRemainder } from './round.js';
 import { m2ByArchetype } from './systems/common.js';
 import type { GameState, MonthBudget, PopGroup } from './state.js';
@@ -83,11 +83,13 @@ export function settleMonth(x: { opening: number; income: number; rent: number; 
     unpaid: x.rent - rent, hungry: x.food - food };
 }
 
+const isTown = (k: PopKind) => k === 'urban_resident' || k === 'skilled';
+
 /** The month's budgets, levels and expectations. No draws. */
 export const judgeLiving = (p: SliceParams) => (ctx: TickContext): void => {
   const L = p.living, s = ctx.state;
   if (!L) return;
-  const fen = (yuan: number) => Math.round(yuan * FEN), foodPrice = priceOf(s, L, 'food');
+  const fen = (yuan: number) => Math.round(yuan * FEN), foodPrice = priceOf(s, L, 'food'), beside = besidePay(s.date, L.beside_pay);
   for (const g of s.pops) if (g.size === 0 || g.kind === 'hk_manager') delete g.living;
   // people who only came this month have not been through the job market yet
   const judged = s.pops.filter((g) => g.size > 0 && g.kind !== 'hk_manager' && g.underSix[0] < g.size);
@@ -97,7 +99,9 @@ export const judgeLiving = (p: SliceParams) => (ctx: TickContext): void => {
     // newcomers bring nothing, and whoever left took their share of the savings
     const opening = was ? Math.floor(was.month.closing * Math.min(1, (g.size - came) / was.size)) : 0;
     const pay = fen(jobsOf(g) * g.wage);
-    const month = settleMonth({ opening, rent, income: pay + dividend + fen(g.size * L.in_kind[g.kind] * foodPrice),
+    // town families have more than their pay: rations, and in later years whatever else the work unit, pensions and savings bring
+    const more = Math.max(fen(g.size * L.in_kind[g.kind] * foodPrice), isTown(g.kind) ? Math.round(pay * (beside - 1)) : 0);
+    const month = settleMonth({ opening, rent, income: pay + dividend + more,
       food: fen(g.size * L.food_min * foodPrice), home: Math.floor(pay * L.sent_home[g.kind]),
       usual: was ? fen(g.size * costOf(was.level, L) * pricesAt(s, L, was.level)) : 0 }, L);
     const spare = month.income + Math.max(0, month.opening - month.closing) - month.rent - month.home;
@@ -155,6 +159,24 @@ export function compileFlatSizes(raw: unknown): FlatSize[] {
     out.push({ from: years[i]!.from, times: m2 / first });
   });
   return out;
+}
+
+/** The same file's `beside_pay`: a town family's whole income as a multiple of its pay, in the years that have a figure. */
+export function compileBesidePay(raw: unknown): BesidePay[] {
+  const years = compilePrices(raw);
+  return (raw as Record<string, unknown>[]).flatMap((r, i) => {
+    const times = r.beside_pay;
+    if (times === undefined) return [];
+    if (typeof times !== 'number' || !(times >= 1 && Number.isFinite(times))) throw new Error(`prices[${i}]: beside_pay must be at least 1`);
+    return [{ from: years[i]!.from, times }];
+  });
+}
+
+/** What a yuan of pay stands for in a town family's income this month: 1 before the first figure, even steps between two, the last one after. */
+export function besidePay(date: YM, rows: readonly BesidePay[] | undefined): number {
+  const past = (rows ?? []).filter((x) => x.from <= date).at(-1), next = (rows ?? []).find((x) => x.from > date);
+  if (!past) return 1;
+  return next ? past.times + ((next.times - past.times) * (date - past.from)) / (next.from - past.from) : past.times;
 }
 
 /** content/slice/prices.yaml, compiled: each year's index (previous year = 100) as a multiple, in date order. */
