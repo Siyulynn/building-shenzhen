@@ -1938,4 +1938,20 @@ The average gap over all rows falls from 15.3 to 13.3 on seed 1 and from 15.2 to
 
 **Tried and dropped.** 30% cut the 1991 city by about 11%. 45% with the bridge inside the budget never built the bridge. 35% cost people and gave nothing more in 1991.
 
-**Still off.** Every year from 1984 to 1991 stays 20 to 75% above the record. Part of that may be how it is counted. The game counts works paid with a bank loan when they are built, and the repayments again later. Leaving out the loan-paid works, 1988 is 106% and 1991 110%. Whether the yearbook's budget spending includes such works has not been checked, so the measure is unchanged.
+**Still off.** Every year from 1984 to 1991 stays 20 to 75% above the record. Part of that may be how it is counted. The game counts works paid with a bank loan when they are built, and the repayments again later. Leaving out the loan-paid works, 1988 is 106% and 1991 110%. The next section settles that.
+
+## Loan-paid works leave the spending row (2026-12-26)
+
+**What was wrong.** The drift report and the History panel counted a loan-paid work when it was built and again as it was repaid. The record's budget spending very likely leaves such works out; the evidence and its limits are in `docs/design/systems/drift-report.md`. Only the measure changes. No rule, script, golden run or save does.
+
+Spending over revenue, historical script, seed 1:
+
+| | 1979 | 1980 | 1981 | 1982 | 1983 | 1984 | 1985 | 1986 | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Record | 1.73 | 1.32 | 0.96 | 0.96 | 0.96 | 0.95 | 0.93 | 0.92 | 0.80 | 0.76 | 0.76 | 0.91 | 0.89 |
+| Before | 1.40 | 1.27 | 1.16 | 1.52 | 1.20 | 1.21 | 1.20 | 1.23 | 1.16 | 1.31 | 1.26 | 1.15 | 1.22 |
+| Now | 0.82 | 0.80 | 0.95 | 1.29 | 1.02 | 1.11 | 1.14 | 1.05 | 0.88 | 1.06 | 1.05 | 0.95 | 1.09 |
+
+**What it shows.** From 1984 to 1991 the city's average falls from 1.22 to 1.04, against 0.87 in the record, so about half of the overspending was the count. The rest is real. In 1979 and 1980 the row gets worse: the real budget spent far more than its own revenue, and the game covers that gap with bank loans.
+
+**Left alone.** Repayments stay in; without them too, 1984 to 1991 averages 0.96. The national note leaves out state debt payments but says nothing of a city's bank loans. The checkpoint bands of 1979 to 1983 keep the old count, because the opening is tuned to it and fails its 1979 and 1980 bands without the loans.

@@ -76,5 +76,5 @@
   target: target.budget.spending_over_revenue
   name: { en: "City spending over revenue", zh: "财政支出与收入之比" }
   note:
-    en: "The game compares bills paid and all public works, including loan-funded works, with general revenue. The record covers the whole city."
-    zh: "游戏将已付经常开支和全部工程款（含贷款支付的部分）与一般收入相比。史料涵盖全市。"
+    en: "The game compares bills, loan repayments and public works with general revenue, but leaves out works paid with bank loans, which we read the record as leaving out too. The record covers the whole city."
+    zh: "游戏将已付经常开支、贷款还款和工程款与一般收入相比，但不计银行贷款支付的工程款；据我们判断，史料同样不含这部分。史料涵盖全市。"
