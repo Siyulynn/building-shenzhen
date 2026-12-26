@@ -1,0 +1,9 @@
+id: "conflict.phase2.shekou.self_rule_end"
+subject: "When Shekou stopped governing itself"
+claims:
+  - "phase2.shekou.district_ended.1990"
+  - "phase2.shekou.self_rule_ended.1992"
+diagnosis: "The district bureau went with the 1990 merger. A commentator puts the end of the whole arrangement in 1992. The 1999 order shows that many powers outlasted both."
+resolution:
+  encyclopedia: "Say the district government ended in 1990 and the zone kept planning its own land."
+status: "open"
