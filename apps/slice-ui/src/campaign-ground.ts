@@ -12,6 +12,7 @@ import { cityAround } from './town-ground.js';
 import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
 import { developedCells, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, yardOf } from './old-town.js';
+import { landNow } from './land-now.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
@@ -113,7 +114,7 @@ function smooth(t: number) {
 // One coarse wash (5 m samples), upsampled by canvas. Read outside the board for
 // slopes and shores so a recentered window never becomes a new coastline.
 function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
-  const { width, height } = sc.state.grid, lc = slice.tick.landcover;
+  const { width, height } = sc.state.grid, lc = landNow(sc.state, slice);
   const worked = new Set([...sc.state.cellWorks.map(c => c.cell), ...cellsOfRuns(sc.state.servicedLand, sc.state.grid)]);
   const around = cityAround(sc.state);
   const at = (x: number, z: number) => {

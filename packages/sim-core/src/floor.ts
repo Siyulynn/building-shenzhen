@@ -3,6 +3,7 @@
  * these records say which cells hold it, so floor and prepared land stay put when the plan above them changes.
  * No draw and no money: floor is packed on the fewest cells, those nearest a road first.
  */
+import { buildableNow } from './fill.js';
 import { INTENSITIES, USE_OF, type Intensity } from './enums.js';
 import { netLand, type CellLand } from './land.js';
 import { intensityOf, type GrowthParams } from './params.js';
@@ -125,7 +126,7 @@ export function placeFloor(s: GameState, g: FloorContent, G: GrowthParams): void
   }
   if (jobs.size) {
     const land = netLand(s, g.network), { frontage } = spatialViews(s, g.network), tiers = landTiers(s);
-    const served = new Set(cellsOfRuns(s.servicedLand, s.grid)), buildable = g.buildable && new Set(g.buildable.cells);
+    const served = new Set(cellsOfRuns(s.servicedLand, s.grid)), buildable = g.buildable && new Set(buildableNow(s, g.buildable).cells);
     const used = new Map<number, number>();
     for (const r of floor) used.set(r.cell, (used.get(r.cell) ?? 0) + r.m2);
     for (const [id, list] of jobs) {

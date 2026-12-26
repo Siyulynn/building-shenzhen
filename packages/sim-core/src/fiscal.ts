@@ -2,6 +2,7 @@
  * The slice's fiscal state, content, ledger helpers, project and team actions, and views (phase1-slice.md §5.6;
  * fiscal-and-macro §3, §6, §7, §11). The tick steps that use them are systems/finance.ts and systems/construction.ts.
  */
+import { buildableNow } from './fill.js';
 import { OWNERSHIPS, type Ownership } from './enums.js';
 import type { Buildable } from './investors.js';
 import { netLand, sumLand } from './land.js';
@@ -501,8 +502,8 @@ const has = (sorted: Uint32Array, v: number) => {
 };
 /** A zone's buildable cells (every cell without the layer). */
 export function buildableCells(s: GameState, runs: CellRuns, buildable?: { cells: Uint32Array }): number[] {
-  const cells = cellsOfRuns(runs, s.grid);
-  return buildable ? cells.filter((c) => has(buildable.cells, c)) : cells;
+  const cells = cellsOfRuns(runs, s.grid), ground = buildableNow(s, buildable);
+  return ground ? cells.filter((c) => has(ground.cells, c)) : cells;
 }
 /** Each zone's servicedShare = its buildable land in servicedLand ÷ its buildable land (§5.6, tick step 3; b&c §13.4). */
 export function refreshServicedShares(s: GameState, buildable?: Buildable): void {

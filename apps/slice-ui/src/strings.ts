@@ -165,7 +165,7 @@ export const RUNG: Readonly<Record<string, L>> = {
   unbuildable: l('不可建设用地', 'Unbuildable land'), unzoned: l('未规划', 'Not zoned'),
   not_queued: l('未安排三通一平', 'No site formation ordered'), waiting: l('工程在等待', 'Works waiting'),
   no_frontage: l('不临路：三通一平无法开工', 'No road frontage: site formation cannot start'),
-  servicing: l('三通一平进行中', 'Site formation under way'),
+  servicing: l('三通一平进行中', 'Site formation under way'), settling: l('新填的地在沉降，稳定时间', 'New ground settling until'),
   utility: l('企业用电不足', 'Not enough power for its firms'), low_demand: l('需求不足', 'Low demand'),
   building: l('正在建设', 'Building under way'), active: l('无：已在运转', 'Nothing: active'),
 };
@@ -224,6 +224,10 @@ export const BLOCK = {
   thisHectare: l('这一公顷', 'This hectare'), allows: l('最多可建', 'may hold up to'), details: l('本格详情', 'Details for this square'),
   help: l('怎么看这块地', 'How to read this'),
   thisTurn: l('本回合已安排', 'Ordered this turn'), undo: l('撤回', 'Undo'), underway: l('正在施工', 'Under way'),
+  settling: l('新填的地还在沉降，等稳了才能盖楼。', 'The new ground is still settling. Building starts once it is firm.'),
+  settlingNow: l('公顷新填的地在沉降，最晚稳定时间', 'hectares of new ground settling, all ready by'), firm: l('加固新填的地', 'Firm the new ground'), firmReady: l('稳定时间', 'ready by'),
+  fills: l('公顷湿地要填。完工以后还要沉降', 'hectares of wetland to fill. After the works it settles for'), fillsMonths: l('个月，才能盖楼。', 'months before anyone can build.'),
+  reserveWarn: l('公顷在红树林保护区里。可以填，但上级会不高兴。', 'hectares are inside the mangrove reserve. You can fill them, but your superiors will think less of the city.'),
   prepare: l('平整剩下的地', 'Prepare the rest'), raise: l('把地改造到规划密度', 'Raise the ground to the plan'), layOut: l('动工修公园', 'Lay out the park'),
 } as const;
 /** zoning-and-redevelopment.md §4.2: making a block denser, or the other way. */
@@ -390,6 +394,7 @@ export const CUE_INPUT: Readonly<Record<string, L>> = {
 /** R8a (phase1-slice §5.5): the land-cover classes; the four formable ones say so. */
 export const LAND_COVER: Readonly<Record<string, L>> = {
   water: l('水面（不可平整）', 'Water (not formable)'), tidal_flat: l('滩涂（不可平整）', 'Tidal flat (not formable)'),
+  wetland: l('可填的湿地', 'Wetland to fill'), filled: l('填出来的地', 'Filled ground'),
   pond: l('鱼塘', 'Fishponds'), hill: l('山地（不可平整）', 'Hill (not formable)'),
   village: l('村庄（不可平整）', 'Village (not formable)'), town: l('镇区边缘', 'Town fringe'),
   upland: l('坡地', 'Upland'), lowland_farm: l('平地农田', 'Lowland farmland'),
@@ -977,7 +982,11 @@ export const T = {
   unlockQuota: l('进口审批', 'Import approval'),
   unlockIntensity: l('高强度开发', 'High intensity'),
   unlockParks: l('划公园', 'Drawing parks'),
-  unlockSales: l('出让土地', 'Selling land'),
+  unlockSales: l('出让土地', 'Selling land'), unlockFill: l('填湿地', 'Filling wetland'),
+  tipFillTitle: l('水面也能变成地', 'Water can become ground'),
+  tipFillBody: l('福田堤岸后面这些水塘和湿地，现在可以填了。照常划一块区，平整场地时会一起填好。每公顷比农田贵七成左右，填完还要沉半年；等不及，就在区块面板里出钱加固。圈出来的是能填的地方，靠海那一头是红树林保护区，填它要看上级脸色。',
+    'The ponds and wetland behind the river bank in Futian can be filled now. Draw a zone as usual and the site work fills it. It costs about 70% more than farmland, and the ground then settles for half a year. In a hurry? Pay to firm it, in the block panel. I have outlined what can be filled. The seaward end is mangrove reserve, and your superiors will notice.'),
+  tipFillCells: l('可以填的湿地', 'Wetland you can fill'),
   tipSaleTitle: l('地也能换钱了', 'Land can bring in money'),
   tipSaleBody: l('去年十二月那一槌，您也听见了。平整好、还空着的地，现在能卖使用权。我圈了一块有人想要的：点一下，按“出让土地”，三张卡摆在一起看。先看，不收钱。',
     'You heard the hammer fall last December. Ground that is prepared and still empty can now be sold, for its use. I have outlined a block somebody wants. Click it, press Sell land and lay the three cards side by side. Looking costs nothing.'),
@@ -1103,6 +1112,7 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   cell_has_building: l('这一格有楼，得留在这块地里', 'That hectare has a building on it, so it stays in its block'),
   cell_is_park: l('这里是已开放的公园', 'This is an open park'),
   park_kind_fixed: l('公园要单独划，不能由别的地块改成', 'Draw a park as a block of its own; another block cannot be turned into one'),
+  nothing_to_firm: l('这块地上没有需要加固的新填土地', 'No new ground here would be ready sooner'),
   nothing_to_convert: l('这块地上没有开着的工厂可以搬', 'No open factory here can move'),
   no_room_to_move: l('工厂没地方搬：先平整出更多工业用地', 'The factories have nowhere to go. Prepare more factory land first'),
   nothing_to_upgrade: l('这块地已经平整到规划的密度了', 'This ground is already prepared for its plan'),

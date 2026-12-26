@@ -3,6 +3,7 @@
  * (phase1-slice.md §5.2, buildings §3.1). With the fiscal content (M4, §5.6) the firms' cohorts and the city's projects
  * draw on the construction-capacity pool; without it every cohort gets its month of work, as in M3b.
  */
+import { finishSettling } from '../fill.js';
 import { BUILDER_OF, USE_OF } from '../enums.js';
 import { refreshServicedShares } from '../fiscal.js';
 import type { Buildable } from '../investors.js';
@@ -37,6 +38,7 @@ export function construction(p: SliceParams, pool = false, buildable?: Buildable
     const s = ctx.state;
     const vb = p.village_build;
     const alloc = pool ? allocatePool(ctx, p, works, works?.network) : undefined;
+    if (pool) finishSettling(s);                          // land-reclamation.md: ground firm by this month is prepared land
     if (pool) refreshServicedShares(s, buildable);       // site preparation finished this month counts at once (§5.6)
     for (const b of s.blocks) {
       // 1. work on every cohort under construction; completions when the work is done (§5.5). From the pool, a

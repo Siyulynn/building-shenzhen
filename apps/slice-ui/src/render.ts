@@ -5,7 +5,7 @@
  */
 import {
   type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, fiscalFlows, isPowerStation, powerImportMaxKw,
-  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
+  ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, newcomerGain, sweepActive, zoneFrontage,
   landMarket, saleCells, type LandMarket,
   type Intensity, type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -16,7 +16,7 @@ import { renderComparison } from './comparison.js';
 import { FACILITY_MARK } from './facility-marks.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
-import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
+import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type GesturePreview, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { BLOCK_LESSON, blockLesson, changeLesson, saleLesson, pendingUnlocks, tutorialView } from './tutorial.js';
 import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-view.js';
@@ -32,6 +32,7 @@ import {
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
 } from './views.js';
+import { groundLabel } from './land-now.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
 export interface UiState {
@@ -715,7 +716,14 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${structure}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
-    ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}`;
+    ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}${fillNote(p, v.lang)}`;
+}
+
+/** land-reclamation.md: what filling adds to an order: the wait after it, and the reserve it would cover. */
+function fillNote(p: GesturePreview, lang: Lang): string {
+  const f = p.fill, t = tx(lang);
+  return !f ? '' : `<div class="muted">${num(f.cells)} ${t(S.BLOCK.fills)} ${num(f.settle)} ${t(S.BLOCK.fillsMonths)}</div>`
+    + (f.reserve ? `<div class="down">${num(f.reserve)} ${t(S.BLOCK.reserveWarn)}</div>` : '');
 }
 
 /** Selected support and effective access can differ (another built road or frontage). */
@@ -818,7 +826,7 @@ function renderBlock(v: View, b: BlockView): string {
         : `<div class="down">${t(b.sale.status === 'offered' ? S.SALE.offered : S.SALE.unsold)}</div>`) : ''}
       ${b.park ? line(S.PARK.opened, `${num(b.park.open)} / ${num(b.park.total)} ${t(B.hectares)}`) + (b.park.open ? line(S.PARK.visitors, num(b.park.people)) : '') + line(S.PARK.upkeep, yuan(b.park.upkeep)) : ''}
       ${b.reserved && !b.onSite.length ? '' : line(B.onSite, `${b.onSite.map(floor).join('') || t(B.nothing)}${b.mismatch ? `<div class="down">${t(B.mismatch)}${zh ? '' : ' '}${t(b.mismatch)}</div>` : ''}
-        ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}
+        ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}${b.settling ? `<div class="muted">${num(b.settling.hectares)} ${t(B.settlingNow)} ${formatYM(b.settling.ready)}</div>` : ''}
         ${b.estimated ? `<div class="muted">${t(B.estimated)}</div>` : ''}`)}
       ${line(b.park ? S.PARK.now : B.room, `${b.room ? `<div class="${b.room.full ? 'down' : ''}">${!b.room.limit ? t(B.noRoom) : b.room.full ? `${t(B.nearlyFull)} ${m2(b.room.left)}`
         : zh ? `${t(B.left)} ${m2(b.room.left)}` : `${m2(b.room.left)} ${t(B.left)}`}</div>` : ''}<div>${t(b.reason)}</div>${b.offices ? `<div class="muted">${b.offices.used >= b.offices.most ? t(b.offices.full) : `${t(b.offices.can)} ${m2(b.offices.most)}${zh ? '。' : '.'}`} ${t(b.offices.rest)}</div>` : ''}`)}
@@ -928,8 +936,8 @@ function renderChange(v: View, b: BlockView): { orders: string; offers: string; 
   const queued = queuedFor(x, z.id);
   const listed = (going ? `<div class="block-now"><b>${t(B.underway)}</b>${going}</div>` : '')
     + (queued.length ? `<div class="block-now"><b>${t(B.thisTurn)}</b>${queued.map((q) => `<div>${t(q.label)} <button class="quiet" data-act="dequeue" data-k="${q.index}">${t(B.undo)}</button></div>`).join('')}</div>` : '');
-  const offers = queued.length ? '' : groundOffers(x, z.id).map((o) => `<button class="offer" data-act="ground" data-kind="${o.kind}">${t(o.kind === 'park' ? B.layOut : o.kind === 'raise' ? B.raise : B.prepare)}
-    <span>${price(o.plan)} · ${months(o.plan.preview.months)}</span></button>`).join('');
+  const offers = queued.length ? '' : groundOffers(x, z.id).map((o) => `<button class="offer" data-act="ground" data-kind="${o.kind}">${t(o.kind === 'park' ? B.layOut : o.kind === 'raise' ? B.raise : o.kind === 'firm' ? B.firm : B.prepare)}
+    <span>${price(o.plan)} · ${o.ready !== undefined ? `${t(B.firmReady)} ${formatYM(o.ready)}` : months(o.plan.preview.months)}</span></button>${fillNote(o.plan.preview, v.lang)}`).join('');
   const reused = queued.some((q) => ['change_use', 'sell_land'].includes(x.queue[q.index]!.type));
   const choices = densityChoices(x, z.id), changing = reused || queued.some((q) => { const a = x.queue[q.index]!; return a.type === 'edit_zone' && a.intensity !== undefined; });
   const buttons = `<div class="block-acts">${choices.length && !changing ? `<button data-act="density">${t(D.open)}</button>` : ''}
@@ -1670,8 +1678,8 @@ export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang' | 'ui'>, c: { x: 
   const label = site && distinctSiteName(site, area);
   if (label) out += ` · ${p(label)}`;
   const index = c.y * s.grid.width + c.x;
-  const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, index) : undefined;
-  if (lc) out += ` · ${p(S.T.landCover)}${colon(lang)}${p(S.LAND_COVER[lc] ?? { zh: lc, en: lc })}`;
+  const ground = groundLabel(s, slice, index);
+  if (ground) out += ` · ${p(S.T.landCover)}${colon(lang)}${p(ground)}`;
   for (const r of slice.startNetwork.routes) if (r.cells.includes(index)) out += ` · ${bi(r.name)} · ${p(S.T.temporaryAlignment)}`;
   if (v.ui.tool === 'power' || v.ui.tool === 'station' || v.ui.tool === 'facility') return out;
   const spatial = constraintContext(s, slice).spatial;

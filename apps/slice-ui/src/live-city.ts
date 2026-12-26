@@ -10,6 +10,7 @@ import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
 import { landmarkSites, type LandmarkSite } from './landmark-sites.js';
+import { landNow } from './land-now.js';
 
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot {
@@ -250,7 +251,7 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
 }
 
 export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
-  const { state } = scene, { grid } = state, { landcover, buildable } = slice.tick;
+  const { state } = scene, { grid } = state, { buildable } = slice.tick, landcover = landNow(state, slice);
   const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
   for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
     for (let x = Math.max(0, focus[0] - LIVE_RADIUS); x <= Math.min(grid.width - 1, focus[0] + LIVE_RADIUS); x++) {

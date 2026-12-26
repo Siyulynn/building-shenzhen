@@ -5,6 +5,7 @@
  * class, and committing a cell owes a one-off land compensation. The layer is a placeholder, every class a lead.
  */
 import type { LandCoverParams, SliceParams } from './params.js';
+import type { FillKind, FillLayer } from './fill.js';
 import type { AreasContent } from './state.js';
 import { cellsOfRuns } from './zones.js';
 
@@ -36,6 +37,8 @@ export interface LandCover {
   classOf: Uint8Array;
   width: number;
   formable: Uint32Array;
+  fill?: FillLayer;             // land-reclamation.md: the water that can be filled
+  extra?: ReadonlySet<number>;  // landCoverNow: cells formable beyond their class
 }
 
 /**
@@ -82,9 +85,12 @@ export function landCoverAt(lc: LandCover, cell: number): LandCoverClass | undef
   return k === undefined || k === NONE ? undefined : LAND_COVER_CLASSES[k];
 }
 export const isFormable = (lc: LandCover, cell: number) => {
+  if (lc.extra?.has(cell)) return true;
   const c = landCoverAt(lc, cell);
   return c !== undefined && FORMABLE_CLASSES.includes(c);
 };
+/** What a cell's works are named after: the kind of water filled, or the land-cover class. */
+export const groundAt = (lc: LandCover, cell: number): LandCoverClass | FillKind | undefined => lc.fill?.kinds.get(cell) ?? landCoverAt(lc, cell);
 export const needsBridge = (lc: LandCover, cell: number) => {
   const c = landCoverAt(lc, cell);
   return c !== undefined && BRIDGE_CLASSES.includes(c);
@@ -92,6 +98,8 @@ export const needsBridge = (lc: LandCover, cell: number) => {
 
 /** A formable class's multipliers (§5.5): 1 and 0 without the layer or params, so fixtures cost as before. */
 export function coverFactors(p: SliceParams, lc: LandCover | undefined, cell: number): { cost: number; compensation: number } {
+  const wet = lc?.fill?.kinds.get(cell), fill = wet && p.works?.fill?.[wet];
+  if (fill) return { cost: fill.cost, compensation: fill.compensation };
   const c = lc ? landCoverAt(lc, cell) : undefined;
   const f = c ? p.growth?.land_cover?.[c as keyof LandCoverParams] : undefined;
   return f ? { cost: f.cost, compensation: f.compensation } : { cost: 1, compensation: 0 };

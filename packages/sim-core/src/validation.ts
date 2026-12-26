@@ -37,6 +37,7 @@ export type ValidationCode =
   | 'cell_is_park'
   | 'park_kind_fixed'
   | 'nothing_to_upgrade'
+  | 'nothing_to_firm'
   | 'nothing_to_convert'
   | 'no_room_to_move'
   | 'zone_sold'

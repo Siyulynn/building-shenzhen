@@ -1197,6 +1197,7 @@
   effects:
     - { kind: chapter_end }
     - { kind: crew_arrival, team: team.outside_builders }
+    - { kind: unlock, key: tools.fill }        # land-reclamation.md §2: a design choice, not on record
   card:
     interrupting: true
     options:

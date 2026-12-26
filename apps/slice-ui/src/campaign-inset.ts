@@ -3,6 +3,7 @@ import { SHENZHEN, pickPlan, worldToPlan } from '@sz/spatial';
 import { reaches } from './campaign-river.js';
 import type { Scene } from './map.js';
 import type { XY } from './tools.js';
+import { landNow } from './land-now.js';
 import './campaign-inset.css';
 
 const width = 236, height = 153, scale = 2.1;
@@ -22,7 +23,7 @@ export function insetFrame([x, y]: XY) {
 type Frame = ReturnType<typeof insetFrame>;
 
 function drawSheet(g: CanvasRenderingContext2D, frame: Frame, scene: Scene, slice: Slice) {
-  const grid = scene.state.grid, cover = slice.tick.landcover;
+  const grid = scene.state.grid, cover = landNow(scene.state, slice);
   g.setTransform(2, 0, 0, 2, 0, 0);
   g.fillStyle = '#d3c4a6';
   g.fillRect(0, 0, width, height);

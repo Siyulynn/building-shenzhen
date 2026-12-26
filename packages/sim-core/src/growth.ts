@@ -4,6 +4,7 @@
  * paid from the city's ledger. Run inside tick step 4, after the month's cohort work and the village rental starts.
  * Deterministic: no draw.
  */
+import { buildableNow } from './fill.js';
 import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
 import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OfficeParams, type OrganicStream, type SliceParams } from './params.js';
@@ -42,11 +43,11 @@ function inSorted(sorted: Uint32Array, v: number): boolean {
 export function developableCells(s: GameState, g: GrowthContent): Map<number, number[]> {
   const views = spatialViews(s, g.network);
   const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
-  const land = netLand(s, g.network);
+  const land = netLand(s, g.network), buildable = buildableNow(s, g.buildable);
   const out = new Map<number, number[]>();
   for (const z of s.zones) {
     out.set(z.id, cellsOfRuns(z.runs, s.grid).filter((c) =>
-      served.has(c) && views.frontage.has(c) && (!g.buildable || inSorted(g.buildable.cells, c)) && land(c) > 0));
+      served.has(c) && views.frontage.has(c) && (!buildable || inSorted(buildable.cells, c)) && land(c) > 0));
   }
   return out;
 }

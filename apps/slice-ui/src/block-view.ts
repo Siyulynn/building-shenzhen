@@ -15,6 +15,7 @@ export interface BlockView {
   plan: L; density?: L;
   onSite: FloorLine[]; estimated: boolean; mismatch?: L;
   prepared?: { done: number; total: number };   // hectares, for a use that is built on
+  settling?: { hectares: number; ready: number };   // land-reclamation.md: filled ground not yet firm, and when the last of it is
   room?: { left: number; limit: number; full: boolean };
   offices?: { used: number; most: number; can: L; full: L; rest: L };   // what offices, hotels and warehouses hold here, and the most they may
   reason: L;
@@ -78,6 +79,8 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
   }
   const usable = cells.filter((c) => { const r = cellConstraint(s, slice, c).rung; return k.served.has(c) || (r !== 'unbuildable' && !k.spatial.roads.component.has(c)); });
   v.prepared = { done: usable.filter((c) => k.served.has(c)).length, total: usable.length };
+  const wet = cells.flatMap((c) => k.settling.get(c) ?? []);
+  if (wet.length) v.settling = { hectares: wet.length, ready: Math.max(...wet.map((x) => x.ready)) };
   if (v.sellable !== undefined && !z.sale && (v.sellable > 0 || v.prepared.done < v.prepared.total) && (z.use === 'commercial' || z.use === 'residential')) {
     // a workers' block changes hands as family land, so its own room counts among what builders have for free: one hectare's worth here
     const own = z.use === 'residential' && z.housing !== 'family' ? 10_000 * G.far.residential * intensityOf(G, z).far : 0;
@@ -92,10 +95,12 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
     v.here.limit = Math.floor(k.land(cell) * G.far[z.use] * intensityOf(G, { intensity: effectiveTier(z, tiers.get(cell)) }).far);
   }
 
+  // all the ground there is has been prepared, or is only waiting to settle
+  const waits = wet.length > 0 && v.prepared.done + wet.length >= v.prepared.total;
   if (!ready.length) {
-    v.reason = v.prepared.done === 0 && usable.some((c) => k.spatial.frontage.has(c)) ? S.BLOCK.unprepared : S.BLOCK.noRoad;
+    v.reason = waits ? S.BLOCK.settling : v.prepared.done === 0 && usable.some((c) => k.spatial.frontage.has(c)) ? S.BLOCK.unprepared : S.BLOCK.noRoad;
   } else if (v.room.full || left === 0) {
-    v.reason = v.prepared.done < v.prepared.total ? S.BLOCK.prepareMore : S.BLOCK.atLimit;
+    v.reason = waits ? S.BLOCK.settling : v.prepared.done < v.prepared.total ? S.BLOCK.prepareMore : S.BLOCK.atLimit;
   } else {
     // the same ladder the cell inspector reads, over the land that is ready
     const held = (rung: CellConstraint['rung']) => ready.some((c) => cellConstraint(s, slice, c).rung === rung);
