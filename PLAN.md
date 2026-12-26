@@ -959,6 +959,26 @@ These are the next simulation deliverables. The stages below cut across the long
 - Developer parcel bargaining, firm bankruptcy and floor reuse, the 2004 collective-to-state land conversion and full-map optimisation at about 120 areas and 10,000 road edges.
 - A dedicated enterprise system after the player achieves the formal exchange-opening milestone (§4). Let local firms grow from accumulated skills, supplier networks, retained earnings and access to finance. Aim for a home-grown company of Tencent's stature without scripting a winner. Keep the formal opening's proposed 1991 reference date as a research lead (Appendix A).
 
+### Campaign 3D
+
+The [live campaign renderer](docs/design/systems/campaign-3d.md) can advance alongside the two playable slices. The simulation order and chapter gates above stay unchanged. The standalone atlas stays separate.
+
+**Approved for implementation, in order**
+
+1. Capture fixed camera views and measure rendering cost against repeatable campaign saves.
+2. Give players a natural city view and show zoning and planning marks when they build.
+3. Connect buildings to streets with forecourts, paths, working yards and frontage details.
+4. Continue distant scenery beyond the active board and smooth transitions between levels of detail.
+5. Give districts distinctive architecture with procedural façades and subtle shading where buildings meet the ground.
+
+**Later, unscheduled**
+
+6. Show construction and neighbourhood transformation over time.
+7. Add atmospheric lighting presets and animated water.
+8. Light the city at night using area-level electricity supply.
+9. Let players rotate the camera to inspect streets behind buildings.
+10. Add animated weather and advanced effects where performance allows.
+
 ### Longer project phases
 
 Exit criteria guide phase decisions, with the approved exception for Phase 1.5 below.

@@ -4,6 +4,8 @@ This spec owns spatial authority, selection and the build interaction from R15. 
 [Phase 1 slice](phase1-slice.md), [construction §13](buildings-and-construction.md#13-phase-1-subset) and [zoning and redevelopment](zoning-and-redevelopment.md) (the block panel, density, parks and changes of use).
 Those rules remain the regression baseline for cell actions. The milestones below are gates, not shipped features.
 
+The [campaign 3D spec and implementation plan](campaign-3d.md) extends the live view below. This spec still owns picking, selection and construction in both views.
+
 ## R15 first increment: coordinates and selection only
 
 `@sz/spatial` is pure and headless. It owns the following conversions and cell pick:
