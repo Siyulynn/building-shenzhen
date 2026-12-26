@@ -36,6 +36,8 @@ export type ZonePlan = { template: string } | { use: LandUse; area: number; cell
 export interface DesignZonePlan {
   id: string; use: LandUse; intensity?: Intensity; runs: CellRuns; from_turn?: number;
   housing?: HousingFor;       // needs-and-mood §4: absent = workers
+  /** chapters.md §5: drawn at `from_turn` only, on whatever of its cells is still free, beside older zones of its use. */
+  once?: true;
   /**
    * R12 (§5.9): the cells of the zone the plan forms by the visit. Absent: the plan's usual servicing rules (room ahead).
    * 0 leaves the ground unformed (a reserve or retained farm); a design zone's target is its own cells, roads excluded.
@@ -69,6 +71,8 @@ export interface MapPlan {
   zones: readonly ZonePlan[];
   /** Outbound roads, as orthogonal [x, y] waypoints, committed in order once the one before is queued. */
   roads: readonly (readonly [number, number])[][];
+  /** chapters.md §5: each plan road is laid in the stretches between the streets that already stand, not only whole. */
+  roads_in_stretches?: true;
   /** R8d (§5.12): road upgrades, as waypoints along existing roads and a class, ordered once every outbound road is built. */
   upgrades?: readonly { path: readonly (readonly [number, number])[]; class: RoadClass; from_turn?: number }[];
   /** The share of the local crew pool a turn's new servicing may take: phasing to crew capacity. */
@@ -205,9 +209,9 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
   for (const [i, z] of plan.zones.entries()) {
     if (isDesign(z)) {
       // R12: drawn once (a zone of its use already holds one of its cells), never on a road, clipped like any stroke
-      if (s.turn < (z.from_turn ?? 0)) continue;
+      if (z.once ? s.turn !== z.from_turn : s.turn < (z.from_turn ?? 0)) continue;
       const own = new Set(cellsOfRuns(z.runs, s.grid));
-      if (s.zones.some((x) => x.use === z.use && cellsOfRuns(x.runs, s.grid).some((c) => own.has(c)))) continue;
+      if (!z.once && s.zones.some((x) => x.use === z.use && cellsOfRuns(x.runs, s.grid).some((c) => own.has(c)))) continue;
       roads ??= plannedRoads(s, tick);
       const runs = zoneCellsAllowed(s, runsOfCells([...own].filter((c) => !taken.has(c) && !roads!.has(c)).sort((p, q) => p - q), s.grid.width));
       if (!runs.length) continue;
@@ -285,6 +289,23 @@ function pathCells(w: number, waypoints: readonly (readonly [number, number])[])
     while (x !== tx || y !== ty) { x += dx; y += dy; cells.push(y * w + x); }
   }
   return cells;
+}
+
+/** The stretches of a plan road that can still be built: its cells less standing and queued roads, works, protected and closed land. */
+function openStretches(s: GameState, tick: TickContent, waypoints: readonly (readonly [number, number])[]): [number, number][][] {
+  const w = s.grid.width, roads = plannedRoads(s, tick), prot = openingProtectedCells(tick.landmarks);
+  const works = new Set(s.cellWorks.map((x) => x.cell)), feet = new Set(s.structures.map((x) => x.cell));
+  const out: [number, number][][] = [];
+  let run: [number, number][] = [];
+  for (const c of pathCells(w, waypoints) ?? []) {
+    if (!roads.has(c) && !works.has(c) && !feet.has(c) && !prot.has(c) && s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c))) {
+      run.push(xy(c, w));
+      continue;
+    }
+    if (run.length) out.push(run);
+    run = [];
+  }
+  return run.length ? [...out, run] : out;
 }
 
 /** The cost of a road path at the works rates, and whether every cell can take a road now (orders.ts's checks). */
@@ -571,7 +592,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
 
   // §13.4: on shared squares a road can be refused because the buildings need its land: the plan tries each one on a copy
   // first and goes without a refused one, as a player told so would
-  const trial = plan.zone_roads ? cloneState(s) : undefined;
+  const trial = plan.zone_roads || plan.roads_in_stretches ? cloneState(s) : undefined;
   const roadFits = (a: PlayerAction): boolean => {
     if (!trial) return true;
     try {
@@ -579,7 +600,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
         ...(tick.landcover ? { landcover: tick.landcover } : {}) }, a);
       return true;
     } catch (e) {
-      if (e instanceof SimValidationError && e.code === 'road_squeezes_buildings') return false;
+      if (e instanceof SimValidationError && (plan.roads_in_stretches || e.code === 'road_squeezes_buildings')) return false;
       throw e;
     }
   };
@@ -588,7 +609,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   let roadSlots = (plan.roads_at_once ?? 1) - live.filter((o) => o.kind === 'road').length;
   if (roadSlots > 0) {
     let pending = live.some((o) => o.kind === 'road');
-    for (const path of plan.roads) {
+    for (const path of plan.roads_in_stretches ? plan.roads.flatMap((x) => openStretches(s, tick, x)) : plan.roads) {
       const r = roadOrder(s, tick, p, path);
       if (r === 'built' || r === 'blocked') continue;
       pending = true;

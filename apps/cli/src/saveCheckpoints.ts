@@ -1,7 +1,8 @@
 /**
  * Writes the bundled checkpoint saves (data/saves/) by running `historical_prologue` (seed 1) from January 1979 and
  * wrapping the canonical sz-save in the slice-ui save envelope (sz-slice-ui-save v2). The first two stop before their
- * chapter's last quarter, so its closing event is still to play; the third opens a chapter (chapters.md §2, §8).
+ * chapter's last quarter, so its closing event is still to play; the third opens a chapter (chapters.md §2, §8), and
+ * the last is where the game stops today, the city behind the 1992 chapter on the title screen.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,6 +17,7 @@ export const CHECKPOINTS = [
   { file: 'data/saves/shenzhen-1984-01-checkpoint.json', quarters: 20 },
   { file: 'data/saves/shenzhen-1987-10-checkpoint.json', quarters: 35 },
   { file: 'data/saves/shenzhen-1988-01-checkpoint.json', quarters: 36 },
+  { file: 'data/saves/shenzhen-1992-01-checkpoint.json', quarters: 52 },
 ] as const;
 const UI_SAVE_FORMAT = 'sz-slice-ui-save';
 const UI_SAVE_VERSION = 2;

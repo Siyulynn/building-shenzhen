@@ -7,11 +7,13 @@ import type { SliceParams } from './params.js';
 import { Rng } from './rng.js';
 import { cellsOfRuns, runsOfCells, zoneCellsAllowed } from './zones.js';
 import { landmarkOpenCells } from './events.js';
+import type { LandUse } from './enums.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
 import { firstOption, type DecisionPolicy } from './step.js';
 import type { TickContent } from './ticks.js';
 import { gateAllows, planAt, planLandSale, planWorks, planZones, type DesignZonePlan, type MapPlan } from './mapPlan.js';
 import { DESIGN_PLAN_ZONES } from './designPlan.js';
+import { TARGET_BLOCKS, TARGET_ROADS } from './targetPlan.js';
 
 /** The co-financing card of the prologue's briefing, and the prologue's first-project card (content/slice/events.yaml). */
 export const COFINANCING_CARD = 'event.cofinancing';
@@ -293,8 +295,8 @@ const HUANGGANG_ROAD: MapPlan['roads'][number] = [[332, 391], [332, 396], [344, 
 /** The old Guangzhou road through Futian, widened from the east: the plain's goods all leave by it. */
 const FUTIAN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[348, 380], [332, 380]], class: 'avenue' }, { path: [[332, 380], [318, 380]], class: 'avenue' }];
-/** The historical player's third plan: the city goes west into Futian, a factory block and homes for its workers at a time. */
-const HISTORICAL_THIRD: MapPlan = {
+/** The third plan before the target plans: the aggressive player still follows it. The city goes west into Futian, a factory block and homes for its workers at a time. */
+const FUTIAN_FIRST: MapPlan = {
   ...HISTORICAL_LATER,
   zones: [
     { use: 'industrial', area: 10, cells: 60, from_turn: 36 }, { use: 'residential', area: 10, cells: 60, from_turn: 36 },
@@ -312,7 +314,57 @@ const HISTORICAL_THIRD: MapPlan = {
   facilities_by_need: 3, school_plan: { target: 0.8, parallel: 6 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   utilities: { ...HISTORICAL_LATER.utilities, delivery_fronts: 4, import_kw: 6000, max_sources: 60, max_stations: 5, station_headroom_kw: 10_000 },
 };
-const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_LATER, then: { from_turn: THIRD_CHAPTER, plan: HISTORICAL_THIRD } };
+
+/** A block of the target plan, or the part of it inside a box [x0, y0, x1, y1], drawn at one turn. `use` differs where shops line a block of homes. */
+const block = (id: string, from_turn: number, more: { housing?: 'family'; use?: LandUse; box?: readonly [number, number, number, number] } = {}): DesignZonePlan => {
+  const b = TARGET_BLOCKS.find((x) => x.id === id);
+  if (!b) throw new Error(`no target block ${id}`);
+  const { box, ...rest } = more;
+  const runs = !box ? b.runs : b.runs.filter(([y]) => y >= box[1] && y <= box[3])
+    .map(([y, a, c]): [number, number, number] => [y, Math.max(a, box[0]), Math.min(c, box[2])]).filter(([, a, c]) => a <= c);
+  return { id, use: b.use, ...rest, runs, from_turn, once: true };
+};
+const street = (...ids: string[]) => ids.map((id) => {
+  const r = TARGET_ROADS.find((x) => x.id === id);
+  if (!r) throw new Error(`no target road ${id}`);
+  return [...r.path];
+});
+const FIRST_STREETS = street('sungang', 'wenjin', 'hongling');
+const SECOND_STREETS = [...FIRST_STREETS, ...street('futian', 'shangbu')];
+/** The historical player's second plan: the same pace and mix as before, laid out on the target plan's blocks and streets. */
+const HISTORICAL_SECOND_PLAN: MapPlan = {
+  ...HISTORICAL_LATER,
+  zones: [
+    // each turn's order takes one block, in this order: the large ones first, while the first chapter's savings last
+    block('hubei', 21, { use: 'commercial', box: [391, 371, 398, 376] }), block('hubei', 21, { housing: 'family' }), block('southhongling', 21, { use: 'commercial', box: [374, 381, 384, 384] }),
+    block('caiwuwei', 21), block('luohucore', 21), block('southhongling', 21, { housing: 'family' }), block('bagualing', 21),
+    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23, { housing: 'family' }), block('yuanling', 26, { housing: 'family' }),
+    block('shuibei', 24, { box: [391, 351, 398, 355] }), block('cuizhu', 33, { use: 'commercial', box: [389, 364, 392, 370] }),
+    // one row of shops on the main road, every plot on the street, so the first land auctions have something to sell
+    block('southshangbu', 32, { box: [345, 382, 366, 384] }), block('southshangbu', 33, { use: 'commercial', box: [345, 381, 366, 381] })],
+  roads: [...DESIGN_ROADS, [[405, 373], [405, 368]], ...FIRST_STREETS], roads_in_stretches: true, roads_at_once: 1, small_zones_first: false, credit_share: 0.1,
+};
+/** The historical player's third plan: west into Futian, a factory block and homes for its workers at a time, on the target plan's ground. */
+const HISTORICAL_THIRD: MapPlan = {
+  ...FUTIAN_FIRST,
+  zones: [
+    // on equal need the first in this list is made ready first: workplaces beside standing streets, then homes for their workers
+    block('shuibei', 36), block('seg', 36), block('bagualing', 36), block('hongling', 36), block('baishaling', 36), block('lianhua123', 36),
+    block('sungangwh', 36), block('chegongmiao', 36), block('cuizhu', 36), block('bijiashan', 36), block('southshangbu', 36),
+    block('meilinind', 40), block('bibo', 40), block('yijing', 40), block('meilinwest', 40), block('buxinind', 40), block('tianbeieast', 40, { housing: 'family' }), block('xiangmieast', 40),
+    block('shahe', 44), block('qingshuihe', 44), block('zhuzilin', 44), block('buxin', 44, { housing: 'family' })],
+  roads: [...DESIGN_ROADS, ...street('futian'), ...FIRST_STREETS],
+  roads_in_stretches: true, small_zones_first: false, credit_share: 0.6, roads_at_once: 1,
+  // a road is widened only when none waits to be built: so Futian Road is an avenue when the Huanggang yard opens, and the inner streets follow
+  upgrades: [{ path: street('futian')[0]!, class: 'avenue' }, ...FUTIAN_AVENUES, ...DESIGN_AVENUES],
+};
+/** The inner streets of the new blocks, once the avenue to the goods yard is under way. */
+const HISTORICAL_THIRD_STREETS: MapPlan = {
+  ...HISTORICAL_THIRD, roads: [...HISTORICAL_THIRD.roads, ...street('shangbu', 'caitian', 'nigang', 'hongli', 'huanggang', 'buji')],
+};
+const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_SECOND_PLAN, then: { from_turn: 29, plan: {
+  ...HISTORICAL_SECOND_PLAN, roads: [...HISTORICAL_SECOND_PLAN.roads, ...SECOND_STREETS], then: { from_turn: THIRD_CHAPTER, plan: {
+    ...HISTORICAL_THIRD, then: { from_turn: 47, plan: HISTORICAL_THIRD_STREETS } } } } } };
 
 /** The cautious player adds one factory block and one housing block, and never borrows. */
 const CAUTIOUS_SECOND: MapPlan = {
@@ -330,10 +382,10 @@ const AGGRESSIVE_SECOND: MapPlan = {
   roads: AGGRESSIVE_PLAN.roads, upgrades: AGGRESSIVE_PLAN.upgrades!, crew_share: 1, room_ahead_m2: 80_000, credit_share: 0.5,
   utilities: { headroom_jobs: 500, max_sources: 16, import_kw: 1500, import_from_turn: 8, station_turn: 9, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
   then: { from_turn: THIRD_CHAPTER, plan: {
-    ...HISTORICAL_THIRD,
+    ...FUTIAN_FIRST,
     roads: [...AGGRESSIVE_PLAN.roads, ...FUTIAN_STREETS, HUANGGANG_ROAD],
     upgrades: [...AGGRESSIVE_PLAN.upgrades!, ...FUTIAN_AVENUES, { path: HUANGGANG_ROAD, class: 'avenue' }],
-    utilities: { ...HISTORICAL_THIRD.utilities, delivery_fronts: 5, station_headroom_kw: 6000 },
+    utilities: { ...FUTIAN_FIRST.utilities, delivery_fronts: 5, station_headroom_kw: 6000 },
     facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 1, school_plan: { target: 0.6, parallel: 1 },
     credit_share: 0.5, reserve: 0,
   } },

@@ -1,11 +1,13 @@
 /** The 1987 and 1992 plans (chapters.md §11): the file holds together, the chapter picks the plan, and it reads honestly. */
 import { readFileSync, readdirSync } from 'node:fs';
+import { cellsOfRuns } from '@sz/sim-core';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { chapterLook } from '../src/chapters.js';
 import { newSession } from '../src/controller.js';
-import { loadSlice, readBundled } from '../src/load.js';
+import { loadSlice, readBundled, readLater } from '../src/load.js';
 import { initialUi, renderFlyout, renderInspector, renderOverlaySelect, type View } from '../src/render.js';
+import { sessionFromSave } from '../src/saves.js';
 import { sceneOf } from '../src/scene.js';
 import { PLANS, PLAN_BASIS, PLAN_STATE, PLAN_USE } from '../src/strings.js';
 import { PLAN_USE_COLOR, targetPlans } from '../src/views.js';
@@ -85,5 +87,18 @@ describe('the plan on the map', () => {
     expect(html).toContain(PLAN_BASIS.later_map.en);
     expect(sceneOf(x, slice, { layer: 'land_use', guide: true, historical: p92, selected: null, plan: null }).historical).toHaveLength(p92.zones.length);
     expect(x.queue).toHaveLength(0);
+  });
+});
+
+describe('the saved cities', () => {
+  // the ground drawn before 1984 keeps its use, so the older city holds more land off the plan
+  it.each([['1988', 1, 0.9, 500], ['1992', 2, 0.95, 2000]] as const)('of %s stand on the plan’s blocks, mostly with the plan’s use', async (year, which, onPlan, sameUse) => {
+    const { session, contentMatches } = sessionFromSave(slice, await readLater(`data/saves/shenzhen-${year}-01-checkpoint.json`));
+    expect(contentMatches).toBe(true);
+    const use = new Map([p87, p92][which - 1]!.zones.flatMap((z) => [...z.cells].map((c) => [c, z.use] as const)));
+    const zoned = session.state.zones.filter((z) => z.use === 'industrial' || z.use === 'residential' || z.use === 'commercial')
+      .flatMap((z) => cellsOfRuns(z.runs, session.state.grid).map((c) => [c, z.use] as const));
+    expect(zoned.filter(([c]) => use.has(c)).length / zoned.length).toBeGreaterThan(onPlan);
+    expect(zoned.filter(([c, u]) => use.get(c) === u).length).toBeGreaterThan(sameUse);
   });
 });

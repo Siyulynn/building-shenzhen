@@ -53,6 +53,7 @@ import type { HousingFor, Intensity, LandUse, RoadClass, Slice } from '@sz/sim-c
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
   1984: 'data/saves/shenzhen-1984-01-checkpoint.json', 1988: 'data/saves/shenzhen-1988-01-checkpoint.json',
+  1992: 'data/saves/shenzhen-1992-01-checkpoint.json',
 };
 const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
 const BACKDROP_CORE: XY = [382, 377];            // between Shangbu and Luohu
