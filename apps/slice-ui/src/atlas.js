@@ -3,7 +3,7 @@ import { deadEnds } from './entrances.js';
 import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
 import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, parkCells, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
-import { historicalPlan, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
+import { PLAN_USE_COLOR, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
 import { deriveLiveCity } from './live-city.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
@@ -20,13 +20,9 @@ const WEST_FROM = 8;   // Shekou and every area after it lie west of Shangbu
 const tr = (en, cn) => document.documentElement.lang.startsWith('zh') ? cn : en;
 export function prepareAtlas(scene, slice, modern) {
     const s = scene.state, W = s.grid.width, lc = landNow(s, slice);
-    const plan = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), W), routes = slice.startNetwork.routes;
+    const routes = slice.startNetwork.routes;
     const cell = c => [c % W + .5, Math.floor(c / W) + .5];
     const oldCore = openingProtectedCells(slice.tick.landmarks);
-    const plannedRoutes = plan.roads.map(r => {
-        const path = r.points.map(([x, y]) => [x - .5, y - .5]);
-        return { ...r, path, cells: expandPath(s, path) };
-    });
     const actualClass = roadClasses(s, slice.startNetwork), road = new Set(actualClass.keys());
     const areas = s.areas.filter(a => a.access === 'playable'), owners = new Map(), all = [];
     for (const a of areas)
@@ -103,10 +99,6 @@ export function prepareAtlas(scene, slice, modern) {
     }
     const adjacent = zoneFrontage(constraintContext(s, slice).spatial.roads, all, 1);
     const out = edge(all, (_, n) => owners.has(n)), inside = edge(all, (c, n) => !owners.has(n) || owners.get(c) <= owners.get(n));
-    const zones = plan.zones.map(a => { a = { ...a, cells: a.cells.filter(c => owners.has(c)) }; let set = new Set(a.cells), path = new Path2D(); for (let c of a.cells) {
-        let [x, y] = cell(c);
-        path.rect(x - .5, y - .5, 1, 1);
-    } return { ...a, path, outline: edge(a.cells, (_, n) => set.has(n)) }; });
     const formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
     const developed = developedCells(s), parks = parkCells(s);
     const openingFabric = new Path2D();
@@ -179,11 +171,6 @@ export function prepareAtlas(scene, slice, modern) {
         return p;
     }
     const rank = k => ['track', 'street', 'avenue'].indexOf(k);
-    const targetRoads = new Map();
-    for (let route of plannedRoutes)
-        for (let c of route.cells)
-            if (rank(route.class) > rank(targetRoads.get(c)?.class))
-                targetRoads.set(c, route);
     const openingStreets = new Set(routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
     const roadStyle = c => actualClass.get(c) === 'street' && openingStreets.has(c) && !s.roadClass?.street?.includes(c) ? 'inherited' : actualClass.get(c) || 'street';
     // Strokes in 100 m map coordinates. Metres are visual width caps only.
@@ -211,7 +198,23 @@ export function prepareAtlas(scene, slice, modern) {
     }
     const held = heldRoads(scene), streetLinks = drawnJoins(currentJoins(road, W, apartOf(s)), held);
     const roadPrint = roadPaths(roadPieces(streetLinks, W, roadStyle, 0, undefined, scene.bridges));
-    const planPrint = roadPaths(roadPieces(currentJoins(new Set(targetRoads.keys()), W), W, c => targetRoads.get(c).class));
+    /** A plan's ink, made once for each plan shown. A block outside the playable areas prints faint; the 1984 map leaves it out. */
+    const planInks = new Map();
+    function planInk(plan) {
+        if (planInks.has(plan.zones)) return planInks.get(plan.zones);
+        const target = plan.zones.some(a => a.basis), roads = new Map();
+        const zones = plan.zones.map(a => {
+            const cells = target ? a.cells : a.cells.filter(c => owners.has(c)), set = new Set(cells);
+            return { ...a, path: rectPath(cells), outline: edge(cells, (_, n) => set.has(n)), faint: !cells.some(c => owners.has(c)) };
+        });
+        for (const r of plan.roads)
+            for (const c of expandPath(s, r.points.map(([x, y]) => [x - .5, y - .5])))
+                if (rank(r.class) > rank(roads.get(c)))
+                    roads.set(c, r.class);
+        const ink = { target, zones, roads: roadPaths(roadPieces(currentJoins(new Set(roads.keys()), W), W, c => roads.get(c))) };
+        planInks.set(plan.zones, ink);
+        return ink;
+    }
     const railPrint = roadPaths(roadPieces(trackJoins(routes), W, () => 'rail')).get('rail');
     const bridgeBars = new Path2D();
     for (const c of scene.bridges) {
@@ -293,7 +296,6 @@ export function prepareAtlas(scene, slice, modern) {
         }
         g.restore();
     }
-    function drawPlanRoads(g, scale, wide) { printRoads(g, planPrint, scale, wide, blue); }
     const wetCells = new Set(all.filter(c => ['water', 'pond'].includes(cover(c))));
     const fixedEdge = edge(oldCore, (_, d) => oldCore.has(d));
     const filled = new Set(s.filled), filledGround = rectPath(filled), filledShore = edge(filled, (_, d) => !wetCells.has(d));   // land-reclamation.md
@@ -338,8 +340,8 @@ export function prepareAtlas(scene, slice, modern) {
         g.stroke();
         g.restore();
     }
-    return function drawMap(g, width, height, scale, u, v, layer, planOn, grid, selected, overlay, beforeLabels) {
-        const px = 1 / scale, subject = layer, compare = planOn, net = subject === 'net', land = subject === 'land', dist = subject === 'area', survey = grid || net || land, wide = scale < 4.4, close = scale > 33;
+    return function drawMap(g, width, height, scale, u, v, layer, plan, grid, selected, overlay, beforeLabels) {
+        const px = 1 / scale, subject = layer, compare = plan && planInk(plan), net = subject === 'net', land = subject === 'land', dist = subject === 'area', survey = grid || net || land, wide = scale < 4.4, close = scale > 33;
         const pos = ([x, y]) => [(x - u) * scale + width / 2, (y - v) * scale + height / 2];
         const left = u - width * px / 2, top = v - height * px / 2, right = u + width * px / 2, bot = v + height * px / 2;
         const visible = (x, y, margin = 1) => x >= left - margin && x <= right + margin && y >= top - margin && y <= bot + margin;
@@ -616,14 +618,23 @@ export function prepareAtlas(scene, slice, modern) {
         if (close && !land && held.size) fill(g, mouths, '#fff9de');
         g.globalAlpha = 1;
         if (compare) {
-            for (let a of zones) {
+            for (let a of compare.zones) {
+                if (a.basis) {
+                    // most blocks of the 1987 and 1992 plans are readings: the edge says what each rests on
+                    g.globalAlpha = a.faint ? .4 : 1;
+                    fill(g, a.path, PLAN_USE_COLOR[a.use] + '9c');
+                    if (a.stage === 'works') hatch(g, a.path, blue, px);
+                    stroke(g, a.outline, blue, 1.2 * px, { later_map: [5 * px, 3 * px], guess: [1.2 * px, 3 * px] }[a.basis] ?? []);
+                    g.globalAlpha = 1;
+                    continue;
+                }
                 let colour = { commercial: '#255b99', residential: '#79a7c4', industrial: '#476baf', park: '#8bbdc0', reserve: '#aec7da', civic: '#b8c2d8', yard: '#8a9ebd' }[a.use];
                 fill(g, a.path, colour + '82');
                 stroke(g, a.outline, blue, 1.1 * px, a.stage === 'reference' ? [4 * px, 3 * px] : []);
                 if (a.stage === 'works')
                     hatch(g, a.path, blue, px);
             }
-            drawPlanRoads(g, scale, wide);
+            printRoads(g, compare.roads, scale, wide, blue);
         }
         // Live information sits above the comparison print, below drafts.
         if (land || grid) {
@@ -742,8 +753,9 @@ export function prepareAtlas(scene, slice, modern) {
                 label(SHORT_AREA[id], [x, y], 2);
         }
         else if (compare) {
-            for (let a of zones)
-                if (scale > 14 || [0, 4, 5, 8, 9, 10, 13, 14].includes(zones.indexOf(a)))
+            // the largest blocks first; a name that would cover another is left out
+            for (let a of compare.target ? [...compare.zones].sort((p, q) => q.cellCount - p.cellCount) : compare.zones)
+                if (scale > 14 || (compare.target ? a.cellCount * scale * scale > 2600 : [0, 4, 5, 8, 9, 10, 13, 14].includes(compare.zones.indexOf(a))))
                     label(a.name, a.label, 1, '', blue);
         }
         else if (dist) {

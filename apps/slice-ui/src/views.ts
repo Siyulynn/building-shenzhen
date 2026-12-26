@@ -53,21 +53,41 @@ export const SHORT_AREA: Readonly<Record<number, L>> = {
   11: { zh: '沙河', en: 'Shahe' },
   12: { zh: '南山', en: 'Nanshan' },
 };
+/** The plans the map can draw, one per chapter (chapters.md §11). `basis` says what a 1987 or 1992 block rests on. */
+export const PLAN_IDS = ['plan_1984', 'plan_1987', 'plan_1992'] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+export type PlanBasis = 'record' | 'later_map' | 'guess';
 /** R11.2: the core-basin January 1984 design map, copied by pipeline/m3d_historical_zones.py. Reference only. */
 export interface HistoricalZone {
   id: string; name: L; use: string; intensity: string; stage: string;
-  cellCount: number; cells: readonly number[]; label: readonly [number, number];
+  cellCount: number; cells: readonly number[]; label: readonly [number, number]; basis?: PlanBasis;
 }
 export interface HistoricalRoad { class: string; points: readonly (readonly [number, number])[] }
 /**
  * R12: `zones` holds the proposal and works zones, then the reference areas (stage `reference`, use `civic`, `park` or
  * `yard`): Lizhi Park, the municipal compound and the yards, drawn on the plan though they have no game effect.
  */
-export interface HistoricalPlan { date: string; zones: readonly HistoricalZone[]; roads: readonly HistoricalRoad[] }
+export interface HistoricalPlan { id: PlanId; date: string; zones: readonly HistoricalZone[]; roads: readonly HistoricalRoad[] }
 /** R12: the reference areas' fills on the 1984 plan. */
 export const REFERENCE_COLOR: Readonly<Record<string, readonly [number, number, number]>> = {
   park: [96, 150, 84], civic: [128, 132, 158], yard: [120, 112, 104],
 };
+type PlanRuns = [number, number, number][];
+const planCells = (runs: PlanRuns, width: number) =>
+  runs.flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, i) => y * width + x0 + i));
+/** The fills of the 1987 and 1992 plans: the live zones' colours where a use is shared, so the two can be compared. */
+export const PLAN_USE_COLOR: Readonly<Record<string, string>> = {
+  industrial: '#966341', residential: '#d09a35', commercial: '#8f4f7c', village: '#7d6f5c',
+  yard: '#5b6470', civic: '#4f77a8', park: '#5f8a3c', reserve: '#c9c39a',
+};
+/** The December 1987 and January 1992 plans (pipeline/m3e_target_plans.py, docs/research/target-plans-1987-1992.md). */
+export function targetPlans(raw: string, width: number): HistoricalPlan[] {
+  const data = JSON.parse(raw) as { plans: { id: PlanId; date: string; roads: HistoricalRoad[];
+    zones: { id: string; name: L; use: string; stage: string; basis: PlanBasis; cellCount: number; runs: PlanRuns; label: [number, number] }[] }[] };
+  return data.plans.map((p) => ({ id: p.id, date: p.date, roads: p.roads, zones: p.zones.map(({ runs, ...z }) => ({
+    id: z.id, name: z.name, use: z.use, intensity: 'standard', stage: z.stage, basis: z.basis, cellCount: z.cellCount, label: z.label,
+    cells: planCells(runs, width) })) }));
+}
 /** Parse data/starts/slice_historical_zones.json into cell indices for a grid of `width`. */
 export function historicalPlan(raw: string, width: number): HistoricalPlan | null {
   const data = JSON.parse(raw) as { date?: string; zones?: { id: string; name: L; use: string; intensity: string;
@@ -75,9 +95,8 @@ export function historicalPlan(raw: string, width: number): HistoricalPlan | nul
     roads?: { class: string; points: [number, number][] }[];
     context?: { id: string; name: L; kind: string; cellCount: number; runs: [number, number, number][]; label: [number, number] }[] };
   if (!data.date || !Array.isArray(data.zones)) return null;
-  const cells = (runs: [number, number, number][]) =>
-    runs.flatMap(([y, x0, x1]) => Array.from({ length: x1 - x0 + 1 }, (_, i) => y * width + x0 + i));
-  return { date: data.date, zones: [...data.zones.map((z) => ({
+  const cells = (runs: PlanRuns) => planCells(runs, width);
+  return { id: 'plan_1984', date: data.date, zones: [...data.zones.map((z) => ({
     id: z.id, name: z.name, use: z.use, intensity: z.intensity, stage: z.stage, cellCount: z.cellCount, label: z.label,
     cells: cells(z.runs),
   })), ...(data.context ?? []).map((c) => ({

@@ -31,6 +31,7 @@ import {
   failedReviewsView, GROUND_COLOR, trustView, villageView, VILLAGE_CHOICES,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
+  PLAN_IDS, PLAN_USE_COLOR, type PlanId,
 } from './views.js';
 import { groundLabel } from './land-now.js';
 
@@ -42,6 +43,7 @@ export interface UiState {
   reviewMode?: boolean;
   opts: ToolOptions;
   guide: boolean;                              // the historical plan drawn over the map; commits nothing
+  planId?: PlanId | undefined;                 // the plan the player picked; none follows the chapter
   drawer: DrawerId | null;                     // one at a time
   decisions: boolean;                          // the card modal
   briefing: boolean;                           // the start-of-turn briefing, over the dimmed map
@@ -78,7 +80,7 @@ export const initialUi = (slice: Slice): UiState => ({
 export interface View {
   readonly slice: Slice; readonly x: Session; readonly ui: Readonly<UiState>; readonly lang: Lang;
   readonly selectedSite?: StartSite | undefined;
-  readonly historical?: import('./views.js').HistoricalPlan | undefined;   // R11.2: the 1984 proposal
+  readonly historical?: import('./views.js').HistoricalPlan | undefined;   // the plan in force, the chapter's or the picked one
 }
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -232,7 +234,9 @@ export function renderOverlaySelect(v: View): string {
   const zoneTints = { industrial: '#966341', residential: '#c08c2f', commercial: '#856178' };
   return `<nav class="subjects" aria-label="${t(S.T.overlay)}">${Object.entries(names).map(([id, label]) =>
     `<button data-act="mapSubject" data-id="${id}" aria-pressed="${subject === id}">${label}</button>`).join('')}
-    <button data-act="mapPlan" aria-pressed="${plan}" ${v.historical ? '' : 'disabled'}>${t(S.OVERLAYS.plan_1984!)}</button>
+    <button data-act="mapPlan" aria-pressed="${plan}" ${v.historical ? '' : 'disabled'}>${t(S.PLANS[v.historical?.id ?? 'plan_1984'].name)}</button>
+    ${plan ? `<span class="planyears" role="group" aria-label="${t(S.PLAN_PICK)}">${PLAN_IDS.map((id) =>
+      `<button data-act="planYear" data-id="${id}" aria-pressed="${v.historical!.id === id}">${S.PLANS[id].year}</button>`).join('')}</span>` : ''}
     <button data-act="mapGround" aria-pressed="${v.ui.layer === 'ground_1987'}" title="${t(S.GROUND_NOTE)}">${t(S.OVERLAYS.ground_1987!)}</button>
   </nav>
   <button class="map-locate" popovertarget="locations" aria-label="${tr('Map locations', '地图定位')}" title="${tr('Map locations', '地图定位')}">⌖</button>
@@ -250,10 +254,10 @@ export function renderOverlaySelect(v: View): string {
             `<option value="${l}" ${layer === l && (l !== 'land_use' || subject === 'city') ? 'selected' : ''}>${t(S.OVERLAYS[l]!)}</option>`).join('')}</optgroup>`).join('')}
       </select></label>
       ${detail()}
-      ${plan ? `<b>${t(S.T.historicalPlan)}</b>
-        <div><i class="sw proposal"></i>${t(S.T.historicalProposal)}</div>
+      ${plan ? `<b>${t(S.PLANS[v.historical!.id].name)}</b>
+        ${v.historical!.id === 'plan_1984' ? `<div><i class="sw proposal"></i>${t(S.T.historicalProposal)}</div>
         ${sample('repeating-linear-gradient(45deg,#245592 0 1px,#cadaee 1px 4px)', t(S.T.historicalWorks))}
-        <div><i class="sw reference"></i>${t(S.T.historicalReference)}</div>
+        <div><i class="sw reference"></i>${t(S.T.historicalReference)}</div>` : targetKey(v)}
         <div><i class="sw avenue planned"></i>${t(S.T.historicalRoadAvenue)}</div>
         <div><i class="sw street planned"></i>${t(S.T.historicalRoadStreet)}</div>
         <div><i class="sw track planned"></i>${t(S.T.historicalRoadTrack)}</div>
@@ -284,6 +288,23 @@ export function renderOverlaySelect(v: View): string {
       `<div><i class="sw ${r.kind === 'road' ? 'street' : 'railway'}"></i>${esc(bi(r.name))}</div>`).join('')}</details>
     </section>
   </details>`;
+}
+
+/** The key of a 1987 or 1992 plan: uses by colour, then what the edges and the faint land mean (chapters.md §11). */
+function targetKey(v: View): string {
+  const t = tx(v.lang), used = new Set(v.historical!.zones.map((z) => z.use));
+  return `${Object.entries(PLAN_USE_COLOR).filter(([k]) => used.has(k)).map(([k, c]) => `<div><i class="sw" style="background:${c}"></i>${t(S.PLAN_USE[k]!)}</div>`).join('')}
+        <div><i class="sw planworks"></i>${t(S.PLAN_STATE.works!)}</div>
+        ${(['record', 'later_map', 'guess'] as const).map((b) => `<div><i class="sw ${b}"></i>${t(S.PLAN_BASIS[b])}</div>`).join('')}
+        <div class="muted">${t(S.PLAN_FAINT)}</div><div class="muted">${t(S.PLANS[v.historical!.id].note)}</div>`;
+}
+/** What the shown 1987 or 1992 plan says about a cell, with what it rests on. */
+function planLine(v: View, cell: number): string {
+  const p = v.historical, t = tx(v.lang);
+  if (!p || p.id === 'plan_1984' || !v.ui.guide) return '';
+  const z = p.zones.find((q) => q.cells.includes(cell));
+  return z?.basis ? `<div class="planline"><b>${t(S.PLANS[p.id].name)}${colon(v.lang)}${esc(bi(z.name))}</b><br>${t(S.PLAN_USE[z.use]!)} · ${t(S.PLAN_STATE[z.stage]!)}
+      <div class="muted">${t(S.PLAN_BASIS[z.basis])}</div></div>` : '';
 }
 
 /** Keep the signed balance legible even when the headline has to be abbreviated. */
@@ -549,6 +570,7 @@ export function renderFlyout(v: View): string {
       return lock ? lockedButton(lock, v.lang, t(S.INTENSITY[k]!))
         : `<button data-act="intensity" data-tier="${k}" class="${tier === k ? 'sel' : ''}" title="${esc(t(S.INTENSITY_DETAIL[k]!))}">${t(S.INTENSITY[k]!)}</button>`;
     }).join('');
+    const planId = v.historical?.id ?? 'plan_1984';
     const guides = v.historical?.zones.length ? v.historical.zones : (slice.tick.precedents ?? []).filter((p) => p.cells.length);
     // R13 B3: the per-cell cost, floor cap and site-formation months of the current use and tier
     const G = slice.params.growth, intensity = G?.intensity?.[tier];
@@ -574,10 +596,10 @@ export function renderFlyout(v: View): string {
       <div class="hint">${t(S.T.temporaryAlignmentHint)}</div>
       ${ui.opts.planOnly ? '' : park ? paceRow(v) : (ui.details ? formation : `<div class="hint"><b>${t(S.T.siteFormation)}:</b> ${t(S.T.formationBrief)}</div>`) + paceRow(v)}
       <label><input type="checkbox" data-ui="planOnly" ${ui.opts.planOnly ? 'checked' : ''}> ${t(S.T.planOnly)}</label>
-      <label><input type="checkbox" data-ui="guide" ${ui.guide ? 'checked' : ''}> ${t(S.T.showGuide)}</label>
-      <div class="hint">${t(S.T.guideReference)}</div>
-      ${v.historical ? `<div class="muted">${t(S.T.historicalPlan)} · ${esc(v.historical.date)}</div>` : ''}
-      <details class="key historical"><summary>${t(S.T.historicalPlanZones)} (${guides.length})</summary>
+      <label><input type="checkbox" data-ui="guide" ${ui.guide ? 'checked' : ''}> ${t(S.PLANS[planId].show)}</label>
+      <div class="hint">${t(S.PLANS[planId].note)}</div>
+      ${v.historical ? `<div class="muted">${t(S.PLANS[planId].name)} · ${esc(v.historical.date)}</div>` : ''}
+      <details class="key historical"><summary>${t(S.PLANS[planId].zones)} (${guides.length})</summary>
         ${guides.map((p) => `<div class="q"><span>${esc(bi(p.name))}</span></div>`).join('')}</details>`;
   } else if (k === 'road') {
     // R8d (§5.12): the tier before the drag
@@ -802,9 +824,9 @@ export function renderInspector(v: View): string {
     ${c.villageArea !== undefined ? `<button data-act="villageOpen" data-area="${c.villageArea}">${t(S.T.villageDecide)}</button>` : ''}
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
-  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`;
-  return block ? `${close}${renderBlock(v, block)}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
-    : `${close}<h3>${title}</h3>${cell}`;
+  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x);
+  return block ? `${close}${renderBlock(v, block)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
+    : `${close}<h3>${title}</h3>${onPlan}${cell}`;
 }
 
 /** zoning-and-redevelopment.md §6.1: the whole block first: what is planned, what stands there, and what fits. */

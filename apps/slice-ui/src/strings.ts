@@ -403,6 +403,32 @@ export const LAND_COVER: Readonly<Record<string, L>> = {
 /** The December 1987 satellite photo's two readings, with their limit. */
 export const GROUND: Readonly<Record<string, L>> = { built: l('已建成', 'Built on'), cleared: l('已推平', 'Cleared') };
 export const GROUND_NOTE = l('据1987年12月8日卫星照片，每格100米，仅供参考', 'Read from a satellite photo of 8 December 1987, in 100 m cells. Reference only');
+/** The plans on the map (chapters.md §11). The 1987 and 1992 ones are this project's reading, not a published plan. */
+export const PLANS: Readonly<Record<'plan_1984' | 'plan_1987' | 'plan_1992', { year: string; name: L; zones: L; show: L; note: L }>> = {
+  plan_1984: { year: '1984', name: l('1984年规划', '1984 plan'), zones: l('1984年规划用地', '1984 plan zones'),
+    show: l('显示1984年规划', 'Show the 1984 plan'), note: l('仅供参考；只显示，不下达指令', 'Reference only; showing it creates no orders') },
+  plan_1987: { year: '1987', name: l('1987年规划', '1987 plan'), zones: l('1987年底的地块', 'Blocks at the end of 1987'),
+    show: l('显示1987年规划', 'Show the 1987 plan'),
+    note: l('这是游戏的推测，不是官方规划：1987年底建到哪里看卫星照片，用途多据九十年代中期的地图。仅供参考。',
+      'Our reading, not an official plan. What was built by the end of 1987 comes from a satellite photo, and most uses from a map of the mid-1990s. Reference only.') },
+  plan_1992: { year: '1992', name: l('1992年规划', '1992 plan'), zones: l('1992年初的地块', 'Blocks at the start of 1992'),
+    show: l('显示1992年规划', 'Show the 1992 plan'),
+    note: l('这是游戏的推测，不是官方规划：1992年初建到哪里看卫星照片，用途多据九十年代中期的地图。仅供参考。',
+      'Our reading, not an official plan. What was built by January 1992 comes from a satellite photo, and most uses from a map of the mid-1990s. Reference only.') },
+};
+export const PLAN_USE: Readonly<Record<string, L>> = {
+  industrial: l('工业与仓储', 'Factories and warehouses'), residential: l('住宅', 'Homes'), commercial: l('商业', 'Shops'),
+  village: l('村庄与旧城', 'Villages and old town'), yard: l('口岸、港口与货场', 'Crossings, ports and yards'), civic: l('公共机构', 'Public buildings'),
+  park: l('公园与景区', 'Parks and resorts'), reserve: l('留空的土地', 'Land kept empty'),
+};
+export const PLAN_STATE: Readonly<Record<string, L>> = { built: l('已建成', 'Built'), works: l('在建', 'Under construction'), held: l('留空', 'Kept empty') };
+/** What a block rests on: solid edge, dashed edge, dotted edge. */
+export const PLAN_BASIS: Readonly<Record<'record' | 'later_map' | 'guess', L>> = {
+  record: l('有史料提到这个地方（边界为推测）', 'A source names this place (edges guessed)'),
+  later_map: l('用途据九十年代中期的地图', 'Use read from a map of the mid-1990s'), guess: l('纯属推测', 'A guess'),
+};
+export const PLAN_FAINT = l('颜色浅：现在还不能开发的土地', 'Faint: land you can’t build on yet');
+export const PLAN_PICK = l('规划年份', 'Plan year');
 export const OVERLAYS: Readonly<Record<string, L>> = {
   areas: l('片区', 'Areas'), land_use: l('用地规划', 'Land use'), plan_1984: l('1984年规划', '1984 plan'), ground_1987: l('1987年实景', '1987 photo'), illegal: l('违建比例', 'Illegal floor share'),
   occupancy: l('出租屋拥挤度', 'Rental crowding'), service_gap: l('公共服务缺口', 'Service gap'),
@@ -601,7 +627,7 @@ export const T = {
   // R5 (§11.2)
   endQuarter: l('结束季度', 'End quarter'), pendingDecisions: l('待决事项', 'Pending decisions'),
   toAnswer: l('必须回答', 'to answer'), overlay: l('图层', 'Overlay'), close: l('关闭', 'Close'),
-  planOnly: l('只规划，不安排三通一平', 'Plan only (no site formation)'), showGuide: l('显示1984年规划', 'Show the 1984 plan'),
+  planOnly: l('只规划，不安排三通一平', 'Plan only (no site formation)'), 
   zoneGuide: l('按历史规划划区', 'Zone the historical plan'), facilityType: l('设施类型', 'Facility type'),
   stationType: l('电厂类型', 'Station type'), fuelCost: l('月燃料费', 'Monthly fuel'),
   cell: l('地块', 'Cell'), use: l('用途', 'Use'), stage: l('阶段', 'Stage'), progress: l('工程进度', 'Work progress'),
@@ -673,11 +699,9 @@ export const T = {
   notFormableVillage: l('村庄：米色底上的红色斜线', 'Village: red stripes on beige'),
   notFormableHill: l('山丘：绿色底上的红色斜线', 'Hill: red stripes on green'),
   zoneKey: l('规划用地', 'Zoned land'),
-  historicalPlan: l('1984年规划', '1984 proposal'),
-  historicalPlanZones: l('1984年规划用地', '1984 plan zones'),
-  historicalRoadAvenue: l('1984年干道', '1984 avenue'),
-  historicalRoadStreet: l('1984年街道', '1984 street'),
-  historicalRoadTrack: l('1984年小路', '1984 track'),
+  historicalRoadAvenue: l('规划干道', 'Planned avenue'),
+  historicalRoadStreet: l('规划街道', 'Planned street'),
+  historicalRoadTrack: l('规划小路', 'Planned track'),
   historicalProposal: l('建议用地', 'Proposed zone'),
   historicalWorks: l('在建用地', 'Works zone'),
   historicalReference: l('公园、机关与站场（参考，无效果）', 'Park, civic and yard (reference, no effect)'),

@@ -6,6 +6,7 @@ import { parse } from 'yaml';
 import { parseYM, type GameState, type Slice, type YM } from '@sz/sim-core';
 import { readBundled } from './load.js';
 import type { L } from './strings.js';
+import { PLAN_IDS, type PlanId } from './views.js';
 
 export type AdvisorId = 'liang' | 'fang' | 'su';
 export interface Advisor { id: AdvisorId; name: L; role: L }
@@ -27,6 +28,7 @@ export interface ChapterMenu {
 }
 export interface ChapterLook {
   id: string; theme: ThemeId; title: L; page: L; focus: readonly L[]; slogans: readonly Slogan[]; menu?: ChapterMenu;
+  plan: PlanId;                                // the plan the map draws in this chapter (§11)
 }
 /** One line of the title screen's chapter list, playable or not. */
 export interface MenuChapter { id: string; theme: ThemeId; menu: ChapterMenu; slogan?: L }
@@ -39,6 +41,7 @@ export function compileLooks(raw: string): {
     upcoming_chapters?: MenuChapter[]; advisors: Advisor[];
   };
   for (const c of [...d.chapters, ...d.upcoming_chapters ?? []]) if (!isTheme(c.theme)) throw new Error(`${c.id}: no look called ${String(c.theme)}`);
+  for (const c of d.chapters) if (!PLAN_IDS.includes(c.plan)) throw new Error(`${c.id}: no plan called ${String(c.plan)}`);
   return {
     chapters: d.chapters.map((c) => ({ ...c, focus: c.focus ?? [],
       slogans: c.slogans.map(({ from, ...s }) => ({ ...s, ...(from ? { from: parseYM(from) } : {}) })) })),
