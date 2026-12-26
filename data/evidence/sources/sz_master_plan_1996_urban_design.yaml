@@ -1,0 +1,16 @@
+id: sz_master_plan_1996_urban_design
+title: "深圳市城市总体规划（1996－2010）——特区城市设计导引图"
+issuer: 深圳市人民政府
+doc_date: 1997
+url: https://pnr.sz.gov.cn/ywzy/ghzs/ztgh/image/new28/new28.htm
+retrieved: 2026-12-26
+local_copy:
+  path: data/raw/sources/sz_master_plan_1996_urban_design/new28.pdf
+  sha256: e3298343e80f97e343c1447bbeb24db92827c11c226486587b5979cc546600ef
+tier: A
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  Map status: plan. Urban design guidance for the SEZ: landscape axes, green belts between clusters, squares, and areas where tall buildings are steered or limited. Saved as a PDF of the official web page by the project owner; the page serves a small
+  image, about 42 m a pixel, so small labels are hard to read. The PDF is not in the repository.

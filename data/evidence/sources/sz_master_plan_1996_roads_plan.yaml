@@ -1,0 +1,16 @@
+id: sz_master_plan_1996_roads_plan
+title: "深圳市城市总体规划（1996－2010）——道路网络规划图"
+issuer: 深圳市人民政府
+doc_date: 1997
+url: https://pnr.sz.gov.cn/ywzy/ghzs/ztgh/image/new14/new14.htm
+retrieved: 2026-12-26
+local_copy:
+  path: data/raw/sources/sz_master_plan_1996_roads_plan/new14.pdf
+  sha256: 131ead662f2fc46a142321e38acc9f7aaa43df6c2e63512ba4929645462b7a53
+tier: A
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  Map status: plan. Planned roads by class, interchanges, land crossings and second-line checkpoints. Saved as a PDF of the official web page by the project owner; the page serves a small
+  image, about 42 m a pixel, so small labels are hard to read. The PDF is not in the repository.
