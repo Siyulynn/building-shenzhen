@@ -291,9 +291,9 @@ const then = (a: L, b: L): L => ({ zh: `${a.zh}${b.zh}`, en: `${a.en}${b.en}` })
 /** One effect's badges, read from params as the effect itself reads them (§11.2, R7); [] adds none. */
 function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, count = 1, s?: GameState): L[] {
   const p = slice.params, n = (p.events[d.id] ?? {}) as Record<string, number | undefined>;
-  const fc = slice.tick.fiscal, B = S.BADGE;
+  const fc = slice.tick.fiscal, B = S.BADGE, px = s ? cityPrices(s) : 1;
   switch (e.kind) {
-    case 'cost': return [lv(B.cost!, yuan((n.cost ?? 0) * count))];
+    case 'cost': return [lv(B.cost!, yuan(Math.round((n.cost ?? 0) * px) * count))];
     case 'scrutiny': return [plus(B.scrutiny!, (n.scrutiny ?? 0) * count)];
     case 'standing': return [plus(B.standing!, (n.standing ?? 0) * count)];
     case 'commit_choice': {
@@ -304,7 +304,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
     }
     case 'set_permit': return [then(B.permit!, S.PERMIT[option] ?? raw(option))];
     case 'rush': return [B.rush!];
-    case 'sweep': return [lv(B.cost!, yuan(p.sweep.cash_cost)), lv(B.sweepHides!, num(p.sweep.campaign_months)), B.sweepMood!];
+    case 'sweep': return [lv(B.cost!, yuan(Math.round(p.sweep.cash_cost * px))), lv(B.sweepHides!, num(p.sweep.campaign_months)), B.sweepMood!];
     case 'contract_team': case 'crew_arrival': {          // R9 (§5.6): an arrival reads as the team it adds
       const t = fc?.teams.find((x) => x.id === e.team);
       return [then(B.team!, t?.name ?? raw(e.team))];

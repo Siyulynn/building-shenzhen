@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busUpkeep, cellTraffic,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busPrice, busUpkeep, cellTraffic, cityPrices,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Intensity, type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -607,7 +607,7 @@ function busPanel(v: View): string {
       <button data-act="busRemove" ${id} ${on ? '' : 'disabled'}>${t(S.T.busRemove)}</button></div></div>`;
   };
   return `<div class="busline"><div><b>${t(S.T.busNew)}</b> · ${t(S.T.busHow)}</div><table class="params">
-      ${tr(S.T.busStops, `${num(stops.length)} / ${MAX_BUS_STOPS}`)}${tr(S.T.busPrice, yuan(Math.max(0, fleet - spare) * B.price))}${tr(S.T.busRun, yuan(busUpkeep(s, v.slice.params, fleet)))}</table>
+      ${tr(S.T.busStops, `${num(stops.length)} / ${MAX_BUS_STOPS}`)}${tr(S.T.busPrice, yuan(Math.max(0, fleet - spare) * busPrice(s, v.slice.params)))}${tr(S.T.busRun, yuan(busUpkeep(s, v.slice.params, fleet)))}</table>
     <div>${t(S.T.busFleet)} ${step('busNewFleet', '', fleet)}</div>
     <div class="opts"><button data-act="busOpen" ${stops.length >= 2 && on ? '' : 'disabled'}>${t(S.T.busOpen)}</button><button data-act="busClear" ${stops.length ? '' : 'disabled'}>${t(S.T.busClear)}</button></div></div>
     <div class="muted">${t(S.T.busLines)}${spare > 0 ? ` · ${t(S.T.busSpare)} ${num(spare)}` : ''}</div>${lines.length ? lines.map(lineOf).join('') : `<div class="hint">${t(S.T.busNone)}</div>`}
@@ -1250,7 +1250,7 @@ function drawerEconomy(v: View): string {
   const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
   const buyStep = Math.min(500, remainingRoom);
   const pi = v.slice.params.fiscal.power_import;
-  const buyCostNote = buyStep > 0 ? ` · ${yuan(buyStep * pi.yuan_per_kw_month)}/${t(S.T.month)} · ${num(pi.lead_months)} ${t(S.BADGE.months!)}` : '';
+  const buyCostNote = buyStep > 0 ? ` · ${yuan(Math.round(buyStep * pi.yuan_per_kw_month * cityPrices(s)))}/${t(S.T.month)} · ${num(pi.lead_months)} ${t(S.BADGE.months!)}` : '';
   // R13 B3: GDP by sector with the quarter's deltas, and the one-line cause of the movement
   const sectors = gdpSectorView(s), drivers = gdpDrivers(s, v.slice), comm = commercialView(s, v.slice);
   const sectorRows = sectors.map((r) => `<tr><td>${t(r.label)}${r.share !== undefined ? ` <span class="muted">${pct(r.share)}</span>` : ''}</td>

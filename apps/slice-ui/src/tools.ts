@@ -3,7 +3,7 @@
  * PlayerActions the gesture queues, with a preview. map.ts only turns pointer events into gestures; main.ts sends the
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
-import { saleCells, splittable,
+import { busPrice, cityPrices, saleCells, splittable,
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
@@ -77,8 +77,8 @@ export function answeredCardCost(x: Session): number {
     const n = (x.slice.params.events[d.id] ?? {}) as Record<string, number | undefined>;
     for (const e of d.onAnswer) {
       if (e.option !== undefined && e.option !== opt) continue;
-      if (e.kind === 'cost') cost += n.cost ?? 0;
-      else if (e.kind === 'sweep') cost += x.slice.params.sweep.cash_cost;
+      if (e.kind === 'cost') cost += Math.round((n.cost ?? 0) * cityPrices(x.state));
+      else if (e.kind === 'sweep') cost += Math.round(x.slice.params.sweep.cash_cost * cityPrices(x.state));
       else if (e.kind === 'commit_choice' && x.slice.tick.fiscal?.projects.some((t) => t.id === opt)) {
         cost += projectCost(x.state, x.slice, opt).yuan;
       }
@@ -109,7 +109,7 @@ export function busesNow(x: Session): { lines: BusLine[]; spare: number; bought:
   }
   return { lines, spare, bought };
 }
-const queuedBusCost = (x: Session) => busesNow(x).bought * (x.slice.params.traffic?.bus?.price ?? 0);
+const queuedBusCost = (x: Session) => busesNow(x).bought * busPrice(x.state, x.slice.params);
 
 /** Add the road nearest a click to the line being drawn, or take it out again; undefined when no road is near. */
 export function toggleStop(x: Session, stops: readonly number[], at: XY): number[] | undefined {

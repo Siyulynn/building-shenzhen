@@ -7,7 +7,7 @@
  */
 import type { SliceParams } from './params.js';
 import type { GameState, PlayerAction } from './state.js';
-import { addObligation } from './fiscal.js';
+import { addObligation, cityPrices } from './fiscal.js';
 import type { YM } from './ym.js';
 import { SimValidationError } from './validation.js';
 
@@ -100,6 +100,7 @@ export function buyPower(s: GameState, p: SliceParams, a: PlayerAction & { type:
   }
   const from = s.date + I.lead_months;
   s.power = { purchases: [...s.power.purchases, { kw: a.kw, from }] };
-  const perMonth = Math.round(a.kw * I.yuan_per_kw_month);
-  if (perMonth > 0) addObligation(s, { kind: 'service', perMonth, index: 'none', from, createdBy: 'power_import' });
+  const px = cityPrices(s);
+  const perMonth = Math.round(a.kw * I.yuan_per_kw_month * px);
+  if (perMonth > 0) addObligation(s, { kind: 'service', perMonth, index: 'prices', baseWage: px, from, createdBy: 'power_import' });
 }

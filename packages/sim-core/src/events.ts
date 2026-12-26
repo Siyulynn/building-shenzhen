@@ -5,7 +5,7 @@
  */
 import { PERMIT_REGIMES, type PermitRegime } from './enums.js';
 import {
-  addObligation, applyFiscalAction, commitCofinanced, drawConstructionCredit, fiscalViews, grantFactor, liveProject,
+  addObligation, applyFiscalAction, cityPrices, commitCofinanced, drawConstructionCredit, fiscalViews, grantFactor, liveProject,
   regimeOf, type FiscalContent,
 } from './fiscal.js';
 import type { SliceParams } from './params.js';
@@ -598,7 +598,7 @@ export function events(p: SliceParams, content: {
           ev('scrutiny', { delta: num(d, 'scrutiny'), by: d.id });
           return undefined;
         case 'cost':
-          addObligation(s, { kind: 'transfer', perMonth: num(d, 'cost'), index: 'none', from: s.date, until: s.date,
+          addObligation(s, { kind: 'transfer', perMonth: Math.round(num(d, 'cost') * cityPrices(s)), index: 'none', from: s.date, until: s.date,
             createdBy: d.id });
           return undefined;
         case 'standing':
@@ -641,7 +641,7 @@ export function events(p: SliceParams, content: {
         case 'budget_report':
           return fc ? { budget: budgetReport(s, p, fc) } : undefined;
         case 'sweep':
-          addObligation(s, { kind: 'transfer', perMonth: p.sweep.cash_cost, index: 'none', from: s.date, until: s.date,
+          addObligation(s, { kind: 'transfer', perMonth: Math.round(p.sweep.cash_cost * cityPrices(s)), index: 'none', from: s.date, until: s.date,
             createdBy: d.id });
           for (const g of s.pops) if (g.registration === 'nonlocal') g.mood = Math.max(0, g.mood - p.sweep.mood_penalty);
           s.sweep = { until: s.date + p.sweep.campaign_months - 1 };

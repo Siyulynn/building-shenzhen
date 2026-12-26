@@ -54,7 +54,7 @@ describe('R8c buy_power', () => {
     expect(t.worksOrders).toEqual([]);
     expect(importedKw(t)).toEqual({ arrived: 0, pending: 1000 });
     expect(powerPool(t).total).toBe(pool);
-    expect(t.fiscal.obligations).toEqual([expect.objectContaining({ kind: 'service', index: 'none',
+    expect(t.fiscal.obligations).toEqual([expect.objectContaining({ kind: 'service', index: 'prices', baseWage: 1,
       perMonth: Math.round(1000 * I.yuan_per_kw_month), from: s.date + I.lead_months, createdBy: 'power_import' })]);
     t = runMonths(t, I.lead_months - 1, new Rng(1), firstOption, STEPS);
     expect(powerPool(t).imported).toBe(1000);
