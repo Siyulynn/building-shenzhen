@@ -1,0 +1,16 @@
+id: sz_master_plan_1996_master_plan
+title: "深圳市城市总体规划（1996－2010）"
+issuer: 深圳市人民政府
+doc_date: 1997
+url: https://pnr.sz.gov.cn/ywzy/ghzs/ztgh/image/new04/new04.htm
+retrieved: 2026-12-26
+local_copy:
+  path: data/raw/sources/sz_master_plan_1996_master_plan/new04.pdf
+  sha256: 6e883a0b00280d381c951c2de428d80ab35cab3d64dda08db27e5e6f54a38f49
+tier: A
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  Map status: plan. The master plan itself: proposed land use to 2010. Saved as a PDF of the official web page by the project owner; the page serves a small
+  image, about 42 m a pixel, so small labels are hard to read. The PDF is not in the repository.

@@ -1,0 +1,16 @@
+id: sz_master_plan_1996_land_use_existing
+title: "深圳市城市总体规划（1996－2010）——城市建设用地现状图"
+issuer: 深圳市人民政府
+doc_date: 1997
+url: https://pnr.sz.gov.cn/ywzy/ghzs/ztgh/image/new02/new02.htm
+retrieved: 2026-12-26
+local_copy:
+  path: data/raw/sources/sz_master_plan_1996_land_use_existing/new02.pdf
+  sha256: 279fd23a29687e67b6bd1efb71c025cef42f5c7bc5c3ab14ceed8ae4e6dd566d
+tier: A
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  Map status: survey. Existing land use for the whole city, 18 classes. The map is dated 1997 but prints no survey date, so "mid-1990s" is our reading. Georeferenced: docs/research/master-plan-1996-maps.md. Saved as a PDF of the official web page by the project owner; the page serves a small
+  image, about 42 m a pixel, so small labels are hard to read. The PDF is not in the repository.

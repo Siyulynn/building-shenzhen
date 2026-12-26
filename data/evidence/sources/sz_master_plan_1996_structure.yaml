@@ -1,0 +1,16 @@
+id: sz_master_plan_1996_structure
+title: "深圳市城市总体规划（1996－2010）——城市布局结构规划图"
+issuer: 深圳市人民政府
+doc_date: 1997
+url: https://pnr.sz.gov.cn/ywzy/ghzs/ztgh/image/new05/new05.htm
+retrieved: 2026-12-26
+local_copy:
+  path: data/raw/sources/sz_master_plan_1996_structure/new05.pdf
+  sha256: c6b87c2df9081760951f2cf46a0fdab387b3c015549d8c192f263a37bcee9a81
+tier: A
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  Map status: plan. Schematic of planned city clusters and development axes. Saved as a PDF of the official web page by the project owner; the page serves a small
+  image, about 42 m a pixel, so small labels are hard to read. The PDF is not in the repository.

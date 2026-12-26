@@ -2,7 +2,7 @@
 
 **Status:** web survey of 2026-11-25. This is a finding catalogue; most entries are leads or catalogue records. The [1984 public preview review](map-1984-previews-and-1979-anchors.md) separately records the images inspected and their use in the Phase 1 slice.
 
-**Cut-off:** map editions and map content dated **1992 or earlier**. A 1993 printing of a 1991 edition may be noted, but it is not treated as a new map. The next city atlas identified after the cut-off is the 1997 《深圳市地图集》; it is listed only as a boundary marker.
+**Cut-off:** map editions and map content dated **1992 or earlier**. A 1993 printing of a 1991 edition may be noted, but it is not treated as a new map. The next city atlas identified after the cut-off is the 1997 《深圳市地图集》; it is listed only as a boundary marker. The maps of the 1996–2010 master plan are in [`master-plan-1996-maps.md`](master-plan-1996-maps.md).
 
 **Why this pass:** the 1982 《深圳市区图》 proved that a single period sheet can carry labels, street hierarchy and a calibration check. Later phases need the same chain for 1985–1992: district formation, Futian, the airport, the port system, the second line and the build-out beyond Luohu. This register maps what exists before commissioning copies.
 
