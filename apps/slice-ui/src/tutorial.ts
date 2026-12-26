@@ -15,7 +15,7 @@ import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
 import { cityContent, shopDemand } from './change-block.js';
 import { blockView } from './block-view.js';
 import { creditView, crewsView, isGrowthUse, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
-import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, fillableNow, HIGH_INTENSITY_KEY, landmarkOpenCells, landQuote, liveOrder, saleCells, suggestLot, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, fillableNow, HIGH_INTENSITY_KEY, landmarkOpenCells, landQuote, liveOrder, saleCells, suggestLot, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, playableAreaOf, type FillKind, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -155,8 +155,17 @@ function sellable(s: GameState, slice: Slice): number | undefined {
   wantedLand.set(s, { zone });
   return zone;
 }
-/** The water the city may fill now. */
-const fillCells = (s: GameState, slice: Slice) => xy(s, [...(slice.tick.landcover?.fill?.kinds.keys() ?? [])].filter((c) => fillableNow(s, slice.tick.landcover, c)));
+/** Whether a cell is water of a kind the city may fill now, in an area it may use. */
+const canFill = (kind: FillKind, s: GameState, slice: Slice) => (c: number) => fillableNow(s, slice.tick.landcover, c) === kind && playableAreaOf(s, c) > 0;
+const fillCells = (kind: FillKind) => (s: GameState, slice: Slice) => xy(s, [...(slice.tick.landcover?.fill?.kinds.keys() ?? [])].filter(canFill(kind, s, slice)));
+/** The same question without the list, as it is asked on every screen. */
+const fillOpen = (kind: FillKind, s: GameState, slice: Slice) => {
+  const fill = slice.tick.landcover?.fill;
+  if (!fill || !unlocked(s, fill.opens[kind])) return false;
+  const can = canFill(kind, s, slice);
+  for (const c of fill.kinds.keys()) if (can(c)) return true;
+  return false;
+};
 /** Who explains Change use: the first time it is opened under full guidance, and whenever it is asked for. */
 export function changeLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'changeHelp'>): AdvisorId | undefined {
   return (ui.guidanceMode === 'full' && !ui.seenTips.includes(CHANGE_LESSON)) || ui.changeHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
@@ -227,7 +236,9 @@ export const TIPS: readonly TipDef[] = [
     when: (s, slice) => unlocked(s, 'land.sales') && !s.landSales?.length && sellable(s, slice) !== undefined, cells: (s, slice) => { const z = s.zones.find((q) => q.id === sellable(s, slice)); return z ? xy(s, saleCells(s, z, cityContent(slice))) : []; } },
   // land-reclamation.md: where the city may fill, once it may
   { id: 'fill', title: S.T.tipFillTitle, body: S.T.tipFillBody, cellLabel: S.T.tipFillCells, by: 'su',
-    when: (s, slice) => !s.filled?.length && fillCells(s, slice).length > 0, cells: fillCells },
+    when: (s, slice) => !s.filled?.length && fillOpen('wetland', s, slice), cells: fillCells('wetland') },
+  { id: 'fill-sea', title: S.T.tipSeaTitle, body: S.T.tipSeaBody, cellLabel: S.T.tipSeaCells, by: 'su',
+    when: (s, slice) => fillOpen('sea', s, slice), cells: fillCells('sea') },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },
@@ -291,6 +302,7 @@ export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'tools.parks', label: S.T.unlockParks, drawer: 'population', tip: 'parks' },
   { key: 'land.sales', label: S.T.unlockSales, drawer: 'budget', tip: 'land-sale' },
   { key: 'tools.fill', label: S.T.unlockFill, drawer: 'building', tip: 'fill' },
+  { key: 'tools.fill_sea', label: S.T.unlockSea, drawer: 'building', tip: 'fill-sea' },
   { key: 'intensity.high', label: S.T.unlockIntensity, drawer: 'economy', tip: 'intensity' },
 ];
 
