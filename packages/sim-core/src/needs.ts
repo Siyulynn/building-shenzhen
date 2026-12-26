@@ -131,6 +131,8 @@ export interface Catchment {
   flows: { from: number; to: number; n: number }[];
 }
 
+/** How often people turned away try again: a few rounds place nearly all whom there is room for. */
+const ROUNDS = 4;
 /** One service need over the slice (§5): demand splits by capacity and distance, then each host serves what it can. */
 export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, distances: ReadonlyMap<number, ByArea>): Catchment {
   const beta = p.needs!.beta_per_km[need], demand = serviceDemand(s, p, need), capacity = serviceCapacity(s, p, need);
@@ -153,6 +155,30 @@ export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, dista
     reach.set(x.from, (reach.get(x.from) ?? 0) + x.n * fill);
     return { ...x, n };
   });
+  // whoever a full place turns away goes on to one with room, near ones first (§5)
+  const room = new Map([...capacity].map(([a, c]) => [a, c - Math.min(c, asked.get(a) ?? 0)] as const));
+  for (let round = 0; round < ROUNDS; round++) {
+    const next: { from: number; to: number; n: number }[] = [], want: ByArea = new Map();
+    for (const [from, d] of demand) {
+      const left = d - (served.get(from) ?? 0);
+      if (left < 1) continue;
+      const hosts = [...(distances.get(from) ?? new Map([[from, 0]]))].filter(([, km]) => km <= p.needs!.retry_km).map(([to, km]) => ({ to, w: (room.get(to) ?? 0) * Math.exp(-beta * km) }));
+      const all = hosts.reduce((n, h) => n + h.w, 0);
+      if (all <= 0) continue;
+      for (const h of hosts) if (h.w > 0) {
+        next.push({ from, to: h.to, n: (left * h.w) / all });
+        want.set(h.to, (want.get(h.to) ?? 0) + (left * h.w) / all);
+      }
+    }
+    if (!next.length) break;
+    for (const x of next) {
+      const n = x.n * Math.min(1, room.get(x.to)! / want.get(x.to)!), was = flows.find((f) => f.from === x.from && f.to === x.to);
+      if (was) was.n += n; else flows.push({ ...x, n });
+      served.set(x.from, (served.get(x.from) ?? 0) + n);
+      reach.set(x.from, (reach.get(x.from) ?? 0) + n);
+    }
+    for (const [a, n] of want) room.set(a, Math.max(0, room.get(a)! - n));
+  }
   return { demand, served, flows, ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, (reach.get(a) ?? 0) / d])) };
 }
 

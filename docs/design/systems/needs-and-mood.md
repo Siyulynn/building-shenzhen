@@ -79,7 +79,7 @@ Six needs, each scored 0 to 1 for a group in its area. A need the group has no d
 
 **The curve** for the four service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
 
-**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Travel cost is 0 at home, the road distance between areas joined by finished roads, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
+**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Whoever a full host turns away goes on to one with room within `retry_km` (8, a guess), near ones first, for up to four rounds (2026-12-26; before that they gave up, so pupils went without beside empty desks). Travel cost is 0 at home, the road distance between areas joined by finished roads, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
 
 `serviceGap` is 1 − the people-weighted mean of the four service scores.
 

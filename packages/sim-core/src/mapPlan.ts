@@ -92,7 +92,7 @@ export interface MapPlan {
   facilities_by_need?: number;
   /** needs-and-mood §7: a hospital for every this many people, as soon as the money covers one. Absent: whichever serves most for its price. */
   people_per_hospital?: number;
-  /** Schools until this share of the children has a place, so many under way at once, or more from a turn on. */
+  /** Schools until this share of the children has a place (above 1: seats for those to come), so many under way at once, or more from a turn on. */
   school_plan?: { target: number; parallel: number; more?: { from_turn: number; parallel: number }; set_aside?: number };
   /** zoning-and-redevelopment §3.4: from a turn on, one lot goes to auction each quarter, while fewer than this share of auctions would fail. */
   land_sales?: { from_turn: number; max_fail: number };
@@ -795,18 +795,23 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   const school = W.facilities.school;
   if (school && plan.school_plan && p.needs && s.needs) {
     const target = plan.school_plan, more = target.more, parallel = more && s.turn >= more.from_turn ? more.parallel : target.parallel;
-    const places = catchment(s, p, 'school', travelDistances(s, p, tick.network, 'school'));
+    const away = travelDistances(s, p, tick.network, 'school'), places = catchment(s, p, 'school', away);
     const missing = [...places.demand].map(([area, pupils]) => ({
-      area, seats: pupils - (places.served.get(area) ?? 0),
+      area, seats: pupils * Math.max(1, target.target) - (places.served.get(area) ?? 0),
     }));
     const pending = live.filter((o) => o.placement?.facility === 'school').length
       + out.filter((a) => a.type === 'place_structure' && a.facility === 'school').length;
-    let gap = missing.reduce((n, x) => n + x.seats - (1 - target.target) * places.demand.get(x.area)!, 0) - pending * school.capacity;
+    let gap = missing.reduce((n, x) => n + x.seats - Math.max(0, 1 - target.target) * places.demand.get(x.area)!, 0) - pending * school.capacity;
     for (let n = pending; n < parallel && gap > 0 && missing.length;) {
       missing.sort((a, b) => b.seats - a.seats || a.area - b.area);
       const district = missing[0]!;
       if (district.seats < SCHOOL_WANTED * school.capacity || (school.forex_usd ?? 0) > forex) break;
-      const site = publicSite(s, tick, 'school', new Set(s.areas.find((a) => a.id === district.area)!.cells), used);
+      const siteIn = (area: number) => publicSite(s, tick, 'school', new Set(s.areas.find((a) => a.id === area)!.cells), used);
+      // a full district's children walk to the nearest one with a plot, if enough of them would
+      const next = () => [...(away.get(district.area) ?? [])].filter(([a]) => a !== district.area).sort((a, b) => a[1] - b[1] || a[0] - b[0])
+        .filter(([a]) => (facilityGain(s, p, 'school', a, tick.network)?.people ?? 0) >= SCHOOL_WANTED * school.capacity)
+        .reduce<[number, number] | undefined>((found, [a]) => found ?? siteIn(a), undefined);
+      const site = siteIn(district.area) ?? next();
       if (!site) { missing.shift(); continue; }
       const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility: 'school', cell: xy(site[0], w), attach: xy(site[1], w) };
       const acts = gateAllows(s, tick, a) ? spend(school.yuan, a) : [];

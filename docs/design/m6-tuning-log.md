@@ -1979,3 +1979,28 @@ Spending over revenue, historical script, seed 1:
 **Tried and dropped.** Factories bringing 1.5 or 2 times the dormitory beds: 1987 floor didn't move, since work units then build fewer. Flats 1.8 times as large from 1986: 1,060 to 1,070, but no source gives such a size.
 
 **Still off.** 14% of the 1987 floor. The game has about 11 m² a person of workplaces and public buildings, and the record 14.
+
+## Children turned away try the next school (2026-12-26)
+
+**What was wrong.** With roomier flats, 1991 had 22% fewer pupils than the record. The script had money and too few schools, because Huangbeiling had 4,000 children without a place and no roadside plot. Letting it build next door gave nine more schools and hardly any more pupils: the game shared children out once, by size and distance, and those a full school turned away never tried another, even beside empty desks.
+
+**Changes.**
+
+| | Before | Now |
+|---|---|---|
+| Someone a full school, clinic or hall turns away | gives up | goes on to one with room within `needs.retry_km`, 8 km (a guess) |
+| Script: a district with no plot for its school | goes without | the nearest district with a plot, if enough children would come |
+| Script: schools under way at once, 1984 to 1986 | 3 | 5 |
+| Script: seats wanted from 1988 | one a child | 1.08 a child, for those to come |
+
+Pupils per 100 registered residents, historical script, seed 1:
+
+| | 1983 | 1984 | 1985 | 1986 | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Record | 16.9 | 19.7 | 21.2 | 21.9 | 22.2 | 21.8 | 22.6 | 21.1 | 21.0 |
+| Before | 11.2 | 10.9 | 11.9 | 13.5 | 14.7 | 16.0 | 17.6 | 16.8 | 16.3 |
+| Now | 11.3 | 13.1 | 16.7 | 18.4 | 19.1 | 19.6 | 19.5 | 19.4 | 19.1 |
+
+Seven of eight seeds now play to the end (seed 5 no longer loses office; 6 still does in December 1984), all with 18.8 to 19.2 pupils in 1991. The average gap over all rows falls from 12.0 to 10.2 on seed 1 and from 12.3 to 10.4 on seed 4. People, output and pay in 1991 stay within 1%. Seeds 1 to 4 pass the 1983 bounds.
+
+**Still off.** 1983 is 34% short and 1984 33%. The record opened 16 schools between 1979 and 1983 and the script builds one; its 1983 spending is at the bound. From 1988 nearly every child has a place, and what remains is that the game has fewer children per resident than the record has pupils.

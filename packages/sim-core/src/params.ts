@@ -145,6 +145,7 @@ export interface NeedsParams {
   old_schools?: { full: number; growth_year: number };
   leisure: { per_park_cell: number; per_trader: number };
   beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
+  retry_km: number;                              // how far people a full place turned away go on to another one
   expected_wage: Record<PopKind, number>;               // yuan a month at the start; grows with the inland wage
   fair_rent_share: number;                              // a renter's rent ÷ wage that counts as full cover
   matters_from: number;                                 // a need with at least this weight can be a group's worst
@@ -665,6 +666,7 @@ export function validateParams(raw: unknown): SliceParams {
     }
     need(N.start_coverage, SERVICE_NEEDS, 'needs.start_coverage');
     need(N.beta_per_km, SERVICE_NEEDS, 'needs.beta_per_km');
+    if (!(N.retry_km >= 0)) throw new Error('params: needs.retry_km must be >= 0');
     for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
     if (N.old_schools && !(N.old_schools.full >= 1 && N.old_schools.growth_year >= 0)) throw new Error('params: needs.old_schools: full must be >= 1 and growth_year >= 0');
     for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
