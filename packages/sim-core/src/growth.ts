@@ -8,7 +8,7 @@ import { buildableNow } from './fill.js';
 import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
 import { neighbourGround, neighbourPace, visitors, type Neighbour } from './neighbours.js';
-import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OfficeParams, type OrganicStream, type SliceParams } from './params.js';
+import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type EstateParams, type OfficeParams, type OrganicStream, type SliceParams } from './params.js';
 import { modifierFactor } from './modifiers.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork } from './sites.js';
@@ -22,7 +22,7 @@ import { flatBeds, organisationPeople } from './households.js';
 import { buildPrices, cityFlatCostPerM2, moneyForProjects, payProject } from './fiscal.js';
 import { reachClasses } from './reach.js';
 import { netLand, sumLand, type CellLand } from './land.js';
-import { placeFloor, tierShortfallM2, zoneBuiltM2 } from './floor.js';
+import { emptyHallsM2, isEstate, placeFloor, takeHall, tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { freightNetwork, type FreightContent } from './freight.js';
 
 export interface GrowthContent { network: StartNetwork; buildable?: { cells: Uint32Array }; freight?: FreightContent }
@@ -206,7 +206,7 @@ function startCohort(ctx: TickContext, b: BlockStock, c: Omit<Cohort, 'era' | 's
 }
 
 /** Split m² over zones by their room, one cohort each (largest remainder, ties to the lower id). */
-function startInZones(ctx: TickContext, zones: { z: Zone; room: number }[], m2: number, archetype: 'shop_market' | 'dormitory' | 'state_flats' | 'office',
+function startInZones(ctx: TickContext, zones: { z: Zone; room: number }[], m2: number, archetype: 'shop_market' | 'dormitory' | 'state_flats' | 'office' | 'standard_factory',
   builder: OrganicBuilder, months: number): void {
   const s = ctx.state;
   const split = largestRemainder(m2, zones.map((x) => x.room));
@@ -226,6 +226,15 @@ function startSoldFirst(ctx: TickContext, zones: { z: Zone; room: number }[], m2
   if (m2 > first) startInZones(ctx, zones.filter((x) => !x.z.sale), m2 - first, archetype, builder, months);
 }
 
+/** What a stream wants in an ordinary month, in m² of floor: orders, the regime and the SEZ's priority. Timed modifiers come on top. */
+function streamDemand(s: GameState, p: SliceParams, I: OrganicStream): number {
+  const factor = I.regime_factor[s.fiscal.regime] ?? I.regime_factor.default!;
+  // R10c: the SEZ's first priority steers a stream that names priority factors
+  const PF = I.priority_factor;
+  const priority = PF ? (s.sez.priority !== undefined ? PF[s.sez.priority] : undefined) ?? PF.default! : 1;
+  return I.floor_m2_per_month * p.industry.order_index * orderFactor(s) * factor * priority;
+}
+
 /**
  * One organic firm stream (b&c §13.3; R10b, §5.13): its banked demand becomes owner-built firms of `I.firm_jobs` in the
  * industrial zone with the most room that its area could supply. `bank` names the stream's carry in `s.growth`.
@@ -233,12 +242,7 @@ function startSoldFirst(ctx: TickContext, zones: { z: Zone; room: number }[], m2
 function organicFirms(ctx: TickContext, p: SliceParams, g: GrowthContent, I: OrganicStream,
   bank: 'carry' | 'collectiveCarry' | 'commercialCarry' | Neighbour, room: (z: Zone) => number, quota = 1): void {
   const s = ctx.state, by = typeof bank === 'string' ? undefined : bank;   // a neighbour's stream keeps to its own blocks
-  const factor = I.regime_factor[s.fiscal.regime] ?? I.regime_factor.default!;
-  // R10c: the SEZ's first priority steers a stream that names priority factors
-  const PF = I.priority_factor;
-  const priority = PF ? (s.sez.priority !== undefined ? PF[s.sez.priority] : undefined) ?? PF.default! : 1;
-  let carry = (typeof bank === 'string' ? s.growth[bank] ?? 0 : bank.bank.factories) + I.floor_m2_per_month * p.industry.order_index * orderFactor(s) * factor * priority
-    * quota * modifierFactor(s, 'firm_demand');                                               // R10d (§5.13): the import quota setting's demand factor
+  let carry = (typeof bank === 'string' ? s.growth[bank] ?? 0 : bank.bank.factories) + streamDemand(s, p, I) * modifierFactor(s, 'firm_demand') * quota;   // R10d (§5.13): the import quota setting's demand factor
   const use = I.zone_use ?? 'industrial';
   let reached: Set<number> | undefined | null = I.gateway_reach ? null : undefined;   // null: not computed yet
   const offer = sizeOffer(p, I.archetype, I.ownership, I.firm_jobs);
@@ -251,7 +255,26 @@ function organicFirms(ctx: TickContext, p: SliceParams, g: GrowthContent, I: Org
     const z = firmZone.get(c.firm);
     if (z !== undefined) backlog.set(z, (backlog.get(z) ?? 0) + c.m2);
   }
+  const E = by || use !== 'industrial' ? undefined : p.growth!.estates;
   while (carry >= offer.floorM2) {
+    // b&c §13.3: a hall that stands ready goes first, the emptiest estate before the others
+    let hall: Zone | undefined, empty = 0;
+    if (E) for (const z of s.zones) {
+      if (z.use !== use || z.owner || z.sale) continue;
+      const m2 = emptyHallsM2(s, z.id), kw = zonePowerKw(p.growth, z, offer.powerKw);
+      if (m2 >= offer.floorM2 && m2 > empty && room(z) >= offer.dormM2 && prospectiveShare(s, z.area, kw, offer.waterM3Day,
+        placedSupply(s, g, () => true, { zone: z.id, kw, m3: offer.waterM3Day })) >= I.min_utility_share) { hall = z; empty = m2; }
+    }
+    if (E && hall) {
+      const f = createFirm(s, p, offer, { premises: 'new_factory', area: hall.area, zone: hall.id, hallMonths: E.fit_out_months });
+      f.origin = 'organic';
+      takeHall(s, hall.id, f.floorM2, (r) => { r.firm = f.id; delete r.builder; });
+      const b = s.blocks.find((x) => x.area === f.area)!;
+      b.cohorts.push({ era: b.cohorts[0]?.era ?? 0, use: USE_OF.standard_factory, stage: 'completed', legality: 'permitted', m2: f.floorM2, archetype: 'standard_factory' });
+      carry -= offer.floorM2;
+      ctx.events.push({ step: 'construction', kind: 'organic_firm', detail: { firm: f.id, zone: hall.id, area: hall.area, hall: true } });
+      continue;
+    }
     let best: Zone | undefined, bestRoom = 0;
     if (reached === null && s.zones.some((z) => z.use === use)) reached = gatewayAreas(s, g);
     for (const z of s.zones) {
@@ -304,6 +327,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   // firms, then local collectives, each from its own bank, sharing the zones' room and backlog
   organicFirms(ctx, p, g, G.industrial, 'carry', room);
   if (G.collective) organicFirms(ctx, p, g, G.collective, 'collectiveCarry', room);
+  if (G.estates && s.events.unlocked.includes(ESTATES_KEY)) estates(ctx, p, G.estates, room);
   // R10c (§5.13): trading firms on commercial zones with a road path to a Hong Kong gateway, before the private shops
   if (G.commercial) organicFirms(ctx, p, g, G.commercial, 'commercialCarry', room, quotaParams(p, s.policy.importQuota).demand_factor);
 
@@ -355,6 +379,30 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
       startCohort(ctx, b, { use: USE_OF.shop_market, legality, m2, archetype: 'shop_market', due: s.date + vb.duration_months,
         workDone: 0, workTotal: vb.duration_months }, 'village_household');
     }
+  }
+}
+
+/** The unlock that lets development companies build estates: content dates it, never the code. */
+export const ESTATES_KEY = 'industry.estates';
+
+/**
+ * Factory estates (b&c §13.3): development companies put up standard halls on the factory zones before a tenant signs,
+ * on bank loans and with their own contractors, while the empty ones are few beside what the renting firms ask for.
+ */
+function estates(ctx: TickContext, p: SliceParams, E: EstateParams, room: (z: Zone) => number): void {
+  const s = ctx.state, G = p.growth!;
+  const wanted = E.ahead_months * [G.industrial, G.collective].reduce((n, I) => n + (I ? streamDemand(s, p, I) : 0), 0);
+  const unlet = s.blocks.reduce((n, b) => n + sumM2(b, (c) => building(c) && isEstate(c)), 0);
+  const zones = s.zones.filter((z) => z.use === 'industrial' && !z.owner && !z.sale).map((z) => ({ z, room: Math.floor(room(z) * E.zone_share) })).filter((x) => x.room >= E.min_m2);
+  const m2 = Math.floor(Math.min(Math.max(0, wanted - unlet) * G.response, zones.reduce((n, x) => n + x.room, 0)));
+  if (m2 < E.min_m2) return;
+  // whole halls on as few zones as it takes, the roomiest first
+  let left = m2;
+  for (const x of zones.sort((a, b) => b.room - a.room || a.z.id - b.z.id)) {
+    const here = Math.min(left, x.room);
+    if (here < E.min_m2) break;
+    startInZones(ctx, [x], here, 'standard_factory', 'organisation', E.build_months);
+    left -= here;
   }
 }
 

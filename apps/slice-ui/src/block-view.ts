@@ -3,7 +3,7 @@
  * built and what holds builders back. It reads the simulation's own figures and changes nothing.
  */
 import {
-  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, officeCapM2, landMarket, saleCells, type LandMarket, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
+  cellsOfRuns, cityPrices, effectiveTier, emptyHallsM2, floorAt, intensityOf, landTiers, officeCapM2, landMarket, saleCells, type LandMarket, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -17,6 +17,7 @@ export interface BlockView {
   prepared?: { done: number; total: number };   // hectares, for a use that is built on
   settling?: { hectares: number; ready: number };   // land-reclamation.md: filled ground not yet firm, and when the last of it is
   room?: { left: number; limit: number; full: boolean };
+  emptyHalls?: number;                                                // finished factory floor an estate company has yet to let, in m²
   offices?: { used: number; most: number; can: L; full: L; rest: L };   // what offices, hotels and warehouses hold here, and the most they may
   reason: L;
   sellable?: number;                             // hectares that could be sold now; absent before land sales open
@@ -91,6 +92,8 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
   v.room = { left, limit, full: limit > 0 && left < limit * NEARLY_FULL };
   const most = Math.floor(officeCapM2(z, landM2, G)), used = floorAt(s, new Set(cells)).get('office'), officeM2 = used ? used.built + used.building : 0;
   if (most > 0 && !z.sale) v.offices = { used: officeM2, most, ...(z.use === 'industrial' ? { can: S.BLOCK.warehousesCan, full: S.BLOCK.warehousesFull, rest: S.BLOCK.keptFactories } : { can: S.BLOCK.officesCan, full: S.BLOCK.officesFull, rest: S.BLOCK.keptShops }) };
+  const halls = z.use === 'industrial' ? Math.round(emptyHallsM2(s, z.id)) : 0;
+  if (halls > 0) v.emptyHalls = halls;
   if (k.served.has(cell)) {
     v.here.limit = Math.floor(k.land(cell) * G.far[z.use] * intensityOf(G, { intensity: effectiveTier(z, tiers.get(cell)) }).far);
   }

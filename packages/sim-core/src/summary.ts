@@ -82,7 +82,7 @@ export function yearPoint(s: GameState, p: SliceParams): YearPoint {
   for (const f of s.firms) {
     if (!isForeignOwnership(f.ownership) || f.accepted === undefined || f.accepted < from) continue;
     const D = p.construction.cost_per_m2;
-    foreignCapital += (f.floorM2 * D.standard_factory + f.dormM2 * D.dormitory);
+    foreignCapital += ((f.rents ? 0 : f.floorM2 * D.standard_factory) + f.dormM2 * D.dormitory);   // a rented hall was the estate company's money
   }
   const landRevenue = s.fiscal.ledger.reduce((a, e) => a + (e.type === 'land_fee' && e.date >= from ? e.amount : 0), 0);
   const revenue = trailing(h.revenue);

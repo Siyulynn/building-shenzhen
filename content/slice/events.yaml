@@ -766,6 +766,21 @@
     - { id: phase1.politics.12th_congress_1982, use: encyclopedia }
     - { id: phase1.politics.output_target_1982, use: encyclopedia }
 
+- id: news.1982q3.factory_estates
+  name: { zh: 成片开发工业区, en: Factory estates are to be built whole }
+  family: news
+  trigger: { date: 1982-09 }
+  news: { desk: city, tone: opening }
+  text:
+    zh: "市政府决定成片开发工业区。上步、八卦岭和水贝由开发公司统一盖标准厂房，预售收款，再投入新的开发。只要工业用地通了路、平整好，开发公司就会先把厂房盖起来等客户。"
+    en: "The city government decides to develop its industrial districts whole. In Shangbu, Bagualing and Shuibei, development companies are to put up standard halls, sell them ahead and build again with the money. Wherever factory land is prepared and has a road, they will build halls ahead of the firms."
+  effects:                               # buildings-and-construction.md §13.3: estates build from now on
+    - { kind: unlock, key: industry.estates }
+  claims:
+    - { id: phase1.zoning.industrial_district_development_decision, use: encyclopedia }
+    - { id: phase1.zoning.shuibei.industrial_development_proposal, use: encyclopedia }
+    - { id: phase1.zoning.estates.presale, use: encyclopedia }
+
 - id: news.1982q4.storm_passes
   name: { zh: 特区要办, en: The zone is to be run }
   family: news

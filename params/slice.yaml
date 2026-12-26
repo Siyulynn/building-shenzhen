@@ -426,6 +426,12 @@ growth:                                  # R3 organic growth (buildings-and-cons
     zone_share: { commercial: 0.6, industrial: 0.1 }   # of a zone's floor; the rest is kept for shops and traders, or factories. Warehouses take the industrial part
     min_m2: 1000
     opening_m2_per_job: 24               # brings the opening town to the zone's 17 m² a person in 1979 (phase2.municipal.sez.floor_total.1979, phase2.pop.sez.total.1979)
+  estates:                               # factory halls built before a tenant signs (b&c §13.3). Every number is a fit or a guess
+    ahead_months: 24                     # empty halls, standing and building, at most this many months of the renting firms' demand
+    build_months: 9
+    fit_out_months: 2                    # a firm that takes a hall opens this much later; its own would take 5
+    zone_share: 0.5                      # of a factory zone's free room in a month; the rest stays for firms and their dormitories
+    min_m2: 9700                         # one hall: 620,000 m² in 64 buildings (phase1.housing.shangbu_bagualing.completed_industrial_floor.1984)
   services:
     spend_per_job_month: 60              # local spending that supports one service job (yuan a month); R4: 60, R10b: 25, needs step 2b: 60 again
     formal_share: 0.5                    # share of new service jobs that want shop floor; the rest is informal

@@ -63,7 +63,7 @@ describe('R15 placement feedback', () => {
     const text = sessionToSave(applyPlan(x, p)), saved = JSON.parse(text);
     const restored = sessionFromSave(slice, text).session;
     expect(queueFeedback(restored).get(2)).toEqual(p.preview.placements);
-    expect(JSON.parse(saved.sim).header.version).toBe(19);
+    expect(JSON.parse(saved.sim).header.version).toBe(20);
     expect(saved.queue).toEqual([
       { type: 'build_road', path: [west.from, west.to] },
       { type: 'build_road', path: [spur.from, spur.to] },

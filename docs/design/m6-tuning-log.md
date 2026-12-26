@@ -1817,3 +1817,28 @@ The average gap to the record from 1984 to 1991, over eleven series, falls on ev
 **The 1987 floor gap stays,** 25% low. Dormitories are small, so beds alone won't close it. One clue: Shangbu and Bagualing alone had 620,000 m² of factory floor finished by the end of 1984, most of it built that year (`phase1.housing.shangbu_bagualing.completed_industrial_floor.1984`), while all the scripted city's factories in 1985 come to about 410,000 m². In the game a factory is built only once a firm comes for it. Estates that build ahead of their tenants would be a new rule, not tuning.
 
 The land-sale tests used to find a spare housing lot in the scripted January 1988 city. It has none now, so they make its housing land ready first.
+
+## Factory estates, from September 1982 (2026-12-26)
+
+The 1987 city had a quarter less floor than the record, and a factory went up only once a firm came for it. Now development companies build halls ahead of the firms ([rule and sources](systems/buildings-and-construction.md), §13.3, "Factory estates"). A dated news item opens them. The hall size, 9,700 m², is the record's mean (620,000 m² in 64 buildings). `ahead_months` 24, `build_months` 9, `fit_out_months` 2 and `zone_share` 0.5 are fits or guesses.
+
+Seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Floor in 1984, 1979 = 100 | 565 | 415 | 448 |
+| Floor in 1987, 1979 = 100 | 1,198 | 899 | 946 |
+| People in 1987, 1979 = 100 | 840 | 901 | 930 |
+| People in 1991, 1979 = 100 | 1,678 | 1,673 | 1,699 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,301 | ¥12,282 |
+| Spending over revenue in 1987 | 80% | 110% | 107% |
+| Spending over revenue in 1991 | 89% | 109% | 111% |
+| Pupils per 100 registered residents in 1991 | 21.0 | 13.5 | 14.0 |
+
+The average gap to the record from 1984 to 1991, over eleven series, falls a little on the seeds compared: 15.7% to 15.5% (seed 1) and 15.4 to 15.1 (4). It fell from 15.4 to 15.0 (2) and 15.3 to 14.7 (7) before the clinic change below, and those two were not run again. Seeds 1 to 8, also run before it: six finish. Seed 5 still loses office in December 1985, and seed 6 in December 1984, a year later than before.
+
+**What holds the rest back.** From early 1984 to mid-1985 the scripted city prepares no new factory land: its money goes to shops and homes, so the companies have nowhere to build. By October 1984 there are 72,000 m² of empty halls and 41,000 m² of room. The real companies prepared their own ground on borrowed money (`phase1.zoning.estates.loan_leverage` counts works, not only halls). That would be a second new rule.
+
+**Tried and dropped** (seed 1). Halls 12, 40 or 60 months ahead: floor in 1987 was 927, 965 and 997. At 40 months more than 200,000 m² stood empty in 1987 for the same score, and nothing in the record supports that. Factories first when the script orders ground, at 60,000 or 150,000 m² of room: floor in 1987 rose by 3 at most, because the same money leaves shops and homes. Letting booms count: 850,000 m² under construction at once in October 1988.
+
+**Clinics.** With the new layout the script put a clinic in Luohu within three cells of two others. It now leaves a public building out when two of its type are that close. Schools are exempt: holding them to it cost 1.6 pupils per 100 in 1991.
