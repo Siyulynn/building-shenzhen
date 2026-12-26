@@ -363,6 +363,15 @@ describe('M2 policy actions', () => {
     expect(ok.state.actionLog.map((e) => e.action.type)).toEqual(['answer_card', 'set_enforcement']);   // answers first
   });
 
+  it('a live migrant_draw modifier brings more migrants in the same month', () => {
+    const run = (factor: number) => {
+      const s = initial();
+      s.events.modifiers = [{ source: 'test', target: 'migrant_draw', factor, until: s.date + 24 }];
+      return runMonths(s, SHOCK_MONTH + 1, new Rng(5), undefined, shocked(SHOCK, SHOCK_MONTH, M2_STEPS)).history.inflow[SHOCK_MONTH]!;
+    };
+    expect(run(0.4)).toBeGreaterThan(1.3 * run(0.2));                  // low factors: at 1 the free beds already cap the month
+  });
+
   it('draws more migrants under a loose permit regime than a strict one, while beds are free; residence follows after six months', () => {
     const run = (regime: 'loose' | 'strict') => {
       const rng = new Rng(5), steps = shocked(SHOCK, SHOCK_MONTH, M2_STEPS);       // with §17 both regimes fill every bed at once
