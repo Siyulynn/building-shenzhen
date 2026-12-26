@@ -214,8 +214,9 @@ export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent
   // R8d (§5.12): construction materials from the mainland. Each area's crew-unit budget this month is what its
   // materials flow carries for the units its jobs would use at their pace; jobs draw it in queue order, as they draw
   // the pool, so a short area's spare units pass down the queue and nothing is lost
+  const autoCrews = s.policy.autoCrews === true;
   const budget = wc?.freight ? materials(ctx, wc, jobs.map((j): [number | undefined, number] => {
-    if (j.order) return [j.area, j.order.paused || frozen ? 0 : Math.min(month!.cap(j.order), month!.usable(j.order))];
+    if (j.order) return [j.area, j.order.paused || frozen ? 0 : Math.min(month!.cap(j.order) * (autoCrews ? 4 : 1), month!.usable(j.order))];
     if (j.cohort) return [j.area, cohortRest(j.cohort, p, s)];
     const x = j.project!, k = x.contract !== undefined ? s.fiscal.contracts.find((c) => c.id === x.contract) : undefined;
     if (frozen || (k && s.date < k.starts)) return [j.area, 0];
@@ -274,6 +275,23 @@ export function allocatePool(ctx: PoolContext, p: SliceParams, wc?: WorksContent
     if (got < Math.min(x.crew, x.crew * x.workTotal - delivered(x))) x.waiting = got < want ? 'finance' : 'capacity';
     if (got === 0) { if (x.waiting === 'finance') x.stage = 'stalled'; continue; }
     work(ctx, p, x, got, network);
+  }
+  // Track 3 standing policy: pour idle pool crews into active works orders (up to 4x total cap) without starving first-pass jobs
+  if (autoCrews && left > 0 && !frozen && month) {
+    for (const j of jobs) {
+      if (left <= 0 || !j.order) continue;
+      const o = j.order;
+      if (o.paused || !liveOrder(o)) continue;
+      const usable = month.usable(o);
+      if (usable <= 0) continue;
+      const extraCap = month.cap(o) * 3;
+      const want = Math.min(usable, extraCap, left, take(j.area, extraCap));
+      const got = month.affordable(o, want);
+      if (got <= 0) continue;
+      const used = month.work(o, got, ctx.events);
+      left -= used;
+      spend(j.area, used);
+    }
   }
   return out;
 }

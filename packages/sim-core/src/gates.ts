@@ -83,6 +83,7 @@ export function gatesOf(s: GameState, a: PlayerAction): string[] {
     case 'set_import_quota': out.push('policy.import_quota'); break;   // R10d (§5.13)
     case 'contract_team': out.push('team.contract'); break;
     case 'buy_power': out.push('power.buy'); break;
+    case 'set_auto_power': if (a.enabled) out.push('power.buy'); break;
     case 'draw_credit': out.push('finance.credit'); break;   // R11a (§5.14)
     default: break;
   }

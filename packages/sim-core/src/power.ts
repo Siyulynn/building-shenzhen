@@ -7,7 +7,7 @@
  */
 import type { SliceParams } from './params.js';
 import type { GameState, PlayerAction } from './state.js';
-import { addObligation, cityPrices } from './fiscal.js';
+import { addObligation, cityPrices, obligationDue } from './fiscal.js';
 import { isPowerStation } from './works.js';
 import type { YM } from './ym.js';
 import { SimValidationError } from './validation.js';
@@ -113,4 +113,58 @@ export function buyPower(s: GameState, p: SliceParams, a: PlayerAction & { type:
   const px = cityPrices(s);
   const perMonth = Math.round(a.kw * I.yuan_per_kw_month * px);
   if (perMonth > 0) addObligation(s, { kind: 'service', perMonth, index: 'prices', baseWage: px, from, createdBy: 'power_import' });
+}
+
+export interface AutoPowerQuote {
+  gapKw: number;
+  roomKw: number;
+  existingCostMonth: number;
+  budgetCapMonth: number;
+  buyKw: number;
+  status: 'covered' | 'buying' | 'at_cap' | 'budget_capped';
+}
+
+/** Trailing average monthly revenue (up to 3 months), for budget-cap checks. */
+function trailingMonthlyRevenue(s: GameState): number {
+  const rev = s.history.revenue.slice(-3);
+  return rev.length ? rev.reduce((a, b) => a + b, 0) / rev.length : 0;
+}
+
+/** Pure quote of what the auto-buy power standing policy would order this month. */
+export function autoPowerQuote(s: GameState, p: SliceParams, monthlyRevenue?: number): AutoPowerQuote {
+  const I = p.fiscal.power_import;
+  const imp = importedKw(s);
+  const pool = powerPool(s).total + imp.pending;
+  const sited = s.firms.reduce((n, f) => n + f.powerKw, 0);
+  const gapKw = Math.max(0, Math.ceil(sited - pool));
+  const roomKw = Math.max(0, powerImportMaxKw(s, p) - (imp.arrived + imp.pending));
+  const share = s.policy.autoPower?.maxBudgetShare ?? 0.15;
+  const rev = monthlyRevenue ?? trailingMonthlyRevenue(s);
+  const budgetCapMonth = Math.round(rev * share);
+  let existingCostMonth = 0;
+  for (const o of s.fiscal.obligations) {
+    if (o.createdBy === 'power_import' && (o.until === undefined || o.until >= s.date)) {
+      existingCostMonth += obligationDue(o, s);
+    }
+  }
+  if (gapKw <= 0) return { gapKw: 0, roomKw, existingCostMonth, budgetCapMonth, buyKw: 0, status: 'covered' };
+  if (roomKw <= 0) return { gapKw, roomKw: 0, existingCostMonth, budgetCapMonth, buyKw: 0, status: 'at_cap' };
+  const rawWant = roomKw < 500 ? roomKw : Math.min(roomKw, Math.ceil(gapKw / 500) * 500);
+  const unitCost = I.yuan_per_kw_month * cityPrices(s);
+  const remainingBudget = Math.max(0, budgetCapMonth - existingCostMonth);
+  let budgetKw = unitCost > 0 ? Math.floor(remainingBudget / unitCost) : rawWant;
+  if (budgetKw >= 500) budgetKw = Math.floor(budgetKw / 500) * 500;
+  else if (budgetKw >= 100) budgetKw = Math.floor(budgetKw / 100) * 100;
+  else budgetKw = 0;
+  const buyKw = Math.min(rawWant, budgetKw);
+  return { gapKw, roomKw, existingCostMonth, budgetCapMonth, buyKw, status: buyKw > 0 ? 'buying' : 'budget_capped' };
+}
+
+/** Monthly standing policy hook: auto-purchase imported power to cover a deficit within ceiling and budget share. */
+export function autoBuyPower(s: GameState, p: SliceParams, monthlyRevenue: number): number {
+  if (!s.policy.autoPower?.enabled) return 0;
+  const q = autoPowerQuote(s, p, monthlyRevenue);
+  if (q.buyKw <= 0) return 0;
+  buyPower(s, p, { type: 'buy_power', kw: q.buyKw });
+  return q.buyKw;
 }

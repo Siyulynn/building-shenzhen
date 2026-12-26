@@ -90,6 +90,23 @@ export function applyTurnAction(s: GameState, action: PlayerAction, steps: reado
   } else if (action.type === 'set_permit_regime') {
     if (!(PERMIT_REGIMES as readonly string[]).includes(action.regime)) throw new Error(`unknown permit regime ${action.regime}`);
     s.policy.permitRegime = action.regime;
+  } else if (action.type === 'set_auto_power') {
+    if (typeof action.enabled !== 'boolean') throw new Error('set_auto_power needs a boolean enabled');
+    const share = action.maxBudgetShare ?? s.policy.autoPower?.maxBudgetShare ?? 0.15;
+    if (typeof share !== 'number' || !Number.isFinite(share) || share < 0.01 || share > 0.8) {
+      throw new Error(`maxBudgetShare must be between 0.01 and 0.80, got ${share}`);
+    }
+    s.policy.autoPower = { enabled: action.enabled, maxBudgetShare: Math.round(share * 100) / 100 };
+  } else if (action.type === 'set_auto_repay') {
+    if (typeof action.enabled !== 'boolean') throw new Error('set_auto_repay needs a boolean enabled');
+    const months = action.reserveMonths ?? s.policy.autoRepay?.reserveMonths ?? 6;
+    if (!Number.isInteger(months) || months < 1 || months > 36) {
+      throw new Error(`reserveMonths must be a whole number between 1 and 36, got ${months}`);
+    }
+    s.policy.autoRepay = { enabled: action.enabled, reserveMonths: months };
+  } else if (action.type === 'set_auto_crews') {
+    if (typeof action.enabled !== 'boolean') throw new Error('set_auto_crews needs a boolean enabled');
+    if (action.enabled) s.policy.autoCrews = true; else delete s.policy.autoCrews;
   } else if (isZoneAction(action)) {
     applyZoneAction(s, action, steps.find((st) => st.avenueAt)?.avenueAt, steps.find((st) => st.protectedCells)?.protectedCells);
   } else if (!steps.some((st) => st.act?.(s, action))) {

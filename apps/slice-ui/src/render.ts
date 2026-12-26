@@ -4,10 +4,11 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busPrice, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, fiscalFlows, isPowerStation,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, fiscalFlows, isPowerStation, powerImportMaxKw,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Intensity, type Slice, type StartSite,
 } from '@sz/sim-core';
+import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './charts.js';
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import { renderComparison } from './comparison.js';
@@ -60,6 +61,9 @@ export interface UiState {
   banner: boolean;                             // chapters.md §9: the period slogan in the top bar
   inspectVerdict: boolean;                     // R13.1: the final 1984 map is on screen with the verdict folded away
   toast?: L;                                   // R13 A3: immediate confirmation feedback (e.g. buy power)
+  powerBuyKw?: number;                         // Track 3: manual power purchase slider value
+  creditDrawAmt?: number;                      // Track 3: construction credit draw slider value
+  repayAmt?: number;                           // Track 3: loan repayment slider value
 }
 export const initialUi = (slice: Slice): UiState => ({
   subject: 'city', layer: 'land_use', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
@@ -118,6 +122,29 @@ export function renderLangSwitch(lang: Lang): string {
 }
 
 const bar = (n: number) => `<div class="bar"><i style="width:${Math.round(100 * Math.max(0, Math.min(1, n)))}%"></i></div>`;
+const ledger = (key: string, title: string, body: string) =>
+  `<details class="ledger" data-key="${key}"><summary>${title}</summary><div class="ledger-body">${body}</div></details>`;
+const effectiveAutoPower = (x: Session) => {
+  const base = x.state.policy.autoPower ?? { enabled: false, maxBudgetShare: 0.15 };
+  let cur = { ...base };
+  for (const a of x.queue) {
+    if (a.type === 'set_auto_power') cur = { enabled: a.enabled, maxBudgetShare: a.maxBudgetShare ?? cur.maxBudgetShare };
+  }
+  return cur;
+};
+const effectiveAutoRepay = (x: Session) => {
+  const base = x.state.policy.autoRepay ?? { enabled: false, reserveMonths: 6 };
+  let cur = { ...base };
+  for (const a of x.queue) {
+    if (a.type === 'set_auto_repay') cur = { enabled: a.enabled, reserveMonths: a.reserveMonths ?? cur.reserveMonths };
+  }
+  return cur;
+};
+const effectiveAutoCrews = (x: Session) => {
+  let cur = x.state.policy.autoCrews === true;
+  for (const a of x.queue) if (a.type === 'set_auto_crews') cur = a.enabled;
+  return cur;
+};
 const row = (lang: Lang) => (l: L, val: string) => `<tr><td>${tx(lang)(l)}</td><td class="n">${esc(val)}</td></tr>`;
 const closeBtn = (lang: Lang, act: string) => `<button class="x" data-act="${act}" aria-label="${esc(pick(S.T.close, lang))}">✕</button>`;
 const off = (v: View) => (v.x.mode !== 'turn' ? 'disabled' : '');
@@ -607,20 +634,23 @@ function busPanel(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state, B = v.slice.params.traffic?.bus;
   if (!B) return '';
   const { lines, spare } = busesNow(v.x), stops = v.ui.opts.stops ?? [], fleet = v.ui.opts.fleet ?? 3, on = v.x.mode === 'turn';
-  const step = (act: string, id: string, n: number) => `<button data-act="${act}" ${id} data-d="-1" ${n > 1 && on ? '' : 'disabled'} aria-label="−1">−</button> <b>${num(n)}</b> <button data-act="${act}" ${id} data-d="1" ${on ? '' : 'disabled'} aria-label="+1">+</button>`;
+  const step = (act: string, id: string, n: number) => `<button data-act="${act}" ${id} data-d="-1" ${n > 1 && on ? '' : 'disabled'} aria-label="−1">−</button> <b>${num(n)}</b> <button data-act="${act}" ${id} data-d="1" ${n < MAX_LINE_FLEET && on ? '' : 'disabled'} aria-label="+1">+</button>`;
   const lineOf = (l: BusLine): string => {
     const m = s.traffic?.buses?.find((x) => x.line === l.id), id = `data-line="${l.id}"`;
+    const needFleet = m && !m.severed && (m.refused > 0 || m.full > 0.85)
+      ? Math.min(MAX_LINE_FLEET, Math.max(l.fleet + 1, Math.ceil(l.fleet * (m.riders + m.refused) / Math.max(1, m.riders) / 0.8)))
+      : 0;
     const month = !m ? `<div class="hint">${t(S.T.busFirst)}</div>` : m.severed ? `<div class="hint down">${t(S.T.busSevered)}</div>` : `<table class="params">
       ${tr(S.T.busRiders, num(m.riders))}${m.refused > 0 ? tr(S.T.busRefused, num(m.refused)) : ''}${tr(S.T.busFull, pct(m.full))}${tr(S.T.busWait, m.runs[0]! > 0 ? m.wait[0]!.toFixed(0) : '–')}
       ${tr(S.T.busMoney, yuan(m.fares - busUpkeep(s, v.slice.params, s.buses?.lines.find((x) => x.id === l.id)?.fleet ?? l.fleet)))}</table>`;
     return `<div class="busline"><div><b>${t(l.name)}</b> · ${num(l.stops.length)} ${t(S.T.busStopCount)}</div>
-      <div>${t(S.T.busFleet)} ${step('busFleet', id, l.fleet)}</div>${l.active ? month : ''}
-      <div class="opts">${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
+      <div class="bus-slider">${t(S.T.busFleet)} ${step('busFleet', id, l.fleet)}<input type="range" data-ui="busFleet" ${id} min="1" max="${MAX_LINE_FLEET}" value="${l.fleet}" ${on ? '' : 'disabled'}></div>${l.active ? month : ''}
+      <div class="opts">${needFleet > l.fleet ? `<button data-act="busMatch" ${id} data-fleet="${needFleet}" ${on ? '' : 'disabled'}>${t(S.T.busMatchDemand)} (${num(needFleet)})</button>` : ''}${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
       <button data-act="busRemove" ${id} ${on ? '' : 'disabled'}>${t(S.T.busRemove)}</button></div></div>`;
   };
   return `<div class="busline"><div><b>${t(S.T.busNew)}</b> · ${t(S.T.busHow)}</div><table class="params">
       ${tr(S.T.busStops, `${num(stops.length)} / ${MAX_BUS_STOPS}`)}${tr(S.T.busPrice, yuan(Math.max(0, fleet - spare) * busPrice(s, v.slice.params)))}${tr(S.T.busRun, yuan(busUpkeep(s, v.slice.params, fleet)))}</table>
-    <div>${t(S.T.busFleet)} ${step('busNewFleet', '', fleet)}</div>
+    <div class="bus-slider">${t(S.T.busFleet)} ${step('busNewFleet', '', fleet)}<input type="range" data-ui="busNewFleet" min="1" max="${MAX_LINE_FLEET}" value="${fleet}" ${on ? '' : 'disabled'}></div>
     <div class="opts"><button data-act="busOpen" ${stops.length >= 2 && on ? '' : 'disabled'}>${t(S.T.busOpen)}</button><button data-act="busClear" ${stops.length ? '' : 'disabled'}>${t(S.T.busClear)}</button></div></div>
     <div class="muted">${t(S.T.busLines)}${spare > 0 ? ` · ${t(S.T.busSpare)} ${num(spare)}` : ''}</div>${lines.length ? lines.map(lineOf).join('') : `<div class="hint">${t(S.T.busNone)}</div>`}
     <div class="hint">${t(S.T.busHint)}</div>`;
@@ -1051,7 +1081,14 @@ function drawerBuilding(v: View): string {
   const t = tx(v.lang), { x, slice } = v;
   const teamLock = gateLock(x.state, slice, 'team.contract');
   const feedback = liveFeedback(x);
-  const works = worksView(x.state, slice, x.queue).map((w) => `<div class="card"><b>#${w.id}</b> ${t(w.kind)} · ${t(w.where)}
+  const workRows = worksView(x.state, slice, x.queue);
+  const autoC = effectiveAutoCrews(x);
+  const canBoost = workRows.some((w) => !w.cancelling && w.crewDefault > 0 && w.crew < Math.min(w.crewMax, w.crewDefault * 4));
+  const crewAutoBox = `<div class="auto-box"><div class="auto-head">
+      <label class="auto-toggle"><input type="checkbox" data-ui="autoCrews" ${autoC ? 'checked' : ''} ${off(v)}> ${t(S.T.autoCrewsToggle)}</label>
+    </div><div class="hint">${t(S.T.autoCrewsHint)}</div>
+    ${canBoost ? `<div class="opts"><button data-act="boostAllCrews" ${off(v)}>${t(S.T.boostAllCrews)}</button></div>` : ''}</div>`;
+  const works = workRows.map((w) => `<div class="card"><b>#${w.id}</b> ${t(w.kind)} · ${t(w.where)}
       ${w.priority === 'high' ? `<span class="tag">${t(S.T.highPriority)}</span>` : ''}
       ${feedback.has(w.id) ? connections([feedback.get(w.id)!], v.lang) : ''}
       <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}</div>
@@ -1067,7 +1104,7 @@ function drawerBuilding(v: View): string {
   const projects = projectsView(x.state, slice).map((p) => `<div class="card"><b>#${p.id}</b> ${t(p.name)} · ${t(p.where)}
       <div class="muted">${t(p.stage)}${p.waiting ? ` · ${t(p.waiting)}` : ''} · ${yuan(p.spent)} / ${yuan(p.budget)}</div>${bar(p.progress)}
       <button data-act="cancel" data-id="${p.id}" ${off(v)}>${t(S.T.cancel)}</button></div>`).join('');
-  return `<h2>${t(S.T.worksQueue)}</h2>${crewHint}${works}
+  return `<h2>${t(S.T.worksQueue)}</h2>${crewAutoBox}${crewHint}${works}
     ${projects ? `<h2>${t(S.T.projectsList)}</h2>${projects}` : ''}
     <h2>${t(S.T.teams)}</h2>${teamsView(x.state, slice).map((m) => `<div class="q"><span>${t(m.name)} <span class="muted">${num(m.crew)} · ${yuan(m.costPerMonth)}/${t(S.T.month)}</span></span>
       ${m.live ? `<span class="muted">${t(S.T.live)}</span>` : teamLock ? lockedButton(teamLock, v.lang, t(S.T.contract))   // R9 (§11.2)
@@ -1093,22 +1130,47 @@ function drawerReadiness(v: View): string {
 }
 
 function drawerBudget(v: View): string {
-  const t = tx(v.lang), tr = row(v.lang);
-  const l = ledgerView(v.x.state, v.slice);
-  const h = v.x.state.history, end = h.months.at(-1);
-  const flows = end === undefined ? undefined : fiscalFlows(v.x.state, end - 11, end);
+  const t = tx(v.lang), tr = row(v.lang), s = v.x.state;
+  const l = ledgerView(s, v.slice);
+  const h = s.history, end = h.months.at(-1);
+  const flows = end === undefined ? undefined : fiscalFlows(s, end - 11, end);
   const total = (xs: number[]) => xs.slice(-12).reduce((n, x) => n + x, 0);
-  const m = commitments(v.x.state, v.slice, queuedBudget(v.x));
-  const ft = fiscalTestView(v.x.state, v.slice), cv = creditView(v.x.state, v.slice);
+  const m = commitments(s, v.slice, queuedBudget(v.x));
+  const ft = fiscalTestView(s, v.slice), cv = creditView(s, v.slice);
   const queuedCredit = v.x.queue.reduce((n, a) => n + (a.type === 'draw_credit' ? a.amount : 0), 0);
-  const presets = cv && cv.room > 0 ? [...new Set([cv.room, Math.floor(cv.room / 2 / 1e4) * 1e4, Math.floor(cv.room / 4 / 1e4) * 1e4])]
-    .filter((n) => n > 0) : [];
+  const creditRoom = Math.max(0, (cv?.room ?? 0) - queuedCredit);
+  const creditStep = creditRoom >= 1e5 ? 1e4 : Math.max(1000, Math.floor(creditRoom / 10));
+  const creditVal = creditRoom > 0 ? Math.min(creditRoom, Math.max(Math.min(creditStep, creditRoom), v.ui.creditDrawAmt ?? creditRoom)) : 0;
+  const creditQuicks = creditRoom > 0 ? [...new Set([
+    Math.floor(creditRoom / 4 / 1e4) * 1e4,
+    Math.floor(creditRoom / 2 / 1e4) * 1e4,
+    creditRoom,
+  ])].filter((n) => n > 0) : [];
   // R22 (§5.6): repay early, all that is owed and affordable or a part, from the money not yet queued
-  const owed = totalOwed(v.x.state), repaying = v.x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount : 0), 0);
+  const owed = totalOwed(s), repaying = v.x.queue.reduce((n, a) => n + (a.type === 'repay_loans' ? a.amount : 0), 0);
   const most = Math.floor(Math.min(owed - repaying, m.projected));
-  const repayable = [...new Set([most, ...[2, 4].map((k) => Math.floor(most / k / 1e4) * 1e4)])].filter((n) => n > 0);
+  const repayStep = most >= 1e5 ? 1e4 : Math.max(1000, Math.floor(most / 10));
+  const repayVal = most > 0 ? Math.min(most, Math.max(Math.min(repayStep, most), v.ui.repayAmt ?? most)) : 0;
+  const repayQuicks = most > 0 ? [...new Set([
+    Math.floor(most / 4 / 1e4) * 1e4,
+    Math.floor(most / 2 / 1e4) * 1e4,
+    most,
+  ])].filter((n) => n > 0) : [];
+  const autoRep = effectiveAutoRepay(v.x);
+  const bufferYuan = Math.round(l.recurring.due * autoRep.reserveMonths);
+  const autoRepayBox = `<div class="auto-box"><div class="auto-head">
+      <label class="auto-toggle"><input type="checkbox" data-ui="autoRepay" ${autoRep.enabled ? 'checked' : ''} ${off(v)}> ${t(S.T.autoRepayToggle)}</label>
+    </div>
+    <div class="slider-row"><span>${t(S.T.autoRepayBuffer)}</span>
+      <input type="range" data-ui="autoRepayMonths" min="3" max="24" step="1" value="${autoRep.reserveMonths}" ${off(v)}>
+      <span class="slider-val" data-live="autoRepayMonths">${num(autoRep.reserveMonths)} · ≈ ${compactAxis(bufferYuan, v.lang, true)}</span></div>
+    <div class="hint">${t(S.T.autoRepayHint)}</div></div>`;
   const repay = owed > 0 ? `<table>${tr(S.T.outstanding, yuan(owed))}</table>
-    ${repayable.length ? `<div class="opts">${repayable.map((n) => `<button data-act="repayLoan" data-amount="${n}" ${off(v)}>${t(S.T.repayLoan)} ${yuan(n)}</button>`).join('')}</div>` : ''}
+    ${most > 0 ? `<div class="slider-row">
+        <input type="range" data-ui="repayAmt" min="${Math.min(repayStep, most)}" max="${most}" step="${repayStep}" value="${repayVal}" ${off(v)}>
+        <span class="slider-val" data-live="repayAmt">${yuan(repayVal)}</span></div>
+      <div class="opts"><button data-act="repayLoan" data-amount="${repayVal}" ${off(v)}>${t(S.T.repayLoan)} ${yuan(repayVal)}</button>
+        ${repayQuicks.map((n) => `<button class="quiet" data-act="repayLoan" data-amount="${n}" ${off(v)}>${n === most ? t(S.T.quickMax) : `${Math.round((100 * n) / most)}%`}</button>`).join('')}</div>` : ''}
     ${repaying > 0 ? `<div class="hint up" role="status">${t(S.T.repayQueued)}${colon(v.lang)}${yuan(repaying)}</div>` : ''}
     <div class="hint">${t(S.T.repayHint)}</div>` : '';
   // R13 B3/B4: the grant-free fiscal test and the credit line are visible during play, not only at the verdict
@@ -1117,14 +1179,39 @@ function drawerBudget(v: View): string {
       ${tr(S.T.creditBankShareMax, pct(cv.shareMax))}${tr(S.T.creditCeiling, `×${num(cv.ceiling)}`)}
       ${cv.open ? '' : tr(S.T.creditLine, `${t(S.T.opensAt)} ${formatYM(cv.from)}`)}</table>
     ${cv.locked ? lockedButton(cv.locked, v.lang, t(S.T.drawCredit)) + lockNote([cv.locked], v.lang)
-      : presets.length ? `<div class="opts">${presets.map((n) => `<button data-act="drawCredit" data-amount="${n}" ${off(v)}>${t(S.T.drawCredit)} ${yuan(n)}</button>`).join('')}</div>`
+      : creditRoom > 0 ? `<div class="slider-row">
+          <input type="range" data-ui="creditDrawAmt" min="${Math.min(creditStep, creditRoom)}" max="${creditRoom}" step="${creditStep}" value="${creditVal}" ${off(v)}>
+          <span class="slider-val" data-live="creditDrawAmt">${yuan(creditVal)}</span></div>
+        <div class="opts"><button data-act="drawCredit" data-amount="${creditVal}" ${off(v)}>${t(S.T.drawCredit)} ${yuan(creditVal)}</button>
+          ${creditQuicks.map((n) => `<button class="quiet" data-act="drawCredit" data-amount="${n}" ${off(v)}>${n === creditRoom ? t(S.T.quickMax) : `${Math.round((100 * n) / creditRoom)}%`}</button>`).join('')}</div>`
       : `<div class="muted">${t(S.T.creditNoRoom)}</div>`}
     ${queuedCredit > 0 ? `<div class="hint up" role="status">${t(S.T.creditQueued)}${colon(v.lang)}${yuan(queuedCredit)}</div>` : ''}
     <div class="hint">${t(S.T.creditHint)}</div>`;
+  const totalSpendSeries = s.history.obligationsDue.map((d, i) => d + (s.history.projectSpend[i] ?? 0));
+  const revSpendChart = trendChart([
+    { label: S.T.revenue, values: s.history.revenue, color: '#3b7349', fill: true },
+    { label: S.T.chartTotalSpend, values: totalSpendSeries, color: '#a8392b', dashed: true },
+  ], v.lang, { title: S.T.chartRevenueSpend, money: true, months: s.history.months });
+  const resDebtChart = trendChart([
+    { label: S.T.reserve, values: s.history.reserve, color: '#2f6585', fill: true },
+    { label: S.T.debt, values: s.history.debtOutstanding, color: '#9c5628', dashed: true },
+  ], v.lang, { title: S.T.chartReserveDebt, money: true, months: s.history.months });
+  const OB_COLORS = ['#6d5d4b', '#3c6e9c', '#b97c2e', '#5d7f5a', '#a8392b', '#7b5d8c', '#8c7a6b', '#c25740'];
+  const obBar = stackedBar(l.obligations.map((o, i) => ({
+    label: o.label, value: o.value, color: OB_COLORS[i % OB_COLORS.length]!,
+  })), v.lang, { title: S.T.obligations, money: true });
+  const fiscalTestBody = `<h2>${t(S.T.fiscalExGrant)}</h2><table>${tr(S.T.revenueLastMonth, yuan(ft.revenue))}${tr(S.T.grantOfRevenue, yuan(ft.grant))}
+      ${tr(S.T.due, yuan(ft.due))}${tr(S.T.balanceExGrant, yuan(ft.exGrant))}</table>
+    <h2>${t(S.T.grantSchedule)}</h2><table>${tr(S.T.grantFactor, pct(ft.grantFactor))}${tr(S.T.grantMonthly, yuan(ft.grantBase * ft.grantFactor))}
+      ${ft.scheduled.map((e) => tr({ zh: e.at, en: e.at }, `×${e.factor}`)).join('')}</table>`;
+  const committedBody = `<table>${tr(S.T.unspent, yuan(m.live))}${tr(S.T.queuedThisTurn, yuan(m.queued))}${tr(S.T.oneOffDue, yuan(m.oneOff))}
+      ${tr(S.T.committed, yuan(m.committed))}${tr(S.T.afterCommitments, yuan(m.projected))}</table>`;
+  const obligationsTable = `<table>${l.obligations.map((o) => tr(o.label, yuan(o.value))).join('')}</table>`;
   return `<div class="muted">${t(l.regime)}</div>
     <h2>${t(S.T.recurring)}</h2><table>${tr(S.T.revenue, yuan(l.recurring.revenue))}${tr(S.T.due, yuan(l.recurring.due))}
       ${tr(S.T.available, yuan(l.recurring.available))}${tr(S.T.perYear, yuan(l.recurring.perYear))}</table>
-    ${flows ? `<details data-key="flows-12m"><summary>${t(S.T.flows12mTitle)}</summary><table>
+    ${revSpendChart}${resDebtChart}
+    ${flows ? ledger('flows-12m', t(S.T.flows12mTitle), `<table>
       ${tr(S.T.flowsRevLessBills, yuan(total(h.revenue) - total(h.obligationsDue) + flows.arrearsDue))}
       ${tr(S.T.flowsProjGeneral, yuan(flows.projects.general))}
       ${tr(S.T.flowsProjLand, yuan(flows.projects.land))}
@@ -1133,18 +1220,15 @@ function drawerBudget(v: View): string {
       ${tr(S.T.flowsInterestDue, yuan(flows.interestDue))}
       ${tr(S.T.flowsPrepaid, yuan(flows.prepaid))}
       ${tr(S.T.flowsShortBorrow, yuan(flows.shortBorrowing))}
-    </table></details>` : ''}
-    <h2>${t(S.T.fiscalExGrant)}</h2><table>${tr(S.T.revenueLastMonth, yuan(ft.revenue))}${tr(S.T.grantOfRevenue, yuan(ft.grant))}
-      ${tr(S.T.due, yuan(ft.due))}${tr(S.T.balanceExGrant, yuan(ft.exGrant))}</table>
-    <h2>${t(S.T.grantSchedule)}</h2><table>${tr(S.T.grantFactor, pct(ft.grantFactor))}${tr(S.T.grantMonthly, yuan(ft.grantBase * ft.grantFactor))}
-      ${ft.scheduled.map((e) => tr({ zh: e.at, en: e.at }, `×${e.factor}`)).join('')}</table>
+    </table>`) : ''}
+    ${ledger('fiscal-test', t(S.T.fiscalTestLedger), fiscalTestBody)}
     <h2>${t(S.T.projectsView)}</h2><table>${tr(S.T.funds, yuan(l.projects.funds))}${tr(S.T.unspent, yuan(l.projects.unspent))}
-      ${tr(S.T.available, yuan(l.projects.available))}${v.x.state.landSales?.length ? tr(S.SALE.total, yuan(v.x.state.landSales.reduce((n, q) => n + (q.status === 'sold' ? q.yuan : 0), 0))) : ''}${tr(S.T.borrowing, yuan(l.borrowing))}${tr(S.T.forex, `$${num(l.forexUsd)}`)}</table>
-    <h2>${t(S.T.committed)}</h2><table>${tr(S.T.unspent, yuan(m.live))}${tr(S.T.queuedThisTurn, yuan(m.queued))}${tr(S.T.oneOffDue, yuan(m.oneOff))}
-      ${tr(S.T.committed, yuan(m.committed))}${tr(S.T.afterCommitments, yuan(m.projected))}</table>
+      ${tr(S.T.available, yuan(l.projects.available))}${s.landSales?.length ? tr(S.SALE.total, yuan(s.landSales.reduce((n, q) => n + (q.status === 'sold' ? q.yuan : 0), 0))) : ''}${tr(S.T.borrowing, yuan(l.borrowing))}${tr(S.T.forex, `$${num(l.forexUsd)}`)}</table>
+    ${ledger('committed', t(S.T.committedLedger), committedBody)}
     <h2>${t(S.T.creditLine)}</h2>${credit}
-    <h2>${t(S.T.obligations)}</h2><table>${l.obligations.map((o) => tr(o.label, yuan(o.value))).join('')}</table>
-    <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>${repay}
+    ${obBar}
+    ${ledger('obligations', t(S.T.obligationsLedger), obligationsTable)}
+    <h2>${t(S.T.loans)}</h2><table>${tr(S.T.debtService, yuan(ft.next12))}</table>${repay}${autoRepayBox}
     ${(() => {
       if (!l.loans.length) return `<div class="muted">${t(S.T.noLoans)}</div>`;
       const items = l.loans.map((n) => `<div>#${n.id} ${t(n.kind)} · ${t(S.T.outstanding)} ${yuan(n.outstanding)}
@@ -1208,7 +1292,28 @@ function drawerPopulation(v: View): string {
   const h = a.housing, stages = areaLifeStages(s, v.slice.params, v.ui.area), flats = flatBeds(s, v.ui.area ?? 0, v.slice.params);
   const living = v.slice.params.living ? livingView(v.x.state, v.ui.area ?? 0) : undefined;
   const moods = v.slice.params.needs ? moodView(s, v.slice, v.ui.area) : undefined;
-  return `${pickArea}
+  const popChart = trendChart([
+    { label: S.T.chartRegistered, values: s.history.registered, color: '#3b7349', fill: true },
+    { label: S.T.chartMigrants, values: s.history.migrants, color: '#b97c2e', dashed: true },
+  ], v.lang, { title: S.T.chartPopTrend, months: s.history.months });
+  const commuteRows = s.traffic?.commute;
+  const commuteModeBar = commuteRows ? (() => {
+    const hereRows = commuteRows.filter((c) => c.area === v.ui.area);
+    const sumBy = (k: 'walk' | 'bike' | 'ride' | 'bus') => hereRows.reduce((n, c) => n + (c.by[k] ?? 0), 0);
+    return stackedBar([
+      { label: S.T.commuteWalk, value: sumBy('walk'), color: '#5d7f5a' },
+      { label: S.T.commuteBike, value: sumBy('bike'), color: '#3c6e9c' },
+      { label: S.T.commuteRide, value: sumBy('ride'), color: '#b97c2e' },
+      { label: S.T.commuteBus, value: sumBy('bus'), color: '#8f3f36' },
+    ], v.lang, { title: S.T.chartCommuteMode, showPct: true });
+  })() : '';
+  const lifeStagesBody = `<table>${tr(S.T.adults, num(stages.adults))}${tr(S.T.pupils, num(stages.pupils))}
+      ${tr(S.T.smallChildren, num(stages.smallChildren))}</table><div class="muted">${t(S.T.childrenHint)}</div>`;
+  const facilitiesBody = `<table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
+      ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
+      ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>`;
+  const commuteHtml = commuteBlock(v);
+  return `${pickArea}${popChart}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
     ${living ? `<h2>${t(S.T.livingTitle)}</h2>${living.length ? `<table class="multi"><tr><td></td><td class="n">${t(S.T.livingNow)}</td><td class="n">${t(S.T.livingExpects)}</td></tr>${living.map((m) =>
@@ -1219,19 +1324,17 @@ function drawerPopulation(v: View): string {
     <h2>${t(S.T.needsTitle)}</h2>${moods ? `<table class="multi">${[moods.city, ...moods.groups].map((m) =>
       `<tr><td>${t(m.label)}</td><td class="n">${t(m.word)} ${pct(m.mood)}</td><td class="n">${m.worst ? t(m.worst) : ''}</td></tr>`).join('')}</table>
       <div class="muted">${t(S.T.needsHint)}</div>` : `<div class="muted">${t(S.T.notJudged)}</div>`}
-    <h2>${t(S.T.lifeStages)}</h2><table>${tr(S.T.adults, num(stages.adults))}${tr(S.T.pupils, num(stages.pupils))}
-      ${tr(S.T.smallChildren, num(stages.smallChildren))}</table><div class="muted">${t(S.T.childrenHint)}</div>
     ${h ? `<h2>${t(S.T.beds)}</h2><table>${tr(S.T.localBeds, `${num(h.occupants.local)} / ${num(h.beds.local)}`)}
       ${tr(S.T.rentalBeds, `${num(h.occupants.rental)} / ${num(h.beds.rental)}`)}${tr(S.T.flats, `${num(flats.people)} / ${num(flats.beds)}`)}
       ${tr(S.T.familiesWaiting, num(s.housing.find((q) => q.area === v.ui.area)?.waiting ?? 0))}
       ${tr(S.T.organisationPosts, num(s.labour.organisations?.posts.find((q) => q.area === v.ui.area)?.posts ?? 0))}${tr(S.T.organisationsWaiting, num(s.labour.organisations?.waiting ?? 0))}${tr(S.T.crowding, h.crowding.toFixed(2))}${tr(S.T.rent, yuan(h.rent))}
       ${tr(S.T.turnedAway, num(s.housing.find((q) => q.area === v.ui.area)?.turnedAway ?? 0))}</table>` : ''}
-    ${commuteBlock(v)}
-    ${v.slice.params.housing.rehousing ? movesBlock(v) : ''}
-    ${v.slice.params.feedback ? effectsBlock(v) : ''}
-    <h2>${t(S.T.facilities)}</h2><table>${tr(S.T.schoolPlaces, num(a.facilities.schoolPlaces))}${tr(S.T.clinicVisits, num(a.facilities.clinicVisits))}
-      ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
-      ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>${villageBlock(v)}`;
+    ${commuteModeBar}
+    ${ledger('life-stages', t(S.T.lifeStagesLedger), lifeStagesBody)}
+    ${commuteHtml ? ledger('commute-detail', t(S.T.commuteLedger), commuteHtml) : ''}
+    ${v.slice.params.housing.rehousing ? ledger('moves', t(S.T.movesLedger), movesBlock(v)) : ''}
+    ${v.slice.params.feedback ? ledger('effects', t(S.T.effectsLedger), effectsBlock(v)) : ''}
+    ${ledger('facilities', t(S.T.facilitiesLedger), facilitiesBody)}${villageBlock(v)}`;
 }
 
 /** R22 (§5.8): what the last failed review is costing now, and the last warning. */
@@ -1271,37 +1374,52 @@ function drawerEconomy(v: View): string {
   const exportsUsd = exportsQ / (v.slice.params.fiscal.forex.yuan_per_usd || 1);
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
   const pw = powerView(s, v.slice);
+  const maxImportKw = powerImportMaxKw(s, v.slice.params);
   const queuedBuyKw = v.x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
   const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
-  const buyStep = Math.min(500, remainingRoom);
+  const minBuy = Math.min(500, remainingRoom);
+  const buyStep = remainingRoom <= 0 ? 0
+    : remainingRoom <= 500 ? remainingRoom
+      : Math.min(remainingRoom, Math.max(500, Math.round((v.ui.powerBuyKw ?? 500) / 500) * 500));
+  const gapAfterQueue = Math.max(0, Math.ceil(pw.sited - (pw.local + pw.imported + pw.stations + pw.onOrder + queuedBuyKw)));
+  const fillKw = gapAfterQueue > 0 && remainingRoom > 0
+    ? Math.min(remainingRoom, remainingRoom < 500 ? remainingRoom : Math.ceil(gapAfterQueue / 500) * 500) : 0;
   const pi = v.slice.params.fiscal.power_import;
   const buyCostNote = buyStep > 0 ? ` · ${yuan(Math.round(buyStep * pi.yuan_per_kw_month * cityPrices(s)))}/${t(S.T.month)} · ${num(pi.lead_months)} ${t(S.BADGE.months!)}` : '';
+  const autoP = effectiveAutoPower(v.x);
+  const autoState = { ...s, policy: { ...s.policy, autoPower: autoP } };
+  const apq = autoPowerQuote(autoState, v.slice.params);
+  const apStatus = apq.status === 'covered' ? `<span class="up">${t(S.T.autoPowerCovered)}</span>`
+    : apq.status === 'buying' ? `<span class="up">${t(S.T.autoPowerBuying)} +${num(apq.buyKw)} kW</span>`
+      : apq.status === 'at_cap' ? `<span class="down">${t(S.T.autoPowerAtCap)}</span>`
+        : `<span class="down">${t(S.T.autoPowerBudgetCap)}</span>`;
+  const sharePct = Math.round(autoP.maxBudgetShare * 100);
+  const autoPowerBox = buyLock ? '' : `<div class="auto-box"><div class="auto-head">
+      <label class="auto-toggle"><input type="checkbox" data-ui="autoPower" ${autoP.enabled ? 'checked' : ''} ${off(v)}> ${t(S.T.autoPowerToggle)}</label>
+    </div>
+    <div class="slider-row"><span>${t(S.T.autoPowerCap)}</span>
+      <input type="range" data-ui="autoPowerShare" min="5" max="40" step="5" value="${sharePct}" ${off(v)}>
+      <span class="slider-val" data-live="autoPowerShare">${sharePct}%${apq.budgetCapMonth > 0 ? ` · ≈ ${compactAxis(apq.budgetCapMonth, v.lang, true)}` : ''}</span></div>
+    ${autoP.enabled ? `<div class="line">${apStatus}</div>` : ''}
+    <div class="hint">${t(S.T.autoPowerHint)}</div></div>`;
+  const gauge = powerGauge(pw, maxImportKw, v.lang, {
+    local: S.T.powerLocal, imported: S.T.powerBought, stations: S.T.powerStations,
+    onOrder: S.T.powerOnOrder, demand: S.T.powerSited, cap: S.T.powerLineCap,
+  });
   // R13 B3: GDP by sector with the quarter's deltas, and the one-line cause of the movement
   const sectors = gdpSectorView(s), drivers = gdpDrivers(s, v.slice), comm = commercialView(s, v.slice);
   const sectorRows = sectors.map((r) => `<tr><td>${t(r.label)}${r.share !== undefined ? ` <span class="muted">${pct(r.share)}</span>` : ''}</td>
     <td class="n">${yuan(r.value)}</td><td class="n">${delta(r.delta, true)}</td></tr>`).join('');
-  return `<h2>${t(S.T.powerPool)}</h2><table>${tr(S.T.powerLocal, num(pw.local))}${tr(S.T.powerBought, num(pw.imported))}
+  const gdpBar = stackedBar(sectors.filter((r) => r.share !== undefined).map((r, i) => ({
+    label: r.label, value: r.value, color: ['#5d7f5a', '#3c6e9c', '#b97c2e'][i % 3]!,
+  })), v.lang, { title: S.T.gdpBySector, showPct: true });
+  const gdpChart = trendChart([
+    { label: S.CHIP_STAT.gdp!, values: s.history.gdp, color: '#3c6e9c', fill: true },
+    { label: S.T.exports, values: s.history.exports, color: '#3b7349', dashed: true },
+  ], v.lang, { title: S.T.chartGdpExports, money: true, months: s.history.months });
+  const powerDetailBody = `<table>${tr(S.T.powerLocal, num(pw.local))}${tr(S.T.powerBought, num(pw.imported))}
       ${tr(S.T.powerOnOrder, num(pw.onOrder))}${tr(S.T.powerStations, num(pw.stations))}${tr(S.T.powerSited, num(pw.sited))}${tr(S.T.powerSpare, num(pw.spare))}
       ${tr(S.T.powerUnmet, pw.unmet.length ? pw.unmet.map((a) => t(areaName(s, a))).join(' · ') : t(S.T.none))}</table>
-    <div class="muted">${t(S.T.buyPowerHint)}</div>
-    ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`)+ lockNote([buyLock], v.lang)   // R9 (§11.2)
-      : `<button data-act="buyPower" data-kw="${buyStep}" ${buyStep > 0 ? off(v) : 'disabled'}>${buyStep > 0 ? `${t(S.T.buyPower)} ${num(buyStep)} kW${buyCostNote}` : t(S.T.powerAtCap)}</button>`}
-    ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
-    <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
-      ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
-    <h2>${t(S.T.gdpBySector)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.gdpDeltaPrev)}</td></tr>
-      ${sectorRows}</table>
-    <h2>${t(S.T.whatMovedGdp)}</h2><table>
-      ${tr(S.T.powerFactorLine, `${pct(drivers.powerFactor)}${drivers.powerFactor < 0.999 ? ` · ${t(S.T.powerThrottled)}` : ''}`)}
-      ${tr(S.T.vacancies, num(drivers.vacancies))}
-      ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[drivers.quotaLevel] ?? { zh: drivers.quotaLevel, en: drivers.quotaLevel }))}</table>
-    <h2>${t(S.T.commercialDemand)}</h2><table>
-      ${tr(S.T.commercialDemand, `${comm.low ? t(S.T.low) : t(S.T.demandOk)} · ${pct(comm.level)}`)}
-      ${tr(S.T.tertiaryShare, `${pct(comm.tertiaryShare)} · ${yuan(comm.tertiary)}`)}
-      ${tr(S.T.tradingFirms, num(comm.trading))}${tr(S.T.forexCue, `$${num(comm.forex)}`)}
-      ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[comm.quota] ?? { zh: comm.quota, en: comm.quota }))}</table>
-    <table>${officeRows(v)}</table>
-    <div class="hint">${t(S.T.commercialUpside)}</div>
     <h2>${t(S.T.powerByArea)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.areaNeed)}</td><td class="n">${t(S.T.areaLocalPlant)}</td>
       <td class="n">${t(S.T.areaDelivered)}</td><td class="n">${t(S.T.areaSupplied)}</td></tr>
       ${pw.areas.map((a) => `<tr><td>${t(areaName(s, a.id))}</td><td class="n">${num(a.need)}</td><td class="n">${num(a.local)}</td>
@@ -1309,7 +1427,37 @@ function drawerEconomy(v: View): string {
     <h2>${t(S.T.stationsBuilding)}</h2>${pw.stationsBuilding.length ? pw.stationsBuilding.map((q) =>
       `<div>#${q.id} ${t(areaName(s, q.area))} · ${num(q.done)} / ${num(q.total)}${q.monthsLeft !== undefined ? ` · ${t(S.T.monthsLeft)} ${num(q.monthsLeft)}` : ''}</div>`).join('')
       : `<div class="muted">${t(S.T.none)}</div>`}
-    <h2>${t(S.T.utilities)}</h2><table>${areas.map((a) => tr(a.name, `${num(a.utilities.powerCap)} kW`)).join('')}</table>${drawerFreight(v)}`;
+    <h2>${t(S.T.utilities)}</h2><table>${areas.map((a) => tr(a.name, `${num(a.utilities.powerCap)} kW`)).join('')}</table>`;
+  const gdpDetailBody = `<h2>${t(S.T.gdpBySector)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.gdpDeltaPrev)}</td></tr>
+      ${sectorRows}</table>
+    <h2>${t(S.T.whatMovedGdp)}</h2><table>
+      ${tr(S.T.powerFactorLine, `${pct(drivers.powerFactor)}${drivers.powerFactor < 0.999 ? ` · ${t(S.T.powerThrottled)}` : ''}`)}
+      ${tr(S.T.vacancies, num(drivers.vacancies))}
+      ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[drivers.quotaLevel] ?? { zh: drivers.quotaLevel, en: drivers.quotaLevel }))}</table>`;
+  const commercialBody = `<table>
+      ${tr(S.T.commercialDemand, `${comm.low ? t(S.T.low) : t(S.T.demandOk)} · ${pct(comm.level)}`)}
+      ${tr(S.T.tertiaryShare, `${pct(comm.tertiaryShare)} · ${yuan(comm.tertiary)}`)}
+      ${tr(S.T.tradingFirms, num(comm.trading))}${tr(S.T.forexCue, `$${num(comm.forex)}`)}
+      ${tr(S.T.importQuota, t(S.IMPORT_QUOTA[comm.quota] ?? { zh: comm.quota, en: comm.quota }))}</table>
+    <table>${officeRows(v)}</table>
+    <div class="hint">${t(S.T.commercialUpside)}</div>`;
+  return `<h2>${t(S.T.powerPool)}</h2>${gauge}
+    ${pw.unmet.length ? `<div class="hint down">${t(S.T.powerUnmet)}${colon(v.lang)}${pw.unmet.map((a) => t(areaName(s, a))).join(' · ')}</div>` : ''}
+    <div class="muted">${t(S.T.buyPowerHint)}</div>
+    ${buyLock ? lockedButton(buyLock, v.lang, `${t(S.T.buyPower)} ${num(pw.step)} kW`) + lockNote([buyLock], v.lang)   // R9 (§11.2)
+      : `${remainingRoom > 500 ? `<div class="slider-row">
+          <input type="range" data-ui="powerBuyKw" min="${minBuy}" max="${remainingRoom}" step="500" value="${buyStep}" ${off(v)}>
+          <span class="slider-val" data-live="powerBuyKw">${num(buyStep)} kW</span></div>` : ''}
+        <div class="opts"><button data-act="buyPower" data-kw="${buyStep}" ${buyStep > 0 ? off(v) : 'disabled'}>${buyStep > 0 ? `${t(S.T.buyPower)} ${num(buyStep)} kW${buyCostNote}` : t(S.T.powerAtCap)}</button>
+          ${fillKw > 0 ? `<button data-act="buyPower" data-kw="${fillKw}" ${off(v)}>${t(S.T.fillGap)} (${num(fillKw)} kW)</button>` : ''}</div>`}
+    ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
+    ${autoPowerBox}
+    ${ledger('power-detail', t(S.T.powerDetailLedger), powerDetailBody)}
+    <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
+      ${tr(S.T.firms, String(s.firms.length))}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
+    ${gdpBar}${gdpChart}
+    ${ledger('gdp-detail', t(S.T.gdpDetailLedger), gdpDetailBody)}
+    ${ledger('commercial-detail', t(S.T.commercialLedger), commercialBody)}${drawerFreight(v)}`;
 }
 
 /** Exports left behind last month: how many, what stopped them and what helps. Empty when all got out. */
@@ -1339,8 +1487,8 @@ function drawerFreight(v: View): string {
       ${fv.gateways.map((g) => tr({ zh: bi(g.name), en: bi(g.name) }, `${num(g.capacity.in)} / ${num(g.capacity.out)}${g.unmet.in + g.unmet.out > 0
         ? ` · ${t(S.T.freightUnmet)} ${num(g.unmet.in)} / ${num(g.unmet.out)}` : ''}${g.road ? '' : ` · ${t(S.T.gateNoRoad)}`}`)).join('')}</table>
     ${fv.bridges.map(bridgeRow).join('')}
-    ${fv.areas.length && fv.hk ? `<div class="muted">${t(S.T.freightRoute)}${colon(v.lang)}${esc(bi(fv.hk))}</div><table>${fv.areas.map((a) =>
-      tr(areaName(s, a.area), `${num(a.capacity)}${a.weakest ? ` · ${a.weakest[0]},${a.weakest[1]}` : ''}`)).join('')}</table>` : ''}`;
+    ${fv.areas.length && fv.hk ? ledger('freight-routes', t(S.T.freightRoutesLedger), `<div class="muted">${t(S.T.freightRoute)}${colon(v.lang)}${esc(bi(fv.hk))}</div><table>${fv.areas.map((a) =>
+      tr(areaName(s, a.area), `${num(a.capacity)}${a.weakest ? ` · ${a.weakest[0]},${a.weakest[1]}` : ''}`)).join('')}</table>`) : ''}`;
 }
 
 function drawerPolitics(v: View): string {
@@ -1350,7 +1498,8 @@ function drawerPolitics(v: View): string {
   const sc = scrutinyView(x.state, v.slice), mood = migrantMood(x.state);
   const fmt = (share: boolean, n: number, indicator?: string) =>
     (share ? pct(n) : indicator === 'projects_completed' ? n.toFixed(1) : num(n));
-  const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div class="muted">${t(S.T.reviewTargetsAll)}</div><div>${t(S.T.projected)}${colon(v.lang)}${r.next.score.toFixed(2)}</div>
+  const next = r.next ? `<h2>${t(S.T.thisYear)}</h2><div class="muted">${t(S.T.reviewTargetsAll)}</div>
+      ${reviewGauge(r.next.score, sc.passMark, v.lang, { projected: S.T.projected, passMark: S.T.reviewPassMark })}
       <table class="multi"><tr><td></td><td class="n">${t(S.T.value)}</td><td class="n">${t(S.T.target)}</td></tr>
       ${r.next.items.map((i) => `<tr><td>${t(i.label)}${bar(i.score)}</td><td class="n">${fmt(i.share, i.value, i.indicator)}</td><td class="n">${fmt(i.share, i.target, i.indicator)}</td></tr>`).join('')}</table>
       <div class="muted">${t(S.T.projectsCompletedHint)}</div>`
@@ -1367,8 +1516,23 @@ function drawerPolitics(v: View): string {
   const quotaHtml = IMPORT_QUOTAS.map((n, i) => quotaLocks[i]
     ? lockedButton(quotaLocks[i]!, v.lang, t(S.IMPORT_QUOTA[n]!))
     : `<button data-act="quota" data-v="${n}" class="${quotaCur === n ? 'sel' : ''}" ${off(v)}>${t(S.IMPORT_QUOTA[n]!)}</button>`).join('');
-  // R13 A2: the levers the player can pull this quarter, and this year's review, sit above the fold;
-  // R13 B3 adds the scrutiny sources, risk thresholds, the policy trade-offs and migrants' mood.
+  const scrutinyBody = `<h2>${t(S.T.scrutinySources)}</h2><table>${sc.drivers.map((d) =>
+      tr(d.label, `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(1)}`)).join('')}
+      ${tr(S.T.margin, `${sc.total >= 0 ? '+' : '−'}${Math.abs(sc.total).toFixed(1)}`)}</table>
+      <div class="muted">${t(S.T.scrutinyEventsNote)}</div>
+      ${sweepActive(x.state) ? `<div class="hint down">${t(S.T.sweepInForce)}</div>` : ''}
+    <h2>${t(S.T.scrutinyRiskLine)}</h2><table>${tr(S.T.riskLine, `${num(sc.threshold)} · ${num(sc.quarters)} ${t(S.T.quarters)}`)}
+      ${tr(S.T.reviewPassMark, sc.passMark.toFixed(2))}</table>
+    ${mood ? `<div class="line">${t(S.T.migrantsMood)}${colon(v.lang)}${pct(mood.mood)} · ${t(S.MOOD[mood.band])}</div>` : ''}`;
+  const leadersBody = `<h2>${t(S.T.mandate)}</h2><div>${m.priority ? `${t(m.priority)} · ${t(m.met ? S.T.mandateMet : S.T.mandateOpen)}` : `<span class="muted">${t(S.T.noMandate)}</span>`}</div>`
+    + lv.leaders.map((l) => `<div class="card"><div class="portrait">${esc([...pick(l.name, v.lang)][0] ?? '?')}</div><h3>${t(l.role)} · ${t(l.name)}</h3>
+      <div class="muted">${l.traits.map(t).join(' · ')}</div>
+      <table>${tr(S.T.rapport, String(Math.round(l.rapport)))}${tr(S.T.standing, String(Math.round(l.standing)))}
+      ${tr(S.T.disciplineRisk, pick(l.risk, v.lang))}${tr(S.T.shortcuts, String(l.shortcuts))}</table></div>`).join('')
+    + (lv.falls.length ? `<h2>${t(S.T.falls)}</h2>${lv.falls.map((f) => `<div class="muted">${f.at}${colon(v.lang)}${t(f.leader)} → ${t(f.replacedBy)}</div>`).join('')}` : '');
+  const pastReviewsBody = r.held.length
+    ? r.held.map((h) => `<div>${h.at}${colon(v.lang)}${h.score.toFixed(2)} ${t(h.pass ? S.T.pass : S.T.fail)}${h.vetoed ? ` · ${t(S.T.vetoed)}` : ''}</div>`).join('')
+    : `<div class="muted">${t(S.T.none)}</div>`;
   return `<h2>${t(S.T.enforcement)}</h2><div class="opts">${enforceHtml}</div>${lockNote(enforceLocks, v.lang)}
     <div class="hint">${t(S.T.enforceHint)}</div><div class="hint">${t(S.T.upgradePointer)}</div>
     <h2>${t(S.T.importQuota)}</h2><div class="opts">${quotaHtml}</div>${lockNote(quotaLocks, v.lang)}
@@ -1379,21 +1543,9 @@ function drawerPolitics(v: View): string {
       <table>${tr(S.T.provinceTrust, `${num(trust.trust)} / 100`)}${tr(S.T.trustPassFail, `+${trust.pass} / −${trust.fail}`)}</table>
       <div class="hint">${t(S.T.trustRule)}</div>`
     + next
-    + `<h2>${t(S.T.scrutinySources)}</h2><table>${sc.drivers.map((d) =>
-      tr(d.label, `${d.value >= 0 ? '+' : '−'}${Math.abs(d.value).toFixed(1)}`)).join('')}
-      ${tr(S.T.margin, `${sc.total >= 0 ? '+' : '−'}${Math.abs(sc.total).toFixed(1)}`)}</table>
-      <div class="muted">${t(S.T.scrutinyEventsNote)}</div>
-      ${sweepActive(x.state) ? `<div class="hint down">${t(S.T.sweepInForce)}</div>` : ''}
-    <h2>${t(S.T.scrutinyRiskLine)}</h2><table>${tr(S.T.riskLine, `${num(sc.threshold)} · ${num(sc.quarters)} ${t(S.T.quarters)}`)}
-      ${tr(S.T.reviewPassMark, sc.passMark.toFixed(2))}</table>
-    ${mood ? `<div class="line">${t(S.T.migrantsMood)}${colon(v.lang)}${pct(mood.mood)} · ${t(S.MOOD[mood.band])}</div>` : ''}`
-    + `<h2>${t(S.T.mandate)}</h2><div>${m.priority ? `${t(m.priority)} · ${t(m.met ? S.T.mandateMet : S.T.mandateOpen)}` : `<span class="muted">${t(S.T.noMandate)}</span>`}</div>`
-    + lv.leaders.map((l) => `<div class="card"><div class="portrait">${esc([...pick(l.name, v.lang)][0] ?? '?')}</div><h3>${t(l.role)} · ${t(l.name)}</h3>
-      <div class="muted">${l.traits.map(t).join(' · ')}</div>
-      <table>${tr(S.T.rapport, String(Math.round(l.rapport)))}${tr(S.T.standing, String(Math.round(l.standing)))}
-      ${tr(S.T.disciplineRisk, pick(l.risk, v.lang))}${tr(S.T.shortcuts, String(l.shortcuts))}</table></div>`).join('')
-    + (lv.falls.length ? `<h2>${t(S.T.falls)}</h2>${lv.falls.map((f) => `<div class="muted">${f.at}${colon(v.lang)}${t(f.leader)} → ${t(f.replacedBy)}</div>`).join('')}` : '')
-    + `<h2>${t(S.T.held)}</h2>` + r.held.map((h) => `<div>${h.at}${colon(v.lang)}${h.score.toFixed(2)} ${t(h.pass ? S.T.pass : S.T.fail)}${h.vetoed ? ` · ${t(S.T.vetoed)}` : ''}</div>`).join('');
+    + ledger('scrutiny-detail', t(S.T.scrutinyLedger), scrutinyBody)
+    + ledger('leaders', t(S.T.leadersLedger), leadersBody)
+    + ledger('past-reviews', `${t(S.T.pastReviewsLedger)}${r.held.length ? ` (${r.held.length})` : ''}`, pastReviewsBody);
 }
 
 export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) => string>> = {

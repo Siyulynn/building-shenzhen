@@ -760,6 +760,16 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'set_enforcement': return cat(S.T.enforcement, S.ENFORCEMENT[a.level] ?? raw(a.level), ': ');
     case 'set_import_quota': return cat(S.T.importQuota, S.IMPORT_QUOTA[a.level] ?? raw(a.level), ': ');
     case 'set_permit_regime': return cat(S.T.permits, S.PERMIT[a.regime] ?? raw(a.regime), ': ');
+    case 'set_auto_power': return cat(S.T.autoPowerTitle, a.enabled
+      ? lv(S.T.policyOn, `${Math.round((a.maxBudgetShare ?? s.policy.autoPower?.maxBudgetShare ?? 0.15) * 100)}%`)
+      : S.T.policyOff, ': ');
+    case 'set_auto_repay': {
+      const m = a.reserveMonths ?? s.policy.autoRepay?.reserveMonths ?? 6;
+      return cat(S.T.autoRepayTitle, a.enabled
+        ? { zh: `${S.T.policyOn.zh} · ${m}${S.BADGE.months!.zh}`, en: `${S.T.policyOn.en} · ${m} ${S.BADGE.months!.en}` }
+        : S.T.policyOff, ': ');
+    }
+    case 'set_auto_crews': return cat(S.T.autoCrewsTitle, a.enabled ? S.T.policyOn : S.T.policyOff, ': ');
     case 'create_zone': {
       const cells = a.runs.reduce((t, [, x0, x1]) => t + x1 - x0 + 1, 0);
       const tplName = a.template ? named(slice.tick.precedents, a.template) : undefined;

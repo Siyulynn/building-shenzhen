@@ -7,8 +7,9 @@ import { valuePerJob } from './common.js';
 import {
   DEFICIT_CARD, DEFICIT_OPTIONS, LOAN_CARD, addObligation, baselineDue, borrowingCapacity, customsLocalShare, debtServiceAt,
   drawConstructionCredit, grantFactor, isLive, landFeeRate, loanSchedule, moneyForProjects, obligationDue, post,
-  regimeOf, takeConstructionLoan, type AccountId, type DeficitOption, type FiscalContent, type ObligationKind,
+  regimeOf, repayLoans, takeConstructionLoan, totalOwed, type AccountId, type DeficitOption, type FiscalContent, type ObligationKind,
 } from '../fiscal.js';
+import { autoBuyPower } from '../power.js';
 import { modifierFactor } from '../modifiers.js';
 import type { SliceParams } from '../params.js';
 import { largestRemainder } from '../round.js';
@@ -216,6 +217,25 @@ export function finance(p: SliceParams, fc: FiscalContent) {
       const drawn = short > 0 ? drawConstructionCredit(s, p, fc, short) : 0;
       if (drawn > 0) ev('credit_drawn', { amount: drawn });
       else offerProjectLoan(ctx, p);
+    }
+
+    // 6. standing automations (Track 3): auto-buy power within ceiling & budget share; auto-repay surplus debt
+    if (s.policy.autoPower?.enabled) {
+      const prev2 = s.history.revenue.slice(-2);
+      const avgRev = (prev2.reduce((a, b) => a + b, 0) + revenue) / (prev2.length + 1);
+      const bought = autoBuyPower(s, p, avgRev);
+      if (bought > 0) ev('auto_power_bought', { kw: bought });
+    }
+    if (s.policy.autoRepay?.enabled) {
+      const owed = totalOwed(s);
+      if (owed > 0) {
+        const buffer = Math.round(due * s.policy.autoRepay.reserveMonths);
+        const surplus = Math.floor(Math.min(owed, moneyForProjects(s, p) - buffer));
+        if (surplus > 0 && (surplus >= 10_000 || surplus === owed)) {
+          repayLoans(s, p, surplus);
+          ev('auto_repaid', { amount: surplus });
+        }
+      }
     }
     ev('month', { revenue, due, baseline, paid, austerity: F.austerity });
   };
