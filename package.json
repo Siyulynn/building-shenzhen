@@ -31,7 +31,7 @@
     "golden:update": "tsx apps/cli/src/main.ts golden --update",
     "save:checkpoints": "tsx apps/cli/src/saveCheckpoints.ts",
     "city:2025": "python pipeline/city_2025.py",
-    "stress:modern": "pipeline\\.venv\\Scripts\\python.exe -I pipeline/extract_modern_core.py && tsx apps/cli/src/saveModernCore.ts",
+    "city:2025:game": "tsx apps/cli/src/save2025.ts",
     "ground:1987": "tsx apps/cli/src/ground1987.ts",
     "slice:ui": "vite apps/slice-ui --port 5174 --strictPort"
   },

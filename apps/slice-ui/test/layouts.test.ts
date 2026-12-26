@@ -12,7 +12,7 @@ import { sceneOf } from '../src/scene.js';
 
 const slice = loadSlice();
 const load = (f: string) => sessionFromSave(slice, readFileSync(join(__dirname, f), 'utf8')).session;
-const old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json'), modern = load('../public/modern/shenzhen-modern-100m-stress.json');
+const old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json'), modern = load('../public/city-2025/game-save.json');
 const plots = (s: typeof old, x: number, y: number) =>
   deriveLiveCity(sceneOf(s, slice, { layer: 'areas', guide: false, selected: { x, y }, plan: null }), slice, [x, y]).plots;
 const kind = (p: LivePlot) => /:(rows|court|sheds):\d$/.exec(p.id)?.[1];

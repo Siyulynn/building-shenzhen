@@ -16,6 +16,7 @@ import {
 import { cellIndex } from '@sz/spatial';
 import { clearAnswer, dequeue, enqueue, newSession, submit, toggleChoice, type Session } from './controller.js';
 import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } from './lang.js';
+import { modernSlice } from './modern-slice.js';
 import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
@@ -45,25 +46,26 @@ import {
   storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
 } from './saves.js';
 import { MENU } from './strings.js';
-import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
+import modernGroundUrl from '../public/city-2025/game-ground.json?url';
+import modernSaveUrl from '../public/city-2025/game-save.json?url';
 import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
-import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
+import type { HousingFor, Intensity, LandUse, RoadClass, Slice } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
   1984: 'data/saves/shenzhen-1984-01-checkpoint.json', 1988: 'data/saves/shenzhen-1988-01-checkpoint.json',
 };
 const CHECKPOINT_1984_FOCUS: XY = [387, 379];   // Luohu–Shennan–Shenzhenxu core
 const BACKDROP_CORE: XY = [382, 377];            // between Shangbu and Luohu
-const MODERN_100M_URL = modern100mSaveUrl;
 
 const $ = (id: string) => document.getElementById(id)!;
 
-const slice = loadSlice();
+const played = loadSlice();
+let slice = played;                                   // the 2025 city stands on its own ground (city-2025.md §6)
 const cityBorder = JSON.parse(readBundled('data/starts/slice_city_border.json')) as CityBorder;
 const seed = Number(new URLSearchParams(location.search).get('seed') ?? 1) || 1;
 let lang: Lang = resolveLang(location.search, readStoredLang());
 storeLang(lang);                                   // a ?lang visit is remembered too
-let x: Session = newSession(slice, seed);
+let x: Session = newSession(played, seed);
 const ground = JSON.parse(readBundled('data/reference/ground_1987.json')) as GroundPhoto;
 const historical = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width);
 const ui: UiState = initialUi(slice);
@@ -427,7 +429,7 @@ async function readBackdrop(key: string): Promise<void> {
   if (backdropsAsked.has(key)) return;
   backdropsAsked.add(key);
   try {
-    backdrops.set(key, sessionFromSave(slice, await readLater(CHECKPOINT_PATH[key]!)).session);
+    backdrops.set(key, sessionFromSave(played, await readLater(CHECKPOINT_PATH[key]!)).session);
   } catch (error) {
     console.error(error);
     menuNote = { what: MENU.checkpointError, warn: true };
@@ -461,7 +463,7 @@ function renderTitle(): void {
   const theme = resolveTheme(look, picked.theme), key = backdropKey(picked);
   document.documentElement.dataset.chapter = theme;
   document.title = pageTitle(lang);
-  if (key === 'new' && !backdrops.has(key)) backdrops.set(key, newSession(slice, seed));
+  if (key === 'new' && !backdrops.has(key)) backdrops.set(key, newSession(played, seed));
   const city = backdrops.get(key), latest = latestSlot(slice);
   $('mainmenuBody').innerHTML = renderMainMenu({ lang, slice, chapter: picked, look: theme, prefs: prefs(),
     ...(city ? { city } : {}), ...(latest ? { latest } : {}), ...(menuNote && menu === 'home' ? { note: menuNote } : {}) });
@@ -470,7 +472,7 @@ function renderTitle(): void {
   if (backdropShown === key) return;
   if (backdropShown) fadeBackdrop();
   backdropShown = key;
-  map.modern = false; map.subject = 'city'; map.analytic = false;
+  standOn(played); map.subject = 'city'; map.analytic = false;
   map.setDrawMode(false); map.setPointMode(false); map.setZoneMode(false); map.setGhost(null);
   map.setScene(sceneOf(city, slice, { layer: 'land_use', guide: false, historical, ground, plan: null, selected: null }));
   frameBackdrop();
@@ -484,6 +486,7 @@ function showLot(): void {
 function render(): void {
   if (menu) { keepFocus(() => { renderTitle(); renderMenus(); }); return; }
   document.body.classList.remove('at-menu');
+  standOn(x.slice);
   document.body.classList.toggle('modern-city', map.modern);
   backdropShown = null;
   if (editor && x.mode !== 'turn') setEditor(null);
@@ -507,7 +510,7 @@ function render(): void {
     shownQuote = quote;
   }
   const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
-  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle)
+  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle, map.modern)
     + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
   if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
   // A held draft takes visual priority, without changing the player's selection.
@@ -576,13 +579,15 @@ function render(): void {
   const lot = ui.tool === 'sell' && ui.opts.sell && !saleLesson(x.state, ui) ? saleOffer(x, ui.opts.sell) : undefined, onOffer = lot?.runs.length ? lotPlan(x, ui.opts.sell!.zone, lot.runs) : null;
   const lit = lot?.runs.length ? { cells: cellsOfRuns(lot.runs, x.state.grid), label: SALE.thisLot } : ui.tool === 'sell' ? null
     : tutCells ? { cells: tutCells, label: tut?.cellLabel ?? T.startHere } : null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked ?? onOffer,
+  const scene: Scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked ?? onOffer,
     ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
     previewCells: draft ? [cellIndex(...draft.gesture.to, x.state.grid)] : undefined,
     tutorial: lit && { cells: lit.cells, label: pick(lit.label, lang) } });
+  // the finished city shows its own colours in 3D, with no planning paint on the ground
+  if (map.modern && inCity && ui.layer === 'land_use') { scene.overlay = null; scene.zones = new Uint8ClampedArray(scene.zones.length); }
   map.subject = ui.subject ?? 'city';
   map.analytic = ui.layer !== 'land_use' && ui.layer !== 'plan_1984';
   const adapter = activeMap();
@@ -670,7 +675,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   resetViews();
   x = next;
   ui.chapterStart = false;
-  map.modern = false;
+  standOn(x.slice);
   map.frame('basin');
   ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false;
   $('tutorial').removeAttribute('style');
@@ -698,7 +703,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
 function loadText(text: string | undefined, source: string): void {
   if (text === undefined) { menuNote = { what: MENU.badFile, detail: source, warn: true }; return; }
   try {
-    const { session, contentMatches, ui: saveUi } = sessionFromSave(slice, text);
+    const { session, contentMatches, ui: saveUi } = sessionFromSave(played, text);
     adopt(session, false, saveUi);
     menu = null; gameMenu = false;
     menuNote = contentMatches ? undefined : { what: MENU.otherContent, warn: true };
@@ -708,30 +713,38 @@ function loadText(text: string | undefined, source: string): void {
   }
 }
 
-/** Load the rasterized modern Core Basin 100 m comparison save and jump straight to 3D at `focus`. */
+/** Open the 2025 city in the game's own style, in 3D at `focus`. */
 async function openModern100m(focus: XY): Promise<void> {
   const prevGuidance = ui.guidanceMode;
   try {
-    const res = await fetch(MODERN_100M_URL);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = await res.text();
-    loadText(text, 'shenzhen-modern-100m-stress.json');
+    const [save, land] = await Promise.all([modernSaveUrl, modernGroundUrl].map(async (url) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.text();
+    }));
+    const { session } = sessionFromSave(played, save!), ground = modernSlice(played, JSON.parse(land!));
+    adopt({ ...session, slice: ground }, false);
+    menu = null; gameMenu = false; menuNote = undefined;
     ui.guidanceMode = prevGuidance;
-    if (!menu && !gameMenu) {
-      map.modern = true;
-      const gx = Math.max(0, Math.min(x.state.grid.width - 1, focus[0]));
-      const gy = Math.max(0, Math.min(x.state.grid.height - 1, focus[1]));
-      ui.selected = { x: gx, y: gy };
-      render();
-      await switchView();
-    } else {
-      render();
-    }
+    const { width, height } = x.state.grid;
+    ui.selected = { x: Math.max(0, Math.min(width - 1, focus[0])), y: Math.max(0, Math.min(height - 1, focus[1])) };
+    render();
+    locate([ui.selected.x, ui.selected.y]);
+    await switchView();
+    ui.selected = null;                        // the whole view, with no panel over it
+    render();
   } catch (error) {
     console.error(error);
     menuNote = { what: MENU.modernError, detail: error instanceof Error ? error.message : String(error), warn: true };
     render();
   }
+}
+
+/** Every view reads the ground through `slice`, so changing it swaps the land under the map. */
+function standOn(next: Slice): void {
+  if (slice === next) return;
+  slice = next;
+  map.stand(next, next !== played);
 }
 
 /** Autosave at each new turn's start; quietly skipped when storage refuses it. */
@@ -827,7 +840,7 @@ document.addEventListener('click', (e) => {
     case 'menuChapter': picked = MENU_CHAPTERS.find((c) => c.id === d.id) ?? picked; menuNote = undefined; break;
     case 'menuStart': {
       const entry = picked.menu.entry;
-      if (entry.kind === 'new') { adopt(newSession(slice, seed), true); menu = null; menuNote = undefined; break; }
+      if (entry.kind === 'new') { adopt(newSession(played, seed), true); menu = null; menuNote = undefined; break; }
       if (entry.kind === 'upcoming') return;
       const path = CHECKPOINT_PATH[entry.checkpoint]!;
       t.setAttribute('disabled', '');
@@ -1134,7 +1147,7 @@ document.addEventListener('click', (e) => {
     }
     case 'cancelOrder': return act({ type: 'cancel_works', order: Number(d.id) });
     case 'restart':
-      adopt(newSession(slice, x.seed), true);
+      adopt(newSession(played, x.seed), true);
       break;
   }
   render();

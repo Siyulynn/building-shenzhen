@@ -6,6 +6,7 @@ import { SHENZHEN, type Pair } from '@sz/spatial';
 import { centrelines } from '../src/campaign-streets.js';
 import { deriveLiveCity } from '../src/live-city.js';
 import { loadSlice } from '../src/load.js';
+import { modernSlice } from '../src/modern-slice.js';
 import { entranceCells } from '../src/entrances.js';
 import { clearedRoofs, heldRoads, marketRing, marketStreets, oldHouses } from '../src/old-town.js';
 import { sampleLine } from '../src/road-geometry.js';
@@ -14,7 +15,7 @@ import { sceneOf } from '../src/scene.js';
 
 const slice = loadSlice(), W = SHENZHEN.width;
 const load = (f: string) => sessionFromSave(slice, readFileSync(join(__dirname, f), 'utf8')).session;
-const old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json'), modern = load('../public/modern/shenzhen-modern-100m-stress.json');
+const old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json'), modern = load('../public/city-2025/game-save.json');
 const sceneAt = (s: typeof old, x: number, y: number) => sceneOf(s, slice, { layer: 'areas', guide: false, selected: { x, y }, plan: null });
 const cityAt = (s: typeof old, x: number, y: number) => deriveLiveCity(sceneAt(s, x, y), slice, [x, y]);
 const gap = (p: Pair, line: readonly Pair[]) => Math.min(...line.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))) * 100;
@@ -56,7 +57,8 @@ it('ends a road beside the market in a forecourt, with an archway only at rebuil
   const city = cityAt(old, 389, 377), e = city.entrances.find(e => e.cell === 377 * W + 389)!;
   expect(e.gate).toBe(false);
   expect(Math.min(...city.houses.map(h => Math.hypot(h.centre[0] - e.path[1]![0], h.centre[1] - e.path[1]![1])))).toBeLessThan(15);
-  expect(cityAt(modern, 375, 372).entrances.some(e => e.gate)).toBe(true);
+  const today = modernSlice(slice, JSON.parse(readFileSync(join(__dirname, '../public/city-2025/game-ground.json'), 'utf8')));
+  expect(deriveLiveCity(sceneAt(modern, 325, 395), today, [325, 395]).entrances.some(e => e.gate)).toBe(true);
   // The market never gets one, however far the villages round it have grown.
   const scene = sceneAt(old, 389, 377), grown = { ...scene, villages: new Map(old.state.areas.map(a => [a.id, 6])) };
   expect(deriveLiveCity(grown, slice, [389, 377]).entrances.find(e => e.cell === 377 * W + 389)!.gate).toBe(false);
