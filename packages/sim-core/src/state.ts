@@ -51,8 +51,11 @@ export interface PopGroup {
   needs?: Partial<Record<NeedKind, number>>;   // needs-and-mood §5: this month's scores, 0..1; absent = not judged yet
   living?: { level: number; expects: number; size: number; month: MonthBudget };   // needs-and-mood §14: levels 1..30, and the size and budget they were last judged at
 }
-/** needs-and-mood §5: what the opening services can serve in a month, by area; fixed on the first month. */
-export interface NeedsState { start: ({ area: number } & Record<ServiceNeed, number>)[] }
+/**
+ * needs-and-mood §5: what the opening services can serve in a month, by area; fixed on the area's first month in the city.
+ * Only its schools grow (§7), from `firstSchool` places; absent until they first do.
+ */
+export interface NeedsState { start: ({ area: number; firstSchool?: number } & Record<ServiceNeed, number>)[] }
 
 // buildings §2.2, with the cohort's archetype and due month (M2), and its work counters and firm (M3b, §5.5)
 export type FloorUse = 'residential_rental' | 'residential_owner' | 'dormitory' | 'shop' | 'workshop' | 'factory'

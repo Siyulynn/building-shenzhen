@@ -17,11 +17,12 @@ export const areasJson = slice.init.areas;
 export const scenario = slice.init.scenario;
 export const start = slice.init.start;
 /**
- * The shipped params without births, family moves, new public posts and city flats (needs-and-mood §3, §4), so the tests
+ * The shipped params without births, family moves, new public posts, city flats and growing schools (needs-and-mood §3, §4, §7), so the tests
  * of the other systems still start from a town at rest. Whole runs (m6a, the goldens) and families.test.ts use `slice.params`.
  */
 const { families: _families, ...childShares } = slice.params.households!;
-export const params: SliceParams = { ...slice.params, households: childShares };
+const { old_schools: _growing, ...needs } = slice.params.needs!;
+export const params: SliceParams = { ...slice.params, households: childShares, needs };
 export const precedents = slice.tick.precedents!;
 export const investors = slice.tick.investors!;
 export const buildable = slice.tick.buildable!;

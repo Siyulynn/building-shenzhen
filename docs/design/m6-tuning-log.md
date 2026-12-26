@@ -1876,3 +1876,41 @@ The record's 620,000 m² counts supporting buildings too. The average gap to the
 **Still missing in 1987:** 19% of the floor, in homes and in workplaces that are not factories. More estates won't close it.
 
 The test that compares zones across roads with zones beside them now leaves estates out, as it did offices: both fill whatever land there is.
+
+## Old schools grow, and school money is kept back (2026-12-26)
+
+**What was wrong.** Two things kept children out. The schools standing in 1979 kept their first size for ever, although the record's pupils per school went from 285 in 1979 to 458 in 1983 and 600 in 1985. And the script chose schools last each quarter: from 1988 land and roads had spent the money first.
+
+| Change | Before | Now |
+|---|---|---|
+| The 1979 schools, where children go without | fixed | 10% more places a year, up to 2.1 times (`needs.old_schools`) |
+| Futian and Shahe on joining the city | no services | the same opening services as the 1979 areas |
+| Script: schools under way at once | 3, then 6 from turn 31 | 3, then 6 from turn 29 |
+| Script: share of children to seat | 80% | all |
+| Script: schools' price kept back each quarter | none | 3, then 2 from 1988 |
+| Script: a school with few pupils in reach | built | skipped below 40% of its places |
+| State organisations' growth a month | 10% | 9% |
+
+The last row pays for the first: better schools draw families, and the 1983 city was already at its limit for registered residents.
+
+`npm run drift`, historical script, seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Pupils per 100 registered residents, 1984 | 19.7 | 7.4 | 10.9 |
+| Pupils per 100 registered residents, 1987 | 22.2 | 11.6 | 14.9 |
+| Pupils per 100 registered residents, 1991 | 21.0 | 14.1 | 17.5 |
+| People, 1979 = 100, 1991 | 1,678 | 1,723 | 1,679 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,404 | ¥12,140 |
+| Pay a month, 1991 | ¥433 | ¥421 | ¥416 |
+| Living income a person, urban worker families, 1991 | ¥350 | ¥271 | ¥260 |
+| Floor area, 1979 = 100, 1987 | 1,198 | 975 | 952 |
+| Spending over revenue, 1984 | 95% | 116% | 121% |
+| Spending over revenue, 1986 | 92% | 110% | 123% |
+| Spending over revenue, 1991 | 89% | 111% | 115% |
+
+The average gap over all rows falls from 15.3 to 13.3 on seed 1 and from 15.2 to 13.4 on seed 4. Pupils in 1991 are 15.9 to 17.5 on the six seeds that finish; 5 and 6 still lose office in December 1985 and December 1984. The 1983 bounds: seeds 1 to 3 pass all 22; seed 4 no longer breaks the residents' bound but now spends 1.21 times its 1983 income, just over that bound. On seeds 3, 4 and 7 a year between 1984 and 1987 goes over the 1.25 that the tests hold seed 1 to (1.31, 1.27 and 1.30 at most).
+
+**Tried and dropped.** 14% a year, close to the record's 13%, brought too many families by 1983. Keeping back four schools' price from 1988 with eight under way gave seed 1 a Futian with no factory land at all. Ten schools at once in 1986 took spending to 1.29 of income.
+
+**Still off.** 1984 is the worst year, 45% short. The record opened 16 schools between 1979 and 1983; the script builds one. More would need money the 1983 city doesn't have.

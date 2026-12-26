@@ -90,7 +90,8 @@ describe('the switch', () => {
     expect(() => validateParams(none as SliceParams)).toThrow('feedback needs');
   });
   it('without it, moods and budgets change nothing', () => {
-    const { felt: _t, ...traffic } = P.traffic!, { feedback: _f, ...off } = { ...P, traffic }, { living: _l, needs: _n, ...bare } = off;
+    const { felt: _t, ...traffic } = P.traffic!, { old_schools: _o, ...needs } = P.needs!,     // the old schools' bills aside
+      { feedback: _f, ...off } = { ...P, traffic, needs }, { living: _l, needs: _n, ...bare } = off;
     const a = play(off, 8).at(-1)!, b = play(bare, 8).at(-1)!;
     const { readings: _r, ...told } = a.history;                              // kept only with budgets on, for the History panel
     expect(told).toEqual(b.history);

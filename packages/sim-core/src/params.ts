@@ -140,6 +140,8 @@ export interface NeedsParams {
   curve: { half: number; full: number; steepness: number };   // the score at half and at full cover, and the bend below half
   per_person: Record<Exclude<ServiceNeed, 'school'>, number>;   // asked for in a month by one person; schools count pupils
   start_coverage: Record<ServiceNeed, number>;          // what the opening services cover of the start's demand
+  /** The opening schools take in more children, up to `full` times their first size, at most `growth_year` more a year. Absent: never. */
+  old_schools?: { full: number; growth_year: number };
   leisure: { per_park_cell: number; per_trader: number };
   beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
   expected_wage: Record<PopKind, number>;               // yuan a month at the start; grows with the inland wage
@@ -661,6 +663,7 @@ export function validateParams(raw: unknown): SliceParams {
     need(N.start_coverage, SERVICE_NEEDS, 'needs.start_coverage');
     need(N.beta_per_km, SERVICE_NEEDS, 'needs.beta_per_km');
     for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
+    if (N.old_schools && !(N.old_schools.full >= 1 && N.old_schools.growth_year >= 0)) throw new Error('params: needs.old_schools: full must be >= 1 and growth_year >= 0');
     for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
     if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');

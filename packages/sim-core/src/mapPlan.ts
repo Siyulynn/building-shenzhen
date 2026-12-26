@@ -93,7 +93,7 @@ export interface MapPlan {
   /** needs-and-mood §7: a hospital for every this many people, as soon as the money covers one. Absent: whichever serves most for its price. */
   people_per_hospital?: number;
   /** Schools until this share of the children has a place, so many under way at once, or more from a turn on. */
-  school_plan?: { target: number; parallel: number; more?: { from_turn: number; parallel: number } };
+  school_plan?: { target: number; parallel: number; more?: { from_turn: number; parallel: number }; set_aside?: number };
   /** zoning-and-redevelopment §3.4: from a turn on, one lot goes to auction each quarter, while fewer than this share of auctions would fail. */
   land_sales?: { from_turn: number; max_fail: number };
   /** A second bridge or another crossing project, committed once from a turn on when the money is there. */
@@ -368,6 +368,8 @@ function spacedPower(s: GameState, used: ReadonlySet<number>): (cell: number) =>
 
 /** How far apart (in cells) a plan keeps two public buildings of one type, and any two of them, where the roads leave room. */
 const SAME_TYPE_APART = 6, ANY_TYPE_APART = 3;
+/** A plan builds a district a school once this share of its places would be used. */
+const SCHOOL_WANTED = 0.4;
 /** Homes within this many cells count towards a site. */
 const HOMES_NEAR = 4;
 /**
@@ -470,6 +472,10 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     money -= cost;
     return total > 0 ? [{ type: 'draw_credit', amount: total }, a] : [a];
   };
+
+  // the next schools' price, kept back until the facilities step: land and roads would take all of it
+  const forSchools = s.needs ? Math.max(0, Math.min(money, (plan.school_plan?.set_aside ?? 0) * (W.facilities.school?.yuan ?? 0))) : 0;
+  money -= forSchools;
 
   // 1. power (R8c, §5.5): substations ahead of each industrial zone's area need, purchases ahead of the city's need,
   // and one station from the plan's turn. Power is funded before roads and new land: a city that cannot connect its
@@ -748,6 +754,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   }
 
   // 4. facilities: the k-th entry of a type is placed once k − 1 of that type exist, beside the first zone of its area
+  money += forSchools;
   const seen = new Map<string, number>();
   for (const [facility, area] of plan.facilities) {
     const k = (seen.get(facility) ?? 0) + 1;
@@ -786,7 +793,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     for (let n = pending; n < parallel && gap > 0 && missing.length;) {
       missing.sort((a, b) => b.seats - a.seats || a.area - b.area);
       const district = missing[0]!;
-      if (district.seats <= 0 || (school.forex_usd ?? 0) > forex) break;
+      if (district.seats < SCHOOL_WANTED * school.capacity || (school.forex_usd ?? 0) > forex) break;
       const site = publicSite(s, tick, 'school', new Set(s.areas.find((a) => a.id === district.area)!.cells), used);
       if (!site) { missing.shift(); continue; }
       const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility: 'school', cell: xy(site[0], w), attach: xy(site[1], w) };

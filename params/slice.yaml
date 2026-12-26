@@ -41,7 +41,7 @@ households:                              # needs-and-mood.md §3: the share of e
     unemployment_push: 0.02              # per month, times the group's unemployment rate
     public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
     flats: { response: 0.5, budget_share: 0.02, build_months: 8 }   # of the missing flats, and of the money for projects, a month
-    organisations: { growth_month: 0.1, slows_at: 4000, waiting_months: 12, industry_share: 0.6, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
+    organisations: { growth_month: 0.09, slows_at: 4000, waiting_months: 12, industry_share: 0.6, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
 
 needs:                                   # needs-and-mood.md §5, §6: what each kind judges the city by. Placeholders, not sourced
   weights:
@@ -54,6 +54,9 @@ needs:                                   # needs-and-mood.md §5, §6: what each
   curve: { half: 0.35, full: 0.85, steepness: 1.4 }          # the score at half and at full cover
   per_person: { health: 0.3, leisure: 1, culture: 1 }        # clinic visits a month; a place to go
   start_coverage: { school: 0.9, health: 0.85, leisure: 0.8, culture: 0.6 }   # the town had a middle school and a hospital; their size isn't known
+  # the 1979 schools take in more children while some go without. full: 285 pupils a school in 1979, 600 in 1985
+  # (phase2.school.sez.{primary,middle}_{pupils,schools}.{1979,1985}). growth_year is a fit: the record gives 13% a year to 1983
+  old_schools: { full: 2.1, growth_year: 0.1 }
   leisure: { per_park_cell: 500, per_trader: 5 }           # people a hectare of park, or a trader at work (shop, stall or village street), gives somewhere to go
   beta_per_km: { school: 0.8, health: 0.4, leisure: 0.5, culture: 0.2 }
   expected_wage: { villager: 40, urban_resident: 52, skilled: 55, migrant_factory: 50, migrant_construction: 55, hk_manager: 60 }

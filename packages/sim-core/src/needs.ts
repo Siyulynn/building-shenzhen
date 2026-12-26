@@ -6,6 +6,7 @@ import { Heap } from './freight.js';
 import { bikeSlowness, hopSlowness, queueMinutes, type TripPurpose } from './traffic-state.js';
 import { NEEDS, SECTORS, SERVICE_NEEDS, isMigrant, type NeedKind, type ServiceNeed } from './enums.js';
 import { contentment } from './feedback.js';
+import { addObligation, cityPrices } from './fiscal.js';
 import { flatBeds, lifeStages } from './households.js';
 import { apartOf, roadJoins } from './network.js';
 import { FACILITY_STOCK, type FacilityType, type NeedsParams, type SliceParams } from './params.js';
@@ -211,18 +212,39 @@ export function targetMood(g: Pick<PopGroup, 'kind' | 'needs'>, p: SliceParams):
   return (1 - N.bottleneck) * mean + N.bottleneck * (worst ? g.needs![worst]! : mean);
 }
 
+/**
+ * §7: once a year the opening schools of an area whose children go without take in more, up to a school's full size.
+ * The city pays for the new places month by month as it does in its own schools; the rooms cost it nothing.
+ */
+function growOldSchools(s: GameState, p: SliceParams, cover: ByArea): void {
+  const O = p.needs!.old_schools, F = p.works?.facilities.school;
+  if (!O || s.date === s.scenario.start || (s.date - s.scenario.start) % 12 !== 0) return;
+  for (const x of s.needs!.start) {
+    if ((cover.get(x.area) ?? 1) >= 1) continue;
+    const first = (x.firstSchool ??= x.school), more = Math.min(Math.round(first * O.full), Math.round(x.school * (1 + O.growth_year))) - x.school;
+    if (more <= 0) continue;
+    x.school += more;
+    if (!F) continue;
+    const wage = s.labour.wage.state, price = cityPrices(s), createdBy = `needs.old_schools.${x.area}`;
+    addObligation(s, { kind: 'payroll', perMonth: (more / F.capacity) * (F.staff ?? 0) * wage, index: 'wages', baseWage: wage, from: s.date + 1, createdBy });
+    addObligation(s, { kind: 'service', perMonth: more * (F.service_per_place_month ?? 0) * price, index: 'prices', baseWage: price, from: s.date + 1, createdBy });
+  }
+}
+
 /** The month's scores and moods, after families have moved. No draws. */
 export const scoreNeeds = (p: SliceParams, network?: StartNetwork) => (ctx: TickContext): void => {
   const N = p.needs, s = ctx.state;
   if (!N) return;
-  if (!s.needs) {
-    // the opening services (§5): a share of what the start's people ask for, where they live
+  // the opening services (§5): a share of what the start's people ask for, where they live; an area that joins later brings its own
+  const needs0 = (s.needs ??= { start: [] }), fresh = playableIds(s).filter((id) => !needs0.start.some((x) => x.area === id));
+  if (fresh.length) {
     const by = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, serviceDemand(s, p, k)])) as Record<ServiceNeed, ByArea>;
-    s.needs = { start: playableIds(s).map((area) => ({ area,
-      ...Object.fromEntries(SERVICE_NEEDS.map((k) => [k, Math.round(by[k].get(area)! * N.start_coverage[k])])) as Record<ServiceNeed, number> })) };
+    needs0.start.push(...fresh.map((area) => ({ area,
+      ...Object.fromEntries(SERVICE_NEEDS.map((k) => [k, Math.round(by[k].get(area)! * N.start_coverage[k])])) as Record<ServiceNeed, number> })));
   }
   const far = { school: travelDistances(s, p, network, 'school'), leisure: travelDistances(s, p, network, 'leisure') };
   const cover = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, catchment(s, p, k, far[k === 'school' ? 'school' : 'leisure']).ratio])) as Record<ServiceNeed, ByArea>;
+  growOldSchools(s, p, cover.school);
   for (const g of s.pops) {
     const first = g.needs === undefined;
     if (g.size === 0 || g.kind === 'hk_manager') { delete g.needs; continue; }

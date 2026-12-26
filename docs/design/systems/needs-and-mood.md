@@ -123,6 +123,12 @@ All use the facility path that schools use today: one roadside cell, crews and m
 
 **School size.** A school takes 600 pupils: the zone had 49,180 pupils in 82 primary and middle schools in 1985 (`phase2.school.sez.primary_pupils.1985`, `phase2.school.sez.middle_pupils.1985`, `phase2.school.sez.primary_schools.1985`, `phase2.school.sez.middle_schools.1985`). It was 285 in 1979 and 458 in 1983, so 600 is generous for the early years. Its price is still a guess.
 
+**The 1979 schools grow too** (`needs.old_schools`). The record's schools went from 285 pupils each in 1979 to 458 in 1983 and 600 in 1985, while the number of schools rose only from 45 to 61 by 1983. So most of the early places came from filling and enlarging schools that already stood. Once a year, in every area where children go without, the opening schools take in 10% more, up to 2.1 times their first size. The city pays their teachers and running costs at its own schools' rate. It pays nothing for the rooms: who paid for them isn't known, so that is a guess in the player's favour. The rate is a fit, slower than the record's 13% a year.
+
+**Villages that join the city bring their own services.** Futian and Shahe open in the game's second chapter with the same opening share of schools, clinics and places to go that the 1979 areas had. Before 2026-12-26 they arrived with none.
+
+**The scripted players' schools.** They keep back the price of the next few schools each quarter before they buy land and roads, and don't build one where fewer than 40% of its places would be used.
+
 **How many.** The record has 14 hospitals and 222 clinics in the zone in 1987 (`phase2.health.sez.hospitals.1987`, `phase2.health.sez.clinics.1987`), but no addresses. The historical script builds a hospital for every 43,000 people once it can pay, which is the record's rate, and from 1984 builds schools by need. A game clinic takes 2,500 visits a month, about 8,300 people, so each stands for about three of the record's.
 
 Lizhi Park, when set aside, feeds leisure. **Merchants already meet much of the everyday demand,** so the city builds no market (the user's point, 2026-12-24): every trader at work, in a shop zone or a village street, serves a few people (`leisure.per_trader`). They're private, so austerity never cuts them. **Culture isn't a general mood button:** most people barely weigh it. It pays through skilled families and leader standing.
