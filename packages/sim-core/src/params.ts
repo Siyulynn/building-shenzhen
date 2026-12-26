@@ -105,6 +105,7 @@ export interface SliceParams {
     county_base_revenue_per_month: number;
     county_base_obligations_per_month: number;
     admin_per_resident_month: number; police_per_present_month: number; sanitation_per_m2_month: number;
+    school_per_pupil_month?: number;         // fiscal-and-macro §6.1: per-pupil municipal education baseline; absent = 0
     collection_efficiency: number;
     reserve_months: number;
     forex: { retention_share: number; yuan_per_usd: number };
@@ -113,7 +114,10 @@ export interface SliceParams {
     loan: { principal: number; rate_month: number; grace_months: number; term_months: number; offer_months: number };
     cancel_penalty: number;
     /** R6 test: bought power, a monthly service obligation per kW. The network is assumed. */
-    power_import: { yuan_per_kw_month: number; lead_months: number; max_kw: number };   // R8c (§5.5): the city's purchased power
+    power_import: {
+      yuan_per_kw_month: number; lead_months: number; max_kw: number;
+      tiers?: { requires: string; max_kw: number }[];
+    };   // R8c (§5.5): the city's purchased power; tiers raise the ceiling as grid links unlock
   };
   capacity: { local_crew: number; crew_per_m2: number };
   construction: { cost_per_m2: { standard_factory: number; dormitory: number; state_flats: number; shop_market: number; office: number } };
@@ -380,6 +384,7 @@ function validateGrowthParams(g: GrowthParams, p: SliceParams): void {
 /** A structure's or facility's works numbers (§13.2). */
 export interface StructureWorksParams {
   units: number; yuan: number; capacity: number; forex_usd?: number;
+  build_months?: number; fuel_per_month?: number;     // power stations: fixed build schedule and any recurring fuel cost
   staff?: number; service_per_place_month?: number;   // facilities only (R4.5): as project.school's
 }
 /** The facility types a placed facility can be, and the area stock each feeds (b&c §13.2, R4.5). */
@@ -455,6 +460,7 @@ export interface WorksParams {
     water_source: StructureWorksParams; power_source: StructureWorksParams;   // not offered from R8c; kept for old saves
     power_substation: StructureWorksParams;     // R8c (§5.5): distribution, kW through the road network
     power_station: StructureWorksParams & { build_months: number };   // R8c: generation for the city pool, built over years
+    gas_turbine?: StructureWorksParams & { build_months: number; fuel_per_month?: number };   // mid-game fast peaking plant: forex + fuel cost
   };
   facilities: Record<string, StructureWorksParams>;
   // R9 (§5.6): a step's crew units per unit of work and its money per unit, times the normal rate; absent = normal only
@@ -491,7 +497,9 @@ function validateWorksParams(w: WorksParams): void {
   }
   const kinds: [string, StructureWorksParams | undefined][] = [['structures.water_source', w.structures?.water_source],
     ['structures.power_source', w.structures?.power_source], ['structures.power_substation', w.structures?.power_substation],
-    ['structures.power_station', w.structures?.power_station], ...Object.entries(w.facilities ?? {}).map(([k, v]) => [`facilities.${k}`, v] as [string, StructureWorksParams])];
+    ['structures.power_station', w.structures?.power_station],
+    ...(w.structures?.gas_turbine ? [['structures.gas_turbine', w.structures.gas_turbine] as [string, StructureWorksParams]] : []),
+    ...Object.entries(w.facilities ?? {}).map(([k, v]) => [`facilities.${k}`, v] as [string, StructureWorksParams])];
   for (const [k, v] of kinds) {
     if (!v || !whole(v.units, 1) || !whole(v.yuan, 0) || !whole(v.capacity, 0) || (v.forex_usd !== undefined && !whole(v.forex_usd, 0))) {
       throw new Error(`params: works.${k} needs whole units >= 1, yuan, capacity and any forex_usd >= 0`);
@@ -510,6 +518,12 @@ function validateWorksParams(w: WorksParams): void {
     }
   }
   if (!whole(w.structures.power_station.build_months, 1)) throw new Error('params: works.structures.power_station.build_months must be a whole number >= 1');
+  if (w.structures.gas_turbine) {
+    if (!whole(w.structures.gas_turbine.build_months, 1)) throw new Error('params: works.structures.gas_turbine.build_months must be a whole number >= 1');
+    if (w.structures.gas_turbine.fuel_per_month !== undefined && !(w.structures.gas_turbine.fuel_per_month >= 0)) {
+      throw new Error('params: works.structures.gas_turbine.fuel_per_month must be >= 0');
+    }
+  }
   for (const [k, v] of Object.entries(w.facilities ?? {})) {
     if (!Object.hasOwn(FACILITY_STOCK, k)) throw new Error(`params: works.facilities.${k} has no area stock to feed (known: ${Object.keys(FACILITY_STOCK).join(', ')})`);
     if ((v.staff !== undefined && !whole(v.staff, 0)) || (v.service_per_place_month !== undefined && !(v.service_per_place_month >= 0))) {
@@ -865,6 +879,9 @@ function validateFiscalParams(p: SliceParams): void {
     'admin_per_resident_month', 'police_per_present_month', 'sanitation_per_m2_month', 'reserve_months'] as const) {
     if (!(F[k] >= 0)) throw new Error(`params: fiscal.${k} must be >= 0`);
   }
+  if (F.school_per_pupil_month !== undefined && !(F.school_per_pupil_month >= 0)) {
+    throw new Error('params: fiscal.school_per_pupil_month must be >= 0');
+  }
   for (const k of ['collection_efficiency', 'austerity_max_cut', 'cancel_penalty'] as const) {
     if (!(F[k] >= 0 && F[k] <= 1)) throw new Error(`params: fiscal.${k} must be in [0, 1]`);
   }
@@ -872,6 +889,11 @@ function validateFiscalParams(p: SliceParams): void {
   if (!(F.power_import && F.power_import.yuan_per_kw_month >= 0)) throw new Error('params: fiscal.power_import.yuan_per_kw_month must be >= 0');
   if (!(Number.isSafeInteger(F.power_import.lead_months) && F.power_import.lead_months >= 0 && Number.isSafeInteger(F.power_import.max_kw)
     && F.power_import.max_kw >= 0)) throw new Error('params: fiscal.power_import needs whole lead_months and max_kw >= 0');
+  for (const t of F.power_import.tiers ?? []) {
+    if (typeof t?.requires !== 'string' || !t.requires || !Number.isSafeInteger(t.max_kw) || t.max_kw < 0) {
+      throw new Error('params: fiscal.power_import.tiers needs requires and whole max_kw >= 0');
+    }
+  }
   if (!posInt(F.short_loan.term_months) || !(F.short_loan.rate_month >= 0) || !(F.short_loan.revenue_multiple >= 0)) {
     throw new Error('params: fiscal.short_loan needs term_months >= 1, rate_month >= 0 and revenue_multiple >= 0');
   }

@@ -111,9 +111,14 @@ export interface HousingMarket {
   waiting?: number;           // needs-and-mood §4: people whose family would come for an open post here if it had a flat; not people yet
 }
 export interface MigrationState { stockLag: Record<MigrantKind, number[]> }
+export interface AutoPowerPolicy { enabled: boolean; maxBudgetShare: number }
+export interface AutoRepayPolicy { enabled: boolean; reserveMonths: number }
 export interface PolicyLevers {
   permitRegime: PermitRegime; enforcement: Enforcement;
   importQuota?: ImportQuota;              // R10d (§5.13): absent = balanced, so older saves need no migration
+  autoPower?: AutoPowerPolicy;            // Track 3: standing policy to auto-buy imported power up to budget share
+  autoRepay?: AutoRepayPolicy;            // Track 3: standing policy to auto-repay loans above reserve buffer
+  autoCrews?: boolean;                    // Track 3: standing policy to assign idle pool crews to active works
 }
 
 /** Row runs [y, x0, x1], inclusive, sorted by y then x0, disjoint: plain JSON (§5.3). */
@@ -198,6 +203,9 @@ export type PlayerAction =
   | { type: 'set_enforcement'; level: Enforcement }
   | { type: 'set_import_quota'; level: ImportQuota }        // R10d (§5.13)
   | { type: 'set_permit_regime'; regime: PermitRegime }
+  | { type: 'set_auto_power'; enabled: boolean; maxBudgetShare?: number }
+  | { type: 'set_auto_repay'; enabled: boolean; reserveMonths?: number }
+  | { type: 'set_auto_crews'; enabled: boolean }
   | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
   | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
   // zoning-and-redevelopment §4.3: a new plan for a block, or for the part named in `runs`; `convert` pays its factories to move
@@ -251,7 +259,7 @@ export interface History {
   // R10a (§5.13): the month's value added by sector, aligned with months; construction is a part of secondary. From save v9
   gdpSector: SectorSeries;
 }
-export interface QuarterReadings { from: YM; pay: number[]; income: number[]; level: number[]; pupils: number[] }
+export interface QuarterReadings { from: YM; pay: number[]; income: number[]; level: number[]; pupils: number[]; servedPupils?: number[] }
 export interface SectorSeries { primary: number[]; secondary: number[]; tertiary: number[]; construction: number[] }
 
 export interface GameState {
@@ -599,7 +607,11 @@ export function cloneState(s: GameState): GameState {
     housing: s.housing.map((m) => ({ ...m, beds: { ...m.beds }, occupants: { ...m.occupants } })),
     migration: { stockLag: { migrant_factory: [...s.migration.stockLag.migrant_factory],
       migrant_construction: [...s.migration.stockLag.migrant_construction] } },
-    policy: { ...s.policy },
+    policy: {
+      ...s.policy,
+      ...(s.policy.autoPower ? { autoPower: { ...s.policy.autoPower } } : {}),
+      ...(s.policy.autoRepay ? { autoRepay: { ...s.policy.autoRepay } } : {}),
+    },
     zones: s.zones.map((z) => ({ ...z, runs: z.runs.map((r) => [...r] as CellRuns[number]), name: { ...z.name } })),
     firms: s.firms.map((f) => ({ ...f, ...(f.terms ? { terms: { ...f.terms } } : {}) })),
     fiscal: cloneFiscal(s.fiscal),
@@ -652,7 +664,7 @@ export function cloneState(s: GameState): GameState {
         construction: [...h.gdpSector.construction] },
       ...(h.freightUnmet ? { freightUnmet: Object.fromEntries(Object.entries(h.freightUnmet).map(([k, v]) => [k, [...v]])) } : {}),
       ...(h.readings ? { readings: { from: h.readings.from, pay: [...h.readings.pay], income: [...h.readings.income], level: [...h.readings.level],
-        pupils: [...h.readings.pupils] } } : {}),
+        pupils: [...h.readings.pupils], ...(h.readings.servedPupils ? { servedPupils: [...h.readings.servedPupils] } : {}) } } : {}),
     },
   };
 }

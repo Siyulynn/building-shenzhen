@@ -3,7 +3,7 @@
  * PlayerActions the gesture queues, with a preview. map.ts only turns pointer events into gestures; main.ts sends the
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
-import { saleCells, splittable,
+import { busPrice, cityPrices, isPowerStation, saleCells, splittable,
   cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
@@ -24,6 +24,7 @@ export type Tool = (typeof TOOLS)[number] | 'shape' | 'change' | 'sell';
 export const BUILD_TOOLS: readonly Tool[] = ['road', 'zone', 'service', 'erase', 'power', 'station', 'facility', 'bus', 'shape', 'change', 'sell'];
 export interface ToolOptions {
   use: LandUse; planOnly: boolean; facility: string;
+  stationKind?: 'power_station' | 'gas_turbine';
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
@@ -77,8 +78,8 @@ export function answeredCardCost(x: Session): number {
     const n = (x.slice.params.events[d.id] ?? {}) as Record<string, number | undefined>;
     for (const e of d.onAnswer) {
       if (e.option !== undefined && e.option !== opt) continue;
-      if (e.kind === 'cost') cost += n.cost ?? 0;
-      else if (e.kind === 'sweep') cost += x.slice.params.sweep.cash_cost;
+      if (e.kind === 'cost') cost += Math.round((n.cost ?? 0) * cityPrices(x.state));
+      else if (e.kind === 'sweep') cost += Math.round(x.slice.params.sweep.cash_cost * cityPrices(x.state));
       else if (e.kind === 'commit_choice' && x.slice.tick.fiscal?.projects.some((t) => t.id === opt)) {
         cost += projectCost(x.state, x.slice, opt).yuan;
       }
@@ -109,7 +110,7 @@ export function busesNow(x: Session): { lines: BusLine[]; spare: number; bought:
   }
   return { lines, spare, bought };
 }
-const queuedBusCost = (x: Session) => busesNow(x).bought * (x.slice.params.traffic?.bus?.price ?? 0);
+const queuedBusCost = (x: Session) => busesNow(x).bought * busPrice(x.state, x.slice.params);
 
 /** Add the road nearest a click to the line being drawn, or take it out again; undefined when no road is near. */
 export function toggleStop(x: Session, stops: readonly number[], at: XY): number[] | undefined {
@@ -401,20 +402,25 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
             zh: '道路连接已变更。请重新选定电站位置并选择连接道路。' });
         }
       }
+      const stKind = o.stationKind ?? 'power_station';
       const a: PlayerAction = g.tool === 'facility'
         ? { type: 'place_structure', kind: 'facility', facility: o.facility, cell: [g.to[0], g.to[1]], attach }
-        : { type: 'place_structure', kind: g.tool === 'station' ? 'power_station' : 'power_substation', cell: [g.to[0], g.to[1]], attach };
+        : { type: 'place_structure', kind: g.tool === 'station' ? stKind : 'power_substation', cell: [g.to[0], g.to[1]], attach };
       const plan = tryActions(x, [a], playableAreaOf(s, idx(s, g.to)), 1);
       // R13 B3: the hover ghost's numbers: capacity, attachment and build months before the click
       if (plan.kind === 'actions' && s.grid) {
         const w = x.slice.params.works;
-        const spec = g.tool === 'facility' ? w?.facilities[o.facility] : g.tool === 'station' ? w?.structures.power_station : w?.structures.power_substation;
+        const spec = g.tool === 'facility' ? w?.facilities[o.facility]
+          : g.tool === 'station' ? (stKind === 'gas_turbine' ? w?.structures.gas_turbine : w?.structures.power_station)
+          : w?.structures.power_substation;
         if (spec) {
           const capacity: L = g.tool === 'facility'
             ? facilityCapacity(o.facility, spec.capacity)
             : { zh: `${num(spec.capacity)} kW`, en: `${num(spec.capacity)} kW` };
+          const fuelMonthly = g.tool === 'station' && (spec.fuel_per_month ?? 0) > 0
+            ? Math.round(spec.fuel_per_month! * cityPrices(s)) : undefined;
           plan.preview.structure = { capacity, attach, attached: plan.preview.placements?.[0]?.source === 'built',
-            months: plan.preview.months };
+            months: plan.preview.months, ...(fuelMonthly !== undefined ? { monthly: fuelMonthly } : {}) };
           const area = playableAreaOf(s, idx(s, g.to));
           if (g.tool === 'facility' && area !== undefined) {
             const gain = facilityGain(s, x.slice.params, o.facility, area, x.slice.tick.network);
@@ -479,7 +485,7 @@ export function applyPlan(x: Session, plan: Plan): Session {
  * (§5.6, R8c). A station placement with a pace is refused by sim-core, so the UI never attaches one.
  */
 export function isPacedAction(a: PlayerAction): boolean {
-  if (a.type === 'place_structure' && a.kind === 'power_station') return false;
+  if (a.type === 'place_structure' && isPowerStation(a.kind)) return false;
   return a.type === 'commit_works' || a.type === 'build_road' || a.type === 'place_structure';
 }
 /**

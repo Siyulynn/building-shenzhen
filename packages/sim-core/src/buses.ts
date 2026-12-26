@@ -3,7 +3,7 @@
  * the roads between the stops are found every month (traffic.ts). Buying buses is paid from money for projects; crews
  * and upkeep are monthly obligations; fares come back as revenue.
  */
-import { addObligation, cityPrices, moneyForProjects, payProject } from './fiscal.js';
+import { addObligation, buildPrices, cityPrices, moneyForProjects, payProject } from './fiscal.js';
 import type { StartNetwork } from './sites.js';
 import { roadClasses } from './freight.js';
 import { apartOf, roadJoins } from './network.js';
@@ -25,10 +25,12 @@ export const cloneBuses = (b: BusState): BusState => ({ ...b, lines: b.lines.map
 
 /** The buses to buy when a line grows by `more`: the spare ones go first. */
 export const busesToBuy = (s: GameState, more: number) => Math.max(0, more - (s.buses?.spare ?? 0));
+/** What one new bus costs right now, following building prices. */
+export const busPrice = (s: GameState, p: SliceParams) => Math.round((p.traffic?.bus?.price ?? 0) * buildPrices(s, p.works));
 /** What `n` buses cost the city a month, before fares. */
 export function busUpkeep(s: GameState, p: SliceParams, n: number): number {
   const B = p.traffic!.bus!;
-  return Math.round(n * (B.staff_per_bus * s.labour.wage.state + B.upkeep_month));
+  return Math.round(n * (B.staff_per_bus * s.labour.wage.state + B.upkeep_month * cityPrices(s)));
 }
 
 function checkStops(s: GameState, network: StartNetwork, stops: unknown): number[] {
@@ -64,7 +66,7 @@ export function applyBusAction(s: GameState, p: SliceParams, network: StartNetwo
   };
   /** Move `more` buses onto a line, buying what the spare ones don't cover. */
   const supply = (more: number, line: number) => {
-    const buy = busesToBuy(s, more), cost = buy * B.price;
+    const buy = busesToBuy(s, more), cost = buy * busPrice(s, p);
     if (cost > 0) {
       const have = moneyForProjects(s, p);
       if (cost > have) throw new SimValidationError('bus_money', `${buy} buses cost ${cost}; ${Math.max(0, Math.floor(have))} is left for projects`, { need: cost, have: Math.max(0, Math.floor(have)) });

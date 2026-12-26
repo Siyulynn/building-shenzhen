@@ -1019,6 +1019,16 @@ type DeficitOption = 'borrow_short' | 'use_land_money' | 'austerity';
 - **The preview:** gains cash, retained tax and new obligations, and stays pure.
 - **Determinism:** save, load and continue, and replay, with projects, contracts, loans and the deficit card. Input not changed.
 
+**Standing orders** (2026-12-26). Three optional fields of `PolicyLevers` let the city repeat a chore each month. All are off until the player turns them on, and an older save has none of them.
+
+| Order | Field | What it does each month |
+|---|---|---|
+| `set_auto_power` | `autoPower { enabled, maxBudgetShare }` | After the month's bills, buys imported power for the shortfall, counting power on order. Steps of 500 kW, or 100 kW when the budget allows less. Stops at the line's limit, or when the power bill reaches its share (0.01 to 0.80) of average revenue. Behind the `power.buy` gate |
+| `set_auto_repay` | `autoRepay { enabled, reserveMonths }` | Repays the dearest loans from project money above that many months (1 to 36) of bills due |
+| `set_auto_crews` | `autoCrews` | After every job has had its normal share, gives idle crews to works orders, up to three more times their cap. A power station gets none: it keeps its own schedule |
+
+The drawers quote what the month end will do, so a purchase already queued this turn counts. "Boost all" skips orders that are paused, have no road, or keep their own schedule.
+
 ### 5.7 Events, the SEZ chain, readiness and the first wave (M5a)
 M5 is built in two parts. **M5a** (this section) is the investor arc: the events step, the guaranteed first contract, the SEZ chain with its new origins and incentives, readiness and the first wave, Shekou's capture of lost investors, and the deal-maker's shortcut. **M5b** (§5.8) builds the rest of §12's M5 row on top of it: the review and the sweep, the climate value, the remaining events and prologue beats, the budget cards and the closing visit.
 
@@ -1282,6 +1292,8 @@ interface ReviewsState { held: ReviewRecord[]; vetoes: { date: YM; reason: strin
 - **The review k** is the k-th entry of `targets.yaml`, so no year is read. Each entry is `lightweight` or not, with weighted indicators, each with a `floor` and a `target` (leadership §4.3's convention: when `floor > target`, lower is better).
 - **The indicators** (trailing windows end at the last month the history recorded, so a view between turns reads the review's own values):
   - `exports_usd` and `forex_earned_usd` (the last 12 months);
+  - `recurring_coverage` replaces forex earned in the third chapter. Divide the last 12 months of general revenue by full obligations due including debt service, before cuts. Subtract rolled arrears from the denominator so bills count only when first due. Loans and land receipts earn no credit. No bills means full coverage. A design target awards one point at 100% and zero at 85% or less.
+  - `city_mood` averages mood across everyone present, weighted by headcount.
   - `foreign_firm_jobs` (jobs posted now by firms of foreign or Hong Kong origin);
   - `projects_completed` (R13 B4: the last 12 months' **project-equivalents**). A city project or works order (b&c §13.2, R4.5) that reached `done` in the window counts **one**, whatever its size. A live project or order that did not finish counts **the share of its budget paid in the window** — the work actually delivered this year. So a one-cell road still counts one; a 20-cell servicing order that has formed half its cells counts about 0.5 instead of zero; and a 24-month power station in its second year contributes its year's progress instead of zero. A co-financed order, which has no city budget, counts its `unitsDone ÷ unitsTotal` while live. Maintenance paid after completion is an obligation, not a project payment, so it never counts twice. The value is a fraction, shown to one decimal in the Politics drawer and the review card;
   - `order_check`: the *visible* illegal-floor share.
@@ -1522,7 +1534,7 @@ duplicate contracts, and a measured comparison of growth.
 Before each December assessment, an October budget decision pairs the review
 with a choice: protect services by holding more general cash in reserve
 (less for works, scrutiny relief), or trim recurring spending (cash for works,
-loss of standing). Use existing timed modifiers `reserve_months` (multiplier)
+loss of standing). A middle choice (`balanced`) trims eligible payments by 5% and holds twice the usual reserve for four months without changing standing or scrutiny. Use existing timed modifiers `reserve_months` (multiplier)
 and `service_budget` (fraction paid on cuttable obligations; total cuts capped
 by the deficit rule). Only actual cuts count as austerity. Show both costs in
 both languages. The teaching review still always passes. Use rising output and

@@ -433,7 +433,7 @@ export class SliceMap {
   }
   private drawStructures(sc: Scene) {
     const { ctx } = this, px = devicePixelRatio / this.view.scale;
-    const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', water_source: '#50aaff', facility: '#c878ff' };
+    const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', gas_turbine: '#ff6428', water_source: '#50aaff', facility: '#c878ff' };
     ctx.save();
     for (const s of sc.structures) {
       const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(.7, 5 * px);

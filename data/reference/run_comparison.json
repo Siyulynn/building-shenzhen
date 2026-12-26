@@ -667,12 +667,12 @@
   "more": false,
   "digits": 1,
   "name": {
-   "en": "Pupils per 100 settled residents",
-   "zh": "每百名常住居民中小学生"
+   "en": "School places used per 100 registered residents",
+   "zh": "每百名户籍居民使用的学位数"
   },
   "note": {
-   "en": "How far families have come and stayed, not how good the schools are.",
-   "zh": "反映有多少家庭来此定居，并不表示学校好坏。"
+   "en": "The game estimates how many children can reach an available place. The record counts pupils enrolled.",
+   "zh": "游戏估算能到校并获得学位的儿童人数，史料统计在校生。"
   },
   "shenzhen": {
    "1979": {
@@ -744,8 +744,8 @@
    "zh": "财政支出与收入之比"
   },
   "note": {
-   "en": "Above 100% the city spent more than it took in. The record is the whole city's, not only the zone's.",
-   "zh": "超过100%表示入不敷出。史料为全市数字，不只是特区。"
+   "en": "The game compares bills paid and all public works, including loan-funded works, with general revenue. The record covers the whole city.",
+   "zh": "游戏将已付经常开支和全部工程款（含贷款支付的部分）与一般收入相比。史料涵盖全市。"
   },
   "shenzhen": {
    "1979": {

@@ -18,6 +18,7 @@
 - { gate: zone.commercial, requires: investors.sez, name: { zh: 商业区, en: Commercial zones } }
 - { gate: road.avenue, requires: investors.sez, name: { zh: 大道, en: Avenues } }
 - { gate: structure.power_station, requires: investors.sez, name: { zh: 电厂, en: Power stations } }
+- { gate: structure.gas_turbine, requires: power.gas_turbine, name: { zh: 燃气轮机电厂, en: Gas-turbine plants } }
 - { gate: zone.intensity.high, requires: intensity.high, name: { zh: 高强度开发, en: High intensity } }
 - { gate: land.sale, requires: land.sales, name: { zh: 出让土地, en: Selling land } }   # zoning-and-redevelopment §3.4
 - { gate: zone.park, requires: tools.parks, name: { zh: 公园, en: Parks } }   # zoning-and-redevelopment §3.3

@@ -38,8 +38,8 @@ export const taxRevenueAt = (s: GameState, t: number) =>
   s.fiscal.ledger.reduce((a, e) => a + (e.date === t && e.type === 'tax' ? e.amount : 0), 0);
 
 /** The obligations due over the 12 months from `s.date`: baselines at the current rate, live obligations, debt service. */
-export function dueNextYear(s: GameState, p: SliceParams): number {
-  const base = baselineDue(s, p);
+export function dueNextYear(s: GameState, p: SliceParams, fc?: FiscalContent): number {
+  const base = baselineDue(s, p, fc ? regimeOf(s, fc) : undefined);
   let due = 0;
   for (let t = s.date; t < s.date + 12; t++) {
     due += base;
@@ -64,7 +64,7 @@ export function verdict(s: GameState, p: SliceParams, fc: FiscalContent): Verdic
   for (const o of s.fiscal.obligations) if (o.kind === 'arrears' && isLive(o, s.date)) arrears += obligationDue(o, s);
   const months = [s.date - 3, s.date - 2, s.date - 1];
   const revenuePerYear = 12 * (sum(months.map((t) => taxRevenueAt(s, t))) / months.length);
-  const dueNext12 = dueNextYear(s, p);
+  const dueNext12 = dueNextYear(s, p, fc);
   const lastReview = s.reviews.held[s.reviews.held.length - 1];
   const lastMonth = last(h.months);
   // R11a (§5.14): the verdict reports the programme years' bank share (the trailing two years), not one month's

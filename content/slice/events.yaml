@@ -238,18 +238,21 @@
 - id: event.review_budget
   name: { zh: 年度考核前的预算, en: "The budget before the annual review" }
   description:
-    zh: "年度考核前，市里要在两份预算里选一份。削减经常性开支能省出钱来投入工程，却会失去省里的信任；保住服务、多留一般现金作储备，能缓解考核压力，却会束缚工程投入。"
-    en: "Before the annual review the city must choose between two budgets. Trimming recurring spending frees cash for works but costs the province's trust; protecting services by holding more general cash in reserve eases scrutiny but ties up money for works."
+    zh: "削减开支可腾出工程资金，但会失去省里的信任。适度节支会小幅削减服务开支并增加储备。保住服务能减轻审查压力，但要留出更多现金。"
+    en: "Trimming spending frees cash for works but costs the province's trust. A smaller cut lets you build a modest reserve. Protecting services eases scrutiny but ties up more cash."
   family: recurring
   trigger: { month_of_year: 9, recurring: true }   # October, before December's review
   card:
     interrupting: true
     options:
       - { id: trim, name: { zh: 削减开支, en: Trim spending } }
+      - { id: balanced, name: { zh: 适度节支, en: Make a smaller cut } }
       - { id: protect, name: { zh: 保住服务, en: Protect services } }
   on_answer:
     - { kind: modifier, target: service_budget, months: trim_months, option: trim }
     - { kind: standing, option: trim }
+    - { kind: modifier, target: service_budget, factor: balanced_service, option: balanced }
+    - { kind: modifier, target: reserve_months, factor: balanced_reserve, option: balanced }
     - { kind: modifier, target: reserve_months, option: protect }
     - { kind: scrutiny, option: protect }
   claims: []                             # R20 (§5.9): a design mechanic
@@ -1329,6 +1332,64 @@
     - { id: phase2.wage.sez.annual.1990, use: encyclopedia }
     - { id: phase2.wage.sez.annual.1991, use: calibration_target }
     - { id: phase2.cpi.food.1991, use: encyclopedia }
+
+- id: news.1985q2.grid_220kv
+  name: { zh: 220千伏输电线路接入深圳, en: 220 kV transmission reaches Shenzhen }
+  family: news
+  trigger: { date: 1985-04 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "省网220千伏输电线路开始向深圳输送更多外购电力，但今明两年用电缺口依然很大，工厂和城区还得精打细算。"
+    en: "220 kV lines from the provincial grid raise the city's power-import ceiling, though shortages remain acute across 1985–86."
+  effects:
+    - { kind: unlock, key: power.grid_220kv }
+  claims:
+    - { id: phase1.power.shortage.1984_1990, use: encyclopedia }
+    - { id: phase2.power.grid_220kv.1985, use: design_note }
+
+- id: news.1987q2.shajiao_b
+  name: { zh: 沙角B电厂投产送电, en: Shajiao B Power Plant comes on line }
+  family: news
+  trigger: { date: 1987-04 }
+  news: { desk: province, tone: relief }
+  text:
+    zh: "东莞沙角B电厂两台35万千瓦机组今年陆续并网发电，通过220千伏电网大幅增加对深送电。深圳仍以外购省网电力为主，购电上限随之提高。"
+    en: "Shajiao B's 2×350 MW units come on line in Dongguan and feed bulk power into Shenzhen over the 220 kV grid. Shenzhen still relies mainly on imported electricity, and the import ceiling rises sharply."
+  effects:
+    - { kind: unlock, key: power.shajiao_b }
+  claims:
+    - { id: phase1.power.shajiao_b.tariff.1984, use: encyclopedia }
+    - { id: phase1.power.source_mix.provincial_grid.1965_1987, use: encyclopedia }
+    - { id: phase2.power.shajiao_b_commissioned.1987, use: design_note }
+
+- id: news.1989q1.gas_turbine
+  name: { zh: 筹建燃气轮机调峰电厂, en: Fast-build gas-turbine peaking plants approved }
+  family: news
+  trigger: { date: 1989-02 }
+  news: { desk: city, tone: relief }
+  text:
+    zh: "面对新一轮缺电高峰，市里决定引进进口燃气轮机，在南山、月亮湾一带筹建燃油调峰电厂。这类电厂工期远短于常规燃煤电厂，但需要动用外汇指标并承担较高的月度燃油费。"
+    en: "Facing a renewed power crunch, the city approves oil-fired gas-turbine peaking plants (as at Nanshan and Yueliangwan). They build much faster than conventional stations, at the cost of foreign exchange and high monthly fuel bills."
+  effects:
+    - { kind: unlock, key: power.gas_turbine }
+  claims:
+    - { id: phase1.power.shortage.gap.1988_1990, use: encyclopedia }
+    - { id: phase1.power.local_fuel_plants.1979_1987, use: encyclopedia }
+    - { id: phase2.power.gas_turbine_plants.1989, use: design_note }
+
+- id: news.1990q1.grid_expand
+  name: { zh: 省网对深输电通道再扩容, en: Provincial transmission link expands again }
+  family: news
+  trigger: { date: 1990-02 }
+  news: { desk: province, tone: relief }
+  text:
+    zh: "珠三角220千伏骨干电网继续扩容，深圳可从外部电网购入的电力上限再次提高。"
+    en: "Further reinforcement of the Pearl River Delta 220 kV backbone raises Shenzhen's power-import ceiling once more."
+  effects:
+    - { kind: unlock, key: power.grid_1990 }
+  claims:
+    - { id: phase1.power.shortage.1984_1990, use: encyclopedia }
+    - { id: phase2.power.grid_220kv.1985, use: design_note }
 
 - id: news.1991q4.station
   name: { zh: 新火车站启用, en: "The new railway station opens" }

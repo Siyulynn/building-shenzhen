@@ -47,6 +47,14 @@ describe('the run beside the record', () => {
 });
 
 describe('the quarter readings', () => {
+  it('uses school access and leaves years before the first access sample blank', () => {
+    const r = end.history.readings!, id = 'target.services.pupils';
+    expect(runValue(id, end, 2, p)).toEqual(r.servedPupils![11]);
+    expect(r.servedPupils![11]).toBeLessThan(r.pupils[11]!);
+    const late = { ...end, history: { ...end.history, readings: { ...r, servedPupils: r.servedPupils!.slice(8) } } };
+    expect(runValue(id, late, 1, p)).toBeUndefined();
+    expect(runValue(id, late, 2, p)).toEqual(runValue(id, end, 2, p));
+  });
   it('give a running game what the drift report reads from the year\'s own states', () => {
     for (const [id, m] of Object.entries(TARGET_MEASURES)) if (m.reading) for (const index of [0, 1, 2]) {
       expect(runValue(id, end, index, p), `${id} ${index}`).toBeCloseTo(m.of({ index, state: end, quarters: rec.quarterEnds.slice(index * 4, index * 4 + 4) }, p), 9);

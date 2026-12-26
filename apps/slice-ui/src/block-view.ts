@@ -3,7 +3,7 @@
  * built and what holds builders back. It reads the simulation's own figures and changes nothing.
  */
 import {
-  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, officeCapM2, saleCells, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
+  cellsOfRuns, cityPrices, effectiveTier, floorAt, intensityOf, landTiers, officeCapM2, landMarket, saleCells, type LandMarket, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -19,6 +19,7 @@ export interface BlockView {
   offices?: { used: number; most: number; can: L; full: L; rest: L };   // what offices, hotels and warehouses hold here, and the most they may
   reason: L;
   sellable?: number;                             // hectares that could be sold now; absent before land sales open
+  market?: LandMarket;                           // whether anyone would buy such land now, prepared or not (zoning §3.4)
   sale?: { status: 'offered' | 'sold' | 'unsold'; yuan: number; date: number; mode: string; buyer?: string };   // zoning §3.4
   park?: { open: number; total: number; people: number; upkeep: number };   // hectares, people served, yuan a month
   reserved?: true;                               // nobody builds here, so an empty site is not worth saying
@@ -77,6 +78,11 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
   }
   const usable = cells.filter((c) => { const r = cellConstraint(s, slice, c).rung; return k.served.has(c) || (r !== 'unbuildable' && !k.spatial.roads.component.has(c)); });
   v.prepared = { done: usable.filter((c) => k.served.has(c)).length, total: usable.length };
+  if (v.sellable !== undefined && !z.sale && (v.sellable > 0 || v.prepared.done < v.prepared.total) && (z.use === 'commercial' || z.use === 'residential')) {
+    // a workers' block changes hands as family land, so its own room counts among what builders have for free: one hectare's worth here
+    const own = z.use === 'residential' && z.housing !== 'family' ? 10_000 * G.far.residential * intensityOf(G, z).far : 0;
+    v.market = landMarket(s, z.use, { params: slice.params, network: slice.startNetwork }, own);
+  }
   const landM2 = zoneLandM2(s, z, ready, k.land, G), left = zoneRoomM2(s, z, landM2, G);
   const limit = Math.floor(landM2 * G.far[z.use] * intensityOf(G, z).far);
   v.room = { left, limit, full: limit > 0 && left < limit * NEARLY_FULL };

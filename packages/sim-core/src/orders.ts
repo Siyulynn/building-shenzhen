@@ -18,7 +18,7 @@ import type { StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
 import {
-  OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
+  OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, isPowerStation, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
   type CellWork, type PathCell, type PlacedStructure, type SpatialViews, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
 } from './works.js';
 import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
@@ -76,12 +76,20 @@ function structureParams(w: WorksParams, kind: StructureKind, facility?: string)
     if (!f) throw new Error(`no facility type ${facility}`);
     return f;
   }
-  return w.structures[kind];
+  const sp = w.structures[kind];
+  if (!sp) throw new Error(`no structure type ${kind}`);
+  return sp;
+}
+function stationSpec(w: WorksParams, kind: StructureKind | undefined): (StructureWorksParams & { build_months: number }) | undefined {
+  if (kind === 'power_station') return w.structures.power_station;
+  if (kind === 'gas_turbine') return w.structures.gas_turbine;
+  return undefined;
 }
 /** The works params at today's building prices (chapters.md §4): for estimates; an order keeps `price` from its first day. */
 export function pricedWorks(w: WorksParams, k: number): WorksParams {
   if (k === 1) return w;
-  const all = <T extends { yuan: number }>(r: Record<string, T>) => Object.fromEntries(Object.entries(r).map(([id, x]) => [id, { ...x, yuan: x.yuan * k }]));
+  const all = <T extends { yuan: number }>(r: Record<string, T | undefined>) =>
+    Object.fromEntries(Object.entries(r).filter(([, x]) => x !== undefined).map(([id, x]) => [id, { ...x!, yuan: x!.yuan * k }]));
   const cell = (c: CellWorksParams) => ({ ...c, yuan_per_cell: c.yuan_per_cell * k });
   return { ...w, ...(w.park ? { park: { ...w.park, yuan_per_cell: w.park.yuan_per_cell * k } } : {}), service: cell(w.service), road: cell(w.road), bridge: cell(w.bridge),
     structures: all(w.structures) as WorksParams['structures'], facilities: all(w.facilities) as WorksParams['facilities'] };
@@ -169,7 +177,7 @@ function checkPace(w: WorksParams, k: unknown): WorksPace {
  * co-financed order's pace is its investor's and is refused as a plain message (the city is not the payer).
  */
 function paceRefusal(o: WorksOrder): { code: ValidationCode; message: string } | undefined {
-  if (o.placement?.kind === 'power_station') {
+  if (o.placement && isPowerStation(o.placement.kind)) {
     return { code: 'station_own_pace', message: 'a power station is built at its own pace, over its build months' };
   }
   return undefined;
@@ -530,7 +538,7 @@ function classUnits(W: WorksParams, k: RoadClass, bridge: boolean): number {
 function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'place_structure' }): WorksOrder {
   const priority = checkPriority(a.priority);
   // R9 (§5.6): refused before anything is drawn, as withPace would refuse it
-  if (checkPace(wc.works, a.pace) !== 'normal' && a.kind === 'power_station') {
+  if (checkPace(wc.works, a.pace) !== 'normal' && isPowerStation(a.kind)) {
     throw new SimValidationError('station_own_pace', 'a power station is built at its own pace, over its build months');
   }
   if (!(STRUCTURE_KINDS as readonly string[]).includes(a.kind)) throw new Error(`unknown structure kind ${a.kind}`);
@@ -746,7 +754,7 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
     }
     if (!roads.has(pl.attach) && !views!.frontage.has(pl.cell)) return 0;
     // R8c (§5.5): a power station is built at its own pace, over build_months, whatever the pool could give it
-    const st = pl.kind === 'power_station' ? W.structures.power_station : undefined;
+    const st = stationSpec(W, pl.kind);
     return st ? Math.min(left, Math.ceil(st.units / st.build_months)) : left;
   };
   const cost = (o: WorksOrder, units: number) =>
@@ -809,6 +817,7 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       } else if (o.kind === 'structure' && o.unitsDone === o.unitsTotal) {
         const x = placeStructure(s, o.placement!);
         if (x.kind === 'facility') feedFacility(s, W, o, x);
+        else if (isPowerStation(x.kind)) feedStation(s, W, o, x);
       }
       settle(s, o, W);
       if (crewUsed > 0 && area !== undefined) events.push({ step: 'construction', kind: 'crew', detail: { area, units: crewUsed } });
@@ -830,6 +839,17 @@ function feedFacility(s: GameState, w: WorksParams, o: WorksOrder, x: PlacedStru
     from: s.date + 1, createdBy: ref });
   if (x.capacity * (fp.service_per_place_month ?? 0) > 0) addObligation(s, { kind: 'service',
     perMonth: x.capacity * fp.service_per_place_month! * cityPrices(s), index: 'prices', baseWage: cityPrices(s), from: s.date + 1, createdBy: ref });
+}
+
+/** A finished peaking station with fuel costs owes a recurring service obligation indexed to city prices. */
+function feedStation(s: GameState, w: WorksParams, o: WorksOrder, x: PlacedStructure): void {
+  const sp = stationSpec(w, x.kind);
+  const fuel = sp?.fuel_per_month ?? 0;
+  if (fuel > 0) {
+    const px = cityPrices(s);
+    addObligation(s, { kind: 'service', perMonth: Math.round(fuel * px), index: 'prices', baseWage: px,
+      from: s.date + 1, createdBy: `works.${o.id}` });
+  }
 }
 
 /** Newly opened park cells are kept from next month: gardeners at the state wage, and the plants and repairs (zoning §3.3). */
@@ -933,7 +953,7 @@ export function previewWorks(s: GameState, w: WorksParams, actions: readonly Pla
     // front. R9: at the order's pace a month's full draw does floor(cap ÷ units) units. R8c: a power station builds at
     // its own pace, ceil(units ÷ build_months) a month, as orderMonth caps it.
     ...(() => {
-      const st = o.placement?.kind === 'power_station' ? w.structures.power_station : undefined;
+      const st = stationSpec(w, o.placement?.kind);
       const capWork = st ? Math.ceil(st.units / st.build_months) : o.unitsTotal;
       // with no road reach yet, a committed block is previewed at every cell's rate (the drawing shows the road)
       const all = o.kind === 'service' ? orderReachableCells(c, o) : 0;

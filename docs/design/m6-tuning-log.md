@@ -1596,3 +1596,42 @@ The scripted players sell nothing, so every golden run and drift row is unchange
 - **It moves the city by 3%.** The buyer's land is built on first, and family flats come at no cost to the city.
 - **No auction failed** under that cautious rule. In January 1988 housing land finds no buyer at all, because there is plenty of free room.
 - **Guesses to revisit with calibration:** the buyers' purse (0.65% of output), demand, the spread of bids.
+
+## Late-1980s economy, power tiers, and review balance (2026-12-26)
+
+Playtesting and a 1979–1991 fiscal audit showed that the city ended 1991 with a ¥90.7M cash hoard (spending/revenue 60% against the 89% record), while unscaled land sales added another ¥53–71M on top. Three causes stood out: unindexed post-1983 costs (`buy_power`, bus purchases, event/sweep transfers), a flat 50% `customs` retention share handing the city ¥30.6M/yr by 1991 (34% of `historical_prologue` revenue and 48% of `aggressive`), and missing municipal sinks (education per pupil and office sanitation).
+
+**Changes.**
+- **Indexed costs (`power.ts`, `buses.ts`, `events.ts`, UI previews):** `buy_power` now indexes its monthly service obligation to `cityPrices`; bus purchases follow `buildPrices` (and `busUpkeep` matches the indexed upkeep obligation); event `cost` and `sweep.cash_cost` scale with `cityPrices`. `works.retrofit_built` rises `1.15 → 1.8`.
+- **Evidence-backed power import tiers & mid-game gas turbine (`power.ts`, `works.ts`, `orders.ts`, `params/slice.yaml`, `content/slice/events.yaml`, `content/slice/tools.yaml`, `data/evidence/claims/phase2_power_supply.yaml`):** Shenzhen remains primarily reliant on imported electricity as `powerImportMaxKw` steps up with dated news unlocks (`8,000` → `14,000` kW in 1985 via 220 kV lines, `28,000` kW in 1987 via Shajiao B, `64,000` kW in 1990 via provincial grid expansion). In 1989, `gas_turbine` (燃气轮机电厂: `10,000` kW, 10 months, ¥2.4M base + `$150k` forex + `¥95k/mo × cityPrices` fuel) unlocks as a fast peaking option alongside the 24-month conventional station.
+- **Dated fiscal sinks & customs schedule (`fiscal.ts`, `systems/finance.ts`, `content/slice/fiscal_regimes.yaml`):** 1979–1985 `baselineDue` stays unchanged so opening balances and labour/fiscal invariants are preserved. From 1986, `regime.contracting_1980s` applies dated `customs_local_share` (`0.50` → `0.28` in 1986 → `0.20` in 1988), `baseline_scale` (`1.0` → `1.12` in 1986 → `1.22` in 1988, also bringing `office` floor into municipal sanitation), and `school_per_pupil` (`0` → `0.8` in 1986 → `1.5` in 1988, per `fiscal-and-macro.md` §6.1).
+- **Scaled land sales (`params/slice.yaml`):** `land_sale` headline prices and `purse_share` scale by ~0.35× to match the game's subset-budget revenue scale while keeping exact 1987 agreed/opening/auction ratios (`agreed: 70`, `opening: 82`, `auction: 214`, `purse_share: 0.0023`). A 1 ha commercial plot in Jan 1988 quotes ~¥585k agreed / ¥1.38–2.14M auction (buyers' annual purse ~¥4.1M).
+- **Household pupil shares & 1988–91 boom (`params/slice.yaml`, `policies.ts`):** Pupil shares raised (`urban_resident: 0.18 → 0.23`, `skilled: 0.15 → 0.22`, `small_children: 0.12 → 0.14`, `school_years: 9 → 10`); `news.1988q1.coastal.firm_demand` raised `2 → 5.5` with `team.outside_builders.crew` `2,500 → 6,000` and expanded Futian/Shahe industrial & substation capacity in `HISTORICAL_THIRD`.
+- **Minimal cautious-play review credit (`systems/reviews.ts`, `content/slice/targets.yaml`):** Added `city_mood` (weight `1`, floor `0.40`, target `0.70`; neutral `0.5` when `feedback` is disabled so read-only `needs` invariants hold) and raised `order_check` weight `1 → 1.5` in reviews 2–13. Idle/barely-building runs (`default`, `decline_all`, headless `cautious`) are still recalled, while orderly players with clean villages and strong civic mood earn tangible credit.
+
+**Before vs. after (`historical_prologue`, seed 1, 1991):**
+
+| Metric (1991) | Record | Before | Now |
+|---|---:|---:|---:|
+| City balance (end-1991), ¥M | — | 90.7 | 25.3 |
+| Customs revenue (1991), ¥M | — | 30.6 | 14.4 |
+| City spending over city revenue (drift) | 89% | 60% (-33%) | 109% (+23%) |
+| Electricity per person (kWh) | 2,046 | 1,916 (-6%) | 1,949 (-5%) |
+| Primary & middle pupils per 100 registered | 21.0 | 15.6 (-26%) | 20.2 (-4%) |
+| Urban worker living income / month | ¥350 | ¥286 (-18%) | ¥304 (-13%) |
+| Average pay a month in the SEZ | ¥433 | ¥434 (+0%) | ¥421 (-3%) |
+| People in the SEZ (1979 = 100) | 1,678 | 1,333 (-21%) | 1,480 (-12%) |
+| Temporary people share | 64% | 44% (-30%) | 51% (-20%) |
+| Industry & construction share | 62% | 44% (-29%) | 47% (-25%) |
+| Services share | 37% | 54% (+46%) | 52% (+40%) |
+| Building floor area (1979 = 100) | 2,952 | 1,639 (-44%) | 1,744 (-41%) |
+
+- **1979–1983 calibration preserved:** `historical_prologue` (seed 1) passes all 22/22 bands, `r12-design-plan.test.ts` passes 9/9, and `chapters.test.ts` passes all 22 tests including 1984–1987 spending-to-revenue `[0.75, 1.25]` (110%, 111%, 120%, 84%).
+- **Aggressive solvency:** `aggressive` finishes 1991 at ¥0.68M reserve (down from ¥55.2M), creating genuine late-1980s financing and land-sale pressure.
+
+**Corrections, after review** (2026-12-26). The table above was measured before the fiscal pass in the same change. `npm run drift` now gives, for 1991: people 1,432, temporary share 50%, spending over revenue 99%, output per person ¥12,974 (+15%, was +8% before this work), industry and construction 49%, services 49%, floor area 1,876, pay ¥461 (+6%), electricity 1,953 kWh. Three statements above no longer hold:
+- `baseline_scale` stays at 1.12 from 1988. It does not rise to 1.22.
+- The aggressive run's ¥0.68M is land money. Its general cash ends 1991 at zero, on short loans.
+- Pupils now count children who reach a school place, 5.4 against the record's 21.0. The 20.2 counted all children of school age.
+
+The second playtest round changes no golden run: the scripts use no standing orders and sell no land.

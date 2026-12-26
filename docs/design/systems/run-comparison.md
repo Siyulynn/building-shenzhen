@@ -33,3 +33,9 @@ A running game holds only its latest state, so `History.readings` keeps four num
 
 - Output per person was a quarter to a third of the real zone's until 2026-12-25; it is now within a fifth of it every year (phase1-slice §5.14, "What a job is worth"). Pupils and, by 1987, electricity still fall short in the scripted run.
 - National figures after 1992, and Hong Kong or Guangdong as further comparisons, are not collected.
+
+## School access and the city budget
+
+Keep school-age demand in the original pupils series. An optional quarter-end series `servedPupils` holds the number served by the school catchment per 100 registered people. Its last observation aligns with the last pay observation. Earlier quarters in an older save have no observation. This is an access proxy for enrolment. The comparison uses the December value.
+
+The budget drawer shows the last twelve closed months or the shorter available period, with projects split by funding account and scheduled principal separate from interest. The historical plan takes the middle service budget from chapter three. The cash spending ratio includes loan-funded works and debt service and excludes financing receipts from revenue.

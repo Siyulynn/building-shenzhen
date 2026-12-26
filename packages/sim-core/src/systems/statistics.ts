@@ -5,12 +5,13 @@ import type { TickContext } from '../step.js';
 import type { GameState } from '../state.js';
 import { illegalShare, underConstructionM2, villageM2 } from './common.js';
 import { industryTotals } from './industry.js';
-import { principalOutstanding } from '../fiscal.js';
+import { fiscalFlows, principalOutstanding } from '../fiscal.js';
 import { electricityMonthly } from '../power.js';
 import { reachClasses } from '../reach.js';
 import type { StartNetwork } from '../sites.js';
 import { accessibleAreas } from './migration.js';
 import { gatewayOpen, type Gateway } from '../freight.js';
+import { catchment, travelDistances } from '../needs.js';
 import { READINGS } from '../measures.js';
 
 /** R9.3, R10a (§5.6, §5.13): a month's value added by sector; `construction` is a part of `secondary`, not added to it. */
@@ -88,14 +89,19 @@ export function statistics(p?: SliceParams, network?: StartNetwork, gateways?: r
     if (p?.living && (s.date - s.scenario.start + 1) % 3 === 0) {
       const r = h.readings ??= { from: s.date, pay: [], income: [], level: [], pupils: [] };
       for (const k of ['pay', 'income', 'level', 'pupils'] as const) r[k].push(READINGS[k](s));
+      if (p.needs) {
+        const school = catchment(s, p, 'school', travelDistances(s, p, network, 'school'));
+        const served = [...school.served.values()].reduce((n, x) => n + x, 0);
+        const registered = h.registered.at(-1)!;
+        (r.servedPupils ??= []).push(registered > 0 ? 100 * served / registered : 0);
+      }
     }
 
     // M4 (§5.6): nominal GDP, and the finance step's month
-    let spend = 0;
+    const spend = fiscalFlows(s, s.date, s.date).projectSpend;
     let fin: Record<string, number> | undefined;
     for (const e of ctx.events) {
-      if (e.kind === 'project_paid') spend += e.detail!.amount as number;
-      else if (e.step === 'finance' && e.kind === 'month') fin = e.detail as Record<string, number>;
+      if (e.step === 'finance' && e.kind === 'month') fin = e.detail as Record<string, number>;
     }
     const sec = p ? gdpBySector(s, p) : { primary: 0, secondary: 0, tertiary: 0, construction: 0 };
     h.gdp.push(sec.primary + sec.secondary + sec.tertiary);

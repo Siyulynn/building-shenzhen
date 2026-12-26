@@ -5,10 +5,11 @@
  */
 import { valuePerJob } from './common.js';
 import {
-  DEFICIT_CARD, DEFICIT_OPTIONS, LOAN_CARD, addObligation, baselineDue, borrowingCapacity, debtServiceAt,
+  DEFICIT_CARD, DEFICIT_OPTIONS, LOAN_CARD, addObligation, baselineDue, borrowingCapacity, customsLocalShare, debtServiceAt,
   drawConstructionCredit, grantFactor, isLive, landFeeRate, loanSchedule, moneyForProjects, obligationDue, post,
-  regimeOf, takeConstructionLoan, type AccountId, type DeficitOption, type FiscalContent, type ObligationKind,
+  regimeOf, repayLoans, takeConstructionLoan, totalOwed, type AccountId, type DeficitOption, type FiscalContent, type ObligationKind,
 } from '../fiscal.js';
+import { autoBuyPower } from '../power.js';
 import { modifierFactor } from '../modifiers.js';
 import type { SliceParams } from '../params.js';
 import { largestRemainder } from '../round.js';
@@ -127,11 +128,11 @@ export function finance(p: SliceParams, fc: FiscalContent) {
         if (fr) inputs += f.output * p.industry.by_ownership[f.ownership].export_share * fr.input_ratio;
       }
       const duty = inputs * C.input_rate + importsYuan(s, p) * C.import_rate;
-      revenue += post(s, 'customs', 'general', duty * P.collection_efficiency * C.local_share, 'customs');
+      revenue += post(s, 'customs', 'general', duty * P.collection_efficiency * customsLocalShare(r, s.date, C.local_share), 'customs');
     }
 
     // 2. what is due
-    const baseline = baselineDue(s, p);
+    const baseline = baselineDue(s, p, r);
     const lines: Line[] = [{ ref: 'baseline', kind: 'baseline', amount: baseline }];
     for (const o of F.obligations) if (isLive(o, s.date)) lines.push({ ref: o.createdBy, kind: o.kind, amount: obligationDue(o, s) });
     for (const l of F.loans) {
@@ -142,7 +143,12 @@ export function finance(p: SliceParams, fc: FiscalContent) {
     const due = lines.reduce((a, l) => a + l.amount, 0);
 
     // 3. the reserve, then the deficit rule
-    const cuttableLines = lines.filter((l) => CUTTABLE.includes(l.kind));
+    // Fixed energy contracts still supply the full pool. Their bills cannot be discounted by cutting civic services.
+    const energy = new Set<string>();
+    // The provincial grant still backstops early grid purchases until the city takes over the full bill.
+    if (grantFactor(r, s.date) === 0) energy.add('power_import');
+    for (const o of s.worksOrders) if (o.placement?.kind === 'gas_turbine') energy.add('works.' + o.id);
+    const cuttableLines = lines.filter((l) => CUTTABLE.includes(l.kind) && !energy.has(l.ref));
     const cuttableSum = cuttableLines.reduce((a, l) => a + l.amount, 0);
     const maxCut = Math.floor(P.austerity_max_cut * cuttableSum);
     // R20 (§5.6): a live service_budget pays only that fraction of the cuttable lines; total cuts stay within the
@@ -211,6 +217,25 @@ export function finance(p: SliceParams, fc: FiscalContent) {
       const drawn = short > 0 ? drawConstructionCredit(s, p, fc, short) : 0;
       if (drawn > 0) ev('credit_drawn', { amount: drawn });
       else offerProjectLoan(ctx, p);
+    }
+
+    // 6. standing automations (Track 3): auto-buy power within ceiling & budget share; auto-repay surplus debt
+    if (s.policy.autoPower?.enabled) {
+      const prev2 = s.history.revenue.slice(-2);
+      const avgRev = (prev2.reduce((a, b) => a + b, 0) + revenue) / (prev2.length + 1);
+      const bought = autoBuyPower(s, p, avgRev);
+      if (bought > 0) ev('auto_power_bought', { kw: bought });
+    }
+    if (s.policy.autoRepay?.enabled) {
+      const owed = totalOwed(s);
+      if (owed > 0) {
+        const buffer = Math.round(due * s.policy.autoRepay.reserveMonths);
+        const surplus = Math.floor(Math.min(owed, moneyForProjects(s, p) - buffer));
+        if (surplus > 0 && (surplus >= 10_000 || surplus === owed)) {
+          repayLoans(s, p, surplus);
+          ev('auto_repaid', { amount: surplus });
+        }
+      }
     }
     ev('month', { revenue, due, baseline, paid, austerity: F.austerity });
   };

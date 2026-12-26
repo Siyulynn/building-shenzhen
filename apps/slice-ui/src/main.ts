@@ -38,7 +38,7 @@ import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STA
 import { PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
-import { formatValidationError, historicalPlan, powerView, type DrawerId, type GroundPhoto, type OverlayLayer } from './views.js';
+import { formatValidationError, historicalPlan, powerView, worksView, yuan, num, type DrawerId, type OverlayLayer, type GroundPhoto } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
@@ -46,7 +46,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
-import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf } from '@sz/sim-core';
+import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -520,6 +520,7 @@ function render(): void {
   const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
   if (cellFold && cellOpen) cellFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
+  const held = document.activeElement?.closest<HTMLElement>('#drawer, #flyout') ? sameControl(document.activeElement as HTMLElement) : '';
   show('rail', renderRail(v));
   show('flyout', review !== null || fixed || ui.tool === 'select' || ui.drawer ? '' : renderFlyout(v));
   if (inCity) {
@@ -542,6 +543,7 @@ function render(): void {
     const nextBody = $('drawer').querySelector<HTMLElement>('.drawer-body');
     if (nextBody) nextBody.scrollTop = prevDrawerScroll;
   }
+  if (held) document.querySelector<HTMLElement>(held)?.focus({ preventScroll: true });   // a slider keeps the keyboard while it is moved
   lastDrawer = ui.drawer;
   show('tutorial', tut && !ui.selected && review === null ? renderTutorial(v) : '');
   applyTutorialFocus(tut?.target);
@@ -630,11 +632,17 @@ function renderMenus(): void {
 /** The menus are drawn afresh on every change: give the keyboard back the button it was on, and the scroll its place. */
 function keepFocus(draw: () => void): void {
   const at = document.activeElement as HTMLElement | null;
-  const box = at?.closest('#mainmenu, .menu-modal'), scroll = document.querySelector('.dossier-body')?.scrollTop ?? 0;
-  const same = at?.dataset.act ? Object.entries(at.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v ?? '')}"]`).join('') : '';
+  const box = at?.closest('#mainmenu, .menu-modal'), same = box && at?.dataset.act ? sameControl(at) : '', scroll = document.querySelector('.dossier-body')?.scrollTop ?? 0;
   draw();
   document.querySelector('.dossier-body')?.scrollTo(0, scroll);
-  if (box && same) (document.querySelector<HTMLElement>(`#${box.id} ${same}`))?.focus({ preventScroll: true });
+  if (same) document.querySelector<HTMLElement>(same)?.focus({ preventScroll: true });
+}
+
+/** A selector for the same control after its panel is drawn again; empty for one without a name of its own. */
+function sameControl(at: HTMLElement): string {
+  const box = at.closest('[id]:not(input):not(button)');
+  if (!box || !(at.dataset.act || at.dataset.ui)) return '';
+  return `#${box.id} ${Object.entries(at.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(v ?? '')}"]`).join('')}`;
 }
 
 /** R13 C1: switch guidance without touching the run; the choice is stored as the default for new games. */
@@ -872,6 +880,14 @@ document.addEventListener('click', (e) => {
       map.centerOn([[gx, gy]], innerWidth * 0.66, innerHeight * 0.56, 12);
       break;
     }
+    case 'showLot': {
+      const at: [number, number] = [Number(d.x), Number(d.y)];
+      ui.tool = 'select'; draft = null; ui.drawer = null; ui.selected = { x: at[0], y: at[1] };
+      if (inCity) { locate(at); break; }
+      map.ensureBuildView();
+      map.centerOn([at], innerWidth * 0.5, innerHeight * 0.5, 12);
+      break;
+    }
     case 'mapFitOld': map.frame('old'); return;
     case 'mapFitBasin': map.frame('basin'); return;
     case 'mapExample': map.frame('example'); return;
@@ -978,9 +994,30 @@ document.addEventListener('click', (e) => {
       if (line) x = changeLine(cleared(x), line.id, { fleet: line.fleet + Number(d.d) });
       break;
     }
+    case 'busMatch': {
+      const line = busesNow(x).lines.find((l) => l.id === Number(d.line));
+      const fleet = Math.max(1, Math.min(MAX_LINE_FLEET, Number(d.fleet)));
+      if (line) x = changeLine(cleared(x), line.id, { fleet });
+      break;
+    }
+    case 'boostAllCrews': {
+      const rows = worksView(x.state, slice, x.queue);
+      let next = x;
+      let boosted = 0;
+      for (const w of rows) {
+        if (w.boost === undefined) continue;
+        next = { ...next, queue: next.queue.filter((a) => !(a.type === 'set_works_crews' && a.order === w.id)) };
+        next = enqueue(next, { type: 'set_works_crews', order: w.id, crews: w.boost });
+        boosted++;
+      }
+      x = next;
+      if (boosted > 0) ui.toast = T.boostAllQueued;
+      break;
+    }
     case 'busActive': x = changeLine(cleared(x), Number(d.line), { active: d.on === '1' }); break;
     case 'busRemove': x = changeLine(cleared(x), Number(d.line), 'remove'); break;
     case 'roadClass': ui.opts.roadClass = d.cls as RoadClass; break;
+    case 'stationKind': ui.opts.stationKind = d.kind === 'gas_turbine' ? 'gas_turbine' : 'power_station'; break;
     case 'intensity': ui.opts.intensity = d.tier as Intensity; break;
     case 'housingFor': ui.opts.housing = d.for as HousingFor; break;
     case 'pace': if (d.pace === 'normal') delete ui.opts.pace; else ui.opts.pace = d.pace as 'push' | 'all_out'; break;   // R9 (§5.6)
@@ -1069,7 +1106,7 @@ document.addEventListener('click', (e) => {
       const queuedBuyKw = x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
       const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
       if (kw <= 0 || kw > remainingRoom) {
-        const max = slice.params.fiscal.power_import.max_kw;
+        const max = powerImportMaxKw(x.state, slice.params);
         x = { ...x, error: { what: formatValidationError(x.state, 'power_import_cap', { max, used: max - remainingRoom }) } };
         break;
       }
@@ -1109,6 +1146,19 @@ function selectLayer(layer: OverlayLayer) {
     : ['land_cover','buildable'].includes(layer) ? 'land' : 'city';
 }
 
+document.addEventListener('input', (e) => {
+  const t = e.target as HTMLInputElement;
+  const k = t.dataset.ui;
+  if (!k || t.type !== 'range') return;
+  const readout = document.querySelector<HTMLElement>(`[data-live="${k}"]`);
+  if (!readout) return;
+  const v = Number(t.value);
+  if (k === 'powerBuyKw') readout.textContent = `${num(v)} kW`;
+  else if (k === 'creditDrawAmt' || k === 'repayAmt') readout.textContent = yuan(v);
+  else if (k === 'autoPowerShare') readout.textContent = `${v}%`;
+  else if (k === 'autoRepayMonths') readout.textContent = `${num(v)}`;
+});
+
 document.addEventListener('change', (e) => {
   const t = e.target as HTMLInputElement & HTMLSelectElement;
   switch (t.dataset.ui) {
@@ -1123,6 +1173,54 @@ document.addEventListener('change', (e) => {
       break;
     case 'details': ui.details = t.checked; break;
     case 'area': ui.area = Number(t.value); break;
+    case 'powerBuyKw': ui.powerBuyKw = Number(t.value); break;
+    case 'creditDrawAmt': ui.creditDrawAmt = Number(t.value); break;
+    case 'repayAmt': ui.repayAmt = Number(t.value); break;
+    case 'busNewFleet': ui.opts.fleet = Math.max(1, Math.min(MAX_LINE_FLEET, Number(t.value))); break;
+    case 'busFleet': {
+      const lineId = Number(t.dataset.line), fleet = Math.max(1, Math.min(MAX_LINE_FLEET, Number(t.value)));
+      x = changeLine(cleared(x), lineId, { fleet });
+      break;
+    }
+    case 'autoPower': {
+      const prev = x.queue.filter((a) => a.type === 'set_auto_power').at(-1);
+      const share = (prev && prev.type === 'set_auto_power' ? prev.maxBudgetShare : undefined)
+        ?? x.state.policy.autoPower?.maxBudgetShare ?? 0.15;
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_power') };
+      x = enqueue(x, { type: 'set_auto_power', enabled: t.checked, maxBudgetShare: share });
+      break;
+    }
+    case 'autoPowerShare': {
+      const share = Math.max(0.05, Math.min(0.4, Number(t.value) / 100));
+      const prev = x.queue.filter((a) => a.type === 'set_auto_power').at(-1);
+      const enabled = (prev && prev.type === 'set_auto_power' ? prev.enabled : undefined)
+        ?? x.state.policy.autoPower?.enabled ?? false;
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_power') };
+      x = enqueue(x, { type: 'set_auto_power', enabled, maxBudgetShare: share });
+      break;
+    }
+    case 'autoRepay': {
+      const prev = x.queue.filter((a) => a.type === 'set_auto_repay').at(-1);
+      const months = (prev && prev.type === 'set_auto_repay' ? prev.reserveMonths : undefined)
+        ?? x.state.policy.autoRepay?.reserveMonths ?? 6;
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_repay') };
+      x = enqueue(x, { type: 'set_auto_repay', enabled: t.checked, reserveMonths: months });
+      break;
+    }
+    case 'autoRepayMonths': {
+      const months = Math.max(3, Math.min(24, Math.round(Number(t.value))));
+      const prev = x.queue.filter((a) => a.type === 'set_auto_repay').at(-1);
+      const enabled = (prev && prev.type === 'set_auto_repay' ? prev.enabled : undefined)
+        ?? x.state.policy.autoRepay?.enabled ?? false;
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_repay') };
+      x = enqueue(x, { type: 'set_auto_repay', enabled, reserveMonths: months });
+      break;
+    }
+    case 'autoCrews': {
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_crews') };
+      x = enqueue(x, { type: 'set_auto_crews', enabled: t.checked });
+      break;
+    }
     default: return;
   }
   render();

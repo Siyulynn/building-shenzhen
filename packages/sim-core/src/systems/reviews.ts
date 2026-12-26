@@ -12,7 +12,7 @@ import { FAILURE_CARD, RECALL_CARD } from '../events.js';
 import { illegalShare, shedScrutiny, villageM2 } from './common.js';
 import { modifierFactor } from '../modifiers.js';
 
-export const REVIEW_INDICATORS = ['exports_usd', 'forex_earned_usd', 'foreign_firm_jobs', 'projects_completed', 'order_check'] as const;
+export const REVIEW_INDICATORS = ['exports_usd', 'forex_earned_usd', 'foreign_firm_jobs', 'projects_completed', 'order_check', 'city_mood', 'recurring_coverage'] as const;
 export type ReviewIndicator = (typeof REVIEW_INDICATORS)[number];
 export const REVIEW_CARD = 'review.annual';
 
@@ -64,6 +64,13 @@ export function indicatorValue(s: GameState, p: SliceParams, k: ReviewIndicator)
   const h = s.history;
   if (k === 'exports_usd') return h.exports.slice(-12).reduce((a, x) => a + x, 0) / p.fiscal.forex.yuan_per_usd;
   const end = lastRecorded(s);                                   // the same 12 months as the history's flows
+  if (k === 'recurring_coverage') {
+    // Arrears are single-month obligations. Count the original bill only, even if it rolled several times.
+    const carried = s.fiscal.obligations.reduce((n, o) =>
+      o.kind === 'arrears' && o.from > end - 12 && o.from <= end ? n + o.perMonth : n, 0);
+    const due = h.obligationsDue.slice(-12).reduce((n, x) => n + x, 0) - carried;
+    return due > 0 ? h.revenue.slice(-12).reduce((n, x) => n + x, 0) / due : 1;
+  }
   if (k === 'forex_earned_usd') {
     return s.fiscal.ledger.reduce((a, e) => a + (e.type === 'retention' && e.date > end - 12 && e.date <= end ? e.amount : 0), 0);
   }
@@ -89,6 +96,12 @@ export function indicatorValue(s: GameState, p: SliceParams, k: ReviewIndicator)
       }
     }
     return n;
+  }
+  if (k === 'city_mood') {
+    if (!p.feedback) return 0.5;
+    let n = 0, sum = 0;
+    for (const g of s.pops) { n += g.present; sum += g.present * g.mood; }
+    return n > 0 ? sum / n : 0.5;
   }
   return visibleIllegalShare(s, p);
 }

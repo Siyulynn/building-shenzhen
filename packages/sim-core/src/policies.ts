@@ -44,6 +44,7 @@ export const historicalPrologue: DecisionPolicy = (s: GameState, pending) => {
     if (isInvestor(c)) return answer(c, c.options.find((o) => o.startsWith('accept:premises:')) ?? 'decline');
     if (c.card === SHORTCUT_CARD) return answer(c, 'decline');
     if (c.card === LOAN_CARD) return answer(c, 'take');
+    if (s.turn >= THIRD_CHAPTER && c.card === 'event.review_budget' && c.options.includes('balanced')) return answer(c, 'balanced');
     if (c.card === COFINANCING_CARD && c.options.includes('accept')) return answer(c, 'accept');
     return answer(c, c.options[0]!);
   });
@@ -273,8 +274,8 @@ const HISTORICAL_LATER: MapPlan = {
   // the last street opens area 4's north side to the family zone there
   roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
-  utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
-  facilities: HISTORICAL_FACILITIES, facilities_by_need: 4,
+  utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
+  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
 };
 /**
@@ -294,15 +295,18 @@ const HISTORICAL_THIRD: MapPlan = {
   ...HISTORICAL_LATER,
   zones: [
     { use: 'industrial', area: 10, cells: 60, from_turn: 36 }, { use: 'residential', area: 10, cells: 60, from_turn: 36 },
-    { use: 'commercial', area: 10, cells: 24, from_turn: 38 }, { use: 'residential', area: 10, cells: 60, from_turn: 39, housing: 'family' },
-    { use: 'industrial', area: 10, cells: 60, from_turn: 41 }, { use: 'residential', area: 10, cells: 60, from_turn: 42 },
-    { use: 'industrial', area: 11, cells: 60, from_turn: 44 }, { use: 'residential', area: 11, cells: 60, from_turn: 44 },
-    { use: 'commercial', area: 10, cells: 30, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 47, housing: 'family' }],
+    { use: 'industrial', area: 10, cells: 60, from_turn: 36 }, { use: 'commercial', area: 10, cells: 40, from_turn: 38 },
+    { use: 'residential', area: 10, cells: 60, from_turn: 38, housing: 'family' },
+    { use: 'industrial', area: 10, cells: 60, from_turn: 40 }, { use: 'residential', area: 10, cells: 60, from_turn: 42 },
+    { use: 'industrial', area: 11, cells: 60, from_turn: 42 }, { use: 'residential', area: 11, cells: 60, from_turn: 44 },
+    { use: 'industrial', area: 11, cells: 60, from_turn: 44 }, { use: 'commercial', area: 11, cells: 40, from_turn: 44 },
+    { use: 'commercial', area: 10, cells: 40, from_turn: 46 }, { use: 'residential', area: 10, cells: 60, from_turn: 46, housing: 'family' }],
   roads: [...DESIGN_ROADS, ...FUTIAN_STREETS, HUANGGANG_ROAD],
   upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES, { path: [[332, 380], [332, 390]], class: 'avenue' }, { path: HUANGGANG_ROAD, class: 'avenue' }],
   crossing: { template: 'project.wenjindu_bridge', from_turn: 36 },
-  facilities_by_need: 6,
-  utilities: { ...HISTORICAL_LATER.utilities, max_sources: 24, max_stations: 14, station_headroom_kw: 14_000 },
+  room_ahead_m2: 100_000, services_at_once: 4,
+  facilities_by_need: 3, school_plan: { target: 0.8, parallel: 3 },
+  utilities: { ...HISTORICAL_LATER.utilities, delivery_fronts: 4, import_kw: 6000, max_sources: 60, max_stations: 5, station_headroom_kw: 10_000 },
 };
 const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_LATER, then: { from_turn: THIRD_CHAPTER, plan: HISTORICAL_THIRD } };
 
@@ -321,6 +325,14 @@ const AGGRESSIVE_SECOND: MapPlan = {
     { use: 'residential', area: 7, cells: 40, from_turn: 27 }, { use: 'industrial', area: 4, cells: 60, from_turn: 29 }],
   roads: AGGRESSIVE_PLAN.roads, upgrades: AGGRESSIVE_PLAN.upgrades!, crew_share: 1, room_ahead_m2: 80_000, credit_share: 0.5,
   utilities: { headroom_jobs: 500, max_sources: 16, import_kw: 1500, import_from_turn: 8, station_turn: 9, station_area: 7, max_stations: 6, station_headroom_kw: 6000 },
+  then: { from_turn: THIRD_CHAPTER, plan: {
+    ...HISTORICAL_THIRD,
+    roads: [...AGGRESSIVE_PLAN.roads, ...FUTIAN_STREETS, HUANGGANG_ROAD],
+    upgrades: [...AGGRESSIVE_PLAN.upgrades!, ...FUTIAN_AVENUES, { path: HUANGGANG_ROAD, class: 'avenue' }],
+    utilities: { ...HISTORICAL_THIRD.utilities, delivery_fronts: 5, station_headroom_kw: 6000 },
+    facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 1, school_plan: { target: 0.6, parallel: 1 },
+    credit_share: 0.5, reserve: 0,
+  } },
   facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
 };
 

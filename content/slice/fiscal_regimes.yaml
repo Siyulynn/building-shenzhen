@@ -51,6 +51,18 @@
     - { from: 1979-01, factor: 1 }
     - { from: 1983-01, factor: 0.5 }
     - { from: 1984-01, factor: 0 }
+  customs_local_share:                   # customs duty is central revenue; SEZ rebate narrows after the early buildup
+    - { from: 1979-01, share: 0.5 }
+    - { from: 1986-01, share: 0.28 }
+    - { from: 1988-01, share: 0.20 }
+  baseline_scale:                        # municipal service scope widens as the city matures and is plan-listed
+    - { from: 1979-01, factor: 1.0 }
+    - { from: 1986-01, factor: 1.12 }
+  office_sanitation_from: 1986-01       # design assumption, independent of the cost multiplier
+  school_per_pupil:                      # fiscal-and-macro §6.1: per-pupil municipal education baseline from 1986
+    - { from: 1979-01, per_pupil_month: 0 }
+    - { from: 1986-01, per_pupil_month: 0.8 }
+    - { from: 1988-01, per_pupil_month: 1.5 }
   claims:
     - { id: phase1.fiscal.contracting_retain, use: fiscal_rule }
     - { id: phase1.fiscal.provincial_base.1982, use: fiscal_rule }

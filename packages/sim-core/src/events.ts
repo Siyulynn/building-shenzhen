@@ -5,7 +5,7 @@
  */
 import { PERMIT_REGIMES, type PermitRegime } from './enums.js';
 import {
-  addObligation, applyFiscalAction, commitCofinanced, drawConstructionCredit, fiscalViews, grantFactor, liveProject,
+  addObligation, applyFiscalAction, cityPrices, commitCofinanced, drawConstructionCredit, fiscalViews, grantFactor, liveProject,
   regimeOf, type FiscalContent,
 } from './fiscal.js';
 import type { SliceParams } from './params.js';
@@ -19,7 +19,7 @@ import { verdict } from './verdict.js';
 import { parseYM, type YM } from './ym.js';
 import { isOpeningBeat } from './opening.js';
 import { LAND_COVER_CLASSES, type LandCover } from './landcover.js';
-import { OFFERED_STRUCTURES, STRUCTURE_KINDS, liveOrder, type StructureKind } from './works.js';
+import { OFFERED_STRUCTURES, STRUCTURE_KINDS, isPowerStation, liveOrder, type StructureKind } from './works.js';
 import { MODIFIER_TARGETS, dropExpired, modifierFactor, type ModifierTarget } from './modifiers.js';
 import { orderCityStructure, orderCofinanced } from './orders.js';
 import { buyPower, powerPool } from './power.js';
@@ -150,7 +150,7 @@ function effectsOf(raw: unknown, id: string, what: string): EventEffect[] {
     }
     if (e.kind === 'modifier_shift' && (typeof e.source !== 'string' || !e.source)) throw new Error(`${id}: modifier_shift names its source event`);
     if ((e.kind === 'set_aside' || e.kind === 'name_park') && (typeof e.site !== 'string' || !e.site)) throw new Error(`${id}: ${e.kind} names a landmark`);
-    if (e.kind === 'order_structure' && !(['power_substation', 'power_station'] as readonly string[]).includes(e.structure)) {
+    if (e.kind === 'order_structure' && !(['power_substation', 'power_station', 'gas_turbine'] as readonly string[]).includes(e.structure)) {
       throw new Error(`${id}: order_structure orders a substation or a station, not a ${e.structure}`);
     }
     if (e.kind === 'order_structure' && e.area !== undefined && !Number.isInteger(e.area)) throw new Error(`${id}: order_structure's area must be a whole number`);
@@ -598,7 +598,7 @@ export function events(p: SliceParams, content: {
           ev('scrutiny', { delta: num(d, 'scrutiny'), by: d.id });
           return undefined;
         case 'cost':
-          addObligation(s, { kind: 'transfer', perMonth: num(d, 'cost'), index: 'none', from: s.date, until: s.date,
+          addObligation(s, { kind: 'transfer', perMonth: Math.round(num(d, 'cost') * cityPrices(s)), index: 'none', from: s.date, until: s.date,
             createdBy: d.id });
           return undefined;
         case 'standing':
@@ -641,7 +641,7 @@ export function events(p: SliceParams, content: {
         case 'budget_report':
           return fc ? { budget: budgetReport(s, p, fc) } : undefined;
         case 'sweep':
-          addObligation(s, { kind: 'transfer', perMonth: p.sweep.cash_cost, index: 'none', from: s.date, until: s.date,
+          addObligation(s, { kind: 'transfer', perMonth: Math.round(p.sweep.cash_cost * cityPrices(s)), index: 'none', from: s.date, until: s.date,
             createdBy: d.id });
           for (const g of s.pops) if (g.registration === 'nonlocal') g.mood = Math.max(0, g.mood - p.sweep.mood_penalty);
           s.sweep = { until: s.date + p.sweep.campaign_months - 1 };
@@ -691,8 +691,8 @@ export function events(p: SliceParams, content: {
         }
         case 'order_structure': {                                  // R13 C2 (§5.8): a city-funded works order
           if (!p.works || !content.network) return undefined;
-          if (e.structure === 'power_station' && (s.structures.some((x) => x.kind === 'power_station')
-            || s.worksOrders.some((o) => liveOrder(o) && o.placement?.kind === 'power_station'))) {
+          if (isPowerStation(e.structure) && (s.structures.some((x) => isPowerStation(x.kind))
+            || s.worksOrders.some((o) => liveOrder(o) && o.placement && isPowerStation(o.placement.kind)))) {
             ev('event_action_failed', { action: 'order_structure', by: d.id, reason: 'a power station is already built or under construction' });
             return undefined;
           }

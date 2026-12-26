@@ -17,7 +17,7 @@ import { createFirm, orderFactor, prospectiveShare, sizeOffer } from './systems/
 import { ACTIVE_UTILITIES, SOURCE_KINDS, spatialViews } from './works.js';
 import { cellsOfRuns } from './zones.js';
 import { flatBeds, organisationPeople } from './households.js';
-import { buildPrices, moneyForProjects, payProject } from './fiscal.js';
+import { buildPrices, cityFlatCostPerM2, moneyForProjects, payProject } from './fiscal.js';
 import { reachClasses } from './reach.js';
 import { netLand, sumLand, type CellLand } from './land.js';
 import { placeFloor, tierShortfallM2, zoneBuiltM2 } from './floor.js';
@@ -381,14 +381,15 @@ function cityFlats(ctx: TickContext, p: SliceParams, g: GrowthContent, room: (z:
   if (!F || (s.fiscal.frozenUntil !== undefined && s.date <= s.fiscal.frozenUntil)) return;
   const zones = familyZones(s, room);
   if (!zones.length) return;
-  const classOf = reachClasses(s, g.network), perBed = p.housing.m2_per_bed.state_flats, cost = p.construction.cost_per_m2.state_flats;
+  const classOf = reachClasses(s, g.network), perBed = p.housing.m2_per_bed.state_flats, cost = cityFlatCostPerM2(s, p);
   let money = Math.max(0, moneyForProjects(s, p)) * F.budget_share;            // one month's budget, over every town
   for (const c of [...new Set(zones.map((x) => classOf.get(x.z.area)))]) {
     const here = zones.filter((x) => classOf.get(x.z.area) === c);
     const m2 = Math.floor(Math.min(familyMissing(s, p, (a) => classOf.get(a) === c) * perBed * F.response, here.reduce((n, x) => n + x.room, 0), cost > 0 ? money / cost : Infinity));
     if (m2 < perBed) continue;
-    payProject(s, p, Math.round(m2 * cost), 'family_flats');
-    money = Math.max(0, money - m2 * cost);
+    const paid = Math.round(m2 * cost);
+    payProject(s, p, paid, 'family_flats');
+    money = Math.max(0, money - paid);
     startInZones(ctx, here, m2, 'state_flats', 'city', F.build_months);
   }
 }

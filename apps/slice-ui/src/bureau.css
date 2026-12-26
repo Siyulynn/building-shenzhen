@@ -235,4 +235,45 @@ body:has(#stack .updates:not(:empty)) #tutorial:not(.dragged){bottom:calc(var(--
 #flyout .sale .why li{margin:2px 0}
 .q span{min-width:0}
 .q button{white-space:nowrap;flex:none}
-#drawer td:first-child{white-space:nowrap}
+/* Track 3: inline charts, stacked bars, sliders, automation cards, and foldable ledgers */
+#drawer .chart-box{margin:7px 0 9px;padding:7px 8px;border:1px solid var(--rule);background:var(--paper-2)}
+#drawer .chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:4px;font-size:12px}
+#drawer .chart-title{font-weight:700;color:var(--ink)}
+#drawer .chart-legs{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--ink-2);margin:3px 0}
+#drawer .chart-leg{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+#drawer .chart-leg i{display:inline-block;width:8px;height:8px;border-radius:1px;flex:none}
+#drawer .chart-leg b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+#drawer .chart-svg{display:block;width:100%;height:74px;color:var(--ink);overflow:visible}
+#drawer .sbar{position:relative;display:flex;width:100%;height:11px;background:var(--paper-3);border:1px solid var(--rule);overflow:hidden;margin:4px 0}
+#drawer .gauge-bar{overflow:visible;height:13px}
+#drawer .sbar-seg{height:100%;min-width:2px;display:block}
+#drawer .sbar-striped{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 4px,transparent 4px 8px)}
+#drawer .gauge-mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--maroon);box-shadow:0 0 0 1px var(--paper);transform:translateX(-50%);pointer-events:none}
+#drawer .auto-box{margin:7px 0 9px;padding:7px 9px;border:1px solid var(--rule);border-left:3px solid var(--maroon);background:var(--paper-2)}
+#drawer .auto-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+#drawer .auto-toggle{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;font-size:12px}
+#drawer .slider-row{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin:5px 0;font-size:12px}
+#drawer .slider-row > span:first-child:not(.slider-val){flex:1 0 100%}
+#drawer .slider-row + .opts button{white-space:nowrap}
+#drawer [data-key=power-detail] .multi td{padding-inline:2px}
+#drawer [data-key=power-detail] .multi td:first-child{width:28%}
+#drawer [data-key=power-detail] .multi tr:not(:first-child) td.n{white-space:nowrap}
+#drawer [data-key=power-detail] .multi tr:first-child td{font-size:11px}
+#drawer .cells summary{cursor:pointer}
+#drawer .buyers{margin:5px 0}
+#drawer .slider-row input[type=range],#flyout .busline input[type=range]{flex:1 1 auto;min-width:80px;accent-color:var(--maroon);cursor:pointer}
+#drawer .slider-val{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+#drawer details.ledger{margin:7px 0;border:1px solid var(--rule);background:rgba(255,255,255,.18)}
+#drawer details.ledger > summary{padding:5px 8px;cursor:pointer;font-weight:700;font-size:12px;color:var(--maroon);list-style:none;display:flex;align-items:center;gap:6px}
+#drawer details.ledger > summary::before{content:"▸";font-size:11px;transition:transform .12s}
+#drawer details.ledger[open] > summary::before{transform:rotate(90deg)}
+#drawer details.ledger[open] > summary{border-bottom:1px solid var(--rule);background:var(--paper-2)}
+#drawer details.ledger > .ledger-body{padding:6px 8px}
+#drawer details.ledger h2{margin-top:6px}
+#drawer details.ledger h2:first-child{margin-top:0}
+#flyout .busline .bus-slider{display:flex;align-items:center;gap:6px;margin:4px 0}
+/* The key opens beside the block panel, not over it, when the window has room for both */
+@media(min-width:1000px){
+  body:has(#inspector:not(:empty)) #overlay .atlas-key > summary{max-width:51px;padding-inline:5px;box-sizing:border-box;overflow:hidden}
+  body:has(#inspector:not(:empty)) #overlay .atlas-key section{margin-right:calc(min(310px,75vw) + 62px)}
+}

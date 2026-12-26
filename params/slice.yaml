@@ -28,11 +28,11 @@ labour:
   jobs_per_crew_unit: 1                  # R4: a crew unit is one worker-month (§5.6), so one job for the month
 
 households:                              # needs-and-mood.md §3: the share of each kind's people who are children. Placeholders
-  small_children: { villager: 0.13, urban_resident: 0.12, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.12 }   # below school age
-  pupils: { villager: 0.2, urban_resident: 0.18, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.15 }            # of school age
+  small_children: { villager: 0.14, urban_resident: 0.14, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.14 }   # below school age
+  pupils: { villager: 0.22, urban_resident: 0.23, migrant_factory: 0, migrant_construction: 0, hk_manager: 0, skilled: 0.22 }            # of school age
   families:                              # needs-and-mood.md §3, §4: births, growing up, moving in and out
     small_years: 7
-    school_years: 9
+    school_years: 10
     birth_month: 0.0021                  # per adult
     death_month: 0.0005                  # per adult
     arrival_response: 0.25               # share of the families wanted who come in a month, if there is a flat
@@ -215,7 +215,14 @@ fiscal:
   # R8c (phase1-slice §5.5): purchased power joins the city pool after lead_months, each kW a permanent monthly
   # service obligation from then; max_kw is the line's limit. Placeholders (design_note), to be replaced when the source
   # (Hong Kong or Guangdong) and its terms have claims: data/evidence/claims/phase1_power_supply.yaml holds only leads.
-  power_import: { yuan_per_kw_month: 8, lead_months: 3, max_kw: 8000 }   # R9.1: 3000 → 4500; now 8000: the zone used 180 million kWh in 1983, a mean load of about 20,000 kW, most of it bought. Short enough that 1984-85 runs out, as the record says it did
+  power_import:
+    yuan_per_kw_month: 8
+    lead_months: 3
+    max_kw: 8000                         # R9.1: 1979–84 cap; still binds in 1984 as the record says
+    tiers:                               # late-80s grid expansions: Shenzhen stays primarily reliant on imported electricity
+      - { requires: power.grid_220kv, max_kw: 14000 }   # 1985: 220 kV entry (tight during 1985–86 crunch)
+      - { requires: power.shajiao_b,  max_kw: 28000 }   # 1987: Shajiao B 2×350 MW bulk supply arrives
+      - { requires: power.grid_1990,  max_kw: 64000 }   # 1990: 220 kV provincial grid reinforcement
 
 capacity:                                # the construction-capacity pool (§5.6), in crew units (organised worker-months)
   local_crew: 600                        # R9 (§5.6): the county's core; arrivals add to it. A placeholder set against the 1979 spending floor
@@ -254,7 +261,7 @@ teams:                                   # by team id (content/slice/teams.yaml)
   team.investment_corps:  { crew: 400, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R9.2: the 1982 programme's crews
   team.sez_builders:      { crew: 150, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R9: with the SEZ
   team.municipal_construction: { crew: 500, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # R13 C2: the 1983 conversion
-  team.outside_builders:  { crew: 2500, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # chapters.md §10: from 1988
+  team.outside_builders:  { crew: 6000, mobilization_months: 0, duration_months: 12, cost_per_month: 0 }   # chapters.md §10: from 1988
 
 works:                                   # R2 municipal works orders (buildings-and-construction §13.2). Placeholders taken
                                          # from the M4 templates' rates above, not sourced. Units are crew units (worker-months)
@@ -268,7 +275,7 @@ works:                                   # R2 municipal works orders (buildings-
     push:    { units: 0.75, money: 1.25 }
     all_out: { units: 0.55, money: 1.6 }
   service: { units_per_cell: 40, yuan_per_cell: 18000 }   # project.site_preparation: 10 crew × 4 months; budget_per_cell
-  retrofit_built: 1.15                    # zoning-and-redevelopment §4.2: a denser upgrade under standing buildings, times one on empty land. A guess
+  retrofit_built: 1.8                     # zoning-and-redevelopment §4.2: a denser upgrade under standing buildings, times one on empty land. A guess
   # zoning-and-redevelopment §4.3. Guesses: half of what a new factory costs (construction.cost_per_m2), the firm pays the
   # rest; fitting out shops takes less than building them (growth.build_months, 6) and must stay below it
   convert: { move_yuan_per_m2: 60, shop_months: 4 }
@@ -290,6 +297,7 @@ works:                                   # R2 municipal works orders (buildings-
     # R8c (phase1-slice §5.5): water and the one-quarter power source are no longer offered. Placeholders, not sourced
     power_substation: { units: 60, yuan: 100000, capacity: 2000, forex_usd: 10000 }   # distribution only: kW it can deliver along the roads
     power_station: { units: 720, yuan: 1500000, capacity: 6000, build_months: 24 }   # generation for the pool; 30 crew a month
+    gas_turbine: { units: 300, yuan: 2400000, capacity: 10000, forex_usd: 150000, build_months: 10, fuel_per_month: 95000 }   # mid-game oil-fired peaking plant (1989): fast build, forex + fuel cost
   facilities:
     school: { units: 160, yuan: 300000, capacity: 400, staff: 12, service_per_place_month: 0.5 }   # project.school: 20 × 8; places, staff and service
     # needs-and-mood §7. Placeholders, not sourced. Capacity is a month's visits for health, people for the rest
@@ -379,7 +387,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
     floor_m2_per_month: 6500             # m² of demand a month at order index 1 and regime factor 1; R9.1: 6000 → 8000; R10b: 4500; doubled for the job mix (m6-tuning-log.md, last section)
     min_utility_share: 0.3               # no firm builds where its area's supply would fall below this share
     regime_factor: { default: 1, regime.county_1979: 0.4 }   # by fiscal regime id: the SEZ's regime favours firms (R9.1)
-    max_backlog_m2: 40000                # R9 (b&c §13.3): no new organic firm in a zone with more floor under construction (placeholder)
+    max_backlog_m2: 250000               # R9 (b&c §13.3): no new organic firm in a zone with more floor under construction (placeholder)
   collective:                            # R10b (phase1-slice §5.13): local collectives (集体), workshop-sized, domestic sales
     archetype: organic.local_collective  # no freight entry: they sell at home by the old ways
     firm: { dorm_beds_per_job: 0.1, build_months: 4, ramp_months: 2 }
@@ -388,7 +396,7 @@ growth:                                  # R3 organic growth (buildings-and-cons
     floor_m2_per_month: 1500             # placeholder
     min_utility_share: 0.3
     regime_factor: { default: 0.6, regime.county_1979: 1 }   # strongest before the SEZ's contracting regime
-    max_backlog_m2: 40000                # counts the processing firms' floor too, so it can't be lower than theirs (placeholder)
+    max_backlog_m2: 250000               # counts the processing firms' floor too, so it can't be lower than theirs (placeholder)
   commercial:                            # R10c (phase1-slice §5.13): trading companies on commercial zones within reach
     archetype: organic.trading_company   # of a Hong Kong gateway by road
     firm: { dorm_beds_per_job: 0, build_months: 4, ramp_months: 2 }
@@ -427,11 +435,12 @@ growth:                                  # R3 organic growth (buildings-and-cons
     town:         { cost: 1.2, compensation: 1.5 }   # the town fringe; existing users move
 
 land_sale:                               # zoning-and-redevelopment §3.4: selling the use of prepared land, from December 1987
-  agreed_yuan_per_m2: 199                # ¥1.06M for 5,321.8 m² by agreement, September 1987 (phase2.land.agreed_sale.1987)
-  auction_yuan_per_m2: 611               # ¥5.25M for 8,588 m² at auction, December 1987 (phase2.land.auction_price.1987)
-  opening_yuan_per_m2: 233               # bidding opened at ¥2M for those 8,588 m² (the same claim)
+  # Scaled (~0.35x) to the game's subset-budget revenue scale while preserving exact 1987 agreed/opening/auction ratios
+  agreed_yuan_per_m2: 70                 # 1987 record ¥199/m² (phase2.land.agreed_sale.1987), scaled to subset budget
+  auction_yuan_per_m2: 214               # 1987 record ¥611/m² (phase2.land.auction_price.1987), scaled to subset budget
+  opening_yuan_per_m2: 82                # 1987 record ¥233/m² (the same claim), scaled to subset budget
   price_index: 1.55                      # works.build_years' level that month. Both prices then follow it, which is a guess
-  purse_share: 0.0065                    # the three 1987 sales' ¥23.37M (phase2.land.sales_total.1987) over the SEZ's 1987 output (phase2.gdp.sez.total.1987)
+  purse_share: 0.0023                    # 1987 record 0.0065 (phase2.land.sales_total.1987 / SEZ GDP), scaled to subset budget
   max_hectares: 5                        # the largest of the three was 4.6 ha (phase2.land.tender_sale.1987)
   # From here on every number is a guess
   relist_months: 12
@@ -467,7 +476,7 @@ events:                                  # by event id (content/slice/events.yam
   event.fire: { cost: 80000, scrutiny: 8 }
   event.escapes: { cost: 40000, scrutiny: 6 }        # patrols, or the province hears of it
   event.petition: { cost: 100000, scrutiny: 6 }      # top up the compensation, or let it go up the line
-  event.review_budget: { service_budget: 0.8, trim_months: 10, standing: -6, reserve_months: 6, scrutiny: -12, months: 4 }   # R20 (§5.9): trim or protect before the annual review
+  event.review_budget: { service_budget: 0.8, trim_months: 10, balanced_service: 0.95, balanced_reserve: 2, standing: -6, reserve_months: 6, scrutiny: -12, months: 4 }   # R20 (§5.9): service and reserve choices before the annual review
   # R9 (§5.8, revision plan §4.4): timed modifiers. Placeholders (design_note): the record's text states the political
   # fact, never these numbers. A factor field is named by its target (or the effect's factor:), the length by months:
   news.1981q4.chenyun: { investor_rate: 0.9, months: 6 }
@@ -494,7 +503,7 @@ events:                                  # by event id (content/slice/events.yam
   news.1986q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1987q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
   news.1988q1.wages: { wage_drift: 1.028, output_drift: 1.028, months: 12 }
-  news.1988q1.coastal: { firm_demand: 2, months: 46 }   # chapters.md §10: to the end of 1991. A guess
+  news.1988q1.coastal: { firm_demand: 5.5, months: 46 }   # chapters.md §10: to the end of 1991. A guess
   news.1989q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1990q1.wages: { wage_drift: 1.009, output_drift: 1.009, months: 12 }
   news.1991q1.wages: { wage_drift: 1.013, output_drift: 1.013, months: 12 }

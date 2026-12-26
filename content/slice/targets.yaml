@@ -21,7 +21,8 @@
     - { indicator: exports_usd, weight: 2, floor: 0, target: 5900000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 2600 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 3 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.1 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.3
@@ -30,7 +31,8 @@
     - { indicator: exports_usd, weight: 2, floor: 0, target: 23000000 }
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 2300000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 8700 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.1 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.4
@@ -39,7 +41,8 @@
     - { indicator: exports_usd, weight: 2, floor: 0, target: 54000000 }
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 5400000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 19000 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.1 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.5
@@ -49,7 +52,8 @@
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 9400000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 28500 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.1 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.1 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 # chapters.md §3: the second chapter's reviews, 1984 to 1987, on the same scale of guesses. Money figures are in the
@@ -63,7 +67,8 @@
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 18500000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 39000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.12 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.12 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.7
@@ -73,7 +78,8 @@
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 23500000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 41000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.8
@@ -83,7 +89,8 @@
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 33000000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 60000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.9
@@ -93,47 +100,52 @@
     - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 43000000 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 64000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
-# chapters.md §10: the third chapter's reviews, 1988 to 1991, the same five measures.
+# chapters.md §10: the third chapter's reviews, 1988 to 1991, score coverage in place of forex earned. The thresholds are design guesses.
 
 - id: review.10
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 565000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 56500000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 75000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.11
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 800000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 80000000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 95000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.12
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 1060000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 106000000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 110000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []
 
 - id: review.13
   lightweight: false
   indicators:
     - { indicator: exports_usd, weight: 2, floor: 0, target: 1240000000 }
-    - { indicator: forex_earned_usd, weight: 1, floor: 0, target: 124000000 }
+    - { indicator: recurring_coverage, weight: 1, floor: 0.85, target: 1 }
     - { indicator: foreign_firm_jobs, weight: 2, floor: 0, target: 110000 }
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
-    - { indicator: order_check, weight: 1, floor: 0.5, target: 0.15 }
+    - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
+    - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
   claims: []

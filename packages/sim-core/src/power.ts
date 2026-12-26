@@ -7,7 +7,8 @@
  */
 import type { SliceParams } from './params.js';
 import type { GameState, PlayerAction } from './state.js';
-import { addObligation } from './fiscal.js';
+import { addObligation, cityPrices, obligationDue } from './fiscal.js';
+import { isPowerStation } from './works.js';
 import type { YM } from './ym.js';
 import { SimValidationError } from './validation.js';
 
@@ -48,7 +49,7 @@ export interface PowerPool { local: number; imported: number; stations: number; 
 export function powerPool(s: GameState): PowerPool {
   const local = s.areas.reduce((n, a) => n + a.utilities.powerCap, 0);
   const imported = importedKw(s).arrived;
-  const stations = s.structures.reduce((n, x) => n + (x.kind === 'power_station' ? x.capacity : 0), 0);
+  const stations = s.structures.reduce((n, x) => n + (isPowerStation(x.kind) ? x.capacity : 0), 0);
   return { local, imported, stations, total: local + imported + stations };
 }
 
@@ -84,22 +85,86 @@ export function poolFactor(take: ReadonlyMap<number, number>, pool: number): num
   return sum > pool ? Math.max(0, pool) / sum : 1;
 }
 
+/** The current power-import line limit in kW: base `max_kw` raised by any unlocked grid-expansion tiers. */
+export function powerImportMaxKw(s: GameState, p: SliceParams): number {
+  const I = p.fiscal.power_import;
+  let max = I.max_kw;
+  for (const t of I.tiers ?? []) if (s.events.unlocked.includes(t.requires) && t.max_kw > max) max = t.max_kw;
+  return max;
+}
+
 /**
  * `buy_power { kw }` (§5.6): a city purchase, arriving after `lead_months`, owing `kw × yuan_per_kw_month` a month
- * from then as a permanent `service` obligation. Refused past `max_kw`, counting purchases still on order. An old
- * action's `area` is ignored: purchased power is the city's.
+ * from then as a permanent `service` obligation indexed to city prices. Refused past the active line limit
+ * (`powerImportMaxKw`), counting purchases still on order. An old action's `area` is ignored: purchased power is the city's.
  */
 export function buyPower(s: GameState, p: SliceParams, a: PlayerAction & { type: 'buy_power' }): void {
   const I = p.fiscal.power_import;
   if (!Number.isInteger(a.kw) || a.kw <= 0) throw new Error('buy_power needs a whole kw > 0');
+  const maxKw = powerImportMaxKw(s, p);
   const { arrived, pending } = importedKw(s);
-  if (arrived + pending + a.kw > I.max_kw) {
+  if (arrived + pending + a.kw > maxKw) {
     throw new SimValidationError('power_import_cap',
-      `the line carries at most ${I.max_kw} kW; ${arrived + pending} kW is bought or on order`,
-      { max: I.max_kw, used: arrived + pending });
+      `the line carries at most ${maxKw} kW; ${arrived + pending} kW is bought or on order`,
+      { max: maxKw, used: arrived + pending });
   }
   const from = s.date + I.lead_months;
   s.power = { purchases: [...s.power.purchases, { kw: a.kw, from }] };
-  const perMonth = Math.round(a.kw * I.yuan_per_kw_month);
-  if (perMonth > 0) addObligation(s, { kind: 'service', perMonth, index: 'none', from, createdBy: 'power_import' });
+  const px = cityPrices(s);
+  const perMonth = Math.round(a.kw * I.yuan_per_kw_month * px);
+  if (perMonth > 0) addObligation(s, { kind: 'service', perMonth, index: 'prices', baseWage: px, from, createdBy: 'power_import' });
+}
+
+export interface AutoPowerQuote {
+  gapKw: number;
+  roomKw: number;
+  existingCostMonth: number;
+  budgetCapMonth: number;
+  buyKw: number;
+  status: 'covered' | 'buying' | 'at_cap' | 'budget_capped';
+}
+
+/** Trailing average monthly revenue (up to 3 months), for budget-cap checks. */
+function trailingMonthlyRevenue(s: GameState): number {
+  const rev = s.history.revenue.slice(-3);
+  return rev.length ? rev.reduce((a, b) => a + b, 0) / rev.length : 0;
+}
+
+/** Pure quote of what the auto-buy power standing policy would order this month. */
+export function autoPowerQuote(s: GameState, p: SliceParams, monthlyRevenue?: number): AutoPowerQuote {
+  const I = p.fiscal.power_import;
+  const imp = importedKw(s);
+  const pool = powerPool(s).total + imp.pending;
+  const sited = s.firms.reduce((n, f) => n + f.powerKw, 0);
+  const gapKw = Math.max(0, Math.ceil(sited - pool));
+  const roomKw = Math.max(0, powerImportMaxKw(s, p) - (imp.arrived + imp.pending));
+  const share = s.policy.autoPower?.maxBudgetShare ?? 0.15;
+  const rev = monthlyRevenue ?? trailingMonthlyRevenue(s);
+  const budgetCapMonth = Math.round(rev * share);
+  let existingCostMonth = 0;
+  for (const o of s.fiscal.obligations) {
+    if (o.createdBy === 'power_import' && (o.until === undefined || o.until >= s.date)) {
+      existingCostMonth += obligationDue(o, s);
+    }
+  }
+  if (gapKw <= 0) return { gapKw: 0, roomKw, existingCostMonth, budgetCapMonth, buyKw: 0, status: 'covered' };
+  if (roomKw <= 0) return { gapKw, roomKw: 0, existingCostMonth, budgetCapMonth, buyKw: 0, status: 'at_cap' };
+  const rawWant = roomKw < 500 ? roomKw : Math.min(roomKw, Math.ceil(gapKw / 500) * 500);
+  const unitCost = I.yuan_per_kw_month * cityPrices(s);
+  const remainingBudget = Math.max(0, budgetCapMonth - existingCostMonth);
+  let budgetKw = unitCost > 0 ? Math.floor(remainingBudget / unitCost) : rawWant;
+  if (budgetKw >= 500) budgetKw = Math.floor(budgetKw / 500) * 500;
+  else if (budgetKw >= 100) budgetKw = Math.floor(budgetKw / 100) * 100;
+  else budgetKw = 0;
+  const buyKw = Math.min(rawWant, budgetKw);
+  return { gapKw, roomKw, existingCostMonth, budgetCapMonth, buyKw, status: buyKw > 0 ? 'buying' : 'budget_capped' };
+}
+
+/** Monthly standing policy hook: auto-purchase imported power to cover a deficit within ceiling and budget share. */
+export function autoBuyPower(s: GameState, p: SliceParams, monthlyRevenue: number): number {
+  if (!s.policy.autoPower?.enabled) return 0;
+  const q = autoPowerQuote(s, p, monthlyRevenue);
+  if (q.buyKw <= 0) return 0;
+  buyPower(s, p, { type: 'buy_power', kw: q.buyKw });
+  return q.buyKw;
 }

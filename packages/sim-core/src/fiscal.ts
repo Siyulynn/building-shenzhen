@@ -88,6 +88,13 @@ export interface Regime {
   /** R11a (§5.14): the state bank's construction credit, by dated entry; the first entry opens the line. */
   credit: { from: YM; limitRevenueMultiple: number; bankLoanShareMax: number; rateMonth: number; graceMonths: number; termMonths: number }[];
   grantSchedule: { from: YM; factor: number }[];
+  /** Optional dated retention share on customs duties; absent falls back to params.trade.customs.local_share. */
+  customsLocalShare?: { from: YM; share: number }[];
+  officeSanitationFrom?: YM;
+  /** Optional dated multiplier on municipal baseline obligations as city service scope expands; absent = 1. */
+  baselineScale?: { from: YM; factor: number }[];
+  /** Optional dated per-pupil municipal education baseline (yuan/pupil/month at opening prices); absent = 0. */
+  schoolPerPupil?: { from: YM; perPupilMonth: number }[];
 }
 export interface ProjectTemplate { id: string; name: LocalizedString; kind: ProjectKind; target: 'area' | 'zone'; area?: number }   // area: a crossing's only place
 /** eventOnly: contracted only by an event (§5.8), never by the player's contract_team. */
@@ -143,8 +150,30 @@ export function compileFiscal(raw: { regimes: unknown; projects: unknown; teams:
       return { limitRevenueMultiple: e.limit_revenue_multiple as number, bankLoanShareMax: e.bank_loan_share_max as number,
         rateMonth: e.rate_month as number, graceMonths: e.grace_months as number, termMonths: e.term_months as number };
     });
+    const customsLocalShare = r.customs_local_share !== undefined
+      ? dated(r.customs_local_share, r.id, 'customs_local_share', (e) => {
+          if (!(e.share >= 0 && e.share <= 1)) throw new Error(`${r.id}: customs_local_share share must be in [0, 1]`);
+          return { share: e.share as number };
+        })
+      : undefined;
+    const baselineScale = r.baseline_scale !== undefined
+      ? dated(r.baseline_scale, r.id, 'baseline_scale', (e) => {
+          if (!(e.factor > 0)) throw new Error(`${r.id}: baseline_scale factor must be > 0`);
+          return { factor: e.factor as number };
+        })
+      : undefined;
+    const schoolPerPupil = r.school_per_pupil !== undefined
+      ? dated(r.school_per_pupil, r.id, 'school_per_pupil', (e) => {
+          if (!(e.per_pupil_month >= 0)) throw new Error(`${r.id}: school_per_pupil per_pupil_month must be >= 0`);
+          return { perPupilMonth: e.per_pupil_month as number };
+        })
+      : undefined;
     return { id: r.id, name: nameOf(r, r.id), tax: { value_added_rate: { ...rates }, local_share: r.tax.local_share },
-      landFee, landForRecurring: r.land_for_recurring, credit, grantSchedule };
+      landFee, landForRecurring: r.land_for_recurring, credit, grantSchedule,
+      ...(customsLocalShare ? { customsLocalShare } : {}),
+      ...(r.office_sanitation_from !== undefined ? { officeSanitationFrom: parseYM(String(r.office_sanitation_from)) } : {}),
+      ...(baselineScale ? { baselineScale } : {}),
+      ...(schoolPerPupil ? { schoolPerPupil } : {}) };
   });
   if (!regimes.some((r) => r.id === p.fiscal.start_regime)) throw new Error(`params: fiscal.start_regime ${p.fiscal.start_regime} is not a regime`);
   const projects = list(raw.projects, 'projects').map((r): ProjectTemplate => {
@@ -224,6 +253,12 @@ export function scheduleAt<T extends { from: YM }>(sched: readonly T[], t: YM, g
 }
 export const grantFactor = (r: Regime, t: YM) => scheduleAt(r.grantSchedule, t, (e) => e.factor);
 export const landFeeRate = (r: Regime, t: YM) => scheduleAt(r.landFee, t, (e) => e.perM2Year);
+export const customsLocalShare = (r: Regime, t: YM, fallback: number) =>
+  r.customsLocalShare?.length ? scheduleAt(r.customsLocalShare, t, (e) => e.share) : fallback;
+export const baselineScaleAt = (r: Regime | undefined, t: YM) =>
+  r?.baselineScale?.length ? scheduleAt(r.baselineScale, t, (e) => e.factor) : 1;
+export const schoolPerPupilAt = (r: Regime | undefined, t: YM) =>
+  r?.schoolPerPupil?.length ? scheduleAt(r.schoolPerPupil, t, (e) => e.perPupilMonth) : 0;
 /** R11a (§5.14): the construction-credit entry in force in month t, or undefined before the line opens. */
 export function creditAt(r: Regime, t: YM) {
   let v: Regime['credit'][number] | undefined;
@@ -243,6 +278,9 @@ export function buildPrices(s: GameState, w: WorksParams | undefined): number {
   for (const y of w?.build_years ?? []) k *= Math.pow(y.building, Math.max(0, Math.min(12, s.date - y.from)) / 12);
   return k;
 }
+export const cityFlatCostPerM2 = (s: GameState, p: SliceParams) =>
+  p.construction.cost_per_m2.state_flats * buildPrices(s, p.works);
+
 export function obligationDue(o: Obligation, s: GameState): number {
   if (o.index === 'prices' && o.baseWage) return Math.round(o.perMonth * cityPrices(s) / o.baseWage);
   if (o.index === 'wages' && o.baseWage) return Math.round(o.perMonth * s.labour.wage.state / o.baseWage);
@@ -348,6 +386,32 @@ export function drawConstructionCredit(s: GameState, p: SliceParams, fc: FiscalC
   takeConstructionLoan(s, n, creditAt(regimeOf(s, fc), s.date)!);
   return n;
 }
+/** Cash flows and bills due, inclusive. The ledger is chronological. Loan schedules retain the closed months after prepayment. */
+export function fiscalFlows(s: GameState, from: YM, to: YM) {
+  const projects = { general: 0, land: 0, debt: 0 };
+  let shortBorrowing = 0, constructionBorrowing = 0, prepaid = 0;
+  const { ledger, loans, obligations } = s.fiscal;
+  for (let i = ledger.length - 1; i >= 0; i--) {
+    const e = ledger[i]!;
+    if (e.date < from) break;
+    if (e.date > to || e.account === 'forex') continue;
+    if (e.type === 'project') projects[e.account] -= e.amount;
+    if (e.type !== 'loan') continue;
+    if (e.amount < 0) prepaid -= e.amount;
+    else if (e.account === 'debt') constructionBorrowing += e.amount;
+    else shortBorrowing += e.amount;
+  }
+  let principalDue = 0, interestDue = 0, arrearsDue = 0;
+  for (const loan of loans) for (const month of loan.schedule) if (month.date >= from && month.date <= to) {
+    principalDue += month.principal;
+    interestDue += month.interest;
+  }
+  // Arrears are reissued as one-month bills until paid.
+  for (const o of obligations) if (o.kind === 'arrears' && o.from >= from && o.from <= to) arrearsDue += o.perMonth;
+  return { projects, projectSpend: projects.general + projects.land + projects.debt,
+    shortBorrowing, constructionBorrowing, prepaid, principalDue, interestDue, arrearsDue };
+}
+
 /** R11a (§5.14): the bank's share of capital construction is the credit line's own draws against the window's project
  *  payments; the briefing loan is reported apart, since the statistics' bank loans are the line's years, not the beat's.
  *  A draw may land before its work is paid, so the share is capped at 1. */
@@ -370,14 +434,24 @@ export function constructionFinance(s: GameState, from: YM, to: YM):
 
 const last = (a: readonly number[]) => (a.length ? a[a.length - 1]! : 0);
 /** The baselines due this month (fiscal §6.1, §5.6): the county's own spending, per head and per m² of completed floor. */
-export function baselineDue(s: GameState, p: SliceParams): number {
+export function baselineDue(s: GameState, p: SliceParams, r?: Regime): number {
   const F = p.fiscal;
-  let resident = 0, present = 0, floor = 0;
-  for (const g of s.pops) { resident += g.stayedSixMonths; present += g.present; }
-  for (const b of s.blocks) for (const c of b.cohorts) if (c.stage === 'completed' && c.archetype !== 'office') floor += c.m2;   // offices see to their own cleaning
+  const scale = baselineScaleAt(r, s.date);
+  const offices = r?.officeSanitationFrom !== undefined && s.date >= r.officeSanitationFrom;
+  const perPupil = F.school_per_pupil_month ?? schoolPerPupilAt(r, s.date);
+  let resident = 0, present = 0, pupils = 0, floor = 0;
+  for (const g of s.pops) {
+    resident += g.stayedSixMonths;
+    present += g.present;
+    if (perPupil > 0 && g.registration === 'local') pupils += g.pupils ?? Math.floor(g.size * (p.households?.pupils[g.kind] ?? 0));
+  }
+  for (const b of s.blocks) for (const c of b.cohorts) {
+    if (c.stage === 'completed' && (offices || c.archetype !== 'office')) floor += c.m2;
+  }
   // chapters.md §4: from the dated years on, the city's own staff and supplies cost more as pay does
   return Math.round((F.county_base_obligations_per_month + F.admin_per_resident_month * resident
-    + F.police_per_present_month * present + F.sanitation_per_m2_month * floor) * cityPrices(s));
+    + F.police_per_present_month * present + F.sanitation_per_m2_month * floor
+    + perPupil * pupils) * cityPrices(s) * scale);
 }
 /**
  * general is drawn for projects only down to reserve_months × last month's obligations due (§5.6); in the first
@@ -603,10 +677,10 @@ export interface FiscalViews {
 }
 
 /** The player's views (§5.6, fiscal §7): pure, from the state and last month's series. */
-export function fiscalViews(s: GameState, p: SliceParams): FiscalViews {
+export function fiscalViews(s: GameState, p: SliceParams, fc?: FiscalContent): FiscalViews {
   const revenue = last(s.history.revenue), due = last(s.history.obligationsDue);
   const f = projectFunds(s, p), unspent = unspentCommitments(s);
-  const byKind = { baseline: baselineDue(s, p), debt_service: s.fiscal.loans.reduce((a, l) => a + debtServiceAt(l, s.date), 0),
+  const byKind = { baseline: baselineDue(s, p, fc ? regimeOf(s, fc) : undefined), debt_service: s.fiscal.loans.reduce((a, l) => a + debtServiceAt(l, s.date), 0),
     payroll: 0, service: 0, maintenance: 0, transfer: 0, arrears: 0, compensation: 0 };
   for (const o of s.fiscal.obligations) if (isLive(o, s.date)) byKind[o.kind] += obligationDue(o, s);
   return {
