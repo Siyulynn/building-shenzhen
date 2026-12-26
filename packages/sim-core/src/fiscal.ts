@@ -387,6 +387,20 @@ export function drawConstructionCredit(s: GameState, p: SliceParams, fc: FiscalC
   takeConstructionLoan(s, n, creditAt(regimeOf(s, fc), s.date)!);
   return n;
 }
+/** Works paid with land-sale money, inclusive: what the land account paid for once its opening money and fees had run out. */
+export function saleWorks(s: GameState, from: YM, to: YM): number {
+  const land = s.fiscal.ledger.filter((e) => e.account === 'land');
+  let other = s.fiscal.balances.land - land.reduce((n, e) => n + e.amount, 0), paid = 0;
+  for (const e of land) {
+    if (e.type === 'land_sale') continue;
+    if (e.amount >= 0) { other += e.amount; continue; }
+    const sale = Math.max(0, -e.amount - Math.max(0, other));
+    other -= -e.amount - sale;
+    if (e.type === 'project' && e.date >= from && e.date <= to) paid += sale;
+  }
+  return paid;
+}
+
 /** Cash flows and bills due, inclusive. The ledger is chronological. Loan schedules retain the closed months after prepayment. */
 export function fiscalFlows(s: GameState, from: YM, to: YM) {
   const projects = { general: 0, land: 0, debt: 0 };
