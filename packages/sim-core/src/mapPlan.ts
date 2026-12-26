@@ -5,6 +5,7 @@
  * state, the plan and the content, and every action is checked before it is given, so a policy never throws.
  * R9 (§5.9): an action whose tool gate is locked (§5.8) is held back until it opens, at no cost to the turn's money.
  */
+import { heldCells } from './neighbours.js';
 import { buildPrices, cityPrices, contractLive, constructionCreditRoom, liveProject, moneyForProjects } from './fiscal.js';
 import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type FacilityType, type RoadClass, type SliceParams } from './params.js';
 import { roadClasses } from './freight.js';
@@ -188,7 +189,7 @@ export const gateAllows = (s: GameState, tick: TickContent, a: PlayerAction): bo
  */
 export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later = false): PlayerAction[] {
   const prot = openingProtectedCells(tick.landmarks);
-  const taken = new Set([...s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)), ...prot,
+  const taken = new Set([...s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)), ...prot, ...heldCells(s),
     ...plan.roads.flatMap((r) => pathCells(s.grid.width, r) ?? [])]);
   const out: PlayerAction[] = [];
   /** §13.4: with `zone_roads`, a zone's cells and the free road cells (standing, queued or planned) beside them. */
@@ -227,7 +228,7 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
     if (later && !dated) {
       if ('template' in z || !gated(z.use)) continue;
       const same = (x: ZonePlan) => !('template' in x) && !isDesign(x) && x.use === z.use && x.area === z.area;
-      if (s.zones.filter((x) => x.use === z.use && x.area === z.area).length >= plan.zones.slice(0, i + 1).filter(same).length) continue;
+      if (s.zones.filter((x) => x.use === z.use && x.area === z.area && !x.owner).length >= plan.zones.slice(0, i + 1).filter(same).length) continue;
     }
     let a: PlayerAction & { type: 'create_zone' };
     if ('template' in z) {
@@ -342,7 +343,7 @@ function structureSite(s: GameState, tick: TickContent, zoneCells: ReadonlySet<n
   const works = new Set(s.cellWorks.map((x) => x.cell));
   const feet = new Set([...s.structures.map((x) => x.cell), ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
   const playable = (c: number) => s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c));
-  const prot = new Set([...openingProtectedCells(tick.landmarks), ...cellsOfRuns(s.parkLand ?? [], s.grid),
+  const prot = new Set([...openingProtectedCells(tick.landmarks), ...cellsOfRuns(s.parkLand ?? [], s.grid), ...heldCells(s),
     ...s.zones.flatMap((z) => (z.protected ? cellsOfRuns(z.runs, s.grid) : []))]), rail = railwayCells(tick.network);
   let best: [number, number] | undefined, top = -Infinity;
   for (const r of [...new Set([...roads, ...(extraRoads ?? [])])].sort((a, b) => a - b)) {
@@ -523,7 +524,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       k++;
     }
     importNeed = Math.min(importNeed, networks.reduce((n, g) => n + Math.min(g.capacity, g.demand + U.headroom_jobs * per.power_kw_per_job), powerPool(s).local));
-  } else for (const z of s.zones.filter((x) => x.use === 'industrial' || x.use === 'commercial')) {
+  } else for (const z of s.zones.filter((x) => !x.owner && (x.use === 'industrial' || x.use === 'commercial'))) {
     if (!per || !subOpen) break;
     const a = s.areas.find((x) => x.id === z.area)!;
     const zoneCells = new Set(cellsOfRuns(z.runs, s.grid));
@@ -721,7 +722,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
           slots--;
         }
       } else {
-        const candidates = s.zones.filter((z) => z.use === 'industrial' || z.use === 'residential' || z.use === 'commercial')
+        const candidates = s.zones.filter((z) => !z.owner && (z.use === 'industrial' || z.use === 'residential' || z.use === 'commercial'))
           .map((z) => ({ z, room: zoneRoomM2(s, z, dev.get(z.id) ?? 0, p.growth!), todo: cellsOfRuns(z.runs, s.grid).filter(ok) }))
           .filter((x) => x.todo.length > 0 && x.room < plan.room_ahead_m2)
           // R10c (§5.13): a plan may put the zone with the fewest cells left first on equal room
@@ -752,7 +753,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     const sp = W.facilities[facility];
     if (!sp || placements.filter((x) => x.kind === 'facility' && x.facility === facility).length >= k) continue;
     if (!gateAllows(s, tick, { type: 'place_structure', kind: 'facility', facility, cell: [0, 0], attach: [0, 0] })) break;
-    const z = s.zones.find((x) => x.area === area);
+    const z = s.zones.find((x) => x.area === area && !x.owner);
     if (!z || sp.yuan > money + credit || (sp.forex_usd ?? 0) > forex) break;
     // the first free cell beside the zone is where a power source would go: leave it, or a clinic there could block the power
     const zoneCells = new Set(cellsOfRuns(z.runs, s.grid)), kept = structureSite(s, tick, zoneCells, used);

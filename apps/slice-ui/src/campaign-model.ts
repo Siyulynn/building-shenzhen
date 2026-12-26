@@ -522,6 +522,18 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
       for (const side of [-1, 1]) pen.line('#8e3029', [x - 23, z + side * 23], [x + 23, z - side * 23], 4, .7);
     }
   }
+  // semi-independent-zones.md §7: somebody else's land is striped on the ground, and its dashed edge shows through roofs
+  for (const n of sc.neighbours) {
+    for (const cell of n.cells) if (cells.has(cell)) {
+      const [x, z] = centre(sc, cell);
+      if (!behindRidge(x, z)) wash.line('#563468', [x - 50, z + 50], [x + 50, z - 50], 11, .42);
+    }
+    for (const { cell, a, b } of n.edges) if (cells.has(cell)) {
+      const from = planToWorld(a, size), to = planToWorld(b, size), at = (t: number): Pair => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+      pen.line('#f3ecd8', at(.2), at(.8), 9, .8);
+      pen.line('#563468', at(.2), at(.8), 5);
+    }
+  }
   function progress(cell: number, fraction: number, order?: WorksOrder) {
     if (!cells.has(cell)) return;
     const [x, z] = centre(sc, cell);

@@ -44,7 +44,7 @@ function run(policy: DecisionPolicy, months: number, steps = STEPS, s0 = fresh()
 function eventsWith(change: (r: Record<string, any>) => void, p: SliceParams = params) {
   const raw = rawEvents();
   for (const r of raw) change(r);
-  return compileEvents(raw, p, investors, fiscal, slice.tick.landmarks);
+  return compileEvents(raw, p, investors, fiscal, slice.tick.landmarks, slice.tick.neighbours);
 }
 
 describe('M5b: quarterly turns through the whole slice', () => {

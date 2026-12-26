@@ -14,7 +14,7 @@ import {
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, type SettlingCell, groundAt, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
-  areaGrid, parkCells,
+  areaGrid, parkCells, holderOf, previewWorks, applyWorksAction, type RoadClass,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
 import * as S from './strings.js';
@@ -143,8 +143,12 @@ const named = <T extends { id: string; name: L }>(xs: readonly T[] | undefined, 
  * R13 A3: a refused action in the player's language. The code names the refusal; when the refusal is about a cell the
  * site is put in front (`Area (x,y): …`), and a land-cover class or a pair of numbers is appended. No raw `cell 123`.
  */
-export function formatValidationError(s: GameState, code: ValidationCode, meta?: ValidationMeta): L {
+export function formatValidationError(s: GameState, code: ValidationCode, meta?: ValidationMeta, slice?: Slice): L {
   const base = S.VALIDATION_ERROR[code];
+  if (code === 'held_by_neighbour' && meta?.neighbour !== undefined && slice) {
+    const by = neighbourLabel(slice, meta.neighbour);
+    return { zh: `${by.zh}${S.NEIGHBOUR.refused.zh}`, en: `${by.en} ${S.NEIGHBOUR.refused.en}` };
+  }
   if (code === 'gate_locked' && meta?.gateNameZh !== undefined && meta.gateNameEn !== undefined
     && meta.openerNameZh !== undefined && meta.openerNameEn !== undefined) {
     return { zh: `${meta.gateNameZh}尚未开放：随${meta.openerNameZh}开放`,
@@ -379,9 +383,36 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
         ...(yuanCost !== undefined ? [lv(B.cost!, yuan(yuanCost))] : [])];
     }
     case 'open_area': return [then(B.opensArea!, slice.init.areas.areas.find((a) => a.id === e.area)?.name ?? raw(`${e.area}`))];
+    // semi-independent-zones.md §3: when it starts and how fast, what the public road costs, and what a city's word is worth
+    case 'neighbour_starts': {
+      const N = p.neighbours?.[e.neighbour], def = slice.tick.neighbours?.find((x) => x.id === e.neighbour);
+      if (!N || !def) return [];
+      const wait = N.start_months + (e.public_road ? N.public_road_months : 0);
+      const starts: L = { zh: `${S.NEIGHBOUR.startsIn.zh}${wait}${B.months!.zh}`, en: `${S.NEIGHBOUR.startsIn.en} ${wait} ${wait === 1 ? 'month' : B.months!.en}` };
+      if (!e.public_road) return [starts];
+      return [starts, { zh: `${S.NEIGHBOUR.faster.zh} ×${N.public_road_pace}`, en: `${S.NEIGHBOUR.faster.en} ×${N.public_road_pace}` },
+        ...(s ? publicRoadCost(s, slice, def.publicRoad) : [])];
+    }
+    case 'neighbour_backed': {
+      const V = p.neighbours?.[e.neighbour]?.visitors;
+      return V ? [{ zh: `${S.NEIGHBOUR.visitors.zh} ×${V.backed}`, en: `${S.NEIGHBOUR.visitors.en} ×${V.backed}` }] : [];
+    }
+    case 'neighbour_joins': case 'neighbour_opens': return [];  // the card's own words say it
     case 'buy_power': return [lv(B.buyPower!, `${num(n.kw ?? 0)} kW`)];
     default: { const never: never = e; return never; }
   }
+}
+
+/** What the public road through a neighbour would cost the city today, as an order badge. */
+function publicRoadCost(s: GameState, slice: Slice, road: { path: [number, number][]; class: RoadClass }): L[] {
+  const works = cityWorks(s, slice);
+  if (!works) return [];
+  try {
+    const q = previewWorks(s, works, [{ type: 'build_road', path: road.path, class: road.class }], (c, a) => applyWorksAction(c, {
+      params: slice.params, works, network: slice.startNetwork, buildable: slice.tick.buildable, landcover: slice.tick.landcover,
+    }, a));
+    return q.ok ? [lv(S.BADGE.cost!, yuan(q.orders.reduce((n, o) => n + o.budget, 0)))] : [];
+  } catch { return []; }
 }
 
 /**
@@ -1032,7 +1063,7 @@ export function shareColor(v: number): RGBA {
 export const RUNG_COLOR: Readonly<Record<Rung, RGBA>> = {
   unbuildable: [70, 55, 50, 210], unzoned: [0, 0, 0, 0], not_queued: [150, 150, 150, 200], waiting: [220, 30, 40, 230],
   no_frontage: [190, 0, 150, 230], servicing: [30, 80, 220, 225], settling: [150, 110, 60, 225], utility: [255, 130, 0, 235], low_demand: [150, 80, 220, 225],
-  building: [0, 150, 170, 225], active: [0, 150, 70, 225],
+  self_run: [86, 52, 104, 215], building: [0, 150, 170, 225], active: [0, 150, 70, 225],
 };
 
 /** The area (playable or card-only) a cell belongs to, or 0. */
@@ -1104,7 +1135,7 @@ export function readinessView(s: GameState, slice: Slice, before?: GameState) {
 export const LOW = 1 / 3;
 type GrowthUse = 'industrial' | 'commercial' | 'residential';
 export const isGrowthUse = (u: string): u is GrowthUse => u === 'industrial' || u === 'commercial' || u === 'residential';
-const isOpenFirm = (f: GameState['firms'][number], date: number) => f.opens !== undefined && date >= f.opens;
+export const isOpenFirm = (f: GameState['firms'][number], date: number) => f.opens !== undefined && date >= f.opens;
 function inSorted(sorted: ArrayLike<number>, v: number): boolean {
   let lo = 0, hi = sorted.length - 1;
   while (lo <= hi) { const m = (lo + hi) >> 1, x = sorted[m]!; if (x === v) return true; if (x < v) lo = m + 1; else hi = m - 1; }
@@ -1160,7 +1191,7 @@ export function icrCue(s: GameState, slice: Slice): Cue {
   const offer = sizeOffer(p, I.archetype, I.ownership, I.firm_jobs);
   const demand = clamp01((I.floor_m2_per_month * p.industry.order_index * orderFactor(s) * factor + s.growth.carry) / Math.max(1, offer.floorM2));
   const g = growthContent(slice);
-  const ind = s.zones.filter((z) => z.use === 'industrial');
+  const ind = s.zones.filter((z) => z.use === 'industrial' && !z.owner);
   let best = 0;
   if (ind.length) {
     for (const z of ind) best = Math.max(best, prospectiveShare(s, z.area, offer.powerKw, offer.waterM3Day,
@@ -1189,7 +1220,7 @@ export function icrCue(s: GameState, slice: Slice): Cue {
 // ---- the constraint ladder ----
 
 export const RUNGS = ['unbuildable', 'unzoned', 'not_queued', 'waiting', 'no_frontage', 'servicing', 'settling', 'utility', 'low_demand',
-  'building', 'active'] as const;
+  'self_run', 'building', 'active'] as const;
 export type Rung = (typeof RUNGS)[number];
 export interface CellConstraint { rung: Rung; why?: L }
 /** Power and water supplied share at a demanding cell, each 0..1 (§11.2 "A cell's supplied share"). R8c: water reads 1. */
@@ -1390,6 +1421,8 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   const z = k.zoneAt.get(cell);
   if (!z) {
     if (openingProtectedCells(slice.tick.landmarks).has(cell)) return { rung: 'unbuildable', why: S.T.protectedOldTown };
+    const by = holderOf(s, cell);
+    if (by) return { rung: 'self_run', why: neighbourLabel(slice, by.id) };
     return { rung: 'unzoned' };
   }
   // R13 A3: a non-growth zone (reserve) and a road cell are active even before site formation is ordered
@@ -1403,6 +1436,7 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   const settling = k.settling.get(cell);
   if (settling) return { rung: 'settling', why: raw(formatYM(settling.ready)) };
   const site = k.siteAt.get(cell);
+  if (!served && z.owner) return k.spatial.frontage.has(cell) ? { rung: 'self_run', why: neighbourLabel(slice, z.owner) } : { rung: 'no_frontage' };
   if (!served && !live && !site) return { rung: 'not_queued' };
   if (!served) {
     if (live?.waiting) return { rung: 'waiting', why: S.WAITING[live.waiting] ?? raw(live.waiting) };
@@ -1429,6 +1463,9 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
 }
 
 /** The constraint as one line: the rung's name and, if any, why. */
+/** The name of whoever runs a piece of land. */
+export const neighbourLabel = (slice: Slice, id: string): L => slice.tick.neighbours?.find((n) => n.id === id)?.name ?? raw(id);
+
 export function constraintLabel(c: CellConstraint): L {
   const r = S.RUNG[c.rung]!;
   return c.why ? cat(r, c.why, ': ') : r;
@@ -1449,6 +1486,7 @@ export function mostHeldBack(s: GameState, slice: Slice): { area: number; name: 
   const best = new Map<number, Best>();
   const k = constraintContext(s, slice);
   for (const [c, z] of [...k.zoneAt].sort((a, b) => a[0] - b[0])) {
+    if (z.owner) continue;                                  // its own developer's business: the panel says what it needs
     const con = cellConstraint(s, slice, c);
     const rank = HELD_PRIORITY.indexOf(con.rung);
     if (rank < 0) continue;
@@ -1534,8 +1572,9 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   if (ground) v.landCover = ground;
   if (z) { v.zone = zoneName(s, slice, z.id); v.use = (z.housing === 'family' ? S.HOUSING_FOR.family : S.LAND_USE[z.use]) ?? raw(z.use); }
   if (z?.protected) {
-    const label = z.use === 'civic' ? S.T.protectedCivic : S.T.protectedPark;
-    v.protected = label; v.stage = label;
+    const label = z.owner ? cat(S.NEIGHBOUR.heldBy, neighbourLabel(slice, z.owner), ' ') : z.use === 'civic' ? S.T.protectedCivic : S.T.protectedPark;
+    v.protected = label;
+    if (!z.owner) v.stage = label;
   } else if (openingProtectedCells(slice.tick.landmarks).has(cell)) {
     v.protected = S.T.protectedOldTown;
     if (!z && !w) v.stage = S.T.protectedOldTown;
@@ -1855,6 +1894,7 @@ export function areaStatus(s: GameState, slice: Slice): AreaStatus[] {
     let rank = Infinity, con: CellConstraint | undefined, cells = 0;
     for (const [c] of k.zoneAt) {
       if (playableAreaOf(s, c) !== a.id) continue;
+      if (k.zoneAt.get(c)?.owner) continue;
       const x = cellConstraint(s, slice, c), r = HELD_PRIORITY.indexOf(x.rung);
       if (r < 0) continue;
       if (r < rank) { rank = r; con = x; cells = 1; } else if (r === rank) cells++;

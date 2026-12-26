@@ -26,7 +26,7 @@ export function spareLand(sc: Scene, slice: Slice, city: LiveCity, noise: (x: nu
     const zone = zones.get(cell);
     if (zone) {
       // Formed ground still waiting for its buildings holds the materials for them.
-      if (formed.has(cell) && !zone.protected && zone.use !== 'reserve' && zone.use !== 'park') out.set(cell, 'yard');
+      if (formed.has(cell) && (!zone.protected || zone.owner) && zone.use !== 'reserve' && zone.use !== 'park') out.set(cell, 'yard');
       continue;
     }
     const kind = landCoverAt(cover, cell);

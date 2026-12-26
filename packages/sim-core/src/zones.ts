@@ -4,6 +4,7 @@
  * scale takes its name. Names are labels: nothing in the economy reads them.
  */
 import { HIGH_INTENSITY_KEY, HOUSING_FOR, INTENSITIES, LAND_USES, type HousingFor, type Intensity, type LandUse } from './enums.js';
+import { heldCells, holderOf } from './neighbours.js';
 import type { SliceParams } from './params.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction, Zone } from './state.js';
 import type { TickContext } from './step.js';
@@ -62,8 +63,9 @@ export function playableAreaOf(s: GameState, cell: number): number {
 /** The landscaped park cells (zoning-and-redevelopment §3.3), whatever is planned there. */
 export const parkCells = (s: GameState): Set<number> => new Set(cellsOfRuns(s.parkLand ?? [], s.grid));
 
+/** Cells a zone can't take: other zones', and land somebody else holds. */
 function zonedCells(s: GameState, except?: number): Set<number> {
-  const taken = new Set<number>();
+  const taken = heldCells(s);
   for (const z of s.zones) if (z.id !== except) for (const c of cellsOfRuns(z.runs, s.grid)) taken.add(c);
   return taken;
 }
@@ -99,6 +101,7 @@ function checkPlayerUse(use: LandUse): LandUse {
 
 /** A zone a player action may change: a designated (protected) site may not be edited, removed or renamed (§5.3). */
 function checkMutable(z: Zone, what: string): void {
+  if (z.owner) throw new SimValidationError('held_by_neighbour', `zone ${z.id} is run by ${z.owner}: it cannot ${what}`, { zone: z.id, neighbour: z.owner });
   if (z.protected) {
     throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site: it cannot ${what}`, { zone: z.id });
   }
@@ -138,6 +141,8 @@ function checkPlaceable(s: GameState, cells: readonly number[], except?: number,
     if (playableAreaOf(s, c) === 0) throw new SimValidationError('cell_not_playable', `${where} is not in a playable area`, { cell: c });
     if (protectedCells?.has(c)) throw new SimValidationError('cell_protected_site', `${where} is a protected historic site`, { cell: c });
     if (parks.has(c)) throw new SimValidationError('cell_is_park', `${where} is an open park`, { cell: c });
+    const by = holderOf(s, c);
+    if (by) throw new SimValidationError('held_by_neighbour', `${where} is run by ${by.id}`, { cell: c, neighbour: by.id });
     if (taken.has(c)) throw new SimValidationError('cell_already_zoned', `${where} is already in another zone`, { cell: c });
   }
 }

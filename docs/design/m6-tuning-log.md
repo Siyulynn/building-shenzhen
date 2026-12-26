@@ -1789,3 +1789,5 @@ Much of the 1992 land is drawn but not yet built on. The end of each chapter, be
 The gaps come from money. Whole blocks need more streets than strips along a road, so less land is made ready for each yuan: 1987 ends with ¥3.1M against ¥8.8M. Seeds 1 to 8 end as before: six reach January 1992, and seeds 5 and 6 lose office in December 1985 and December 1983.
 
 **Tried and dropped.** Every street of the plan at once (streets took the money for land, and 1991 had 20% fewer people than the record). More land in 1985 and 1986 (closer to the plan, but spending reached 1.57 times income). Drawing blocks every half year (the script stops preparing land in a turn it draws, so it draws once a year).
+
+**With Overseas Chinese Town on the map** ([semi-independent-zones](systems/semi-independent-zones.md)), merged the same day: 1987 has 859 people for every 100 in 1979, ¥6,096 of output a person, pay ¥229 and floor 904. 1991 has 1,637 people, ¥12,893 of output a person, pay ¥407, industry 48% after the census, 11.7 pupils and spending at 111% of revenue. Land with the plan's use is 743 hectares in January 1988 and 2,266 in January 1992, its own blocks included.

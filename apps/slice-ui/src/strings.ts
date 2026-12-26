@@ -167,7 +167,7 @@ export const RUNG: Readonly<Record<string, L>> = {
   no_frontage: l('不临路：三通一平无法开工', 'No road frontage: site formation cannot start'),
   servicing: l('三通一平进行中', 'Site formation under way'), settling: l('新填的地在沉降，稳定时间', 'New ground settling until'),
   utility: l('企业用电不足', 'Not enough power for its firms'), low_demand: l('需求不足', 'Low demand'),
-  building: l('正在建设', 'Building under way'), active: l('无：已在运转', 'Nothing: active'),
+  self_run: l('它自己建设', 'Builds for itself'), building: l('正在建设', 'Building under way'), active: l('无：已在运转', 'Nothing: active'),
 };
 export const ORDER_KIND: Readonly<Record<string, L>> = {
   service: l('三通一平工程', 'Site formation order'), park: l('修公园', 'Park works'), upgrade: l('加密改造', 'Density works'), road: l('道路', 'Road'), structure: l('设施', 'Structure'),
@@ -189,6 +189,21 @@ export const FACILITY_UNIT: Readonly<Record<string, L>> = { school: l('个学位
   park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people') };
 /** needs-and-mood §4: who a residential zone is for. */
 export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
+/** semi-independent-zones.md §7: land inside the city that somebody else runs. */
+export const NEIGHBOUR = {
+  who: l('这片地自己建设、自己管理，对上面负责，不归市里规划。你能在里面修路，别的都动不了。', 'It plans and builds for itself and answers to the central authorities, not to the city. You can build roads inside, and nothing else.'),
+  heldBy: l('自主建设：', 'Runs itself:'), refused: l('自己管这块地，市里只能在里面修路', 'runs this land. The city can only build roads here'),
+  plan: l('它的打算', 'Its plan'), empty: l('空着，还没有安排', 'Open ground, nothing planned'),
+  planning: l('还在画规划，没有动工。', 'Still drawing its plan. Nothing has started.'), preparing: l('规划定了，动工时间', 'The plan is settled. Building starts in'),
+  built: l('已建成', 'So far'), ground: l('自己平整了', 'Prepared by itself'), firms: l('家企业', 'firms'), staff: l('名职工', 'workers'),
+  visitors: l('游客', 'Visitors'), aMonth: l('每月', 'a month'), visitorJobs: l('个服务业岗位', 'service jobs nearby'),
+  needs: l('需要你做的', 'What it needs from you'),
+  needPower: l('有企业等着进来，但电不够。给这一片加电。', 'A firm is ready to move in, but there is not enough power. Bring more to this area.'),
+  needRoad: l('公顷地没有路通到，它没法平整。', 'hectares have no road near them, so it cannot prepare them.'),
+  needNothing: l('眼下什么都不缺。', 'Nothing right now.'), road: l('你要的公共大道', 'The public road you asked for'),
+  roadDone: l('修通了，它建得更快', 'Open. It now builds faster'), roadOf: l('已修', 'built'),
+  startsIn: l('动工还要', 'Building starts in'), faster: l('大道通车后建设速度', 'Once the road is open, it builds'),
+} as const;
 /** zoning-and-redevelopment.md §6.1: a block, read from top to bottom. */
 export const PLANNED_FOR: Readonly<Record<string, L>> = {
   industrial: l('工厂', 'Factories'), residential: l('工人宿舍', 'Worker dormitories'), commercial: l('商铺和写字楼', 'Shops and offices'),
@@ -1135,6 +1150,7 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   power_import_cap: l('购电线路已达上限', 'Power import line is at capacity'),
   crews_over_max: l('单个工程施工队数量已达上限', 'Crews per order exceed the allowed limit'),
   attach_not_adjacent: l('接入点必须紧邻设施所在格', 'The road attachment must be adjacent to the structure cell'),
+  held_by_neighbour: l('这块地由别的单位自己管，市里只能在里面修路', 'Somebody else runs this land. The city can only build roads here'),
   zone_protected: l('这里是保护用地，不能修改或取消', 'This is protected land: it cannot be changed or removed'),
   zone_use_reserved: l('机关用地由事件划定，不能手工圈地', 'Government land is set aside by an event, not painted as a zone'),
   cell_has_building: l('这一格有楼，得留在这块地里', 'That hectare has a building on it, so it stays in its block'),
@@ -1209,7 +1225,7 @@ export const BADGE: Readonly<Record<string, L>> = {
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
-  PLANNED_FOR, FLOOR_USE, BLOCK, DENSITY, SHAPE, CHANGE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
+  PLANNED_FOR, FLOOR_USE, NEIGHBOUR, BLOCK, DENSITY, SHAPE, CHANGE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
   GDP_SECTOR, MOOD, REVIEW,
 };

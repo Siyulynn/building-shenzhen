@@ -6,6 +6,7 @@ import { cellsOfRuns, expandPath, liveOrder, bridgeAt, type GameState, type Play
 import { cellCentrePlan, cellFromIndex, cellIndex } from '@sz/spatial';
 import type { Session } from './controller.js';
 import { queueFeedback, type Placement } from './placement.js';
+import { neighbourMarks, outlineOf } from './neighbour-view.js';
 import { busesNow, type Plan, type XY } from './tools.js';
 import type { BusInk } from './map.js';
 import { makesZone,
@@ -31,7 +32,7 @@ export function zonesRgba(s: GameState, slice: Slice): Uint8ClampedArray {
     const use = USE_COLOR[z.use] ?? [255, 255, 255, 180];
     const w = k.works.get(c);
     // R13 C2: a designated park stays solid green, whether or not it was ever serviced
-    const alpha = z.protected || k.park.has(c) ? 210 : k.served.has(c) ? 215 : !w ? 70 : w.stage === 'planned' ? 120 : 120 + Math.round(80 * w.workDone / Math.max(1, w.workTotal));
+    const alpha = (z.protected && !z.owner) || k.park.has(c) ? 210 : k.served.has(c) ? 215 : !w ? 70 : w.stage === 'planned' ? 120 : 120 + Math.round(80 * w.workDone / Math.max(1, w.workTotal));
     px.set([use[0], use[1], use[2], alpha], c * 4);
   }
   return px;
@@ -148,13 +149,7 @@ export function drawReview(s: GameState, r: ReviewInk,
 /** The outline of the selected cell's whole zone, as edges in plan coordinates, each with the cell inside it. */
 export function blockEdges(s: GameState, z: Zone | undefined): { cell: number; a: XY; b: XY }[] {
   if (!z) return [];
-  const cells = new Set(cellsOfRuns(z.runs, s.grid)), W = s.grid.width;
-  return [...cells].flatMap((cell) => {
-    const [x, y] = cellFromIndex(cell, s.grid);
-    const sides: [boolean, XY, XY][] = [[!cells.has(cell - W), [x, y], [x + 1, y]], [!cells.has(cell + W), [x, y + 1], [x + 1, y + 1]],
-      [x === 0 || !cells.has(cell - 1), [x, y], [x, y + 1]], [x === W - 1 || !cells.has(cell + 1), [x + 1, y], [x + 1, y + 1]]];
-    return sides.filter(([open]) => open).map(([, a, b]) => ({ cell, a, b }));
-  });
+  return outlineOf(new Set(cellsOfRuns(z.runs, s.grid)), s.grid.width);
 }
 
 /** Everything map.ts draws, from the session and the UI's choices. */
@@ -186,7 +181,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const historical = (ui.layer === 'plan_1984' || ui.guide) ? ui.historical ?? null : null;
   const guide = ui.guide && !historical ? (slice.tick.precedents ?? []).flatMap((p) => [...p.cells]) : null;
   // R13 C2: a designated site's bilingual label, at its cells' centre
-  const zoneLabels = s.zones.filter((z) => z.protected || (z.use === 'park' && z.name.kind === 'custom')).map((z) => {
+  const zoneLabels = s.zones.filter((z) => (z.protected && !z.owner) || (z.use === 'park' && z.name.kind === 'custom')).map((z) => {
     const cells = cellsOfRuns(z.runs, s.grid);
     let sx = 0, sy = 0;
     for (const c of cells) {
@@ -213,7 +208,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
     selected: ui.selected, block: ui.selected ? blockEdges(s, k.zoneAt.get(cellIndex(ui.selected.x, ui.selected.y, s.grid))) : [],
     tutorial: ui.tutorial ?? null,
     floor, floorUse,
-    zoneLabels,
+    zoneLabels, neighbours: neighbourMarks(s, slice),
     villages: villageFloors(s),
     buses: ui.buses ? [...busesNow(x).lines.map((l, i): BusInk => {
       const month = s.traffic?.buses?.find((m) => m.line === l.id), was = s.buses?.lines.find((q) => q.id === l.id);
