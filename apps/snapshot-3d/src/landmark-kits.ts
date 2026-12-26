@@ -325,8 +325,16 @@ export function landmarkKit(kind:string):Piece[]|undefined {
   }
   if(kind==='guanghua-shop-signs'){
     // The restaurant's signs, where the opening photographs have them: over the entrance and round the corner, a panel
-    // on the third floor and one on the roof. Plain red and yellow panels: no mark or lettering is copied.
+    // on the third floor and one on the roof. The mark is a parody W, for WcDonalds: two bowls, not the real arches.
     const red='#c23a2b',yellow='#f0bc36';
+    /** A yellow W on an upright face, `w` wide and `h` tall, its foot at `y`. A quarter turn faces it east and west. */
+    const mark=(x:number,y:number,z:number,w:number,h:number,yaw=0,thick=h*.17,deep=.3)=>{
+      const n=5,at=(k:number)=>2*k/n-1;
+      for(const side of [-1,1])for(let k=0;k<n;k++){
+        const u=(at(k)+at(k+1))/2,run=w/2/n,climb=h*(at(k+1)**2-at(k)**2),along=(side+u)*w/4;
+        add('box',yellow,x+Math.cos(yaw)*along,y+h*(at(k)**2+at(k+1)**2)/2,z-Math.sin(yaw)*along,Math.hypot(run,climb)+thick*.5,thick,deep,Math.atan2(climb,run),yaw);
+      }
+    };
     box(red,-14.1,4.05,1,.4,1,20);
     box(yellow,-14.35,3.68,1,.12,.16,20);
     box(red,-8.4,4.05,12.1,11.4,1,.4);
@@ -334,10 +342,11 @@ export function landmarkKit(kind:string):Piece[]|undefined {
     // The lit counter hall behind the columns.
     box('#e8cf8f',-12.75,2.1,0,.3,2.6,17);
     box(red,11.4,10.9,13.2,.35,2.6,2.2);
-    for(const s of [-1,1])box(yellow,11.4+s*.2,10.9,13.2,.08,1.2,1.3);
-    rise('#6d6f69',-5.6,6.4,.4,.4,9,15.4);
-    box(red,-5.6,15.9,6.4,3.4,1.2,.5);
-    box(yellow,-5.6,17.6,6.4,2.6,2.2,.4);
+    mark(11.4,10.2,13.2,1.7,1.4,Math.PI/2,.24,.55);
+    mark(-14.3,3.7,1,1.6,.7,Math.PI/2);mark(-8.4,3.7,12.3,1.6,.7);
+    rise('#6d6f69',-5.6,6.4,.4,.4,9,14.6);
+    box(red,-5.6,15.2,6.4,4.6,1.2,.5);
+    mark(-5.6,16,6.4,4.4,3.4,0,.5);
     return p;
   }
   const stationWorks=/^station-1991-works:([\d.]+)$/.exec(kind);

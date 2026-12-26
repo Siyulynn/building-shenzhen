@@ -85,7 +85,7 @@
   "hosted": [
     { "id": "guanghua-mcdonalds", "kind": "commerce", "placement": "hosted", "tier": "named", "host": "guanghua-building", "edge": "left", "bays": [0, 24],
       "history": { "event": "opened", "date": "1990-10-08", "precision": "day", "claim": "atlas.shenzhenxu.first_mcdonalds_1990" },
-      "name": { "zh": "麦当劳", "en": "McDonald's" }, "kit": "guanghua-shop-signs", "from": "1990-10",
+      "name": { "zh": "瓦当劳", "en": "WcDonalds" }, "kit": "guanghua-shop-signs", "from": "1990-10",
       "claims": ["atlas.shenzhenxu.first_mcdonalds_1990", "phase2.landmark.guanghua_mcdonalds.east_wing_floors_2_3", "phase2.landmark.guanghua_mcdonalds.photo_1990"] }
   ]
 }

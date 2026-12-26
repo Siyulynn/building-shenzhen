@@ -8,7 +8,7 @@
 - **Directory.** `placeDirectory` in `places.ts` resolves the places once for a state and slice, by ID and by square. The 3D view, the flat map, the square's panel and the register all read it. A building that only reaches into the board is drawn whole, once.
 - **Squares.** A place covers a square when its walls stand on some of it. The 1991 station is 226 m by 40 m and crosses a line between columns, so it covers eight squares. The three in its record are the forecourt it clears.
 - **Panel and register.** `places-view.ts`. The register opens from **Places / 场所名录** beside the 2D and 3D switch, on both maps.
-- **Shops inside buildings.** The first is 麦当劳 McDonald's in 光华楼 Guanghua Building, on 解放路 in the old town. A made-up building with two shops still tests the rules. A tenant may name a `kit` for its signs, drawn in its host's axes. The host alone stands with no signs. Part 3 still owns generic shop fronts.
+- **Shops inside buildings.** The first is 瓦当劳 WcDonalds, the game's name for the first McDonald's, in 光华楼 Guanghua Building, on 解放路 in the old town. A made-up building with two shops still tests the rules. A tenant may name a `kit` for its signs, drawn in its host's axes. The host alone stands with no signs. Part 3 still owns generic shop fronts.
 - **A plot.** A fixed building can name the ground it takes from the old houses (`plot`), walls and forecourt together. Only houses standing on it go, in both maps. No square is cleared.
 
 **The first McDonald's: what is known.**
@@ -24,7 +24,7 @@
 | Shown from July 1990 | the wall already carried the opening notice that summer. The month is a choice |
 | Floors | the sources disagree (`conflict.phase2.guanghua_mcdonalds.floors`), so the register gives none |
 
-The signs are plain red and yellow panels. The arches, lettering and rooftop figure wait for the author's sign-off ([policy](../special-buildings-policy.md) §4). The building appears on its date without a player's decision, because the old town is closed to zoning. A road or zone on its square removes it, like the houses round it. 西华宫 itself is not drawn: its plan is not known.
+The author chose a parody on 2026-12-26: the arches turned over into a W, and the name WcDonalds. 瓦当劳 is the suggested Chinese form (瓦当 is a roof-tile end). There is no lettering and no rooftop figure. The rule for other companies is in the [policy](../special-buildings-policy.md) §4. The building appears on its date without a player's decision, because the old town is closed to zoning. A road or zone on its square removes it, like the houses round it. 西华宫 itself is not drawn: its plan is not known.
 
 ## Player experience
 

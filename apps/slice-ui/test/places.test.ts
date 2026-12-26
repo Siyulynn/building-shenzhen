@@ -157,7 +157,7 @@ describe('the city as it stands', () => {
     expect(drawn(rows[1]!)).toBe(1);
   });
 
-  it('opens the first McDonald\u2019s in its building, on the old houses\u2019 ground and nobody else\u2019s', () => {
+  it('opens the first WcDonalds in its building, on the old houses\u2019 ground and nobody else\u2019s', () => {
     const at = (date: string) => ({ ...last, state: dated(last.state, date) });
     const list = (date: string) => [...placeDirectory(at(date).state, slice).byId.keys()].filter(id => id.startsWith('guanghua'));
     expect([list('1990-06'), list('1990-07'), list('1990-10')]).toEqual([[], ['guanghua-building'], ['guanghua-building', 'guanghua-mcdonalds']]);
