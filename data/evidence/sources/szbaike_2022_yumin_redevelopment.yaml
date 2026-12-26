@@ -1,0 +1,15 @@
+id: "szbaike_2022_yumin_redevelopment"
+title: "《渔民村改造规划》"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/social/construction/city-planning/2022-03-19/1602.html", date: "2022-03-19" }
+url: "http://szbaike.com/social/construction/city-planning/2022-03-19/1602.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1602.html", sha256: "4c0b5fb1402d912205972bc25bc22cf6896bd4374cfacddd08b6324b4a8a4770" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on the Yumin Village redevelopment plan, including post-1992 village house
+  additions. Local HTML copy under data/raw/szbaike/articles/1602.html. Tier D because the carrier
+  is a secondary compilation, not a primary document.
