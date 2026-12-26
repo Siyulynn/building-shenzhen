@@ -1,6 +1,6 @@
 # Part 2.5 · Named places in the playable city
 
-**Steps 1 to 4 are built (2026-12-26). Step 5 waits for evidence.** Between [City and Planning and the street pass](campaign-3d.md) introduce a read-only directory of places in the current campaign. Follow the [placement and evidence policy](../special-buildings-policy.md) and [existing admission rules](../landmarks.md). This spec owns the presentation records below. [Buildings and construction](buildings-and-construction.md) retains ownership of physical stock and future tracked buildings.
+**All five steps are built (2026-12-26).** Between [City and Planning and the street pass](campaign-3d.md) introduce a read-only directory of places in the current campaign. Follow the [placement and evidence policy](../special-buildings-policy.md) and [existing admission rules](../landmarks.md). This spec owns the presentation records below. [Buildings and construction](buildings-and-construction.md) retains ownership of physical stock and future tracked buildings.
 
 ## What is built
 
@@ -8,9 +8,23 @@
 - **Directory.** `placeDirectory` in `places.ts` resolves the places once for a state and slice, by ID and by square. The 3D view, the flat map, the square's panel and the register all read it. A building that only reaches into the board is drawn whole, once.
 - **Squares.** A place covers a square when its walls stand on some of it. The 1991 station is 226 m by 40 m and crosses a line between columns, so it covers eight squares. The three in its record are the forecourt it clears.
 - **Panel and register.** `places-view.ts`. The register opens from **Places / 场所名录** beside the 2D and 3D switch, on both maps.
-- **Shops inside buildings.** The rules are built and tested on a made-up building with two shops. The catalogue has none yet, and nothing draws a shop front yet: Part 3 owns that edge.
+- **Shops inside buildings.** The first is 麦当劳 McDonald's in 光华楼 Guanghua Building, on 解放路 in the old town. A made-up building with two shops still tests the rules. A tenant may name a `kit` for its signs, drawn in its host's axes. The host alone stands with no signs. Part 3 still owns generic shop fronts.
+- **A plot.** A fixed building can name the ground it takes from the old houses (`plot`), walls and forecourt together. Only houses standing on it go, in both maps. No square is cleared.
 
-**Why there is no McDonald's yet.** The sources agree on 光华楼 in 西华宫 on 解放路, and on 8 October 1990. None gives the building's position, size or building date, and the game has no building there that could be it. The two accounts of its floors also disagree. A plan of 西华宫, or a dated photo that shows 光华楼 beside a known building, would settle the position.
+**The first McDonald's: what is known.**
+
+| | Basis |
+|---|---|
+| Opened 8 October 1990, in 光华楼, 西华宫, 解放路 | the municipal archive |
+| 西华宫 completed in 1990 on the site of low houses; the restaurant was in its east wing | a 2010 newspaper memoir |
+| Position | present-day OpenStreetMap, checked against the 西華宮 plaque beside it in a 2024 photograph. The old-town drawing is 15 to 25 m off that map, so the building is set on the north side of the drawn 解放路 |
+| Form | the October 1990 opening photographs. 2006 and 2024 photographs show the same building |
+| 24 m depth | the present-day map |
+| 28 m front, heights, 16 m forecourt | guesses, scaled from the photographs |
+| Shown from July 1990 | the wall already carried the opening notice that summer. The month is a choice |
+| Floors | the sources disagree (`conflict.phase2.guanghua_mcdonalds.floors`), so the register gives none |
+
+The signs are plain red and yellow panels. The arches, lettering and rooftop figure wait for the author's sign-off ([policy](../special-buildings-policy.md) §4). The building appears on its date without a player's decision, because the old town is closed to zoning. A road or zone on its square removes it, like the houses round it. 西华宫 itself is not drawn: its plan is not known.
 
 ## Player experience
 
@@ -43,7 +57,7 @@ Extend the existing slice UI catalogue and resolver in `landmarks.json` and `lan
 
 ## Pilot and evidence limits
 
-Use a synthetic two-shop fixture first. The historical pilot is 光华楼 Guanghua Building with 麦当劳 McDonald's in Dongmen. The [evidence dossier](../../research/1984-1992-3d-evidence-and-narrative-notes.md) links the three-storey account (`phase2.landmark.guanghua_mcdonalds.three_storeys`) and advance signage (`phase2.landmark.guanghua_mcdonalds.exterior_signage_1990`). Use `atlas.shenzhenxu.first_mcdonalds_1990` for the historical opening. Advance advertising does not establish an open shop. These records alone do not establish exact bay widths, a footprint or a camera direction.
+Use a synthetic two-shop fixture first. The historical pilot is 光华楼 Guanghua Building with 麦当劳 McDonald's in Dongmen. The [evidence dossier](../../research/1984-1992-3d-evidence-and-narrative-notes.md) links the three-storey account (`phase2.landmark.guanghua_mcdonalds.three_storeys`) and advance signage (`phase2.landmark.guanghua_mcdonalds.exterior_signage_1990`). Use `atlas.shenzhenxu.first_mcdonalds_1990` for the historical opening. Advance advertising does not establish an open shop. These records alone do not establish exact bay widths, a footprint or a camera direction. Later evidence did settle the position and the form: see "What is built".
 
 The archive claim describes a second-floor location while the three-storey account describes total occupation. These may describe different aspects of the premises. Leave the exact floor range unresolved pending a plan or corroborating view. Do not assume floors one to three. Check position evidence and the host fit before enabling the historical entry. Keep inferred details generic and document them. If the host cannot be identified reliably, ship the directory with existing places and retain the synthetic fixture. No invented substitute address, copied logo or photo texture. Apply the existing author sign-off rule for real signage.
 

@@ -2,16 +2,16 @@
   "note": "Scenery only (docs/design/landmarks.md). `at` is UTM zone 50N in metres; `from` is a dated claim, not a balance rule. `history` is what the player is told, at the precision the claim has. `clears_squares` marks the older entries that empty whole squares; nothing new may use it. `hosted` places live inside another entry (docs/design/systems/campaign-landmarks.md).",
   "standing": [
     { "id": "luohu-rail-bridge", "kind": "transport", "placement": "feature", "tier": "landmark",
-      "outline": [-10, -51.1, 10, 51.1], "name": { "zh": "罗湖铁路桥", "en": "Luohu Railway Bridge" }, "kit": "luohu-rail-bridge",
+      "outline": [-6, -51.1, 6, 51.1], "name": { "zh": "罗湖铁路桥", "en": "Luohu Railway Bridge" }, "kit": "luohu-rail-bridge",
       "at": [202950, 2494330], "claims": ["site.luohu_crossing.exists_1979", "phase2.landmark.luohu_rail_bridge.size"] },
     { "id": "luohu-footbridge", "kind": "transport", "placement": "feature", "tier": "landmark",
-      "outline": [-4.7, -52.7, 4.7, 52.7], "history": { "event": "opened", "date": "1981-01-15", "precision": "day", "claim": "core_basin.luohu.pedestrian_bridge_opened_1981_01_15" }, "name": { "zh": "罗湖行人桥", "en": "Luohu Footbridge" }, "kit": "luohu-footbridge", "from": "1981-01",
+      "outline": [-2.6, -55.2, 2.6, 55.2], "history": { "event": "opened", "date": "1981-01-15", "precision": "day", "claim": "core_basin.luohu.pedestrian_bridge_opened_1981_01_15" }, "name": { "zh": "罗湖行人桥", "en": "Luohu Footbridge" }, "kit": "luohu-footbridge", "from": "1981-01",
       "at": [202961, 2494330], "claims": ["core_basin.luohu.pedestrian_bridge_opened_1981_01_15", "core_basin.luohu.bridge_parallel_deck_offset"] },
     { "id": "wenjindu-crossing", "kind": "transport", "placement": "complex", "tier": "named",
       "outline": [-23.5, -19, 23.5, 23.5], "name": { "zh": "文锦渡口岸", "en": "Wenjindu Crossing" }, "kit": "wenjindu-crossing", "yaw": 3.14159,
       "at": [204450, 2495706], "claims": ["site.wenjindu_crossing.exists_1979", "site.wenjindu_crossing.location"] },
     { "id": "shenzhen-theatre", "kind": "culture", "placement": "embedded", "tier": "landmark",
-      "outline": [-17.3, -27, 17.3, 17.1], "name": { "zh": "深圳戏院", "en": "Shenzhen Theatre" }, "kit": "shenzhen-theatre", "yaw": 0.40143,
+      "outline": [-15.35, -27.3, 15.35, 17.1], "name": { "zh": "深圳戏院", "en": "Shenzhen Theatre" }, "kit": "shenzhen-theatre", "yaw": 0.40143,
       "at": [202952, 2496382], "claims": ["site.shenzhen_theatre.exists_1979", "atlas.shenzhenxu.theatre_1970s_he_huangyou_photo", "phase1.map.1984.dongmen_frontage"] },
     { "id": "watchtower-near", "kind": "heritage", "placement": "embedded", "tier": "landmark",
       "outline": [-3.4, -3.3, 3.4, 3.4], "name": { "zh": "炮楼", "en": "Watchtower" }, "kit": "watchtower",
@@ -21,7 +21,12 @@
       "at": [203174, 2496403], "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.renmin_north_1984_photo"] },
     { "id": "watchtower-west", "kind": "heritage", "placement": "embedded", "tier": "landmark",
       "outline": [-3.6, -3.5, 3.6, 3.5], "name": { "zh": "炮楼", "en": "Watchtower" }, "kit": "watchtower-slot-band",
-      "at": [203053, 2496328], "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"] }
+      "at": [203053, 2496328], "claims": ["atlas.shenzhenxu.renmin_junction_1983_photo", "atlas.shenzhenxu.jiefang_west_mouth_mid1980s_photo"] },
+    { "id": "guanghua-building", "kind": "commerce", "placement": "embedded", "tier": "landmark",
+      "outline": [-14, -12, 14, 12], "size": [28, 24, 15.6], "plot": [-30, -12.5, 14.5, 14],
+      "history": { "event": "completed", "date": "1990", "precision": "year", "claim": "phase2.landmark.xihuagong.completed_1990" },
+      "name": { "zh": "光华楼", "en": "Guanghua Building" }, "kit": "guanghua-building", "yaw": -0.04, "from": "1990-07",
+      "at": [203083, 2496414], "claims": ["phase2.landmark.xihuagong.completed_1990", "phase2.landmark.guanghua_mcdonalds.exterior_signage_1990", "phase2.landmark.guanghua_mcdonalds.osm_position", "phase2.landmark.guanghua_mcdonalds.adjacent_xihuagong", "phase2.landmark.guanghua_mcdonalds.photo_1990", "phase2.landmark.guanghua_mcdonalds.2006_facade_reference"] }
   ],
   "earned": [
     { "id": "guomao", "kind": "commerce", "placement": "standalone", "tier": "landmark", "clears_squares": true,
@@ -77,5 +82,10 @@
       "works": { "kit": "station-1991-works", "from": "1988-11", "rises": "1990-06" },
       "claims": ["phase2.landmark.station_1991.opened", "phase2.landmark.station_1991.size", "phase2.rail.station.works_1988_1990", "phase2.rail.station.elevated_hall"] }
   ],
-  "hosted": []
+  "hosted": [
+    { "id": "guanghua-mcdonalds", "kind": "commerce", "placement": "hosted", "tier": "named", "host": "guanghua-building", "edge": "left", "bays": [0, 24],
+      "history": { "event": "opened", "date": "1990-10-08", "precision": "day", "claim": "atlas.shenzhenxu.first_mcdonalds_1990" },
+      "name": { "zh": "麦当劳", "en": "McDonald's" }, "kit": "guanghua-shop-signs", "from": "1990-10",
+      "claims": ["atlas.shenzhenxu.first_mcdonalds_1990", "phase2.landmark.guanghua_mcdonalds.east_wing_floors_2_3", "phase2.landmark.guanghua_mcdonalds.photo_1990"] }
+  ]
 }

@@ -6,6 +6,8 @@ import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, 
 import { parse } from 'yaml';
 import { PLAN_USE_COLOR, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
 import { deriveLiveCity } from './live-city.js';
+import { corners, landmarkSites } from './landmark-sites.js';
+import { overlap } from './places.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
 import { cityAround, fieldsIdle } from './town-ground.js';
@@ -58,12 +60,15 @@ export function prepareAtlas(scene, slice, modern) {
     beyond.rect(0, 0, W, s.grid.height);
     beyond.addPath(outline);
     beyond.addPath(theatre);
+    // A dated building in the old town takes the roofs on its plot, as it does in 3D.
+    const newcomers = landmarkSites(s, slice).filter(l => l.plot), taken = newcomers.map(l => l.plot.map(p => worldToPlan(p, 100)));
     const roofs = xu.roofs.flatMap(([x, y, a, w, d, role, floors], i) => {
-        if (cleared.has(i)) return [];
+        if (cleared.has(i) || taken.some(p => overlap(corners([-w / 2, -d / 2, w / 2, d / 2], -a, [x, y]), p))) return [];
         let c = Math.cos(a), s = Math.sin(a);
         const pt = (u, v) => [x + c * w * u - s * d * v, y + s * w * u + c * d * v];
         return { p: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5)]), ridge: path([pt(-.5, 0), pt(.5, 0)], false), shade: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, 0), pt(-.5, 0)]), role, arcade: path([pt(-.48, .4), pt(.48, .4)], false), color: ['#664f3f', '#604837', '#574236', '#745340', '#644537', '#664b3c', '#765c47'][i % 7] };
     });
+    const newcomerWalls = joined(newcomers.map(l => corners([-l.size.width / 2, -l.size.depth / 2, l.size.width / 2, l.size.depth / 2], l.yaw, l.centre).map(p => worldToPlan(p, 100))));
     // The settlements beside the market, in the same print as its roofs. One path per tint keeps panning light.
     const nearGround = new Path2D(), nearRoofs = new Map(), nearShade = new Path2D(), nearEdge = new Path2D();
     for (const h of oldHouses(scene, slice)) {
@@ -624,6 +629,8 @@ export function prepareAtlas(scene, slice, modern) {
                     fill(g, mouths, '#fff9de');
                 }
                 fill(g, theatre, '#483529');
+                fill(g, newcomerWalls, '#b0503c');
+                if (close) stroke(g, newcomerWalls, '#7d2a1f', 1.2 * px);
                 if (close) {
                     stroke(g, theatre, '#2c2119', 1.2 * px);
                     hatch(g, theatre, '#dbc79880', px, 5);

@@ -284,6 +284,62 @@ export function landmarkKit(kind:string):Piece[]|undefined {
     rise('#a9aeb0',-9,-9,1,1,158,165.3);
     return p;
   }
+  if(kind==='guanghua-building'){
+    // The corner building of the first McDonald's. White bands, long windows, the arcade, the tiled eave over the second
+    // floor and the third floor over the east part follow the October 1990 opening photographs. The 24 m depth comes from
+    // the present-day map; the 28 m front and the heights are scaled from the photographs, not measured.
+    const white='#e4e0d4',tile='#565a58',dark='#3f474a',pier='#d8d3c5',w=28,d=24;
+    // A tiled eave on all four sides of a block, in three courses that shorten as they climb, so the corners mitre.
+    const eave=(l:number,b:number,r:number,f:number,run:number,from:number,to:number)=>{
+      const n=3,over=.55,step=(run+over)/n,up=(to-from)/n,tilt=-Math.atan2(up,step),length=Math.hypot(step,up)+.12;
+      for(let k=0;k<n;k++){
+        const y=from+(k+.5)*up,out=over-(k+.5)*step,x=(l+r)/2,z=(b+f)/2;
+        add('box',tile,x,y,f+out,length,.3,r-l+2*out+step*.2,tilt,-Math.PI/2);
+        add('box',tile,x,y,b-out,length,.3,r-l+2*out+step*.2,tilt,Math.PI/2);
+        add('box',tile,r+out,y,z,length,.3,f-b+2*out+step*.2,tilt);
+        add('box',tile,l-out,y,z,length,.3,f-b+2*out+step*.2,tilt,Math.PI);
+      }
+    };
+    base(w-.6,d-.6);
+    box('#c9beaa',-w/2-8,-.4,0,16,1.3,d);
+    // Shops set back behind the columns on the two street sides.
+    rise(dark,1.4,-1.4,w-2.8,d-2.8,.4,4.4);
+    rise(white,0,-d/2+.2,w,.4,0,4.4);
+    for(let k=0;k<=6;k++)rise(pier,-w/2+.45+k*(w-.9)/6,d/2-.45,.8,.8,0,4.4);
+    for(let k=1;k<=3;k++)rise(pier,-w/2+.45,d/2-.45-k*(d-.9)/4,.8,.8,0,4.4);
+    rise(dark,0,0,w-.7,d-.7,4.4,8.8);
+    rise(white,0,0,w,d,4.4,5.8);
+    rise(white,0,0,w,d,8,8.8);
+    for(let k=0;k<=6;k++)for(const z of [-1,1])rise(pier,-w/2+.3+k*(w-.6)/6,z*(d/2-.3),.6,.6,5.8,8);
+    for(let k=1;k<4;k++)for(const x of [-1,1])rise(pier,x*(w/2-.3),-d/2+.3+k*(d-.6)/4,.6,.6,5.8,8);
+    eave(-14,-12,14,12,3,8.7,10.2);
+    // The third floor stands over the east part, flush with the street. A terrace is left on the west.
+    rise('#a9a294',-9,0,8,18.4,8.8,9.4);
+    rise(dark,4.6,.6,18.1,20.9,8.8,12.6);
+    rise(white,4.6,.6,18.8,21.6,8.8,10.1);
+    rise(white,4.6,.6,18.8,21.6,11.9,12.6);
+    for(let k=0;k<=4;k++)for(const z of [-1,1])rise(pier,-4.5+k*4.55,.6+z*10.5,.6,.6,10.1,11.9);
+    eave(-4.8,-10.2,14,11.4,4.5,12.5,14.9);
+    add('roof',tile,4.6,14.8,.6,11,1.5,13.2);
+    return p;
+  }
+  if(kind==='guanghua-shop-signs'){
+    // The restaurant's signs, where the opening photographs have them: over the entrance and round the corner, a panel
+    // on the third floor and one on the roof. Plain red and yellow panels: no mark or lettering is copied.
+    const red='#c23a2b',yellow='#f0bc36';
+    box(red,-14.1,4.05,1,.4,1,20);
+    box(yellow,-14.35,3.68,1,.12,.16,20);
+    box(red,-8.4,4.05,12.1,11.4,1,.4);
+    box(yellow,-8.4,3.68,12.35,11.4,.16,.12);
+    // The lit counter hall behind the columns.
+    box('#e8cf8f',-12.75,2.1,0,.3,2.6,17);
+    box(red,11.4,10.9,13.2,.35,2.6,2.2);
+    for(const s of [-1,1])box(yellow,11.4+s*.2,10.9,13.2,.08,1.2,1.3);
+    rise('#6d6f69',-5.6,6.4,.4,.4,9,15.4);
+    box(red,-5.6,15.9,6.4,3.4,1.2,.5);
+    box(yellow,-5.6,17.6,6.4,2.6,2.2,.4);
+    return p;
+  }
   const stationWorks=/^station-1991-works:([\d.]+)$/.exec(kind);
   if(stationWorks){
     // The same east building going up floor by floor. At 0 only the ground is broken.
