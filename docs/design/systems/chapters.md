@@ -98,8 +98,13 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 |---|---|---|
 | A second bridge at Wenjindu | `project.wenjindu_bridge`, ordered in the Economy drawer, once: +40,000 t out and +14,000 t in a month, ¥3M at 1979 prices, a year to build | `phase2.crossing.wenjindu_second_bridge.1984`; cost and tonnes are guesses |
 | The Huanggang goods yard | `gateway.huanggang` opens with `news.1989q4.huanggang` and needs a road to it. Capacity as one two-lane bridge | `phase2.crossing.huanggang.goods_1989`; tonnes are a guess |
-| More factories | `news.1988q1.coastal` multiplies the firms that come by themselves by 5.5 (modifier `firm_demand`) to the end of 1991 | the policy: `phase2.politics.coastal_strategy_1988`; the size is a guess |
+| More factories | `news.1988q1.coastal` multiplies the firms that come by themselves by 5 (modifier `firm_demand`) to the end of 1991 | the policy: `phase2.politics.coastal_strategy_1988`; the size is a fit to the zone's output |
+| More migrants | the same news multiplies the month's migrant inflow by 1.6 (modifier `migrant_draw`) to the end of 1991 | a fit to the zone's people and pay |
+| Lighter goods | ordinary processing firms ship 0.002 t for each yuan of output, as joint ventures do (0.003 before) | a guess |
+| More bought power | the line's limit is 45,000 kW from Shajiao B and 95,000 kW from 1990 | fits to the zone's electricity a person |
 | More builders | `team.outside_builders`, 6,000 crews from January 1988 | none: no headcount found |
+
+**Now** (seed 1; [tuning log](../m6-tuning-log.md), last section): the 1991 city has 1,591 people for every 100 in 1979 (record 1,678), output per person is ¥12,983 (¥13,454 after the service census), pay ¥459 (¥433), and electricity 2,062 kWh a person (2,046). At the 5.5 of 2026-12-26, before the other three rows, the city built twice the factories it could run: goods, power and hands all ran short.
 
 **Earlier run before the fiscal pass** (seed 1, with offices): 247,000 residents at the end of 1987, 409,000 at the end of 1991 (1.66 times; the record is 2.0). Without the four changes above, and before offices, it was 357,000. Output per person is ¥12,600 against ¥11,300, and pay ¥431 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
 

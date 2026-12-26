@@ -149,9 +149,9 @@ describe('late-80s power tiers and gas-turbine peaking plant', () => {
     s.events.unlocked.push('power.grid_220kv');
     expect(powerImportMaxKw(s, params)).toBe(14000);
     s.events.unlocked.push('power.shajiao_b');
-    expect(powerImportMaxKw(s, params)).toBe(28000);
+    expect(powerImportMaxKw(s, params)).toBe(45000);
     s.events.unlocked.push('power.grid_1990');
-    expect(powerImportMaxKw(s, params)).toBe(64000);
+    expect(powerImportMaxKw(s, params)).toBe(95000);
     apply(s, { type: 'buy_power', kw: 10000 });
     expect(importedKw(s).pending).toBe(10000);
     const ob = s.fiscal.obligations.find((o) => o.createdBy === 'power_import')!;

@@ -81,6 +81,10 @@ export function asCompared(values: readonly number[], how: CompareAs): number[] 
   return values.map((v, i) => (i === 0 ? at : (at *= v / 100)));
 }
 
+const outputPerPerson: TargetMeasure = { unit: 'yuan', from: 'history', of: (y) => total(y, y.state.history.gdp) / atEnd(y, y.state.history.present) };
+const outputShare = (sector: 'secondary' | 'tertiary'): TargetMeasure =>
+  ({ unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector[sector]) / total(y, y.state.history.gdp) });
+
 /** How to read each target in the game. Keyed by the ids in data/calibration/targets_1979_1992.yaml. */
 export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
   'target.prices.food': price('food'),
@@ -97,9 +101,9 @@ export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
     const quarter = (state.scenario.start + index * 12 + 11 - r.from) / 3;
     return r.servedPupils[quarter - r.pay.length + r.servedPupils.length] ?? NaN;
   } },
-  'target.economy.output_per_person': { unit: 'yuan', from: 'history', of: (y) => total(y, y.state.history.gdp) / atEnd(y, y.state.history.present) },
-  'target.economy.services_share': { unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector.tertiary) / total(y, y.state.history.gdp) },
-  'target.economy.industry_share': { unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector.secondary) / total(y, y.state.history.gdp) },
+  'target.economy.output_per_person': outputPerPerson, 'target.economy.output_per_person_revised': outputPerPerson,
+  'target.economy.services_share': outputShare('tertiary'), 'target.economy.services_share_revised': outputShare('tertiary'),
+  'target.economy.industry_share': outputShare('secondary'), 'target.economy.industry_share_revised': outputShare('secondary'),
   'target.budget.spending_over_revenue': { unit: 'share', from: 'history', of: (y) => {
     const h = y.state.history;
     return (total(y, h.obligationsPaid) + total(y, h.projectSpend)) / total(y, h.revenue);

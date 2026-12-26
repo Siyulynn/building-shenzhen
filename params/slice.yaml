@@ -221,8 +221,8 @@ fiscal:
     max_kw: 8000                         # R9.1: 1979–84 cap; still binds in 1984 as the record says
     tiers:                               # late-80s grid expansions: Shenzhen stays primarily reliant on imported electricity
       - { requires: power.grid_220kv, max_kw: 14000 }   # 1985: 220 kV entry (tight during 1985–86 crunch)
-      - { requires: power.shajiao_b,  max_kw: 28000 }   # 1987: Shajiao B 2×350 MW bulk supply arrives
-      - { requires: power.grid_1990,  max_kw: 64000 }   # 1990: 220 kV provincial grid reinforcement
+      - { requires: power.shajiao_b,  max_kw: 45000 }   # 1987: Shajiao B 2×350 MW bulk supply arrives. The kW here and below are fits to the zone's electricity a person
+      - { requires: power.grid_1990,  max_kw: 95000 }   # 1990: 220 kV provincial grid reinforcement
 
 capacity:                                # the construction-capacity pool (§5.6), in crew units (organised worker-months)
   local_crew: 600                        # R9 (§5.6): the county's core; arrivals add to it. A placeholder set against the 1979 spending floor
@@ -316,7 +316,7 @@ freight:
   t_per_crew_month: 2
   by_archetype:
     investor.hk_processing:     { t_per_yuan: 0.003, mode: rail, input_ratio: 0.3 }
-    organic.small_processing:   { t_per_yuan: 0.003, mode: rail, input_ratio: 0.3 }
+    organic.small_processing:   { t_per_yuan: 0.002, mode: rail, input_ratio: 0.3 }   # light goods, as a joint venture's. A guess; at 0.003 the crossings stopped a third of the boom's factories
     investor.inland_state_unit: { t_per_yuan: 0.004, mode: rail, input_ratio: 0.3 }
     investor.joint_venture:     { t_per_yuan: 0.002, mode: rail, input_ratio: 0.3 }
     investor.foreign_owned:     { t_per_yuan: 0.002, mode: rail, input_ratio: 0.3 }
@@ -503,7 +503,7 @@ events:                                  # by event id (content/slice/events.yam
   news.1986q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1987q1.wages: { wage_drift: 1.004, output_drift: 1.004, months: 12 }
   news.1988q1.wages: { wage_drift: 1.028, output_drift: 1.028, months: 12 }
-  news.1988q1.coastal: { firm_demand: 5.5, months: 46 }   # chapters.md §10: to the end of 1991. A guess
+  news.1988q1.coastal: { firm_demand: 5, migrant_draw: 1.6, months: 46 }   # chapters.md §10: to the end of 1991. Fits to the zone's output and people, not sourced
   news.1989q1.wages: { wage_drift: 1.0, output_drift: 1.0, months: 12 }
   news.1990q1.wages: { wage_drift: 1.009, output_drift: 1.009, months: 12 }
   news.1991q1.wages: { wage_drift: 1.013, output_drift: 1.013, months: 12 }
