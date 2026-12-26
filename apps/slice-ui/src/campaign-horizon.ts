@@ -1,69 +1,338 @@
 import * as T from 'three';
 import { landCoverAt, type Slice } from '@sz/sim-core';
-import { SHENZHEN } from '@sz/spatial';
+import { cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { XY } from './tools.js';
-import { noise } from './campaign-ground.js';
-import { LIVE_RADIUS } from './live-city.js';
-import { seaOrLake, steepness, surface } from './campaign-relief.js';
+import type { Scene } from './map.js';
+import { ground, noise } from './campaign-ground.js';
+import { crownsOf, landmarkMasses, massesOf, stand, type Crown, type Mass } from './campaign-distance.js';
+import { paintRivers } from './campaign-river.js';
+import { centrelines, PAVEMENT } from './campaign-streets.js';
+import { deriveLiveCity, LIVE_RADIUS, type LiveCity } from './live-city.js';
+import { atMetre, railLine, railWorld } from './railway.js';
+import { sampleLine } from './road-geometry.js';
+import { eye, LATTICE, lookAt, seaOrLake, steepness, surface } from './campaign-relief.js';
 
-const size = SHENZHEN.cell_m, reach = 36;       // cells from the centre to the far edge
+const size = SHENZHEN.cell_m, W = SHENZHEN.width, H = SHENZHEN.height;
+const reach = 36;                       // cells from the centre to the far edge
+/** Metres kept beyond the picture: a pan slides the board up to two squares before it refills. */
+const SPARE = 300;
+/** Most triangles the scenery beyond the board may submit, ground included (campaign-3d.md §4). */
+export const HORIZON_BUDGET = 15_000;
+/** Of those, the most that go to finer ground along the railway and over sharp ridges. */
+const FINE = 2_000;
 const plain = new T.Color('#a3ab86'), slope = new T.Color('#64854f'), water = new T.Color('#4a7f90');
-const farm = new T.Color('#a3b066'), crop = new T.Color('#c4b372'), wood = new T.Color('#527046');
 
 /** Ground with no land-cover record: scrub that darkens on the slopes, or open water. */
 export function wild(x: number, z: number) {
-  return '#' + tone(x, z, new T.Color()).getHexString();
+  const out = new T.Color();
+  if (seaOrLake(Math.round(x / size), Math.round(z / size))) out.copy(water);
+  else out.copy(plain).lerp(slope, T.MathUtils.smoothstep(steepness(x, z), .06, .34));
+  return '#' + out.getHexString();
 }
 
-function tone(x: number, z: number, out: T.Color) {
-  if (seaOrLake(Math.round(x / size), Math.round(z / size))) return out.copy(water);
-  return out.copy(plain).lerp(slope, T.MathUtils.smoothstep(steepness(x, z), .06, .34));
+const run = Math.hypot(eye[0], eye[2]), full = Math.hypot(run, eye[1]);
+/** Where a place falls in the picture, in metres right and up. The camera never turns. */
+const across = (x: number, z: number) => (x * eye[2] - z * eye[0]) / run;
+const upward = (x: number, y: number, z: number) => y * run / full - (x * eye[0] + z * eye[2]) / run * eye[1] / full;
+
+/** Is a square on the board round `centre`? At the map's edge the board stops short, and scenery takes over there. */
+const onBoard = ([cx, cz]: XY, x: number, z: number) =>
+  x >= 0 && z >= 0 && x < W && z < H && Math.max(Math.abs(x - cx), Math.abs(z - cz)) <= LIVE_RADIUS;
+
+/** Squares beyond the board that the picture can show, nearest first. `span` is half its width and height in metres. */
+export function beyond([cx, cz]: XY, [halfWidth, halfHeight]: XY): XY[] {
+  const x0 = cx * size, z0 = cz * size, u0 = across(x0, z0), v0 = upward(x0, lookAt(x0, z0), z0), out: [number, number, number][] = [];
+  const most = SPARE + size / Math.SQRT2;
+  for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) {
+    const ring = Math.max(Math.abs(i), Math.abs(j));
+    if (onBoard([cx, cz], cx + i, cz + j)) continue;
+    const x = (cx + i) * size, z = (cz + j) * size;
+    if (Math.abs(across(x, z) - u0) > halfWidth + most || Math.abs(upward(x, surface(x, z), z) - v0) > halfHeight + most) continue;
+    out.push([ring, cx + i, cz + j]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[1] - b[1]).map(([, x, z]) => [x, z]);
 }
 
-/** Distant land around the detailed board: one coarse mesh, no pick, no houses, no ink. */
+/** How far two triangles stray from the land's own shape over the ground from (x, z), `side` metres each way. */
+function stray(x: number, z: number, side: number) {
+  let most = 0;
+  const a = surface(x, z), b = surface(x + side, z), c = surface(x, z + side), d = surface(x + side, z + side);
+  for (const [s, t] of [[.5, .5], [.25, .5], [.75, .5], [.5, .25], [.5, .75], [.5, 0], [0, .5], [1, .5], [.5, 1]] as const) {
+    const flat = s + t <= 1 ? a * (1 - s - t) + b * s + c * t : d * (s + t - 1) + b * (1 - t) + c * (1 - s);
+    most = Math.max(most, Math.abs(flat - surface(x + side * s, z + side * t)));
+  }
+  return most;
+}
+
+/**
+ * The land beyond the board. Squares are two triangles, or the board's own 25 m lattice where `fine`; four level ones
+ * together are two as well. One beside finer ground fans out to every point on that side, so no edge has a gap and none
+ * cuts through the board.
+ */
+export function horizonGround(centre: XY, cells: readonly XY[], fine: ReadonlySet<string>) {
+  const positions: number[] = [], index: number[] = [], known = new Map<string, number>();
+  const at = (x: number, z: number, drop = 0) => {
+    const key = `${x},${z},${drop}`;
+    let i = known.get(key);
+    if (i === undefined) {
+      known.set(key, i = positions.length / 3);
+      positions.push(x, surface(x, z) - drop, z);
+    }
+    return i;
+  };
+  const board = (x: number, z: number) => onBoard(centre, x, z);
+  const dense = (x: number, z: number) => board(x, z) || fine.has(`${x},${z}`);
+  const seen = new Set(cells.map(String)), level = new Set<string>();
+  for (const [cx, cz] of cells) if (!(cx % 2) && !(cz % 2)
+    && [[0, 0], [1, 0], [0, 1], [1, 1]].every(([i, j]) => seen.has(`${cx + i!},${cz + j!}`) && !dense(cx + i!, cz + j!))
+    && stray(cx * size - 50, cz * size - 50, 2 * size) < 1.5) level.add(`${cx},${cz}`);
+  const four = (x: number, z: number) => level.has(`${x & ~1},${z & ~1}`);
+  for (const [cx, cz] of cells) {
+    const x = cx * size, z = cz * size;
+    if (fine.has(`${cx},${cz}`)) {
+      for (let v = -50; v < 50; v += LATTICE) for (let u = -50; u < 50; u += LATTICE) {
+        const a = at(x + u, z + v), b = at(x + u + LATTICE, z + v), c = at(x + u, z + v + LATTICE), d = at(x + u + LATTICE, z + v + LATTICE);
+        index.push(a, c, b, b, c, d);
+      }
+    } else if (!four(cx, cz) || level.has(`${cx},${cz}`)) {
+      // Round the edge, seen from above against the clock: west, south, east, north. One square's side at a time.
+      const n = four(cx, cz) ? 2 : 1, edge: number[] = [], x0 = x - 50, z0 = z - 50, l = n * size;
+      for (const [out, from, step] of [[[-1, 0], [0, 0], [0, 1]], [[0, 1], [0, n - 1], [1, 0]], [[1, 0], [n - 1, n - 1], [0, -1]], [[0, -1], [n - 1, 0], [-1, 0]]] as const) {
+        // The corner this side starts from.
+        const px = x0 + (out[0] > 0 || step[0] < 0 ? l : 0), pz = z0 + (out[1] > 0 || step[1] < 0 ? l : 0);
+        for (let i = 0; i < n; i++) {
+          const bx = cx + from[0] + step[0] * i + out[0], bz = cz + from[1] + step[1] * i + out[1], cuts = dense(bx, bz) ? size / LATTICE : 1;
+          for (let k = 0; k < cuts; k++) if (k || !i || cuts > 1 || !four(bx, bz)) {
+            const d = (i + k / cuts) * size;
+            edge.push(at(px + step[0] * d, pz + step[1] * d));
+          }
+        }
+      }
+      if (edge.length === 4) index.push(edge[0]!, edge[1]!, edge[3]!, edge[3]!, edge[1]!, edge[2]!);
+      else {
+        const middle = at(x0 + l / 2, z0 + l / 2);
+        edge.forEach((p, i) => index.push(middle, p, edge[(i + 1) % edge.length]!));
+      }
+    }
+    // A short skirt hangs from the board's edge and closes hairline gaps.
+    for (const [dx, dz] of [[-1, 0], [0, 1], [1, 0], [0, -1]] as const) if (board(cx + dx, cz + dz)) for (let k = -50; k < 50; k += LATTICE) {
+      const p = (t: number): Pair => [x + dx * 50 + dz * t, z + dz * 50 - dx * t];
+      const [a, b] = [p(k), p(k + LATTICE)], [i, j, m, n] = [at(...a), at(...b), at(...a, 6), at(...b, 6)];
+      index.push(i, m, j, j, m, n);
+    }
+  }
+  return { positions, index };
+}
+
+const TILE = 8, SLOTS = 11, SCALE = .25;              // squares a tile, tiles a side, pixels a metre
+const tilePixels = TILE * size * SCALE, sheet = SLOTS * TILE * size;
+/** How far a shadow falls for each metre of height, from the sun in campaign-three.ts. */
+const shade: Pair = [2300 / 1640, 240 / 1640];
+const slotOf = (v: number) => ((v % SLOTS) + SLOTS) % SLOTS;
+
+/**
+ * Land, roads, roofs and trees beyond the detailed board: no pick, no people, no marks, and nothing that is only
+ * planned. The ground is painted by the board's own painter, a tile at a time as it comes into the picture. A tile keeps
+ * its place on one repeating sheet, so a pan paints only what it uncovers.
+ */
 export class Horizon {
-  readonly mesh = new T.Mesh(new T.BufferGeometry(), new T.MeshLambertMaterial({ vertexColors: true }));
+  /** Everything beyond the board. */
+  readonly group = new T.Group();
   /** Conservative terrain elevation span [yMin, yMax] over the surrounding ring and board. */
   yRange: readonly [number, number] = [0, 0];
-  constructor(private slice: Slice) { this.mesh.frustumCulled = false; }
+  private canvas: HTMLCanvasElement | undefined;
+  private land = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial());
+  private city = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
+  private painted = new Map<string, string>();
+  private masses = new Map<number, Mass[]>();
+  private crowns = new Map<number, Crown[]>();
+  private named = new Map<string, LiveCity['landmarks'][number]>();
+  private state: Scene['state'] | undefined;
+  private key = '';
+
+  constructor(private slice: Slice) {
+    for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
+  }
+
+  get triangles() {
+    return (this.land.geometry.getIndex()?.count ?? 0) / 3 + (this.city.geometry.getAttribute('position')?.count ?? 0) / 3;
+  }
 
   surround([cx, cz]: XY) {
-    const cover = this.slice.tick.landcover, { width, height } = SHENZHEN;
-    const n = 2 * reach + 2, positions: number[] = [], colors: number[] = [], index: number[] = [];
-    const color = new T.Color();
     let yMin = Infinity, yMax = -Infinity;
-    // Vertices sit on cell corners, so the hole matches the board's edge exactly.
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const col = cx - reach + i, row = cz - reach + j, x = (col - .5) * size, z = (row - .5) * size;
-      const buried = Math.max(Math.abs(col - .5 - cx), Math.abs(row - .5 - cz)) < LIVE_RADIUS;
-      const y = surface(x, z);
-      if (y < yMin) yMin = y;
-      if (y > yMax) yMax = y;
-      positions.push(x, y - (buried ? 6 : 0), z);
-      const kind = cover && col >= 0 && row >= 0 && col < width && row < height ? landCoverAt(cover, row * width + col) : undefined;
-      if (kind === 'water') color.copy(water);
-      else if (kind) color.copy(farm).lerp(crop, noise(col, row) ** 3).lerp(wood, kind === 'hill' ? .9 : kind === 'upland' ? .35 : 0);
-      else tone(x, z, color);
-      if (kind !== 'water') color.multiplyScalar(.9 + .16 * noise(row, col));
-      colors.push(color.r, color.g, color.b);
+    for (let j = -reach; j <= reach + 1; j++) for (let i = -reach; i <= reach + 1; i++) {
+      const y = surface((cx + i - .5) * size, (cz + j - .5) * size);
+      yMin = Math.min(yMin, y);
+      yMax = Math.max(yMax, y);
     }
-    this.yRange = Number.isFinite(yMin) ? [yMin - 12, yMax + 12] : [0, 0];
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-      // Keep one buried ring under the board's edge to close hairline gaps.
-      if (Math.max(Math.abs(i - reach), Math.abs(j - reach)) < LIVE_RADIUS) continue;
-      const a = j * n + i;
-      index.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+    this.yRange = [yMin - 12, yMax + 12];
+  }
+
+  /**
+   * Draw what the picture shows beyond the board round `centre`. It depends only on the city, that square and the
+   * picture's size to the next 100 m, so a pan and a jump to the same place draw the same.
+   */
+  look(scene: Scene, centre: XY, halfWidth: number, halfHeight: number) {
+    const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100], key = `${centre},${span}`;
+    if (this.state === scene.state && this.key === key) return;
+    if (this.state !== scene.state) {
+      this.painted.clear(); this.masses.clear(); this.crowns.clear(); this.named.clear();
+      this.state = scene.state;
     }
-    this.mesh.geometry.dispose();
-    const g = this.mesh.geometry = new T.BufferGeometry();
+    this.key = key;
+    const cells = beyond(centre, span);
+    this.fill(scene, cells);
+    const used = this.shape(centre, cells);
+    const near = (c: number) => onBoard(centre, c % W, Math.floor(c / W));
+    const inside = cells.filter(([x, z]) => x >= 0 && z >= 0 && x < W && z < H).map(([x, z]) => z * W + x), seen = new Set(inside);
+    // One that reaches into the board is drawn there, whole.
+    const named = [...this.named.values()].filter(l => !l.cells.some(near) && l.cells.some(c => seen.has(c))).flatMap(landmarkMasses);
+    stand(inside, this.masses, this.crowns, named, HORIZON_BUDGET - used).finish(this.city);
+  }
+
+  /** Paint the tiles that have come into the picture, and work out what stands on them. */
+  private fill(scene: Scene, cells: readonly XY[]) {
+    const wanted = new Map<string, XY>();
+    for (const [x, z] of cells) {
+      const t: XY = [Math.floor(x / TILE), Math.floor(z / TILE)], slot = `${slotOf(t[0])},${slotOf(t[1])}`;
+      if (this.painted.get(slot) !== String(t)) wanted.set(slot, t);
+    }
+    if (!wanted.size) return;
+    const squares = new Set<number>();
+    for (const [a, b] of wanted.values()) for (let z = Math.max(0, b * TILE); z < Math.min(H, (b + 1) * TILE); z++)
+      for (let x = Math.max(0, a * TILE); x < Math.min(W, (a + 1) * TILE); x++) squares.add(z * W + x);
+    const city = deriveLiveCity(scene, this.slice, [0, 0], [...squares].sort((a, b) => a - b));
+    for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
+    for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
+    for (const l of city.landmarks) this.named.set(l.id, l);
+    this.paint(scene, city, wanted);
+  }
+
+  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>) {
+    if (!this.canvas) {
+      this.canvas = document.createElement('canvas');
+      this.canvas.width = this.canvas.height = SLOTS * tilePixels;
+      const map = new T.CanvasTexture(this.canvas);
+      map.colorSpace = T.SRGBColorSpace;
+      map.wrapS = map.wrapT = T.RepeatWrapping;
+      map.generateMipmaps = false;
+      map.minFilter = T.LinearFilter;
+      map.flipY = false;
+      this.land.material.map = map;
+      this.land.material.needsUpdate = true;
+    }
+    const ctx = this.canvas.getContext('2d', { willReadFrequently: true })!, { slice } = this, cover = slice.tick.landcover;
+    const opening = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)), roads = new Set([...opening, ...scene.roads]);
+    const { pieces } = centrelines(scene, slice, roads, city.cells.filter(c => roads.has(c)));
+    const tileOf = (c: number) => `${Math.floor(c % W / TILE)},${Math.floor(Math.floor(c / W) / TILE)}`;
+    const split = <V>(list: readonly V[], cell: (v: V) => number) => {
+      const out = new Map<string, V[]>();
+      for (const v of list) { const k = tileOf(cell(v)), row = out.get(k); if (row) row.push(v); else out.set(k, [v]); }
+      return out;
+    };
+    const cellsBy = split(city.cells, c => c), plotsBy = split(city.plots, p => p.cell), housesBy = split(city.houses, h => h.cell);
+    const roadsBy = split(pieces, p => p.cell);
+    for (const [slot, t] of wanted) {
+      const name = String(t), here = cellsBy.get(name) ?? [];
+      const left = t[0] * TILE * size - 50, top = t[1] * TILE * size - 50, w = TILE * size;
+      ctx.save();
+      ctx.translate(slotOf(t[0]) * tilePixels, slotOf(t[1]) * tilePixels);
+      ctx.beginPath();
+      ctx.rect(0, 0, tilePixels, tilePixels);
+      ctx.clip();
+      ctx.scale(SCALE, SCALE);
+      ctx.translate(-left, -top);
+      const blank = (c: number) => !!cover && !landCoverAt(cover, c), known = here.some(c => !blank(c));
+      if (known) ground(ctx, scene, slice, { ...city, cells: here, plots: plotsBy.get(name) ?? [], houses: housesBy.get(name) ?? [] }, left, top, w, w);
+      if (here.length < TILE * TILE || here.some(blank)) {
+        // No record, or off the map: scrub and open water by the modern relief, in whole pixels so nothing shows between.
+        for (let v = 0; v < TILE; v++) for (let u = 0; u < TILE; u++) {
+          const x = t[0] * TILE + u, z = t[1] * TILE + v;
+          if (x >= 0 && z >= 0 && x < W && z < H && !blank(z * W + x)) continue;
+          for (let i = -50; i < 50; i += 20) for (let j = -50; j < 50; j += 20) {
+            ctx.fillStyle = wild(x * size + i + 10, z * size + j + 10);
+            ctx.fillRect(x * size + i, z * size + j, 20, 20);
+          }
+        }
+        paintRivers(ctx, left, top, w, w, noise);
+      }
+      const lines = (roadsBy.get(name) ?? []).map(p => {
+        const path = new Path2D(), dirt = opening.has(p.cell);
+        for (const line of p.lines) sampleLine(line).forEach((q, i) => { const at = planToWorld(q, size); if (i) path.lineTo(...at); else path.moveTo(...at); });
+        return { path, dirt, wide: PAVEMENT[p.kind] ?? PAVEMENT.street!, bridge: scene.bridges.has(p.cell), track: p.kind === 'track' };
+      });
+      ctx.lineCap = ctx.lineJoin = 'round';
+      const draw = (color: string, width: number, path: Path2D) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path); };
+      for (const l of lines) draw(l.bridge ? '#ded6bc' : '#aa9779', l.wide + 6, l.path);
+      for (const l of lines) draw(l.dirt ? '#97724e' : '#495354', l.wide, l.path);
+      ctx.lineCap = 'butt';
+      for (const l of lines) if (!l.track) draw(l.dirt ? '#ffce77' : '#fff6d6', 1.6, l.path);
+      // Shadows are part of the ground here: nothing beyond the board casts one.
+      ctx.strokeStyle = '#2c33268c';
+      for (const c of here) {
+        for (const m of this.masses.get(c) ?? []) if (!m.pad) {
+          const [dx, dz] = shade, l = Math.hypot(dx, dz), turn = Math.cos(m.yaw) * dz - Math.sin(m.yaw) * dx;
+          const wide = Math.abs(turn) / l * m.w + Math.sqrt(Math.max(0, 1 - (turn / l) ** 2)) * m.d, back = m.w * m.d / wide / 2 / l;
+          ctx.lineWidth = wide;
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.z);
+          ctx.lineTo(m.x + dx * (m.from + m.h + back), m.z + dz * (m.from + m.h + back));
+          ctx.stroke();
+        }
+        for (const { x, z, radius: r } of this.crowns.get(c) ?? []) {
+          ctx.lineWidth = 1.4 * r;
+          ctx.beginPath();
+          ctx.moveTo(x, z);
+          ctx.lineTo(x + shade[0] * 2 * r, z + shade[1] * 2 * r);
+          ctx.stroke();
+          // The crown itself, seen from above, for the trees a wide picture has no triangles left for.
+          ctx.fillStyle = '#4c6b33';
+          ctx.fillRect(x - r, z - r, 2 * r, 2 * r);
+        }
+      }
+      ctx.restore();
+      this.painted.set(slot, name);
+    }
+    this.land.material.map!.needsUpdate = true;
+  }
+
+  /** The ground mesh. Returns the triangles it takes. */
+  private shape(centre: XY, cells: readonly XY[]) {
+    const seen = new Set(cells.map(String)), fine = new Set<string>(), line = railLine(this.slice);
+    // The rails follow the land's own shape, so the ground beside them must too.
+    for (let m = 0; m <= line.metres.at(-1)!; m += LATTICE) {
+      const p = atMetre(line, m), [x, z] = railWorld(p.at);
+      for (const off of [-22, 22]) {
+        const k = `${Math.round((x + p.along[1] * off) / size)},${Math.round((z - p.along[0] * off) / size)}`;
+        if (seen.has(k)) fine.add(k);
+      }
+    }
+    const rough = cells.map(c => ({ c, by: stray(c[0] * size - 50, c[1] * size - 50, size) })).filter(r => r.by > 2).sort((a, b) => b.by - a.by);
+    for (const { c } of rough) { if (fine.size * 32 >= FINE) break; fine.add(String(c)); }
+    const { positions, index } = horizonGround(centre, cells, fine), normals: number[] = [], uv: number[] = [];
+    const g = new T.BufferGeometry(), n = new T.Vector3(), rim = LIVE_RADIUS + .5;
+    const [x0, x1] = [Math.max(-.5, centre[0] - rim), Math.min(W - .5, centre[0] + rim)], [z0, z1] = [Math.max(-.5, centre[1] - rim), Math.min(H - .5, centre[1] + rim)];
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i]!, z = positions[i + 2]!, d = LATTICE;
+      n.set(surface(x - d, z) - surface(x + d, z), 2 * d, surface(x, z - d) - surface(x, z + d)).normalize();
+      normals.push(n.x, n.y, n.z);
+      // The sheet may be blank under the board, so its edge reads a pixel and a half further out.
+      const u = x / size, v = z / size, pull = 1.5 / SCALE;
+      const along = u >= x0 && u <= x1 && v >= z0 && v <= z1;
+      uv.push((x + 50 + (along ? pull * (Number(u === x1) - Number(u === x0)) : 0)) / sheet, (z + 50 + (along ? pull * (Number(v === z1) - Number(v === z0)) : 0)) / sheet);
+    }
     g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
     g.setIndex(index);
-    g.computeVertexNormals();
+    this.land.geometry.dispose();
+    this.land.geometry = g;
+    return index.length / 3;
   }
 
   dispose() {
-    this.mesh.geometry.dispose();
-    this.mesh.material.dispose();
+    this.group.removeFromParent();
+    this.land.material.map?.dispose();
+    for (const m of [this.land, this.city]) { m.geometry.dispose(); m.material.dispose(); }
   }
 }

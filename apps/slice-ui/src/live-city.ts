@@ -253,10 +253,12 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
   return found;
 }
 
-export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
+/** The city on the board round `focus`, or on `only` those squares when the scenery beyond the board asks for its own (campaign-horizon.ts). */
+export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: readonly number[]): LiveCity {
   const { state } = scene, { grid } = state, { buildable } = slice.tick, landcover = landNow(state, slice);
   const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
-  for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
+  if (only) city.cells.push(...only);
+  else for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
     for (let x = Math.max(0, focus[0] - LIVE_RADIUS); x <= Math.min(grid.width - 1, focus[0] + LIVE_RADIUS); x++) {
       city.cells.push(cellIndex(x, y, grid));
     }
