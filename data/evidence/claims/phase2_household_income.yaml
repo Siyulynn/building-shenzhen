@@ -1,0 +1,106 @@
+# Where urban families' income came from, national household survey. Read for `beside_pay` in content/slice/prices.yaml
+# (docs/design/systems/needs-and-mood.md §14).
+
+- id: phase2.national.household_income.total.1985
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1985 column, 平均每人全部年收入"
+  quote: "748.92"
+  value: 748.92
+  unit: yuan_per_person_year
+  definition: "Total income a person, all sources, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.total.1990
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1990 column, 平均每人全部年收入"
+  quote: "1522.79"
+  value: 1522.79
+  unit: yuan_per_person_year
+  definition: "Total income a person, all sources, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.state_wages.1985
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1985 column, 国有单位职工工资"
+  quote: "455.88"
+  value: 455.88
+  unit: yuan_per_person_year
+  definition: "Wages from state units, a person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.state_wages.1990
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1990 column, 国有单位职工工资"
+  quote: "857.59"
+  value: 857.59
+  unit: yuan_per_person_year
+  definition: "Wages from state units, a person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.collective_wages.1985
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1985 column, 集体及其它经济类型单位职工工资"
+  quote: "113.52"
+  value: 113.52
+  unit: yuan_per_person_year
+  definition: "Wages from collective and other units, a person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.collective_wages.1990
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1990 column, 集体及其它经济类型单位职工工资"
+  quote: "170.39"
+  value: 170.39
+  unit: yuan_per_person_year
+  definition: "Wages from collective and other units, a person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.unit_extras.1985
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1985 column, 职工从工作单位得到的其他收入"
+  quote: "44.88"
+  value: 44.88
+  unit: yuan_per_person_year
+  definition: "Other income staff got from their work unit, a person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1985"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."
+
+- id: phase2.national.household_income.unit_extras.1990
+  source: nbs_yearbook_2001_households
+  locator: "Table 10-4 城镇居民家庭基本情况, 1990 column, 职工从工作单位得到的其他收入"
+  quote: "99.11"
+  value: 99.11
+  unit: yuan_per_person_year
+  definition: "Other income staff got from their work unit, a person, urban households, current prices"
+  geography: Mainland China
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "National urban household survey, not Shenzhen."

@@ -6,6 +6,8 @@
 # over the year before. No such figure was found from 1986 on, so those years take the cost-of-living index (design_note).
 # living_space: square metres a person in the year, from the statistics book. New family flats grow with it
 # (needs-and-mood.md §4). No figure of the same kind was found from 1986 on, so flats keep the last size (design_note).
+# beside_pay: a town family's whole income as a multiple of what the work unit paid it, in the national household survey
+# (needs-and-mood.md §14). Only 1985 and 1990 were read; the game moves evenly between them (design_note).
 # The years before 1984 leave `building` out: the first chapter was tuned on fixed building prices (chapters.md §4).
 - from: 1980-01
   food: 108.3
@@ -77,7 +79,12 @@
   services: 117.2
   building: 108.7
   living_space: 9.35
+  beside_pay: 1.22
   claims:
+    - { id: phase2.national.household_income.total.1985, use: calibration_target }
+    - { id: phase2.national.household_income.state_wages.1985, use: calibration_target }
+    - { id: phase2.national.household_income.collective_wages.1985, use: calibration_target }
+    - { id: phase2.national.household_income.unit_extras.1985, use: calibration_target }
     - { id: phase2.municipal.sez.living_space.1985, use: calibration_target }
     - { id: phase2.cpi.food.1985, use: calibration_target }
     - { id: phase2.cpi.clothing.1985, use: calibration_target }
@@ -139,7 +146,12 @@
   daily_goods: 99.8
   services: 127.7
   building: 101.6
+  beside_pay: 1.35
   claims:
+    - { id: phase2.national.household_income.total.1990, use: calibration_target }
+    - { id: phase2.national.household_income.state_wages.1990, use: calibration_target }
+    - { id: phase2.national.household_income.collective_wages.1990, use: calibration_target }
+    - { id: phase2.national.household_income.unit_extras.1990, use: calibration_target }
     - { id: phase2.cpi.food.1990, use: calibration_target }
     - { id: phase2.cpi.clothing.1990, use: calibration_target }
     - { id: phase2.cpi.daily_goods.1990, use: calibration_target }

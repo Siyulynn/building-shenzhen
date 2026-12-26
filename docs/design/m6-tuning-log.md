@@ -2001,6 +2001,26 @@ Pupils per 100 registered residents, historical script, seed 1:
 | Before | 11.2 | 10.9 | 11.9 | 13.5 | 14.7 | 16.0 | 17.6 | 16.8 | 16.3 |
 | Now | 11.3 | 13.1 | 16.7 | 18.4 | 19.1 | 19.6 | 19.5 | 19.4 | 19.1 |
 
-Seven of eight seeds now play to the end (seed 5 no longer loses office; 6 still does in December 1984), all with 18.8 to 19.2 pupils in 1991. The average gap over all rows falls from 12.0 to 10.2 on seed 1 and from 12.3 to 10.4 on seed 4. People, output and pay in 1991 stay within 1%. Seeds 1 to 4 pass the 1983 bounds.
+Seven of eight seeds now play to the end (seed 5 no longer loses office; 6 still does in December 1984), all with 18.8 to 19.2 pupils in 1991. The average gap over all rows falls from 12.0 to 10.2 on seed 1 and from 12.3 to 10.4 on seed 4. People, output and pay in 1991 stay within 1%. Seeds 1 to 3 pass the 1983 bounds; seed 4 misses the one for residents by a hair (3.492 against 3.49). This line first said all four passed; corrected later the same day.
 
 **Still off.** 1983 is 34% short and 1984 33%. The record opened 16 schools between 1979 and 1983 and the script builds one; its 1983 spending is at the bound. From 1988 nearly every child has a place, and what remains is that the game has fewer children per resident than the record has pupils.
+
+## Town families have more than their pay (2026-12-26)
+
+**What was wrong.** A town family's income was 26% short of the record in 1991. The game's pay (¥414 a month against ¥433) and its earners per person (about 0.53; the 1984 survey gives 0.58) were not far off. Missing was the money beside the pay packet: the game had only rations, ¥19 a month in 1991.
+
+**Change.** From 1985 a town family's whole income is at least 1.22 times its pay, rising evenly to 1.35 in 1990 and staying there (`beside_pay` in `content/slice/prices.yaml`). In the national household survey, that is total income over all the work unit paid: 748.92 ÷ 614.28 in 1985 and 1522.79 ÷ 1127.09 in 1990 (claims in `phase2_household_income.yaml`). Dividing by wages alone gives 1.32 and 1.48; that was tried too, and 1985 to 1988 came out 8 to 20% too high.
+
+**What is inference.** That Shenzhen's families followed the national share. One official article puts wages at 90.8% of registered households' income there in 1985, which would be about 1.1. The record's own income over pay times earners is 1.25 in 1985 and 1.38 in 1991.
+
+Living income, yuan a person a month, historical script, seed 1:
+
+| | 1984 | 1985 | 1986 | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Record | 98 | 148 | 140 | 161 | 199 | 286 | 319 | 350 |
+| Before | 105 | 127 | 133 | 139 | 179 | 207 | 227 | 261 |
+| Now | 105 | 147 | 154 | 165 | 217 | 254 | 281 | 329 |
+
+The average gap over all rows falls on the seven seeds that finish, from 9.8-10.4 to 9.1-9.6; seed 6 still loses office in December 1984, before the change starts. Richer families buy more, so shops and services grow: in 1991 on seed 1 their share of output goes from 49% to 50% (record 47%), industry's from 49% to 48% (52%), and city spending from 107% to 111% of revenue (89%). Nothing before 1985 moves.
+
+**Still off.** 1986 is 10% too high and 1989 and 1990 are 11 to 12% too low: the record jumps 44% in 1989, and pay rose only 11% that year. Seed 4 misses the 1983 bound for residents by a hair (3.492 against 3.49), as it did before this change.
