@@ -6,7 +6,7 @@
  * R9 (§5.9): an action whose tool gate is locked (§5.8) is held back until it opens, at no cost to the turn's money.
  */
 import { buildPrices, cityPrices, contractLive, constructionCreditRoom, liveProject, moneyForProjects } from './fiscal.js';
-import { ROAD_CLASSES, intensityOf, type RoadClass, type SliceParams } from './params.js';
+import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type FacilityType, type RoadClass, type SliceParams } from './params.js';
 import { roadClasses } from './freight.js';
 import { HIGH_INTENSITY_KEY, type HousingFor, type ImportQuota, type Intensity, type LandUse } from './enums.js';
 import { cloneState, type CellRuns, type GameState, type PlayerAction, type Zone } from './state.js';
@@ -18,7 +18,8 @@ import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
 import { developableCells, developableLand, zoneRoomM2 } from './growth.js';
 import { CELL_M2, netLand } from './land.js';
-import { coverFactors, needsBridge } from './landcover.js';
+import { coverFactors, landCoverAt, needsBridge } from './landcover.js';
+import { railwayCells } from './sites.js';
 import { catchment, facilityGain, travelDistances } from './needs.js';
 import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerImportMaxKw, powerPool } from './power.js';
@@ -82,6 +83,8 @@ export interface MapPlan {
    * the most people for its money. Absent: the list only.
    */
   facilities_by_need?: number;
+  /** needs-and-mood §7: a hospital for every this many people, as soon as the money covers one. Absent: whichever serves most for its price. */
+  people_per_hospital?: number;
   school_plan?: { target: number; parallel: number };
   /** A second bridge or another crossing project, committed once from a turn on when the money is there. */
   crossing?: { template: string; from_turn: number };
@@ -285,22 +288,64 @@ function roadOrder(s: GameState, tick: TickContent, p: SliceParams, waypoints: r
  * lets it take a reserve cell, which develops nothing.
  */
 function structureSite(s: GameState, tick: TickContent, zoneCells: ReadonlySet<number>, used: ReadonlySet<number>,
-  allowZoned = false, extraRoads?: ReadonlySet<number>, attachable?: ReadonlySet<number>): [number, number] | undefined {
+  allowZoned = false, extraRoads?: ReadonlySet<number>, attachable?: ReadonlySet<number>, score?: (cell: number) => number): [number, number] | undefined {
   const w = s.grid.width, roads = plannedRoads(s, tick);
   const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
   const works = new Set(s.cellWorks.map((x) => x.cell));
   const feet = new Set([...s.structures.map((x) => x.cell), ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
   const playable = (c: number) => s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c));
-  const prot = openingProtectedCells(tick.landmarks);
-  let best: [number, number] | undefined;
+  const prot = new Set([...openingProtectedCells(tick.landmarks), ...cellsOfRuns(s.parkLand ?? [], s.grid),
+    ...s.zones.flatMap((z) => (z.protected ? cellsOfRuns(z.runs, s.grid) : []))]), rail = railwayCells(tick.network);
+  let best: [number, number] | undefined, top = -Infinity;
   for (const r of [...new Set([...roads, ...(extraRoads ?? [])])].sort((a, b) => a - b)) {
     if (attachable ? !attachable.has(r) : !neighbours(r, w).some((x) => zoneCells.has(x))) continue;
     for (const c of neighbours(r, w)) {
-      if (roads.has(c) || (!allowZoned && zoned.has(c)) || works.has(c) || feet.has(c) || prot.has(c) || used.has(c) || !playable(c)) continue;
-      if (!best || c < best[0]) best = [c, r];
+      if (roads.has(c) || (!allowZoned && zoned.has(c)) || works.has(c) || feet.has(c) || prot.has(c) || rail.has(c) || used.has(c) || !playable(c)) continue;
+      const worth = score?.(c) ?? 0;
+      if (!best || worth > top || (worth === top && c < best[0])) { best = [c, r]; top = worth; }
     }
   }
   return best;
+}
+
+/** The same for substations: up to this many cells from the next power building. */
+const POWER_APART = 8;
+function spacedPower(s: GameState, used: ReadonlySet<number>): (cell: number) => number {
+  const w = s.grid.width;
+  const power = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))]
+    .filter((x) => x.kind !== 'facility').map((x) => x.cell).concat([...used]);
+  return (cell) => power.reduce((n, c) => Math.min(n, Math.abs((cell % w) - (c % w)) + Math.abs(Math.floor(cell / w) - Math.floor(c / w))), POWER_APART);
+}
+
+/** How far apart (in cells) a plan keeps two public buildings of one type, and any two of them, where the roads leave room. */
+const SAME_TYPE_APART = 6, ANY_TYPE_APART = 3;
+/** Homes within this many cells count towards a site. */
+const HOMES_NEAR = 4;
+/**
+ * needs-and-mood §7: where a plan puts a public building: away from the others of its type first, then away from any
+ * other, then among the most homes (housing zones and the villages' ground). Never a row of the same thing.
+ */
+function publicSite(s: GameState, tick: TickContent, facility: string, zoneCells: ReadonlySet<number>, used: ReadonlySet<number>): [number, number] | undefined {
+  const w = s.grid.width;
+  const steps = (a: number, b: number) => Math.abs((a % w) - (b % w)) + Math.abs(Math.floor(a / w) - Math.floor(b / w));
+  const placed = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))].filter((x) => x.kind === 'facility');
+  const same = placed.filter((x) => x.facility === facility).map((x) => x.cell);
+  const others = [...placed.map((x) => x.cell), ...used];
+  const homes = new Set(s.zones.flatMap((z) => (z.use === 'residential' ? cellsOfRuns(z.runs, s.grid) : [])));
+  const lived = (c: number) => {
+    const cover = tick.landcover && landCoverAt(tick.landcover, c);
+    return homes.has(c) || cover === 'village' || cover === 'town';
+  };
+  const apart = (cell: number, from: readonly number[], cap: number) => from.reduce((n, c) => Math.min(n, steps(cell, c)), cap);
+  const score = (cell: number) => {
+    let near = 0;
+    for (let dy = -HOMES_NEAR; dy <= HOMES_NEAR; dy++) for (let dx = -HOMES_NEAR; dx <= HOMES_NEAR; dx++) if (lived(cell + dy * w + dx)) near++;
+    return (apart(cell, same, SAME_TYPE_APART) * (ANY_TYPE_APART + 1) + apart(cell, others, ANY_TYPE_APART)) * 1000 + near;
+  };
+  // where every roadside cell is zoned, a housing or shop zone's own unformed cell
+  const inZones = new Set(s.zones.flatMap((z) => (z.use === 'residential' || z.use === 'commercial' ? cellsOfRuns(z.runs, s.grid).filter((c) => zoneCells.has(c)) : [])));
+  return structureSite(s, tick, zoneCells, used, false, undefined, undefined, score)
+    ?? structureSite(s, tick, zoneCells, used, true, undefined, undefined, (cell) => (inZones.has(cell) ? score(cell) : -1));
 }
 
 /**
@@ -418,7 +463,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       available.sort((a, b) => shortfall(b) - shortfall(a));
       const g = available[0]!;
       if (shortfall(g) <= 0 || (sub.forex_usd ?? 0) > forex) break;
-      const site = structureSite(s, tick, g.roads, used, false, undefined, g.roads);
+      const site = structureSite(s, tick, g.roads, used, false, undefined, g.roads, spacedPower(s, used));
       if (!site) { available.shift(); continue; }
       const acts = spend(sub.yuan, { type: 'place_structure', kind: 'power_substation', cell: xy(site[0], w), attach: xy(site[1], w) });
       if (!acts.length) break;
@@ -444,7 +489,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     const need = kw + U.headroom_jobs * zonePower;
     if (n >= U.max_sources || a.utilities.powerCap + n * sub.capacity >= need) continue;
     if (sub.yuan > money + credit || (sub.forex_usd ?? 0) > forex) break;
-    const site = structureSite(s, tick, zoneCells, used);
+    const site = structureSite(s, tick, zoneCells, used, false, undefined, undefined, spacedPower(s, used));
     if (!site) continue;
     const place: PlayerAction = { type: 'place_structure', kind: 'power_substation', cell: xy(site[0], w), attach: xy(site[1], w) };
     const acts = gateAllows(s, tick, place) ? spend(sub.yuan, place) : [];
@@ -664,8 +709,8 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     // the first free cell beside the zone is where a power source would go: leave it, or a clinic there could block the power
     const zoneCells = new Set(cellsOfRuns(z.runs, s.grid)), kept = structureSite(s, tick, zoneCells, used);
     const taken = kept ? new Set([...used, kept[0]]) : used;
-    const site = structureSite(s, tick, zoneCells, taken)
-      ?? structureSite(s, tick, new Set(s.areas.find((x) => x.id === area)!.cells), taken);   // no room beside the zone: any road in the area
+    const site = publicSite(s, tick, facility, zoneCells, taken)
+      ?? publicSite(s, tick, facility, new Set(s.areas.find((x) => x.id === area)!.cells), taken);   // no room beside the zone: any road in the area
     if (!site) continue;
     const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility, cell: xy(site[0], w), attach: xy(site[1], w) };
     const acts = spend(sp.yuan, a);
@@ -691,7 +736,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       missing.sort((a, b) => b.seats - a.seats || a.area - b.area);
       const district = missing[0]!;
       if (district.seats <= 0 || (school.forex_usd ?? 0) > forex) break;
-      const site = structureSite(s, tick, new Set(s.areas.find((a) => a.id === district.area)!.cells), used);
+      const site = publicSite(s, tick, 'school', new Set(s.areas.find((a) => a.id === district.area)!.cells), used);
       if (!site) { missing.shift(); continue; }
       const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility: 'school', cell: xy(site[0], w), attach: xy(site[1], w) };
       const acts = gateAllows(s, tick, a) ? spend(school.yuan, a) : [];
@@ -704,20 +749,32 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
       n++;
     }
   }
+  const hospitals = [...s.structures, ...live.flatMap((o) => (o.placement ? [o.placement] : []))].filter((x) => x.facility === 'hospital').length;
+  const hospitalDue = plan.people_per_hospital !== undefined && hospitals < Math.floor(s.pops.reduce((n, g) => n + g.size, 0) / plan.people_per_hospital);
   for (let k = building.size; k < (plan.facilities_by_need ?? 0); k++) {
-    let best: { facility: string; area: number; worth: number } | undefined;
+    const options: { facility: string; area: number; worth: number; short: number }[] = [];
     for (const [facility, sp] of Object.entries(W.facilities)) {
       if ((plan.school_plan && facility === 'school') || building.has(facility) || sp.yuan > money + credit || (sp.forex_usd ?? 0) > forex) continue;
+      const capacity = sp.capacity / (facility === 'clinic' || facility === 'hospital' ? p.needs!.per_person.health : 1);
+      const due = facility === 'hospital' && hospitalDue;
       for (const a of s.areas) {
         const people = facilityGain(s, p, facility, a.id, tick.network)?.people ?? 0;
-        const capacity = sp.capacity / (facility === 'clinic' || facility === 'hospital' ? p.needs!.per_person.health : 1);
-        if (people >= 0.7 * capacity && people / sp.yuan > (best?.worth ?? 0)) best = { facility, area: a.id, worth: people / sp.yuan };
+        if (people < (due ? 0.3 : 0.7) * capacity) continue;
+        const residents = s.pops.reduce((n, g) => n + (g.area === a.id ? g.size : 0), 0);
+        const own = a.facilities[FACILITY_STOCK[facility as FacilityType]] / sp.capacity;
+        // an area with places for all its own people comes after the others; a hospital that is due comes first
+        options.push({ facility, area: a.id, short: residents / (1 + own),
+          worth: (people / sp.yuan) * (own * capacity >= residents ? 0.5 : 1) * (due ? 1000 : 1) });
       }
     }
+    // people cross areas, so many areas serve about as many: among those, the one with the least of its own for its people
+    const top = options.reduce((m, o) => (o.worth > (m?.worth ?? 0) ? o : m), options[0]);
+    const best = options.filter((o) => o.facility === top?.facility).sort((a, b) =>
+      Number(b.worth >= 0.85 * top!.worth) - Number(a.worth >= 0.85 * top!.worth) || b.short - a.short || a.area - b.area)
+      .map((o) => ({ ...o, site: publicSite(s, tick, o.facility, new Set(s.areas.find((x) => x.id === o.area)!.cells), used) })).find((o) => o.site);
     if (!best) break;
+    const { site } = best as { site: [number, number] };
     building.add(best.facility);
-    const site = structureSite(s, tick, new Set(s.areas.find((x) => x.id === best.area)!.cells), used);
-    if (!site) continue;
     const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility: best.facility, cell: xy(site[0], w), attach: xy(site[1], w) };
     if (!gateAllows(s, tick, a)) continue;
     const acts = spend(W.facilities[best.facility]!.yuan, a);

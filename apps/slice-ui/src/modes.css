@@ -84,6 +84,7 @@
 #overlay .atlas-key .key > b { display:block; margin:8px 0 3px; font:700 14px var(--prose); color:var(--maroon); }
 #overlay .atlas-key .key div { font-size:13px; }
 #overlay .atlas-key select { width:100%; padding:4px; font:13px var(--prose); }
+#overlay .key svg.facility-mark { width:18px; height:18px; margin:0 6px 0 4px; vertical-align:-4px; }
 #overlay .key i.sw { box-shadow:none; margin:0 3px 0 0; width:25px; }
 #overlay .key :is(.track, .street, .avenue, .railway) { --pen:#513e30; background:var(--pen); height:2px; border:none; }
 #overlay .key .planned { --pen:#245592; }

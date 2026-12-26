@@ -119,6 +119,10 @@ All use the facility path that schools use today: one roadside cell, crews and m
 | Cultural centre | Culture | Expensive. Raises skilled arrivals and leader standing once mood acts (step 4) |
 | University (step 9) | Culture, skilled people | Very expensive, and optional |
 
+**Where the scripted players put them** (`mapPlan.ts`): away from others of the same kind first, then away from any public building, then where the most homes are near. When several areas would serve about as many people, the one with the least of its own for its residents comes first. Where every roadside cell is zoned, a housing or shop zone gives up an unformed cell. Until 2026-12-26 they took the first free roadside cell, which put ten clinics, three libraries and a hospital in two rows beside the railway.
+
+**How many.** The record has 14 hospitals and 222 clinics in the zone in 1987 (`phase2.health.sez.hospitals.1987`, `phase2.health.sez.clinics.1987`), but no addresses. The historical script builds a hospital for every 43,000 people once it can pay, which is the record's rate, and from 1984 builds schools by need. A game clinic takes 2,500 visits a month, about 8,300 people, so each stands for about three of the record's.
+
 Lizhi Park, when set aside, feeds leisure. **Merchants already meet much of the everyday demand,** so the city builds no market (the user's point, 2026-12-24): every trader at work, in a shop zone or a village street, serves a few people (`leisure.per_trader`). They're private, so austerity never cuts them. **Culture isn't a general mood button:** most people barely weigh it. It pays through skilled families and leader standing.
 
 **The university** (step 9) is an optional decision. It costs millions to build and a heavy monthly bill. It draws skilled people as soon as it opens, and after four years its graduates join `skilled`. More of them stay in a city with good jobs and high skilled mood. It never opens by date in code: a card with cited claims offers it.

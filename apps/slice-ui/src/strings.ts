@@ -1073,6 +1073,7 @@ export const T = {
 /** R13 A3: a refused action's words, keyed by the sim's stable `ValidationCode` (formatValidationError adds the site). */
 export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   cell_is_road: l('该格已是道路，请选择临路的空地', 'That cell is a road — choose a cell beside a road instead'),
+  cell_is_railway: l('该格是铁路，请另选空格', 'The railway runs through that cell — choose another cell'),
   cell_holds_structure: l('该格已有设施建筑，请另选空格', 'That cell already holds a structure — choose an empty cell'),
   cell_not_playable: l('该格不在可开发片区之内，请在片区内选格', 'That cell is outside the playable areas — choose a cell inside one'),
   road_squeezes_buildings: l('这条路要占的地上已有建筑，放不下。请改线，或用窄一级的道路', 'Buildings already need the land this road would take — move the road or use a narrower one'),

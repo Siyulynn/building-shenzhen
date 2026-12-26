@@ -1635,3 +1635,22 @@ Playtesting and a 1979–1991 fiscal audit showed that the city ended 1991 with 
 - Pupils now count children who reach a school place, 5.4 against the record's 21.0. The 20.2 counted all children of school age.
 
 The second playtest round changes no golden run: the scripts use no standing orders and sell no land.
+
+## Where scripts put public buildings (2026-12-26)
+
+The user saw "a whole street of clinics" in the January 1988 city. The scripts took the first free roadside cell for every public building, so ten clinics, three libraries and a hospital stood in two rows beside the railway, six of them on the track. They now scatter them by where people live (needs-and-mood §7), nothing can be built on the railway, and three things follow in the historical script from 1984:
+
+- Schools are built by need, as the plan from 1988 already did. Before, a school lost to a clinic every time on people served per yuan, and the 1988 city had one.
+- A hospital is due for every 43,000 people, the record's rate in 1987.
+- Substations go where a road network is short of power, the rule the plan from 1988 uses. Beside one zone at a time they lined up along the Guangzhou road.
+
+`npm run drift`, seed 1, before and after:
+
+| | Record 1987 | Before | After | Record 1991 | Before | After |
+|---|---|---|---|---|---|---|
+| Pupils per 100 registered residents | 22.2 | 3.6 | 7.5 | 21.0 | 5.4 | 6.8 |
+| City spending over revenue | 80% | 87% | 100% | 89% | 99% | 102% |
+| People, 1979 = 100 | 840 | 849 | 860 | 1,678 | 1,432 | 1,463 |
+| Output per person | ¥5,986 | ¥6,742 | ¥6,667 | ¥11,310 | ¥12,974 | ¥12,431 |
+
+Schools are what the extra spending buys. The 1979-83 runs move only by where buildings stand and what that does to travel.

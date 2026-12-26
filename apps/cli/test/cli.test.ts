@@ -50,10 +50,10 @@ describe('M6a: the CLI', () => {
     expect(first.series.moneyForProjects).toHaveLength(60);
     rec.quarterEnds.forEach((s, i) => expect(first.series.moneyForProjects[i * 3 + 2]).toBe(moneyForProjects(s, slice.params)));
     const { c2, c4 } = first.checks;
-    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-11'), minMoneyForProjects: -1_128_006 });
+    expect(c2.years[1]).toMatchObject({ minMonth: parseYM('1981-11'), minMoneyForProjects: -1_128_094 });
     expect(c2.years.filter((y) => y.tradeoff)).toHaveLength(3);
     expect(c2.years[3]).toMatchObject({ pass: true, close: false, tight: false, tradeoff: false });
-    expect(c2.loan).toMatchObject({ status: 'pass', recurringSqueezed: true, worst: { difference: -823_656 } });
+    expect(c2.loan).toMatchObject({ status: 'pass', recurringSqueezed: true, worst: { difference: -824_171 } });
     expect(c4).toMatchObject({ everyTurn: true, firstContract: { timing: 'on_time', at: '1979-05', turn: 1 } });
     expect(c4.turns[1]!.cards.map((c) => c.card)).toEqual(['fiscal.project_loan', 'investor.hk_processing', 'event.escapes', 'leader.shortcut']);
   });

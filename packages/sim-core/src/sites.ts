@@ -27,6 +27,11 @@ export interface StartNetwork {
   roadWidthM?: Readonly<Record<RoadClass, number>>;   // b&c §13.4: the land a road takes; absent = its whole cell
 }
 
+/** The cells a railway runs through: no building stands on the track (phase1-slice §5.5). */
+export function railwayCells(net: StartNetwork | undefined): ReadonlySet<number> {
+  return new Set((net?.routes ?? []).flatMap((r) => (r.kind === 'railway' ? r.cells : [])));
+}
+
 /** Join explicit prototype alignments to the register. An unplaced record alone never creates a route. */
 export function compileStartNetwork(raw: unknown, register: unknown, areas: AreasContent): StartNetwork {
   const data = raw as { max_frontage_depth: number; road_width_m?: Record<RoadClass, number>; routes: { site: string; placement: string; waypoints: CellXY[]; class?: string }[] };

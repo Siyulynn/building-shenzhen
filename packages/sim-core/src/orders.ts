@@ -14,7 +14,7 @@ import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
 import { apartOf, pairKey, roadJoins, setApart, type RoadsApart } from './network.js';
 import { landTiers, tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { INTENSITIES } from './enums.js';
-import type { StartNetwork } from './sites.js';
+import { railwayCells, type StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
 import {
@@ -552,6 +552,7 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   if (roadSet(s, wc.network).has(cell) || queuedPath(s).has(cell)) {
     throw new SimValidationError('cell_is_road', `cell ${cell} is a road`, { cell });
   }
+  if (railwayCells(wc.network).has(cell)) throw new SimValidationError('cell_is_railway', `cell ${cell} is railway track`, { cell });
   if (footprints(s).has(cell)) throw new SimValidationError('cell_holds_structure', `cell ${cell} already holds a structure`, { cell });
   const fx = sp.forex_usd ?? 0;
   if (fx > s.fiscal.balances.forex) {
@@ -577,9 +578,9 @@ function freeStructureSite(s: GameState, net: StartNetwork, a: GameState['areas'
   protectedCells?: ReadonlySet<number>): { cell: number; attach: number } | undefined {
   const roads = roadSet(s, net), path = queuedPath(s), feet = footprints(s);
   const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
-  const works = new Set(s.cellWorks.map((x) => x.cell));
+  const works = new Set(s.cellWorks.map((x) => x.cell)), rail = railwayCells(net);
   for (const cell of a.cells) {                                    // area cells are sorted
-    if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell) || protectedCells?.has(cell)) continue;
+    if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell) || rail.has(cell) || protectedCells?.has(cell)) continue;
     const attach = neighbours(cell, s.grid.width, s.grid.height).filter((c) => roads.has(c)).sort((x, y) => x - y)[0];
     if (attach === undefined) continue;
     return { cell, attach };

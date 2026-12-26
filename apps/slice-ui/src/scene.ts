@@ -165,12 +165,12 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const floorUse = new Map<number, string>();
   for (const c of floor.keys()) { const z = k.zoneAt.get(c); if (z) floorUse.set(c, z.use); }
   const building: { cell: number; bridge: boolean }[] = [];
-  const structures: { cell: number; kind: string; built: boolean }[] = s.structures.map((q) => ({ cell: q.cell, kind: q.kind, built: true }));
+  const structures: { cell: number; kind: string; built: boolean; facility?: string }[] = s.structures.map((q) => ({ cell: q.cell, kind: q.kind, built: true, ...(q.facility ? { facility: q.facility } : {}) }));
   const built = new Set(s.roads);
   for (const o of s.worksOrders) {
     if (!liveOrder(o)) continue;
     if (o.path) for (const p of o.path) if (!built.has(p.cell)) building.push({ cell: p.cell, bridge: p.bridge });
-    if (o.placement) structures.push({ cell: o.placement.cell, kind: o.placement.kind, built: false });
+    if (o.placement) structures.push({ cell: o.placement.cell, kind: o.placement.kind, built: false, ...(o.placement.facility ? { facility: o.placement.facility } : {}) });
   }
   const plan = ui.plan;
   const placements = plan?.kind === 'actions' ? plan.preview.placements ?? [] : [];
