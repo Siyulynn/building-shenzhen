@@ -284,6 +284,21 @@ export function landmarkKit(kind:string):Piece[]|undefined {
     rise('#a9aeb0',-9,-9,1,1,158,165.3);
     return p;
   }
+  const stationWorks=/^station-1991-works:([\d.]+)$/.exec(kind);
+  if(stationWorks){
+    // The same east building going up floor by floor. At 0 only the ground is broken.
+    const share=Math.min(1,Math.max(0,Number(stationWorks[1]))),top=3+37*share;
+    box('#a98f68',0,.2,14,226,.8,42);
+    for(let b=0;b<=20;b++)for(const z of [-13,0,13])rise('#a49e91',(b/20-.5)*206,z,1.4,1.4,0,top+2.4);
+    for(let y=4.2;y<=top;y+=4.2)box('#c6bfac',0,y,0,210,.6,30);
+    for(const x of [-70,62]){
+      rise('#d2a03f',x,20,2,2,0,top+20);
+      box('#d2a03f',x+9,top+17,20,46,1.4,1.6);
+      box('#6d6f69',x-12,top+15,20,5,3,3);
+    }
+    for(const x of [-40,10,40])box('#76563b',x,1.4,26,12,2,5);
+    return p;
+  }
   if(kind==='station-1991'){
     // The east building: 210 m long and 53 m tall (the encyclopedia's entry). A white frame that steps down round dark
     // glass, a great arch and an end tower follow photographs from the 1990s. Depth and bay sizes are guesses.

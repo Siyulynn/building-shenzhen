@@ -1,6 +1,7 @@
 // Read-only planning sheet. Cache geometry per game state, not per pointer event.
 import { deadEnds } from './entrances.js';
-import { currentJoins, trackJoins, roadPieces } from './road-geometry.js';
+import { currentJoins, roadPieces } from './road-geometry.js';
+import { crossings, railLine, railPhase, rise } from './railway.js';
 import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, parkCells, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
 import { PLAN_USE_COLOR, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
@@ -215,7 +216,21 @@ export function prepareAtlas(scene, slice, modern) {
         planInks.set(plan.zones, ink);
         return ink;
     }
-    const railPrint = roadPaths(roadPieces(trackJoins(routes), W, () => 'rail')).get('rail');
+    // The railway (railway.md): one track, then two; the raised stretch has a drawn edge; both ends fade out past the map.
+    const rail = railLine(slice), railNow = railPhase(s), railRows = crossings(slice, road), [railFrom, railTo] = rail.known;
+    const railPath = (from, to) => { const p = new Path2D(); for (let i = from; i <= to; i++) p.lineTo(...rail.points[i]); return p; };
+    const railPrint = railPath(railFrom, railTo), railEnds = [];
+    for (const [from, to, near] of [[0, railFrom, 1], [railTo, rail.points.length - 1, 0]])
+        for (let i = from; i < to; i++)
+            railEnds.push({ path: railPath(i, i + 1), fade: near ? (i + 1 - from) / (to - from) : 1 - (i - from) / (to - from) });
+    const railRise = railNow.works ? rise(railRows) : null, viaduct = new Path2D(), gates = new Path2D();
+    for (const [a, b] of railRise?.spans ?? [])
+        rail.points.filter(p => p[1] >= a && p[1] <= b).forEach((p, i) => i ? viaduct.lineTo(...p) : viaduct.moveTo(...p));
+    for (const r of railRows)
+        if (!railNow.open || railRise.lift(r) < .5) {
+            const [x] = rail.points.find(p => p[1] >= r);
+            for (const q of [-1, 1]) { gates.moveTo(x - .22, r - .22 * q); gates.lineTo(x + .22, r + .22 * q); }
+        }
     const bridgeBars = new Path2D();
     for (const c of scene.bridges) {
         const [x, y] = cell(c), vertical = streetLinks.get(c)?.some(n => Math.abs(n - c) === W);
@@ -288,11 +303,29 @@ export function prepareAtlas(scene, slice, modern) {
         }
         // Only the railway gets sleepers. At small scale use a plain hairline.
         g.save();
-        stroke(g, railPrint, '#f7f0db', (wide ? 2.5 : 4.7) / scale);
-        stroke(g, railPrint, ink, (wide ? 1.1 : 1.8) / scale);
+        g.lineCap = 'butt';
+        const px = 1 / scale, two = railNow.open && !wide;
+        if (railNow.works) {
+            stroke(g, viaduct, ink, (wide ? 4.4 : 13) * px, railNow.open ? [] : [4 * px, 3 * px]);
+            stroke(g, viaduct, '#f7f0db', (wide ? 3 : 10.4) * px);
+        }
+        const print = path => {
+            stroke(g, path, '#f7f0db', (wide ? 2.5 : two ? 8 : 4.7) * px);
+            stroke(g, path, ink, (wide ? railNow.open ? 1.6 : 1.1 : two ? 5.4 : 1.8) * px);
+            if (two)
+                stroke(g, path, '#f7f0db', 2.4 * px);
+            if (!wide)
+                stroke(g, path, ink, (two ? 8.4 : 6.6) * px, [1.35 * px, 5 * px]);
+        };
+        print(railPrint);
+        for (const { path, fade } of railEnds) {
+            g.globalAlpha = .7 * fade;
+            print(path);
+        }
+        g.globalAlpha = 1;
         if (!wide) {
-            g.lineCap = 'butt';
-            stroke(g, railPrint, ink, 6.6 / scale, [1.35 / scale, 5 / scale]);
+            stroke(g, gates, '#f7f0db', 4.2 * px);
+            stroke(g, gates, '#a63424', 2 * px);
         }
         g.restore();
     }

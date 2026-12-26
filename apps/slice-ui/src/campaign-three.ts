@@ -8,6 +8,7 @@ import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
+import { railScene, Trains, type RailScene } from './campaign-rail.js';
 import { noise, terrain } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
@@ -149,9 +150,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     land: T.Group } | undefined;
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
-  let life: { state: Scene['state']; of: StreetLife } | undefined;
+  let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  world.add(crowd.group);
+  const trains = new Trains(), busy = () => crowd.busy || trains.busy;
+  world.add(crowd.group, trains.group);
   let ink = new T.Group(), dirty = true, frame = 0, asked = true;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
   const points = new PointInput(handlers);
@@ -167,7 +169,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   function paint(now: number) {
     frame = 0;
     if (!enabled() || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
-    const moves = crowd.busy && !calm.matches && !clock.still;
+    const moves = busy() && !calm.matches && !clock.still;
     if (!asked && !(moves && clock.due(now))) { if (moves) stir(); return; }
     const onlyLife = !asked;
     asked = false;
@@ -196,7 +198,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       const lod = view.lod;
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) release(visible.model);
-        visible = { lod, model: cityModel(scene, slice, board.city, lod) };
+        if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
+        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };
         world.add(visible.model);
         // Fit the cached map to this batch, including retained pan and caster margins.
         // Near a yard this keeps contact shadows sharp without a larger depth texture.
@@ -207,10 +210,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
         renderer.shadowMap.needsUpdate = true;
-        if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise) };
         crowd.look(life.of, scene.bridges, board.cells, lod);
+        trains.look(life.rail, lod);
       }
       crowd.step(clock.seconds, lod);
+      trains.step(clock.seconds, lod);
       if (dirty) {
         release(ink);
         ink = planningInk(scene, slice, board.cells, draw, zoning, ghost);
@@ -231,7 +235,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }
   /** Keep the streets moving, unless nobody is on them, the person asked for less motion, or the computer can't keep up. */
   function stir() {
-    if (enabled() && !frame && crowd.busy && !calm.matches && !clock.still) frame = requestAnimationFrame(paint);
+    if (enabled() && !frame && busy() && !calm.matches && !clock.still) frame = requestAnimationFrame(paint);
   }
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -369,6 +373,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (board) release(board.land);
       if (visible) release(visible.model);
       crowd.dispose();
+      trains.dispose();
       horizon.dispose();
       sun.shadow.dispose();
       renderer.dispose();

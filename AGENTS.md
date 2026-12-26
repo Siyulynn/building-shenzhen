@@ -8,6 +8,8 @@ A historical city-builder: Shenzhen, 1979–2009. Master plan: `PLAN.md`. Pillar
 
 **Filling wetland and sea:** [land-reclamation](docs/design/systems/land-reclamation.md).
 
+**The railway, its viaduct, stations and trains:** [railway](docs/design/systems/railway.md).
+
 **Land the player can't plan (Overseas Chinese Town):** [semi-independent-zones](docs/design/systems/semi-independent-zones.md).
 
 **Title screen, looks and settings:** [main-menu-and-themes](docs/design/systems/main-menu-and-themes.md).

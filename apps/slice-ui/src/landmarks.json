@@ -54,7 +54,8 @@
       "floor_m2": 37200, "size": [96, 188, 34], "span": [1, 2], "front": [0, 1], "at": [201761, 2496085],
       "claims": ["phase2.landmark.grand_theatre.opened", "phase2.landmark.grand_theatre.facade"] },
     { "id": "station-1991", "name": { "zh": "深圳火车站", "en": "Shenzhen Railway Station" }, "kit": "station-1991", "from": "1991-10",
-      "floor_m2": 96000, "size": [226, 60, 53], "span": [3, 1], "front": [1, 0], "clears": ["town"], "at": [202950, 2494860],
-      "claims": ["phase2.landmark.station_1991.opened", "phase2.landmark.station_1991.size"] }
+      "floor_m2": 96000, "size": [226, 40, 53], "span": [3, 1], "front": [1, 0], "at": [202950, 2494860], "beside": { "row": 389.95, "east": 40 },
+      "works": { "kit": "station-1991-works", "from": "1988-11", "rises": "1990-06" },
+      "claims": ["phase2.landmark.station_1991.opened", "phase2.landmark.station_1991.size", "phase2.rail.station.works_1988_1990", "phase2.rail.station.elevated_hall"] }
   ]
 }

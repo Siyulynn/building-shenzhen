@@ -15,7 +15,7 @@ import { heldCells } from './neighbours.js';
 import { apartOf, pairKey, roadJoins, setApart, type RoadsApart } from './network.js';
 import { landTiers, tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { INTENSITIES } from './enums.js';
-import { railwayCells, type StartNetwork } from './sites.js';
+import { railwayAxis, railwayCells, type StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
 import {
@@ -447,10 +447,11 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
   const roads = roadSet(s, wc.network), queued = queuedPath(s), feet = footprints(s);
   const classes = roadClasses(s, wc.network), upgrades = new Set<number>();
   const works = new Set(s.cellWorks.filter((w) => !wc.network.roadWidthM || w.stage !== 'serviced').map((w) => w.cell));
+  const track = railwayAxis(wc.network, s.grid.width);
   const seen = new Set<number>();
   const segments: number[][] = [];
   let run: number[] = [];
-  for (const c of cells) {
+  for (const [i, c] of cells.entries()) {
     if (seen.has(c)) throw new SimValidationError('road_crosses_self', `the road path crosses itself at cell ${c}`, { cell: c });
     seen.add(c);
     // R8d (§5.12): a built or start road of a lower class is upgraded; any other road, or a queued cell, is stripped
@@ -464,6 +465,13 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
     if (wc.protectedCells?.has(c)) throw new SimValidationError('cell_protected_site', `cell ${c} is a protected historic site`, { cell: c });
     if (feet.has(c)) throw new SimValidationError('cell_holds_structure', `cell ${c} holds a structure`, { cell: c });
     if (works.has(c)) throw new SimValidationError('cell_has_works', `cell ${c} has works`, { cell: c });
+    if (track.has(c)) {                                // railway.md §2: straight over the track, or not at all
+      const over = track.get(c) === 'y' ? 1 : track.get(c) === 'x' ? s.grid.width : 0;
+      const joined = (n: number, k: number) => cells[k] === n || (cells[k] === undefined && (roads.has(n) || queued.has(n)));
+      const straight = over > 0 && !track.has(c - over) && !track.has(c + over)
+        && ((joined(c - over, i - 1) && joined(c + over, i + 1)) || (joined(c + over, i - 1) && joined(c - over, i + 1)));
+      if (!straight) throw new SimValidationError('road_along_railway', `the road must cross the railway straight over at cell ${c}`, { cell: c });
+    }
     run.push(c);
   }
   if (run.length) segments.push(run);

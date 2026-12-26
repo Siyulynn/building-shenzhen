@@ -30,6 +30,8 @@ export interface TickStep {
   avenueAt?: AvenueAt;
   /** §5.3: opening protected historic cells refused by zoning, structures and non-upgrade roads */
   protectedCells?: ReadonlySet<number>;
+  /** railway.md §2: the track's cells, refused by zoning; the construction step gives them */
+  railway?: ReadonlySet<number>;
   /** R9 (§5.8): why a turn action is refused before it applies (the tool gates); the events step gives it */
   refuse?(state: GameState, action: PlayerAction): string | Error | undefined;
 }
@@ -108,7 +110,8 @@ export function applyTurnAction(s: GameState, action: PlayerAction, steps: reado
     if (typeof action.enabled !== 'boolean') throw new Error('set_auto_crews needs a boolean enabled');
     if (action.enabled) s.policy.autoCrews = true; else delete s.policy.autoCrews;
   } else if (isZoneAction(action)) {
-    applyZoneAction(s, action, steps.find((st) => st.avenueAt)?.avenueAt, steps.find((st) => st.protectedCells)?.protectedCells);
+    applyZoneAction(s, action, steps.find((st) => st.avenueAt)?.avenueAt, steps.find((st) => st.protectedCells)?.protectedCells,
+      steps.find((st) => st.railway)?.railway);
   } else if (!steps.some((st) => st.act?.(s, action))) {
     throw new Error(`unknown action type ${(action as { type: string }).type}`);
   }

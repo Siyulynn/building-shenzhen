@@ -7,7 +7,9 @@ road_width_m: { track: 15, street: 22, avenue: 36 }
 routes:
   - site: site.kcr_line
     placement: temporary
-    waypoints: [[385, 395], [385, 386], [384, 386], [384, 379], [383, 379], [383, 347]]
+    # South of row 365 it fits the September 1980 satellite trace; north of there it follows today's line (railway.md §1).
+    waypoints: [[385, 395], [385, 386], [384, 386], [384, 379], [383, 379], [383, 355], [384, 355], [384, 352], [385, 352], [385, 345], [386, 345], [386, 336],
+      [385, 336], [385, 333], [384, 333], [384, 331], [383, 331], [383, 325]]
   - site: site.guangshen_road
     placement: temporary
     waypoints: [[384, 375], [384, 363], [380, 363], [380, 352], [371, 352], [371, 350], [358, 350], [358, 348], [356, 348], [356, 346], [347, 346]]

@@ -18,7 +18,8 @@
 - **Public buildings** (inspection building, arena, Science Museum, old museum, Grand Theatre, 1991 station) stood on state land, not in a player's zone. Each needs:
   - its month to have come;
   - at least its own floor area already built in the zones within 1.2 km of its address;
-  - open ground within 350 m of it: fields, railway land or formed squares, clear of roads, works, water, villages and protected land. Only the station may clear old town houses, because the real one replaced the station quarter.
+  - open ground within 350 m of it: fields, railway land or formed squares, clear of roads, works, water, villages and protected land.
+  - The 1991 station is the exception: it stands on railway ground beside the track at its real place, and its works show from November 1988 ([railway](systems/railway.md) §3).
 - Public buildings keep the direction the real one faces. The Grand Theatre takes two squares and the station three.
 - The campaign stops in January 1984, so nothing dated later can be seen in ordinary play until it runs longer.
 - **Guomao** goes up between August 1983 and April 1984 (main tower topped) and is finished from December 1985. The even climb between those dates is a simplification.
@@ -43,7 +44,7 @@ This is an interim rule, chosen by the author on 2026-12-24. The policy's aim st
 | 深圳发展中心 Development Center | 165.3 m; completed May 1988; three quarters circle of 17.7 m radius, one quarter square; stepped ring balconies | podium, balcony spacing |
 | 深圳博物馆 Old museum | opened November 1988; 4 floors, 24 m; tan tile and dark slots (later photos) | plan size; the 12,000 m² used by the rule; its three side buildings are left out |
 | 深圳大剧院 Grand Theatre | opened May 1989; 37,200 m²; gold glass; outline from later photos | heights; no dated photo of the gold glass was found |
-| 深圳火车站 1991 station | opened October 1991; east building 210 m × 53 m; white frame, dark glass and arch (1990s photos) | depth, bays; it stands about 150 m east of the real one because the rail line fills those squares |
+| 深圳火车站 1991 station | opened October 1991; east building 210 m × 53 m; white frame, dark glass and arch (1990s photos) | depth, bays; the west building and the hall over the tracks have guessed sizes ([railway](systems/railway.md) §3) |
 | 深圳戏院, 炮楼 Theatre and watchtowers | the atlas models and their claims | see `special-buildings-policy.md` §6a |
 
 Addresses of the second batch are present-day OpenStreetMap positions. The photographs were looked at online for shape and none is stored in the project.
