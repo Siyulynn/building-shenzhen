@@ -1,13 +1,14 @@
 /** chapters.md §9: each chapter's look, slogan and advisors come from content and the state of the run. */
 import { describe, expect, it } from 'vitest';
 import { cloneState, type GameState } from '@sz/sim-core';
-import { ADVISORS, CHAPTER_LOOKS, chapterLook, liangRetired, sloganOf } from '../src/chapters.js';
+import { ADVISORS, advisorRole, CHAPTER_LOOKS, chapterLook, EVENT_VARIANTS, eventVariant, liangRetired, sloganOf } from '../src/chapters.js';
 import { newSession, type Session } from '../src/controller.js';
 import { loadSlice, readBundled, readLater } from '../src/load.js';
 import { renderSettings } from '../src/menu.js';
-import { initialUi, renderBriefing, renderQuarter, renderTutorial, type UiState } from '../src/render.js';
+import { initialUi, renderBriefing, renderDecisions, renderQuarter, renderTutorial, type UiState } from '../src/render.js';
 import { sessionFromSave } from '../src/saves.js';
-import { TIPS, tutorialView } from '../src/tutorial.js';
+import { guidanceTip, seedSeenTips, TIPS, tutorialView } from '../src/tutorial.js';
+import { cardView } from '../src/views.js';
 
 const slice = loadSlice(), opening = newSession(slice, 1);
 const at1984 = sessionFromSave(slice, readBundled('data/saves/shenzhen-1984-01-checkpoint.json')).session;
@@ -67,5 +68,62 @@ describe('the advisors', () => {
     const rest = TIPS.filter((t) => !t.by && t.when(x.state, slice));
     expect(rest.length).toBeGreaterThan(0);
     expect(['fang', 'su']).toContain(tutorialView(x, ui({ seenTips: seen }), slice)!.by);
+  });
+
+  it('uses unified webp portraits, shifts Old Liang to Municipal office post-SEZ, and shows stationery', () => {
+    expect(advisorRole('liang', opening.state).zh).toBe('市革委会办公室');
+    expect(advisorRole('liang', at1984.state).zh).toBe('市政府办公室');
+    const htmlLiang = renderTutorial({ slice, x: visited, ui: ui(), lang: 'zh' });
+    expect(htmlLiang).toContain('laoliang.webp');
+    expect(htmlLiang).toContain('市政府办公室');
+    expect(htmlLiang).toContain('tutbar');
+    const htmlFang = renderTutorial({ slice, x: change(visited, (s) => { s.turn = 37; }), ui: ui({ seenTips: ['second-chapter'] }), lang: 'en' });
+    expect(htmlFang).toContain('fang.webp');
+    expect(htmlFang).toContain('Director Fang');
+    const htmlSu = renderTutorial({ slice, x: change(visited, (s) => { s.events.fired.push({ id: 'event.oct_plan', date: s.date }); }),
+      ui: ui({ seenTips: ['second-chapter', 'dearer', 'west-open'] }), lang: 'en' });
+    expect(htmlSu).toContain('su.webp');
+    expect(htmlSu).toContain('Engineer Su');
+  });
+
+  it('fires the new PR 67-72 and Chapter 3 state-driven beats once and seeds them historically', () => {
+    const estates = change(opening, (s) => { s.events.unlocked.push('industry.estates'); });
+    expect(guidanceTip(estates.state, [], slice)?.id).toBe('factory-estates');
+    expect(seedSeenTips(estates.state, slice)).toContain('factory-estates');
+
+    const ch3 = change(visited, (s) => { s.turn = 37; });
+    expect(guidanceTip(ch3.state, ['second-chapter'], slice)?.id).toBe('third-chapter');
+    expect(seedSeenTips(ch3.state, slice)).toContain('third-chapter');
+
+    const viaduct = change(visited, (s) => { s.events.fired.push({ id: 'news.1987q4.rail_viaduct', date: s.date }); });
+    expect(guidanceTip(viaduct.state, ['second-chapter', 'dearer', 'west-open', 'oct-neighbour'], slice)?.id).toBe('rail-viaduct');
+  });
+});
+
+describe('era-evolving generic events', () => {
+  it('references only valid events and chapters, and shifts copy across chapters 1 to 3', () => {
+    const eventIds = new Set(slice.tick.events.map((e) => e.id));
+    const chapterIds = new Set(CHAPTER_LOOKS.map((c) => c.id));
+    for (const [evId, byCh] of Object.entries(EVENT_VARIANTS)) {
+      expect(eventIds.has(evId), evId).toBe(true);
+      for (const chId of Object.keys(byCh)) expect(chapterIds.has(chId), `${evId}:${chId}`).toBe(true);
+    }
+
+    const ch3 = change(visited, (s) => { s.turn = 37; });
+    const b1 = eventVariant(opening.state, slice, 'event.budget')!;
+    const b2 = eventVariant(visited.state, slice, 'event.budget')!;
+    const b3 = eventVariant(ch3.state, slice, 'event.budget')!;
+    expect(b1.name!.zh).not.toBe(b2.name!.zh);
+    expect(b2.name!.zh).not.toBe(b3.name!.zh);
+    expect(b3.description!.en).not.toContain('Budget drawer');
+    expect(b3.description!.zh).not.toContain('预算抽屉');
+
+    const card = { id: 'budget@test', card: 'event.budget', options: ['noted'], interrupting: false, raisedAt: ch3.state.date };
+    const cv = cardView(ch3.state, slice, card);
+    expect(cv.title.zh).toBe(b3.name!.zh);
+    expect(cv.dispatch?.zh).toBe(b3.dispatch!.zh);
+    const decHtml = renderDecisions({ slice, x: change(ch3, (s) => { s.pendingCards.push(card); }), ui: ui(), lang: 'zh' });
+    expect(decHtml).toContain('card-dispatch');
+    expect(decHtml).toContain(b3.name!.zh);
   });
 });

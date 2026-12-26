@@ -17,6 +17,7 @@ import {
   areaGrid, parkCells, holderOf, previewWorks, applyWorksAction, type RoadClass,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
+import { eventVariant, PLAN_IDS, type PlanId } from './chapters.js';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
 import { groundLabel, landNow } from './land-now.js';
@@ -54,8 +55,7 @@ export const SHORT_AREA: Readonly<Record<number, L>> = {
   12: { zh: '南山', en: 'Nanshan' },
 };
 /** The plans the map can draw, one per chapter (chapters.md §11). `basis` says what a 1987 or 1992 block rests on. */
-export const PLAN_IDS = ['plan_1984', 'plan_1987', 'plan_1992'] as const;
-export type PlanId = (typeof PLAN_IDS)[number];
+export { PLAN_IDS, type PlanId };
 export type PlanBasis = 'record' | 'later_map' | 'guess';
 /** R11.2: the core-basin January 1984 design map, copied by pipeline/m3d_historical_zones.py. Reference only. */
 export interface HistoricalZone {
@@ -194,6 +194,7 @@ export interface Line { label: L; value: L }
 export interface CardView {
   id: string; card: string; title: L; interrupting: boolean; raised?: string; expires?: string;
   ids: readonly string[]; count: number;              // R11.1: identical emergent cards stack into one
+  dispatch?: L;                                       // period document eyebrow (tutorials-dialogues-and-events.md §5)
   description?: L;                                    // R7: an event card's content description
   options: { id: string; label: L; badges: L[]; note?: L;   // note: R11.1's site status on an offer
     siteKind?: 'existing' | 'new_factory'; siteArea?: L }[];   // R13 A2: an investor site's kind and district
@@ -449,16 +450,26 @@ export function cardView(s: GameState, slice: Slice, c: CardInstance, count = 1,
       cat(named(slice.tick.investors, id) ?? raw(id), raw(`${Math.round(100 * w / total)}%`), ' '));
     return cat(S.T.firstWaveMix, joinL(parts, ' · '), ': ');
   };
+  const variant = eventVariant(s, slice, c.card);
+  const dispatch: L | undefined = variant?.dispatch
+    ?? (c.card === SHORTCUT_CARD ? S.T.dispatchShortcut
+      : c.payload?.offer ? S.T.dispatchOffer
+      : c.card === LOAN_CARD ? S.T.dispatchLoan
+      : c.card === DEFICIT_CARD ? S.T.dispatchDeficit
+      : c.card === REVIEW_CARD || c.card === RECALL_CARD || c.card === FAILURE_CARD ? S.T.dispatchReview
+      : ev ? S.T.dispatchDirective : undefined);
+  const description = variant?.description ?? ev?.description;
   return {
-    id: c.id, card: c.card, title: cardTitle(slice, c.card) ?? raw(c.card), interrupting: c.interrupting,
+    id: c.id, card: c.card, title: variant?.name ?? cardTitle(slice, c.card) ?? raw(c.card), interrupting: c.interrupting,
     ids, count,
+    ...(dispatch ? { dispatch } : {}),
     ...(c.raisedAt !== undefined ? { raised: formatYM(c.raisedAt) } : {}),
     ...(c.expires !== undefined ? { expires: formatYM(c.expires) } : {}),
-    ...(ev?.description ? { description: ev.description } : {}),
+    ...(description ? { description } : {}),
     options: c.options.map((o) => {
       const note = offer?.notes.get(o) ?? sezNote(o);
       const kind = offer?.kinds.get(o), where = offer?.areas.get(o);
-      return { id: o, label: optionLabel(s, slice, c.card, o) ?? raw(o), badges: badges[o] ?? [],
+      return { id: o, label: variant?.options?.[o] ?? optionLabel(s, slice, c.card, o) ?? raw(o), badges: badges[o] ?? [],
         ...(note ? { note } : {}), ...(kind ? { siteKind: kind } : {}), ...(where ? { siteArea: where } : {}) };
     }),
     lines: [...(offer?.lines ?? []), ...shortcutLine, ...cardLines(s, slice, c)],

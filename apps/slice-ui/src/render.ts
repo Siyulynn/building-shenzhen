@@ -24,7 +24,7 @@ import { neighbourView, type NeighbourView } from './neighbour-view.js';
 import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-view.js';
 import { saleOffer } from './sell-land.js';
 import { densityChoices, densityQuote, groundOffers, queuedFor, sameUse, useChoices, useQuote, worksOn } from './change-block.js';
-import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
+import { ADVISORS, advisorRole, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import {
   DRAWERS, LAND_COVER_COLOR, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
@@ -89,11 +89,11 @@ export interface View {
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ESC[c]!);
 
-/** The guide's portrait (R11.1). Bundled by Vite; tests only read the surrounding HTML. */
+/** The advisors' portraits (tutorials-dialogues-and-events.md §2.2). Unified 480×600 WebP editorial set. */
 const PORTRAIT = {
   liang: new URL('./assets/laoliang.webp', import.meta.url).href,
-  fang: new URL('./assets/fang.svg', import.meta.url).href,
-  su: new URL('./assets/su.svg', import.meta.url).href,
+  fang: new URL('./assets/fang.webp', import.meta.url).href,
+  su: new URL('./assets/su.webp', import.meta.url).href,
 };
 
 /** The language's text of a string, escaped. */
@@ -441,11 +441,14 @@ export function renderTutorial(v: View): string {
     : tut.action === 'sez' ? `<button class="go" data-act="sezDone">${t(S.T.sezResultDone)}</button>`
     : tut.action === 'tip' ? `<button class="go" data-act="tipDone" data-tip="${esc(tut.tip!)}">${t(S.T.tipGotIt)}</button>` : '';
   const step = sez ? t(S.T.sezResult) : scrutiny ? t(S.T.scrutiny) : tip ? t(S.T.guidance) : `${tut.step + 1} / 6`;
-  return `<div class="tuthead"><span class="grip" aria-hidden="true">⠿</span><b>${t(who.name)}</b>
-      <small>${t(who.role)}</small><span class="tutstep">${step}</span>
+  const stationery = chapterLook(v.x.state, v.slice).stationery;
+  const role = advisorRole(who.id, v.x.state);
+  return `${stationery ? `<div class="tutbar"><span>${t(stationery)}</span><span>${step}</span></div>` : ''}
+    <div class="tuthead"><span class="grip" aria-hidden="true">⠿</span><b>${t(who.name)}</b>
+      <small>${t(role)}</small>${stationery ? '' : `<span class="tutstep">${step}</span>`}
       <button class="tutmode" data-act="dockGuide" title="${v.lang === 'zh' ? '移回印章上方' : 'Return above seal'}" aria-label="${v.lang === 'zh' ? '移回印章上方' : 'Return above seal'}">↘</button>
       <button class="tutmode" data-act="guidance" title="${esc(t(S.T.guidanceToLow))}">${t(S.T.guidanceToLow)}</button></div>
-    <div class="tutbody"><img class="tutportrait" src="${esc(PORTRAIT[who.id])}" alt="" width="76" height="96">
+    <div class="tutbody"><img class="tutportrait" src="${esc(PORTRAIT[who.id])}" alt="" width="68" height="85">
       <div class="tutsay"><h3>${t(tut.title)}</h3><p>“${t(tut.body)}”</p>
       <div class="opts">${action}${helper}</div>
       ${tut.waiting ? `<div class="muted">${t(S.T.tutorialWait)}</div>` : ''}</div></div>`;
@@ -1037,7 +1040,8 @@ function chapterPage(v: View): string {
   const { x, slice } = v, t = tx(v.lang), k = chapterIndex(x.state, slice);
   if (v.ui.chapterStart ? false : x.lastTurnStart ? chapterIndex(x.lastTurnStart, slice) === k : x.state.turn > 0) return '';
   const c = chapterLook(x.state, slice);
-  return `<section class="chapter-page"><small>${v.lang === 'zh' ? `第${'一二三四五六'[k]}章` : `${t(S.T.chapter)} ${k + 1}`}</small><h3>${t(c.title)}</h3><p>${t(c.page)}</p>${c.focus.length
+  const slogan = c.slogans[0]?.text;
+  return `<section class="chapter-page"><small>${v.lang === 'zh' ? `第${'一二三四五六'[k]}章` : `${t(S.T.chapter)} ${k + 1}`}</small><h3>${t(c.title)}</h3>${slogan ? `<div class="chapter-slogan">${t(slogan)}</div>` : ''}<p>${t(c.page)}</p>${c.focus.length
     ? `<b>${t(S.T.chapterFocus)}</b><ul>${c.focus.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : ''}</section>`;
 }
 
@@ -1134,6 +1138,7 @@ export function renderDecisions(v: View): string {
       ? `${group(S.T.offerZonesGroup, zoned)}${group(S.T.offerPremisesGroup, inPremises)}${rest.length ? `<div class="opts">${rest.map(opt).join('')}</div>` : ''}`
       : `<div class="opts${framed ? ' framed' : ''}">${c.options.map(opt).join('')}</div>`;
     return `<div class="card ${c.interrupting ? 'int' : ''}${answered ? ' answered' : ''}"${offers.has(c.id) ? ' data-open-offer' : ''}>
+      ${c.dispatch ? `<div class="card-dispatch">${t(c.dispatch)}</div>` : ''}
       <h3>${t(c.title)}${c.count > 1 ? ` ×${c.count}` : ''}${answered ? ` <span class="tag chosen">${t(S.T.chosenApplies)}</span>` : ''}</h3>
       <div class="muted">${t(c.interrupting ? S.T.mustAnswer : S.T.optional)}${c.raised ? ` · ${t(S.T.raised)} ${c.raised}` : ''}${c.expires ? ` · ${t(S.T.expires)} ${c.expires}` : ''}${c.count > 1 ? ` · ${t(S.T.stacked)} ${c.count}` : ''}</div>
       ${c.card === 'event.deng_visit' && v.ui.chapterStart ? `<p class="desc">${t(S.T.chapter2VisitDesc)}</p>` : c.description ? `<p class="desc">${t(c.description)}</p>` : ''}
