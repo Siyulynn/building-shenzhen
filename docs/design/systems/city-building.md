@@ -694,10 +694,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Dense squares use the same plans for blocks. Towers and squares shared with a road keep their own lots.
 - The plan never changes as a zone grows. The zone's floor, its density and its rules are the same whatever the plan. The plans and their shares are illustrative, with no claim behind them.
 
-**Fields give way (3D and 2D).** A field with city around it stops looking like a field. The test counts the 24 squares within two of it that the player has formed or paved: up to 5 it stays a field, from 12 it is town ground, and it fades between. No calendar year is involved.
+**Fields give way (3D and 2D).** Rice fields go in two steps as the city grows. No calendar year or area border is involved, and neither step runs backwards while the city grows.
+
+1. **Idle.** The test is the share of the farmland and upland within 600 m that the player has formed or paved. Each field gives up at its own share, from 5% to 35%, so they go one by one. Zoned fields go first, at 5%. An idle field is rough grass, or bare earth for 37 in 100, with the old bunds showing faintly; the flat map stops drawing its strips. Bare earth only appears from about 14%, so a lone road through open country leaves no bare patches. The shape of the rule and the 37 follow the December 1987 photo ([ground-1987](../../research/ground-1987.md), "Fields left between"); the exact shares are a design choice.
+2. **Town ground.** The second test counts the 24 squares within two of a field that the player has formed or paved: up to 5 nothing changes, from 12 it is town ground, and it fades between.
 
 - Only farmland and upland change, and only as drawn. The land keeps its cover, its cost and its rules, and the Land layer still marks it as farmland.
-- Opening roads don't count, so the 1979 opening looks the same.
+- The market town, the villages and the opening roads don't count, because they stood among working fields. The 1979 opening looks the same.
+- Fields on the river banks go idle like any other. The 60 m river rule only keeps gardens, courts and yards off the banks.
 - Formed squares draw worked ground, whether or not the save kept their works record.
 - Once any zone passes a density of 1.5, paved streets at least half closed in carry cars instead of handcarts. 1984 hasn't reached that. Dirt opening roads keep their carts.
 - Village houses stay, and rebuild themselves as village floor grows (*R21*).

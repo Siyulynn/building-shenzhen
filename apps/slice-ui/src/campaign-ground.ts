@@ -8,7 +8,8 @@ import { surface, LATTICE } from './campaign-relief.js';
 import { wild } from './campaign-horizon.js';
 import { verges } from './campaign-streets.js';
 import { paintRivers } from './campaign-river.js';
-import { cityAround } from './town-ground.js';
+import { bareField, cityAround, fieldsIdle, noise } from './town-ground.js';
+export { noise };
 import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
 import { developedCells, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, yardOf } from './old-town.js';
@@ -16,13 +17,6 @@ import { landNow } from './land-now.js';
 
 type Brush = CanvasRenderingContext2D;
 const size = SHENZHEN.cell_m;
-
-// Scenery is keyed in absolute coordinates, including parcels crossing the window edge.
-export function noise(x: number, z: number) {
-  let v = Math.imul(x, 374761393) + Math.imul(z, 668265263);
-  v = Math.imul(v ^ v >>> 13, 1274126177);
-  return ((v ^ v >>> 16) >>> 0) / 4294967296;
-}
 
 function stroke(ctx: Brush, color: string, width: number) {
   ctx.strokeStyle = color;
@@ -97,11 +91,13 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number, sl
 
 // RGB, opacity over the fields, relative relief, wet. Values are paint, not elevations.
 type Tone = readonly [number, number, number, number, number, number];
-const tones: Record<LandCoverClass | 'unknown' | 'worked' | 'city', Tone> = {
+const tones: Record<LandCoverClass | 'unknown' | 'worked' | 'city' | 'scrub' | 'cleared', Tone> = {
   unknown: [179, 183, 171, 0, 0, 0], hill: [82, 116, 70, 255, 0, 0],
   upland: [130, 150, 84, 190, 0, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
   town: [176, 158, 112, 225, 0, 0], village: [150, 152, 94, 190, 0, 0],
   transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0], city: [147, 166, 113, 240, 0, 0],
+  // Idle fields: the old bunds still show faintly through rough grass and bare earth.
+  scrub: [152, 152, 101, 214, 0, 0], cleared: [177, 145, 108, 228, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
   tidal_flat: [144, 158, 132, 255, 0, 1],
 };
@@ -111,20 +107,22 @@ function smooth(t: number) {
   return v * v * (3 - 2 * v);
 }
 
+const blend = (a: Tone, b: Tone, t: number) => t ? a.map((v, n) => v + t * (b[n]! - v)) as unknown as Tone : a;
+
 // One coarse wash (5 m samples), upsampled by canvas. Read outside the board for
 // slopes and shores so a recentered window never becomes a new coastline.
 function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
   const { width, height } = sc.state.grid, lc = landNow(sc.state, slice);
   const worked = new Set([...sc.state.cellWorks.map(c => c.cell), ...cellsOfRuns(sc.state.servicedLand, sc.state.grid)]);
-  const around = cityAround(sc.state);
+  const around = cityAround(sc.state), idle = fieldsIdle(sc.state, slice);
   const at = (x: number, z: number) => {
     if (!lc || x < 0 || z < 0 || x >= width || z >= height) return tones.unknown;
     const cell = z * width + x;
     const cover = landCoverAt(lc, cell) ?? 'unknown';
     if (worked.has(cell)) return tones.worked;
-    const town = cover === 'lowland_farm' || cover === 'upland' ? around(cell) : 0;
-    // Fields fade into town ground as the city closes in.
-    return town ? tones[cover].map((v, n) => v + town * (tones.city[n]! - v)) as unknown as Tone : tones[cover];
+    if (cover !== 'lowland_farm' && cover !== 'upland') return tones[cover];
+    // Fields fall idle as the city takes the land near them, then become town ground as it closes in.
+    return blend(blend(tones[cover], bareField(cell) ? tones.cleared : tones.scrub, idle(cell)), tones.city, around(cell));
   };
   const layer = document.createElement('canvas');
   layer.width = w / 5;
