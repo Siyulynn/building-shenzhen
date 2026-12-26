@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  AGGRESSIVE_PLAN, HISTORICAL_PLAN, applyTurnAction, createTickSteps, loadGame, planAt, planWorks,
+  AGGRESSIVE_PLAN, HISTORICAL_PLAN, applyTurnAction, cellsOfRuns, createTickSteps, landQuote, loadGame, planAt, planLandSale, planWorks,
   railwayCells, saveFromJson, type GameState, type MapPlan, type PlayerAction,
 } from '../src/index.js';
 import { fullSlice, readRepo } from './fixtures.js';
@@ -27,8 +27,23 @@ it('a new school programme counts pending seats and stops once the target is met
   expect(schools({ ...plan, school_plan: { target: 0, parallel: 3 } })).toHaveLength(0);
   const orders = schools(plan);
   expect(orders.length).toBeGreaterThan(1);
+  expect(schools({ ...plan, school_plan: { target: 1, parallel: 1, more: { from_turn: s.turn + 1, parallel: 3 } } })).toHaveLength(1);
+  expect(schools({ ...plan, school_plan: { target: 1, parallel: 1, more: { from_turn: s.turn, parallel: 3 } } })).toHaveLength(3);
   for (const a of orders) applyTurnAction(s, a, steps);
   expect(schools(plan)).toHaveLength(0);
+});
+
+it('puts one lot a quarter up for auction once the plan says so, and only one buyers can pay for', () => {
+  const s = city(), plan = planAt(HISTORICAL_PLAN, s.turn);
+  const [a, ...rest] = planLandSale(s, tick, params, plan);
+  expect(rest).toHaveLength(0);
+  if (a?.type !== 'sell_land') throw new Error('nothing offered');
+  expect(a.mode).toBe('auction');
+  const quote = landQuote(s, a.zone, cellsOfRuns(a.runs, s.grid), { params, network: tick.network!, ...(tick.buildable ? { buildable: tick.buildable } : {}) })!;
+  expect(quote.purse).toBeGreaterThanOrEqual(quote.opening);
+  expect(quote.fail).toBeLessThanOrEqual(plan.land_sales!.max_fail);
+  applyTurnAction(s, a, steps);                                 // the rules take it as a player's order
+  expect(planLandSale(s, tick, params, { ...plan, land_sales: { ...plan.land_sales!, from_turn: s.turn + 1 } })).toHaveLength(0);
 });
 
 it('a network short of distribution orders substations up to the plan limit and counts queued units', () => {

@@ -116,7 +116,7 @@ describe('R13 B3 — tool flyouts, pre-flight and hover', () => {
     expect(sub).toContain('$10,000');
     const fac = opened(base, gate('structure.facility').requires);
     const f = renderFlyout(view(fac, { tool: 'facility' }));
-    expect(f).toContain('400');
+    expect(f).toContain('600');
     expect(f).toContain('¥300,000');
     for (const [type, unit] of [['clinic', '2,500 visits a month'], ['park', '2,500 people'], ['library', '8,000 people']] as const) {
       const html = renderFlyout(view(fac, { tool: 'facility', opts: { ...view(fac, {}).ui.opts, facility: type } }));

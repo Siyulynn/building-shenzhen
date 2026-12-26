@@ -18,6 +18,7 @@ import { gateRefusal } from './gates.js';
 import { cellsOfRuns, runsOfCells, templateZoneAction, zoneCellsAllowed } from './zones.js';
 import { developableCells, developableLand, zoneRoomM2 } from './growth.js';
 import { CELL_M2, netLand } from './land.js';
+import { landQuote, lotRuns, suggestLot } from './land-sale.js';
 import { bridgeAt } from './fill.js';
 import { coverFactors, landCoverAt } from './landcover.js';
 import { railwayCells } from './sites.js';
@@ -86,7 +87,10 @@ export interface MapPlan {
   facilities_by_need?: number;
   /** needs-and-mood §7: a hospital for every this many people, as soon as the money covers one. Absent: whichever serves most for its price. */
   people_per_hospital?: number;
-  school_plan?: { target: number; parallel: number };
+  /** Schools until this share of the children has a place, so many under way at once, or more from a turn on. */
+  school_plan?: { target: number; parallel: number; more?: { from_turn: number; parallel: number } };
+  /** zoning-and-redevelopment §3.4: from a turn on, one lot goes to auction each quarter, while fewer than this share of auctions would fail. */
+  land_sales?: { from_turn: number; max_fail: number };
   /** A second bridge or another crossing project, committed once from a turn on when the money is there. */
   crossing?: { template: string; from_turn: number };
   /** Pool teams kept under contract while money for projects covers a year of their cost. */
@@ -238,6 +242,28 @@ export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later 
     out.push(a);
   }
   return out;
+}
+
+/** The quarter's lot for auction (§3.4): the one that opens highest among those the buyers can pay for and would likely bid on. */
+export function planLandSale(s: GameState, tick: TickContent, p: SliceParams, plan: MapPlan): PlayerAction[] {
+  if (!plan.land_sales || s.turn < plan.land_sales.from_turn || !p.land_sale || !tick.network) return [];
+  const w = { params: p, network: tick.network, ...(tick.buildable ? { buildable: tick.buildable } : {}) };
+  let best: PlayerAction | undefined, top = 0;
+  for (const z of s.zones) {
+    if ((z.use !== 'commercial' && z.use !== 'residential') || z.sale || z.protected || z.unsold !== undefined) continue;
+    for (let n = p.land_sale.max_hectares; n > 0; n--) {
+      const lot = suggestLot(s, z, w, n), q = lot.length ? landQuote(s, z.id, lot, w) : undefined;
+      if (!q) break;
+      n = lot.length;
+      if (q.purse < q.opening) continue;                              // a smaller lot may fit what buyers have left
+      if (q.fail <= plan.land_sales.max_fail && q.opening > top) {
+        const a: PlayerAction = { type: 'sell_land', zone: z.id, mode: 'auction', runs: lotRuns(s, lot) };
+        if (gateAllows(s, tick, a)) { best = a; top = q.opening; }
+      }
+      break;
+    }
+  }
+  return best ? [best] : [];
 }
 
 /** Whether an avenue cell is 4-adjacent to one of the cells: orders.ts's avenueAt, from the tick's network. */
@@ -725,7 +751,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   const building = new Set(live.flatMap((o) => (o.placement?.facility ? [o.placement.facility] : [])));
   const school = W.facilities.school;
   if (school && plan.school_plan && p.needs && s.needs) {
-    const target = plan.school_plan;
+    const target = plan.school_plan, more = target.more, parallel = more && s.turn >= more.from_turn ? more.parallel : target.parallel;
     const places = catchment(s, p, 'school', travelDistances(s, p, tick.network, 'school'));
     const missing = [...places.demand].map(([area, pupils]) => ({
       area, seats: pupils - (places.served.get(area) ?? 0),
@@ -733,7 +759,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     const pending = live.filter((o) => o.placement?.facility === 'school').length
       + out.filter((a) => a.type === 'place_structure' && a.facility === 'school').length;
     let gap = missing.reduce((n, x) => n + x.seats - (1 - target.target) * places.demand.get(x.area)!, 0) - pending * school.capacity;
-    for (let n = pending; n < target.parallel && gap > 0 && missing.length;) {
+    for (let n = pending; n < parallel && gap > 0 && missing.length;) {
       missing.sort((a, b) => b.seats - a.seats || a.area - b.area);
       const district = missing[0]!;
       if (district.seats <= 0 || (school.forex_usd ?? 0) > forex) break;
