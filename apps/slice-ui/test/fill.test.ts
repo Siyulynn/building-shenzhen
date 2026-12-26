@@ -55,7 +55,10 @@ describe('before filling', () => {
   it('teaches it once, with the wetland outlined, until something is filled', () => {
     const tip = TIPS.find((t) => t.id === 'fill')!;
     expect([tip.when(locked.state, slice), tip.when(open.state, slice), tip.when(settled(open).state, slice)]).toEqual([false, true, false]);
-    expect(tip.cells!(open.state, slice)).toHaveLength(lc.fill!.kinds.size);
+    expect(tip.cells!(open.state, slice)).toHaveLength([...lc.fill!.kinds.values()].filter((k) => k === 'wetland').length);
+    const sea = TIPS.find((t) => t.id === 'fill-sea')!, later = change(open, (s) => { s.events.unlocked.push('tools.fill_sea'); });
+    expect([sea.when(open.state, slice), sea.when(later.state, slice)]).toEqual([false, true]);
+    expect(groundLabel(later.state, slice, 389 * W + 227)).toBe(S.LAND_COVER.sea);
   });
 });
 

@@ -8,7 +8,7 @@ import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -143,6 +143,12 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
     const st = s.body.state as GameState, open = st.events.fired.some((f) => f.id === 'event.second_chapter_close') && !st.events.unlocked.includes('tools.fill');
     return { ...s, header: { ...s.header, version: 17 },
       body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'tools.fill'] } } : st } };
+  },
+  // land-reclamation.md: a run past the news that opens the sea gets its key; the grid news came the same month
+  17: (s) => {
+    const st = s.body.state as GameState, open = st.events.fired.some((f) => f.id === 'news.1990q1.grid_expand') && !st.events.unlocked.includes('tools.fill_sea');
+    return { ...s, header: { ...s.header, version: 18 },
+      body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'tools.fill_sea'] } } : st } };
   },
 };
 

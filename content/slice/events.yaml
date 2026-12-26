@@ -1379,6 +1379,19 @@
     - { id: phase1.power.local_fuel_plants.1979_1987, use: encyclopedia }
     - { id: phase2.power.gas_turbine_plants.1989, use: design_note }
 
+- id: news.1990q1.three_districts
+  name: { zh: 特区分成三个区, en: Three districts for the zone }
+  family: news
+  trigger: { date: 1990-02 }
+  news: { desk: beijing, tone: texture }
+  text:
+    zh: "国务院批准，特区里的罗湖、上步、南头、蛇口和沙头角调整合并为三个区：罗湖、福田、南山。"
+    en: "The State Council has approved merging Luohu, Shangbu, Nantou, Shekou and Shatoujiao, inside the special zone, into three districts: Luohu, Futian and Nanshan."
+  effects:
+    - { kind: unlock, key: tools.fill_sea }    # land-reclamation.md §2: tying sea filling to this month is a design choice
+  claims:
+    - { id: phase2.event.district_merger_approval.1990, use: encyclopedia }
+
 - id: news.1990q1.grid_expand
   name: { zh: 省网对深输电通道再扩容, en: Provincial transmission link expands again }
   family: news

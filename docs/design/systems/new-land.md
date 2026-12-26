@@ -64,7 +64,7 @@ Built for the chapter that ends in January 1992. In 1990 the special zone's west
 
 **Villages.** Eight more clusters are placed. They are plain on the photo. Houhai's and Wanxia's names come from a source on Shekou's villages; the other five names are leads from general knowledge, and one cluster at Nanshan's west foot has no name (`phase2.villages.nanshan_names`).
 
-**The coast moves.** Shekou, Chiwan and Houhai filled in sea before 1992. `data/reference/west_coast.json` (`pipeline/m1e_west_coast.py`) lists the cells that were sea or mud in 1979 and dry on two satellite passes. A 1987 cell counts only if it is dry in 1992 too, because low tide bares mud. The game doesn't read this file yet.
+**The coast moves.** Shekou, Chiwan and Houhai filled in sea before 1992. `data/reference/west_coast.json` (`pipeline/m1e_west_coast.py`) lists the cells that were sea or mud in 1979 and dry on two satellite passes. A 1987 cell counts only if it is dry in 1992 too, because low tide bares mud. The game doesn't read this file, but the list of sea the player may fill was drawn with it ([land-reclamation](land-reclamation.md)).
 
 | Cells filled by | Shekou | Nantou | Nanshan and Houhai |
 |---|---|---|---|
@@ -75,4 +75,4 @@ Built for the chapter that ends in January 1992. In 1990 the special zone's west
 - Shahe to Nantou and on to the north-west: (224,376) (222,375.6) (218,377) (212,376.9) (203,378) (199,377.8) (195,377.2) (192,376) (189,375.6) (184,376.3) (180,375.5) (178.5,374) (177,370) (175,366) (172,361.5) (169,358) (164,354) (160,350.5)
 - That road to Shekou: (199,377.8) (197.5,380.5) (195.5,384) (194,387) (192.4,390) (192,395) (191.8,398) (190,402) (189.7,406) (188.3,410) (186.5,414) (185,417.5) (183,423) (181,427) (178.5,431) (176,435) (174.5,439) (173,443)
 
-**Still to do before it opens:** people, jobs and firms in 1990, Shekou's debts, the western ports, the event that opens it, and ground that changes from sea to land.
+**Still to do before it opens:** people, jobs and firms in 1990, Shekou's debts, the western ports, the event that opens it, and the ground already filled by 1990, which should arrive as land.

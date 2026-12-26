@@ -286,6 +286,7 @@ works:                                   # R2 municipal works orders (buildings-
   # and 1.25). firm_cost is a share of the fill's own price; reserve_standing is points of standing per hectare of the reserve
   fill:
     wetland: { cost: 2.5, compensation: 1.25, settle_months: 6, firm_months: 2 }
+    sea: { cost: 5.0, compensation: 0.25, settle_months: 24, firm_months: 6 }
     firm_cost: 0.5
     reserve_standing: 0.2
   road:    { units_per_cell: 12, yuan_per_cell: 30000 }    # project.road_link over its 2 km (20 cells): 40 × 6 ÷ 20; 600,000 ÷ 20

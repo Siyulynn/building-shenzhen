@@ -1,0 +1,213 @@
+# Who ran the semi-independent zones (docs/research/semi-independent-zones.md)
+- id: phase2.zones.planning_powers_returned.1999
+  source: phase2_sz_gazette_1999_188
+  locator: "Article 1"
+  quote: "收回蛇口、南油、华侨城三个工业区行使的规划国土管理权，收回后的规划国土管理权由市规划国土部门统一行使"
+  date: {value: "1999-10-26", precision: day}
+  summary: "Until this order, Shekou, Nanyou and Overseas Chinese Town did their own planning and land management; the city's department takes it over."
+  geography: "Shekou, Nanyou and Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The order gives no date for when each zone received the powers. See conflict.phase2.zones.powers_returned."
+
+- id: phase2.zones.land_income_unchanged.1999
+  source: phase2_sz_gazette_1999_188
+  locator: "Article 1, second paragraph"
+  quote: "三个工业区原先划定的用地范围不变，原先确定的土地收益分配原则不变"
+  date: {value: "1999-10-26", precision: day}
+  summary: "The three zones keep their land boundaries and the agreed split of land income."
+  geography: "Shekou, Nanyou and Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "Shows that a split existed. It does not state the shares."
+
+- id: phase2.zones.other_powers_returned.1999
+  source: phase2_sz_gazette_1999_188
+  locator: "Article 2"
+  quote: "收回蛇口、南油、华侨城三个工业区行使的建设管理权、引进项目审批权、进出口审批权、往来港澳通行证审批权、社会保险管理权、环境保护管理权"
+  date: {value: "1999-10-26", precision: day}
+  summary: "The zones also lose control of construction, project approval, import and export approval, Hong Kong and Macau passes, social insurance and environmental protection."
+  geography: "Shekou, Nanyou and Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+
+- id: phase2.shekou.schools_health_own.1999
+  source: phase2_sz_gazette_1999_188
+  locator: "Article 3"
+  quote: "劳动人事管理、城区管理、卫生防疫管理和教育卫生管理（后二项只有蛇口工业区行使）"
+  date: {value: "1999-10-26", precision: day}
+  summary: "Of the three zones, only Shekou ran disease control, education and health itself."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+
+- id: phase2.shekou.district_bureau.1984
+  source: phase2_gd_gazette_1986_shekou
+  locator: "Fourth paragraph"
+  quote: "一九八四年七月，广东省人民政府批准设立蛇口区管理局，蛇口工业区面积扩大为十六点八一平方公里（含岛屿面积五点四一平方公里）"
+  date: {value: "1984-07", precision: month}
+  summary: "The province approved a Shekou district bureau, and the zone grew to 16.81 square kilometres, 5.41 of them islands."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+
+- id: phase2.shekou.district_powers.1984
+  source: phase2_gd_gazette_1986_shekou
+  locator: "Fourth paragraph"
+  quote: "在公安、税收、工商管理、进出口物资、劳动管理、电讯管理等方面，管理局有相对独立的自主权"
+  date: {value: "1984-07", precision: month}
+  summary: "The bureau had relatively independent authority over police, tax, business registration, import and export goods, labour and telecoms."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+
+- id: phase2.shekou.own_utilities.1981
+  source: phase2_gd_gazette_1986_shekou
+  locator: "Third paragraph"
+  quote: "一座日供水能力二万吨的水厂；一座日供电能力为一百三十五万度的电厂；八百门程控电子交换机以及六百路微波机，巳于一九八一年五月正式交付使用"
+  date: {value: "1981-05", precision: month}
+  summary: "By May 1981 Shekou had its own waterworks, power station and telephone exchange."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "巳 is the page's own misprint for 已."
+
+- id: phase2.shekou.district_ended.1990
+  source: phase2_beijing_news_2008_shekou
+  locator: "Paragraph beginning 经过十年的实验后"
+  quote: "具有地方政权的蛇口区管理局，在1990年被取消，蛇口、南头合并，随后成立深圳市南山区"
+  date: {value: "1990", precision: year}
+  summary: "The Shekou district bureau was abolished in 1990 when Shekou and Nantou merged into Nanshan district."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The page breaks 1990 across a line. See conflict.phase2.shekou.self_rule_end."
+
+- id: phase2.shekou.self_rule_ended.1992
+  source: phase2_jinxinyi_2021_parks
+  locator: "Paragraph on Shekou's management"
+  quote: "这种制度框架到1992年才告终结，深圳市收回了蛇口工业区的行政、司法、民政及公共服务等政府管理事务"
+  date: {value: "1992", precision: year}
+  summary: "The city took back Shekou's administrative, judicial, civil and public-service functions in 1992."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "See conflict.phase2.shekou.self_rule_end."
+
+- id: phase2.shekou.land_lease.1979
+  source: phase2_sz_reform_history_ch10
+  locator: "Paragraph beginning 1979年3月"
+  quote: "1979年3月，香港招商局与深圳市签订协议，在蛇口半岛租赁土地1000亩建设工业区，每年每亩交4000港元，租赁期限15年，免所得税3年"
+  date: {value: "1979-03", precision: month}
+  summary: "China Merchants leased 1,000 mu at Shekou from Shenzhen for 15 years at HK$4,000 a mu a year, with three years free of income tax."
+  geography: "Shekou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "One source. 1,000 mu is 0.67 square kilometres, against 2.14 in phase1.shekou.initial_area."
+
+- id: phase2.oct.self_rule_model.1985
+  source: phase2_guo_binghao_interview_2025
+  locator: "Answer on the Overseas Chinese Town plan"
+  quote: "1985年华侨城项目启动了，是效仿蛇口开发模式，对原沙河农场的五平方公里土地进行开发，国务院侨办委托香港的中旅集团负责具体开发工作"
+  date: {value: "1985", precision: year}
+  summary: "The State Council's Overseas Chinese office gave the development to China Travel Service (Hong Kong), on Shekou's model."
+  geography: "Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "Area given as about 5 square kilometres. See conflict.phase2.oct.area."
+
+- id: phase2.oct.tied_to_city.1984
+  source: phase2_guo_binghao_interview_2025
+  locator: "Answer on the Overseas Chinese Town plan"
+  quote: "华侨城处在深圳较为中心的位置，与深圳的整体发展紧密相连，因此不能像蛇口工业区那样采取完全独立的开发模式"
+  date: {value: "1984", precision: year}
+  summary: "The city's deputy planning head argued that Overseas Chinese Town was too central to be as independent as Shekou."
+  geography: "Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "His own advice to the developer at the end of 1984."
+
+- id: phase2.oct.plan_city_approved
+  source: phase2_guo_binghao_interview_2025
+  locator: "Answer on the Overseas Chinese Town plan"
+  quote: "由中国城市规划设计研究院、深圳工程咨询公司以及华侨城规划设计室三个单位，组成规划团队，根据概念设计，制定了详细的总体规划，得到规划局快速审批通过"
+  date: {value: "1986", precision: year}
+  summary: "A joint team including the zone's own planning office drew the plan, and the city planning bureau approved it quickly."
+  geography: "Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The interview gives no date. 1986 comes from a secondary web page that dates the approval to August 1986, so the date is a lead."
+
+- id: phase2.oct.tourism_doubted
+  source: phase2_ctg_splendid_china
+  locator: "Paragraph beginning 1985年11月"
+  quote: "还有人说他违背了华侨城建设的初衷"
+  date: {value: "1987", precision: year}
+  summary: "People objected that a tourist park betrayed the purpose Overseas Chinese Town was set up for."
+  geography: "Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The page places the objections between November 1985 and the start of building in September 1987."
+
+- id: phase2.oct.splendid_china.1989
+  source: phase2_ctg_splendid_china
+  locator: "Paragraph beginning 在马志民的带领下"
+  quote: "开业第一年接待游客就超过300万人次，1个亿的投资全部收回"
+  date: {value: "1989-11-22", precision: day}
+  summary: "Splendid China opened on 22 November 1989. By its owner's account it drew over 3 million visitors in its first year and earned back its 100 million yuan."
+  geography: "Overseas Chinese Town"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The owner's figures."
+
+- id: phase2.nanyou.company.1984
+  source: phase2_jinxinyi_2021_parks
+  locator: "Paragraph beginning 1984年8月"
+  quote: "1984年8月，由深圳市投资管理公司、中国南油石油联合服务总公司及中国光大集团共同投资设立大型中外合资企业南海石油深圳开发服务总公司，负责对深圳经济特区西23.01平方公里区域（南油开发区）进行综合开发建设和统筹经营管理"
+  date: {value: "1984-08", precision: month}
+  summary: "The city's investment company, an oil-services company and China Everbright set up the company that developed Nanyou."
+  geography: "Nanyou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The city was a shareholder from the start."
+
+- id: phase2.nanyou.land_cut
+  source: phase2_thepaper_2018_reclamation
+  locator: "Paragraphs on 南油大红线"
+  quote: "38平方公里的土地也随之调整为23.01平方公里"
+  summary: "Nanyou was first given 38 square kilometres, later cut to 23.01."
+  geography: "Nanyou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The page gives no date for the cut. Another web page says the 23.01 was fixed in 1992, half of it sea."
+
+- id: phase2.nanyou.fills_sea
+  source: phase2_thepaper_2018_reclamation
+  locator: "The land manager's account"
+  quote: "虽然有很多地，但都是农业用地，不属于南油。要开发建设，只能从海域下手，填海造地"
+  summary: "Much of the land inside Nanyou's boundary was village farmland the company did not own, so it built on filled sea."
+  geography: "Nanyou"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "A former land manager's words."
+
+- id: phase2.ftz.city_agency.1994
+  source: phase2_sz_gazette_1994_ftz_rules
+  locator: "Article 16"
+  quote: "设立深圳市福田保税区管理局（以下简称管理局），为市政府派出机构，代表市政府管理保税区的各项行政事务"
+  date: {value: "1994-05-30", precision: day}
+  summary: "The Futian free trade zone was run by an agency of the city government."
+  geography: "Futian Free Trade Zone"
+  status: sourced
+  extracted_by: ai:claude-zones
+  notes: "The 1994 rules. The provisional rules of June 1992 have not been read."
+
+- id: phase2.zones.powers_returned.1998
+  source: phase2_sz_reform_history_ch10
+  locator: "Paragraph beginning 1998年"
+  quote: "当年收回南油集团、蛇口工业区、华侨城、福田保税区、盐田港（包括盐田保税区）等成片开发区的规划国土管理权"
+  date: {value: "1998", precision: year}
+  summary: "The city took planning and land powers back from Nanyou, Shekou, Overseas Chinese Town, the Futian free trade zone and Yantian port in 1998."
+  geography: "Shenzhen's large development zones"
+  status: sourced
+  extracted_by: ai:claude-zones

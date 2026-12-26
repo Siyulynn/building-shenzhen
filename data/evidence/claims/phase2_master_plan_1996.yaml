@@ -1,0 +1,112 @@
+# The 1996-2010 master plan's maps (compiled 1997). Readings: docs/research/master-plan-1996-maps.md.
+# Cells are 100 m columns (x) and rows (y) of the slice grid. The two "existing" maps print no survey date and are later
+# than January 1992, so they give a lead on what a block was used for, never proof that it stood in 1987 or 1992.
+- id: phase2.map.land_use.mid_1990s
+  source: sz_master_plan_1996_land_use_existing
+  locator: "Whole map, title and legend; control points in data/evidence/observations/sz_master_plan_1996_land_use_gcps.csv"
+  quote: "城市建设用地现状图"
+  summary: >-
+    The city government mapped the existing land use of the whole city, with separate colours for housing, shops,
+    government and community, industry, warehouses, transport, public green, tourism and land held for later.
+  definition: Existing urban land use, compiled 1997, survey date not printed
+  geography: Shenzhen, inside and outside the SEZ
+  reference_period: "mid-1990s (inferred)"
+  notes: >-
+    Affine fit on 18 points: 93 m RMS in sample, 122 m leaving one point out. Read colours, not edges, at block level.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.roads.mid_1990s
+  source: sz_master_plan_1996_roads_existing
+  locator: "Whole map, title and legend"
+  quote: "道路网络现状图"
+  summary: >-
+    The city government mapped the existing roads by class. Shennan, Binhe, Beihuan and Nigang, Sungang, Hongling,
+    Shangbu, Caitian, Xinzhou and Huanggang roads form the main grid between Luohu and Futian.
+  definition: Existing roads, compiled 1997, survey date not printed
+  reference_period: "mid-1990s (inferred)"
+  notes: Road names come from position. The map prints few of them at a readable size.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.land_use.mid_1990s.lianhua_north
+  source: sz_master_plan_1996_land_use_existing
+  locator: "Columns 314-321, rows 356-362, yellow; columns 324-333, rows 354-357, white"
+  quote: "居住用地"
+  summary: North-west of Lianhua Hill is housing, and the ground straight north of the hill is not built.
+  geography: Futian
+  reference_period: "mid-1990s (inferred)"
+  notes: The name Lianhua North Village is not on the map. It is matched to today's location.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.land_use.mid_1990s.oct_east
+  source: sz_master_plan_1996_land_use_existing
+  locator: "Columns 257-262, rows 377-385, brown with a magenta block; columns 254-256, yellow; columns 250-259, rows 369-376, brown"
+  quote: "工业用地"
+  summary: The east of Overseas Chinese Town is factories around a warehouse block, with housing only on its west side.
+  geography: Shahe and Overseas Chinese Town
+  reference_period: "mid-1990s (inferred)"
+  notes: Fits a factory-sized bright roof near (258,381) in landsat_1992_01_20.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.land_use.mid_1990s.huaqiang_road
+  source: sz_master_plan_1996_land_use_existing
+  locator: "Columns 353-360, rows 371-379, red"
+  quote: "商业用地"
+  summary: Shops line Huaqiang Road from Shennan Road north to Hongli Road, among factories that remain.
+  geography: Shangbu
+  reference_period: "mid-1990s (inferred)"
+  notes: Does not date the change from factories. Do not carry the full length back to January 1992 without another source.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.land_use.mid_1990s.north_warehouses
+  source: sz_master_plan_1996_land_use_existing
+  locator: "Columns 374-382, rows 345-362, and columns 374-387, rows 332-343, magenta"
+  quote: "仓储用地"
+  summary: Warehouses fill two large blocks beside the railway, one south and one north of Nigang Road.
+  geography: Sungang and Qingshuihe
+  reference_period: "mid-1990s (inferred)"
+  notes: The names Sungang and Qingshuihe come from position, not from this map.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.land_use.mid_1990s.futian_open_land
+  source: sz_master_plan_1996_land_use_existing
+  locator: "Columns 317-334, rows 371-391, and most of columns 300-334, rows 393-410, white"
+  summary: The Futian centre and much of the land between the southern Futian villages are still mostly unbuilt.
+  geography: Futian
+  reference_period: "mid-1990s (inferred)"
+  notes: White has no entry in the legend. Reading it as unbuilt land is ours, so this stays a lead.
+  status: lead
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.second_line_checkpoints
+  source: sz_master_plan_1996_transport
+  locator: "Green dots along the SEZ border, legend 二线联检站"
+  quote: "二线联检站"
+  summary: >-
+    The transport map marks checkpoints on the second line and names Baimang, Changling, Meilin, Buji and Shawan
+    among them, with others at Nantou and Xin'an.
+  geography: SEZ northern border
+  notes: >-
+    A plan to 2010 that mixes built and proposed, so it gives names and places, not opening dates. The labels at Nantou
+    and Xin'an are only partly legible, and so are the ones farther east.
+  status: sourced
+  extracted_by: ai:claude-target-maps
+
+- id: phase2.map.tourist_sites_west
+  source: sz_master_plan_1996_tourism
+  locator: "Labels between Nanshan and Futian centre"
+  quote: "民俗文化村"
+  summary: >-
+    The tourism map names, among others, the Folk Culture Village and Splendid China in Overseas Chinese Town, the
+    Xiangmihu resort, a golf club south of it across Shennan Road, and the mangrove reserve on the bay.
+  geography: Nanshan and Futian
+  notes: >-
+    A plan to 2010 that does not separate open sites from proposed ones. Labels are small. Splendid China, Xiangmihu and
+    the golf club are partly legible and read with help from their known positions.
+  status: sourced
+  extracted_by: ai:claude-target-maps

@@ -1,0 +1,16 @@
+id: sz_master_plan_1996_green_space
+title: "深圳市城市总体规划（1996－2010）——园林绿地系统规划图"
+issuer: 深圳市人民政府
+doc_date: 1997
+url: https://pnr.sz.gov.cn/ywzy/ghzs/ztgh/image/new12/new12.htm
+retrieved: 2026-12-26
+local_copy:
+  path: data/raw/sources/sz_master_plan_1996_green_space/new12.pdf
+  sha256: e4ec1c656d8edf826ef6b88822f5a41fd416d596ec2092ea36e2b62cc2190eae
+tier: A
+language: zh-Hans
+reuse: reference_only
+access: open
+notes: >-
+  Map status: plan. Planned parks, scenic green space and green belts between clusters. Saved as a PDF of the official web page by the project owner; the page serves a small
+  image, about 42 m a pixel, so small labels are hard to read. The PDF is not in the repository.
