@@ -1791,3 +1791,29 @@ The gaps come from money. Whole blocks need more streets than strips along a roa
 **Tried and dropped.** Every street of the plan at once (streets took the money for land, and 1991 had 20% fewer people than the record). More land in 1985 and 1986 (closer to the plan, but spending reached 1.57 times income). Drawing blocks every half year (the script stops preparing land in a turn it draws, so it draws once a year).
 
 **With Overseas Chinese Town on the map** ([semi-independent-zones](systems/semi-independent-zones.md)), merged the same day: 1987 has 859 people for every 100 in 1979, ¥6,096 of output a person, pay ¥229 and floor 904. 1991 has 1,637 people, ¥12,893 of output a person, pay ¥407, industry 48% after the census, 11.7 pupils and spending at 111% of revenue. Land with the plan's use is 743 hectares in January 1988 and 2,266 in January 1992, its own blocks included.
+
+## Homes for the workers, 1984 to 1987 (2026-12-26)
+
+After the move to the target plans and the railway repair, the script drew housing land for families only until 1988. Work units put up dormitories only on workers' land, so none rose. At the end of 1987 there were 2.3 workers for each rented bed.
+
+**Change.** The Luohu housing block (`luohuhousing`, 16 hectares, drawn in mid-1984) is for workers instead of families. No balance number moved.
+
+Seed 1, on the land after the railway repair:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Workers for each rented bed, end of 1987 | | 2.28 | 1.82 |
+| People in 1987, 1979 = 100 | 840 | 858 | 901 |
+| Temporary people in 1991 | 64% | 52% | 57% |
+| People in 1991, 1979 = 100 | 1,678 | 1,583 | 1,673 |
+| Pupils per 100 registered residents in 1991 | 21.0 | 12.5 | 13.5 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,999 | ¥12,301 |
+| Floor in 1987, 1979 = 100 | 1,198 | 881 | 899 |
+
+The average gap to the record from 1984 to 1991, over eleven series, falls on every seed compared: from 16.5% to 15.7% (seed 1), 15.7 to 15.4 (2), 16.7 to 16.0 (4) and 16.2 to 15.3 (7). The price is a 1986 and 1987 city 13% and 7% above the record's people, and output per person 9% under it in 1991 instead of 3%. Seeds 1 to 8 end as before: six finish, and seeds 5 and 6 lose office in December 1985 and December 1983.
+
+**Tried and dropped.** The Yuanling block for workers instead (closer than before on three of the four seeds, but behind Luohu's on all four). On seed 1 only, before the railway repair: the Hubei block for workers from 1985 (further from the record), and less land ready ahead, fewer blocks at once from 1988 or more bank credit in 1984 to 1987 (no change worth having).
+
+**The 1987 floor gap stays,** 25% low. Dormitories are small, so beds alone won't close it. One clue: Shangbu and Bagualing alone had 620,000 m² of factory floor finished by the end of 1984, most of it built that year (`phase1.housing.shangbu_bagualing.completed_industrial_floor.1984`), while all the scripted city's factories in 1985 come to about 410,000 m². In the game a factory is built only once a firm comes for it. Estates that build ahead of their tenants would be a new rule, not tuning.
+
+The land-sale tests used to find a spare housing lot in the scripted January 1988 city. It has none now, so they make its housing land ready first.

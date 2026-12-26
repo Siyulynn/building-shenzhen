@@ -338,7 +338,8 @@ const HISTORICAL_SECOND_PLAN: MapPlan = {
     // each turn's order takes one block, in this order: the large ones first, while the first chapter's savings last
     block('hubei', 21, { use: 'commercial', box: [391, 371, 398, 376] }), block('hubei', 21, { housing: 'family' }), block('southhongling', 21, { use: 'commercial', box: [374, 381, 384, 384] }),
     block('caiwuwei', 21), block('luohucore', 21), block('southhongling', 21, { housing: 'family' }), block('bagualing', 21),
-    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23, { housing: 'family' }), block('yuanling', 26, { housing: 'family' }),
+    // Luohu's homes are for workers: the only land for their dormitories before the third plan, with two or more to a rented bed
+    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23), block('yuanling', 26, { housing: 'family' }),
     block('shuibei', 24, { box: [391, 351, 398, 355] }), block('cuizhu', 33, { use: 'commercial', box: [389, 364, 392, 370] }),
     // one row of shops on the main road, every plot on the street, so the first land auctions have something to sell
     block('southshangbu', 32, { box: [345, 382, 366, 384] }), block('southshangbu', 33, { use: 'commercial', box: [345, 381, 366, 381] })],

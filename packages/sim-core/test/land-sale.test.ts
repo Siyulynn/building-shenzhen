@@ -1,7 +1,7 @@
 /** zoning-and-redevelopment.md §3.4: selling prepared, empty land by agreement or at an auction, from December 1987. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Rng, SimValidationError, applyTurnAction, cellsOfRuns, cloneState, createTickSteps, gateRefusal, landQuote, loadGame, lotRuns, officeCapM2, saleCells, saveFromJson,
+  Rng, SimValidationError, addServicedLand, applyTurnAction, cellsOfRuns, cloneState, createTickSteps, gateRefusal, landQuote, loadGame, lotRuns, officeCapM2, saleCells, saveFromJson,
   saveGame, saveToJson, step, suggestLot, zoneBuiltM2, zoneLandM2, netLand, type GameState, type LandSaleContent, type PlayerAction,
 } from '../src/index.js';
 import { loadSlice, play } from '../../../apps/cli/src/slice.js';
@@ -26,6 +26,8 @@ const premiums = (s: GameState) => s.fiscal.ledger.filter((e) => e.type === 'lan
 let base: GameState, shops: number, homes: number;            // the scripted city of January 1988
 beforeAll(() => {
   base = play(slice, { policy: 'historical_prologue', seed: 1, quarters: 36 }).final;
+  // the script leaves no homes to sell by then: make its housing land ready in full, as a player could
+  for (const z of base.zones) if (z.use === 'residential') addServicedLand(base, z.runs);
   const most = (use: string) => base.zones.filter((z) => z.use === use)
     .sort((a, b) => suggestLot(base, b, w, 2).length - suggestLot(base, a, w, 2).length || saleCells(base, b, w).length - saleCells(base, a, w).length)[0]!.id;
   shops = most('commercial'); homes = most('residential');
