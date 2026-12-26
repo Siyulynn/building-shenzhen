@@ -8,7 +8,7 @@ import { PLAN_USE_COLOR, isBuildable, constraintContext, areaAt, siteName, SHORT
 import { deriveLiveCity } from './live-city.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
-import { cityAround } from './town-ground.js';
+import { cityAround, fieldsIdle } from './town-ground.js';
 import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMouths, marketStreets, nearLanes, oldHouses, onMainStreet, yardOf } from './old-town.js';
 import { readBundled } from './load.js';
 import xu from './xu.json';
@@ -111,8 +111,8 @@ export function prepareAtlas(scene, slice, modern) {
     const rectPath = (cells) => { const p = new Path2D(); for (let c of cells)
         p.rect(c % W, Math.floor(c / W), 1, 1); return p; };
     const region = rectPath(all), districts = areas.map(a => rectPath(a.cells)), farms = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c)));
-    // Field strips stop where the city has closed in. The Land layer still marks the farmland.
-    const around = cityAround(s), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5));
+    // Field strips stop where the city has closed in or the fields lie idle. The Land layer still marks the farmland.
+    const around = cityAround(s), idle = fieldsIdle(s, slice), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5 && idle(c) < .5));
     const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c, s) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
     const wetNow = rectPath(all.filter(c => cover(c) === 'water')), dryNow = rectPath(all.filter(c => cover(c) !== 'water'));
     const backdrop = new Path2D();
