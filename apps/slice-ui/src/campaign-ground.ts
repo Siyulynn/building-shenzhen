@@ -2,7 +2,7 @@ import * as T from 'three';
 import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { STREET } from './entrances.js';
-import { aprons } from './campaign-aprons.js';
+import { frontageLayout } from './campaign-aprons.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { surface, LATTICE } from './campaign-relief.js';
@@ -236,21 +236,21 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
   ctx.restore();
 }
 
-// Keep the weathered rim inside the cleared paving. The terrain bake adds fine grain.
+// Paint edges first, then cover the seams where paths join a shared yard.
 function paving(ctx: Brush, polygons: Pair[][]) {
+  if (!polygons.length) return;
+  ctx.save();
+  ctx.beginPath();
   for (const polygon of polygons) {
-    if (polygon.length < 3) continue;
-    const [x, z] = polygon[0]!;
-    ctx.save();
-    ctx.beginPath();
-    for (const point of polygon) ctx.lineTo(...point);
+    ctx.moveTo(...polygon[0]!);
+    for (let i = 1; i < polygon.length; i++) ctx.lineTo(...polygon[i]!);
     ctx.closePath();
-    ctx.fillStyle = noise(x, z) < .5 ? '#c5bca8' : '#bfb6a3';
-    ctx.fill();
-    ctx.clip();
-    stroke(ctx, '#71695666', 2.5);
-    ctx.restore();
   }
+  ctx.lineJoin = 'round';
+  stroke(ctx, '#71695670', 1.6);
+  ctx.fillStyle = '#c5bca8';
+  ctx.fill();
+  ctx.restore();
 }
 
 // Village entrances: a narrow street from the road's square end, and the forecourt it opens into.
@@ -465,8 +465,10 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   settled(ctx, sc, city, centre, false);
   for (const plot of city.plots) yard(ctx, plot);
   alleys(ctx, city.plots, centre);
-  paving(ctx, aprons(sc, slice, city));
   verges(ctx, sc, slice, city.cells, noise);
+  // The verge includes a drainage strip. Carry cleared drives across it to
+  // the shoulder, otherwise a ditch appears between the gate and the yard.
+  paving(ctx, frontageLayout(sc, slice, city).paving);
   settled(ctx, sc, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { doorstep } from '../src/campaign-aprons.js';
+import type { Pair } from '@sz/spatial';
+import { doorstep, forecourt, sharedPaving } from '../src/campaign-aprons.js';
 import { corners } from '../src/landmark-sites.js';
 import type { LivePlot } from '../src/live-city.js';
 import { fabricLayout } from '../src/pilot/fabric.js';
@@ -11,6 +12,84 @@ const shop: LivePlot = {
 };
 const street = corners([-50, 30, 50, 52], 0, [0, 0]);
 const clear = () => true;
+
+describe('commercial landmark forecourts', () => {
+  const tower = {
+    kind: 'commerce', placement: 'standalone', stage: 'built', yaw: Math.PI / 2, target: [20, 40],
+    outline: corners([-25, -10, 25, 10], Math.PI / 2, [10, 40]),
+  } as const;
+  const road = corners([100, 0, 118, 80], 0, [0, 0]);
+  it('starts at the rotated front, stops at the shoulder and keeps only the pad when blocked', () => {
+    const [pad, approach] = forecourt(tower, [road], clear);
+    expect(pad![0]![0]).toBeCloseTo(20);
+    expect(overlap(tower.outline, pad!)).toBe(false);
+    expect(approach![2]![0]).toBeCloseTo(100, 1);
+    expect(overlap(road, approach!)).toBe(false);
+    const obstacle = corners([65, 30, 68, 50], 0, [0, 0]);
+    expect(forecourt(tower, [road], path => !overlap(path, obstacle))).toEqual([pad]);
+    expect(forecourt(tower, [], clear)).toEqual([pad]);
+    expect(forecourt(tower, [road], () => false)).toEqual([]);
+  });
+  it('skips works, bridge features, embedded hosts and their tenants', () => {
+    expect(forecourt({ ...tower, stage: 'works' }, [road], clear)).toEqual([]);
+    for (const placement of ['feature', 'embedded', 'hosted'] as const)
+      expect(forecourt({ ...tower, placement }, [road], clear)).toEqual([]);
+  });
+});
+
+describe('compound paving', () => {
+  it('joins inward doors to the same central court and suppresses a blocked court', () => {
+    const rows: LivePlot[] = [
+      { ...shop, builtUse: 'residential', court: true, centre: [0, -39], width: 62, depth: 14 },
+      { ...shop, builtUse: 'residential', court: true, centre: [-39, 0], width: 46, depth: 14, yaw: -Math.PI / 2 },
+    ];
+    const { paving, doors } = sharedPaving(rows, [0, 0], clear);
+    expect(doors.size).toBe(2);
+    expect(paving[0]![0]![1]).toBe(-32);
+    expect(paving[0]![2]![1]).toBe(-9);
+    expect(paving[1]![2]![0]).toBeCloseTo(-9);
+    expect(paving[2]).toEqual(corners([-9, -9, 9, 9], 0, [0, 0]));
+    expect(sharedPaving(rows, [0, 0], s => !overlap(s, corners([-2, -2, 2, 2], 0, [0, 0]))).doors.size).toBe(0);
+  });
+
+  it.each([-2, 2])('fits three dense loading bays and a side lane with shift %i', shift => {
+    const rows: LivePlot[] = [-32, 0, 32].map(z => ({
+      ...shop, centre: [shift, z], width: 88, depth: 20, builtUse: 'industrial', sheds: true,
+    }));
+    const walls = rows.map(p => corners([-44, -10, 44, 10], 0, p.centre));
+    const { paving, doors } = sharedPaving(rows, [0, 0], shape => !walls.some(w => overlap(shape, w)));
+    expect(doors.size).toBe(3);
+    expect(paving).toHaveLength(7);
+    expect(paving.flat().every(([x, z]) => Math.abs(x) <= 50 && Math.abs(z) <= 50)).toBe(true);
+    for (const i of [1, 3, 5]) expect(overlap(paving[i]!, paving[6]!)).toBe(true);
+  });
+
+  it('clips the loading lane to the nearer shoulder, tries the opposite end if blocked and never paints a stub', () => {
+    const rows: LivePlot[] = [-32, 0, 32].map(z => ({
+      ...shop, centre: [2, z], width: 88, depth: 20, builtUse: 'industrial', sheds: true,
+    }));
+    const roads = [corners([-60, 90, 0, 110], 0, [0, 0]), corners([-60, -110, 0, -82], 0, [0, 0])];
+    const inside = (shape: Pair[]) => shape.every(([, z]) => Math.abs(z) <= 50);
+    const { paving, gates } = sharedPaving(rows, [0, 0], inside, roads, clear);
+    expect(gates).toHaveLength(1);
+    expect(gates[0]![1]).toBeCloseTo(85, 1);
+    // A narrow opening can admit a drive without enough room to build piers.
+    const narrow = sharedPaving(rows, [0, 0], inside, roads, path => path[1]![0] - path[0]![0] <= 5);
+    expect(narrow.gates).toEqual([]);
+    expect(narrow.paving).toEqual(paving);
+    expect(paving).toHaveLength(8);
+    expect(paving[7]![0]![1]).toBe(49.5);
+    expect(paving[7]![2]![1]).toBeCloseTo(90, 1);
+    expect(overlap(paving[7]!, roads[0]!)).toBe(false);
+    const north = sharedPaving(rows, [0, 0], inside, roads, path => path[0]![1] < 0);
+    expect(north.gates[0]![1]).toBeCloseTo(-77, 1);
+    expect(north.paving[7]![0]![1]).toBeCloseTo(-82, 1);
+    expect(north.paving[7]![2]![1]).toBe(-19.5);
+    const yard = sharedPaving(rows, [0, 0], inside).paving;
+    expect(sharedPaving(rows, [0, 0], inside, roads, () => false).paving).toEqual(yard);
+    expect(sharedPaving(rows, [0, 0], inside, [corners([-60, 120, 0, 140], 0, [0, 0])], clear).paving).toEqual(yard);
+  });
+});
 
 describe('commercial aprons and industrial yards', () => {
   it('starts on the offset façade of an ordinary shed and leaves the annex clear', () => {

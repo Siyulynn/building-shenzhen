@@ -2,6 +2,14 @@
 
 See the [first baseline and geometry experiments](baseline.md) for measured costs and unresolved limits.
 
+For the Part 3 street pass, capture the five views below in both presentations. Compare the last two to earlier district shots. The three new close views need their own baseline.
+
+```powershell
+python scripts/campaign-3d/run.py frontage-review --visual-only --toggle-check --only loading-lanes shared-courts luohu-frontage luohu-1988 shangbu-1987
+```
+
+Check that loading lanes reach the shutters, gateposts leave the drive open, trees avoid residential walks and the Guomao approach stops at the verge. The wide views should retain the same paving as the detailed models. Hosted shops use the host's own ground treatment. Timing and visual checks are separate.
+
 Run from the repository root with the project's npm dependencies installed. The runner uses local Chrome, Python 3.10+, Playwright and Pillow. The first baseline used Python Playwright 1.61.0 and Pillow 12.3.0. Use the same Chrome build and host for both captures. The manifest records the version and rejects a different renderer, input set or fixture on comparison.
 
 ```powershell

@@ -91,17 +91,47 @@ interface Tree { x: number; z: number; radius: number; damp: boolean; kind?: Tre
 /** Where each stands is in city-building.md, "Trees". */
 export type TreeKind = 'lychee' | 'banyan' | 'flower' | 'palm';
 
+// A pole on the neighbouring hectare can still obstruct a drive. Index rotated
+// rectangles by their full extent, with room for the street furniture clearance.
+export function pavingExclusion(paving: readonly Pair[][]) {
+  const buckets = new Map<number, Array<(x: number, z: number, margin: number) => boolean>>();
+  const bin = (v: number) => Math.floor(v / SHENZHEN.cell_m);
+  const key = (x: number, z: number) => x + z * 65536;
+  for (const path of paving) {
+    const a = path[0]!, b = path[1]!, c = path[2]!;
+    const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (!w || !d) continue;
+    const cos = (b[0] - a[0]) / w, sin = (b[1] - a[1]) / w;
+    const cx = (a[0] + c[0]) / 2, cz = (a[1] + c[1]) / 2;
+    const inside = (x: number, z: number, margin: number) =>
+      Math.abs((x - cx) * cos + (z - cz) * sin) <= w / 2 + margin &&
+      Math.abs((z - cz) * cos - (x - cx) * sin) <= d / 2 + margin;
+    const rx = (w * Math.abs(cos) + d * Math.abs(sin)) / 2 + 5;
+    const rz = (w * Math.abs(sin) + d * Math.abs(cos)) / 2 + 5;
+    for (let i = bin(cx - rx); i <= bin(cx + rx); i++) for (let j = bin(cz - rz); j <= bin(cz + rz); j++) {
+      const k = key(i, j);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k)!.push(inside);
+    }
+  }
+  return (x: number, z: number, margin: number) =>
+    buckets.get(key(bin(x), bin(z)))?.some(test => test(x, z, margin)) ?? false;
+}
+
 export class Trees {
   private broad: Tree[] = [];
   private tall: Tree[] = [];
   private palms: Tree[] = [];
   private built = new Map<number, Yard[]>();
-  constructor(private lod: CampaignLod, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = []) {
+  private readonly paved: ReturnType<typeof pavingExclusion>;
+  constructor(private lod: CampaignLod, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = [], paving: readonly Pair[][] = []) {
+    this.paved = pavingExclusion(paving);
     for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
   }
 
   /** Does a street tree or pole stand clear of the buildings in its cell? */
   open(cell: number, x: number, z: number, radius: number) {
+    if (this.paved(x, z, radius)) return false;
     return (this.built.get(cell) ?? []).every(p => {
       const dx = x - p.centre[0], dz = z - p.centre[1], c = Math.cos(p.yaw), s = Math.sin(p.yaw);
       return Math.abs(c * dx + s * dz) > p.width / 2 + radius || Math.abs(c * dz - s * dx) > p.depth / 2 + radius;
@@ -109,6 +139,7 @@ export class Trees {
   }
 
   add(x: number, z: number, radius: number, damp = false, kind?: TreeKind) {
+    if (this.paved(x, z, 1)) return;
     if (kind !== 'banyan' && onEntrance(this.entrances, x, z, 1)) return;
     if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;
     const batch = kind === 'palm' ? this.palms : !kind && noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;

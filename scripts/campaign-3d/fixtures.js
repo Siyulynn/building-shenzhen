@@ -67,6 +67,10 @@ export async function fixtures() {
   add('luohu-1988', late, [387, 381], 1.24);
   add('shangbu-1984', early, [355, 378], 2.1);
   add('shangbu-1987', autumn, [355, 378], 2.1);
+  // Part 3: the detailed kit must meet the same walks as the distant buildings.
+  add('loading-lanes', autumn, [353, 379], 4.2);
+  add('shared-courts', autumn, [355, 373], 4.2);
+  add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
   add('hills', opening, [440, 335], .83);
   add('hill-edge', opening, [463, 371], .98, [464, 373]);

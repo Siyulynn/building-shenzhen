@@ -25,6 +25,8 @@ export interface LivePlot extends FabricPlot {
   tower?: { width: number; depth: number; height: number };
   /** Stands round a shared green in the middle of its cell. */
   court?: true;
+  /** Part of a planned group of industrial sheds. */
+  sheds?: true;
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
 export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[]; entrances: Entrance[]; landmarks: LandmarkSite[] }
@@ -159,6 +161,7 @@ function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, sig
     height: neutral ? 6 + Math.floor(4 * h) : factory ? 6 + Math.floor(6 * h) : 3 * (1 + Math.floor((use === 'commercial' ? 10 : 7) * h ** 1.6)),
     palette: neutral ? 2 : Math.floor(6 * sample(layout === 'plots' ? id + ':paint' : `${cell}:${layout}:paint`)),
     ...(layout === 'court' ? { court: true as const } : {}),
+    ...(layout === 'sheds' ? { sheds: true as const } : {}),
   });
 }
 
@@ -199,7 +202,7 @@ function lots(xy: XY, key: string, towers: boolean): Lot[] {
 }
 
 /** Share a cell's floor between its lots, as blocks or as towers on podiums. */
-function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean, court = false) {
+function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean, layout: Layout = 'plots') {
   const base = use === 'commercial' ? 3 : 2, slab = floor > 80_000 ? .88 : .72;   // the densest towers get wider floors, not just more of them
   const plan = plots.map(p => {
     const width = p.width * slab, depth = p.depth * slab;
@@ -211,7 +214,9 @@ function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, flo
     const storeys = Math.max(towers ? 6 : 3, Math.min(cap, Math.round(unit * pull)));
     const height = (towers ? base : storeys) * STOREY;
     city.plots.push({ ...box, id, cell, builtUse: use, stage: 'settled', roof: 'terrace', height, palette: Math.floor(6 * sample(id + ':paint')),
-      form: towers ? 'podium' : 'block', ...(court && !towers ? { court: true as const } : {}), ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
+      form: towers ? 'podium' : 'block', ...(layout === 'court' && !towers ? { court: true as const } : {}),
+      ...(layout === 'sheds' && !towers ? { sheds: true as const } : {}),
+      ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
   }
 }
 
@@ -331,7 +336,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
       if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
       const start = city.plots.length;
       const layout = layoutOf(z.id, xy, use);
-      if (dense) rise(city, cell, towers || layout === 'plots' ? lots(xy, key, towers) : planned(xy, key, layout, true), use, share * land(cell), towers, layout === 'court');
+      if (dense) rise(city, cell, towers || layout === 'plots' ? lots(xy, key, towers) : planned(xy, key, layout, true), use, share * land(cell), towers, layout);
       else if (layout === 'plots') group(city, cell, xy, key, use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, forcedStage);
       else for (const { id, ...box } of planned(xy, key, layout, false)) raise(city, cell, id, box, use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, layout, forcedStage);
       // Growth steps off the channel too, but a developed cell never looks empty because of scenery.
