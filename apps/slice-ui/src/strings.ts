@@ -228,6 +228,7 @@ export const BLOCK = {
   atLimit: l('到了密度上限。', 'Held back by the density limit.'),
   power: l('有地方，但电不够。', 'There is space, but not enough power.'),
   fewFirms: l('有地方，但眼下来找厂房的企业不多。', 'There is space, but few firms are looking for a factory.'),
+  companyGround: l('开发公司会自己平整这里的地。想快一点，也可以由市里平整。', 'Development companies prepare ground here themselves. You can order it too, to go faster.'),
   emptyHalls: l('空着等企业的厂房：', 'Empty factory halls waiting for a firm:'),
   fewShoppers: l('有地方，但顾客还不够多，没人再开店。', 'There is space, but not enough customers for more shops.'),
   fewShoppersOffices: l('有地方，但顾客不够多，没人再开店。单位盖写字楼还会来。', 'There is space, but not enough customers for more shops. Offices can still come.'),
