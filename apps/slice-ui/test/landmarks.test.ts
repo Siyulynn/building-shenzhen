@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { parseYM, type GameState } from '@sz/sim-core';
+import { parseYM, railwayCells, type GameState } from '@sz/sim-core';
 import { kit } from '../../snapshot-3d/src/parts.js';
 import { newSession, type Session } from '../src/controller.js';
 import { landmarkContent, landmarkSites, NEIGHBOURHOOD, REACH } from '../src/landmark-sites.js';
@@ -15,7 +15,7 @@ const root = join(__dirname, '../../..'), slice = loadSlice();
 const late = sessionFromSave(slice, readFileSync(join(root, 'data/saves/shenzhen-1984-01-checkpoint.json'), 'utf8')).session;
 const on = (x: Session, date: string): Session => ({ ...x, state: { ...x.state, date: parseYM(date) } });
 const ids = (s: GameState) => landmarkSites(s, slice).map(l => l.id);
-const kinds = [...landmarkContent.standing.map(l => l.kit), ...landmarkContent.earned.map(l => l.kit), ...landmarkContent.public.map(l => l.kit), 'guomao-works:0', 'guomao-works:1'];
+const kinds = [...landmarkContent.standing.map(l => l.kit), ...landmarkContent.earned.map(l => l.kit), ...landmarkContent.public.map(l => l.kit), 'guomao-works:0', 'guomao-works:1', 'station-1991-works:0', 'station-1991-works:1'];
 
 it('opens in 1979 with only what already stood there', () => {
   expect(ids(newSession(slice, 1).state)).toEqual(['luohu-rail-bridge', 'wenjindu-crossing', 'shenzhen-theatre',
@@ -45,9 +45,15 @@ it('puts public buildings on open ground only beside a built-up neighbourhood', 
   expect(publicIds(state)).toEqual(all);
   const squares = sites.filter(l => l.size).flatMap(l => l.cells);
   expect(new Set(squares).size).toBe(squares.length);
+  const station = sites.find(l => l.id === 'station-1991')!, others = squares.filter(c => !station.cells.includes(c));
   const busy = new Set([...state.roads, ...state.structures.map(x => x.cell), ...slice.startNetwork.routes.flatMap(r => r.cells)]);
-  expect(squares.filter(c => busy.has(c))).toEqual([]);
-  expect(sites.find(l => l.id === 'station-1991')!.cells).toHaveLength(3);
+  expect(others.filter(c => busy.has(c))).toEqual([]);
+  // It stands beside the track, west of the road that ends at the old station, and its works come first.
+  expect(station.cells).toHaveLength(3);
+  const rail = railwayCells(slice.startNetwork), W = state.grid.width;
+  expect(station.cells.every(c => rail.has(c - 1) && c % W === 386)).toBe(true);
+  expect(landmarkSites(on(late, '1988-10').state, slice).find(l => l.id === 'station-1991')).toBeUndefined();
+  expect(landmarkSites(on(late, '1989-01').state, slice).find(l => l.id === 'station-1991')!.kit).toBe('station-1991-works:0.000');
   expect(NEIGHBOURHOOD).toBeGreaterThan(REACH);
 });
 

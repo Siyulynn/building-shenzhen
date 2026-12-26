@@ -1469,6 +1469,19 @@
     - { id: phase1.power.shortage.1984_1990, use: encyclopedia }
     - { id: phase2.power.grid_220kv.1985, use: design_note }
 
+- id: news.1987q4.rail_viaduct
+  name: { zh: 铁路高架桥通车, en: "Trains move up onto the viaduct" }
+  family: news
+  trigger: { date: 1987-10 }
+  news: { desk: city, tone: relief }
+  text:
+    zh: "10月1日，罗湖铁路高架桥通车。火车从深南路、解放路和嘉宾路上方驶过，路口不再被火车拦断。"
+    en: "On 1 October the railway viaduct in Luohu opens. Trains now pass above Shennan, Jiefang and Jiabin roads, and no longer cut the streets in two."
+  effects: []                            # railway.md §3: scenery and news; the crossing's traffic limit is unchanged
+  claims:
+    - { id: phase2.rail.viaduct.opened_1987, use: encyclopedia }
+    - { id: phase2.rail.viaduct.started_1985, use: encyclopedia }
+
 - id: news.1991q4.station
   name: { zh: 新火车站启用, en: "The new railway station opens" }
   family: news

@@ -6,7 +6,7 @@ import { applyFiscalAction, isFiscalAction, refreshServicedShares, type FiscalCo
 import { worksHooks, type WorksContent } from './orders.js';
 import type { GrowthContent } from './growth.js';
 import type { SliceParams } from './params.js';
-import type { StartNetwork } from './sites.js';
+import { railwayCells, type StartNetwork } from './sites.js';
 import type { GameState, PlayerAction } from './state.js';
 import { TICK_STEPS, type TickContext, type TickStep } from './step.js';
 import { construction } from './systems/construction.js';
@@ -63,7 +63,7 @@ function investment(params: SliceParams, content: TickContent) {
 export function createTickSteps(params: SliceParams, content: TickContent = {}): readonly TickStep[] {
   const fc = content.fiscal;
   const freight = freightContent(params, content.network, content.gateways);
-  const protectedCells = openingProtectedCells(content.landmarks);
+  const protectedCells = openingProtectedCells(content.landmarks), railway = railwayCells(content.network);
   // works orders (R2, b&c §13.2) need their params, the fiscal content and the start network
   const wc: WorksContent | undefined = fc && content.network && params.works
     ? { params, works: params.works, network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}),
@@ -104,7 +104,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     if (st.name === 'events' && refuse) return { name: st.name, run: impl.events ?? st.run, refuse };
     const run = impl[st.name];
     if (!run) return st;
-    if (st.name === 'construction') return { name: st.name, run, ...worksHooks(wc), ...(protectedCells.size ? { protectedCells } : {}) };
+    if (st.name === 'construction') return { name: st.name, run, ...worksHooks(wc), ...(protectedCells.size ? { protectedCells } : {}), ...(railway.size ? { railway } : {}) };
     return st.name === 'finance' && act ? { name: st.name, run, act } : { name: st.name, run };
   }));
 }

@@ -1,0 +1,12 @@
+{
+  "note": "Scenery only (docs/design/systems/railway.md). Dates are claims, not balance rules. Rows and points are in map squares. `beyond` follows today's line where the 2025 map has it; north of row 317 it is a guess.",
+  "viaduct": { "works": "1985-09", "opens": "1987-10", "rows": [374.2, 382.8], "deck_m": 6.5,
+    "claims": ["phase2.rail.viaduct.started_1985", "phase2.rail.viaduct.opened_1987", "phase2.rail.viaduct.form", "phase2.rail.guangshen.double_track_1987"] },
+  "station": { "row": 389.95, "platforms": [387.6, 392.4],
+    "claims": ["phase2.rail.station.old_building", "phase2.rail.station.tracks_before_1977", "phase2.rail.station.tracks_1987", "phase2.rail.station.works_1988_1990"] },
+  "yard": { "rows": [349.6, 356.4], "claims": ["phase1.rail.sungang.opened_1962", "phase1.rail.sungang.renamed_1977"] },
+  "beyond": {
+    "north": [[384.51, 323.28], [385.05, 322.23], [385.57, 321.17], [386.11, 320.12], [386.64, 319.06], [387.17, 318.01], [387.58, 317.2], [388.9, 314.4], [389.7, 311], [390, 307]],
+    "south": [[385.5, 396.3], [386.62, 398.48], [387.03, 399.63], [387.53, 400.6]]
+  }
+}

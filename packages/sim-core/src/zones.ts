@@ -70,11 +70,12 @@ function zonedCells(s: GameState, except?: number): Set<number> {
   return taken;
 }
 
-/** The cells of `runs` a stroke may zone: playable, not protected and in no other zone (§5.3). The UI clips a stroke with this. */
-export function zoneCellsAllowed(s: GameState, runs: CellRuns, except?: number, protectedCells?: ReadonlySet<number>): CellRuns {
+/** The cells of `runs` a stroke may zone: playable, not protected, not railway track and in no other zone (§5.3, railway.md §2). The UI clips a stroke with this. */
+export function zoneCellsAllowed(s: GameState, runs: CellRuns, except?: number, protectedCells?: ReadonlySet<number>,
+  railway?: ReadonlySet<number>): CellRuns {
   const taken = zonedCells(s, except), parks = parkCells(s);
   return runsOfCells(cellsOfRuns(runs, s.grid)
-    .filter((c) => !taken.has(c) && !parks.has(c) && !protectedCells?.has(c) && playableAreaOf(s, c) > 0), s.grid.width);
+    .filter((c) => !taken.has(c) && !parks.has(c) && !protectedCells?.has(c) && !railway?.has(c) && playableAreaOf(s, c) > 0), s.grid.width);
 }
 
 /** The playable area holding most of the cells; ties go to the lower area id. */
@@ -134,12 +135,14 @@ export function designateZone(s: GameState, site: { cells: readonly number[]; us
   return z;
 }
 
-function checkPlaceable(s: GameState, cells: readonly number[], except?: number, protectedCells?: ReadonlySet<number>): void {
+function checkPlaceable(s: GameState, cells: readonly number[], except?: number, protectedCells?: ReadonlySet<number>,
+  railway?: ReadonlySet<number>): void {
   const taken = zonedCells(s, except), parks = parkCells(s);
   for (const c of cells) {
     const where = `cell [${c % s.grid.width}, ${Math.floor(c / s.grid.width)}]`;
     if (playableAreaOf(s, c) === 0) throw new SimValidationError('cell_not_playable', `${where} is not in a playable area`, { cell: c });
     if (protectedCells?.has(c)) throw new SimValidationError('cell_protected_site', `${where} is a protected historic site`, { cell: c });
+    if (railway?.has(c)) throw new SimValidationError('cell_is_railway', `${where} is railway track`, { cell: c });
     if (parks.has(c)) throw new SimValidationError('cell_is_park', `${where} is an open park`, { cell: c });
     const by = holderOf(s, c);
     if (by) throw new SimValidationError('held_by_neighbour', `${where} is run by ${by.id}`, { cell: c, neighbour: by.id });
@@ -180,7 +183,8 @@ export function checkHousing(h: unknown, use: LandUse): HousingFor | undefined {
 }
 
 /** Apply one zone action (§5.3). Throws on an invalid one, changing nothing; the caller logs a valid one. */
-export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: AvenueAt, protectedCells?: ReadonlySet<number>): void {
+export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: AvenueAt, protectedCells?: ReadonlySet<number>,
+  railway?: ReadonlySet<number>): void {
   const find = (id: number) => {
     const z = s.zones.find((x) => x.id === id);
     if (!z) throw new Error(`no zone ${id}`);
@@ -191,7 +195,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       const use = checkPlayerUse(checkUse(a.use));
       const cells = cellsOfRuns(a.runs, s.grid);
       if (!cells.length) throw new SimValidationError('zone_empty', 'a zone needs at least one cell');
-      checkPlaceable(s, cells, undefined, protectedCells);
+      checkPlaceable(s, cells, undefined, protectedCells, railway);
       if (a.template !== undefined && typeof a.template !== 'string') throw new Error('a zone template must be a precedent id');
       const k = a.intensity !== undefined ? checkIntensity(s, a.intensity, cells, avenueAt) : undefined;
       const z: Zone = { id: s.nextZoneId, use, runs: [], cellCount: 0, area: 0, created: s.date,
@@ -210,7 +214,7 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       const here = new Set(current);
       const added = (a.add ? cellsOfRuns(a.add, s.grid) : []).filter((c) => !here.has(c));
       const removed = new Set(a.remove ? cellsOfRuns(a.remove, s.grid) : []);
-      checkPlaceable(s, added, z.id, protectedCells);
+      checkPlaceable(s, added, z.id, protectedCells, railway);
       // zoning-and-redevelopment §4.4: a hectare with a building or an open park stays in its block
       const parks = parkCells(s), stands = new Set((s.floor ?? []).map((r) => r.cell));
       for (const c of current) if (removed.has(c)) {

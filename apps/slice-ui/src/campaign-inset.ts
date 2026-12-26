@@ -4,6 +4,7 @@ import { reaches } from './campaign-river.js';
 import type { Scene } from './map.js';
 import type { XY } from './tools.js';
 import { landNow } from './land-now.js';
+import { railLine } from './railway.js';
 import './campaign-inset.css';
 
 const width = 236, height = 153, scale = 2.1;
@@ -55,7 +56,8 @@ function drawSheet(g: CanvasRenderingContext2D, frame: Frame, scene: Scene, slic
   for (const route of slice.startNetwork.routes) {
     const rail = route.kind === 'railway';
     g.beginPath();
-    for (const c of route.cells) g.lineTo(...centre(c));
+    if (rail) for (const p of railLine(slice).points) g.lineTo(...frame.project(p));
+    else for (const c of route.cells) g.lineTo(...centre(c));
     g.lineWidth = rail ? 1.4 : 2.2;
     g.strokeStyle = '#493c32';
     g.stroke();

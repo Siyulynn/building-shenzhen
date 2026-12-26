@@ -20,6 +20,7 @@ import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
 import { landNow } from './land-now.js';
+import { railModel, type RailScene } from './campaign-rail.js';
 
 const size = SHENZHEN.cell_m;
 const centre = (sc: Scene, cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
@@ -348,7 +349,13 @@ function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
   kit.sit(null);
 }
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod) {
+/** The new station stands or rises only where the city earned it. Until then the old house stays. */
+const stationNow = (city: LiveCity) => {
+  const kind = city.landmarks.find(l => l.id === 'station-1991')?.kit;
+  return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
+};
+
+export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const trees = new Trees(lod, city.plots, city.entrances);
@@ -453,7 +460,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   }
   kit.sit(null);
   faces.finish(model);
-  return model.add(kit.finish(), fabricModel([...near], p => levels.get(p)!), trees.finish(), houseModel(city.houses, lod));
+  return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)), fabricModel([...near], p => levels.get(p)!), trees.finish(), houseModel(city.houses, lod));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

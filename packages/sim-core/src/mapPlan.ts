@@ -171,7 +171,7 @@ export function cellsNearRoad(s: GameState, tick: TickContent, area: number, n: 
   for (let i = 0; i < queue.length; i++) for (const x of neighbours(queue[i]!, w)) {
     if (!dist.has(x) && !roads.has(x) && inSorted(a.cells, x)) { dist.set(x, dist.get(queue[i]!)! + 1); queue.push(x); }
   }
-  const prot = openingProtectedCells(tick.landmarks);
+  const prot = new Set([...openingProtectedCells(tick.landmarks), ...railwayCells(tick.network)]);
   const ok = (c: number) => !taken.has(c) && !prot.has(c) && (!tick.buildable || inSorted(tick.buildable.cells, c));
   return [...dist].filter(([c]) => ok(c)).sort((p, q) => p[1] - q[1] || p[0] - q[0]).slice(0, n).map(([c]) => c)
     .sort((p, q) => p - q);
@@ -188,7 +188,7 @@ export const gateAllows = (s: GameState, tick: TickContent, a: PlayerAction): bo
  * the plan's entries for them up to it.
  */
 export function planZones(s: GameState, tick: TickContent, plan: MapPlan, later = false): PlayerAction[] {
-  const prot = openingProtectedCells(tick.landmarks);
+  const prot = new Set([...openingProtectedCells(tick.landmarks), ...railwayCells(tick.network)]);
   const taken = new Set([...s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)), ...prot, ...heldCells(s),
     ...plan.roads.flatMap((r) => pathCells(s.grid.width, r) ?? [])]);
   const out: PlayerAction[] = [];

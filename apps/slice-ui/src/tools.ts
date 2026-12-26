@@ -4,7 +4,7 @@
  * plan to the controller. Previews go through previewWorks on a clone (sim-core's own validation), never step.
  */
 import { busPrice, cityPrices, isPowerStation, saleCells, splittable,
-  cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, runsOfCells, templateZoneAction,
+  cellsOfRuns, expandPath, liveOrder, openingProtectedCells, playableAreaOf, railwayCells, runsOfCells, templateZoneAction,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
@@ -231,6 +231,10 @@ export function roadWaypoints(a: XY, b: XY): [number, number][] {
   return pts;
 }
 
+/** Where no block may be drawn: the protected historic sites and the railway track (railway.md §2). */
+const closedToZones = (x: Session): ReadonlySet<number> =>
+  new Set([...openingProtectedCells(x.slice.tick.landmarks), ...railwayCells(x.slice.tick.network)]);
+
 /** A zone's cells once this turn's changes to its shape are applied. */
 function shapeNow(x: Session, z: { id: number; runs: CellRuns }): CellRuns {
   const edits = x.queue.flatMap((a) => (a.type === 'edit_zone' && a.zone === z.id && (a.add || a.remove) ? [a]
@@ -254,7 +258,7 @@ function shapePlan(x: Session, o: NonNullable<ToolOptions['shape']>, from: XY, t
   if (!z || z.protected) return refused(S.VALIDATION_ERROR.zone_protected);
   const own = new Set(cellsOfRuns(shapeNow(x, z), s.grid));
   if (o.mode === 'add') {
-    const free = new Set(cellsOfRuns(previewZone(s, x.queue, from[0], from[1], to[0], to[1], openingProtectedCells(x.slice.tick.landmarks)), s.grid));
+    const free = new Set(cellsOfRuns(previewZone(s, x.queue, from[0], from[1], to[0], to[1], closedToZones(x)), s.grid));
     const joined: number[] = [], edge = [...own];
     for (let c = edge.pop(); c !== undefined; c = edge.pop()) {
       for (const n of [c - W, c + W, ...(c % W ? [c - 1] : []), ...((c + 1) % W ? [c + 1] : [])]) {
@@ -385,10 +389,9 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
   if ((g.tool === 'power' || g.tool === 'station' || g.tool === 'facility') && !toArea) return refused(S.T.outsidePlayable);
   switch (g.tool) {
     case 'zone': {
-      const protectedCells = openingProtectedCells(x.slice.tick.landmarks);
-      const runs = previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1], protectedCells);
+      const runs = previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1], closedToZones(x));
       if (!runs.length && previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1]).length > 0) {
-        return refused(S.VALIDATION_ERROR.cell_protected_site);
+        return refused(railwayCells(x.slice.tick.network).has(idx(s, g.from)) ? S.VALIDATION_ERROR.cell_is_railway : S.VALIDATION_ERROR.cell_protected_site);
       }
       const holder = runs.length ? undefined : holderOf(s, idx(s, g.from)) ?? holderOf(s, idx(s, g.to));
       if (holder) return heldBy(x, holder.id);
@@ -480,7 +483,7 @@ export function guidePlan(x: Session, o: ToolOptions, p: Precedent): Plan {
   if (x.mode !== 'turn') return refused(S.T.turnStartOnly);
   let a: PlayerAction & { type: 'create_zone' };
   try { a = templateZoneAction(x.state, p); } catch (e) { return refused(S.T.refused, (e as Error).message); }
-  return zonePlan(x, o, { ...a, runs: clipZone(x.state, x.queue, a.runs, openingProtectedCells(x.slice.tick.landmarks)) });
+  return zonePlan(x, o, { ...a, runs: clipZone(x.state, x.queue, a.runs, closedToZones(x)) });
 }
 
 /** Put a plan into the session: queue its actions, or remove the queued action it names. */

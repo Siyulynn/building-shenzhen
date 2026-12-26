@@ -32,6 +32,20 @@ export function railwayCells(net: StartNetwork | undefined): ReadonlySet<number>
   return new Set((net?.routes ?? []).flatMap((r) => (r.kind === 'railway' ? r.cells : [])));
 }
 
+/**
+ * The way the track runs through each railway cell (railway.md §2): 'x' east-west, 'y' north-south, or 'bend' where it
+ * turns. A road crosses only straight over a straight stretch.
+ */
+export function railwayAxis(net: StartNetwork | undefined, width: number): ReadonlyMap<number, 'x' | 'y' | 'bend'> {
+  const out = new Map<number, 'x' | 'y' | 'bend'>();
+  for (const r of net?.routes ?? []) if (r.kind === 'railway') r.cells.forEach((c, i) => {
+    const way = (n: number | undefined) => (n === undefined ? undefined : Math.abs(n - c) === width ? 'y' as const : 'x' as const);
+    const a = way(r.cells[i - 1]) ?? way(r.cells[i + 1])!, b = way(r.cells[i + 1]) ?? a;
+    out.set(c, a === b ? a : 'bend');
+  });
+  return out;
+}
+
 /** Join explicit prototype alignments to the register. An unplaced record alone never creates a route. */
 export function compileStartNetwork(raw: unknown, register: unknown, areas: AreasContent): StartNetwork {
   const data = raw as { max_frontage_depth: number; road_width_m?: Record<RoadClass, number>; routes: { site: string; placement: string; waypoints: CellXY[]; class?: string }[] };

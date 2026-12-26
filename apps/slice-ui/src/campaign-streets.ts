@@ -192,7 +192,6 @@ const slabOf = (spans: readonly number[], kind: string) => spans.length ? Math.m
 /** Follow the same centreline as the atlas. Slight overlap closes wedges between slabs. */
 function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => boolean) | null, pavement: string, y: number, bridge: boolean, dirt: boolean,
   spans: readonly number[]) {
-  const rail = piece.kind === 'railway';
   const joined = spans.length === 2;
   for (const [k, line] of piece.lines.entries()) {
     const road = joined ? pavementOf(piece.kind) : spans[k] ?? pavementOf(piece.kind);
@@ -212,31 +211,25 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
         const overlap = line.length === 4 ? Math.max(1, span * .15) : 0;
         // Endpoints and intersections have a separate centre slab. Terminate
         // each half-link at that slab to avoid coincident pavement faces.
-        const centre = !rail && !joined && i === 1;
+        const centre = !joined && i === 1;
         const u = centre ? -Math.min(length, slabOf(spans, piece.kind) / 2) : i > 1 || joined ? overlap : 0;
         const v = i + 1 < points.length || joined ? overlap : 0;
         kit.stripe(color, [a[0] - dz * offset - dx * u, a[1] + dx * offset - dz * u],
           [b[0] - dz * offset + dx * v, b[1] + dx * offset + dz * v], h, span, dash);
       };
-      if (rail) {
-        stripe('#433e3b', .85, 13);
-        stripe('#b6b4a5', 1, 11, 0, 3);
-        for (const side of [-3, 3]) stripe('#333d42', 1.12, 1.3, side);
-      } else {
-        stripe(bridge ? '#ded6bc' : '#aa9779', y, road + 6);
-        stripe(pavement, y + .16, road);
-        if (piece.kind !== 'track') stripe(dirt ? '#ffce77' : '#fff6d6', y + .28, 1.6, 0, dirt ? 10 : 0);
-        if (bridge) for (const side of [-1, 1]) stripe('#fff1cb', y + 1.3, 1.6, side * (road / 2 + 1));
-        else if (joined) for (const side of [-1, 1]) {
-          stripe(dirt ? '#ba905d' : '#596160', y + .22, 1.35, side * road / 4);
-          stripe(dirt ? '#ac824f' : '#787567', y + .23, 1.8, side * (road / 2 - .35));
-        }
+      stripe(bridge ? '#ded6bc' : '#aa9779', y, road + 6);
+      stripe(pavement, y + .16, road);
+      if (piece.kind !== 'track') stripe(dirt ? '#ffce77' : '#fff6d6', y + .28, 1.6, 0, dirt ? 10 : 0);
+      if (bridge) for (const side of [-1, 1]) stripe('#fff1cb', y + 1.3, 1.6, side * (road / 2 + 1));
+      else if (joined) for (const side of [-1, 1]) {
+        stripe(dirt ? '#ba905d' : '#596160', y + .22, 1.35, side * road / 4);
+        stripe(dirt ? '#ac824f' : '#787567', y + .23, 1.8, side * (road / 2 - .35));
       }
     }
   }
 }
 
-/** Completed pavement and rails use the atlas geometry. Workfronts retain path progress. */
+/** Completed pavement uses the atlas geometry. The railway draws itself (campaign-rail.ts). Workfronts retain path progress. */
 export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise) {
   const index = streets(sc, slice);
   const { opening, rail, building, roads, network, meets } = index;
@@ -282,8 +275,6 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       }
     }
   }
-  for (const piece of roadPieces(rail, width, () => 'railway', 0, cells))
-    surface(kit, piece, null, '', 0, false, false, [0, 0]);
   for (const cell of cells) {
     if ((!rail.has(cell) && !network.has(cell)) || held.has(cell)) continue;
     const [x, z] = centre(sc, cell);

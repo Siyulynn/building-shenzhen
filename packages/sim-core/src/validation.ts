@@ -8,6 +8,7 @@
 export type ValidationCode =
   | 'cell_is_road'
   | 'cell_is_railway'
+  | 'road_along_railway'
   | 'cell_holds_structure'
   | 'cell_not_playable'
   | 'cell_has_works'

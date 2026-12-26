@@ -2,6 +2,7 @@ import { cellsOfRuns, developableCells, landCoverAt, openingProtectedCells, pars
 import { riverClearance } from './campaign-river.js';
 import { SHENZHEN, utmToWorld, worldToPlan, type Pair } from '@sz/spatial';
 import content from './landmarks.json';
+import { atRow, railLine, railWorld } from './railway.js';
 import { developedCells } from './old-town.js';
 
 // Scenery only (docs/design/landmarks.md). Nothing here reaches the sim, costs, picks or saves.
@@ -21,7 +22,9 @@ interface Earned extends Entry {
 /** A public building on ground of its own. `span` is its squares along the front and front to back; `front` points out of it. */
 interface Public extends Entry { from: string; floor_m2: number; size: number[]; span: number[]; front: number[];
   /** Old land cover it may clear, where the real one did. */
-  clears?: string[] }
+  clears?: string[];
+  /** Stands beside the railway on its own ground (railway.md §3): the row of its middle, and metres east of the track. */
+  beside?: { row: number; east: number }; works?: { kit: string; from: string; rises: string } }
 export const landmarkContent = content as { note: string; standing: Standing[]; earned: Earned[]; public: Public[] };
 
 /** How far, in squares, a landmark may stand from its real address when that square is taken or not yet built up. */
@@ -79,7 +82,7 @@ export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
  * and open ground there: fields or railway land, or formed squares of a zone.
  */
 function publicSites(s: GameState, slice: Slice, taken: Set<number>, eligible: Map<number, number[]>): LandmarkSite[] {
-  const due = landmarkContent.public.filter(l => s.date >= parseYM(l.from)), out: LandmarkSite[] = [];
+  const due = landmarkContent.public.filter(l => s.date >= parseYM(l.works?.from ?? l.from)), out: LandmarkSite[] = [];
   if (!due.length) return out;
   const { width, height } = s.grid, cover = slice.tick.landcover, formed = new Set([...eligible.values()].flat());
   const zones = s.zones.filter(z => !z.protected).map(z => ({ built: zoneBuiltM2(s, z.id), cells: cellsOfRuns(z.runs, s.grid) }));
@@ -92,10 +95,21 @@ function publicSites(s: GameState, slice: Slice, taken: Set<number>, eligible: M
     return !kept.has(cell) && (!land || ['upland', 'lowland_farm', 'transport_yard', ...clears].includes(land))
       && riverClearance(cell % width * 100, Math.floor(cell / width) * 100) >= 60;
   };
-  for (const { id, name, kit, at, floor_m2, size, span, front, clears } of due) {
+  for (const { id, name, kit, at, floor_m2, size, span, front, clears, beside, works, from } of due) {
     const [x, z] = toWorld(at).map(m => m / SHENZHEN.cell_m) as [number, number];
     const near = zones.filter(({ cells }) => cells.some(c => Math.hypot(c % width - x, Math.floor(c / width) - z) <= NEIGHBOURHOOD));
     if (near.reduce((sum, zone) => sum + zone.built, 0) < floor_m2) continue;
+    if (beside) {
+      const p = atRow(railLine(slice), beside.row), [px, pz] = railWorld(p.at), centre: Pair = [px + beside.east * p.along[1], pz - beside.east * p.along[0]];
+      // the squares its forecourt reaches into; the track's own squares are closed to houses already
+      const col = Math.round(centre[0] / SHENZHEN.cell_m) + 1, top = Math.round(centre[1] / SHENZHEN.cell_m) - 1;
+      const cells = Array.from({ length: span[0]! }, (_, i) => (top + i) * width + col);
+      const share = works && Math.min(1, Math.max(0, (s.date - parseYM(works.rises)) / (parseYM(from) - parseYM(works.rises))));
+      for (const cell of cells) taken.add(cell);
+      out.push({ id, name, kit: works && s.date < parseYM(from) ? `${works.kit}:${share!.toFixed(3)}` : kit, cell: cells[1]!, cells, centre,
+        yaw: Math.atan2(front[0]!, front[1]!), size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
+      continue;
+    }
     const [across, deep] = span as [number, number], [w, d] = front[0] ? [deep, across] : [across, deep];
     let best: { cells: number[]; centre: Pair; far: number } | undefined;
     for (let top = Math.max(0, Math.floor(z - REACH - d)); top <= Math.min(height - d, z + REACH); top++) {
