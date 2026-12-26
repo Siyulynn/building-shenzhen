@@ -1,0 +1,15 @@
+id: "phase2_osm_dongmen_guanghua_mcdonalds"
+title: "OpenStreetMap features at 解放路 × 新园路 (麦当劳 node/4327597790, way/1238849045, 中国工商银行 node/4328913789)"
+issuer: "OpenStreetMap contributors"
+url: "https://www.openstreetmap.org/node/4327597790"
+retrieved: "2026-12-26"
+tier: "B"
+language: "zh-Hans"
+reuse: "open_share_alike"
+access: "open"
+notes: >-
+  Present-day OpenStreetMap WGS84 positions inspected in browser on 2026-12-26: McDonald's
+  node/4327597790 (22.5484967, 114.1129715; UTM 50N 203069 E, 2496410 N) inside commercial
+  building way/1238849045 on the north side of 解放路 (way/31397368) and east side of 新园路
+  (way/31311067), immediately SE of ICBC node/4328913789 (22.5486402, 114.1128500; UTM 50N
+  203057 E, 2496426 N). ODbL licence.

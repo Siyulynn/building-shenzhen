@@ -41,6 +41,38 @@
   status: "sourced"
   extracted_by: "ai:szbaike-browser-deepseek-intake"
 
+- id: "phase2.landmark.guanghua_mcdonalds.osm_position"
+  source: "phase2_osm_dongmen_guanghua_mcdonalds"
+  locator: "OSM node/4327597790 & way/1238849045 at 解放路 (way/31397368) × 新园路 (way/31311067)"
+  quote: "name=麦当劳, name:en=McDonald's"
+  summary: "Present-day OpenStreetMap places McDonald's Guanghua Restaurant at WGS84 22.5484967 N, 114.1129715 E (UTM 50N 203069 E, 2496410 N) in commercial building way/1238849045 on the northeast corner block of Jiefang Road and Xinyuan Road, ~120 m ENE of Shenzhen Theatre's UTM pin (202952, 2496382) and immediately SE of ICBC node/4328913789 (203057 E, 2496426 N)."
+  geography: "NE corner of 解放路 × 新园路, Dongmen, Luohu, Shenzhen"
+  notes: "Present-day OSM WGS84 coordinate (consistent with second-batch landmarks in docs/design/landmarks.md). Note ~15-25 m local frame shift between OSM WGS84 and the KH-9 old-town mesh (xu.json)."
+  status: "sourced"
+  extracted_by: "ai:gemini-browser-intake"
+
+- id: "phase2.landmark.guanghua_mcdonalds.adjacent_xihuagong"
+  source: "phase2_commons_2024_xihuagong_mcdonalds_photo"
+  locator: "Whole frame (plaque 西華宮 above 中国工商银行 at left, corner McDonald's at right)"
+  quote: "西華宮"
+  summary: "Geotagged 2024 CC0 photograph (22°32'55.31\"N, 114°06'44.77\"E) looking NE across the Dongmen pedestrian plaza confirms that the 西華宮 building sits directly above the 中国工商银行 (ICBC, OSM node/4328913789) storefront, immediately west of the corner McDonald's Guanghua Building (OSM node/4327597790), fixing the spatial relationship between 西华宫 and 光华楼 on Jiefang Road."
+  date: { value: "2024-05-30", precision: day }
+  geography: "解放路 × 新园路, Dongmen, Luohu, Shenzhen"
+  notes: "Later photograph used strictly for site adjacency corroboration with OSM, not for 1990 facade form."
+  status: "sourced"
+  extracted_by: "ai:gemini-browser-intake"
+
+- id: "phase2.landmark.guanghua_mcdonalds.2006_facade_reference"
+  source: "phase2_commons_2006_dongmen_guanghua_photo"
+  locator: "Whole frame (looking along 解放路 toward Guanghua corner building)"
+  quote: "ShenZhen Dongmen"
+  summary: "22 April 2006 CC BY 3.0 photograph along Dongmen Pedestrian Street (Jiefang Road) shows the Guanghua corner building prior to its later black-glass renovation: light/white exterior walls with wide second-floor windows, dark-tiled upturned-eave roof, and rooftop Golden Arches facing the Jiefang Road plaza."
+  date: { value: "2006-04-22", precision: day }
+  geography: "解放路, Dongmen, Luohu, Shenzhen"
+  notes: "Post-1999 Dongmen pedestrianization view; use with caution as a later form reference until a dated 1990 opening exterior photograph is intaken."
+  status: "sourced"
+  extracted_by: "ai:gemini-browser-intake"
+
 # Section B: campaign-3d.md Parts 3 & 5 — District Architecture & Street Interfaces (1984-1992)
 
 - id: "phase2.district.luohu.guomao_podium_atrium"
