@@ -6,6 +6,8 @@
 - Places, dates and claims: `apps/slice-ui/src/landmarks.json`.
 - When each one shows: `apps/slice-ui/src/landmark-sites.ts`.
 
+**Planned extension.** [Part 2.5](systems/campaign-landmarks.md) adds hosted places and a shared tile and register lookup. The whole-square rule below describes legacy replacements only.
+
 ## 1. When a building shows
 
 - **Already there in 1979:** Luohu railway bridge, Wenjindu crossing, Shenzhen Theatre and three watchtowers. They give way if the player forms, zones or paves their square.

@@ -67,6 +67,10 @@ In `planningInk`, outline Plan perimeters once along edges where zone IDs differ
 
 **Pass.** Test the precedence table and the same road, blocked zone and mid-split review in both languages at 1280 × 720, with pointer and keyboard, guidance on/off. Compare selected cell, queue, invalid reasons and price before and after cancelling, committing, changing camera and recovering from WebGL failure. Verify that stationary toggles replace only presentation resources. Capture a planned change of use where the old factory remains visibly in place.
 
+## 2.5. Named places, hosts and the register
+
+[Spec, implementation sequence and acceptance tests](campaign-landmarks.md). Resolve named places once for the campaign, list them by tile and across the city, and locate them using the existing camera. Keep a tenant separate from the building it occupies. This is the read-only foundation for Parts 3 and 5. Dedicated shots stay deferred.
+
 ## 3. Connect buildings to streets
 
 **First comparison.** Start with the Luohu commercial frontage and a Shangbu factory. At neighbourhood zoom the player should be able to trace the approach from street to door. Extend the same placement rules to the other families once these two read clearly.
@@ -87,7 +91,7 @@ At 0.8 px/m each terrain texel spans 1.25 m. Bake wear and broad surfaces at lea
 
 **Pass.** Check rotated plots, an isolated factory, a slope, a riverbank, a shared court and a road under construction. Test clearance and stable positions after reloading, panning across a board edge and changing a neighbouring plot. Inspect matched images for entrances opening onto walls, floating props, repeating square lawns and field lines beneath paving. Compare both presentations against step 1.
 
-**Landmark clearance.** Derive a shared list of numeric footprints and reserved approaches from the existing landmark placement and frontage layout. Account for rotation and every occupied cell. Use the same exclusions for ordinary infill, planting and props. For small standing landmarks use their actual envelope so nearby houses survive. Preserve the current whole-square replacement rule for earned sites. Keep figures out of solid walls without cutting their routes, erasing public paths or clearing traffic under a bridge deck. Test a watchtower, a rotated entrance, a multi-cell station and a bridge. No new simulation occupancy or worker infrastructure.
+**Landmark clearance.** Derive a shared list of numeric footprints and reserved approaches from the existing landmark placement and frontage layout. Account for rotation and every occupied cell. Use the same exclusions for ordinary infill, planting and props. For small standing landmarks use their actual envelope so nearby houses survive. Consume the Part 2.5 placement records. Keep whole-square clearing only for existing legacy replacements. Bind hosted frontage before generic shop detail, leaving the host shell and neighbouring bays intact. Keep figures out of solid walls without cutting their routes, erasing public paths or clearing traffic under a bridge deck. Test a watchtower, a rotated entrance, a multi-cell station and a bridge. No new simulation occupancy or worker infrastructure.
 
 ## 4. Continue scenery beyond the board
 
@@ -104,6 +108,8 @@ Match the horizon's inner edge to the board's 25 m vertices before transitioning
 **Pass.** Pan in four directions and back at minimum zoom, cross the board refill margin, then cross both detail thresholds (1.5 and 2.75 px/m) in each direction. Check a river crossing, ridge, railway, dense street, map corner and wide display. Reject visible gaps, duplicate roofs, disappearing routes within recorded coverage, changed picks or steadily growing resource counts. Compare identical final cameras after direct jump and pan.
 
 ## 5. Make districts recognisable
+
+Use the [Part 2.5 host and frontage rules](campaign-landmarks.md) when applying district kits. Compare each street with named details disabled and enabled. The ordinary fabric must convey district character independently.
 
 **Prototype.** Compare one ordinary Luohu commercial block with one Shangbu workshop in daylight. Establish silhouette, ground floor, roofline and spacing first. Retain the existing named landmark kits. A player should recognise the two streets without zoning colour or a landmark in frame.
 
