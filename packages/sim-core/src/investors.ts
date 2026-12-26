@@ -3,6 +3,7 @@
  * accepted offer becomes a firm. Tick step 3, after the zone names. M5a adds gated origins, Shekou's capture of lost
  * investors and the deal-maker's shortcut card. The preview is a pure function (fiscal §7.2).
  */
+import { buildableNow } from './fill.js';
 import { OWNERSHIPS, type Ownership } from './enums.js';
 import { intensityOf, type SliceParams } from './params.js';
 import type { AreasContent, CardInstance, FirmTerms, GameState, LocalizedString, Zone } from './state.js';
@@ -90,7 +91,7 @@ export const archetypeAvailable = (s: GameState, a: InvestorArchetype) => !a.req
  */
 export function zoneCapacityM2(s: GameState, z: Zone, p: SliceParams, buildable?: Buildable, raw = false): number {
   const cells = cellsOfRuns(z.runs, s.grid);
-  const usable = buildable ? cells.filter((c) => has(buildable.cells, c)) : cells;
+  const ground = buildableNow(s, buildable), usable = ground ? cells.filter((c) => has(ground.cells, c)) : cells;
   const land = buildable?.network ? netLand(s, buildable.network) : () => CELL_M2;
   const m2 = sumLand(usable, land);
   if (raw) return m2 * p.industry.max_far * intensityOf(p.growth, z).far;

@@ -23,7 +23,8 @@ import {
 } from './works.js';
 import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
 import { cellsOfRuns, checkHigh, parkCells, type AvenueAt } from './zones.js';
-import { coverFactors, landCoverAt, needsBridge, type LandCover, type LandCoverClass } from './landcover.js';
+import { bridgeAt, buildableNow, fillableNow, firmGround, startSettling, type FillKind } from './fill.js';
+import { coverFactors, groundAt, landCoverAt, type LandCover, type LandCoverClass } from './landcover.js';
 
 export interface WorksContent {
   params: SliceParams; works: WorksParams; network: StartNetwork; buildable?: { cells: Uint32Array };
@@ -38,7 +39,7 @@ export interface WorksContent {
 }
 
 const WORKS_ACTIONS: readonly string[] = ['commit_works', 'build_road', 'place_structure', 'cancel_works', 'set_works_paused',
-  'set_works_priority', 'set_works_crews', 'set_works_pace'];
+  'set_works_priority', 'set_works_crews', 'set_works_pace', 'firm_ground'];
 export const isWorksAction = (a: PlayerAction) => WORKS_ACTIONS.includes(a.type);
 
 // ---- shared lookups ----
@@ -302,7 +303,7 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   const inZone = cellsOfRuns(z.runs, s.grid);
   if (z.intensity === 'high') checkHigh(s, inZone, avenueAt(wc));   // R8b (§5.3): the avenue may have gone since
   const tier = intensityOf(wc.params.growth, z);
-  const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  const served = new Set(cellsOfRuns(s.servicedLand, s.grid)), settling = new Set(s.settling?.map((x) => x.cell));
   for (const x of s.fiscal.projects) if (x.cells && liveProject(x)) for (const c of cellsOfRuns(x.cells, s.grid)) served.add(c);
   const land = netLand(s, wc.network), queued = queuedPath(s);   // b&c §13.4: a built road shares its cell
   const live = new Set(s.worksOrders.filter(liveOrder).map((o) => o.id));
@@ -313,7 +314,7 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   const taken = park ? new Set([...parkCells(s), ...(s.floor ?? []).map((r) => r.cell), ...roadSet(s, wc.network), ...footprints(s)]) : undefined;
   const eligible = (c: number) => {
     const w = works.get(c), idle = !w || w.order === undefined || !live.has(w.order);
-    if (land(c) <= 0 || queued.has(c) || !idle) return false;
+    if (land(c) <= 0 || queued.has(c) || !idle || settling.has(c)) return false;
     if (tiers) return served.has(c) && INTENSITIES.indexOf(tiers.get(c) ?? 'standard') < INTENSITIES.indexOf(planned);
     if (taken) return !taken.has(c);
     return !served.has(c) && w?.stage !== 'serviced' && !w?.park;
@@ -321,7 +322,10 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   // as M4's site preparation: an unbuildable cell adds no capacity, so it is never serviced (§5.5, §13.2). With the
   // land-cover layer (R8a), the buildable cells are the formable classes'; a village, hill or water cell is refused
   // a park may also take a hill, which nobody can build on (zoning §3.3)
-  const buildable = (c: number) => !wc.buildable || inSorted(wc.buildable.cells, c)
+  // land-reclamation.md: and water the city may fill now, for a block that will be built on
+  const wet = (c: number) => (wc.works.fill && !park && !tiers ? fillableNow(s, wc.landcover, c) : undefined);
+  const ground = buildableNow(s, wc.buildable);
+  const buildable = (c: number) => !ground || inSorted(ground.cells, c) || wet(c) !== undefined
     || (park && !!wc.landcover && landCoverAt(wc.landcover, c) === 'hill');
   const why = (c: number) => {
     const k = wc.landcover ? landCoverAt(wc.landcover, c) : undefined;
@@ -377,8 +381,9 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     // R8b (§5.3): the tier scales its work; the order's rate carries the tier's money per unit of that work
     const u = Math.max(1, Math.round(wc.works.service.units_per_cell * coverFactors(wc.params, wc.landcover, c).cost * tier.formation_work
       * (land(c) / CELL_M2)));
+    const fill = wet(c);
     added.push({ cell: c, zone: z.id, workTotal: u, workDone: 0, stage: 'planned', order: id,
-      ...(z.intensity ? { tier: z.intensity } : {}) });
+      ...(z.intensity ? { tier: z.intensity } : {}), ...(fill ? { fill } : {}) });
     units += u;
   }
   const replaced = new Set(added.map((w) => w.cell));
@@ -473,7 +478,7 @@ function buildRoad(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'bu
   return oriented.map((seg) => {
     const path: PathCell[] = seg.map((cell) => {
       // R8a (§5.5): with the land-cover layer only water and tidal flats bridge; a hill or village cell is road
-      const bridge = wc.landcover ? needsBridge(wc.landcover, cell) : wc.buildable !== undefined && !inSorted(wc.buildable.cells, cell);
+      const bridge = wc.landcover ? bridgeAt(s, wc.landcover, cell) : wc.buildable !== undefined && !inSorted(wc.buildable.cells, cell);
       if (!upgrades.has(cell)) return { cell, bridge, units: classUnits(W, k, bridge), ...(k !== 'street' ? { class: k } : {}) };
       return { cell, bridge, units: classUnits(W, k, bridge) - classUnits(W, classes.get(cell)!, bridge), class: k, upgrade: true };
     });
@@ -515,10 +520,10 @@ function checkSqueeze(s: GameState, wc: WorksContent, added: ReadonlyMap<number,
   const G = wc.params.growth;
   if (!G || !wc.network.roadWidthM) return;
   const before = netLand(s, wc.network), after = netLand(s, wc.network, added, apart);
-  const served = new Set(cellsOfRuns(s.servicedLand, s.grid));
+  const served = new Set(cellsOfRuns(s.servicedLand, s.grid)), ground = buildableNow(s, wc.buildable);
   for (const z of s.zones) {
     if (z.use !== 'industrial' && z.use !== 'commercial' && z.use !== 'residential') continue;
-    const formed = cellsOfRuns(z.runs, s.grid).filter((c) => served.has(c) && (!wc.buildable || inSorted(wc.buildable.cells, c)));
+    const formed = cellsOfRuns(z.runs, s.grid).filter((c) => served.has(c) && (!ground || inSorted(ground.cells, c)));
     const tight = formed.find((c) => after(c) < before(c));
     if (tight === undefined) continue;
     if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold: a road can't take its land`, { cell: tight, zone: z.id });
@@ -683,6 +688,7 @@ export function applyWorksAction(s: GameState, wc: WorksContent, a: PlayerAction
   else if (a.type === 'build_road') { buildRoad(s, wc, a); afterCommit(s, wc.params); }
   else if (a.type === 'place_structure') { orderStructure(s, wc, a); afterCommit(s, wc.params); }
   else if (a.type === 'cancel_works') cancelWorks(s, wc, a);
+  else if (a.type === 'firm_ground') firmGround(s, a.zone, wc.works);
   else if (a.type === 'set_works_paused') {
     if (typeof a.paused !== 'boolean') throw new Error('paused must be true or false');
     findOrder(s, a.order).paused = a.paused;
@@ -789,6 +795,7 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
         const left = advanceCellWorks(s, units, workReach(s, o, views), (w) => w.order === o.id);
         used = units - left;
         if (o.park) keepPark(s, W, o, laidOut() - was);
+        else fillDone(s, wc, o, events);
       }
       const crewUsed = Math.min(crew, crewFor(o, W, used));   // R9: the crew this work took at the order's pace
       const pay = cost(o, o.unitsDone + used) - o.spent;
@@ -853,6 +860,17 @@ function feedStation(s: GameState, w: WorksParams, o: WorksOrder, x: PlacedStruc
   }
 }
 
+/** land-reclamation.md: an order's newly filled cells start to settle, and those in the nature reserve cost the city standing. */
+function fillDone(s: GameState, wc: WorksContent, o: WorksOrder, events: SimEvent[]): void {
+  const P = wc.works.fill, filled = new Set(s.filled);
+  const done = P ? s.cellWorks.filter((w) => w.order === o.id && w.fill && w.stage === 'serviced' && !filled.has(w.cell)) : [];
+  if (!P || !done.length) return;
+  startSettling(s, P, done);
+  const reserve = done.filter((w) => wc.landcover?.fill?.reserve.has(w.cell)).length;
+  if (reserve) for (const l of s.leadership.leaders) l.standing = Math.max(0, l.standing - reserve * P.reserve_standing);
+  events.push({ step: 'construction', kind: 'ground_filled', detail: { order: o.id, cells: done.length, reserve } });
+}
+
 /** Newly opened park cells are kept from next month: gardeners at the state wage, and the plants and repairs (zoning §3.3). */
 function keepPark(s: GameState, w: WorksParams, o: WorksOrder, cells: number): void {
   if (!w.park || cells <= 0) return;
@@ -915,10 +933,11 @@ export interface WorksEstimate {
   cells: number; bridges: number;           // path or service cells; bridge cells of a road
   units: number; budget: number; forexUsd: number;
   compensation: number;                     // R8a (§5.5): the one-off land compensation it owes next month
-  byClass?: Partial<Record<LandCoverClass, number>>;   // a service order's cells by land-cover class, with the layer
+  byClass?: Partial<Record<LandCoverClass | FillKind, number>>;   // a service order's cells by land-cover class, with the layer
+  fill?: { cells: number; reserve: number; settle: number };       // land-reclamation.md: cells of water filled, those in the reserve, months to settle
   crewPerMonth: number; months: number;     // at full pace: the per-cell/per-front cap a month
 }
-/** `relocation`: what changes of use (zoning §4.3) owe the factories they move, next month. */
+/** `relocation`: bills due next month without works: moving factories (zoning §4.3) and firming ground (land-reclamation.md). */
 export type WorksPreview = { ok: true; orders: WorksEstimate[]; relocation: number }
   | { ok: false; error: string; code?: ValidationCode; meta?: ValidationMeta };
 
@@ -937,7 +956,7 @@ export function previewWorks(s: GameState, w: WorksParams, actions: readonly Pla
   const views = network ? spatialViews(c, network) : undefined;
   const forex = (id: number) => c.fiscal.ledger.filter((l) => l.ref === `works.${id}` && l.account === 'forex')
     .reduce((n, l) => n - l.amount, 0);
-  const relocation = c.fiscal.obligations.filter((o) => o.id >= s.fiscal.nextId.obligation && o.createdBy?.startsWith('change_use.')).reduce((n, o) => n + o.perMonth, 0);
+  const relocation = c.fiscal.obligations.filter((o) => o.id >= s.fiscal.nextId.obligation && (o.createdBy?.startsWith('change_use.') || o.createdBy?.startsWith('firm_ground.'))).reduce((n, o) => n + o.perMonth, 0);
   return { ok: true, relocation, orders: c.worksOrders.filter((o) => o.id >= s.nextOrderId).map((o): WorksEstimate => ({
     order: o.id, kind: o.kind,
     cells: o.kind === 'service' ? c.cellWorks.filter((x) => x.order === o.id).length : o.kind === 'road' ? o.path!.length : 1,
@@ -946,10 +965,15 @@ export function previewWorks(s: GameState, w: WorksParams, actions: readonly Pla
     compensation: c.fiscal.obligations.filter((x) => x.kind === 'compensation' && x.createdBy === `works.${o.id}`)
       .reduce((n, x) => n + x.perMonth, 0),
     ...(landcover && o.kind === 'service' ? { byClass: c.cellWorks.filter((x) => x.order === o.id).reduce((m, x) => {
-      const k = landCoverAt(landcover, x.cell);
+      const k = groundAt(landcover, x.cell);
       if (k) m[k] = (m[k] ?? 0) + 1;
       return m;
-    }, {} as Partial<Record<LandCoverClass, number>>) } : {}),
+    }, {} as Partial<Record<LandCoverClass | FillKind, number>>) } : {}),
+    ...(() => {
+      const wet = w.fill && o.kind === 'service' ? c.cellWorks.filter((x) => x.order === o.id && x.fill) : [];
+      return wet.length ? { fill: { cells: wet.length, reserve: wet.filter((x) => landcover?.fill?.reserve.has(x.cell)).length,
+        settle: Math.max(...wet.map((x) => w.fill![x.fill!].settle_months)) } } : {};
+    })(),
     // R13 B2 (§5.6): the default crew scales with a service order's reachable cells; a road or structure works one
     // front. R9: at the order's pace a month's full draw does floor(cap ÷ units) units. R8c: a power station builds at
     // its own pace, ceil(units ÷ build_months) a month, as orderMonth caps it.

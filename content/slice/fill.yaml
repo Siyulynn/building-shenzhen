@@ -1,0 +1,23 @@
+# Water the city can fill (docs/design/systems/land-reclamation.md). The land cover calls this ground `water` or
+# `tidal_flat`, because the 1979 satellite saw it wet. Every cell here lies behind the river bank in Futian: ponds and
+# flooded fields on the photo of December 1987. Traced by eye from landsat_1987_12_08 and landsat_1992_01_20, so the
+# list and the reserve's edge are guesses. Runs are [row, first column, last column] on the 100 m grid.
+# The river, the reservoir and the bay are left out, so they can never be filled.
+opens: tools.fill
+wetland:
+  [[402, 333, 334], [403, 333, 334], [403, 340, 341], [404, 333, 334], [404, 340, 341], [405, 333, 335], [405, 339, 341], [405, 344, 344],
+   [406, 327, 335], [406, 339, 339], [406, 341, 344], [407, 325, 334], [407, 338, 339], [407, 341, 343], [408, 321, 332], [408, 336, 336],
+   [409, 321, 324], [409, 329, 329], [409, 331, 332], [409, 334, 334], [410, 321, 324], [410, 330, 333], [411, 321, 324], [411, 329, 331],
+   [412, 309, 309], [412, 320, 323], [412, 328, 330], [413, 308, 309], [413, 320, 323], [413, 329, 329], [414, 308, 308], [414, 312, 313],
+   [414, 319, 320], [414, 323, 323], [414, 328, 328], [415, 306, 308], [415, 312, 314], [415, 318, 321], [415, 328, 328], [416, 306, 307],
+   [416, 313, 314], [416, 317, 323], [416, 326, 327], [417, 314, 317], [417, 319, 323], [417, 326, 326], [418, 312, 312], [418, 315, 316],
+   [418, 320, 322], [418, 326, 326], [419, 311, 311], [419, 315, 316], [419, 321, 322], [419, 327, 327], [420, 316, 316], [420, 327, 327],
+   [421, 327, 327]]
+# Inside the Futian mangrove reserve. Which cells belonged to it is a guess: south of the new road, west of column 321
+reserve:
+  [[412, 309, 309], [412, 320, 320], [413, 308, 309], [413, 320, 320], [414, 308, 308], [414, 312, 313], [414, 319, 320], [415, 306, 308],
+   [415, 312, 314], [415, 318, 320], [416, 306, 307], [416, 313, 314], [416, 317, 320], [417, 314, 317], [417, 319, 320], [418, 312, 312],
+   [418, 315, 316], [418, 320, 320], [419, 311, 311], [419, 315, 316], [420, 316, 316]]
+claims:
+  - { id: phase2.land.ftz_before.1991, use: design_note }
+  - { id: phase2.land.ftz_reserve.1991, use: design_note }

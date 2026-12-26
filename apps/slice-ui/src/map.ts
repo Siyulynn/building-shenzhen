@@ -1,11 +1,12 @@
 /** Planning atlas and campaign interaction ink share one pan/zoom transform. */
 import {prepareAtlas, type Subject} from './atlas.js';
 import { FACILITY_MARK } from './facility-marks.js';
-import { isFormable, landCoverAt, openingProtectedCells, type GameState, type Slice } from '@sz/sim-core';
+import { isFormable, landCoverAt, openingProtectedCells, type GameState, type LandCover, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, pickPlan, type GridSize, type Pair } from '@sz/spatial';
 import type { L } from './strings.js';
 import { drawReview, type ReviewInk } from './scene.js';
 import { areaAt, areaBox, playableBox, sliceBox, type HistoricalRoad, type HistoricalZone } from './views.js';
+import { landNow } from './land-now.js';
 
 /** The present-day Shenzhen limit, loaded from data/starts/slice_city_border.json (reference only). */
 export interface CityBorder {
@@ -124,6 +125,7 @@ export class SliceMap {
   analytic = false;
   private paint?: ReturnType<typeof prepareAtlas>;
   private nonFormable = new Map<number, 'village' | 'hill' | 'other'>();   // a zone cannot form here
+  private marked?: LandCover;
   private overlay: HTMLCanvasElement | null = null;
   private scene: Scene | null = null;
   private pending = false;
@@ -144,15 +146,22 @@ export class SliceMap {
     private h: MapHandlers) {
     this.points = new PointInput(h);
     this.ctx = canvas.getContext('2d')!;
-    const lc = slice.tick.landcover;
+    this.markGround(s);
+    this.resize(); this.frame('basin');
+    addEventListener('resize', () => { this.resize(); this.request(); });
+    this.bind();
+  }
+  /** Which cells no zone can use: again whenever water may be filled, or has been. */
+  private markGround(s: GameState) {
+    const lc = landNow(s, this.slice);
+    if (lc === this.marked) return;
+    this.marked = lc;
+    this.nonFormable.clear();
     if (lc) for (let c = 0; c < lc.classOf.length; c++) {
       const k = landCoverAt(lc, c);
       if (k !== undefined && !isFormable(lc, c)) this.nonFormable.set(c, k === 'village' ? 'village' : k === 'hill' ? 'hill' : 'other');
     }
-    for (const c of openingProtectedCells(slice.tick.landmarks)) this.nonFormable.set(c,'other');
-    this.resize(); this.frame('basin');
-    addEventListener('resize', () => { this.resize(); this.request(); });
-    this.bind();
+    for (const c of openingProtectedCells(this.slice.tick.landmarks)) this.nonFormable.set(c, 'other');
   }
   frame(key: 'basin'|'old'|'example') {
     this.points.invalidate();
@@ -173,6 +182,7 @@ export class SliceMap {
     if (!this.analytic) this.overlay = null;
     else if (!this.overlay || sc.overlay !== this.scene?.overlay) this.overlay = sc.overlay ? layerOf(W,H,sc.overlay) : null;
     this.scene = sc;
+    this.markGround(sc.state);
     this.request();
   }
   setDrawMode(on: boolean) { this.drawMode = on; this.canvas.classList.toggle('drawing', on); }

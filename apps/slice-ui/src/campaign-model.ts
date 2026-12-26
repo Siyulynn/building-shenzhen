@@ -19,6 +19,7 @@ import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
 import { Kit, stationKit } from './pilot/station-kit.js';
+import { landNow } from './land-now.js';
 
 const size = SHENZHEN.cell_m;
 const centre = (sc: Scene, cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
@@ -501,7 +502,7 @@ class Ink {
 
 export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: boolean, zoning: boolean,
   ghost: Parameters<SliceMap['setGhost']>[0]) {
-  const pen = new Ink(), wash = new Ink(true), cover = slice.tick.landcover;
+  const pen = new Ink(), wash = new Ink(true), cover = landNow(sc.state, slice);
   // Public places and schools are drawn as what they are, so the plain land-use colour would only veil them.
   const drawn = new Set([...sc.structures.filter(x => x.kind === 'facility').map(x => x.cell),
     ...sc.state.zones.filter(z => z.protected && (z.use === 'park' || z.use === 'civic')).flatMap(z => cellsOfRuns(z.runs, sc.state.grid)), ...parkCells(sc.state)]);

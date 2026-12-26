@@ -1,4 +1,5 @@
 /** The slice's game state (phase1-slice.md §5, §5.1, §5.2). Later milestones add modules from their specs. */
+import type { SettlingCell } from './fill.js';
 import {
   HOUSING_ARCHETYPES, POP_KINDS, REGISTRATION, SECTORS, USE_OF, isMigrant,
   type BuildingArchetype, type Enforcement, type HousingArchetype, type HousingFor, type ImportQuota, type Intensity, type LandUse, type MigrantKind, type Ownership,
@@ -223,6 +224,7 @@ export type PlayerAction =
   | { type: 'repay_loans'; amount: number }             // R22 (§5.6): repay principal early from money for projects
   // R2 (buildings-and-construction §13.2): owned by the construction step, with works params, fiscal and network
   | { type: 'commit_works'; zone: number; cells?: CellRuns; priority?: Priority; pace?: WorksPace; crew?: number; upgrade?: true }   // upgrade: raise prepared land to the block's planned density (zoning §4.2)
+  | { type: 'firm_ground'; zone: number }              // land-reclamation.md: pay so new ground settles sooner
   | { type: 'build_road'; path: [number, number][]; class?: RoadClass; priority?: Priority; pace?: WorksPace }   // R8d: class defaults to street
   | { type: 'place_structure'; kind: StructureKind; cell: [number, number]; attach: [number, number]; facility?: string; priority?: Priority; pace?: WorksPace }
   | { type: 'cancel_works'; order: number; cells?: CellRuns }
@@ -288,6 +290,8 @@ export interface GameState {
   servicedLand: CellRuns;     // serviced cells (三通一平), sorted runs
   landTier?: LandTier;        // zoning-and-redevelopment §5: absent = all standard
   parkLand?: CellRuns;        // §3.3 there: landscaped park cells, sorted runs; they stay a park whatever the plan says. Absent = none
+  filled?: number[];          // land-reclamation.md: water cells that are land now, sorted; absent = none
+  settling?: SettlingCell[];  // and those of them not yet firm enough to build on, by cell; absent = none
   floor?: FloorRecord[];      // the same section: absent = a save from before the records, not placed yet
   landSales?: LandSale[];     // §3.4 there: every lot offered, in order; absent = none
   cellWorks: CellWork[];      // R1 (b&c §13.1): one per committed cell, sorted by cell; empty until R2 writes them
@@ -618,6 +622,8 @@ export function cloneState(s: GameState): GameState {
     servicedLand: s.servicedLand.map((r) => [...r] as CellRuns[number]),
     ...(s.landTier ? { landTier: { low: s.landTier.low.map((r) => [...r] as CellRuns[number]), high: s.landTier.high.map((r) => [...r] as CellRuns[number]) } } : {}),
     ...(s.parkLand ? { parkLand: s.parkLand.map((r) => [...r] as CellRuns[number]) } : {}),
+    ...(s.filled ? { filled: [...s.filled] } : {}),
+    ...(s.settling ? { settling: s.settling.map((x) => ({ ...x })) } : {}),
     ...(s.floor ? { floor: s.floor.map((r) => ({ ...r })) } : {}),
     ...(s.landSales ? { landSales: s.landSales.map((x) => ({ ...x })) } : {}),
     cellWorks: s.cellWorks.map((w) => ({ ...w })),

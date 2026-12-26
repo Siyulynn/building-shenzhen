@@ -282,6 +282,12 @@ works:                                   # R2 municipal works orders (buildings-
   # zoning-and-redevelopment §3.3. Guesses: ¥6,000 a hectare is near the ¥150,000 the 24-hectare Lizhi Park cost as an
   # event; staff and upkeep per person served (needs.leisure.per_park_cell, 500) are the park facility's
   park:    { units_per_cell: 8, yuan_per_cell: 6000, staff_per_cell: 0.6, upkeep_per_cell_month: 25 }
+  # land-reclamation.md. All guesses: `cost` and `compensation` are multiples as in growth.land_cover (a fishpond is 1.8
+  # and 1.25). firm_cost is a share of the fill's own price; reserve_standing is points of standing per hectare of the reserve
+  fill:
+    wetland: { cost: 2.5, compensation: 1.25, settle_months: 6, firm_months: 2 }
+    firm_cost: 0.5
+    reserve_standing: 0.2
   road:    { units_per_cell: 12, yuan_per_cell: 30000 }    # project.road_link over its 2 km (20 cells): 40 × 6 ÷ 20; 600,000 ÷ 20
   bridge:  { units_per_cell: 48, yuan_per_cell: 120000 }   # a guess: four road cells, at a road's yuan per unit
   # R8d (phase1-slice §5.12): road tiers. A class costs its units at the road's yuan per unit (street = works.road);

@@ -3,7 +3,7 @@
  * the plan the map tools would make, so its price is sim-core's own and queuing it is applyPlan.
  */
 import {
-  applyTurnAction, cellsOfRuns, cloneState, commercialTargetM2, conversionQuote, developableLand, inducedServiceJobs, moneyForProjects, zoneRoomM2, INTENSITIES, landTiers, liveOrder, parkCells, setLandTier, type ChangeUseContent, type ConversionQuote,
+  applyTurnAction, cellsOfRuns, cloneState, commercialTargetM2, conversionQuote, developableLand, firmQuote, inducedServiceJobs, moneyForProjects, zoneRoomM2, INTENSITIES, landTiers, liveOrder, parkCells, setLandTier, type ChangeUseContent, type ConversionQuote,
   type GameState, type HousingFor, type Intensity, type LandUse, type PlayerAction, type Slice, type Zone,
 } from '@sz/sim-core';
 import { blockView } from './block-view.js';
@@ -62,12 +62,13 @@ export function densityQuote(x: Session, zone: number, to: Intensity): DensityQu
     plan, ...(raise ? { build: tryActions(x, [edit, { type: 'commit_works', zone, upgrade: true }], z.area) } : {}) };
 }
 
-/** Works a block's own plan still waits for: a park to lay out, ground to prepare, or prepared ground to raise. */
-export interface GroundOffer { kind: 'park' | 'prepare' | 'raise'; plan: Plan & { kind: 'actions' } }
+/** Works a block's own plan still waits for: a park to lay out, ground to prepare, prepared ground to raise, or new ground to firm (`ready`: the month it would be). */
+export interface GroundOffer { kind: 'park' | 'prepare' | 'raise' | 'firm'; ready?: number; plan: Plan & { kind: 'actions' } }
 export function groundOffers(x: Session, zone: number): GroundOffer[] {
   const z = zoneOf(x, zone), s = x.state;
   if (!z || z.protected || z.sale || x.mode !== 'turn' || (z.use !== 'park' && !isGrowthUse(z.use))) return [];
   const cells = cellsOfRuns(z.runs, s.grid), served = new Set(cellsOfRuns(s.servicedLand, s.grid)), open = parkCells(s), tiers = landTiers(s);
+  const works = x.slice.params.works, firm = works && firmQuote(s, zone, works);
   const offer = (kind: GroundOffer['kind'], a: PlayerAction): GroundOffer[] => {
     const plan = tryActions(x, [a], z.area);
     return plan.kind === 'actions' ? [{ kind, plan }] : [];
@@ -76,6 +77,7 @@ export function groundOffers(x: Session, zone: number): GroundOffer[] {
   return [
     ...(cells.some((c) => !served.has(c)) ? offer('prepare', { type: 'commit_works', zone }) : []),
     ...(cells.some((c) => served.has(c) && rank(tiers.get(c)) < rank(z.intensity)) ? offer('raise', { type: 'commit_works', zone, upgrade: true }) : []),
+    ...(firm ? offer('firm', { type: 'firm_ground', zone }).map((o) => ({ ...o, ready: firm.ready })) : []),
   ];
 }
 

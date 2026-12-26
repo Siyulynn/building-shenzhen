@@ -15,7 +15,7 @@ import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
 import { cityContent, shopDemand } from './change-block.js';
 import { blockView } from './block-view.js';
 import { creditView, crewsView, isGrowthUse, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
-import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, HIGH_INTENSITY_KEY, landmarkOpenCells, landQuote, liveOrder, saleCells, suggestLot, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
+import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, fillableNow, HIGH_INTENSITY_KEY, landmarkOpenCells, landQuote, liveOrder, saleCells, suggestLot, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 
@@ -155,6 +155,8 @@ function sellable(s: GameState, slice: Slice): number | undefined {
   wantedLand.set(s, { zone });
   return zone;
 }
+/** The water the city may fill now. */
+const fillCells = (s: GameState, slice: Slice) => xy(s, [...(slice.tick.landcover?.fill?.kinds.keys() ?? [])].filter((c) => fillableNow(s, slice.tick.landcover, c)));
 /** Who explains Change use: the first time it is opened under full guidance, and whenever it is asked for. */
 export function changeLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'seenTips' | 'changeHelp'>): AdvisorId | undefined {
   return (ui.guidanceMode === 'full' && !ui.seenTips.includes(CHANGE_LESSON)) || ui.changeHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
@@ -223,6 +225,9 @@ export const TIPS: readonly TipDef[] = [
   // zoning-and-redevelopment.md §3.4: keep, agree or auction, the first time somebody would buy
   { id: 'land-sale', title: S.T.tipSaleTitle, body: S.T.tipSaleBody, cellLabel: S.T.tipSaleCells, by: 'fang',
     when: (s, slice) => unlocked(s, 'land.sales') && !s.landSales?.length && sellable(s, slice) !== undefined, cells: (s, slice) => { const z = s.zones.find((q) => q.id === sellable(s, slice)); return z ? xy(s, saleCells(s, z, cityContent(slice))) : []; } },
+  // land-reclamation.md: where the city may fill, once it may
+  { id: 'fill', title: S.T.tipFillTitle, body: S.T.tipFillBody, cellLabel: S.T.tipFillCells, by: 'su',
+    when: (s, slice) => !s.filled?.length && fillCells(s, slice).length > 0, cells: fillCells },
   { id: 'corps', historical: true, helper: 'population',
     title: S.T.tipCorpsTitle, body: S.T.tipCorpsBody,
     when: (s) => unlocked(s, 'tools.corps') },
@@ -285,6 +290,7 @@ export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'tools.import_quota', label: S.T.unlockQuota, drawer: 'politics', tip: 'quota' },
   { key: 'tools.parks', label: S.T.unlockParks, drawer: 'population', tip: 'parks' },
   { key: 'land.sales', label: S.T.unlockSales, drawer: 'budget', tip: 'land-sale' },
+  { key: 'tools.fill', label: S.T.unlockFill, drawer: 'building', tip: 'fill' },
   { key: 'intensity.high', label: S.T.unlockIntensity, drawer: 'economy', tip: 'intensity' },
 ];
 

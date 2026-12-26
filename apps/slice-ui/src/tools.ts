@@ -16,6 +16,7 @@ export { attachFor } from './placement.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 import { makesZone, actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, villageProjectM2 } from './views.js';
+import { landNow } from './land-now.js';
 
 export const TOOLS = ['select', 'road', 'bus', 'zone', 'service', 'erase', 'power', 'station', 'facility'] as const;
 /** `shape` is opened from a block's panel, not from the rail. */
@@ -43,6 +44,7 @@ type PlanningGesture = Gesture & { path?: readonly XY[]; attach?: XY };
 export interface GesturePreview {
   area: number; cells: number; orders: number; bridges: number; units: number; budget: number; forexUsd: number;
   crewPerMonth: number; months: number; note?: L;
+  fill?: { cells: number; reserve: number; settle: number };   // land-reclamation.md: water filled, how much of it is nature reserve, and the months it settles
   joins?: boolean;          // b&c §13.5: the drag adds no road, it only joins two that ran apart
   placements?: Placement[];
   pace?: { monthsSaved: number; extraYuan: number };   // R9 (§5.6): against the same orders at normal pace
@@ -158,6 +160,8 @@ function summarize(orders: readonly WorksEstimate[], area: number, cells: number
     compensation: orders.reduce((n, o) => n + o.compensation, 0),
     byClass: orders.reduce((m, o) => { for (const [k, c] of Object.entries(o.byClass ?? {})) m[k] = (m[k] ?? 0) + c!; return m; },
       {} as Record<string, number>),
+    ...(orders.some((o) => o.fill) ? { fill: orders.reduce((f, o) => ({ cells: f.cells + (o.fill?.cells ?? 0), reserve: f.reserve + (o.fill?.reserve ?? 0),
+      settle: Math.max(f.settle, o.fill?.settle ?? 0) }), { cells: 0, reserve: 0, settle: 0 }) } : {}),
     ...(note ? { note } : {}),
   };
 }
@@ -194,7 +198,7 @@ function zonePlan(x: Session, o: ToolOptions, a: PlayerAction & { type: 'create_
 
 /** R13 B3: how many zoned cells can actually be formed, and how many have road access if zoned. */
 export function zonePreflight(x: Session, runs: CellRuns, use?: LandUse): { total: number; formable: number; excluded: number; roadAccess: number } {
-  const s = x.state, lc = x.slice.tick.landcover;
+  const s = x.state, lc = landNow(s, x.slice);
   const cells = cellsOfRuns(runs, s.grid);
   const roads = spatialViews(s, x.slice.startNetwork).roads, land = netLand(s, x.slice.startNetwork);
   const formable = cells.filter((c) => (!lc || isFormable(lc, c) || (use === 'park' && landCoverAt(lc, c) === 'hill')) && land(c) > 0);

@@ -455,6 +455,8 @@ export interface WorksParams {
   convert?: { move_yuan_per_m2: number; shop_months: number };
   /** zoning §3.3: laying out a hectare of park, and what it costs to keep; absent = the player can't lay out parks */
   park?: CellWorksParams & { staff_per_cell: number; upkeep_per_cell_month: number };
+  /** land-reclamation.md: filling water; absent = nobody can */
+  fill?: { wetland: FillParams; firm_cost: number; reserve_standing: number };
   roads?: { classes: Record<RoadClass, RoadClassParams> };   // R8d (§5.12): absent = every road a street, no capacity
   structures: {
     water_source: StructureWorksParams; power_source: StructureWorksParams;   // not offered from R8c; kept for old saves
@@ -466,6 +468,9 @@ export interface WorksParams {
   // R9 (§5.6): a step's crew units per unit of work and its money per unit, times the normal rate; absent = normal only
   pace?: Record<'normal' | 'push' | 'all_out', { units: number; money: number }>;
 }
+
+/** land-reclamation.md: a kind of water's multiples of ordinary site formation, and the months new ground settles, left alone or firmed. */
+export interface FillParams { cost: number; compensation: number; settle_months: number; firm_months: number }
 
 function validateWorksParams(w: WorksParams): void {
   const whole = (n: unknown, min: number) => Number.isSafeInteger(n) && (n as number) >= min;
@@ -490,6 +495,13 @@ function validateWorksParams(w: WorksParams): void {
   }
   if (w.park !== undefined && !(whole(w.park.units_per_cell, 1) && whole(w.park.yuan_per_cell, 0) && w.park.staff_per_cell >= 0 && w.park.upkeep_per_cell_month >= 0)) {
     throw new Error('params: works.park needs whole units_per_cell >= 1 and yuan_per_cell >= 0, staff_per_cell and upkeep_per_cell_month >= 0');
+  }
+  if (w.fill !== undefined) {
+    const f = w.fill.wetland;
+    if (!(f && f.cost > 0 && f.compensation >= 0 && whole(f.settle_months, 1) && whole(f.firm_months, 1) && f.firm_months <= f.settle_months)) {
+      throw new Error('params: works.fill.wetland needs cost > 0, compensation >= 0 and whole firm_months <= settle_months, both >= 1');
+    }
+    if (!(w.fill.firm_cost >= 0 && w.fill.reserve_standing >= 0)) throw new Error('params: works.fill needs firm_cost and reserve_standing >= 0');
   }
   // one road order mixes road and bridge cells: the same yuan per unit keeps its pro-rata cost exact after a cancel
   if (w.road.yuan_per_cell * w.bridge.units_per_cell !== w.bridge.yuan_per_cell * w.road.units_per_cell) {

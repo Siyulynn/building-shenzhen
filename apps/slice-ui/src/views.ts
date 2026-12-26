@@ -13,12 +13,13 @@ import {
   buildPrices, cityPrices, pricedWorks, gatewayOpen, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
-  type StartSite, type WorksOrder, type Zone, type LandCoverClass, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
+  type StartSite, type WorksOrder, type Zone, type LandCoverClass, type SettlingCell, groundAt, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
   areaGrid, parkCells,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
+import { groundLabel, landNow } from './land-now.js';
 
 const sum = (xs: readonly number[]) => xs.reduce((a, x) => a + x, 0);
 const last = (xs: readonly number[]) => xs[xs.length - 1] ?? 0;
@@ -795,6 +796,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'change_use': return cat(zoneRef(s, slice, a.zone), joinL([a.convert ? S.CHANGE.move : S.CHANGE.open, S.PLANNED_FOR[a.use] ?? raw(a.use),
       ...(a.runs ? [raw(`${cellsOfRuns(a.runs, s.grid).length} ha`)] : [])], ' · '), ': ');
     case 'sell_land': return cat(zoneRef(s, slice, a.zone), joinL([S.SALE.open, S.SALE_MODE[a.mode]!, ...(a.runs ? [raw(`${cellsOfRuns(a.runs, s.grid).length} ha`)] : [])], ' · '), ': ');
+    case 'firm_ground': return cat(zoneRef(s, slice, a.zone), S.BLOCK.firm, ': ');
     case 'rename_zone': return cat(S.T.zones, zoneRef(s, slice, a.zone), ': ');
     case 'commit_works': {
       const n = a.cells ? cellsOfRuns(a.cells, s.grid).length : undefined;
@@ -935,7 +937,7 @@ export function areaValue(s: GameState, layer: OverlayLayer, area: number): numb
 /** The buildable cells the player can use now: closed and card-only land is left out (new-land §2). */
 function openLand(s: GameState, slice: Slice): number[] {
   const g = areaGrid(s);
-  return [...(slice.tick.buildable?.cells ?? [])].filter((c) => g[c]! >= 0);
+  return [...(slice.tick.buildable?.cells ?? []), ...(landNow(s, slice)?.extra ?? [])].filter((c) => g[c]! >= 0);
 }
 
 export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Uint8ClampedArray {
@@ -1010,7 +1012,7 @@ export function shareColor(v: number): RGBA {
 }
 export const RUNG_COLOR: Readonly<Record<Rung, RGBA>> = {
   unbuildable: [70, 55, 50, 210], unzoned: [0, 0, 0, 0], not_queued: [150, 150, 150, 200], waiting: [220, 30, 40, 230],
-  no_frontage: [190, 0, 150, 230], servicing: [30, 80, 220, 225], utility: [255, 130, 0, 235], low_demand: [150, 80, 220, 225],
+  no_frontage: [190, 0, 150, 230], servicing: [30, 80, 220, 225], settling: [150, 110, 60, 225], utility: [255, 130, 0, 235], low_demand: [150, 80, 220, 225],
   building: [0, 150, 170, 225], active: [0, 150, 70, 225],
 };
 
@@ -1167,7 +1169,7 @@ export function icrCue(s: GameState, slice: Slice): Cue {
 
 // ---- the constraint ladder ----
 
-export const RUNGS = ['unbuildable', 'unzoned', 'not_queued', 'waiting', 'no_frontage', 'servicing', 'utility', 'low_demand',
+export const RUNGS = ['unbuildable', 'unzoned', 'not_queued', 'waiting', 'no_frontage', 'servicing', 'settling', 'utility', 'low_demand',
   'building', 'active'] as const;
 export type Rung = (typeof RUNGS)[number];
 export interface CellConstraint { rung: Rung; why?: L }
@@ -1181,6 +1183,7 @@ export interface ConstraintContext {
   developable: Map<number, number[]>;
   land: CellLand;                            // b&c §13.4: a cell's m² that roads leave free
   served: Set<number>;
+  settling: Map<number, SettlingCell>;       // land-reclamation.md: filled ground not yet firm
   zoneAt: Map<number, Zone>;
   works: Map<number, CellWork>;
   orders: Map<number, WorksOrder>;
@@ -1339,6 +1342,7 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   for (const o of s.worksOrders) if (liveOrder(o) && o.path) for (const p of o.path) queuedRoadCells.add(p.cell);
   const ctx: ConstraintContext = {
     spatial, developable, land, served: new Set(cellsOfRuns(s.servicedLand, s.grid)), zoneAt,
+    settling: new Map(s.settling?.map((x) => [x.cell, x])),
     works: new Map(s.cellWorks.map((w) => [w.cell, w])), orders: new Map(s.worksOrders.map((o) => [o.id, o])), queuedRoadCells, siteAt,
     structureAt, buildingStructureAt, park: parkCells(s),
     shares: cellShares(s, slice, developable), cue: icrCue(s, slice), building, crowding: crowdingNow(s).byArea,
@@ -1347,13 +1351,14 @@ export function constraintContext(s: GameState, slice: Slice): ConstraintContext
   return ctx;
 }
 
-/** Is the cell on the buildable layer (every cell is, without the layer)? */
-export const isBuildable = (slice: Slice, cell: number) => !slice.tick.buildable || inSorted(slice.tick.buildable.cells, cell);
+/** Is the cell on the buildable layer (every cell is, without the layer)? With the state, water that can be filled or has been counts too. */
+export const isBuildable = (slice: Slice, cell: number, s?: GameState) => !slice.tick.buildable || inSorted(slice.tick.buildable.cells, cell)
+  || (s !== undefined && !!landNow(s, slice)?.extra?.has(cell));
 
 /** The first constraint that applies at a cell, on §11.2's ladder. */
 export function cellConstraint(s: GameState, slice: Slice, cell: number): CellConstraint {
   const k = constraintContext(s, slice);
-  if (!isBuildable(slice, cell)) {
+  if (!isBuildable(slice, cell, s)) {
     const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, cell) : undefined;   // R8a: name the class
     return lc ? { rung: 'unbuildable', why: S.LAND_COVER[lc]! } : { rung: 'unbuildable' };
   }
@@ -1376,6 +1381,8 @@ export function cellConstraint(s: GameState, slice: Slice, cell: number): CellCo
   const w = k.works.get(cell);
   const o = w?.order !== undefined ? k.orders.get(w.order) : undefined;
   const live = o !== undefined && liveOrder(o) ? o : undefined;
+  const settling = k.settling.get(cell);
+  if (settling) return { rung: 'settling', why: raw(formatYM(settling.ready)) };
   const site = k.siteAt.get(cell);
   if (!served && !live && !site) return { rung: 'not_queued' };
   if (!served) {
@@ -1487,10 +1494,10 @@ export function roadOnCell(s: GameState, slice: Slice, cell: number): L | undefi
 
 export function inspectorView(s: GameState, slice: Slice, x: number, y: number): InspectorView {
   const cell = y * s.grid.width + x, k = constraintContext(s, slice);
-  const lc = slice.tick.landcover ? landCoverAt(slice.tick.landcover, cell) : undefined;
+  const ground = groundLabel(s, slice, cell);
   const areaId = playableAreaOf(s, cell) || areaAt(s, cell);
   const z = k.zoneAt.get(cell), w = k.works.get(cell);
-  const stage = k.park.has(cell) ? S.PARK.open : z?.use === 'park' && !z.protected ? (w ? S.PARK.laying : S.PARK.planned) : w ? S.WORK_STAGE[w.stage]! : k.served.has(cell) ? S.WORK_STAGE.serviced! : z ? S.WORK_STAGE.zoned! : S.T.notZoned;
+  const stage = k.park.has(cell) ? S.PARK.open : z?.use === 'park' && !z.protected ? (w ? S.PARK.laying : S.PARK.planned) : k.settling.has(cell) ? S.RUNG.settling! : w ? S.WORK_STAGE[w.stage]! : k.served.has(cell) ? S.WORK_STAGE.serviced! : z ? S.WORK_STAGE.zoned! : S.T.notZoned;
   const f = k.spatial.frontage.get(cell);
   const site = slice.startSites.find((q) => q.cell[0] === x && q.cell[1] === y);
   const route = slice.startNetwork.routes.find((r) => r.cells.includes(cell));
@@ -1505,7 +1512,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
     beds: { occupants: h ? h.occupants.local + h.occupants.rental : 0, beds: h ? h.beds.local + h.beds.rental : 0 },
   };
   if (areaId) v.area = areaName(s, areaId);
-  if (lc) v.landCover = S.LAND_COVER[lc] ?? raw(lc);
+  if (ground) v.landCover = ground;
   if (z) { v.zone = zoneName(s, slice, z.id); v.use = (z.housing === 'family' ? S.HOUSING_FOR.family : S.LAND_USE[z.use]) ?? raw(z.use); }
   if (z?.protected) {
     const label = z.use === 'civic' ? S.T.protectedCivic : S.T.protectedPark;
@@ -1516,7 +1523,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
   }
   if (w) v.progress = { done: w.workDone, total: w.workTotal };
   const road = roadOnCell(s, slice, cell);
-  if (road) { v.roadOnCell = road; if (isBuildable(slice, cell)) v.freeLandM2 = k.land(cell); }
+  if (road) { v.roadOnCell = road; if (isBuildable(slice, cell, s)) v.freeLandM2 = k.land(cell); }
   else if (f) v.frontage = { depth: f.depth, max: slice.startNetwork.maxFrontageDepth };
   else if (!z) {
     // R11.1: the same road network, read as if this one cell were zoned. Unzoned cells otherwise always read "no road".
@@ -1925,7 +1932,7 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
   return s.worksOrders.filter(liveOrder).map((o) => {
     const cells = o.kind === 'service' ? s.cellWorks.filter((w) => w.order === o.id) : [];
     const byClass = o.kind === 'service' && slice.tick.landcover
-      ? cells.reduce((m, w) => { const k = landCoverAt(slice.tick.landcover!, w.cell); if (k) m[k] = (m[k] ?? 0) + 1; return m; },
+      ? cells.reduce((m, w) => { const k = groundAt(slice.tick.landcover!, w.cell); if (k) m[k] = (m[k] ?? 0) + 1; return m; },
         {} as Partial<Record<string, number>>) : undefined;
     const start = o.kind === 'road' ? o.path?.[0]?.cell : o.placement?.cell;
     const gap = o.waiting === 'access' && start !== undefined ? { x: start % W, y: Math.floor(start / W) } : undefined;
@@ -1987,7 +1994,7 @@ export function finishedWork(now: GameState, before: GameState | undefined): Fin
 
 // ---- the queue: removing an action keeps the others valid ----
 
-const ZONE_REF_TYPES = new Set(['commit_works', 'commit_project', 'edit_zone', 'change_use', 'sell_land', 'remove_zone', 'rename_zone']);
+const ZONE_REF_TYPES = new Set(['commit_works', 'commit_project', 'edit_zone', 'change_use', 'sell_land', 'firm_ground', 'remove_zone', 'rename_zone']);
 const zoneRefOf = (a: PlayerAction): number | undefined => (ZONE_REF_TYPES.has(a.type) ? (a as { zone?: number }).zone : undefined);
 
 /**

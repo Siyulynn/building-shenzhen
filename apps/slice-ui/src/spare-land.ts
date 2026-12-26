@@ -4,6 +4,7 @@ import type { LiveCity } from './live-city.js';
 import type { Scene } from './map.js';
 import { riverClearance } from './campaign-river.js';
 import { cityAround } from './town-ground.js';
+import { landNow } from './land-now.js';
 
 // Scenery only (city-building.md, "Spare land"). It never reaches the sim, land cover, costs or saves.
 
@@ -13,7 +14,7 @@ const CLOSED_IN = 4 / 7;
 
 /** What each leftover square in the drawn window is used for. Squares with houses, roads, works or structures keep theirs. */
 export function spareLand(sc: Scene, slice: Slice, city: LiveCity, noise: (x: number, z: number) => number): Map<number, SpareUse> {
-  const out = new Map<number, SpareUse>(), { state } = sc, { width } = state.grid, cover = slice.tick.landcover;
+  const out = new Map<number, SpareUse>(), { state } = sc, { width } = state.grid, cover = landNow(state, slice);
   if (!cover) return out;
   const zones = new Map(state.zones.flatMap(z => cellsOfRuns(z.runs, state.grid).map(c => [c, z] as const)));
   const formed = new Set(cellsOfRuns(state.servicedLand, state.grid)), around = cityAround(state);

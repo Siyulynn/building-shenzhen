@@ -6,6 +6,8 @@ A historical city-builder: Shenzhen, 1979–2009. Master plan: `PLAN.md`. Pillar
 
 **Zoning rework** (approved 2026-12-25, before more calibration): [zoning-and-redevelopment](docs/design/systems/zoning-and-redevelopment.md); its first section has the agreed order and what is built.
 
+**Filling wetland and sea:** [land-reclamation](docs/design/systems/land-reclamation.md).
+
 **Title screen, looks and settings:** [main-menu-and-themes](docs/design/systems/main-menu-and-themes.md).
 
 **The 2025 city and its limits:** [city-2025](docs/design/systems/city-2025.md).

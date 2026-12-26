@@ -1,0 +1,43 @@
+# Filling water in Futian (docs/design/systems/land-reclamation.md). None of these gives a price or a working method.
+- id: phase2.land.ftz_before.1991
+  source: phase2_sina_2020_futian_ftz
+  locator: "Body, on the zone's founding"
+  quote: "在滩涂之上平地而起"
+  date: {value: "1991-05", precision: month}
+  summary: "The State Council approved the Futian Free Trade Zone in May 1991: 1.35 square kilometres, built on tidal flats."
+  geography: "Futian Free Trade Zone"
+  status: lead
+  extracted_by: ai:claude-reclamation
+
+- id: phase2.land.ftz_reserve.1991
+  source: phase2_pku_li_coastline_1978_2005
+  locator: "§3.2.4"
+  quote: "1991年设立福田保税区，占用保护区面积达 147 hm2，使保护区东侧岸线向海延伸"
+  value_raw: "147 hm2"
+  value: 147
+  unit: "hectares"
+  definition: "Land of the Futian mangrove reserve taken for the free trade zone, which moved the shore seaward east of the reserve"
+  geography: "Futian mangrove reserve and Futian Free Trade Zone"
+  reference_period: "1991"
+  status: sourced
+  extracted_by: ai:claude-reclamation
+
+- id: phase2.land.ftz_filling_memory.1991
+  source: phase2_jiemian_futian_ftz_memoir
+  locator: "Body, the account of a first day at work in Shenzhen"
+  quote: "1991年12月27日，他来深圳上班第一天，就赶上了现在的福田保税区填海施工，填海的部分正在福田国家级自然保护区红线范围之内。"
+  date: {value: "1991-12-27", precision: day}
+  summary: "One person recalls sea filling under way for the Futian Free Trade Zone on 27 December 1991, inside the reserve's boundary."
+  geography: "Futian Free Trade Zone"
+  status: lead
+  extracted_by: ai:claude-reclamation
+
+- id: phase2.env.mangrove_national_reserve.1988
+  source: phase2_pku_li_coastline_1978_2005
+  locator: "§3.2.4"
+  quote: "1988年福田红树林保护区晋升为国家级保护区"
+  date: {value: "1988", precision: year}
+  summary: "The Futian mangrove reserve became a national reserve in 1988."
+  geography: "Futian mangrove reserve"
+  status: sourced
+  extracted_by: ai:claude-reclamation
