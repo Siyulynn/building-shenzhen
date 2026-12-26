@@ -355,7 +355,8 @@ const HISTORICAL_THIRD: MapPlan = {
     block('meilinind', 40), block('bibo', 40), block('yijing', 40), block('meilinwest', 40), block('buxinind', 40), block('tianbeieast', 40, { housing: 'family' }), block('xiangmieast', 40),
     block('shahe', 44), block('qingshuihe', 44), block('zhuzilin', 44), block('buxin', 44, { housing: 'family' })],
   roads: [...DESIGN_ROADS, ...street('futian'), ...FIRST_STREETS],
-  roads_in_stretches: true, small_zones_first: false, credit_share: 0.6, roads_at_once: 1,
+  roads_in_stretches: true, small_zones_first: false, credit_share: 0.6, works_share: 0.4, roads_at_once: 1,
+  crossing: { template: 'project.wenjindu_bridge', from_turn: 38 },      // half a year after the first Futian blocks: both at once took the bank's whole line
   // a road is widened only when none waits to be built: so Futian Road is an avenue when the Huanggang yard opens, and the inner streets follow
   upgrades: [{ path: street('futian')[0]!, class: 'avenue' }, ...FUTIAN_AVENUES, ...DESIGN_AVENUES],
 };
