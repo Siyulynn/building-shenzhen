@@ -1654,3 +1654,45 @@ The user saw "a whole street of clinics" in the January 1988 city. The scripts t
 | Output per person | ¥5,986 | ¥6,742 | ¥6,667 | ¥11,310 | ¥12,974 | ¥12,431 |
 
 Schools are what the extra spending buys. The 1979-83 runs move only by where buildings stand and what that does to travel.
+
+## The boom gets room, 1988 to 1991 (2026-12-26)
+
+The user lifted the hold: "We will do more calibrations." PR 55 multiplied the firms that come from March 1988 by 5.5, a guess. It built twice the factories the city could run: in 1991 the Hong Kong processing firms had 203,000 posts and offered 99,000. The crossings turned a third of their goods away, bought power ran out, and jobs waited for hands. Total output was right by chance, with 15% too few people making it.
+
+**Changes.** All are fits or guesses; none has a source for its size.
+
+| Setting | Before | Now |
+|---|---|---|
+| `firm_demand` from March 1988 | 5.5 | 5 |
+| Goods per yuan, ordinary processing firms | 0.003 t | 0.002 t, as joint ventures |
+| Limit on bought power, 1987 and 1990 | 28,000 and 64,000 kW | 45,000 and 95,000 kW |
+| Migrant inflow from March 1988 (`migrant_draw`, new) | 1 | 1.6 |
+| The historical script's import approval from 1985 | open for good | back to balanced |
+
+**The 1990 and 1991 record was the wrong one to read.** A later service census found more shops and services in those two years, and the book prints both. The game counts every stall, so the census figures are the fairer ones. `npm run drift` now shows both; the two are never joined.
+
+`npm run drift`, seed 1, against the city before this change:
+
+| 1991 | Record | Before | Now |
+|---|---:|---:|---:|
+| People, 1979 = 100 | 1,678 | 1,463 | 1,591 |
+| Temporary people | 64% | 50% | 54% |
+| Output per person, after the census | ¥13,454 | ¥12,431 | ¥12,983 |
+| Output per person, before the census | ¥11,310 | ¥12,431 | ¥12,983 |
+| Industry and construction, after the census | 52% | 49% | 50% |
+| Services, after the census | 47% | 49% | 49% |
+| Pay a month | ¥433 | ¥461 | ¥459 |
+| Electricity a person, kWh | 2,046 | 1,953 | 2,062 |
+| Spending over revenue | 89% | 102% | 104% |
+
+The temporary share, output shares, pay and electricity under "Before" are from the city before the public buildings moved. In 1987 people are 855 against 840, output per person ¥6,721 against ¥5,986, and pay ¥234 against ¥233. In 1983 people match (399) and output per person is 9% low.
+
+**Tried and dropped.** Drawing more migrants from 1979 (inflow base 2,300 to 3,300, or a stronger pull from those already here) gave the same 1991 but overshot the jobs in the opening years. More room at Huanggang or Wenjindu did little once the goods were lighter. A demand of 2.5 left industry at 45% of output.
+
+**The scripted city lost its post by chance.** With import approval left open, the province's scrutiny settled near 90 and ended 3 of 8 trial runs by 1985. Now 2 of 8 end: seed 6 in December 1983 and seed 5 in December 1985, both on failed reviews.
+
+**The spare money is the unpaid school bill.** Building five or more schools at a time instead of three takes the reserve at the end of 1987 from about ¥17M to ¥11M and pupils served from 7.7 to 10.3 per 100, but the 1991 city then has 2 to 10% fewer people, because the same cash prepares its land. So revenue was left alone.
+
+**Still off.** Floor area is 18% low in 1987 and 36% in 1991 (the record jumps 78% in 1988 alone, which looks like a change in what is counted). Pupils served are a third of the record. Electricity a person is 26% low in 1987. Spending is 160% of revenue in 1988, when the script opens Futian. The 1989 city has 10 to 17% fewer people than the record, whose count rises by a third that year and then falls.
+
+The careful script still loses its post in December 1984 on seeds 1 to 4, and the aggressive one still finishes on seeds 1 to 3.

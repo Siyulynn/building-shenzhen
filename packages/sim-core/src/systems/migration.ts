@@ -4,6 +4,7 @@ import type { SliceParams } from '../params.js';
 import type { GameState, PopGroup, Queue6 } from '../state.js';
 import type { TickContext } from '../step.js';
 import { largestRemainder, stochRound } from '../round.js';
+import { modifierFactor } from '../modifiers.js';
 import { groupFor, leave } from './common.js';
 import { reachClasses } from '../reach.js';
 import { newcomerDraw, newcomerGain } from '../feedback.js';
@@ -85,7 +86,7 @@ export function migration(p: SliceParams, network?: StartNetwork) {
       const network = 1 + M.network_alpha * Math.log1p(lagged / M.K_net);
       // needs-and-mood §17: what a newcomer could really buy here against home, in place of the bare wage gap
       const draw = p.feedback ? newcomerDraw(newcomerGain(s, p, k), p.feedback) : gap;
-      const total = stochRound(M.base[k] * draw * pull * network * M.permit_factor[s.policy.permitRegime], ctx.rng);
+      const total = stochRound(M.base[k] * draw * pull * network * M.permit_factor[s.policy.permitRegime] * modifierFactor(s, 'migrant_draw'), ctx.rng);
       // an area's weight: its own pull vacancies, its free beds, and its share (by free beds) of the accessible
       // vacancies in its reach class's areas that have no free bed
       const vac = areas.map((a) => vacAll[playable.indexOf(a)]!);

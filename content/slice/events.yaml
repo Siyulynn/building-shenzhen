@@ -1264,10 +1264,11 @@
   trigger: { date: 1988-03 }
   news: { desk: beijing, tone: relief }
   text:
-    zh: "3月4日，国务院在北京开沿海地区对外开放工作会议，提出发展战略要“两头在外”，大进大出。来办厂的多了，进出口岸的货车也多了。"
-    en: "On 4 March the State Council meets in Beijing on opening up the coast. The strategy is to bring materials in from abroad and send the goods back out, in large volumes. More factories want to come, and more lorries head for the crossings."
+    zh: "3月4日，国务院在北京开沿海地区对外开放工作会议，提出发展战略要“两头在外”，大进大出。来办厂的多了，来找工作的人多了，进出口岸的货车也多了。"
+    en: "On 4 March the State Council meets in Beijing on opening up the coast. The strategy is to bring materials in from abroad and send the goods back out, in large volumes. More factories want to come, more people come looking for work, and more lorries head for the crossings."
   effects:
     - { kind: modifier, target: firm_demand }
+    - { kind: modifier, target: migrant_draw }
   claims:
     - { id: phase2.politics.coastal_strategy_1988, use: encyclopedia }
 

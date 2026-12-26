@@ -1148,6 +1148,7 @@ export const MODIFIER_TARGET: Readonly<Record<string, L>> = {
   cohort_crew: l('民间施工每平方米所需人力', "Builders' crew per m²"), wage_drift: l('名义工资增长', 'Nominal wage growth'),
   output_drift: l('每个岗位产值的增长', 'Growth in what a job turns out'),
   firm_demand: l('自己来办厂开店的', 'Firms coming to build here'),
+  migrant_draw: l('来找工作的人', 'People coming to look for work'),
   reserve_months: l('财政储备月数', 'Fiscal reserve months'),
   service_budget: l('经常性支付比例', 'Recurring spending paid'),
   grant: l('省里补助', 'Provincial grant'),
