@@ -19,13 +19,14 @@ import { isLang, readStoredLang, resolveLang, storeLang, withLang, type Lang } f
 import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
+import { resolveCityPresentation, type CityPresentation, type ResolvedPresentation } from './campaign-presentation.js';
 import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { viewBar } from './view-bar.js';
 import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
 import { createReview, cycleRoad, editReview, reviewPath, reviewPlan, roadChoices, undoReview, type Review } from './interaction.js';
 import { RoadClicks } from './review-input.js';
 import {
-  hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderDecisions, renderDrawer,
+  hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderCityLayerSelect, renderCityPlanningLegend, renderDecisions, renderDrawer,
   renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail, renderReview,
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
@@ -87,6 +88,8 @@ let hoverPlan: Plan | null = null;                       // R13 B3: a structure'
 let cursor = { x: 0, y: 0 };
 let briefingShown = false, decisionsShown = false;  // reset a modal's scroll only when it opens
 let lastDrawer: DrawerId | null = null;             // R13 A2: keep the drawer's scroll while the same drawer stays open
+let lastPresentation: ResolvedPresentation | undefined;
+let prevSelectedKey: string | null = null;
 let focusedTip: string | undefined;
 let tutorialFocusStep = -1;                        // centre the starter block once when its step opens
 // R12: the title screen opens first; the Game menu saves and loads in play
@@ -507,9 +510,42 @@ function render(): void {
     shownQuote = quote;
   }
   const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
-  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle)
-    + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
-  if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
+  const presentation = resolveCityPresentation({
+    preference: ui.cityView,
+    layer: ui.layer,
+    tool: ui.tool,
+    turnMode: x.mode === 'turn',
+    draftTool: draft?.gesture.tool ?? null,
+    reviewTool: editor?.tool ?? null,
+    tutorial: tut ?? null,
+    inspectorLayer: ui.inspectorLayer ?? null,
+  });
+  lastPresentation = presentation;
+  const buildingNow = !draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn';
+  const selKey = ui.selected ? `${ui.selected.x},${ui.selected.y}` : null;
+  const newlySelected = selKey !== null && selKey !== prevSelectedKey;
+  prevSelectedKey = selKey;
+  const inspectorOpen = !!(fixed && plan) || (review === null && !editor && !OWN_PANEL(ui.tool) && (ui.selected !== null || ui.accessStart !== undefined));
+  const activeEl = document.activeElement as HTMLElement | null;
+  const overlayFocused = activeEl?.closest<HTMLElement>('#overlay [data-act], #overlay [data-ui]')
+    ? sameControl(activeEl)
+    : activeEl?.closest('#overlay details.atlas-key > summary') ? '#overlay details.atlas-key > summary' : '';
+  const keyWasOpen = !!$('overlay').querySelector('details.atlas-key')?.hasAttribute('open');
+  const layerSelect = inCity
+    ? renderCityLayerSelect(presentation.layer, presentation.showZones, ui.cityView, lang, presentation.forced)
+    : undefined;
+  const planningLegend = inCity && presentation.mode === 'planning'
+    ? renderCityPlanningLegend(presentation.layer, presentation.showZones, buildingNow, lang)
+    : undefined;
+  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle, {
+    presentation,
+    layerSelect,
+    planningLegend,
+    showHint: !ui.cityHintSeen && !inspectorOpen,
+  }) + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
+  if (keyWasOpen && !newlySelected) $('overlay').querySelector('details.atlas-key')?.setAttribute('open', '');
+  if (newlySelected) $('overlay').querySelector('details')?.removeAttribute('open');
+  if (overlayFocused) document.querySelector<HTMLElement>(overlayFocused)?.focus({ preventScroll: true });
   // A held draft takes visual priority, without changing the player's selection.
   const focused = document.activeElement?.closest<HTMLElement>('#inspector [data-act]')?.dataset.act;
   const cellOpen = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]')?.open;
@@ -576,8 +612,9 @@ function render(): void {
   const lot = ui.tool === 'sell' && ui.opts.sell && !saleLesson(x.state, ui) ? saleOffer(x, ui.opts.sell) : undefined, onOffer = lot?.runs.length ? lotPlan(x, ui.opts.sell!.zone, lot.runs) : null;
   const lit = lot?.runs.length ? { cells: cellsOfRuns(lot.runs, x.state.grid), label: SALE.thisLot } : ui.tool === 'sell' ? null
     : tutCells ? { cells: tutCells, label: tut?.cellLabel ?? T.startHere } : null;
-  const scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked ?? onOffer,
-    ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
+  const sceneLayer = inCity ? presentation.layer : ui.layer;
+  const scene = sceneOf(x, slice, { layer: sceneLayer, guide: ui.guide, historical, ground, plan: plan ?? marked ?? onOffer,
+    ...(ui.tool === 'bus' || sceneLayer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
@@ -587,9 +624,10 @@ function render(): void {
   map.analytic = ui.layer !== 'land_use' && ui.layer !== 'plan_1984';
   const adapter = activeMap();
   fixedScene = editor ? scene : null;
+  if (inCity && city) city.setPresentation({ mode: presentation.mode, showZones: presentation.showZones });
   adapter.setScene(scene);
   adapter.setPointMode(!!editor);
-  adapter.setDrawMode(!draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn');
+  adapter.setDrawMode(buildingNow);
   adapter.setZoneMode((ui.tool === 'zone' || OWN_PANEL(ui.tool)) && x.mode === 'turn');
   if (draft?.suspended || opening || fixed) {
     document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
@@ -672,7 +710,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   ui.chapterStart = false;
   map.modern = false;
   map.frame('basin');
-  ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false;
+  ui.layer = 'land_use'; ui.subject = 'city'; ui.cityView = 'city'; ui.inspectorLayer = null; ui.guide = false;
   $('tutorial').removeAttribute('style');
   $('tutorial').classList.remove('dragged');
   const loadedOver = !fresh && x.mode === 'over';
@@ -786,6 +824,18 @@ document.addEventListener('click', (e) => {
     case 'reviewQueue': case 'reviewUndo': case 'reviewCancel': case 'reviewCycle':
       reviewCommand(d.act); return;
     case 'switchView': void switchView(); return;
+    case 'cityView': {
+      const next = d.view as CityPresentation | undefined;
+      if (next !== 'city' && next !== 'planning') return;
+      // A forced view never overwrites the player's saved 3D preference when its active button is clicked.
+      if (lastPresentation?.forced) return;
+      ui.cityView = next;
+      ui.cityHintSeen = true;
+      // Choosing City closes optional analysis overlays; Planning keeps the selected planning layer.
+      if (next === 'city') { ui.layer = 'land_use'; ui.subject = 'city'; }
+      break;
+    }
+    case 'dismissCityHint': ui.cityHintSeen = true; break;
     case 'crowdStyle': {
       const next = d.style;
       if (next && (CROWD_STYLES as readonly string[]).includes(next)) {
@@ -865,6 +915,7 @@ document.addEventListener('click', (e) => {
       // the tool switch was happening behind the open modal, so the click looked dead.
       setEditor(null);
       ui.tool = d.tool as Tool; draft = null; ui.drawer = null;
+      if (inCity && isBuildTool(ui.tool)) ui.cityHintSeen = true;
       clearBuildRefusal();
       delete ui.opts.pace;                                 // R13: Push/All-out never leaks across tools
       ui.briefing = false; ui.decisions = false;

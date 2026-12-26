@@ -29,12 +29,16 @@ function treeGeometry(tall: boolean, far: boolean) {
   const trunk = new T.CylinderGeometry(.055, .105, 1.7, 3, 1, true);
   part(trunk.toNonIndexed().rotateZ(-.07).translate(.06, .85, 0), '#815338', false);
   trunk.dispose();
-  part(new T.IcosahedronGeometry(1).scale(tall ? .77 : 1, tall ? 1.32 : .94, .85)
-    .rotateZ(.18).translate(-.1, tall ? 2.05 : 1.83, -.08), '#779c46');
-  const side = far ? new T.OctahedronGeometry(1) : new T.IcosahedronGeometry(1);
-  part(side.scale(.68, .76, .64).rotateY(.64).translate(tall ? .42 : .69, 1.51, .21), '#538743');
-  if (!far) part(new T.IcosahedronGeometry(1).scale(.57, .54, .6)
-    .translate(-.43, tall ? 1.39 : 1.57, .54), '#659348');
+  if (far) {
+    part(new T.OctahedronGeometry(1).scale(tall ? .84 : 1.08, tall ? 1.32 : .96, .92)
+      .rotateZ(.18).translate(-.04, tall ? 2.0 : 1.8, -.04), '#6b9445');
+  } else {
+    part(new T.IcosahedronGeometry(1).scale(tall ? .77 : 1, tall ? 1.32 : .94, .85)
+      .rotateZ(.18).translate(-.1, tall ? 2.05 : 1.83, -.08), '#779c46');
+    part(new T.IcosahedronGeometry(1).scale(.68, .76, .64).rotateY(.64).translate(tall ? .42 : .69, 1.51, .21), '#538743');
+    part(new T.IcosahedronGeometry(1).scale(.57, .54, .6)
+      .translate(-.43, tall ? 1.39 : 1.57, .54), '#659348');
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));

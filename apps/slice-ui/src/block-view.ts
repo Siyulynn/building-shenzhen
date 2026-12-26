@@ -7,6 +7,7 @@ import {
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
+import { inspectorFloorUse } from './floor-class.js';
 import { areaName, cellConstraint, constraintContext, isGrowthUse, zoneName, type CellConstraint } from './views.js';
 
 export interface FloorLine { use: L; built: number; building: number }
@@ -37,7 +38,7 @@ const NEARLY_FULL = 0.05;
 /** Factory blocks only take the warehouses among them (b&c §13.3). */
 const lines = (s: GameState, cells: ReadonlySet<number>, planned: LandUse): { floor: FloorLine[]; uses: FloorUse[]; estimated: boolean } => {
   const at = [...floorAt(s, cells)].sort((a, b) => b[1].built + b[1].building - a[1].built - a[1].building);
-  return { floor: at.map(([use, x]) => ({ use: S.FLOOR_USE[use === 'office' && planned === 'industrial' ? 'warehouse' : use]!, built: x.built, building: x.building })),
+  return { floor: at.map(([use, x]) => ({ use: S.FLOOR_USE[inspectorFloorUse(use, planned)]!, built: x.built, building: x.building })),
     uses: at.map(([use]) => use), estimated: at.some(([, x]) => x.estimated) };
 };
 

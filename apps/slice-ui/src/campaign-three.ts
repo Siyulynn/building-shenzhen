@@ -6,7 +6,7 @@ import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } fr
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
-import { cityModel, planningInk } from './campaign-model.js';
+import { cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
 import { noise, terrain } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
@@ -20,6 +20,7 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
   jump(focus: XY): void;
   setActive(active: boolean): void;
   setCrowdStyle(style: CrowdStyle): void;
+  setPresentation(next: InkPresentation): void;
   dispose(): void;
 }
 
@@ -117,6 +118,28 @@ function release(group: T.Group) {
   }
 }
 
+const _dir = new T.Vector3(), _corner = new T.Vector3();
+
+/**
+ * Conservative orthographic coverage test: returns true only when every viewport corner
+ * projected onto BOTH the lowest and highest terrain planes [yMin, yMax] lies strictly inside
+ * the 25 × 25 live board. Whenever coverage is uncertain on uneven slopes, keep the horizon ring.
+ */
+export function boardCoversViewport(camera: T.OrthographicCamera, boardCentre: XY, yRange: readonly [number, number]): boolean {
+  camera.getWorldDirection(_dir);
+  if (Math.abs(_dir.y) < 1e-6) return false;
+  const [bx, bz] = boardCentre, [yMin, yMax] = yRange, limit = LIVE_RADIUS - .5;
+  for (const nx of [-1, 1]) for (const ny of [-1, 1]) {
+    _corner.set(nx, ny, 0).unproject(camera);
+    for (const y of [yMin, yMax]) {
+      const t = (y - _corner.y) / _dir.y;
+      const [px, pz] = worldToPlan([_corner.x + _dir.x * t, _corner.z + _dir.z * t], metre);
+      if (Math.abs(px - bx) > limit || Math.abs(pz - bz) > limit) return false;
+    }
+  }
+  return true;
+}
+
 // Extra shadow-map reach for ground that rises or falls within the view.
 function relief({ camera, focus }: CampaignCamera) {
   const [x, z] = planToWorld(cellCentrePlan(...focus), metre), y = camera.position.y - eye.y;
@@ -153,6 +176,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   world.add(crowd.group);
   let ink = new T.Group(), dirty = true, frame = 0, asked = true;
+  let presentation: InkPresentation = { mode: 'city', showZones: false };
+  let horizonCache: { key: string; visible: boolean } | undefined;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
   const points = new PointInput(handlers);
   let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
@@ -193,11 +218,25 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
       haze.near = distance - .27 * span;
       haze.far = distance + 5.7 * span;
+      // Skip the surrounding horizon ring only when the conservative elevation-bounded viewport
+      // lies entirely inside the live board. Cached until board or camera changes.
+      const footprint = view.footprint();
+      const [bx, bz] = board.centre;
+      const c = view.camera;
+      const hKey = `${bx},${bz},${c.position.x.toFixed(2)},${c.position.y.toFixed(2)},${c.position.z.toFixed(2)},${c.right.toFixed(2)},${c.top.toFixed(2)}`;
+      if (horizonCache?.key !== hKey) {
+        horizonCache = {
+          key: hKey,
+          visible: !footprint.length || !boardCoversViewport(c, board.centre, horizon.yRange),
+        };
+      }
+      horizon.mesh.visible = horizonCache.visible;
       const lod = view.lod;
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) release(visible.model);
         visible = { lod, model: cityModel(scene, slice, board.city, lod) };
         world.add(visible.model);
+        dirty = true;
         // Fit the cached map to this batch, including retained pan and caster margins.
         // Near a yard this keeps contact shadows sharp without a larger depth texture.
         const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64 + relief(view);
@@ -213,12 +252,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       crowd.step(clock.seconds, lod);
       if (dirty) {
         release(ink);
-        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost);
+        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);
         world.add(ink);
         dirty = false;
       }
       renderer.render(world, view.camera);
-      if (!onlyLife) inset.paint(scene, centre, view.footprint());
+      if (!onlyLife) inset.paint(scene, centre, footprint);
       stir();
     } catch (error) {
       console.error(error);
@@ -342,6 +381,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     jump,
     setCrowdStyle(style) {
       crowd.setStyle(style);
+      request();
+    },
+    setPresentation(next) {
+      if (presentation.mode === next.mode && presentation.showZones === next.showZones) return;
+      presentation = { mode: next.mode, showZones: next.showZones };
+      dirty = true;
       request();
     },
     setActive(on) {

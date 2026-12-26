@@ -20,7 +20,16 @@ const server = await createServer({
     transform(code, id) {
       if (!id.endsWith('/src/campaign-three.ts')) return;
       code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
-        const started = performance.now();`);
+        const started = performance.now();
+        const rebuild = { terrain: false, model: false, shadows: false, ink: false };`);
+      code = inject(code, 'const land = new T.Group().add(terrain(scene, slice, city));',
+        `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city));`);
+      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod) };',
+        `rebuild.model = true;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod) };`);
+      code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
+        `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
+      code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
+        `rebuild.ink = true;\n        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);`);
       return inject(code, 'renderer.render(world, view.camera);', `
         renderer.info.autoReset = false;
         renderer.info.reset();
@@ -31,7 +40,7 @@ const server = await createServer({
         const ms = performance.now() - started;
         const {calls, triangles} = renderer.info.render;
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
-        window.samples.push({ms, calls, triangles, centre, scale:lod.scale,
+        window.samples.push({ms, calls, triangles, centre, scale:lod.scale, rebuild,
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);
     },

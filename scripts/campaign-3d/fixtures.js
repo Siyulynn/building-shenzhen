@@ -1,15 +1,15 @@
 // Browser only. Vite serves the live campaign modules from apps/slice-ui.
 export async function fixtures() {
   const [{ loadSlice, readLater }, { newSession, enqueue, choose, unanswered, submit },
-    { gateLock }, { sessionFromSave }, { sceneOf }] = await Promise.all([
+    { gateLock }, { sessionFromSave }, { sceneOf }, { cellsOfRuns }] = await Promise.all([
     import('/src/load.ts'), import('/src/controller.ts'), import('/src/views.ts'),
-    import('/src/saves.ts'), import('/src/scene.ts'),
+    import('/src/saves.ts'), import('/src/scene.ts'), import('@sz/sim-core'),
   ]);
   const slice = loadSlice(), cases = [];
   const opening = newSession(slice, 1);
-  function add(name, session, focus, scale) {
+  function add(name, session, focus, scale, expectedPick = focus) {
     const scene = sceneOf(session, slice, { layer: 'land_use', guide: false, selected: null, plan: null });
-    cases.push({ name, scene, focus, scale, month: scene.state.date });
+    cases.push({ name, scene, focus, scale, expectedPick, month: scene.state.date });
   }
   async function checkpoint(date) {
     const text = await readLater(`data/saves/shenzhen-${date}-checkpoint.json`);
@@ -69,6 +69,24 @@ export async function fixtures() {
   add('shangbu-1987', autumn, [355, 378], 2.1);
   add('wide-1988', late, [387, 381], .48);
   add('hills', opening, [440, 335], .83);
+  add('hill-edge', opening, [463, 371], .98, [464, 373]);
   add('crossing', early, [385, 395], 3.5);
+
+  // Step 2: planned change of use on a built industrial block where old factories remain visibly in place.
+  const factoryZone = early.state.zones.find(z => z.use === 'industrial' && !z.protected &&
+    (early.state.floor ?? []).some(f => f.zone === z.id && (f.use === 'factory' || f.use === 'workshop') && f.m2 > 0));
+  if (!factoryZone) throw new Error('Missing built industrial zone for change-of-use fixture');
+  const factoryCells = new Set(cellsOfRuns(factoryZone.runs, early.state.grid));
+  const builtCell = (early.state.floor ?? []).find(f => factoryCells.has(f.cell) && (f.use === 'factory' || f.use === 'workshop') && f.m2 > 0).cell;
+  let rezoned = checked(enqueue(early, { type: 'change_use', zone: factoryZone.id, use: 'commercial' }));
+  for (const card of unanswered(rezoned)) rezoned = checked(choose(rezoned, card.id, card.options[0]));
+  rezoned = checked(submit(rezoned));
+  const updatedZone = rezoned.state.zones.find(z => z.id === factoryZone.id);
+  if (updatedZone?.use !== 'commercial' ||
+      !(rezoned.state.floor ?? []).some(f => factoryCells.has(f.cell) && (f.use === 'factory' || f.use === 'workshop') && f.m2 > 0)) {
+    throw new Error('Expected commercial plan over surviving factory floor in change-of-use fixture');
+  }
+  const W = rezoned.state.grid.width;
+  add('change-of-use', rezoned, [builtCell % W, Math.floor(builtCell / W)], 2.5);
   return { slice, cases };
 }

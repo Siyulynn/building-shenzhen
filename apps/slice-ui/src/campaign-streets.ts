@@ -208,7 +208,7 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (length < 1e-6) continue;
       const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length;
-      const stripe = (color: string, h: number, span: number, offset = 0, dash = 0) => {
+      const stripe = (color: string, h: number, span: number, offset = 0, dash = 0, thickness = 0.07) => {
         const overlap = line.length === 4 ? Math.max(1, span * .15) : 0;
         // Endpoints and intersections have a separate centre slab. Terminate
         // each half-link at that slab to avoid coincident pavement faces.
@@ -216,14 +216,14 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
         const u = centre ? -Math.min(length, slabOf(spans, piece.kind) / 2) : i > 1 || joined ? overlap : 0;
         const v = i + 1 < points.length || joined ? overlap : 0;
         kit.stripe(color, [a[0] - dz * offset - dx * u, a[1] + dx * offset - dz * u],
-          [b[0] - dz * offset + dx * v, b[1] + dx * offset + dz * v], h, span, dash);
+          [b[0] - dz * offset + dx * v, b[1] + dx * offset + dz * v], h, span, dash, thickness);
       };
       if (rail) {
         stripe('#433e3b', .85, 13);
         stripe('#b6b4a5', 1, 11, 0, 3);
         for (const side of [-3, 3]) stripe('#333d42', 1.12, 1.3, side);
       } else {
-        stripe(bridge ? '#ded6bc' : '#aa9779', y, road + 6);
+        stripe(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : y, road + 6, 0, 0, bridge ? .4 : .07);
         stripe(pavement, y + .16, road);
         if (piece.kind !== 'track') stripe(dirt ? '#ffce77' : '#fff6d6', y + .28, 1.6, 0, dirt ? 10 : 0);
         if (bridge) for (const side of [-1, 1]) stripe('#fff1cb', y + 1.3, 1.6, side * (road / 2 + 1));
@@ -302,12 +302,12 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       if (cell % width + dx < 0 || cell % width + dx >= width) continue;
       if (market && [15, 30, 50].some(d => marketAt(x + dx * d, z + dz * d))) continue;
       const n = cell + dx + dz * width;
-      const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0) =>
+      const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0, thickness = 0.07) =>
         kit.stripe(color, [x + start * dx - offset * dz, z + start * dz + offset * dx],
-          [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash);
+          [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash, thickness);
       if (network.has(cell) && meets(cell, n) && (!held.has(n) || links.get(cell)?.includes(n))) {
         if (!built || !roads.has(n)) {
-          strip(bridge ? '#ded6bc' : '#aa9779', y, 22, 0, 0, 10);
+          strip(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : y, 22, 0, 0, 10, bridge ? .4 : .07);
           strip(pavement, y + .16, 16, 0, 0, 8);
           strip(!built ? '#74401d' : opening.has(cell) ? '#ffce77' : '#fff6d6', y + .28, !built ? 7 : 1.6,
             0, !built ? 6 : opening.has(cell) ? 10 : 0, 10);

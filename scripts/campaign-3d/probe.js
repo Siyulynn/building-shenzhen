@@ -7,9 +7,9 @@ let live;
 
 export const inventory = cases.map(({scene, ...info}) => info);
 
-export async function measure({name, omit, repeat, roundtrip}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false}) {
   live?.dispose();
-  const {scene, focus, scale} = cases.find(c => c.name === name);
+  const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
   const canvas = document.createElement('canvas');
   canvas.id = 'city';
   document.querySelector('main').replaceChildren(canvas);
@@ -17,6 +17,7 @@ export async function measure({name, omit, repeat, roundtrip}) {
   window.omitGround = omit;
   let failed = false;
   live = createLiveView(canvas, slice, {}, focus, () => { failed = true; });
+  live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame(); // allow initial resize without rendering a scene
   const gl = canvas.getContext('webgl2');
@@ -36,14 +37,42 @@ export async function measure({name, omit, repeat, roundtrip}) {
     live.jump(focus); // zoom re-anchors against relief
   });
   const warm = [];
-  for (let i = 0; i < repeat; i++) warm.push(await draw());
+  for (let i = 0; i < repeat; i++) {
+    const sample = await draw();
+    if (!sample.rebuild?.ink || sample.rebuild.terrain || sample.rebuild.model || sample.rebuild.shadows) {
+      throw Error(`${name} unexpected warm rebuild: ${JSON.stringify(sample.rebuild)}`);
+    }
+    warm.push(sample);
+  }
   for (const f of [first, ...warm]) {
     if (String(f.centre) !== String(focus) || Math.abs(f.scale-scale) > 1e-6 ||
-        f.pick?.x !== focus[0] || f.pick?.y !== focus[1] ||
+        f.pick?.x !== expectedPick[0] || f.pick?.y !== expectedPick[1] ||
         JSON.stringify(f.pick) !== JSON.stringify(first.pick)) throw Error(name + ' camera drift');
   }
   await new Promise(resolve => setTimeout(resolve, 250));
   if (window.samples.length !== repeat + 1) throw Error(name + ' unexpected idle redraw');
+  let toggle = null;
+  if (toggleCheck) {
+    const other = presentation === 'city' ? 'planning' : 'city';
+    const flip = async (mode) => {
+      const before = window.samples.length;
+      live.setPresentation({ mode, showZones: mode === 'planning' });
+      await frame();
+      if (failed || window.samples.length !== before + 1) throw Error(`${name} toggle paint failed (${mode})`);
+      const sample = window.samples.at(-1);
+      if (!sample.rebuild?.ink || sample.rebuild.terrain || sample.rebuild.model || sample.rebuild.shadows) {
+        throw Error(`${name} stationary toggle rebuilt non-presentation resources (${mode}): ${JSON.stringify(sample.rebuild)}`);
+      }
+      if (String(sample.centre) !== String(focus) || Math.abs(sample.scale - scale) > 1e-6 ||
+          JSON.stringify(sample.pick) !== JSON.stringify(first.pick)) {
+        throw Error(`${name} stationary toggle camera drift (${mode})`);
+      }
+      return sample;
+    };
+    const toOther = await flip(other);
+    const back = await flip(presentation);
+    toggle = { toOther, back };
+  }
   if (roundtrip) {
     await draw(() => live.jump([focus[0]+5, focus[1]-4]));
     await draw(() => live.zoomBy(0.48 / scale));
@@ -56,5 +85,5 @@ export async function measure({name, omit, repeat, roundtrip}) {
         String(back.centre) !== String(focus) || Math.abs(back.scale-scale) > 1e-6)
       throw Error(name + ' return drift');
   }
-  return {renderer, first, warm};
+  return {renderer, first, warm, ...(toggle ? {toggle} : {})};
 }

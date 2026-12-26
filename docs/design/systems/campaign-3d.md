@@ -31,6 +31,13 @@ Record current misses before adding detail. [R21](city-building.md#hills) record
 
 Proposed check for the existing pre-slice A zoomed-out gate. Require ≤250,000 warm triangles at the opening overview focus at both 0.5 px/m and the 0.48 minimum. Track the dense January 1988 wide shot separately. Report draw counts, timing and visual quality together.
 
+### Proposed runner extensions for landmark and shader work
+
+- Keep named fixtures and `--only` for regression checks. For scouting a landmark, accept an optional `--at X,Y,PX_PER_M` on one selected fixture, using campaign cell coordinates and the existing orthographic zoom range. Record the resolved camera and save in the manifest. Reject mismatched comparisons. Promote repeatable views to named fixtures. Leave time and tilt controls until those features exist.
+- Before introducing the wall shader, add a separate Windows hardware check alongside the [SwiftShader baseline](../../../scripts/campaign-3d/baseline.md). Launch with the browser's normal graphics settings. Record browser build, reported adapter and backend. If hardware or the intended backend cannot be confirmed, mark that coverage unavailable. Never compare hardware timings against the software baseline.
+- On the same machine, compare the simple and shaded paths on first use in fresh browser sessions and on revisiting a dense view. Record time to first completed paint, program count, errors and context loss. Keep this end-to-end timing separate from an optional program build probe. Where [parallel compilation status](https://developer.mozilla.org/en-US/docs/Web/API/KHR_parallel_shader_compile) is available, time from submission until completion is observed by polling. This includes scheduling delay. Report unavailable data explicitly. Avoid forcing synchronous status queries in the live render loop.
+- Investigate a reproducible first-use slowdown against the same backend before rollout. Fail the shader check on compile or link failure, context loss or missing output, even if fallback masks it. Separately force a failure and verify recovery to simple materials or the existing 2D fallback with the selection and draft intact.
+
 ## 2. City and planning views
 
 **Player outcome.** Enter 3D to see the city as built. Start drawing a zone and its legal boundary becomes clear. Cancel and the same intersection returns, still selected. A player can keep the planning colours on while inspecting a district.
@@ -80,6 +87,8 @@ At 0.8 px/m each terrain texel spans 1.25 m. Bake wear and broad surfaces at lea
 
 **Pass.** Check rotated plots, an isolated factory, a slope, a riverbank, a shared court and a road under construction. Test clearance and stable positions after reloading, panning across a board edge and changing a neighbouring plot. Inspect matched images for entrances opening onto walls, floating props, repeating square lawns and field lines beneath paving. Compare both presentations against step 1.
 
+**Landmark clearance.** Derive a shared list of numeric footprints and reserved approaches from the existing landmark placement and frontage layout. Account for rotation and every occupied cell. Use the same exclusions for ordinary infill, planting and props. For small standing landmarks use their actual envelope so nearby houses survive. Preserve the current whole-square replacement rule for earned sites. Keep figures out of solid walls without cutting their routes, erasing public paths or clearing traffic under a bridge deck. Test a watchtower, a rotated entrance, a multi-cell station and a bridge. No new simulation occupancy or worker infrastructure.
+
 ## 4. Continue scenery beyond the board
 
 **Player outcome.** At the widest zoom a river, rail line or developed street continues into the distance. Panning does not reveal a moving rectangular cut in the landscape.
@@ -105,6 +114,24 @@ Match the horizon's inner edge to the board's 25 m vertices before transitioning
 Borrow the `fwidth` filtering from `stress/modern-scene.ts`. Use `onBeforeCompile` on a shared `MeshStandardMaterial` to modify surface colour before lighting. Keep Three.js hemisphere lighting, cached shadows, fog and tone mapping in both paths. Fade subpixel mullions and plaster grain with screen-space derivatives. Use restrained base shading and soft contact at the footprint, checking the downhill plinth separately. Keep projecting roofs and balconies as geometry where they change the silhouette. Preserve existing power cues. Remove replaced window geometry only on the shader path. Leave old-town instancing in `campaign-houses.ts` alone until the comparison demonstrates a benefit.
 
 Keep a simple material fallback and batch by shared material. No unique building textures, per-window lights or continuous redraw. Test shader failure, rotated walls, slopes, construction stages and zoom sweeps for shimmer, sliding textures, over-dark bases and visible detail changes. Compare GPU time where measurable as well as submitted triangles. A lower triangle count alone cannot justify a slower scene.
+
+### Architectural continuity and shader checks
+
+**Keep surviving buildings recognisable.** Give an unchanged site and building form the same palette, bay spacing and roof details across road resurfacing, rezoning alone, camera changes and save reloads. Use an existing stable identity, independent of the current date, zone paint, road class and visible array order. Compare the same surviving frontage before and after a road upgrade. Permit genuinely replaced structures to look different. Where only aggregate floor is known, keep a consistent illustrative style without claiming an exact construction date. [Construction](../../../packages/sim-core/src/systems/construction.ts) can merge cohorts and inherit an era. Neither that field nor the first frame a plot appears establishes a building's birth year.
+
+**Wall material.** Compute derivatives on continuous local coordinates before repeating the pattern or taking branches that vary across fragments. Reuse those gradients for filtering. Keep implicit-gradient texture sampling out of divergent control flow, or supply appropriate explicit gradients where needed. Test the result while zooming past fine window bands. See the [GLSL ES derivative rules](https://docs.gl/el3/dFdx). Keep wall, glazing and trim roles separate from their colour so later lighting can distinguish them. No new night shader in this step.
+
+## Design notes for the five later features
+
+These are options to evaluate when the [later roadmap](../../../PLAN.md#campaign-3d) opens. They add no prerequisites to the first five steps.
+
+6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
+7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.
+8. **Night.** Place visible lamps and pools from the same anchors. Start with a local ground light texture and height fade. Compare coloured district spill and a blurred haze sample only after measuring the simpler version. Test overlapping lamps of unequal heights, board recentering and low-end devices before choosing texture formats. Keep period colours evidence-based. Area supply can modulate the illustration. A dark window cannot establish vacancy, an idle firm or a disconnected household.
+9. **Camera.** Add repeatable angles to the runner when rotation works. Explore a low inspection angle separately after checking hidden façades, terrain occlusion, picking and return to the same planning focus.
+10. **Weather.** Use authored surface roles or a mask from the ground painter. Let wet paving and tile catch restrained highlights, darken soil and vegetation with little sheen, and distinguish flooded paddies from dry banks. Test in both presentations so changing overlay colours never changes reflectivity.
+
+**Asset choices.** Keep the existing kits. Add a profile loft or tapered rod only when a specific landmark needs it and existing shapes fall short. Check its silhouette, footprint and triangle budget at multiple zooms. Evaluate mesh cleanup for an individual cleared hero asset only if needed. Compare the original silhouette and shading before stripping attributes or quantising. No new general asset pipeline.
 
 ## Delivery and review
 
