@@ -1730,3 +1730,31 @@ On seeds 1 to 4, children with a place in 1991 go from 38-42% to 67-74%. Land sa
 **Still off.** Even with every child in school the 1991 city would have about 19 pupils per 100 registered residents against 21, so most of the gap left is places. In 1983 one new school serves 38% of the children; that year's city already overspends.
 
 The script's outcomes are as before: 6 of 8 seeds reach the end (5 and 6 end on failed reviews), the careful script loses its post in December 1984 on seeds 1 to 3, and the aggressive one finishes on seeds 1 to 3.
+
+## Floor space: a recount, not missing buildings (2026-12-26)
+
+The report said the 1991 city had 34% less floor than the record. Most of that was the record changing its count in 1988. No balance number moved.
+
+The zone's construction output (`phase2.gdp.sez.construction`) set beside the floor added each year (`phase2.municipal.sez.floor_total`):
+
+| Year | Floor added, million m² | Construction output, ¥ million | ¥ for each new m² |
+|---|---:|---:|---:|
+| 1985 | 2.92 | 513 | 176 |
+| 1986 | 2.69 | 481 | 179 |
+| 1987 | 2.11 | 477 | 226 |
+| 1988 | 11.38 | 410 | 36 |
+| 1989 | 4.46 | 529 | 119 |
+| 1990 | 2.57 | 627 | 244 |
+
+Five times the floor for less building work is not building. That the count changed is our reading; no source found says so. 1989 may still hold some of the recount.
+
+So `target.buildings.floor` now stops at 1987 and `target.buildings.floor_from_1988` starts again at 100 in 1988. Seed 1, with seeds 2 and 4 within 2 points:
+
+| | Record | Game |
+|---|---:|---:|
+| Floor in 1987, 1979 = 100 | 1,198 | 981 (18% low) |
+| Floor in 1991, 1988 = 100 | 139 | 172 (24% high) |
+
+**What is still missing in 1987 is homes.** Flats and dormitories come to 7.3 m² a person against 9.9. Rented rooms are full: 124,000 people share 74,000 beds. Yet a bed for each of them would add only about 5% to the floor. The rest is probably bigger homes: living space a person rose from 6.6 m² in 1980 to 9.35 in 1985 and 11.34 in 1991 (`phase2.municipal.sez.living_space.*`), while a place in the game's flats is always 14 m² of floor.
+
+**Tried and dropped.** Drawing the land for workers' dormitories one to two years earlier moved the 1987 floor by less than 1%.

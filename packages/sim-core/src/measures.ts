@@ -85,6 +85,10 @@ const outputPerPerson: TargetMeasure = { unit: 'yuan', from: 'history', of: (y) 
 const outputShare = (sector: 'secondary' | 'tertiary'): TargetMeasure =>
   ({ unit: 'share', from: 'history', of: (y) => total(y, y.state.history.gdpSector[sector]) / total(y, y.state.history.gdp) });
 
+/** Finished floor, without the villagers' own houses, rooms and shops. */
+const townFloor: TargetMeasure = { unit: 'index', from: 'quarters', of: (y) =>
+  sum(y.quarters[3]!.blocks.flatMap((b) => b.cohorts.filter((c) => c.stage === 'completed' && !isVillageFloor(c)).map((c) => c.m2))) };
+
 /** How to read each target in the game. Keyed by the ids in data/calibration/targets_1979_1992.yaml. */
 export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
   'target.prices.food': price('food'),
@@ -109,6 +113,5 @@ export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
     return (total(y, h.obligationsPaid) + total(y, h.projectSpend)) / total(y, h.revenue);
   } },
   'target.power.per_person': { unit: 'number', from: 'history', of: (y) => total(y, y.state.history.electricity) / atEnd(y, y.state.history.present) },
-  'target.buildings.floor': { unit: 'index', from: 'quarters', of: (y) =>
-    sum(y.quarters[3]!.blocks.flatMap((b) => b.cohorts.filter((c) => c.stage === 'completed' && !isVillageFloor(c)).map((c) => c.m2))) },
+  'target.buildings.floor': townFloor, 'target.buildings.floor_from_1988': townFloor,
 };
