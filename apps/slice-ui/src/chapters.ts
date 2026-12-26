@@ -6,11 +6,21 @@ import { parse } from 'yaml';
 import { parseYM, type GameState, type Slice, type YM } from '@sz/sim-core';
 import { readBundled } from './load.js';
 import type { L } from './strings.js';
-import { PLAN_IDS, type PlanId } from './views.js';
+
+/** The plans the map can draw, one per chapter (chapters.md §11). Exported here and re-exported from views.ts. */
+export const PLAN_IDS = ['plan_1984', 'plan_1987', 'plan_1992'] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
 
 export type AdvisorId = 'liang' | 'fang' | 'su';
-export interface Advisor { id: AdvisorId; name: L; role: L }
+export interface Advisor { id: AdvisorId; name: L; role: L; post_sez_role?: L }
 interface Slogan { text: L; after?: string; from?: YM }
+/** Chapter-keyed presentation override for a recurring or emergent event (tutorials-dialogues-and-events.md §4). */
+export interface EventVariant {
+  readonly dispatch?: L;
+  readonly name?: L;
+  readonly description?: L;
+  readonly options?: Readonly<Record<string, L>>;
+}
 
 /** The looks, each a block of custom properties in chapters.css (main-menu-and-themes.md §6). */
 export const THEME_IDS = ['founding', 'drafting', 'auction', 'spring', 'glass'] as const;
@@ -29,16 +39,20 @@ export interface ChapterMenu {
 export interface ChapterLook {
   id: string; theme: ThemeId; title: L; page: L; focus: readonly L[]; slogans: readonly Slogan[]; menu?: ChapterMenu;
   plan: PlanId;                                // the plan the map draws in this chapter (§11)
+  stationery?: L;                              // period memo/dispatch letterhead for the advisor card
 }
 /** One line of the title screen's chapter list, playable or not. */
 export interface MenuChapter { id: string; theme: ThemeId; menu: ChapterMenu; slogan?: L }
+export type EventVariantMap = Readonly<Record<string, Readonly<Record<string, EventVariant>>>>;
 
 export function compileLooks(raw: string): {
   chapters: readonly ChapterLook[]; menu: readonly MenuChapter[]; advisors: Readonly<Record<AdvisorId, Advisor>>;
+  eventVariants: EventVariantMap;
 } {
   const d = parse(raw) as {
     chapters: (Omit<ChapterLook, 'slogans'> & { slogans: { text: L; after?: string; from?: string }[] })[];
     upcoming_chapters?: MenuChapter[]; advisors: Advisor[];
+    event_variants?: EventVariantMap;
   };
   for (const c of [...d.chapters, ...d.upcoming_chapters ?? []]) if (!isTheme(c.theme)) throw new Error(`${c.id}: no look called ${String(c.theme)}`);
   for (const c of d.chapters) if (!PLAN_IDS.includes(c.plan)) throw new Error(`${c.id}: no plan called ${String(c.plan)}`);
@@ -50,14 +64,29 @@ export function compileLooks(raw: string): {
       ...d.upcoming_chapters ?? [],
     ],
     advisors: Object.fromEntries(d.advisors.map((a) => [a.id, a])) as Record<AdvisorId, Advisor>,
+    eventVariants: d.event_variants ?? {},
   };
 }
 const LOOKS = compileLooks(readBundled('content/slice/chapters.yaml'));
 export const CHAPTER_LOOKS = LOOKS.chapters;
 export const ADVISORS = LOOKS.advisors;
+export const EVENT_VARIANTS = LOOKS.eventVariants;
 /** The title screen's chapters in order, and the one it opens on. */
 export const MENU_CHAPTERS = LOOKS.menu;
 export const DEFAULT_CHAPTER = (MENU_CHAPTERS.find((c) => c.menu.default) ?? MENU_CHAPTERS[0]!).id;
+
+/** An advisor's period office role: Old Liang shifts from Committee office to Municipal office once the SEZ opens. */
+export function advisorRole(id: AdvisorId, s: GameState): L {
+  const a = ADVISORS[id];
+  return s.sez.opened !== undefined && a.post_sez_role ? a.post_sez_role : a.role;
+}
+
+/** Chapter-keyed UI presentation override for a recurring or emergent event, if defined in chapters.yaml. */
+export function eventVariant(s: GameState, slice: Slice, eventId: string): EventVariant | undefined {
+  const byChapter = EVENT_VARIANTS[eventId];
+  if (!byChapter) return undefined;
+  return byChapter[chapterLook(s, slice).id];
+}
 
 /** Which chapter a state is in, from 0: a chapter is over once its closing event has fired or its turns are played. */
 export function chapterIndex(s: GameState, slice: Slice): number {

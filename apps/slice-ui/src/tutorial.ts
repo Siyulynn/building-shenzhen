@@ -180,15 +180,27 @@ export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'se
   return first || ui.blockHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
 }
 
-/** The second chapter's beats (chapters.md §9), before the older ones so its opening speaks first. */
+/** The second and third chapters' beats (chapters.md §9; tutorials-dialogues-and-events.md §3.3). */
 const CHAPTER_TIPS: readonly TipDef[] = [
   { id: 'second-chapter', historical: true, by: 'liang', helper: 'budget',
     title: S.T.tipSecondChapterTitle, body: S.T.tipSecondChapterBody, when: later },
+  { id: 'third-chapter', historical: true, by: 'fang', helper: 'budget',
+    title: S.T.tipThirdChapterTitle, body: S.T.tipThirdChapterBody,
+    when: (s, slice) => chapterIndex(s, slice) >= 2 },
   { id: 'dearer', historical: true, by: 'fang', helper: 'budget',
     title: S.T.tipDearerTitle, body: S.T.tipDearerBody,
     when: (s, slice) => later(s, slice) && buildPrices(s, slice.params.works) > 1.05 },
   { id: 'west-open', historical: true, by: 'su',
     title: S.T.tipWestTitle, body: S.T.tipWestBody, when: (s) => !!s.joined?.length },
+  { id: 'oct-neighbour', historical: true, by: 'su',
+    title: S.T.tipOctTitle, body: S.T.tipOctBody,
+    when: (s, slice) => later(s, slice) && s.events.fired.some((f) => f.id === 'event.oct_plan') },
+  { id: 'rail-viaduct', historical: true, by: 'su',
+    title: S.T.tipViaductTitle, body: S.T.tipViaductBody,
+    when: (s, slice) => later(s, slice) && s.events.fired.some((f) => f.id === 'news.1987q4.rail_viaduct') },
+  { id: 'worker-dorms', historical: true, by: 'su', helper: 'population',
+    title: S.T.tipDormsTitle, body: S.T.tipDormsBody,
+    when: (s, slice) => later(s, slice) && s.zones.some((z) => z.use === 'residential' && z.housing === 'workers') },
   { id: 'liang-retires', historical: true, by: 'liang',
     title: S.T.tipRetireTitle, body: S.T.tipRetireBody, when: liangRetired },
   { id: 'first-bus', by: 'su',
@@ -258,6 +270,9 @@ export const TIPS: readonly TipDef[] = [
   { id: 'quota', historical: true, helper: 'politics',
     title: S.T.tipQuotaTitle, body: S.T.tipQuotaBody,
     when: (s) => unlocked(s, 'tools.import_quota') },
+  { id: 'factory-estates', historical: true, helper: 'economy',
+    title: S.T.tipEstatesTitle, body: S.T.tipEstatesBody,
+    when: (s) => unlocked(s, 'industry.estates') },
   { id: 'intensity', historical: true, helper: 'economy',
     title: S.T.tipIntensityTitle, body: S.T.tipIntensityBody,
     when: (s) => unlocked(s, 'intensity.high') },
@@ -299,6 +314,7 @@ export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'investors.sez', label: S.T.unlockSez, drawer: 'economy' },
   { key: 'finance.credit', label: S.T.unlockCredit, drawer: 'budget', tip: 'credit' },
   { key: 'tools.import_quota', label: S.T.unlockQuota, drawer: 'politics', tip: 'quota' },
+  { key: 'industry.estates', label: S.T.unlockEstates, drawer: 'economy', tip: 'factory-estates' },
   { key: 'tools.parks', label: S.T.unlockParks, drawer: 'population', tip: 'parks' },
   { key: 'land.sales', label: S.T.unlockSales, drawer: 'budget', tip: 'land-sale' },
   { key: 'tools.fill', label: S.T.unlockFill, drawer: 'building', tip: 'fill' },
@@ -327,8 +343,8 @@ export function tutorialView(x: Session, ui: UiState, slice?: Slice): Tutorial |
     const lead = met ? S.T.sezResultMet : S.T.sezResultMissed;
     const wave = x.state.sez.waveCards ?? r.forecast;
     const body: L = {
-      zh: `${lead.zh}特区成立时准备程度 ${pct(r.bar)}，目标 ${pct(r.targetBar)}；首批投资 ${wave} 张。商业区、大道、电厂、基建贷款和投资者意向都开了。上方的准备程度条到这里收尾，往后看城市瓶颈条和年度考核。`,
-      en: `${lead.en} Readiness when the zone opened: ${pct(r.bar)}; target ${pct(r.targetBar)}; first wave ${wave} cards. Commercial zones, avenues, power stations, construction credit and investor offers are open. The readiness bar retires here; the city bottleneck strip and the annual review carry on from now.`,
+      zh: `${lead.zh}特区挂牌时准备程度 ${pct(r.bar)}（目标 ${pct(r.targetBar)}），引来首批投资意向 ${wave} 份。商业区、大道、电厂、基建贷款和外商洽谈都已放开；筹备考核到此收口，往后盯着城市瓶颈条和省里年度考核。`,
+      en: `${lead.en} Readiness stood at ${pct(r.bar)} (target ${pct(r.targetBar)}), bringing ${wave} first wave offers. Commercial zones, avenues, power stations, construction credit and investor talks are now open; preparation checks close here, and the bottleneck strip and annual review carry on from now.`,
     };
     return { step: 0, kind: 'sez', title: S.T.sezResultTitle, body, waiting: false, action: 'sez', helper: 'economy' };
   }
