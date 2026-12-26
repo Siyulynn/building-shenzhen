@@ -279,6 +279,7 @@ const HISTORICAL_LATER: MapPlan = {
   utilities: { headroom_jobs: 400, max_sources: 40, delivery_fronts: 3, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
   facilities: HISTORICAL_FACILITIES, facilities_by_need: 3, school_plan: { target: 0.8, parallel: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
+  import_quota: { level: 'balanced', from_turn: 25 },          // open approval kept the province's eye on the city until it lost its post
 };
 /**
  * chapters.md §10: streets off the old Guangzhou road into the Futian plain and the ground around Shahe, where the

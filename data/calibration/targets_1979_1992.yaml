@@ -128,13 +128,21 @@
   compare: level
   game: manufacturing's and construction's share of a year of history.gdp
   caution: Before the service-industry census, which later found more services. From 1990 there is a revised pair, below.
+- id: target.economy.output_per_person_revised
+  name: { en: "Output a year per person in the SEZ, after the census", zh: "特区人均年产值（普查修订后）" }
+  series: phase2.gdp_revised.sez.total
+  per: phase2.pop.sez.total
+  years: [1990, 1992]
+  compare: level
+  game: a year of history.gdp, over everyone present at its end
+  caution: Never join this to 1989. The game counts every shop and stall, so from 1990 this is the fairer row of the two.
 - id: target.economy.services_share_revised
   name: { en: "Services as a share of SEZ output, after the census", zh: "特区第三产业占比（普查修订后）" }
   series: phase2.gdp_revised.sez.tertiary
   per: phase2.gdp_revised.sez.total
   years: [1990, 1992]
   compare: level
-  game: null
+  game: services' share of a year of history.gdp
   caution: Never join this to 1989. The step up at 1990 is a wider count, not growth. Read it only against itself.
 - id: target.economy.industry_share_revised
   name: { en: "Industry and construction as a share of SEZ output, after the census", zh: "特区第二产业占比（普查修订后）" }
@@ -142,7 +150,7 @@
   per: phase2.gdp_revised.sez.total
   years: [1990, 1992]
   compare: level
-  game: null
+  game: manufacturing's and construction's share of a year of history.gdp
   caution: Never join this to 1989.
 
 - id: target.budget.spending_over_revenue
