@@ -40,6 +40,8 @@
 }
 #overlay .camera-pair button[disabled] { opacity:1; cursor:default; }
 #overlay [data-act="mapPlan"] { color:var(--blue); border-left:1px solid var(--rule); }
+#overlay .planyears { display:inline-flex; }
+#overlay .planyears button { padding-inline:7px; color:var(--blue); }
 #overlay button[aria-pressed=true] { background:var(--maroon); color:#fff8df; }
 #overlay [data-act="mapPlan"][aria-pressed=true] { background:var(--blue); }
 #overlay :is(.subjects, .camera-pair, .atlas-zoom, #locations) button:hover:enabled { background:var(--paper-3); color:var(--maroon); }
@@ -87,6 +89,10 @@
 #overlay .key svg.facility-mark { width:18px; height:18px; margin:0 6px 0 4px; vertical-align:-4px; }
 #overlay .key i.sw { box-shadow:none; margin:0 3px 0 0; width:25px; }
 #overlay .key :is(.track, .street, .avenue, .railway) { --pen:#513e30; background:var(--pen); height:2px; border:none; }
+#overlay .key .sw.planworks { background:repeating-linear-gradient(45deg,#245592 0 1px,#eadfc4 1px 4px); }
+#overlay .key .sw:is(.record,.later_map,.guess) { background:none; border:2px solid #245592; }
+#overlay .key .sw.later_map { border-style:dashed; }
+#overlay .key .sw.guess { border-style:dotted; }
 #overlay .key .planned { --pen:#245592; }
 #overlay .key .street, #overlay .key .avenue { border-block:1px solid var(--pen); background:#fff7dc; height:3px; }
 #overlay .key .avenue { height:5px; background:linear-gradient(#fff7dc 40%,var(--pen) 40% 60%,#fff7dc 60%); }
@@ -132,4 +138,4 @@
 #overlay .atlas-zoom button {width:36px;height:32px;display:block}
 #overlay .viewbar [data-act="jump"] {font:600 13px/1.25 var(--prose);padding:7px 9px;white-space:nowrap}
 #overlay .subjects button[aria-pressed=true]:hover {background:var(--maroon);color:#fff8df}
-#overlay .subjects button[data-act="mapPlan"][aria-pressed=true] {background:#245592;color:#fff8df}
+#overlay .subjects button:is([data-act="mapPlan"],[data-act="planYear"])[aria-pressed=true] {background:#245592;color:#fff8df}

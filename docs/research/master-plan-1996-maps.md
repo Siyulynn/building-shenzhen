@@ -32,7 +32,7 @@ Checked on one place outside the fit: Lianhua North Village, at today's position
 
 ## What it changed
 
-These readings went into the third draft of the 1987 and 1992 target maps, which are not in the game yet.
+These readings went into the third draft of the 1987 and 1992 target maps, which the game now draws ([target-plans-1987-1992](target-plans-1987-1992.md)).
 
 - Lianhua North Village lies north-west of the hill, not straight north.
 - The east of Overseas Chinese Town is factories, with housing on its west side.

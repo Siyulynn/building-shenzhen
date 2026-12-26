@@ -39,7 +39,7 @@ import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STA
 import { PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
-import { formatValidationError, historicalPlan, powerView, worksView, yuan, num, type DrawerId, type OverlayLayer, type GroundPhoto } from './views.js';
+import { formatValidationError, historicalPlan, targetPlans, PLAN_IDS, powerView, worksView, yuan, num, type DrawerId, type OverlayLayer, type GroundPhoto } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
   canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
@@ -67,7 +67,10 @@ let lang: Lang = resolveLang(location.search, readStoredLang());
 storeLang(lang);                                   // a ?lang visit is remembered too
 let x: Session = newSession(played, seed);
 const ground = JSON.parse(readBundled('data/reference/ground_1987.json')) as GroundPhoto;
-const historical = historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width);
+const plans = [historicalPlan(readBundled('data/starts/slice_historical_zones.json'), x.state.grid.width),
+  ...targetPlans(readBundled('data/reference/target_plans.json'), x.state.grid.width)];
+/** The plan on the map: the player's pick, or the chapter's own (chapters.md §11). */
+const planNow = () => plans.find((p) => p?.id === (ui.planId ?? chapterLook(x.state, slice).plan)) ?? undefined;
 const ui: UiState = initialUi(slice);
 let draft: Draft | null = null;
 let editor: Review | null = null;
@@ -105,7 +108,7 @@ const backdropsAsked = new Set<string>();          // read once each, even when 
 let backdropShown: string | null = null;
 
 const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.cell[0] === c.x && s.cell[1] === c.y);
-const view = (): View => ({ slice, x, ui, lang, historical: historical ?? undefined,
+const view = (): View => ({ slice, x, ui, lang, historical: planNow(),
   selectedSite: ui.selected ? siteAt(ui.selected) : undefined });
 /** Tools that work on one block, opened from its panel. */
 const OWN_PANEL = (t: Tool) => t === 'shape' || t === 'change' || t === 'sell';
@@ -474,7 +477,7 @@ function renderTitle(): void {
   backdropShown = key;
   standOn(played); map.subject = 'city'; map.analytic = false;
   map.setDrawMode(false); map.setPointMode(false); map.setZoneMode(false); map.setGhost(null);
-  map.setScene(sceneOf(city, slice, { layer: 'land_use', guide: false, historical, ground, plan: null, selected: null }));
+  map.setScene(sceneOf(city, slice, { layer: 'land_use', guide: false, ground, plan: null, selected: null }));
   frameBackdrop();
 }
 
@@ -579,7 +582,7 @@ function render(): void {
   const lot = ui.tool === 'sell' && ui.opts.sell && !saleLesson(x.state, ui) ? saleOffer(x, ui.opts.sell) : undefined, onOffer = lot?.runs.length ? lotPlan(x, ui.opts.sell!.zone, lot.runs) : null;
   const lit = lot?.runs.length ? { cells: cellsOfRuns(lot.runs, x.state.grid), label: SALE.thisLot } : ui.tool === 'sell' ? null
     : tutCells ? { cells: tutCells, label: tut?.cellLabel ?? T.startHere } : null;
-  const scene: Scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical, ground, plan: plan ?? marked ?? onOffer,
+  const scene: Scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical: planNow(), ground, plan: plan ?? marked ?? onOffer,
     ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
@@ -677,7 +680,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   ui.chapterStart = false;
   standOn(x.slice);
   map.frame('basin');
-  ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false;
+  ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false; ui.planId = undefined;
   $('tutorial').removeAttribute('style');
   $('tutorial').classList.remove('dragged');
   const loadedOver = !fresh && x.mode === 'over';
@@ -907,6 +910,7 @@ document.addEventListener('click', (e) => {
     case 'mapSubject':
       ui.subject = d.id as UiState['subject']; ui.layer = 'land_use'; break;
     case 'mapPlan': ui.guide = !ui.guide; break;
+    case 'planYear': ui.planId = PLAN_IDS.find((id) => id === d.id); ui.guide = true; break;
     case 'mapGround': ui.layer = ui.layer === 'ground_1987' ? 'land_use' : 'ground_1987'; break;
     case 'dockGuide': $('tutorial').removeAttribute('style'); $('tutorial').classList.remove('dragged'); break;
     case 'mapFitPlayable': map.fitPlayable(); return;
