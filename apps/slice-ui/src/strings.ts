@@ -178,7 +178,7 @@ export const ORDER_STAGE: Readonly<Record<string, L>> = {
 };
 export const STRUCTURE: Readonly<Record<string, L>> = {
   water_source: l('水源', 'Water source'), power_source: l('电源', 'Power source'), facility: l('公共设施', 'Facility'),
-  power_substation: l('变电站', 'Substation'), power_station: l('电厂', 'Power station'),
+  power_substation: l('变电站', 'Substation'), power_station: l('电厂', 'Power station'), gas_turbine: l('燃气轮机电厂', 'Gas-turbine plant'),
 };
 export const FACILITY: Readonly<Record<string, L>> = { school: l('学校', 'School'), clinic: l('诊所', 'Clinic'), hospital: l('医院', 'Hospital'),
   park: l('小公园', 'Small park'), library: l('图书馆', 'Library'), cultural_centre: l('文化中心', 'Cultural centre') };
@@ -591,6 +591,7 @@ export const T = {
   toAnswer: l('必须回答', 'to answer'), overlay: l('图层', 'Overlay'), close: l('关闭', 'Close'),
   planOnly: l('只规划，不安排三通一平', 'Plan only (no site formation)'), showGuide: l('显示1984年规划', 'Show the 1984 plan'),
   zoneGuide: l('按历史规划划区', 'Zone the historical plan'), facilityType: l('设施类型', 'Facility type'),
+  stationType: l('电厂类型', 'Station type'), fuelCost: l('月燃料费', 'Monthly fuel'),
   cell: l('地块', 'Cell'), use: l('用途', 'Use'), stage: l('阶段', 'Stage'), progress: l('工程进度', 'Work progress'),
   supplied: l('水电', 'Power and water'), noDemand: l('无需求', 'no demand'),
   areaShare: l('片区企业的水电保障', "The area's firms' utility share"),

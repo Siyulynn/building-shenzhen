@@ -1,0 +1,28 @@
+# Electric power supply in Shenzhen, 1985-1991 (Phase 2).
+# Leads gathered from search summaries; open primary sources (Shenzhen Statistical Yearbooks, Guangdong Power Grid gazetteer)
+# before promoting to sourced. Only a person may set verified.
+
+- id: "phase2.power.grid_220kv.1985"
+  origin: search_summary
+  summary: "Shenzhen expanded its 220 kV transmission links to the Guangdong provincial grid from the mid-1980s to handle rapidly growing SEZ load, though severe power shortages persisted through 1985-1986."
+  date: { value: "1985", precision: year }
+  status: "lead"
+  extracted_by: "ai:antigravity"
+  notes: "Complements sourced claims phase1.power.shortage.1984_1990 and phase1.power.shortage.gap.1985_1986. Needs primary source for exact 220 kV substation commissioning dates and capacity."
+
+- id: "phase2.power.shajiao_b_commissioned.1987"
+  origin: search_summary
+  summary: "Shajiao B Power Plant (2 x 350 MW coal-fired BOT plant in Dongguan) commissioned its two generating units in April and July 1987, supplying bulk imported power via 220 kV lines into Guangdong and Shenzhen while Shenzhen remained primarily reliant on external electricity imports."
+  date: { value: "1987-04", precision: month }
+  value_raw: "2 x 350 MW"
+  status: "lead"
+  extracted_by: "ai:antigravity"
+  notes: "Matches sourced tariff claim phase1.power.shajiao_b.tariff.1984 (1984 agreement, 2 x 350 MW, operating from 1987) and phase1.power.source_mix.provincial_grid.1965_1987. Needs primary source for exact commissioning dates."
+
+- id: "phase2.power.gas_turbine_plants.1989"
+  origin: search_summary
+  summary: "During the 1988-1990 power crunch, Shenzhen launched fast-build oil-fired gas-turbine peaking plants (including Yueliangwan and Nanshan Thermal Power Plant) starting in 1989, commissioning initial units in 1990-1991 to bridge the shortfall faster than multi-year coal stations."
+  date: { value: "1989", precision: year }
+  status: "lead"
+  extracted_by: "ai:antigravity"
+  notes: "Complements sourced claims phase1.power.shortage.gap.1988_1990 and phase1.power.local_fuel_plants.1979_1987. Needs primary source for exact installed capacity, capital cost, and commissioning dates."

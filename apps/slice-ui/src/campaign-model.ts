@@ -364,7 +364,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     const [x, z] = centre(sc, s.cell);
     const order = sc.state.worksOrders.find(o => liveOrder(o) && o.placement?.cell === s.cell);
     const progress = s.built ? 1 : order ? order.unitsDone / order.unitsTotal : 0;
-    if (s.kind === 'power_station') {
+    if (s.kind === 'power_station' || s.kind === 'gas_turbine') {
       const station = stationKit(progress, false);
       station.position.set(x, plinth(kit, x, z, 60, 40, 0), z);
       kit.sit(null);

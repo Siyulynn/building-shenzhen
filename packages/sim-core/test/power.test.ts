@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  Rng, aggressive, historical, parseYM, applyTurnAction, cloneState, createInitialState, createTickSteps, firstOption, importedKw, placedSupply,
-  playQuarters, poolShares, post, powerPool, runMonths, step, utilityShares, electricityMonthly,
+  Rng, aggressive, historical, parseYM, applyTurnAction, cloneState, createInitialState, createTickSteps, firstOption, importedKw, obligationDue, placedSupply,
+  playQuarters, poolShares, post, powerImportMaxKw, powerPool, runMonths, step, utilityShares, electricityMonthly,
   type GameState, type PlayerAction,
 } from '../src/index.js';
 import { fullSlice, initial, params, slice, UNGATED } from './fixtures.js';
@@ -139,5 +139,47 @@ describe('R9.2 the electricity series', () => {
     const s = initial();
     expect(s.firms).toEqual([]);
     expect(electricityMonthly(s, params)).toBeGreaterThan(0);
+  });
+});
+
+describe('late-80s power tiers and gas-turbine peaking plant', () => {
+  it('raises the power-import ceiling as grid-expansion keys unlock and indexes buy_power to city prices', () => {
+    const s = initial();
+    expect(powerImportMaxKw(s, params)).toBe(I.max_kw);
+    s.events.unlocked.push('power.grid_220kv');
+    expect(powerImportMaxKw(s, params)).toBe(14000);
+    s.events.unlocked.push('power.shajiao_b');
+    expect(powerImportMaxKw(s, params)).toBe(28000);
+    s.events.unlocked.push('power.grid_1990');
+    expect(powerImportMaxKw(s, params)).toBe(44000);
+    apply(s, { type: 'buy_power', kw: 10000 });
+    expect(importedKw(s).pending).toBe(10000);
+    const ob = s.fiscal.obligations.find((o) => o.createdBy === 'power_import')!;
+    s.labour.jobValue = 2.5;
+    expect(obligationDue(ob, s)).toBe(Math.round(10000 * I.yuan_per_kw_month * 2.5));
+  });
+
+  it('builds a gas-turbine peaking plant faster, charges forex up front, and adds pool capacity plus indexed fuel', () => {
+    const GT = params.works!.structures.gas_turbine!;
+    let s = funded();
+    post(s, 'retention', 'forex', GT.forex_usd ?? 0, 'test.fx');
+    const fxBefore = s.fiscal.balances.forex;
+    const pool = powerPool(s).total;
+    const first: PlayerAction[] = [{ type: 'place_structure', kind: 'gas_turbine', cell: [356, 345], attach: [356, 346], priority: 'high' }];
+    const rng = new Rng(5);
+    for (let m = 0; m < GT.build_months + 2; m++) {
+      const r = step(s, [...firstOption(s, s.pendingCards), ...(m === 0 ? first : [])], rng, STEPS);
+      if (r.status !== 'advanced') throw new Error(r.status);
+      checkInvariants(s, r.state, r.events);
+      checkLedger(s, r.state);
+      s = r.state;
+      if (m === 0) expect(s.fiscal.balances.forex).toBeLessThanOrEqual(fxBefore - (GT.forex_usd ?? 0));
+    }
+    expect(s.worksOrders[0]!.stage).toBe('done');
+    expect(powerPool(s).stations).toBe(GT.capacity);
+    expect(powerPool(s).total).toBe(pool + GT.capacity);
+    expect(s.fiscal.obligations).toContainEqual(expect.objectContaining({
+      kind: 'service', index: 'prices', createdBy: `works.${s.worksOrders[0]!.id}`,
+    }));
   });
 });

@@ -8,6 +8,7 @@
 import type { SliceParams } from './params.js';
 import type { GameState, PlayerAction } from './state.js';
 import { addObligation, cityPrices } from './fiscal.js';
+import { isPowerStation } from './works.js';
 import type { YM } from './ym.js';
 import { SimValidationError } from './validation.js';
 
@@ -48,7 +49,7 @@ export interface PowerPool { local: number; imported: number; stations: number; 
 export function powerPool(s: GameState): PowerPool {
   const local = s.areas.reduce((n, a) => n + a.utilities.powerCap, 0);
   const imported = importedKw(s).arrived;
-  const stations = s.structures.reduce((n, x) => n + (x.kind === 'power_station' ? x.capacity : 0), 0);
+  const stations = s.structures.reduce((n, x) => n + (isPowerStation(x.kind) ? x.capacity : 0), 0);
   return { local, imported, stations, total: local + imported + stations };
 }
 
@@ -84,19 +85,28 @@ export function poolFactor(take: ReadonlyMap<number, number>, pool: number): num
   return sum > pool ? Math.max(0, pool) / sum : 1;
 }
 
+/** The current power-import line limit in kW: base `max_kw` raised by any unlocked grid-expansion tiers. */
+export function powerImportMaxKw(s: GameState, p: SliceParams): number {
+  const I = p.fiscal.power_import;
+  let max = I.max_kw;
+  for (const t of I.tiers ?? []) if (s.events.unlocked.includes(t.requires) && t.max_kw > max) max = t.max_kw;
+  return max;
+}
+
 /**
  * `buy_power { kw }` (§5.6): a city purchase, arriving after `lead_months`, owing `kw × yuan_per_kw_month` a month
- * from then as a permanent `service` obligation. Refused past `max_kw`, counting purchases still on order. An old
- * action's `area` is ignored: purchased power is the city's.
+ * from then as a permanent `service` obligation indexed to city prices. Refused past the active line limit
+ * (`powerImportMaxKw`), counting purchases still on order. An old action's `area` is ignored: purchased power is the city's.
  */
 export function buyPower(s: GameState, p: SliceParams, a: PlayerAction & { type: 'buy_power' }): void {
   const I = p.fiscal.power_import;
   if (!Number.isInteger(a.kw) || a.kw <= 0) throw new Error('buy_power needs a whole kw > 0');
+  const maxKw = powerImportMaxKw(s, p);
   const { arrived, pending } = importedKw(s);
-  if (arrived + pending + a.kw > I.max_kw) {
+  if (arrived + pending + a.kw > maxKw) {
     throw new SimValidationError('power_import_cap',
-      `the line carries at most ${I.max_kw} kW; ${arrived + pending} kW is bought or on order`,
-      { max: I.max_kw, used: arrived + pending });
+      `the line carries at most ${maxKw} kW; ${arrived + pending} kW is bought or on order`,
+      { max: maxKw, used: arrived + pending });
   }
   const from = s.date + I.lead_months;
   s.power = { purchases: [...s.power.purchases, { kw: a.kw, from }] };

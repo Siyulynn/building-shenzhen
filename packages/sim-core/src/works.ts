@@ -30,13 +30,16 @@ export interface CellWork {
   order?: number;             // R2: the live works order that owns it; absent = detached, or committed outside the queue
 }
 
-export const STRUCTURE_KINDS = ['water_source', 'power_source', 'facility', 'power_substation', 'power_station'] as const;
+export const STRUCTURE_KINDS = ['water_source', 'power_source', 'facility', 'power_substation', 'power_station', 'gas_turbine'] as const;
 export type StructureKind = (typeof STRUCTURE_KINDS)[number];
 /**
  * The kinds a player or plan may order (R8c, phase1-slice §5.5): substations distribute the city pool, stations add to
  * it. Water and the one-quarter power source stay in STRUCTURE_KINDS so old saves load, but are not offered.
  */
-export const OFFERED_STRUCTURES: readonly StructureKind[] = ['power_substation', 'power_station', 'facility'];
+export const OFFERED_STRUCTURES: readonly StructureKind[] = ['power_substation', 'power_station', 'gas_turbine', 'facility'];
+/** Both coal/base power stations and mid-game gas-turbine peaking plants add generation to the city pool. */
+export const isPowerStation = (k: StructureKind): k is 'power_station' | 'gas_turbine' =>
+  k === 'power_station' || k === 'gas_turbine';
 export interface PlacedStructure {
   id: number;
   kind: StructureKind;

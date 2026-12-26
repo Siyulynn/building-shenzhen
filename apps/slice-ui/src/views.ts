@@ -9,7 +9,7 @@ import {
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneLandM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
-  VILLAGE_ARCHETYPES, SOURCE_KINDS, areaTakes, poolFactor, poolShares, powerPool, importedKw, utilityShares,
+  VILLAGE_ARCHETYPES, SOURCE_KINDS, isPowerStation, areaTakes, poolFactor, poolShares, powerImportMaxKw, powerPool, importedKw, utilityShares,
   buildPrices, cityPrices, pricedWorks, gatewayOpen, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
@@ -353,7 +353,7 @@ function effectBadge(d: EventDef, e: EventEffect, option: string, slice: Slice, 
       return [then(B.setAside!, lm?.name ?? raw(e.site))];
     }
     case 'order_structure': {                              // R13 C2: a city-funded works order, by kind and cost
-      const yuanCost = e.structure === 'power_station' || e.structure === 'power_substation'
+      const yuanCost = e.structure === 'power_station' || e.structure === 'power_substation' || e.structure === 'gas_turbine'
         ? (s ? cityWorks(s, slice) : p.works)?.structures[e.structure]?.yuan : undefined;
       return [then(B.ordersStructure!, S.STRUCTURE[e.structure] ?? raw(e.structure)),
         ...(yuanCost !== undefined ? [lv(B.cost!, yuan(yuanCost))] : [])];
@@ -955,7 +955,7 @@ export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Ui
       for (const c of k.developable.values()) paint(c, NO_DEMAND);
       for (const [c, sh] of k.shares) px.set(shareColor(Math.min(sh.power, sh.water)), c * 4);
       for (const x of s.structures) px.set(x.kind === 'power_source' || x.kind === 'power_substation' ? POWER_COLOR
-        : x.kind === 'power_station' ? STATION_COLOR : x.kind === 'water_source' ? WATER_COLOR : FACILITY_COLOR, x.cell * 4);
+        : isPowerStation(x.kind) ? STATION_COLOR : x.kind === 'water_source' ? WATER_COLOR : FACILITY_COLOR, x.cell * 4);
     } else if (layer === 'held') {
       for (const c of zoned) px.set(RUNG_COLOR[cellConstraint(s, slice, c).rung], c * 4);
     } else {
@@ -1234,7 +1234,7 @@ export function powerView(s: GameState, slice: Slice) {
   const supply = placedSupply(s, g, (f) => isOpenFirm(f, s.date));
   const shares = utilityShares(s, supply);
   const unmet = [...shares].filter(([, v]) => v < 1).map(([a]) => a).sort((a, b) => a - b);
-  const I = slice.params.fiscal.power_import;
+  const maxKw = powerImportMaxKw(s, slice.params);
   // R13 B3: each playable area's demand against its local plant and what substations deliver, with the pool share
   const need = new Map<number, number>();
   for (const f of s.firms) if (isOpenFirm(f, s.date)) need.set(f.area, (need.get(f.area) ?? 0) + f.powerKw);
@@ -1243,18 +1243,18 @@ export function powerView(s: GameState, slice: Slice) {
     id: a.id, need: need.get(a.id) ?? 0, local: a.utilities.powerCap, delivered: supply.get(a.id)?.power ?? 0,
     share: areaShare.get(a.id) ?? 1,
   }));
-  // R13 B3: power stations under construction, with the engineering schedule's months left
+  // R13 B3: power stations under construction, with each station type's engineering schedule
   const works = slice.params.works;
-  const monthsTotal = works?.structures.power_station.build_months ?? 0;
-  const unitsTotal = works?.structures.power_station.units ?? 0;
-  const stations = s.worksOrders.filter((o) => liveOrder(o) && o.placement?.kind === 'power_station').map((o) => {
+  const stations = s.worksOrders.filter((o) => liveOrder(o) && o.placement && isPowerStation(o.placement.kind)).map((o) => {
+    const spec = o.placement!.kind === 'gas_turbine' ? works?.structures.gas_turbine : works?.structures.power_station;
+    const monthsTotal = spec?.build_months ?? 0, unitsTotal = spec?.units ?? 0;
     const left = Math.max(0, o.unitsTotal - o.unitsDone);
     const rate = monthsTotal > 0 ? unitsTotal / monthsTotal : 0;
     return { id: o.id, area: playableAreaOf(s, o.placement!.cell), done: o.unitsDone, total: o.unitsTotal,
       monthsLeft: rate > 0 ? Math.ceil(left / rate) : undefined };
   });
   return { ...pool, onOrder: bought.pending, sited, spare: Math.max(0, pool.total - sited), unmet, areas, stationsBuilding: stations,
-    room: Math.max(0, I.max_kw - bought.arrived - bought.pending), step: Math.min(500, Math.max(0, I.max_kw - bought.arrived - bought.pending)) };
+    room: Math.max(0, maxKw - bought.arrived - bought.pending), step: Math.min(500, Math.max(0, maxKw - bought.arrived - bought.pending)) };
 }
 
 /**
@@ -1522,7 +1522,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
     ? (S.FACILITY[facility ?? ''] ?? S.STRUCTURE.facility!)
     : (S.STRUCTURE[kind] ?? raw(kind));
   if (builtSt) {
-    const cap = builtSt.kind === 'power_substation' || builtSt.kind === 'power_station'
+    const cap = builtSt.kind === 'power_substation' || isPowerStation(builtSt.kind)
       ? raw(`${num(builtSt.capacity)} kW`) : builtSt.capacity > 0 ? facilityCapacity(builtSt.facility, builtSt.capacity) : undefined;
     v.structure = {
       kind: kindLabel(builtSt.kind, builtSt.facility), status: S.T.structureBuilt,
@@ -1535,9 +1535,10 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
     const pl = buildOrder.placement, works = slice.params.works?.structures;
     const cap = pl.kind === 'power_substation' ? works?.power_substation.capacity
       : pl.kind === 'power_station' ? works?.power_station.capacity
+      : pl.kind === 'gas_turbine' ? works?.gas_turbine?.capacity
       : pl.facility ? slice.params.works?.facilities?.[pl.facility]?.capacity : undefined;
     const capacity = cap === undefined ? undefined
-      : pl.kind === 'power_substation' || pl.kind === 'power_station' ? raw(`${num(cap)} kW`) : facilityCapacity(pl.facility, cap);
+      : pl.kind === 'power_substation' || isPowerStation(pl.kind) ? raw(`${num(cap)} kW`) : facilityCapacity(pl.facility, cap);
     v.structure = {
       kind: kindLabel(pl.kind, pl.facility), status: S.T.structureBuilding,
       ...(capacity ? { capacity } : {}),

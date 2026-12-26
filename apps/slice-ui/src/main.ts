@@ -46,7 +46,7 @@ import {
 } from './saves.js';
 import { MENU } from './strings.js';
 import modern100mSaveUrl from '../public/modern/shenzhen-modern-100m-stress.json?url';
-import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf } from '@sz/sim-core';
+import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -981,6 +981,7 @@ document.addEventListener('click', (e) => {
     case 'busActive': x = changeLine(cleared(x), Number(d.line), { active: d.on === '1' }); break;
     case 'busRemove': x = changeLine(cleared(x), Number(d.line), 'remove'); break;
     case 'roadClass': ui.opts.roadClass = d.cls as RoadClass; break;
+    case 'stationKind': ui.opts.stationKind = d.kind === 'gas_turbine' ? 'gas_turbine' : 'power_station'; break;
     case 'intensity': ui.opts.intensity = d.tier as Intensity; break;
     case 'housingFor': ui.opts.housing = d.for as HousingFor; break;
     case 'pace': if (d.pace === 'normal') delete ui.opts.pace; else ui.opts.pace = d.pace as 'push' | 'all_out'; break;   // R9 (§5.6)
@@ -1069,7 +1070,7 @@ document.addEventListener('click', (e) => {
       const queuedBuyKw = x.queue.filter((a) => a.type === 'buy_power').reduce((n, a) => n + a.kw, 0);
       const remainingRoom = Math.max(0, pw.room - queuedBuyKw);
       if (kw <= 0 || kw > remainingRoom) {
-        const max = slice.params.fiscal.power_import.max_kw;
+        const max = powerImportMaxKw(x.state, slice.params);
         x = { ...x, error: { what: formatValidationError(x.state, 'power_import_cap', { max, used: max - remainingRoom }) } };
         break;
       }

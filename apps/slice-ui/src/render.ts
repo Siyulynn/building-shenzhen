@@ -4,7 +4,7 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busPrice, busUpkeep, cellTraffic, cityPrices,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, PERIODS, busPrice, busUpkeep, cellTraffic, cityPrices, isPowerStation,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, landCoverAt, newcomerGain, sweepActive, zoneFrontage,
   type Intensity, type Slice, type StartSite,
 } from '@sz/sim-core';
@@ -460,14 +460,15 @@ function paceRow(v: View): string {
 }
 
 /** R13 B3: a structure's or facility's unit numbers, before the click. */
-function structureNumbers(v: View, spec: { units: number; yuan: number; capacity: number; forex_usd?: number; build_months?: number },
+function structureNumbers(v: View, spec: { units: number; yuan: number; capacity: number; forex_usd?: number; build_months?: number; fuel_per_month?: number },
   kind: 'power' | 'station' | 'facility'): string {
   const t = tx(v.lang), tr = row(v.lang), works = v.slice.params.works;
   const months = spec.build_months ?? Math.ceil(spec.units / Math.max(1, works?.crew_per_front ?? 1));
   const cap = kind === 'facility' ? t(facilityCapacity(v.ui.opts.facility, spec.capacity)) : `${num(spec.capacity)} kW`;
+  const fuel = (spec.fuel_per_month ?? 0) > 0 ? tr(S.T.fuelCost, yuan(Math.round(spec.fuel_per_month! * cityPrices(v.x.state)))) : '';
   return `<div class="muted">${t(S.T.toolNumbers)}</div><table class="params">
     ${tr(S.T.cost, `${yuan(spec.yuan)} · $${num(spec.forex_usd ?? 0)}`)}${tr(S.T.capacityCol, cap)}
-    ${tr(S.T.months, num(months))}${kind === 'facility' ? tr(S.T.monthlyCost, yuan(facilityMonthly(v.x.state, v.slice, v.ui.opts.facility))) : ''}</table>`;
+    ${tr(S.T.months, num(months))}${fuel}${kind === 'facility' ? tr(S.T.monthlyCost, yuan(facilityMonthly(v.x.state, v.slice, v.ui.opts.facility))) : ''}</table>`;
 }
 
 /** The open tool's flyout: what it does, its choices, and R13 B3's pre-commit numbers. */
@@ -575,7 +576,18 @@ export function renderFlyout(v: View): string {
       if (spec) body += structureNumbers(v, spec, 'facility');
       body += paceRow(v);
     } else if (structures) {
-      body += structureNumbers(v, structures[k === 'power' ? 'power_substation' : 'power_station'], k);
+      if (k === 'station' && structures.gas_turbine) {
+        const picked = ui.opts.stationKind ?? 'power_station';
+        const gtLock = gateLock(v.x.state, slice, 'structure.gas_turbine');
+        const activeKind = picked === 'gas_turbine' && !gtLock ? 'gas_turbine' : 'power_station';
+        const buttons = `<button data-act="stationKind" data-kind="power_station" class="${activeKind === 'power_station' ? 'sel' : ''}">${t(S.STRUCTURE.power_station!)}</button>`
+          + (gtLock ? lockedButton(gtLock, v.lang, t(S.STRUCTURE.gas_turbine!))
+            : `<button data-act="stationKind" data-kind="gas_turbine" class="${activeKind === 'gas_turbine' ? 'sel' : ''}">${t(S.STRUCTURE.gas_turbine!)}</button>`);
+        body += `<div class="muted">${t(S.T.stationType)}</div><div class="opts">${buttons}</div>${lockNote([gtLock], v.lang)}`;
+        body += structureNumbers(v, activeKind === 'gas_turbine' ? structures.gas_turbine : structures.power_station, k);
+      } else {
+        body += structureNumbers(v, structures[k === 'power' ? 'power_substation' : 'power_station'], k);
+      }
     }
   }
   else if (k === 'bus') body += busPanel(v);
@@ -656,7 +668,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
       ${tr(S.T.excludedCount, num(p.zone.excluded))}${tr(S.T.accessCount, `${num(p.zone.roadAccess)} / ${num(p.zone.formable)}`)}</table>
     ${p.zone.roadAccess === 0 ? `<div class="down">${t(zoneAction?.type === 'create_zone' && zoneAction.use === 'park' ? S.PARK.noGate : S.T.noAccessWarn)}</div>` : ''}</div>` : '';
   const kind = plan.actions.find((a) => a.type === 'place_structure')?.kind;
-  const role = kind === 'power_station' ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
+  const role = kind && isPowerStation(kind) ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
   const structure = p.structure ? tr(role, t(p.structure.capacity)) + (p.structure.monthly !== undefined ? tr(S.T.monthlyCost, yuan(p.structure.monthly)) : '')
     + (p.structure.people !== undefined ? tr(S.T.peopleGain, num(p.structure.people)) : '') : '';
   const heading = p.placements ? `<b>${t(S.PLACEMENT.allowed)}</b>${p.structure ? ` · ${p.placements[0]!.start}` : ''}` : '';

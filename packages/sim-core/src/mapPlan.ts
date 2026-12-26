@@ -11,7 +11,7 @@ import { roadClasses } from './freight.js';
 import { HIGH_INTENSITY_KEY, type HousingFor, type ImportQuota, type Intensity, type LandUse } from './enums.js';
 import { cloneState, type CellRuns, type GameState, type PlayerAction, type Zone } from './state.js';
 import type { TickContent } from './ticks.js';
-import { liveOrder, spatialViews } from './works.js';
+import { isPowerStation, liveOrder, spatialViews } from './works.js';
 import { applyWorksAction, pricedWorks } from './orders.js';
 import { SimValidationError } from './validation.js';
 import { gateRefusal } from './gates.js';
@@ -21,7 +21,7 @@ import { CELL_M2, netLand } from './land.js';
 import { coverFactors, needsBridge } from './landcover.js';
 import { facilityGain } from './needs.js';
 import { openingProtectedCells } from './landmarks.js';
-import { importedKw, powerPool } from './power.js';
+import { importedKw, powerImportMaxKw, powerPool } from './power.js';
 
 /**
  * A zone the plan draws: a precedent's template cells, or an area's buildable cells nearest a road (both in its first
@@ -409,19 +409,19 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   }
   // purchases: the pool with what is on order, against every sited firm and the headroom; up to the line's limit
   if (per && U.import_kw > 0 && s.turn >= U.import_from_turn) {
-    const I = p.fiscal.power_import;
     const bought = importedKw(s), pool = powerPool(s);
     // a station still building is years away: it does not count
     const short = sited + U.headroom_jobs * per.power_kw_per_job - (pool.total + bought.pending);
-    const room = I.max_kw - bought.arrived - bought.pending;
+    const room = powerImportMaxKw(s, p) - bought.arrived - bought.pending;
     const a: PlayerAction = { type: 'buy_power', kw: Math.min(room, U.import_kw) };
     if (short > 0 && room > 0 && gateAllows(s, tick, a)) out.push(a);
   }
   // a station, once, from the plan's turn: beside the first industrial zone, while money covers its first year. The
   // plan's reserve is kept for the station: it is the one work that must not wait for a later turn's cash.
   const st = W.structures.power_station;
-  const stations = placements.filter((x) => x.kind === 'power_station').length;
-  const onTheWay = (stations - s.structures.filter((x) => x.kind === 'power_station').length) * W.structures.power_station.capacity;
+  const stations = placements.filter((x) => isPowerStation(x.kind)).length;
+  const onTheWay = live.filter((o) => o.placement && isPowerStation(o.placement.kind))
+    .reduce((n, o) => n + o.placement!.capacity, 0);
   // chapters.md §5: a later one when the firms want more than the pool and the stations under way will give
   const another = stations < (U.max_stations ?? 1) && sited + (U.station_headroom_kw ?? 0) > powerPool(s).total + onTheWay;
   if (per && U.station_turn !== undefined && s.turn >= U.station_turn && (stations === 0 || another)
