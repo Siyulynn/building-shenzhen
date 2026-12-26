@@ -159,7 +159,7 @@
   per: phase2.fiscal.city.revenue
   years: [1979, 1992]
   compare: level
-  game: a year of the city's spending over a year of its revenue
+  game: a year of the city's spending over a year of its revenue; works paid with bank loans are left out and the repayments kept in
   caution: All from the 1993 yearbook. The 1986-1990 book has less revenue, which makes 1987 0.91 instead of 0.80.
 
 - id: target.power.per_person

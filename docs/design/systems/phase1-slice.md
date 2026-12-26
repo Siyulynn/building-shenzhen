@@ -1383,7 +1383,7 @@ The report says pass or fail honestly. A failing band is a finding for M6b, neve
   - `slice.employed`: Σ filled jobs;
   - `slice.gdp_nominal.year` (and `.trailing_4q`): trailing GDP;
   - `slice.exports_usd.year` (and `.trailing_4q`): trailing exports ÷ `fiscal.forex.yuan_per_usd`;
-  - `city.general.spending_over_revenue.year` (and `.trailing_4q`): trailing (obligations paid + project spending) ÷ trailing revenue.
+  - `city.general.spending_over_revenue.year` (and `.trailing_4q`): trailing (obligations paid + project spending) ÷ trailing revenue. Loan-paid works count here, unlike in the drift report ([drift-report](drift-report.md)).
 - **Band kinds** (the claims' values are resolved at check time and never copied):
   - `upper_bound`: value ≤ the claim;
   - `ratio_band`: value within the ratio of two claims × `tolerance`;

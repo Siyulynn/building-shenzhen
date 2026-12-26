@@ -3,6 +3,7 @@
  * the game's own screens share these. Nothing here knows the record's figures, and nothing in the sim reads it.
  */
 import { isMigrant } from './enums.js';
+import { fiscalFlows } from './fiscal.js';
 import { priceOf } from './living.js';
 import { isVillageFloor } from './systems/common.js';
 import type { SliceParams, SpendingKind } from './params.js';
@@ -109,8 +110,9 @@ export const TARGET_MEASURES: Readonly<Record<string, TargetMeasure>> = {
   'target.economy.services_share': outputShare('tertiary'), 'target.economy.services_share_revised': outputShare('tertiary'),
   'target.economy.industry_share': outputShare('secondary'), 'target.economy.industry_share_revised': outputShare('secondary'),
   'target.budget.spending_over_revenue': { unit: 'share', from: 'history', of: (y) => {
-    const h = y.state.history;
-    return (total(y, h.obligationsPaid) + total(y, h.projectSpend)) / total(y, h.revenue);
+    const h = y.state.history, start = y.state.scenario.start + y.index * 12;
+    // the record's budget leaves out works paid with bank loans (drift-report.md); the repayments stay in
+    return (total(y, h.obligationsPaid) + total(y, h.projectSpend) - fiscalFlows(y.state, start, start + 11).projects.debt) / total(y, h.revenue);
   } },
   'target.power.per_person': { unit: 'number', from: 'history', of: (y) => total(y, y.state.history.electricity) / atEnd(y, y.state.history.present) },
   'target.buildings.floor': townFloor, 'target.buildings.floor_from_1988': townFloor,

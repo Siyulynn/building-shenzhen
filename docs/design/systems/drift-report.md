@@ -15,6 +15,8 @@ Shows where the game drifts from the record. The user chose it on 2026-12-25, af
 - A share near zero gives a huge gap: 3% of people against 1% in 1979 is +156%. Look at the values, not the percentage.
 - The run is one script, not a player. A gap can be the script's fault: floor space is low partly because the script stops ordering land.
 - Two series are cut where the record changes how it counts, and the parts are never joined: output from 1990 (the service census) and floor space from 1988.
+- Spending over revenue leaves out works paid with bank loans; the repayments stay in. This is our reading of the record, not something a source says. From 1982 to 1984 the banks lent more for construction each year than the whole budget spent (`docs/research/phase1-statistics-1979-1985.md` §4, read by OCR; the loans add up to 28% of construction, and `phase2.investment.city.bank_loan_share.1986` says 30%). The national series also leaves out state debt payments and foreign-loan works (`phase2.fiscal.national.spending_scope_before_2000`). For 1979 the figures can't settle it.
+- The checkpoint bands of 1979, 1980 and 1983 (`city.general.spending_over_revenue`) still count every work, however it is paid. In 1979 the real budget spent 1.7 times its revenue, and the game only reaches that with loans. Without them it spends 0.8.
 
 ## Adding a measure
 
