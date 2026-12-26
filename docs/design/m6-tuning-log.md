@@ -2024,3 +2024,25 @@ Living income, yuan a person a month, historical script, seed 1:
 The average gap over all rows falls on the seven seeds that finish, from 9.8-10.4 to 9.1-9.6; seed 6 still loses office in December 1984, before the change starts. Richer families buy more, so shops and services grow: in 1991 on seed 1 their share of output goes from 49% to 50% (record 47%), industry's from 49% to 48% (52%), and city spending from 107% to 111% of revenue (89%). Nothing before 1985 moves.
 
 **Still off.** 1986 is 10% too high and 1989 and 1990 are 11 to 12% too low: the record jumps 44% in 1989, and pay rose only 11% that year. Seed 4 misses the 1983 bound for residents by a hair (3.492 against 3.49), as it did before this change.
+
+## Tall buildings in central Luohu (2026-12-26)
+
+**What was wrong.** The 1987 city still had 13% less floor than the record, in workplaces. The money was there: at the end of 1987 the organisations wanted 937,000 m² of offices, hotels and warehouses that had no land. Nearly every commercial block had used up the share offices may take. The script drew Luohu's new centre at standard height, although one photograph's caption has more than twenty tall buildings started there around 1981 (`atlas.photo.szlzp.1521`).
+
+**Change.** The historical script draws three commercial blocks for tall buildings in 1984: `luohucore`, `caiwuwei` and the shop side of `hubei`. That gives 1.8 times the floor on the same ground, at 1.6 times the cost of preparing it. The family homes at Yuanling start at turn 28 instead of 26, because the tall blocks cost more to prepare and took 1985's spending to 1.27 times revenue, past the test's 1.25. It is now 1.21, and 1.23 in 1986. No rule and no number in `params` changed, so only the scripted run differs. Which blocks were tall, and how much, is our reading.
+
+Floor area, 1979 = 100, historical script, seed 1:
+
+| | 1983 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|---:|
+| Record | 376 | 565 | 804 | 1,025 | 1,198 |
+| Before | 320 | 469 | 674 | 908 | 1,040 |
+| Now | 320 | 470 | 696 | 970 | 1,101 |
+
+1987 comes to 1,084 to 1,104 on the seven seeds that finish. Seed 6 still loses office in December 1984.
+
+**What got worse.** More floor means more shops and services: in 1991 services make 51% of output (50% before, record 47%) and industry 47% (48%, 52%). Pupils go from 9% to 11% short that year. The average gap over the other rows rises a little on every seed that finishes, 9.1 to 9.6 on seed 1. In 1984 seeds 4, 5 and 7 spend past 1.25 as they did before, by 0.01 more each (at most 1.32).
+
+**Tried and dropped** (seed 1, before Yuanling moved). Development companies preparing office ground themselves, as they do for factories: 1987 floor 1,050 alone, and 1,100 with two tall blocks instead of 1,080, but 1983 gets 4% more people when it is at its bound already. Offices on 75% of a commercial zone instead of 60%: 1,090, but 1991 spending goes to 122% of revenue. Every commercial block tall: 1,080. The three and `southhongling`: 1,120, with a larger average gap.
+
+**Still off.** 8% of the 1987 floor. Part of it is counting: the city's schools, clinics and halls have no floor in the game. At the price of an office they would be about 150,000 m² in 1987, near 3 points of the 8. One 24-hectare commercial block, `hongling`'s shop side, never gets a road.

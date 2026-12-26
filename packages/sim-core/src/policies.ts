@@ -7,7 +7,7 @@ import type { SliceParams } from './params.js';
 import { Rng } from './rng.js';
 import { cellsOfRuns, runsOfCells, zoneCellsAllowed } from './zones.js';
 import { landmarkOpenCells } from './events.js';
-import type { LandUse } from './enums.js';
+import type { Intensity, LandUse } from './enums.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
 import { firstOption, type DecisionPolicy } from './step.js';
 import type { TickContent } from './ticks.js';
@@ -316,7 +316,7 @@ const FUTIAN_FIRST: MapPlan = {
 };
 
 /** A block of the target plan, or the part of it inside a box [x0, y0, x1, y1], drawn at one turn. `use` differs where shops line a block of homes. */
-const block = (id: string, from_turn: number, more: { housing?: 'family'; use?: LandUse; box?: readonly [number, number, number, number] } = {}): DesignZonePlan => {
+const block = (id: string, from_turn: number, more: { housing?: 'family'; use?: LandUse; intensity?: Intensity; box?: readonly [number, number, number, number] } = {}): DesignZonePlan => {
   const b = TARGET_BLOCKS.find((x) => x.id === id);
   if (!b) throw new Error(`no target block ${id}`);
   const { box, ...rest } = more;
@@ -336,10 +336,11 @@ const HISTORICAL_SECOND_PLAN: MapPlan = {
   ...HISTORICAL_LATER,
   zones: [
     // each turn's order takes one block, in this order: the large ones first, while the first chapter's savings last
-    block('hubei', 21, { use: 'commercial', box: [391, 371, 398, 376] }), block('hubei', 21, { housing: 'family' }), block('southhongling', 21, { use: 'commercial', box: [374, 381, 384, 384] }),
-    block('caiwuwei', 21), block('luohucore', 21), block('southhongling', 21, { housing: 'family' }), block('bagualing', 21),
+    // central Luohu is drawn for tall buildings: more than twenty were started there (atlas.photo.szlzp.1521)
+    block('hubei', 21, { use: 'commercial', intensity: 'high', box: [391, 371, 398, 376] }), block('hubei', 21, { housing: 'family' }), block('southhongling', 21, { use: 'commercial', box: [374, 381, 384, 384] }),
+    block('caiwuwei', 21, { intensity: 'high' }), block('luohucore', 21, { intensity: 'high' }), block('southhongling', 21, { housing: 'family' }), block('bagualing', 21),
     // Luohu's homes are for workers: the only land for their dormitories before the third plan, with two or more to a rented bed
-    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23), block('yuanling', 26, { housing: 'family' }),
+    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23), block('yuanling', 28, { housing: 'family' }),
     block('shuibei', 24, { box: [391, 351, 398, 355] }), block('cuizhu', 33, { use: 'commercial', box: [389, 364, 392, 370] }),
     // one row of shops on the main road, every plot on the street, so the first land auctions have something to sell
     block('southshangbu', 32, { box: [345, 382, 366, 384] }), block('southshangbu', 33, { use: 'commercial', box: [345, 381, 366, 381] })],
