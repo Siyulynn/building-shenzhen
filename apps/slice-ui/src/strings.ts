@@ -1226,13 +1226,49 @@ export const BADGE: Readonly<Record<string, L>> = {
   buyPower: l('购买电力', 'Buys power'),
 };
 
+/** 3D City / Planning presentation controls, reasons and contextual hint (campaign-3d.md §2). */
+export const CITY_VIEW = {
+  group: l('三维显示模式', '3D view presentation'),
+  city: l('城市', 'City'),
+  planning: l('规划', 'Planning'),
+  hint: l('建设时自动显示规划颜色。', 'Planning colours appear while you build.'),
+  dismissHint: l('知道了', 'Got it'),
+  reasonTool: l('规划工具已显示规划图层', 'Plan shown for zoning'),
+  reasonDraft: l('当前草案需要规划图层', 'Plan shown for draft'),
+  reasonLesson: l('引导步骤已显示规划图层', 'Plan shown for lesson'),
+  reasonInspector: l('当前检视已显示对应图层', 'Layer shown for inspector'),
+  planLayer: l('规划（用途与边界）', 'Plan (uses & boundaries)'),
+  cityNoOverlay: l('无（城市视图）', 'None (City)'),
+  onSite: l('现状与阶段', 'On site'),
+  infrastructure: l('市政与通达', 'Infrastructure'),
+  districts: l('片区与指标', 'Districts'),
+  zoneOutline: l('区块边界', 'Zone perimeter'),
+  waterBoundary: l('模拟水域边界', 'Simulated water boundary'),
+};
+
+/** Named places: the square's list and the city register (campaign-landmarks.md). */
+export const PLACES = {
+  named: l('地标与场所', 'Named places'), register: l('场所名录', 'Places'), viewInRegister: l('在名录中查看', 'View in register'),
+  works: l('在建', 'Under construction'), shown: l('城市景观', 'Shown in city'), history: l('史实', 'History'),
+  opened: l('启用', 'Opened'), completed: l('建成', 'Completed'), inside: l('位于', 'In'),
+  locate: l('定位', 'Locate'), back: l('返回地块', 'Back to square'), search: l('按中英文名称搜索', 'Search names, English or Chinese'),
+  area: l('片区', 'District'), kind: l('类别', 'Kind'), allAreas: l('全部片区', 'All districts'), allKinds: l('全部类别', 'All kinds'), elsewhere: l('片区以外', 'Outside the districts'),
+  clear: l('清除筛选', 'Clear filters'), none: l('城里还没有列入名录的场所。', 'No named places stand in the city yet.'), noMatch: l('没有符合条件的场所。', 'No place matches.'),
+  help: l('名录列出目前城里能看到的场所。它们只是景观，不增加住房、岗位或服务能力。', 'These places stand in your city now. They are scenery and add no homes, jobs or services.'),
+  held: l('先完成或取消手上的草案，再定位。', 'Finish or cancel your draft before using Locate.'),
+  gone: l('已不在城中，名录已更新。', 'is no longer in the city. The list is up to date.'),
+  kinds: { transport: l('交通与口岸', 'Transport and border'), culture: l('文化与体育', 'Culture and sport'), commerce: l('商业与办公', 'Shops and offices'),
+    housing: l('住宅', 'Homes'), heritage: l('旧建筑', 'Old buildings') },
+} as const;
+
 /** Every table above, for the tests: each entry has an en and a zh. */
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   PLANNED_FOR, FLOOR_USE, NEIGHBOUR, BLOCK, DENSITY, SHAPE, CHANGE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
-  GDP_SECTOR, MOOD, REVIEW,
+  GDP_SECTOR, MOOD, REVIEW, CITY_VIEW, PLACE_KINDS: PLACES.kinds,
+  PLACES: Object.fromEntries(Object.entries(PLACES).filter(([k]) => k !== 'kinds')) as Record<string, L>,
 };
 
 /** Both names, Chinese first: how a place label reads in either language. */

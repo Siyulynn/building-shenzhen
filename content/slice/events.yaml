@@ -1508,3 +1508,110 @@
   effects: []
   claims:
     - { id: phase2.landmark.station_1991.opened, use: encyclopedia }
+
+# ---- 1985–1991 city texture and milestones (docs/research/1984-1992-3d-evidence-and-narrative-notes.md §2).
+# Zero-effect news beats in the current slice: they trace the architectural, financial, commercial, tourism
+# and infrastructure threads that grow into Chapters 4–5. ----
+
+- id: news.1985q3.finance_reform
+  name: { zh: 金融改革在罗湖起步, en: Financial reforms start in Luohu }
+  family: news
+  trigger: { date: 1985-09 }
+  news: { desk: city, tone: opening }
+  text:
+    zh: "深圳接连筹建招商财务公司（后发展为招商银行）、全国首家证券公司和外汇调剂中心。银行与资金市场开始在罗湖国商一带扎下根来。"
+    en: "Shenzhen launches China Merchants Finance (the forerunner of China Merchants Bank), the country's first securities firm, and a foreign-exchange adjustment centre. Banking and capital trading begin to take root around Luohu's Guoshang quarter."
+  effects: []
+  claims:
+    - { id: phase2.narrative.1985_finance_reforms, use: encyclopedia }
+
+- id: news.1986q3.construction_tightening
+  name: { zh: “七五”纲要收紧基建规模, en: Seventh Five-Year Plan reins in construction }
+  family: news
+  trigger: { date: 1986-08 }
+  news: { desk: city, tone: warning }
+  text:
+    zh: "8月修订印发的特区“七五”规划纲要直言，前几年基建规模偏大、投资结构不够合理。今后几年要从“铺摊子、打基础”转向抓生产、上水平、求效益。"
+    en: "The revised Seventh Five-Year Plan outline printed in August states plainly that basic construction grew too large and out of balance. Over the next few years the zone shifts from clearing new ground to production, quality, and return."
+  effects: []
+  claims:
+    - { id: phase2.construction.1986_seventh_fyp_scale_pivot, use: encyclopedia }
+
+- id: news.1988q1.seg_market
+  name: { zh: 赛格电子配套市场开业, en: SEG Electronics Market opens }
+  family: news
+  trigger: { date: 1988-03 }
+  news: { desk: city, tone: opening }
+  text:
+    zh: "全国首家电子配套市场在华强北开业，起步面积1400平方米，陆续聚集全国170多家厂商与港商。上步的电子厂房群，开始长出面向全国的元器件集散地。"
+    en: "China's first electronics-components market opens on Huaqiang North Road with 1,400 m², drawing over 170 mainland and Hong Kong manufacturers. Out of Shangbu's factory rows, a national parts supply chain begins to form."
+  effects: []
+  claims:
+    - { id: phase2.district.huaqiangbei.seg_group_and_market, use: encyclopedia }
+    - { id: phase2.district.huaqiangbei.seg_market_1988_area, use: encyclopedia }
+    - { id: precedent.cluster.huaqiangbei_electronics, use: encyclopedia }
+
+- id: news.1988q4.dongmen_plan
+  name: { zh: 东门旧城改造规划搁置, en: Dongmen old-town plan stalls }
+  family: news
+  trigger: { date: 1988-11 }
+  news: { desk: city, tone: texture }
+  text:
+    zh: "市里以“保护历史街区为主、适当改造”编制了东门旧城第一次改造规划，但因财政投入不足未能动工。解放路与老街的骑楼和招牌仍在自发生长。"
+    en: "The city drafts its first conservation-led redevelopment plan for Dongmen old town, but with municipal funds tight it stays on paper. Along Jiefang Road and the old lanes, arcades and shopfronts keep crowding in on their own."
+  effects: []
+  claims:
+    - { id: phase2.dongmen.plan_1988_unexecuted, use: encyclopedia }
+
+- id: news.1988q4.huangtian_airport_start
+  name: { zh: 黄田机场奠基动工, en: Huangtian Airport breaks ground }
+  family: news
+  trigger: { date: 1988-12 }
+  news: { desk: city, tone: opening }
+  text:
+    zh: "12月28日，深圳黄田机场在珠江口东岸11平方公里的滨海平地上奠基动工，一期投资9.8亿元，将建3400米混凝土跑道。特区开始修自己的航空门户。"
+    en: "On 28 December Huangtian Airport breaks ground on 11 km² of coastal plain along the Pearl River estuary, backed by 980 million yuan for a first phase with a 3,400 m runway. The zone starts building its own air gateway."
+  effects: []
+  claims:
+    - { id: phase2.narrative.huangtian_airport_groundbreaking, use: encyclopedia }
+
+- id: news.1990q4.first_mcdonalds
+  name: { zh: 内地第一家麦当劳在东门开业, en: "Mainland's first McDonald's opens in Dongmen" }
+  family: news
+  trigger: { date: 1990-10 }
+  news: { desk: hong_kong, tone: texture }
+  text:
+    zh: "10月8日，中国内地第一家麦当劳在东门解放路西华宫光华楼开业，占了三层楼、约500个座位，6000多人应聘300个岗位。开业当天买汉堡的长队从二楼一直排到楼外街口。"
+    en: "On 8 October the mainland's first McDonald's opens in Guanghua Building on Dongmen's Jiefang Road, filling three storeys with about 500 seats after 6,000 applicants vied for 300 jobs. Opening-day queues wind from the second floor out onto the street."
+  effects: []
+  claims:
+    - { id: atlas.shenzhenxu.first_mcdonalds_1990, use: encyclopedia }
+    - { id: phase2.landmark.dongmen_1990s.mcdonalds_layout, use: encyclopedia }
+    - { id: phase2.landmark.guanghua_mcdonalds.three_storeys, use: encyclopedia }
+    - { id: phase2.landmark.guanghua_mcdonalds.exterior_signage_1990, use: encyclopedia }
+
+- id: news.1990q4.szse_trial
+  name: { zh: 深圳证券交易所试营业, en: Shenzhen Stock Exchange begins trial trading }
+  family: news
+  trigger: { date: 1990-12 }
+  news: { desk: city, tone: opening }
+  text:
+    zh: "12月1日，深圳证券交易所开始集中交易试营业。街头排队买股票的身影越来越常见，私营与股份制企业的融资新路正在打开。"
+    en: "On 1 December the Shenzhen Stock Exchange begins centralized trial trading. Crowds queuing to buy shares become a regular sight on the streets as a new capital channel opens for joint-stock and private firms."
+  effects: []
+  claims:
+    - { id: phase2.narrative.szse_opening_1990_1991, use: encyclopedia }
+    - { id: phase2.photo.1991.stock_buying_rush, use: encyclopedia }
+    - { id: phase2.stocks.turnover.1990, use: encyclopedia }
+
+- id: news.1991q4.huangtian_airport_opens
+  name: { zh: 深圳黄田机场建成通航, en: Shenzhen Huangtian Airport opens }
+  family: news
+  trigger: { date: 1991-10 }
+  news: { desk: province, tone: relief }
+  text:
+    zh: "10月，深圳黄田机场一期建成通航，配备国际标准跑道、36个停机位、4万平方米候机楼和24万平方米货运停机坪。深圳告别了没有民航机场的历史。"
+    en: "In October phase one of Shenzhen Huangtian Airport opens to traffic with an international-standard runway, 36 stands, a 40,000 m² terminal, and a 240,000 m² freight apron. Shenzhen no longer lacks a civil airport of its own."
+  effects: []
+  claims:
+    - { id: phase2.narrative.huangtian_airport_1991, use: encyclopedia }

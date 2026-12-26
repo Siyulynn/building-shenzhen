@@ -6,6 +6,8 @@
 - Places, dates and claims: `apps/slice-ui/src/landmarks.json`.
 - When each one shows: `apps/slice-ui/src/landmark-sites.ts`.
 
+**Register.** [Part 2.5](systems/campaign-landmarks.md) lists these buildings by square and across the city, and says how a shop inside a building will be recorded. The whole-square rule below is for the older entries marked `clears_squares`; nothing new may use it.
+
 ## 1. When a building shows
 
 - **Already there in 1979:** Luohu railway bridge, Wenjindu crossing, Shenzhen Theatre and three watchtowers. They give way if the player forms, zones or paves their square.

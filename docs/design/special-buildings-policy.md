@@ -12,6 +12,18 @@ should also account for the costs and risks of adding many special buildings, be
 **Decided.** Implementation starts with special buildings in 深圳墟 in the atlas, once this branch is merged. The
 game follows gradually, after Phase 1.
 
+## Campaign amendment · Part 2.5
+
+The register and the rules for shops inside buildings are built; no such shop is placed yet. The [campaign spec and delivery plan](systems/campaign-landmarks.md) govern the live view. The atlas keeps its own placement pipeline. Sections 1–3 below still govern evidence, measured footprints and later project offers. Apply the following distinctions before choosing a model.
+
+**What is significant?** A named establishment can be historically significant inside an ordinary building. Give the establishment its own identity and evidence. Admit a documented name without promising a bespoke model. Evidence for a tenant does not establish the host's complete architecture, exact entrance, or continued operation. A generated host remains inferred. Preserve the signage and photo rules in §4.
+
+**What does it occupy?** Distinguish a standalone building, a complex with shared approaches, an embedded building on a small plot, a hosted establishment, a street feature and a named area. These describe physical relationships, independent of modelling tier or the rules for when a place appears. Only solid geometry displaces ordinary fabric. An approach excludes obstructions but permits compatible paving and movement. An area label reserves nothing. A tenant shares its host's land and floor. It may occupy several storeys and part of a frontage. Several places can share a hectare or a building.
+
+**What does the player see?** Show active named places in the tile inspector and a citywide register. Distinguish campaign scenery from documented history. Never infer an economic tenant, additional floor, protection or a player achievement from a depiction. A missing host suppresses its tenant. Never move a named establishment into a convenient neighbouring building.
+
+Existing whole-square replacements remain explicit compatibility cases pending individual footprint review. No new hosted or embedded place may use that shortcut. The metre-based accounting below is for future tracked buildings. Part 2.5 adds no simulation reservations.
+
 ## 1. Three tiers
 
 | Tier | What it is | Model | Evidence to admit it |

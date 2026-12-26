@@ -1,0 +1,15 @@
+id: "szbaike_2024_yuanling_bagualing_life"
+title: "园岭新村和八卦岭：老社区里的小生活"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/travel/t-summary/2024-09-24/9197.html", date: "2024-09-24" }
+url: "http://szbaike.com/travel/t-summary/2024-09-24/9197.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/9197.html", sha256: "d7cff7ff3a8c3e4169ec220a2379589488c3bc067f3fe795bcbe30da627bfc2e" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Feature article on everyday life in Yuanling New Village and Bagualing, including the covered
+  walkways between the walk-up blocks. Local HTML copy under data/raw/szbaike/articles/9197.html.
+  Tier D because the carrier is a secondary compilation, not a primary document.

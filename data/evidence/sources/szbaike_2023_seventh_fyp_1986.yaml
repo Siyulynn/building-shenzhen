@@ -1,0 +1,15 @@
+id: "szbaike_2023_seventh_fyp_1986"
+title: "深圳经济特区“七五”经济社会发展规划纲要"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/course/system/macro-control/2023-01-16/4262.html", date: "2023-01-16" }
+url: "http://szbaike.com/course/system/macro-control/2023-01-16/4262.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/4262.html", sha256: "19006b4b6fc9c0314ef7d1511d63a35db327966fdfdc6ee83b5a7ec560de91a0" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Reprints the August 1986 Shenzhen SEZ Seventh Five-Year Plan outline. Local HTML copy under
+  data/raw/szbaike/articles/4262.html. Tier D because szbaike is a secondary carrier, not the
+  original printed document.
