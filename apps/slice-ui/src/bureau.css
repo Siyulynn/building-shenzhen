@@ -274,6 +274,6 @@ body:has(#stack .updates:not(:empty)) #tutorial:not(.dragged){bottom:calc(var(--
 #flyout .busline .bus-slider{display:flex;align-items:center;gap:6px;margin:4px 0}
 /* The key opens beside the block panel, not over it, when the window has room for both */
 @media(min-width:1000px){
-  body:has(#inspector:not(:empty)) #overlay .atlas-key > summary{max-width:54px;padding-inline:4px;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
+  body:has(#inspector:not(:empty)) #overlay .atlas-key > summary{max-width:51px;padding-inline:5px;box-sizing:border-box;overflow:hidden}
   body:has(#inspector:not(:empty)) #overlay .atlas-key section{margin-right:calc(min(310px,75vw) + 62px)}
 }
