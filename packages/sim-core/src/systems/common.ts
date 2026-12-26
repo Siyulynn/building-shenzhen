@@ -28,11 +28,21 @@ export function m2ByArchetype(b: BlockStock, stages: readonly Stage[]): Record<B
  *  sheds derived from the block's own under-construction floor. */
 export function bedsByPool(b: BlockStock, p: SliceParams): { local: number; rental: number } {
   const m2 = m2ByArchetype(b, ['completed']);
+  m2.state_flats -= b.cohorts.reduce((n, c) => n + (c.stage === 'completed' ? c.extraM2 ?? 0 : 0), 0);
   const beds = { local: 0, rental: 0 };
   for (const a of HOUSING_ARCHETYPES) beds[POOL[a]] += Math.floor(m2[a] / p.housing.m2_per_bed[a]);
   beds.rental += shedBedsOf(b, p);
   return beds;
 }
+
+/** The floor a new family flat takes a person this month: flats start roomier as the years go by (needs-and-mood.md §4). */
+export function newFlatM2(s: GameState, p: SliceParams): number {
+  const now = (p.housing.flat_sizes ?? []).filter((x) => x.from <= s.date).at(-1);
+  return p.housing.m2_per_bed.state_flats * (now?.times ?? 1);
+}
+
+/** The part of a cohort's floor its beds are counted from. */
+export const bedM2 = (c: Cohort): number => c.m2 - (c.extraM2 ?? 0);
 
 /** Village floor (b&c §13.3): the village archetypes, plus anything village households built (their shops). */
 export const isVillageFloor = (c: Cohort) => VILLAGE_ARCHETYPES.includes(c.archetype) || c.builder === 'village_household';

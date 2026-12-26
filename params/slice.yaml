@@ -40,7 +40,7 @@ households:                              # needs-and-mood.md §3: the share of e
     skilled_share: 0.4                   # of the families drawn by state posts
     unemployment_push: 0.02              # per month, times the group's unemployment rate
     public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
-    flats: { response: 0.5, budget_share: 0.02, build_months: 8 }   # of the missing flats, and of the money for projects, a month
+    flats: { response: 0.5, budget_share: 0.015, build_months: 8 }   # of the missing flats, and of the money for projects, a month
     organisations: { growth_month: 0.09, slows_at: 4000, waiting_months: 12, industry_share: 0.6, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
 
 needs:                                   # needs-and-mood.md §5, §6: what each kind judges the city by. Placeholders, not sourced

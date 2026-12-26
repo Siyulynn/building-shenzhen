@@ -40,6 +40,7 @@ export interface SliceParams {
   };
   housing: {
     m2_per_bed: Record<HousingArchetype, number>;
+    flat_sizes?: readonly FlatSize[];                // needs-and-mood.md §4: compiled from content/slice/prices.yaml, never in params
     base_rent: number; rent_elasticity: number; crowding_floor: number; rent_speed: number; crowding_max: number;
     /** R11c (§5.14): worksite sheds, derived from construction jobs; absent = none. */
     sheds?: { beds_per_construction_job: number; scrutiny_per_1000: number };
@@ -161,6 +162,8 @@ export interface FeedbackParams {
 }
 /** One dated year of building prices, as a multiple of the year before. */
 export interface BuildYear { from: YM; building: number }
+/** From this month a new family flat takes `times` the opening's floor a person (needs-and-mood.md §4). */
+export interface FlatSize { from: YM; times: number }
 /** One dated year of prices: how many times dearer each kind is at its end than at its start. */
 export type PriceYear = { from: YM } & Record<SpendingKind, number>;
 export interface LivingParams {

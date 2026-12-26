@@ -4,7 +4,7 @@
  * feedback.ts. Money here is in fen, whole numbers, so every month balances exactly.
  */
 import { SECTORS, isMigrant } from './enums.js';
-import { SPENDING, type LivingParams, type BuildYear, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
+import { SPENDING, type LivingParams, type BuildYear, type FlatSize, type PriceYear, type SliceParams, type SpendingKind } from './params.js';
 import { parseYM } from './ym.js';
 import { largestRemainder } from './round.js';
 import { m2ByArchetype } from './systems/common.js';
@@ -143,6 +143,20 @@ export function compileBuildPrices(raw: unknown): BuildYear[] {
     return [{ from: years[i]!.from, building: r.building / 100 }];
   });
 }
+/** The same file's living space (needs-and-mood.md §4): how many times the first year's floor a new family flat takes a person. */
+export function compileFlatSizes(raw: unknown): FlatSize[] {
+  const years = compilePrices(raw), out: FlatSize[] = [];
+  let first: number | undefined;
+  (raw as Record<string, unknown>[]).forEach((r, i) => {
+    const m2 = r.living_space;
+    if (m2 === undefined) return;
+    if (typeof m2 !== 'number' || !(m2 >= (first ?? 0) && m2 > 0 && Number.isFinite(m2))) throw new Error(`prices[${i}]: living_space must be above 0 and not below the first year's`);
+    first ??= m2;
+    out.push({ from: years[i]!.from, times: m2 / first });
+  });
+  return out;
+}
+
 /** content/slice/prices.yaml, compiled: each year's index (previous year = 100) as a multiple, in date order. */
 export function compilePrices(raw: unknown): PriceYear[] {
   if (!Array.isArray(raw)) throw new Error('prices: expected a list');

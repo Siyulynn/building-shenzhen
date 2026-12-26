@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  Rng, SECTORS, buildPrices, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
+  Rng, SECTORS, buildPrices, flatBeds, newFlatM2, cityPrices, obligationDue, compilePrices, createInitialState, createTickSteps, formatYM, parseYM, playQuarters, policyNamed, priceOf, reachedEnd,
   isFinished, resumeRun, throughChapter, allocateFreight, firmDemands, freightContent, freightNetwork, type GameState,
 } from '../src/index.js';
 import { ROOT, fullSlice, readRepo, slice } from './fixtures.js';
@@ -97,6 +97,32 @@ describe('chapters: prices and pay follow the record', () => {
     expect(() => compilePrices([raw[1], raw[0]])).toThrow(/in order/);
   });
 
+  it('new flats grow with the record\'s living space, and keep the last size known', () => {
+    for (const y of raw) if (y.living_space !== undefined) {
+      const id = `phase2.municipal.sez.living_space.${y.from.slice(0, 4)}`;
+      expect(y.claims.map((c) => c.id)).toContain(id);
+      expect(y.living_space, id).toBe(claims.get(id));
+    }
+    const P = fullSlice.params, at = (d: string) => newFlatM2({ ...run.final, date: parseYM(d) }, P);
+    expect(at('1979-06')).toBe(P.housing.m2_per_bed.state_flats);
+    expect(at('1984-01') / at('1980-01')).toBeCloseTo(9.35 / 6.6, 9);
+    expect(at('1991-12')).toBe(at('1984-01'));
+  });
+  it('a roomier flat adds floor but no more beds, and merging and saving keep both', () => {
+    const P = fullSlice.params, base = P.housing.m2_per_bed.state_flats;
+    const flats = run.final.blocks.flatMap((b) => b.cohorts).filter((c) => c.archetype === 'state_flats');
+    const made = flats.filter((c) => c.extraM2);
+    expect(made.length).toBeGreaterThan(0);
+    for (const c of made) {
+      expect(c.extraM2!).toBeGreaterThan(0);
+      expect(c.extraM2!).toBeLessThanOrEqual(c.m2 * (1 - 6.6 / 9.35) + 12);           // no flat is roomier than the newest; whole metres round once a start
+    }
+    for (const a of run.final.areas) {
+      const m2 = run.final.blocks.filter((b) => b.area === a.id).flatMap((b) => b.cohorts)
+        .filter((c) => c.archetype === 'state_flats' && c.stage === 'completed').reduce((n, c) => n + c.m2 - (c.extraM2 ?? 0), 0);
+      expect(flatBeds(run.final, a.id, P).beds, `area ${a.id}`).toBe(Math.floor(m2 / base));
+    }
+  });
   it('building follows the yearbook to 1985 and then the cost of living', () => {
     const raw = (parse(readRepo('content/slice/prices.yaml')) as { from: string; building: number }[]).filter((y) => y.building !== undefined);
     expect(raw[0]!.from).toBe('1984-01');
