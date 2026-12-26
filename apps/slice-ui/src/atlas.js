@@ -121,6 +121,7 @@ export function prepareAtlas(scene, slice, modern) {
     // Field strips stop where the city has closed in. The Land layer still marks the farmland.
     const around = cityAround(s), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5));
     const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c, s) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
+    const wetNow = rectPath(all.filter(c => cover(c) === 'water')), dryNow = rectPath(all.filter(c => cover(c) !== 'water'));
     const backdrop = new Path2D();
     backdrop.rect(-W, -W, 3 * W, 3 * W);
     backdrop.addPath(region);
@@ -429,6 +430,13 @@ export function prepareAtlas(scene, slice, modern) {
         g.globalAlpha = compare ? .72 : grid || land ? .77 : 1;
         fill(g, localWater, water);
         stroke(g, localWater, bank, .82 * px);
+        if (modern) {                            // the coast has moved: land over the old shallows, water where it is now
+            g.save();
+            g.clip(localWater);
+            fill(g, dryNow, paper);
+            g.restore();
+            fill(g, wetNow, water);
+        }
         for (let [color, extra] of [[bank, 1.35], [water, 0]])
             for (let [ri, r] of channels.entries()) {
                 let grad = g.createLinearGradient(...r.pts[0], ...r.pts.at(-1));
@@ -785,7 +793,7 @@ export function prepareAtlas(scene, slice, modern) {
         if (!compare) for (const g of slice.tick.gateways ?? [])
             if (g.requires && gatewayOpen(scene.state, g))
                 label(g.name, [g.cell % scene.state.grid.width + .5, Math.floor(g.cell / scene.state.grid.width) + .5], 1, 'port');
-        if (!compare && !wide) {
+        if (!compare && !wide && !modern) {
             const placed = new Set();
             for (const a of scene.zoneLabels)
                 if (!placed.has(a.name.zh) && label(a.name, [a.x, a.y], 0)) placed.add(a.name.zh);

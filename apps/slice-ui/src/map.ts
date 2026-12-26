@@ -125,7 +125,7 @@ export class SliceMap {
   analytic = false;
   private paint?: ReturnType<typeof prepareAtlas>;
   private nonFormable = new Map<number, 'village' | 'hill' | 'other'>();   // a zone cannot form here
-  private marked?: LandCover;
+  private marked?: LandCover | undefined;
   private overlay: HTMLCanvasElement | null = null;
   private scene: Scene | null = null;
   private pending = false;
@@ -146,15 +146,24 @@ export class SliceMap {
     private h: MapHandlers) {
     this.points = new PointInput(h);
     this.ctx = canvas.getContext('2d')!;
+    this.stand(slice);
     this.markGround(s);
     this.resize(); this.frame('basin');
     addEventListener('resize', () => { this.resize(); this.request(); });
     this.bind();
   }
+  /** Take the land from `slice` from now on. The next scene marks its ground. */
+  stand(slice: Slice, modern = false): void {
+    this.modern = modern;
+    this.slice = slice;
+    this.paint = undefined;
+    this.marked = undefined;
+    this.nonFormable.clear();
+  }
   /** Which cells no zone can use: again whenever water may be filled, or has been. */
   private markGround(s: GameState) {
     const lc = landNow(s, this.slice);
-    if (lc === this.marked) return;
+    if (lc && lc === this.marked) return;
     this.marked = lc;
     this.nonFormable.clear();
     if (lc) for (let c = 0; c < lc.classOf.length; c++) {

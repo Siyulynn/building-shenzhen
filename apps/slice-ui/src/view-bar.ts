@@ -7,7 +7,7 @@ import type { XY } from './tools.js';
 
 /** A suspended plan lives in this panel, not in the tooltip that follows the mouse. */
 export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boolean, focus: XY | null,
-  review: string | null, moving = false, crowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE): string {
+  review: string | null, moving = false, crowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE, modern = false): string {
   const t = (en: string, zh: string) => lang === 'zh' ? zh : en;
   const toggle = loading ? t('Cancel loading', '取消加载') : city ? t('2D plan', '二维规划') : t('3D city', '三维城市');
   const jump = focus ? `<button data-act="jump">${t('Locate', '定位')} ${focus.join(',')}</button>` : '';
@@ -33,7 +33,7 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     <div class="camera-pair"><button ${city || loading ? 'data-act="switchView" aria-keyshortcuts="V"' : 'disabled'} aria-pressed="${!city}">${loading ? toggle : '2D'}</button>
       <button ${city || loading ? 'disabled' : 'data-act="switchView" aria-keyshortcuts="V"'} aria-pressed="${city}">3D · V</button></div></div>
     ${zoom}
-    <div class="atlas-credit">${city ? '' : t('Water', '水域') + ' · USGS Landsat 3 MSS ⸱ '}Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</div>
+    <div class="atlas-credit">${city || modern ? '' : t('Water', '水域') + ' · USGS Landsat 3 MSS ⸱ '}Produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.${modern ? ' ⸱ © OpenStreetMap contributors (ODbL) · Overture Maps · Shi et al. 2023 (CC BY 4.0)' : ''}</div>
     ${status ? `<div role="status" class="atlas-status ${failed ? 'err' : 'city-note'}">${status}</div>` : ''}
     ${review === null ? legend : ''}
     ${review === null ? '' : `<section class="city-draft"><header><b>${t('Draft on hold', '草案已暂停')}</b>

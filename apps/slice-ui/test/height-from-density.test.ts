@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cellsOfRuns, developableCells, netLand, sumLand, zoneBuiltM2 } from '@sz/sim-core';
+import { cellsOfRuns, developableCells, netLand, runsOfCells, sumLand, zoneBuiltM2 } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN } from '@sz/spatial';
 import { deriveLiveCity, type LivePlot } from '../src/live-city.js';
 import { loadSlice } from '../src/load.js';
@@ -11,12 +11,14 @@ import { sceneOf } from '../src/scene.js';
 
 const slice = loadSlice();
 const load = (f: string) => sessionFromSave(slice, readFileSync(join(__dirname, f), 'utf8')).session;
-const modern = load('../public/modern/shenzhen-modern-100m-stress.json'), old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json');
+const modern = load('../public/city-2025/game-save.json'), old = load('../../../data/saves/shenzhen-1984-01-checkpoint.json');
 const { state } = modern, land = netLand(state, slice.startNetwork), served = new Set(cellsOfRuns(state.servicedLand, state.grid));
 const eligible = developableCells(state, { network: slice.startNetwork, buildable: slice.tick.buildable });
-/** Formed zones wholly inside one window, most cells first. */
+const roads = new Set([...state.roads, ...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)]), wide = state.grid.width;
+/** Zones cut down to their formed cells beside a road in one window, most cells first. */
 const zones = state.zones.filter(z => ['commercial', 'residential', 'industrial'].includes(z.use) && !z.protected).map(z => {
-  const cells = cellsOfRuns(z.runs, state.grid).filter(c => served.has(c)), xy = cells.map(c => cellFromIndex(c, state.grid));
+  const all = cellsOfRuns(z.runs, state.grid).filter(c => served.has(c) && eligible.get(z.id)?.includes(c) && [c - wide, c - 1, c, c + 1, c + wide].some(n => roads.has(n)));
+  const mid = cellFromIndex(all[Math.floor(all.length / 2)] ?? 0, state.grid), cells = all.filter(c => cellFromIndex(c, state.grid).every((v, i) => Math.abs(v - mid[i]!) <= 10)), xy = cells.map(c => cellFromIndex(c, state.grid));
   const at = [0, 1].map(i => Math.round((Math.min(...xy.map(p => p[i]!)) + Math.max(...xy.map(p => p[i]!))) / 2)) as [number, number];
   return { z, cells, at, fits: xy.every(p => Math.abs(p[0] - at[0]) <= 12 && Math.abs(p[1] - at[1]) <= 12) };
 }).filter(q => q.fits && q.cells.length > 5 && q.cells.every(c => eligible.get(q.z.id)?.includes(c))).sort((a, b) => b.cells.length - a.cells.length);
@@ -28,6 +30,8 @@ function draw(q: typeof zones[number], density: number) {
   const s = structuredClone(state), id = q.z.id;
   for (const b of s.blocks) b.cohorts = b.cohorts.filter(c => c.zone !== id);
   s.firms = s.firms.filter(f => f.zone !== id);
+  s.floor = [];
+  Object.assign(s.zones.find(z => z.id === id)!, { runs: runsOfCells(q.cells, wide), cellCount: q.cells.length });
   const m2 = Math.round(density * sumLand(q.cells, land));
   s.blocks[0]!.cohorts.push({ era: 0, use: 'housing', archetype: 'commercial_housing', m2, stage: 'completed', legality: 'permitted', zone: id, builder: 'private' } as never);
   expect(zoneBuiltM2(s, id)).toBe(m2);

@@ -51,7 +51,7 @@ it('joins the same cells in the rules and in the drawing', () => {
 });
 
 it('lines the modern roads with buildings that stay in their cell and off the pavement', () => {
-  const { session } = sessionFromSave(slice, readFileSync(join(__dirname, '../public/modern/shenzhen-modern-100m-stress.json'), 'utf8'));
+  const { session } = sessionFromSave(slice, readFileSync(join(__dirname, '../public/city-2025/game-save.json'), 'utf8'));
   const scene = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 378, y: 376 }, plan: null });
   const roads = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...scene.roads]);
   const city = deriveLiveCity(scene, slice, [378, 376]), beside = city.plots.filter(p => roads.has(p.cell));

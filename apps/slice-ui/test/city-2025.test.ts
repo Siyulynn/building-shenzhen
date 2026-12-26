@@ -1,13 +1,14 @@
 /**
  * The 2025 city (docs/design/systems/city-2025.md): its files read back and build, its landmarks stand on their buildings,
- * its limits hold for the start of the game, and the 100 m comparison city still loads into the engine.
+ * its limits hold for the start of the game, and the city in the game's own style is built from them.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInitialState } from '@sz/sim-core';
+import { createInitialState, landCoverAt, zoneBuiltM2, type LandCoverContent } from '@sz/sim-core';
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { limits2025 } from '../../cli/src/limits2025.js';
+import { build2025Game, GAME_GROUND, GAME_SAVE } from '../../cli/src/save2025.js';
 import { ROOT } from '../../cli/src/slice.js';
 import { contains, readDistrict, readGround, readRoads, readRuns, readShapes, type BaseFile, type CityIndex, type DistrictFile } from '../src/city-2025/data.js';
 import { buildLandmarks, LANDMARKS, replaced } from '../src/city-2025/landmarks.js';
@@ -15,6 +16,7 @@ import { PLACES, TAGS } from '../src/city-2025/places.js';
 import { areaOf, buildDistrict, buildRoads, facade, thin } from '../src/city-2025/scene.js';
 import { loadSlice } from '../src/load.js';
 import { deriveLiveCity } from '../src/live-city.js';
+import { modernSlice } from '../src/modern-slice.js';
 import { sessionFromSave } from '../src/saves.js';
 import { sceneOf } from '../src/scene.js';
 
@@ -93,21 +95,43 @@ describe('the 2025 city', () => {
     for (const r of rows) { expect(r.over).toEqual([]); expect(r.builtMax).toBeGreaterThan(100); }
   });
 
-  it('loads the rasterized 100 m comparison save directly into the existing engine and derives 3D plots', () => {
-    const text = readFileSync(join(ROOT, 'apps/slice-ui/public/modern', 'shenzhen-modern-100m-stress.json'), 'utf8');
-    const { session, contentMatches } = sessionFromSave(slice, text);
+  describe("in the game's own style", () => {
+    const text = readFileSync(GAME_SAVE, 'utf8'), { session, contentMatches } = sessionFromSave(slice, text);
+    const land = modernSlice(slice, JSON.parse(readFileSync(GAME_GROUND, 'utf8')) as LandCoverContent), { state } = session;
 
-    expect(contentMatches).toBe(true);
-    expect(session.mode).toBe('over');
-    expect(session.state.roads.length).toBeGreaterThan(1000);
-    expect(session.state.zones.length).toBeGreaterThan(20);
-    const totalCohorts = session.state.blocks.reduce((sum, b) => sum + b.cohorts.length, 0);
-    expect(totalCohorts).toBeGreaterThan(30);
+    it('is what the script makes from the 2025 files', () => {
+      const made = build2025Game();
+      expect(made.ground + '\n').toBe(readFileSync(GAME_GROUND, 'utf8'));
+      expect(JSON.parse(JSON.parse(made.save).sim).body).toEqual(JSON.parse(JSON.parse(text).sim).body);
+      expect(made.tally.stranded).toBeLessThan(.03 * made.tally.formed);
+    }, 30_000);
 
-    // Derive live 3D plots at KK100/Caiwuwei and Luohu Station
-    const scKk = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 378, y: 376 }, plan: null });
-    expect(deriveLiveCity(scKk, slice, [378, 376]).plots.length).toBeGreaterThan(40);
-    const scLh = sceneOf(session, slice, { layer: 'areas', guide: false, selected: { x: 387, y: 381 }, plan: null });
-    expect(deriveLiveCity(scLh, slice, [387, 381]).plots.length).toBeGreaterThan(40);
+    it('is a finished city on every area, with each zone\'s floor recorded by hectare', () => {
+      expect(contentMatches).toBe(true);
+      expect(session.mode).toBe('over');
+      for (const a of state.areas) {
+        expect(a.access).toBe('playable');
+        expect(state.zones.some((z) => z.area === a.id && z.use === 'residential')).toBe(true);
+      }
+      const floor = new Map<number, number>();
+      for (const r of state.floor!) floor.set(r.zone, (floor.get(r.zone) ?? 0) + r.m2);
+      for (const z of state.zones) if (!z.protected) expect(floor.get(z.id)).toBe(zoneBuiltM2(state, z.id));
+    });
+
+    it('builds on the filled-in coast without touching the campaign\'s land', () => {
+      const cells = state.areas.find((a) => a.id === 12)!.cells;
+      const filled = [...cells].filter((c) => landCoverAt(slice.tick.landcover!, c) === 'water' && landCoverAt(land.tick.landcover!, c) === 'lowland_farm');
+      expect(filled.length).toBeGreaterThan(500);
+      expect(loadSlice().tick.landcover!.classOf).toEqual(slice.tick.landcover!.classOf);
+    });
+
+    it('draws towers at Futian, Houhai, Shekou and Caiwuwei', () => {
+      for (const [x, y] of [[322, 386], [205, 400], [177, 436], [378, 376]] as const) {
+        const scene = sceneOf(session, land, { layer: 'areas', guide: false, selected: { x, y }, plan: null });
+        const { plots } = deriveLiveCity(scene, land, [x, y]);
+        expect(plots.length).toBeGreaterThan(500);
+        expect(plots.filter((p) => p.tower).length).toBeGreaterThan(50);
+      }
+    });
   });
 });
