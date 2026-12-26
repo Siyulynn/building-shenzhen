@@ -13,6 +13,7 @@ import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import { renderComparison } from './comparison.js';
+import { FACILITY_MARK } from './facility-marks.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
@@ -274,6 +275,8 @@ export function renderOverlaySelect(v: View): string {
       <div><i class="sw works"></i>${t(S.STAGE.building!)}</div>
       <div><i class="sw queue-mark"></i>${t(S.ORDER_STAGE.queued!)}</div>
       <div><i class="sw railway"></i>${tr('Railway', '铁路')}</div>
+      <b>${t(S.STRUCTURE.facility!)}</b>${Object.entries(FACILITY_MARK).map(([k, m]) =>
+        `<div><svg class="facility-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="${m.color}" fill-rule="evenodd" d="${m.sign}"/></svg>${t(S.FACILITY[k]!)}</div>`).join('')}
       ${['track','street','avenue'].map(k => `<div><i class="sw ${k}"></i>${t(S.ROAD_CLASS[k]!)}</div>`).join('')}
     <details class="key"><summary>${t(S.T.areasLegend)} (${status.length + s.areas.filter((a) => a.access !== 'playable').length})</summary>${areas}${cardOnly}</details>
     <details class="key"><summary>${t(S.T.temporaryAlignments)}</summary><div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${v.slice.startNetwork.routes.map((r) =>

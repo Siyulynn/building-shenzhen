@@ -1,5 +1,6 @@
 /** Planning atlas and campaign interaction ink share one pan/zoom transform. */
 import {prepareAtlas, type Subject} from './atlas.js';
+import { FACILITY_MARK } from './facility-marks.js';
 import { isFormable, landCoverAt, openingProtectedCells, type GameState, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, pickPlan, type GridSize, type Pair } from '@sz/spatial';
 import type { L } from './strings.js';
@@ -74,7 +75,7 @@ export interface Scene {
   roads: readonly number[];                // built road cells (start roads draw as their routes)
   building: readonly { cell: number; bridge: boolean }[];   // live road orders' unbuilt path cells
   bridges: ReadonlySet<number>;            // built road cells off the buildable layer
-  structures: readonly { cell: number; kind: string; built: boolean }[];
+  structures: readonly { cell: number; kind: string; built: boolean; facility?: string }[];
   queued: readonly number[];               // cells this turn's queue would touch, drawn dashed
   preview: { cells: readonly number[]; ok: boolean } | null;
   review?: ReviewInk | null;
@@ -437,6 +438,23 @@ export class SliceMap {
     ctx.save();
     for (const s of sc.structures) {
       const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(.7, 5 * px);
+      const mark = s.kind === 'facility' ? FACILITY_MARK[s.facility ?? ''] : undefined;
+      if (mark) {
+        // a public building: a paper plate with its own sign, plain colour once too small to read
+        const readable = size / px >= 11;
+        ctx.lineWidth = Math.max(px, .05); ctx.strokeStyle = mark.color;
+        ctx.fillStyle = !s.built || readable ? '#fffaf0' : mark.color;
+        ctx.setLineDash(s.built ? [] : [3 * px, 2 * px]);
+        ctx.fillRect(x - size / 2, y - size / 2, size, size); ctx.strokeRect(x - size / 2, y - size / 2, size, size);
+        ctx.setLineDash([]);
+        if (readable) {
+          ctx.save();
+          ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);
+          ctx.fillStyle = mark.color; ctx.fill(new Path2D(mark.sign), 'evenodd');
+          ctx.restore();
+        }
+        continue;
+      }
       ctx.fillStyle = color[s.kind] ?? '#fff';
       if (s.built) ctx.fillRect(x - size / 2, y - size / 2, size, size);
       else { ctx.strokeStyle = color[s.kind] ?? '#fff'; ctx.lineWidth = Math.max(px, .05); ctx.strokeRect(x - size / 2, y - size / 2, size, size); }

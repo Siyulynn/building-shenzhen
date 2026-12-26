@@ -255,6 +255,8 @@ export const HISTORICAL_PLAN: MapPlan = Object.freeze<MapPlan>({
 const SECOND_CHAPTER = 21;
 /** The first turn of the third chapter (chapters.md §10). */
 const THIRD_CHAPTER = 36;
+/** The zone had 14 hospitals for 599,600 people at the end of the second chapter (phase2.health.sez.hospitals, phase2.pop.sez.total). */
+const PEOPLE_PER_HOSPITAL = 43_000;
 /**
  * The historical player's second plan: it finishes the design map's zones, then opens factory and housing land in
  * Sungang, Luohu, Huangbeiling and the town's edge as the last block fills. Three servicing fronts, led by the room left,
@@ -274,8 +276,8 @@ const HISTORICAL_LATER: MapPlan = {
   // the last street opens area 4's north side to the family zone there
   roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
-  utilities: { headroom_jobs: 400, max_sources: 16, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
-  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3,
+  utilities: { headroom_jobs: 400, max_sources: 40, delivery_fronts: 3, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
+  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3, school_plan: { target: 0.8, parallel: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
 };
 /**
@@ -305,7 +307,7 @@ const HISTORICAL_THIRD: MapPlan = {
   upgrades: [...DESIGN_AVENUES, ...FUTIAN_AVENUES, { path: [[332, 380], [332, 390]], class: 'avenue' }, { path: HUANGGANG_ROAD, class: 'avenue' }],
   crossing: { template: 'project.wenjindu_bridge', from_turn: 36 },
   room_ahead_m2: 100_000, services_at_once: 4,
-  facilities_by_need: 3, school_plan: { target: 0.8, parallel: 3 },
+  facilities_by_need: 3, school_plan: { target: 0.8, parallel: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   utilities: { ...HISTORICAL_LATER.utilities, delivery_fronts: 4, import_kw: 6000, max_sources: 60, max_stations: 5, station_headroom_kw: 10_000 },
 };
 const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_LATER, then: { from_turn: THIRD_CHAPTER, plan: HISTORICAL_THIRD } };
