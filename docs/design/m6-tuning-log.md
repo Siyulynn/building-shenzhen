@@ -1914,3 +1914,28 @@ The average gap over all rows falls from 15.3 to 13.3 on seed 1 and from 15.2 to
 **Tried and dropped.** 14% a year, close to the record's 13%, brought too many families by 1983. Keeping back four schools' price from 1988 with eight under way gave seed 1 a Futian with no factory land at all. Ten schools at once in 1986 took spending to 1.29 of income.
 
 **Still off.** 1984 is the worst year, 45% short. The record opened 16 schools between 1979 and 1983; the script builds one. More would need money the 1983 city doesn't have.
+
+## A budget for each quarter's orders (2026-12-26)
+
+**What was wrong.** In 1988 the scripted city spent 1.76 times its revenue. It built works for ¥27.6M and paid ¥7.4M for farmland, on ¥35.4M of revenue, and drew ¥21.3M from the bank. When Futian opened the script ordered as much as the bank would lend, all in two quarters. Its `credit_share` didn't hold it back: that sets the least it borrows, and any shortfall is borrowed too.
+
+**Changes, historical script from January 1988.** `works_share: 0.4`: one quarter's orders cost at most 40% of a quarter's revenue, from the city's money and the bank's together. The second Wenjindu bridge costs more than that, so it is paid outside the budget, and is ordered from July 1988 instead of January. Nothing before 1988 changes, and no rule of the game does.
+
+`npm run drift`, historical script, seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Spending over revenue, 1988 | 76% | 176% | 131% |
+| Spending over revenue, 1989 | 76% | 116% | 126% |
+| Spending over revenue, 1990 | 91% | 107% | 116% |
+| Spending over revenue, 1991 | 89% | 115% | 122% |
+| Pupils per 100 registered residents, 1988 | 21.8 | 17.5 | 16.2 |
+| Pupils per 100 registered residents, 1991 | 21.0 | 17.5 | 17.7 |
+| People, 1979 = 100, 1991 | 1,678 | 1,679 | 1,665 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,140 | ¥12,246 |
+
+1988 is 130% to 136% on the six seeds that finish. The average gap over all rows is 13.2 on seed 1 (13.3 before) and 13.4 on seed 4 (13.4). Spread over four years, the row is about as far from the record as it was; the spike is what is gone.
+
+**Tried and dropped.** 30% cut the 1991 city by about 11%. 45% with the bridge inside the budget never built the bridge. 35% cost people and gave nothing more in 1991.
+
+**Still off.** Every year from 1984 to 1991 stays 20 to 75% above the record. Part of that may be how it is counted. The game counts works paid with a bank loan when they are built, and the repayments again later. Leaving out the loan-paid works, 1988 is 106% and 1991 110%. Whether the yearbook's budget spending includes such works has not been checked, so the measure is unchanged.

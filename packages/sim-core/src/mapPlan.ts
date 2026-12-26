@@ -96,6 +96,8 @@ export interface MapPlan {
   school_plan?: { target: number; parallel: number; more?: { from_turn: number; parallel: number }; set_aside?: number };
   /** zoning-and-redevelopment §3.4: from a turn on, one lot goes to auction each quarter, while fewer than this share of auctions would fail. */
   land_sales?: { from_turn: number; max_fail: number };
+  /** The orders of one quarter together cost at most this share of a quarter's revenue, from the city's money and the bank's. A crossing project is outside it. Absent: as much as both allow. */
+  works_share?: number;
   /** A second bridge or another crossing project, committed once from a turn on when the money is there. */
   crossing?: { template: string; from_turn: number };
   /** Pool teams kept under contract while money for projects covers a year of their cost. */
@@ -454,6 +456,16 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   // applied before the action it pays for.
   let credit = tick.fiscal ? constructionCreditRoom(s, p, tick.fiscal) : 0;
   const share = Math.max(0, Math.min(1, plan.credit_share ?? 0));
+  const spare = { money: 0, credit: 0 };                 // beyond the quarter's budget: only a crossing project may take it
+  if (plan.works_share !== undefined) {
+    const all = { money, credit };
+    // a budget for the quarter's orders, own money first: without it a plan orders as much as the bank will lend
+    const budget = plan.works_share * s.history.revenue.slice(-12).reduce((n, x) => n + x, 0) / 4;
+    credit = Math.min(credit, budget);
+    money = Math.min(money, budget - Math.min(credit, share * budget));
+    credit = Math.min(credit, Math.max(0, budget - Math.max(0, money)));
+    spare.money = all.money - money; spare.credit = all.credit - credit;
+  }
   const live = s.worksOrders.filter(liveOrder);
   // keep the plan's road corridors free for the roads (a source must not take a cell a later plan road needs)
   const used = new Set<number>(plan.roads.flatMap((r) => pathCells(w, r) ?? []));   // cells this turn's works leave free
@@ -845,7 +857,10 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   const X = plan.crossing, xt = X && tick.fiscal?.projects.find((t) => t.id === X.template);
   if (X && xt?.area !== undefined && s.turn >= X.from_turn && !s.fiscal.projects.some((x) => x.template === X.template)) {
     const a: PlayerAction = { type: 'commit_project', template: X.template, area: xt.area };
+    // it costs more than a quarter's budget, so it is paid outside it
+    money += spare.money; credit += spare.credit;
     if (gateAllows(s, tick, a)) out.push(...spend(p.projects[X.template]!.budget!, a));
+    money -= spare.money; credit -= spare.credit;
   }
 
   // 5. pool teams
