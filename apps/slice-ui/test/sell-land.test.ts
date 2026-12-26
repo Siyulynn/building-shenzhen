@@ -1,6 +1,6 @@
 /** zoning-and-redevelopment.md §3.4 as the player meets it: the lesson, the three cards, a lot marked by hand and the result. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { cellsOfRuns, cloneState, saleCells, suggestLot, type GameState } from '@sz/sim-core';
+import { addServicedLand, cellsOfRuns, cloneState, saleCells, suggestLot, type GameState } from '@sz/sim-core';
 import { loadSlice, play } from '../../cli/src/slice.js';
 import { cityContent } from '../src/change-block.js';
 import { newSession, type Session } from '../src/controller.js';
@@ -16,6 +16,8 @@ beforeAll(() => {
   const state = play(slice, { policy: 'historical_prologue', seed: 1, quarters: 36 }).final;
   base = { ...newSession(slice), state };
   const w = cityContent(slice);
+  // the script leaves no homes to sell by then: make its housing land ready in full, as a player could
+  for (const z of state.zones) if (z.use === 'residential') addServicedLand(state, z.runs);
   const most = (use: string) => state.zones.filter((z) => z.use === use)
     .sort((a, b) => suggestLot(state, b, w, 2).length - suggestLot(state, a, w, 2).length || saleCells(state, b, w).length - saleCells(state, a, w).length)[0]!.id;
   shops = most('commercial'); homes = most('residential');
@@ -72,13 +74,13 @@ describe('selling land', () => {
   });
 
   it('takes a lot marked by hand, up to five hectares of land that can be sold', () => {
-    const W = base.state.grid.width, z = base.state.zones.find((q) => q.id === shops)!, free = saleCells(base.state, z, cityContent(slice));
+    const W = base.state.grid.width, z = base.state.zones.find((q) => q.id === homes)!, free = saleCells(base.state, z, cityContent(slice));
     const at = (c: number): [number, number] => [c % W, Math.floor(c / W)];
-    const one = markLot(base, shops, [], at(free[0]!), at(free[0]!));
+    const one = markLot(base, homes, [], at(free[0]!), at(free[0]!));
     expect('runs' in one && cellsOfRuns(one.runs, base.state.grid)).toEqual([free[0]]);
     const all = free.map(at), xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
-    expect(markLot(base, shops, [], [Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)])).toEqual({ what: S.VALIDATION_ERROR.lot_too_big });
-    expect(markLot(base, shops, [], [0, 0], [1, 1])).toEqual({ what: S.SALE.notHere });
+    expect(markLot(base, homes, [], [Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)])).toEqual({ what: S.VALIDATION_ERROR.lot_too_big });
+    expect(markLot(base, homes, [], [0, 0], [1, 1])).toEqual({ what: S.SALE.notHere });
   });
 
   it('reports a sale and an auction nobody came to in the briefing and on the block', () => {
