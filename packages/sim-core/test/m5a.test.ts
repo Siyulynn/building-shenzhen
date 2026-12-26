@@ -109,7 +109,7 @@ describe('M5a: the guaranteed first contract', () => {
   trigger: { prologue_turn: 1 }
   effects:
 `;
-    const compile = (effects: string) => compileEvents(parse(base + effects), params, investors, fiscal, slice.tick.landmarks);
+    const compile = (effects: string) => compileEvents(parse(base + effects), params, investors, fiscal, slice.tick.landmarks, slice.tick.neighbours);
     expect(compile('    - { kind: offer, archetype: investor.hk_processing, interrupting: true }\n')[0]!.effects[0])
       .toMatchObject({ kind: 'offer', interrupting: true });
     expect(() => compile('    - { kind: offer, archetype: investor.hk_processing, interrupting: "yes" }\n'))
@@ -118,7 +118,7 @@ describe('M5a: the guaranteed first contract', () => {
   });
 
   it('pauses after April, saves and resumes the same quarter, and replays without a duplicate contract', () => {
-    expect(SAVE_VERSION).toBe(18);
+    expect(SAVE_VERSION).toBe(19);
     const rng = new Rng(1);
     const q0 = runQuarter(initial(), [], rng, STEPS);
     if (q0.status !== 'turn_end') throw new Error(q0.status);
@@ -131,7 +131,7 @@ describe('M5a: the guaranteed first contract', () => {
     expect(card.options).toContain('accept:premises:1');
 
     const saved = saveGame(q1.state, rng, content);
-    expect(saved.header.version).toBe(18);
+    expect(saved.header.version).toBe(19);
     const loaded = loadGame(saveFromJson(saveToJson(saved)));
     expect(loaded.state).toEqual(q1.state);
     const resumed = runQuarter(loaded.state, [{ type: 'answer_card', instance: card.id, option: 'accept:premises:1' }],
@@ -203,7 +203,7 @@ describe('M5a: the SEZ chain', () => {
   it('reads its date from content: moving the record moves the chain, with no code change', () => {
     const raw = parse(readFileSync(join(ROOT, 'content/slice/events.yaml'), 'utf8')) as Record<string, any>[];
     raw.find((e) => e.id === 'event.sez_established')!.trigger = { date: '1980-11' };
-    const moved = compileEvents(raw, params, investors, fiscal, slice.tick.landmarks);
+    const moved = compileEvents(raw, params, investors, fiscal, slice.tick.landmarks, slice.tick.neighbours);
     const r = go(initial(), monthOf('1980-11') + 1, { steps: stepsFor(params, { events: moved }), answer: declineInvestors });
     const fired = r.state.events.fired.find((f) => f.id === 'event.sez_established')!;
     expect(fired.date).toBe(ym('1980-11'));

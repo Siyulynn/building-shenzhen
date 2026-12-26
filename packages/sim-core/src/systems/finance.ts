@@ -104,8 +104,9 @@ export function finance(p: SliceParams, fc: FiscalContent) {
     const fee = landFeeRate(r, s.date);
     if (fee > 0) {
       let land = 0;
+      const others = new Set(s.zones.flatMap((z) => (z.owner ? [z.id] : [])));   // semi-independent-zones.md §2: its land income is its own
       for (const f of s.firms) {
-        if (f.zone !== undefined) land += ((f.floorM2 + f.dormM2) / p.industry.max_far) * (f.terms?.landFeeFactor ?? 1);
+        if (f.zone !== undefined && !others.has(f.zone)) land += ((f.floorM2 + f.dormM2) / p.industry.max_far) * (f.terms?.landFeeFactor ?? 1);
       }
       // R4 (§5.11): private shops and work-unit dormitories on zone land pay the fee as firms do
       for (const b of s.blocks) for (const c of b.cohorts) {

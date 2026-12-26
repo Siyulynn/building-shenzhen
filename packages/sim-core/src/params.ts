@@ -126,6 +126,7 @@ export interface SliceParams {
   gdp: { base_va_per_job_month: Record<Sector, number>; follows_wages?: boolean;
     pay_share: Record<Sector, number>; firm_reference: Record<'factory' | 'services', number> };   // follows_wages: a job's value rises with its sector's wage (phase1-slice §5.14)
   works?: WorksParams;                   // R2 (buildings-and-construction §13.2): absent = no works actions
+  neighbours?: Record<string, NeighbourParams>;   // semi-independent-zones.md §4: by content id; absent = none
   land_sale?: LandSaleParams;            // zoning-and-redevelopment §3.4: absent = land can't be sold
   growth?: GrowthParams;                 // R3 (buildings-and-construction §13.3): absent = no organic growth
   power: { consumption: { hours_month: number; firm_load_factor: number; kwh_person_month: number; kwh_job_month: number } };
@@ -314,6 +315,22 @@ function validateStream(I: OrganicStream, w: string, p: SliceParams): void {
   if ((I.zone_use === 'commercial') !== (sector === 'services')) {
     throw new Error(`params: ${w}: a services ownership builds on commercial zones, a factory one on industrial zones`);
   }
+}
+
+/** How fast somebody else's land builds itself (semi-independent-zones.md §4). */
+export interface NeighbourParams {
+  start_months: number; public_road_months: number; public_road_pace: number; street_cells_month: number; prepare_cells_month: number;
+  factories: OrganicStream;
+  homes: { m2_month: number; min_m2: number; build_months: number; empty_beds: number };
+  visitors: { per_month: number; backed: number; jobs_per_1000: number };
+}
+function validateNeighbour(N: NeighbourParams, w: string, p: SliceParams): void {
+  const whole = (n: unknown, min: number) => Number.isInteger(n) && (n as number) >= min;
+  if (!whole(N.start_months, 0) || !whole(N.public_road_months, 0)) throw new Error(`params: ${w} needs whole start_months and public_road_months`);
+  if (!(N.public_road_pace > 0) || !(N.street_cells_month >= 0) || !(N.prepare_cells_month >= 0)) throw new Error(`params: ${w}: a pace is a positive number`);
+  validateStream(N.factories, `${w}.factories`, p);
+  if (!(N.homes?.m2_month >= 0) || !(N.homes.min_m2 > 0) || !whole(N.homes.build_months, 1) || !(N.homes.empty_beds >= 0)) throw new Error(`params: ${w}.homes`);
+  if (!(N.visitors?.per_month >= 0) || !(N.visitors.backed >= 1) || !(N.visitors.jobs_per_1000 >= 0)) throw new Error(`params: ${w}.visitors`);
 }
 
 function validateLandSale(L: LandSaleParams): void {
@@ -781,6 +798,7 @@ export function validateParams(raw: unknown): SliceParams {
     }
   }
   if (p.growth !== undefined) validateGrowthParams(p.growth, p);
+  for (const [k, n] of Object.entries(p.neighbours ?? {})) validateNeighbour(n, `neighbours.${k}`, p);
   if (p.land_sale !== undefined) validateLandSale(p.land_sale);
   if (p.trade !== undefined) {
     const c = p.trade.customs;

@@ -7,6 +7,7 @@
 import { buildableNow } from './fill.js';
 import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
+import { neighbourGround, neighbourPace, visitors, type Neighbour } from './neighbours.js';
 import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type OfficeParams, type OrganicStream, type SliceParams } from './params.js';
 import { modifierFactor } from './modifiers.js';
 import { largestRemainder } from './round.js';
@@ -115,10 +116,15 @@ export function inducedServiceJobs(s: GameState, p: SliceParams): Map<number, nu
   // alone does not invent service jobs; real spending above the start's reference still does
   const scale = p.labour.wage_start.services > 0 ? Math.max(0.01, s.labour.wage.services / p.labour.wage_start.services) : 1;
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
+  const guests = new Map<number, number>();            // semi-independent-zones.md §4: visitors' money, where their park is
+  for (const n of s.neighbours ?? []) {
+    const jobs = visitors(s, p, n).jobs, area = jobs ? s.zones.find((z) => z.owner === n.id)?.area : undefined;
+    if (area !== undefined) guests.set(area, (guests.get(area) ?? 0) + jobs);
+  }
   const jobsFrom = (yuan: number, by: ReadonlyMap<number, number>) => {
     const jobs = Math.floor(yuan / (G.services.spend_per_job_month * scale) + 1e-9);
     const split = largestRemainder(jobs, areas.map((a) => Math.max(0, by.get(a) ?? 0)));
-    return new Map(areas.map((a, i) => [a, split[i]!]));
+    return new Map(areas.map((a, i) => [a, split[i]! + (guests.get(a) ?? 0)]));
   };
   // needs-and-mood §17: what people really spent last month, as far as it stays in the city
   if (p.feedback) {
@@ -225,13 +231,13 @@ function startSoldFirst(ctx: TickContext, zones: { z: Zone; room: number }[], m2
  * industrial zone with the most room that its area could supply. `bank` names the stream's carry in `s.growth`.
  */
 function organicFirms(ctx: TickContext, p: SliceParams, g: GrowthContent, I: OrganicStream,
-  bank: 'carry' | 'collectiveCarry' | 'commercialCarry', room: (z: Zone) => number, quota = 1): void {
-  const s = ctx.state;
+  bank: 'carry' | 'collectiveCarry' | 'commercialCarry' | Neighbour, room: (z: Zone) => number, quota = 1): void {
+  const s = ctx.state, by = typeof bank === 'string' ? undefined : bank;   // a neighbour's stream keeps to its own blocks
   const factor = I.regime_factor[s.fiscal.regime] ?? I.regime_factor.default!;
   // R10c: the SEZ's first priority steers a stream that names priority factors
   const PF = I.priority_factor;
   const priority = PF ? (s.sez.priority !== undefined ? PF[s.sez.priority] : undefined) ?? PF.default! : 1;
-  let carry = (s.growth[bank] ?? 0) + I.floor_m2_per_month * p.industry.order_index * orderFactor(s) * factor * priority
+  let carry = (typeof bank === 'string' ? s.growth[bank] ?? 0 : bank.bank.factories) + I.floor_m2_per_month * p.industry.order_index * orderFactor(s) * factor * priority
     * quota * modifierFactor(s, 'firm_demand');                                               // R10d (§5.13): the import quota setting's demand factor
   const use = I.zone_use ?? 'industrial';
   let reached: Set<number> | undefined | null = I.gateway_reach ? null : undefined;   // null: not computed yet
@@ -249,7 +255,7 @@ function organicFirms(ctx: TickContext, p: SliceParams, g: GrowthContent, I: Org
     let best: Zone | undefined, bestRoom = 0;
     if (reached === null && s.zones.some((z) => z.use === use)) reached = gatewayAreas(s, g);
     for (const z of s.zones) {
-      if (z.use !== use || z.sale || (reached && !reached.has(z.area))) continue;
+      if (z.use !== use || z.owner !== by?.id || z.sale || (reached && !reached.has(z.area))) continue;
       if (I.max_backlog_m2 !== undefined && (backlog.get(z.id) ?? 0) > I.max_backlog_m2) continue;
       const r = room(z);
       // a builder puts up no factory its area could not supply: every firm there open, this one too
@@ -262,11 +268,14 @@ function organicFirms(ctx: TickContext, p: SliceParams, g: GrowthContent, I: Org
     if (!best) { carry = offer.floorM2; break; }
     const f = createFirm(s, p, offer, { premises: 'new_factory', area: best.area, zone: best.id });
     f.origin = 'organic';
+    // its own crews build it, not the city's pool (projects.ts, pooledCohort)
+    if (by) for (const c of s.blocks.find((b) => b.area === best!.area)!.cohorts) if (c.firm === f.id) c.builder = 'organisation';
     backlog.set(best.id, (backlog.get(best.id) ?? 0) + need);   // its own floor is now under construction
     carry -= offer.floorM2;
     ctx.events.push({ step: 'construction', kind: 'organic_firm', detail: { firm: f.id, zone: best.id, area: best.area } });
   }
-  s.growth[bank] = Math.round(carry * 1e6) / 1e6;
+  carry = Math.round(carry * 1e6) / 1e6;
+  if (typeof bank === 'string') s.growth[bank] = carry; else bank.bank.factories = carry;
 }
 
 /**
@@ -302,7 +311,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   const induced = inducedServiceJobs(s, p);
   const target = commercialTargetM2(induced, G);
   const shopStock = s.blocks.reduce((n, b) => n + sumM2(b, (c) => building(c) && isPrivateShop(c)), 0);
-  const shopZones = s.zones.filter((z) => z.use === 'commercial' && z.sale !== 'offered').map((z) => ({ z, room: room(z) })).filter((x) => x.room > 0);
+  const shopZones = s.zones.filter((z) => z.use === 'commercial' && !z.owner && z.sale !== 'offered').map((z) => ({ z, room: room(z) })).filter((x) => x.room > 0);
   const shopRoom = shopZones.reduce((n, x) => n + x.room, 0);
   const shops = Math.floor(Math.min(Math.max(0, target - shopStock) * G.response, shopRoom));
   if (shops > 0) startSoldFirst(ctx, shopZones, shops, 'shop_market', 'private', G.build_months);
@@ -312,7 +321,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   for (const m of s.housing) {
     // demand crowding (phase1-slice §5.11): the occupants and last month's turned-away arrivals
     if ((m.occupants.rental + m.turnedAway) / Math.max(1, m.beds.rental) < G.residential.min_crowding) continue;
-    const zones = s.zones.filter((z) => z.use === 'residential' && z.housing !== 'family' && !z.sale && z.area === m.area).map((z) => ({ z, room: room(z) }))
+    const zones = s.zones.filter((z) => z.use === 'residential' && z.housing !== 'family' && !z.owner && !z.sale && z.area === m.area).map((z) => ({ z, room: room(z) }))
       .filter((x) => x.room > 0);
     if (!zones.length) continue;
     const b = s.blocks.find((x) => x.area === m.area);
@@ -325,6 +334,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   developerFlats(ctx, p, g, room);
   cityFlats(ctx, p, g, room);
   organisationFlats(ctx, p, room);
+  neighbourFloor(ctx, p, g);
 
   // 4. village shops: informal floor where the spenders live, under the village cap and the M2 legality rule
   const vb = p.village_build;
@@ -364,7 +374,7 @@ function offices(ctx: TickContext, p: SliceParams, O: OfficeParams, room: (z: Zo
   const wanted = Math.min((s.growth.officeM2 ?? 0) + month, month * O.waiting_months);
   const standing = new Map<number, number>();
   for (const b of s.blocks) for (const c of b.cohorts) if (c.archetype === 'office' && c.zone !== undefined) standing.set(c.zone, (standing.get(c.zone) ?? 0) + c.m2);
-  const zones = s.zones.filter((z) => (z.use === 'commercial' && z.sale !== 'offered') || z.use === 'industrial').map((z) => {
+  const zones = s.zones.filter((z) => !z.owner && ((z.use === 'commercial' && z.sale !== 'offered') || z.use === 'industrial')).map((z) => {
     return { z, room: Math.floor(Math.min(room(z), officeCapM2(z, land.get(z.id) ?? 0, G) - (standing.get(z.id) ?? 0))) };
   }).filter((x) => x.room > 0);
   const m2 = Math.min(Math.floor(wanted), zones.reduce((n, x) => n + x.room, 0));
@@ -423,7 +433,7 @@ function developerFlats(ctx: TickContext, p: SliceParams, g: GrowthContent, room
 }
 
 const familyZones = (s: GameState, room: (z: Zone) => number, sold = false) => s.zones
-  .filter((z) => z.use === 'residential' && z.housing === 'family' && (sold ? z.sale === 'sold' : !z.sale) && s.blocks.some((b) => b.area === z.area))
+  .filter((z) => z.use === 'residential' && z.housing === 'family' && !z.owner && (sold ? z.sale === 'sold' : !z.sale) && s.blocks.some((b) => b.area === z.area))
   .map((z) => ({ z, room: room(z) })).filter((x) => x.room > 0);
 
 /**
@@ -436,10 +446,49 @@ function organisationFlats(ctx: TickContext, p: SliceParams, room: (z: Zone) => 
   const zones = familyZones(s, room);
   if (!zones.length) return;
   const perBed = p.housing.m2_per_bed.state_flats, people = organisationPeople(waiting, p);
-  const building = s.blocks.reduce((n, b) => n + sumM2(b, (c) => c.stage === 'under_construction' && c.builder === 'organisation' && c.archetype === 'state_flats'), 0);
+  const others = new Set(s.zones.flatMap((z) => (z.owner ? [z.id] : [])));      // a neighbour's flats are not theirs
+  const building = s.blocks.reduce((n, b) => n + sumM2(b, (c) => c.stage === 'under_construction' && c.builder === 'organisation' && c.archetype === 'state_flats' && !others.has(c.zone!)), 0);
   const missing = Math.max(0, (people.urban_resident + people.skilled) * perBed - building);
   const m2 = Math.floor(Math.min(missing * O.flats_response, zones.reduce((n, x) => n + x.room, 0)));
   if (m2 >= perBed) startInZones(ctx, zones, m2, 'state_flats', 'organisation', O.build_months);
+}
+
+/**
+ * Somebody else's land (semi-independent-zones.md §4): its month of streets and prepared ground, then factories where
+ * the city's power reaches them, and family flats while the area has few empty ones. Nothing here is the city's money.
+ */
+function neighbourFloor(ctx: TickContext, p: SliceParams, g: GrowthContent): void {
+  const s = ctx.state, G = p.growth!;
+  for (const n of s.neighbours ?? []) {
+    const P = p.neighbours?.[n.id];
+    if (!P || n.starts === undefined || s.date < n.starts) continue;
+    neighbourGround(s, n, P, g.network, g.buildable);
+    const land = developableLand(s, g, G), room = (z: Zone) => zoneRoomM2(s, z, land.get(z.id) ?? 0, G);
+    organicFirms(ctx, p, g, P.factories, n, room, neighbourPace(s, n, P, g.network));
+    const H = P.homes, zones = s.zones.filter((z) => z.owner === n.id && z.use === 'residential').map((z) => ({ z, room: room(z) })).filter((x) => x.room > 0);
+    const wanted = n.bank.homes + H.m2_month * neighbourPace(s, n, P, g.network), area = zones[0]?.z.area;
+    const most = zones.reduce((t, x) => t + x.room, 0), m2 = Math.min(Math.floor(wanted), most);
+    if (area === undefined || m2 < H.min_m2) { n.bank.homes = Math.min(wanted, H.min_m2); continue; }
+    const have = flatBeds(s, area, p), block = s.blocks.find((b) => b.area === area)!;
+    const coming = sumM2(block, (c) => c.stage === 'under_construction' && c.archetype === 'state_flats') / p.housing.m2_per_bed.state_flats;
+    // flats on the way fill as they come, so only a part of them counts as empty
+    if (have.beds - have.people + coming / 2 > H.empty_beds) { n.bank.homes = H.min_m2; continue; }
+    startInZones(ctx, zones, m2, 'state_flats', 'organisation', H.build_months);
+    n.bank.homes = 0;
+  }
+}
+
+/** Is a firm ready to move into one of its blocks, with the ground prepared, and only the city's power missing? */
+export function neighbourWaitsForPower(s: GameState, p: SliceParams, g: GrowthContent, n: Neighbour): boolean {
+  const I = p.neighbours?.[n.id]?.factories, G = p.growth;
+  if (!I || !G || n.starts === undefined || s.date < n.starts) return false;
+  const offer = sizeOffer(p, I.archetype, I.ownership, I.firm_jobs), land = developableLand(s, g, G);
+  if (n.bank.factories < offer.floorM2) return false;
+  const free = s.zones.filter((z) => z.owner === n.id && z.use === 'industrial' && zoneRoomM2(s, z, land.get(z.id) ?? 0, G) >= offer.floorM2 + offer.dormM2);
+  return free.length > 0 && free.every((z) => {
+    const kw = zonePowerKw(G, z, offer.powerKw);
+    return prospectiveShare(s, z.area, kw, offer.waterM3Day, placedSupply(s, g, () => true, { zone: z.id, kw, m3: offer.waterM3Day })) < I.min_utility_share;
+  });
 }
 
 /** Rental beds under construction in a block, over every rental archetype (§5.2, §13.3). */

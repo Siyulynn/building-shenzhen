@@ -8,6 +8,7 @@ import {
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, newcomerGain, sweepActive, zoneFrontage,
   landMarket, saleCells, type LandMarket,
   type Intensity, type Slice, type StartSite,
+  holderOf,
 } from '@sz/sim-core';
 import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './charts.js';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -19,6 +20,7 @@ import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type GesturePreview, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
 import { liveFeedback, queueFeedback, queueEstimate, type Placement, type RemovalImpact } from './placement.js';
 import { BLOCK_LESSON, blockLesson, changeLesson, saleLesson, pendingUnlocks, tutorialView } from './tutorial.js';
+import { neighbourView, type NeighbourView } from './neighbour-view.js';
 import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-view.js';
 import { saleOffer } from './sell-land.js';
 import { densityChoices, densityQuote, groundOffers, queuedFor, sameUse, useChoices, useQuote, worksOn } from './change-block.js';
@@ -32,6 +34,7 @@ import {
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
   PLAN_IDS, PLAN_USE_COLOR, type PlanId,
+  neighbourLabel,
 } from './views.js';
 import { groundLabel } from './land-now.js';
 
@@ -825,8 +828,29 @@ export function renderInspector(v: View): string {
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
   const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x);
+  const neighbour = neighbourView(x.state, slice, c.y * x.state.grid.width + c.x);
+  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
   return block ? `${close}${renderBlock(v, block)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
     : `${close}<h3>${title}</h3>${onPlan}${cell}`;
+}
+
+/** semi-independent-zones.md §7: who runs it, what it has built, and what it needs from the city. */
+function renderNeighbour(v: View, n: NeighbourView): string {
+  const t = tx(v.lang), N = S.NEIGHBOUR, zh = v.lang === 'zh', gap = zh ? '' : ' ', m2 = (x: number) => `${num(x)} m²`;
+  const line = (label: L, body: string) => (body ? `<dt>${t(label)}</dt><dd>${body}</dd>` : '');
+  const built = [n.ground ? `<div>${t(N.ground)} ${num(n.ground.done)} / ${num(n.ground.total)} ${t(S.BLOCK.hectares)}</div>` : '',
+    ...n.floor.map((x) => `<div>${t(x.use)} ${[x.built ? m2(x.built) : '', x.building ? `${m2(x.building)} ${t(S.BLOCK.building)}` : ''].filter(Boolean).join(zh ? '，' : ', ')}</div>`),
+    n.firms ? `<div>${num(n.firms)}${gap}${t(N.firms)}${zh ? '，' : ', '}${num(n.jobs.filled)}${gap}${t(N.staff)}</div>` : ''].join('');
+  const needs = [n.powerShort ? t(N.needPower) : '', n.phase === 'building' && !n.streets && n.noRoad ? `${num(n.noRoad)}${gap}${t(N.needRoad)}` : '',
+    n.road && n.road.done < n.road.total ? `${t(N.road)}${colon(v.lang)}${t(N.roadOf)} ${num(n.road.done)} / ${num(n.road.total)}` : ''].filter(Boolean);
+  return `<h3>${t(n.name)}</h3><div class="muted">${num(n.hectares)} ${t(S.BLOCK.hectares)} · ${t(n.area)}</div>
+    <p class="neighbour">${t(N.who)}</p><dl class="block">
+      ${line(N.plan, n.phase === 'planning' ? t(N.planning) : `${t(n.here ?? N.empty)}${n.starts !== undefined ? `<div>${t(N.preparing)} ${formatYM(n.starts)}</div>` : ''}`)}
+      ${line(N.built, built)}
+      ${line(N.visitors, n.visitors ? `<div>${num(n.visitors.people)} ${t(N.aMonth)}</div><div>${num(n.visitors.jobs)}${gap}${t(N.visitorJobs)}</div>` : '')}
+      ${n.road && n.road.done >= n.road.total ? line(N.road, t(N.roadDone)) : ''}
+      ${n.phase === 'planning' ? '' : line(N.needs, needs.length ? needs.map((x) => `<div class="down">${x}</div>`).join('') : t(N.needNothing))}
+    </dl>`;
 }
 
 /** zoning-and-redevelopment.md §6.1: the whole block first: what is planned, what stands there, and what fits. */
@@ -1692,7 +1716,9 @@ export function hoverText(v: Pick<View, 'x' | 'slice' | 'lang' | 'ui'>, c: { x: 
   const area = c.area ? areaName(s, c.area) : undefined;
   let out = `${c.x},${c.y}${area ? ` · ${p(area)}` : ''}${z ? ` · ${p(zoneName(s, slice, z.id))}` : ''}`;
   // R13 B3: the Zone tool names the use the next drag will take (or the zone's own use under the pointer)
-  if (v.ui.tool === 'zone') {
+  const holder = z ? undefined : holderOf(s, c.y * s.grid.width + c.x);
+  if (holder) out += ` · ${p(neighbourLabel(slice, holder.id))}`;
+  if (v.ui.tool === 'zone' && !holder && !z?.owner) {
     const use = z ? z.use : v.ui.opts.use;
     out += ` · ${p(S.T.zoneTypeActive)}${colon(lang)}${p(S.LAND_USE[use] ?? { zh: use, en: use })}`;
   }

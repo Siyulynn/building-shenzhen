@@ -330,6 +330,7 @@ freight:
     investor.joint_venture:     { t_per_yuan: 0.002, mode: rail, input_ratio: 0.3 }
     investor.foreign_owned:     { t_per_yuan: 0.002, mode: rail, input_ratio: 0.3 }
     investor.overseas_chinese:  { t_per_yuan: 0.003, mode: road, input_ratio: 0.3 }   # fresh food and light goods by lorry
+    neighbour.oct_factory:      { t_per_yuan: 0.002, mode: road, input_ratio: 0.3 }   # as the joint ventures above
     organic.trading_company:    { t_per_yuan: 0.001, mode: road, input_ratio: 0 }     # R10c: imports for resale by lorry
 
 traffic:                                 # traffic-and-logistics.md §8. Placeholder design guesses, not sourced
@@ -443,6 +444,25 @@ growth:                                  # R3 organic growth (buildings-and-cons
     pond:         { cost: 1.8, compensation: 1.25 }  # fishponds; fill and drain
     town:         { cost: 1.2, compensation: 1.5 }   # the town fringe; existing users move
 
+neighbours:                              # semi-independent-zones.md: land somebody else runs. Every number is a guess
+  oct:
+    start_months: 1                      # from the answer to the first works
+    public_road_months: 6                # the extra wait when the city asks for a public road
+    public_road_pace: 1.5                # its pace once that road is finished
+    street_cells_month: 2
+    prepare_cells_month: 3               # at this pace its homes and factories are mostly prepared by January 1992, as the photo shows
+    factories:                           # as growth.industrial, on its own blocks, with its own crews
+      archetype: neighbour.oct_factory
+      firm: { dorm_beds_per_job: 0.3, build_months: 6, ramp_months: 4 }
+      ownership: joint_venture
+      firm_jobs: 150
+      floor_m2_per_month: 3000
+      min_utility_share: 0.3
+      regime_factor: { default: 1 }
+      max_backlog_m2: 20000
+    homes: { m2_month: 2500, min_m2: 2000, build_months: 12, empty_beds: 600 }   # no new flats while this many beds stand empty in the area
+    visitors: { per_month: 250000, backed: 1.3, jobs_per_1000: 5 }   # its owner claims over 3 million in the first year (phase2.oct.splendid_china.1989)
+
 land_sale:                               # zoning-and-redevelopment §3.4: selling the use of prepared land, from December 1987
   # Scaled (~0.35x) to the game's subset-budget revenue scale while preserving exact 1987 agreed/opening/auction ratios
   agreed_yuan_per_m2: 70                 # 1987 record ¥199/m² (phase2.land.agreed_sale.1987), scaled to subset budget
@@ -478,6 +498,7 @@ events:                                  # by event id (content/slice/events.yam
   event.corps_advance: { cost: 60000, scrutiny: 4 }  # build quarters, or the crews live in tents
   event.cofinancing: { jobs: 150, tax_holiday_months: 24, land_fee_factor: 0.5 }   # the investor's concession
   event.readiness_check: { cost: 100000 }            # the rush: overtime and imported parts
+  event.oct_tourist_park: { scrutiny: 8 }            # semi-independent-zones.md §3: backing the park. A guess
   event.first_zone: { standing: 5 }
   event.mandate_met: { standing: 5 }
   event.orders_surge: { jobs: 150 }                  # a Hong Kong firm wants capacity now: an extra offer

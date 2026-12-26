@@ -181,6 +181,7 @@ function moveCohorts(s: GameState, from: number, to: number, r: { use: FloorUse;
 export function applyChangeUse(s: GameState, a: ChangeUse, w: ChangeUseContent, avenueAt?: AvenueAt): void {
   let z = s.zones.find((q) => q.id === a.zone);
   if (!z) throw new Error(`no zone ${a.zone}`);
+  if (z.owner) throw new SimValidationError('held_by_neighbour', `zone ${z.id} is run by ${z.owner}`, { zone: z.id, neighbour: z.owner });
   if (z.protected) throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site`, { zone: z.id });
   if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold or on offer`, { zone: z.id });
   if (!['industrial', 'commercial', 'residential', 'reserve'].includes(a.use)) {

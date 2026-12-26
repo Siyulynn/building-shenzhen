@@ -8,6 +8,7 @@ import { busPrice, cityPrices, isPowerStation, saleCells, splittable,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
+  holderOf,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
 import { cityContent } from './change-block.js';
@@ -166,8 +167,10 @@ function summarize(orders: readonly WorksEstimate[], area: number, cells: number
   };
 }
 
+/** semi-independent-zones.md §7: land somebody else runs, refused by name. */
+const heldBy = (x: Session, neighbour: string): Plan => refused(formatValidationError(x.state, 'held_by_neighbour', { neighbour }, x.slice));
 const refusedBy = (x: Session, p: Extract<WorksPreview, { ok: false }>): Plan => (p.code !== undefined ? {
-  kind: 'refused', what: formatValidationError(x.state, p.code, p.meta),
+  kind: 'refused', what: formatValidationError(x.state, p.code, p.meta, x.slice),
   ...(p.meta?.cell !== undefined ? { blocker: p.meta.cell } : {}),
 } : refused(S.T.refused, p.error));
 
@@ -247,6 +250,7 @@ function shapeNow(x: Session, z: { id: number; runs: CellRuns }): CellRuns {
  */
 function shapePlan(x: Session, o: NonNullable<ToolOptions['shape']>, from: XY, to: XY): Plan {
   const s = x.state, W = s.grid.width, z = s.zones.find((q) => q.id === o.zone);
+  if (z?.owner) return heldBy(x, z.owner);
   if (!z || z.protected) return refused(S.VALIDATION_ERROR.zone_protected);
   const own = new Set(cellsOfRuns(shapeNow(x, z), s.grid));
   if (o.mode === 'add') {
@@ -356,6 +360,7 @@ function erasePlan(x: Session, c: XY): Plan {
   if (x.slice.startNetwork.routes.some((r) => r.kind === 'road' && r.cells.includes(i))) return refused(S.T.startRoad);
   if (s.structures.some((q) => q.cell === i)) return refused(S.T.builtStructure);
   const z = s.zones.find((q) => inRuns(q.runs, c[0], c[1]));
+  if (z?.owner) return heldBy(x, z.owner);
   if (z) {
     const works = s.cellWorks.some((q) => q.zone === z.id) || s.fiscal.projects.some((p) => p.zone === z.id && p.cells);
     const kept = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...parkCells(s)]);
@@ -385,6 +390,8 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
       if (!runs.length && previewZone(s, x.queue, g.from[0], g.from[1], g.to[0], g.to[1]).length > 0) {
         return refused(S.VALIDATION_ERROR.cell_protected_site);
       }
+      const holder = runs.length ? undefined : holderOf(s, idx(s, g.from)) ?? holderOf(s, idx(s, g.to));
+      if (holder) return heldBy(x, holder.id);
       return zonePlan(x, o, { type: 'create_zone', use: o.use, runs,
         ...(o.use !== 'park' && o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}),
         ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const } : {}) });
@@ -501,7 +508,7 @@ export function planGesture(x: Session, o: ToolOptions, g: PlanningGesture): Pla
   if (plan.kind !== 'actions' || !o.pace || o.pace === 'normal' || !plan.actions.some(isPacedAction)) return plan;
   const actions = plan.actions.map((a) => (isPacedAction(a) ? { ...a, pace: o.pace } as PlayerAction : a));
   const p = previewOrders(x, actions);
-  if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta)) : refused(S.T.refused, p.error);
+  if (!p.ok) return p.code !== undefined ? refused(formatValidationError(x.state, p.code, p.meta, x.slice)) : refused(S.T.refused, p.error);
   const n = plan.preview, paced = summarize(p.orders, n.area, n.cells, n.note);
   if (p.placements.length) paced.placements = p.placements;
   if (n.structure) paced.structure = { ...n.structure, months: paced.months };

@@ -11,6 +11,7 @@ import {
 import { FACILITY_STOCK, ROAD_CLASSES, intensityOf, type CellWorksParams, type RoadClass, type SliceParams, type StructureWorksParams, type WorksParams } from './params.js';
 import { roadClasses, setRoadClass, type FreightContent } from './freight.js';
 import { CELL_M2, netLand, sumLand, type CellLand } from './land.js';
+import { heldCells } from './neighbours.js';
 import { apartOf, pairKey, roadJoins, setApart, type RoadsApart } from './network.js';
 import { landTiers, tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { INTENSITIES } from './enums.js';
@@ -296,6 +297,7 @@ export function syncWorksToZones(s: GameState, wc: WorksContent): void {
 function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'commit_works' }): WorksOrder {
   const z = s.zones.find((q) => q.id === a.zone);
   if (!z) throw new Error(`no zone ${a.zone}`);
+  if (z.owner) throw new SimValidationError('held_by_neighbour', `zone ${z.id} is run by ${z.owner}`, { zone: z.id, neighbour: z.owner });
   if (z.protected) throw new SimValidationError('zone_protected', `zone ${z.id} is a protected site: it cannot be formed`, { zone: z.id });
   if (z.sale) throw new SimValidationError('zone_sold', `zone ${z.id} is sold or on offer`, { zone: z.id });
   const priority = checkPriority(a.priority);
@@ -591,6 +593,7 @@ function freeStructureSite(s: GameState, net: StartNetwork, a: GameState['areas'
   protectedCells?: ReadonlySet<number>): { cell: number; attach: number } | undefined {
   const roads = roadSet(s, net), path = queuedPath(s), feet = footprints(s);
   const zoned = new Set(s.zones.flatMap((z) => cellsOfRuns(z.runs, s.grid)));
+  for (const c of heldCells(s)) zoned.add(c);
   const works = new Set(s.cellWorks.map((x) => x.cell)), rail = railwayCells(net);
   for (const cell of a.cells) {                                    // area cells are sorted
     if (roads.has(cell) || path.has(cell) || feet.has(cell) || zoned.has(cell) || works.has(cell) || rail.has(cell) || protectedCells?.has(cell)) continue;

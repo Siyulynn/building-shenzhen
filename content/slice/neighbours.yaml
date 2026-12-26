@@ -1,0 +1,64 @@
+# Land inside the city that somebody else runs (docs/design/systems/semi-independent-zones.md). Each neighbour holds its
+# edge from the day its area opens: the player can build roads there and nothing else. Its own blocks are its plan.
+# Runs are [row, first column, last column] on the 100 m grid. How fast it builds is in params/slice.yaml, `neighbours`.
+#
+# Overseas Chinese Town: the area (4.8 km2) is a lead. The edge and every block are guesses read from the 1996 plan's map
+# and the satellite photos of 1987 and 1992 (the third draft of the 1987 and 1992 maps). Splendid China's own ground is a
+# guess inside the park strip of that draft. The streets are design roads, not alignments of the time.
+- id: oct
+  area: 11
+  name: { zh: 华侨城, en: Overseas Chinese Town }
+  edge:
+    [
+        [369, 240, 259], [370, 240, 259], [371, 240, 259], [372, 240, 259], [373, 240, 259], [374, 240, 259],
+        [375, 240, 259], [376, 240, 259], [377, 240, 264], [378, 240, 264], [379, 240, 264], [380, 240, 264],
+        [381, 240, 264], [382, 240, 264], [383, 240, 264], [384, 240, 264], [385, 240, 264], [386, 240, 264],
+        [387, 240, 264], [388, 243, 264], [389, 246, 258], [389, 261, 264], [390, 247, 249], [390, 253, 257],
+        [390, 263, 264], [391, 254, 255], [391, 258, 258], [391, 264, 264]]
+  blocks:
+    - id: north_factories
+      use: industrial
+      name: { zh: 华侨城北部工业区, en: "Overseas Chinese Town: north factories" }
+      runs: [
+        [369, 253, 259], [370, 250, 251], [370, 253, 259], [371, 250, 251], [371, 253, 259], [372, 250, 251],
+        [372, 257, 259], [373, 250, 255], [373, 257, 259], [374, 250, 255], [374, 257, 259], [375, 250, 255],
+        [375, 257, 259], [376, 250, 255]]
+    - id: east_factories
+      use: industrial
+      name: { zh: 华侨城东部工业区, en: "Overseas Chinese Town: east factories" }
+      runs: [
+        [377, 257, 262], [378, 257, 262], [379, 257, 262], [380, 257, 262], [381, 257, 262], [382, 257, 262],
+        [383, 257, 262], [384, 257, 262]]
+    - id: east_homes
+      use: residential
+      housing: family
+      name: { zh: 华侨城东部住宅, en: "Overseas Chinese Town: east homes" }
+      runs: [
+        [377, 254, 256], [378, 254, 256], [379, 254, 256], [380, 254, 256], [381, 254, 256], [382, 254, 256],
+        [383, 254, 256], [384, 254, 256]]
+    - id: middle_homes
+      use: residential
+      housing: family
+      name: { zh: 华侨城中部住宅, en: "Overseas Chinese Town: middle homes" }
+      runs: [
+        [379, 241, 250], [380, 241, 250], [381, 242, 250], [382, 242, 250], [383, 242, 250]]
+    # laid out when an event opens it; until then it is only part of the held land
+    - id: splendid_china
+      use: park
+      opens: true
+      name: { zh: 锦绣中华, en: Splendid China }
+      runs: [
+        [386, 252, 253], [386, 260, 262], [387, 252, 258], [387, 262, 262], [388, 252, 260], [389, 252, 258],
+        [389, 261, 262]]
+  # what it lays for itself, in this order: north from the old Guangzhou road, then east and west into the blocks
+  streets:
+    - [[252, 384], [252, 370]]
+    - [[253, 380], [263, 380]]
+    - [[251, 381], [241, 381]]
+    - [[253, 374], [259, 374]]
+  # the wide road the city may ask for instead of the first street: right through, to the farmland north of the edge
+  public_road: { path: [[252, 384], [252, 363]], class: avenue }
+  claims:
+    - { id: phase2.event.oct_founding.1985, use: design_note }
+    - { id: phase2.oct.self_rule_model.1985, use: design_note }
+    - { id: phase2.zones.planning_powers_returned.1999, use: design_note }

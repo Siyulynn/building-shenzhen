@@ -8,7 +8,7 @@ import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -150,6 +150,7 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
     return { ...s, header: { ...s.header, version: 18 },
       body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'tools.fill_sea'] } } : st } };
   },
+  18: (s) => ({ ...s, header: { ...s.header, version: 19 } }),   // semi-independent-zones.md §6: a run past the opening of Shahe keeps the land, and its later cards need a key it lacks
 };
 
 /** JSON turns NaN and Infinity into null without a word: a save must fail instead. */

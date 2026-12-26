@@ -56,6 +56,7 @@ export type ValidationCode =
   | 'bus_stops_not_joined'
   | 'bus_fleet_range'
   | 'bus_money'
+  | 'held_by_neighbour'
   | 'gate_locked';
 
 /** What a refusal is about: a cell, a zone, an order, a land-cover class, or a pair of numbers. */
@@ -68,6 +69,7 @@ export interface ValidationMeta {
   have?: number;
   max?: number;
   used?: number;
+  neighbour?: string;
   gateNameZh?: string;
   gateNameEn?: string;
   openerNameZh?: string;
