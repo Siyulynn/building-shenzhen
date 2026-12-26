@@ -185,10 +185,19 @@
 - id: target.buildings.floor
   name: { en: "Building floor area in the SEZ", zh: "特区房屋建筑面积" }
   series: phase2.municipal.sez.floor_total
-  years: [1979, 1991]
+  years: [1979, 1987]
   compare: growth
   game: blocks, floor area completed, without the villagers' own houses, rooms and shops
-  caution: The record's housing is 4.8 m² a person in 1979, too little to hold the villagers' own houses, so the game's are left out too (a reading). The 78% jump from 1987 to 1988 suggests a change in what is counted.
+  caution: The record's housing is 4.8 m² a person in 1979, too little to hold the villagers' own houses, so the game's are left out too (a reading). It stops at 1987 because the count changes in 1988; see the next row.
+- id: target.buildings.floor_from_1988
+  name: { en: "Building floor area in the SEZ, new count", zh: "特区房屋建筑面积（1988年起口径）" }
+  series: phase2.municipal.sez.floor_total
+  years: [1988, 1991]
+  compare: growth
+  game: as the row above
+  caution: >-
+    Never join this to 1987. The record gains 11.4 million m² in 1988 while construction output falls (phase2.gdp.sez.construction):
+    ¥36 of building work for each new square metre, against ¥176 to ¥226 in each year from 1983 to 1987. That the count changed is a reading; no source says so.
 
 - id: target.traffic.bus_trips
   name: { en: "Bus trips a year per person in the SEZ", zh: "特区人均年乘公共汽车次数" }

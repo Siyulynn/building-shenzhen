@@ -14,6 +14,7 @@ Shows where the game drifts from the record. The user chose it on 2026-12-25, af
 - From 1984 the game takes its yearly price rises from the record (`content/slice/prices.yaml`), so a price gap in later years was made before 1984. Clothing and daily goods are one kind of goods in the game, so both can't fit.
 - A share near zero gives a huge gap: 3% of people against 1% in 1979 is +156%. Look at the values, not the percentage.
 - The run is one script, not a player. A gap can be the script's fault: floor space is low partly because the script stops ordering land.
+- Two series are cut where the record changes how it counts, and the parts are never joined: output from 1990 (the service census) and floor space from 1988.
 
 ## Adding a measure
 
