@@ -11,9 +11,9 @@ import {
 } from '../src/index.js';
 import { params as all, slice } from './fixtures.js';
 
-// Without offices (§13.3): they fill whatever commercial land there is, so a zone made larger by its road squares keeps
-// more trading companies. That is the worth of land, not the price of a shared square, which is what this test is about.
-const { offices: _offices, ...growth } = all.growth!;
+// Without offices and factory estates (§13.3): they fill whatever land there is, so a zone made larger by its road
+// squares keeps more trading companies and more factory halls. That is the worth of land, not the price of a shared square, which is what this test is about.
+const { offices: _offices, estates: _estates, ...growth } = all.growth!;
 const params = validateParams({ ...all, growth });
 const steps = createTickSteps(params, slice.tick);
 const play = (answers: DecisionPolicy, plan: MapPlan, first: readonly PlayerAction[] = []): GameState =>

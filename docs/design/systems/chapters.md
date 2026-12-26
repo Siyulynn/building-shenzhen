@@ -106,7 +106,7 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | More bought power | the line's limit is 45,000 kW from Shajiao B and 95,000 kW from 1990 | fits to the zone's electricity a person |
 | More builders | `team.outside_builders`, 6,000 crews from January 1988 | none: no headcount found |
 
-**Now** (seed 1; [tuning log](../m6-tuning-log.md), last section): the 1991 city has 1,699 people for every 100 in 1979 (record 1,678), output per person is ¥12,282 (¥13,454 after the service census), pay ¥413 (¥433), electricity 2,217 kWh a person (2,046), and 14.0 pupils per 100 registered residents (21.0). At the 5.5 of 2026-12-26, before the other three rows, the city built twice the factories it could run: goods, power and hands all ran short.
+**Now** (seed 1; [tuning log](../m6-tuning-log.md), last section): the 1991 city has 1,723 people for every 100 in 1979 (record 1,678), output per person is ¥12,404 (¥13,454 after the service census), pay ¥421 (¥433), electricity 2,186 kWh a person (2,046), and 14.1 pupils per 100 registered residents (21.0). At the 5.5 of 2026-12-26, before the other three rows, the city built twice the factories it could run: goods, power and hands all ran short.
 
 **Earlier run before the fiscal pass** (seed 1, with offices): 247,000 residents at the end of 1987, 409,000 at the end of 1991 (1.66 times; the record is 2.0). Without the four changes above, and before offices, it was 357,000. Output per person is ¥12,600 against ¥11,300, and pay ¥431 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
 

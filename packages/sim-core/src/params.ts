@@ -235,6 +235,9 @@ export interface EstateParams {
   fit_out_months: number;                // from a firm taking a hall to its opening
   zone_share: number;                    // of a factory zone's free room, the most a month's start may take
   min_m2: number;                        // the smallest start: one hall
+  first_m2: number;                      // what the companies' first money puts up at once
+  reinvest: number;                      // more under way for each m² they have finished: sales and loans on it
+  prepare_cells_month: number;           // hectares of factory ground the companies prepare a month when room runs short; 0 = none
 }
 
 /** R3 organic growth (b&c §13.3). Placeholders, not sourced. */
@@ -369,7 +372,9 @@ function validateGrowthParams(g: GrowthParams, p: SliceParams): void {
   const H = g.estates;
   if (H) {
     if (!pos(H.ahead_months) || !pos(H.min_m2)) throw new Error('params: growth.estates.ahead_months and min_m2 must be > 0');
+    if (!(H.first_m2 >= H.min_m2) || !(H.reinvest >= 0)) throw new Error('params: growth.estates needs first_m2 of at least one hall and reinvest >= 0');
     if (!(H.zone_share > 0 && H.zone_share <= 1)) throw new Error('params: growth.estates.zone_share must be in (0, 1]');
+    if (!Number.isInteger(H.prepare_cells_month) || H.prepare_cells_month < 0) throw new Error('params: growth.estates.prepare_cells_month must be a whole number >= 0');
     for (const k of ['build_months', 'fit_out_months'] as const) if (!Number.isInteger(H[k]) || H[k] < 1) throw new Error(`params: growth.estates.${k} must be a positive integer`);
   }
   if (!['high', 'normal', 'low'].includes(g.pool_priority)) throw new Error('params: growth.pool_priority must be high, normal or low');

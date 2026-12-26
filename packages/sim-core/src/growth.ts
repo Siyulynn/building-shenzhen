@@ -16,13 +16,13 @@ import type { BlockStock, Cohort, GameState, OrganicBuilder, ServicePosts, Zone 
 import type { TickContext } from './step.js';
 import { bedsByPool, villageM2 } from './systems/common.js';
 import { createFirm, orderFactor, prospectiveShare, sizeOffer } from './systems/industry.js';
-import { ACTIVE_UTILITIES, SOURCE_KINDS, spatialViews } from './works.js';
-import { cellsOfRuns } from './zones.js';
+import { ACTIVE_UTILITIES, SOURCE_KINDS, liveOrder, spatialViews } from './works.js';
+import { cellsOfRuns, runsOfCells } from './zones.js';
 import { flatBeds, organisationPeople } from './households.js';
-import { buildPrices, cityFlatCostPerM2, moneyForProjects, payProject } from './fiscal.js';
+import { addServicedLand, buildPrices, cityFlatCostPerM2, moneyForProjects, payProject } from './fiscal.js';
 import { reachClasses } from './reach.js';
 import { netLand, sumLand, type CellLand } from './land.js';
-import { emptyHallsM2, isEstate, placeFloor, takeHall, tierShortfallM2, zoneBuiltM2 } from './floor.js';
+import { emptyHallsM2, isEstate, placeFloor, setLandTier, takeHall, tierShortfallM2, zoneBuiltM2 } from './floor.js';
 import { freightNetwork, type FreightContent } from './freight.js';
 
 export interface GrowthContent { network: StartNetwork; buildable?: { cells: Uint32Array }; freight?: FreightContent }
@@ -327,7 +327,7 @@ export function growthPass(ctx: TickContext, p: SliceParams, g: GrowthContent): 
   // firms, then local collectives, each from its own bank, sharing the zones' room and backlog
   organicFirms(ctx, p, g, G.industrial, 'carry', room);
   if (G.collective) organicFirms(ctx, p, g, G.collective, 'collectiveCarry', room);
-  if (G.estates && s.events.unlocked.includes(ESTATES_KEY)) estates(ctx, p, G.estates, room);
+  if (G.estates && s.events.unlocked.includes(ESTATES_KEY)) estates(ctx, p, g, G.estates, room);
   // R10c (§5.13): trading firms on commercial zones with a road path to a Hong Kong gateway, before the private shops
   if (G.commercial) organicFirms(ctx, p, g, G.commercial, 'commercialCarry', room, quotaParams(p, s.policy.importQuota).demand_factor);
 
@@ -389,12 +389,18 @@ export const ESTATES_KEY = 'industry.estates';
  * Factory estates (b&c §13.3): development companies put up standard halls on the factory zones before a tenant signs,
  * on bank loans and with their own contractors, while the empty ones are few beside what the renting firms ask for.
  */
-function estates(ctx: TickContext, p: SliceParams, E: EstateParams, room: (z: Zone) => number): void {
+function estates(ctx: TickContext, p: SliceParams, g: GrowthContent, E: EstateParams, room: (z: Zone) => number): void {
   const s = ctx.state, G = p.growth!;
   const wanted = E.ahead_months * [G.industrial, G.collective].reduce((n, I) => n + (I ? streamDemand(s, p, I) : 0), 0);
   const unlet = s.blocks.reduce((n, b) => n + sumM2(b, (c) => building(c) && isEstate(c)), 0);
-  const zones = s.zones.filter((z) => z.use === 'industrial' && !z.owner && !z.sale).map((z) => ({ z, room: Math.floor(room(z) * E.zone_share) })).filter((x) => x.room >= E.min_m2);
-  const m2 = Math.floor(Math.min(Math.max(0, wanted - unlet) * G.response, zones.reduce((n, x) => n + x.room, 0)));
+  const own = s.zones.filter((z) => z.use === 'industrial' && !z.owner && !z.sale).map((z) => ({ z, free: room(z) }));
+  const zones = own.map((x) => ({ z: x.z, room: Math.floor(x.free * E.zone_share) })).filter((x) => x.room >= E.min_m2);
+  // what they can pay for: the first money, then more for every m² finished, let or empty
+  const under = s.blocks.reduce((n, b) => n + sumM2(b, (c) => isEstate(c) && c.stage === 'under_construction'), 0);
+  const finished = unlet - under + s.firms.reduce((n, f) => n + (f.rents ? f.floorM2 : 0), 0);
+  const start = Math.min(Math.max(0, wanted - unlet) * G.response, Math.max(0, E.first_m2 + E.reinvest * finished - under));
+  if (zones.reduce((n, x) => n + x.room, 0) < start) estateGround(s, g, E, own);     // ready for next month's halls
+  const m2 = Math.floor(Math.min(start, zones.reduce((n, x) => n + x.room, 0)));
   if (m2 < E.min_m2) return;
   // whole halls on as few zones as it takes, the roomiest first
   let left = m2;
@@ -404,6 +410,35 @@ function estates(ctx: TickContext, p: SliceParams, E: EstateParams, room: (z: Zo
     startInZones(ctx, [x], here, 'standard_factory', 'organisation', E.build_months);
     left -= here;
   }
+}
+
+/**
+ * The companies' own ground (b&c §13.3): with too little factory land ready, they prepare more themselves, on the zone
+ * with the most room first so that a whole hall fits, nearest the road first. They pay for the work and the villagers'
+ * compensation. Ground the city has works on is left to the city.
+ */
+function estateGround(s: GameState, g: GrowthContent, E: EstateParams, zones: readonly { z: Zone; free: number }[]): void {
+  let left = E.prepare_cells_month;
+  if (left <= 0) return;
+  const open = preparable(s, g);
+  for (const { z } of [...zones].sort((a, b) => b.free - a.free || a.z.id - b.z.id)) {
+    if (left <= 0) return;
+    const cells = open(z).slice(0, left).sort((a, b) => a - b);
+    if (!cells.length) continue;
+    left -= cells.length;
+    addServicedLand(s, runsOfCells(cells, s.grid.width));
+    setLandTier(s, cells, z.intensity ?? 'standard');
+    s.requisitioned = [...new Set([...s.requisitioned, ...cells])].sort((a, b) => a - b);
+  }
+}
+
+/** The cells of a zone a company could prepare now, nearest the road first: buildable, within a road's reach, with no works or water. */
+export function preparable(s: GameState, g: GrowthContent): (z: Zone) => number[] {
+  const { frontage } = spatialViews(s, g.network), land = netLand(s, g.network), buildable = buildableNow(s, g.buildable);
+  const busy = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.cellWorks.map((w) => w.cell), ...(s.settling ?? []).map((x) => x.cell), ...s.worksOrders.flatMap((o) => (liveOrder(o) ? (o.path ?? []).map((q) => q.cell) : []))]);
+  return (z) => cellsOfRuns(z.runs, s.grid)
+    .filter((c) => !busy.has(c) && frontage.has(c) && land(c) > 0 && (!buildable || inSorted(buildable.cells, c)))
+    .sort((a, b) => frontage.get(a)!.depth - frontage.get(b)!.depth || a - b);
 }
 
 /** The most floor offices, hotels and warehouses may take in a zone with this much developable land; the rest is kept for shops, traders and factories. */

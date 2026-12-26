@@ -772,8 +772,8 @@
   trigger: { date: 1982-09 }
   news: { desk: city, tone: opening }
   text:
-    zh: "市政府决定成片开发工业区。上步、八卦岭和水贝由开发公司统一盖标准厂房，预售收款，再投入新的开发。只要工业用地通了路、平整好，开发公司就会先把厂房盖起来等客户。"
-    en: "The city government decides to develop its industrial districts whole. In Shangbu, Bagualing and Shuibei, development companies are to put up standard halls, sell them ahead and build again with the money. Wherever factory land is prepared and has a road, they will build halls ahead of the firms."
+    zh: "市政府决定成片开发工业区。上步、八卦岭和水贝由开发公司统一盖标准厂房，预售收款，再投入新的开发。只要工业用地通了路，开发公司就会先把厂房盖起来等客户，地不够时还会自己平整。"
+    en: "The city government decides to develop its industrial districts whole. In Shangbu, Bagualing and Shuibei, development companies are to put up standard halls, sell them ahead and build again with the money. Wherever factory land has a road, they will build halls ahead of the firms, and prepare more ground themselves when it runs short."
   effects:                               # buildings-and-construction.md §13.3: estates build from now on
     - { kind: unlock, key: industry.estates }
   claims:

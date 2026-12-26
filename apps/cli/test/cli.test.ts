@@ -67,10 +67,10 @@ describe('M6a: the CLI', () => {
     expect(eligible).toHaveLength(32);
     expect(formatYM(eligible[0]!.date)).toBe('1981-05');
     expect(eligible.filter((m) => m.difference < 0)).toHaveLength(11);
-    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-10'), difference: -486049 });
+    expect(c2.loan.worst).toMatchObject({ date: parseYM('1982-10'), difference: -487049 });
     expect(c2).toMatchObject({ result: 'pass', everyYear: true, loan: { squeezed: true } });
     const html = reportHtml(a, 0);
-    for (const text of ['-652', '1980-10', '-486,049', 'First contract: on_time']) expect(html).toContain(text);
+    for (const text of ['-652', '1980-10', '-487,049', 'First contract: on_time']) expect(html).toContain(text);
     expect(exitFindings(a.checks)).toContain('C2 PASS');
   }, 20_000);
   it('does not promote a pending end-of-run card, an acknowledgement or missing years into evidence', () => {

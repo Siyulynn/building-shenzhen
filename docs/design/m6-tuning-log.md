@@ -1842,3 +1842,37 @@ The average gap to the record from 1984 to 1991, over eleven series, falls a lit
 **Tried and dropped** (seed 1). Halls 12, 40 or 60 months ahead: floor in 1987 was 927, 965 and 997. At 40 months more than 200,000 m² stood empty in 1987 for the same score, and nothing in the record supports that. Factories first when the script orders ground, at 60,000 or 150,000 m² of room: floor in 1987 rose by 3 at most, because the same money leaves shops and homes. Letting booms count: 850,000 m² under construction at once in October 1988.
 
 **Clinics.** With the new layout the script put a clinic in Luohu within three cells of two others. It now leaves a public building out when two of its type are that close. Schools are exempt: holding them to it cost 1.6 pupils per 100 in 1991.
+
+## Estates on their own ground (2026-12-26)
+
+The section above blames missing ground for the small gain. That was half right. When the companies prepared ground themselves, the floor of 1987 did not move: they stopped at two years of empty halls first. So three things changed together ([rule](systems/buildings-and-construction.md), §13.3, "Factory estates"):
+
+- the companies prepare up to 4 hectares of factory ground a month when room runs short;
+- the halls they keep ahead rise from 24 to 48 months of demand;
+- what they have under way is held to four halls at first, then 4 m² for each m² finished, and a hall takes 12 months, not 9.
+
+The third came last. Without it the estates of 1983 were too large, and the city passed its bounds for residents and output at the end of that year.
+
+Seed 1:
+
+| | Record | Without estates | First estates | Now |
+|---|---:|---:|---:|---:|
+| Floor in 1984, 1979 = 100 | 565 | 415 | 448 | 458 |
+| Floor in 1985, 1979 = 100 | 804 | 594 | 608 | 647 |
+| Floor in 1987, 1979 = 100 | 1,198 | 899 | 946 | 975 |
+| Factories in Shangbu and Bagualing, end of 1984 (thousand m²) | 620 | | | 441 |
+| People in 1987, 1979 = 100 | 840 | 901 | 930 | 932 |
+| People in 1991, 1979 = 100 | 1,678 | 1,673 | 1,699 | 1,723 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,301 | ¥12,282 | ¥12,404 |
+| Pay a month in 1991 | ¥433 | ¥411 | ¥413 | ¥421 |
+| Spending over revenue in 1986 | 92% | 123% | 114% | 110% |
+| Spending over revenue in 1991 | 89% | 109% | 111% | 111% |
+| Pupils per 100 registered residents in 1991 | 21.0 | 13.5 | 14.0 | 14.1 |
+
+The record's 620,000 m² counts supporting buildings too. The average gap to the record is 15.3% on seed 1 (15.5% with the first estates) and 15.2% on seed 4 (15.1%), so no closer overall. Seeds 1 to 8 end as before. At the end of 1983 seeds 1 to 3 are inside every bound; seed 4 is just over the residents' bound (3.505 times 1979), as it was before (3.526).
+
+**Tried and dropped** (seed 1). 72 months ahead: floor in 1987 at about 1,010, but 450,000 m² empty for years. 2 or 8 hectares a month: no difference worth having. More floor for each factory job (13 m², not 10): 975 in 1987 too, with no source for it.
+
+**Still missing in 1987:** 19% of the floor, in homes and in workplaces that are not factories. More estates won't close it.
+
+The test that compares zones across roads with zones beside them now leaves estates out, as it did offices: both fill whatever land there is.
