@@ -6,6 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { throughChapter } from '@sz/sim-core';
 import { compare, driftHtml, driftText } from './compare.js';
+import { limits2025, limitsText } from './limits2025.js';
 import { ROOT, loadSlice, play } from './slice.js';
 
 const flag = (name: string, fallback: string) => {
@@ -14,11 +15,12 @@ const flag = (name: string, fallback: string) => {
 };
 try {
   const chapter = flag('chapter', ''), slice = chapter ? throughChapter(loadSlice(), chapter) : loadSlice(), policy = flag('policy', 'historical_prologue'), seed = Number(flag('seed', '1'));
-  const found = compare(play(slice, { policy, seed, quarters: slice.init.scenario.turns }), slice);
+  const run = play(slice, { policy, seed, quarters: slice.init.scenario.turns }), found = compare(run, slice);
   const about = `The scripted run "${policy}", seed ${seed}.`, dir = join(ROOT, 'build', 'drift');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'report.html'), driftHtml(found, about));
   console.log(`The game beside the record. ${about} It blocks nothing.\n\n${driftText(found)}\n\nwrote ${join(dir, 'report.html')}`);
+  console.log(`\n${limitsText(limits2025(run.final, slice))}`);
 } catch (e) {
   console.error(`drift: no report this time (nothing is blocked): ${(e as Error).stack}`);
 }
