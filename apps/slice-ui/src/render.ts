@@ -86,6 +86,15 @@ const PORTRAIT = {
 
 /** The language's text of a string, escaped. */
 const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
+const EN_SINGULAR: Readonly<Record<string, string>> = {
+  hectares: 'hectare', 'quarters left': 'quarter left', 'firms opened': 'firm opened',
+  cells: 'cell', 'cells held back': 'cell held back', facilities: 'facility', sources: 'source',
+  'works done': 'work done', 'serviced cells': 'serviced cell', 'road cells': 'road cell',
+};
+const countUnit = (n: number, label: L, lang: Lang): string => {
+  const text = pick(label, lang);
+  return esc(lang === 'en' && n === 1 ? (EN_SINGULAR[text] ?? text) : text);
+};
 /** R13.1: Chinese copy uses full-width punctuation; English keeps its half-width marks. */
 const colon = (lang: Lang) => (lang === 'zh' ? '：' : ': ');
 const parens = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : `(${text})`);
@@ -752,7 +761,7 @@ function renderBlock(v: View, b: BlockView): string {
   const line = (label: L, body: string) => `<dt>${t(label)}</dt><dd>${body}</dd>`;
   const teller = blockLesson(v.x.state, v.ui, b.onSite.length > 0), who = teller && ADVISORS[teller];
   const here = b.here.floor.reduce((n, x) => n + x.built + x.building, 0);
-  const head = `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${t(B.hectares)} · ${t(b.area)}</div>`, change = renderChange(v, b);
+  const head = `<h3>${t(b.name)}</h3><div class="muted">${num(b.hectares)} ${countUnit(b.hectares, B.hectares, v.lang)} · ${t(b.area)}</div>`, change = renderChange(v, b);
   // The density card takes the panel over, so both prices are on screen without scrolling.
   if (change.card) return head + change.card;
   return `${head}${change.orders}
@@ -800,8 +809,8 @@ function renderChangeUse(v: View, o: NonNullable<View['ui']['opts']['change']>):
     ${q.shops.room > 0 ? `${t(C.roomElsewhere)} ${m2(q.shops.room)}${zh ? '。' : '. '}` : ''}${(x.state.growth.officeM2 ?? 0) >= 1 ? `${t(C.offices)} ${m2(Math.floor(x.state.growth.officeM2!))}${zh ? '。' : '.'}` : ''}</div>` : '';
   const who = changeLesson(x.state, v.ui);
   if (who) return `<div class="change-use"><b>${t(zoneName(x.state, slice, z.id))}</b><div class="lesson"><b>${t(ADVISORS[who].name)}</b><p>${t(S.T.changeLesson)}</p><button class="go" data-act="changeRead">${t(S.T.tipGotIt)}</button></div></div>`;
-  return `<div class="change-use"><b>${t(zoneName(x.state, slice, z.id))}</b>
-    <div class="muted">${t(C.howMuch)}</div><div class="opts"><button data-act="changeAll" class="${part ? '' : 'sel'}" aria-pressed="${!part}">${t(C.all)} · ${num(z.cellCount)} ${t(S.BLOCK.hectares)}</button>
+  return `<div class="change-use${part ? ' marking' : ''}"><b>${t(zoneName(x.state, slice, z.id))}</b>
+    <div class="muted">${t(C.howMuch)}</div><div class="opts"><button data-act="changeAll" class="${part ? '' : 'sel'}" aria-pressed="${!part}">${t(C.all)} · ${num(z.cellCount)} ${countUnit(z.cellCount, S.BLOCK.hectares, v.lang)}</button>
       <button data-act="changePart" class="${part ? 'sel' : ''}" aria-pressed="${part}">${t(part && q?.hectares ? C.again : C.part)}</button></div>
     ${part ? `<div class="mark">${q?.hectares ? `<b>${num(q.hectares)}${gap}${t(C.picked)}</b> ` : ''}${t(C.dragHint)}</div>` : ''}
     <div class="muted">${t(C.to)}</div><div class="opts">${uses}</div>${lockNote(choices.map((c) => c.lock), v.lang)}
@@ -823,13 +832,15 @@ function renderSale(v: View, o: NonNullable<View['ui']['opts']['sell']>): string
   const card = (mode: string, p: Plan | undefined, title: L, price: string, says: string) => `<button class="choice" data-act="${mode === 'keep' ? 'saleDone' : 'saleQueue'}" data-mode="${mode}" ${mode === 'keep' || p?.kind === 'actions' && !(mode === 'auction' && none) ? '' : 'disabled'}>
     <b>${t(title)}</b><strong>${price}</strong>${says}</button>`;
   const no = (p: Plan | undefined) => (p?.kind === 'refused' ? p.what : undefined);
+  const agreedPrice = !q ? '—' : no(f.agreed) ? (q.agreed > 0 ? `<s>${compactMoney(yuan(q.agreed), v.lang)}</s>` : '—') : compactMoney(yuan(q.agreed), v.lang);
+  const auctionPrice = !q ? '—' : no(f.auction) || none ? (q.opening > 0 ? `<s>${compactMoney(yuan(q.opening), v.lang)}</s>` : '—') : q.high <= q.low ? `≈ ${about(q.high)}` : `${about(q.low)} – ${about(q.high)}`;
   const cards = !q ? '' : `<div class="choices">${card('keep', undefined, A.keep, '¥0', line(t(A.keepDoes)))}
-    ${card('agreed', f.agreed, A.agreed, no(f.agreed) ? '¥0' : compactMoney(yuan(q.agreed), v.lang), no(f.agreed) ? line(t(no(f.agreed)!), true) : line(t(A.agreedDoes)))}
-    ${card('auction', f.auction, A.auction, no(f.auction) || none || !q ? '¥0' : q.high <= q.low ? `≈ ${about(q.high)}` : `${about(q.low)} – ${about(q.high)}`, no(f.auction) ? line(t(no(f.auction)!), true) : none ? line(t(A.noBidder), true)
+    ${card('agreed', f.agreed, A.agreed, agreedPrice, no(f.agreed) ? line(t(no(f.agreed)!), true) : line(t(A.agreedDoes)))}
+    ${card('auction', f.auction, A.auction, auctionPrice, no(f.auction) ? line(t(no(f.auction)!), true) : none ? line(t(A.noBidder), true)
       : line(t(A.estimate)) + line(`${t(A.opens)} ${compactMoney(yuan(q.opening), v.lang)}${stop}`) + (q.fail < 0.05 ? line(t(q.high >= q.purse ? A.most : A.sure)) : line(`${t(A.risk)} ${Math.round(q.fail * 100)}%${stop}`, q.fail > 0.25) + line(t(A.ifNone))))}</div>`;
   const why = !q ? '' : `<div class="muted">${t(A.why)}</div><ul class="why"><li>${t(A.wanted)} ${m2(q.wantedM2)}${zh ? '，' : ' '}${t(A.free)} ${m2(q.freeM2)}${stop}${gap}${t(q.demand >= 0.9 ? A.scarce : q.demand >= 0.35 ? A.some : A.plenty)}</li>
     <li>${t(A.around)}${gap}${Math.round(q.busy * 100)}%${stop}${gap}${t(A.aroundHint)}</li><li>${t(A.purse)}${gap}${compactMoney(yuan(q.purse), v.lang)}</li></ul>`;
-  return `<div class="change-use sale">${head}<div class="muted">${t(A.howBig)}</div><div class="opts">${sizes}<button data-act="saleMark" class="${o.part ? 'sel' : ''}" aria-pressed="${!!o.part}">${t(o.part?.length ? A.again : A.mark)}</button></div>
+  return `<div class="change-use sale${o.part ? ' marking' : ''}">${head}<div class="muted">${t(A.howBig)}</div><div class="opts">${sizes}<button data-act="saleMark" class="${o.part ? 'sel' : ''}" aria-pressed="${!!o.part}">${t(o.part?.length ? A.again : A.mark)}</button></div>
     ${o.part ? `<div class="mark">${f.hectares ? `<b>${num(f.hectares)}${gap}${t(S.CHANGE.picked)}</b> ` : ''}${t(A.dragHint)} ${num(max)} ${t(S.BLOCK.hectares)}${stop}</div>` : ''}${cards}${why}
     <div class="hint">${t(z.use === 'residential' ? A.flats : A.shops)} ${t(A.fixed)}</div>${foot}</div>`;
 }
@@ -905,7 +916,7 @@ export function renderBriefing(v: View): string {
   const fin = finishedWork(s, x.lastTurnStart).map((f) => {
     const parts: [number, L][] = [[f.serviced, S.T.servicedCells], [f.roads, S.T.roadCells], [f.sources, S.T.sourcesPlaced],
       [f.facilities, S.T.facilitiesPlaced], [f.orders, S.T.ordersDone], [f.firms, S.T.firmsOpened]];
-    return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${t(l)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
+    return `<div>${t(f.name)}${colon(v.lang)}${parts.filter(([n]) => n > 0).map(([n, l]) => `${num(n)}${v.lang === 'zh' ? '' : ' '}${countUnit(n, l, v.lang)}`).join(v.lang === 'zh' ? '，' : ', ')}</div>`;
   }).join('') || `<div class="muted">${t(S.T.noWorkFinished)}</div>`;
   const counts = worksCounts(s);
   const failedReviewList = failedReviewsView(s, slice, x.lastTurnStart);
@@ -933,7 +944,8 @@ export function renderBriefing(v: View): string {
     <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
     <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
   const sales = (s.landSales ?? []).filter((q) => q.status !== 'offered' && x.lastTurnStart && q.date >= x.lastTurnStart.date).map((q) => {
-    const zh = v.lang === 'zh', at = `${t(zoneName(s, slice, q.zone))} · ${num(q.hectares)} ${t(S.BLOCK.hectares)}${colon(v.lang)}`;
+    const zh = v.lang === 'zh', link = `<button class="quiet" data-act="focusZone" data-zone="${q.zone}">${t(zoneName(s, slice, q.zone))}</button>`;
+    const at = `${link} · ${num(q.hectares)} ${countUnit(q.hectares, S.BLOCK.hectares, v.lang)}${colon(v.lang)}`;
     return `<div${q.status === 'sold' ? '' : ' class="down"'}>${at}${q.status === 'sold' ? `<b>${yuan(q.yuan)}</b> ${t(S.SALE_MODE[q.mode]!)}${q.mode === 'auction' ? `${zh ? '，' : ', '}${num(q.bidders ?? 0)}${zh ? '' : ' '}${t(S.SALE.bidders)}` : ''}${zh ? '，' : ', '}${t(S.SALE.to)}${zh ? '是' : ' '}${t(S.BUYER[q.buyer!]!)}${zh ? '。' : '.'}` : t(S.SALE.nobody)}</div>`;
   }).join('');
   const sold = sales ? `<h3>${t(S.SALE.results)}</h3>${sales}` : '';
@@ -949,13 +961,17 @@ export function renderBriefing(v: View): string {
     n.text ? (n.letter ? `<article class="news letter"><div class="letterhead">${t(n.name)}</div><p>${t(n.text)}</p></article>`
       : `<div class="news"><b>${t(n.name)}</b><p>${t(n.text)}</p></div>`)
       : `<div class="news headline">${t(n.name)}</div>`).join('')}</div>`).join('') || `<div class="muted">${t(S.T.noNews)}</div>`;
-  const mods = modifiersView(s, slice).map((m) => `<div>${t(m.target)} ×${String(Math.round(m.factor * 100) / 100)} · ${num(m.quartersLeft)} ${t(S.T.quartersLeft)} · ${t(m.source)}</div>`).join('')
+  const mods = modifiersView(s, slice).map((m) => {
+    const factor = String(Math.round(m.factor * 1000) / 1000);
+    const left = v.lang === 'zh' ? `剩余 ${num(m.quartersLeft)} 个季度` : `${num(m.quartersLeft)} ${countUnit(m.quartersLeft, S.T.quartersLeft, 'en')}`;
+    return `<div>${t(m.target)} ×${factor} · ${left} · ${t(m.source)}</div>`;
+  }).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
     <div class="modal-body">${warning}${failed}${chapterPage(v)}${sold}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
-    <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cellsHeld)}`)}</div>`
+    <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${countUnit(held.cells, S.T.cellsHeld, v.lang)}`)}</div>`
       : `<div class="muted">${t(S.T.nothingHeld)}</div>`}</div>
     <div class="modal-foot"><button class="go" data-act="toMap">${t(S.T.toMap)}</button></div>`;
 }

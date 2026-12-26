@@ -884,6 +884,18 @@ document.addEventListener('click', (e) => {
     case 'mapFitAll': map.fitAll(); return;
     case 'mapZoomIn': activeMap().zoomBy(1.25); return;
     case 'mapZoomOut': activeMap().zoomBy(1 / 1.25); return;
+    case 'focusZone': {
+      const z = x.state.zones.find((q) => q.id === Number(d.zone));
+      if (!z) break;
+      const cells = cellsOfRuns(z.runs, x.state.grid), W = x.state.grid.width;
+      if (!cells.length) break;
+      ui.briefing = false; ui.decisions = false; ui.drawer = null;
+      const first = cells[0]!;
+      ui.selected = { x: first % W, y: Math.floor(first / W) };
+      if (inCity) locate([ui.selected.x, ui.selected.y]);
+      else map.centerOn(cells.map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.5, innerHeight * 0.45, 16);
+      break;
+    }
     case 'focusArea':
       ui.selected = null;                       // R11.2: do not leave a stale inspector on another area
       map.focusArea(Number(d.id));
@@ -913,7 +925,13 @@ document.addEventListener('click', (e) => {
     }
     case 'changeTo': if (ui.opts.change) { const { housing: _h, ...rest } = ui.opts.change; ui.opts.change = { ...rest, use: d.use as LandUse, ...(d.for ? { housing: d.for as HousingFor } : {}) }; } break;
     case 'changeAll': if (ui.opts.change) { const { part: _part, ...rest } = ui.opts.change; ui.opts.change = rest; } break;
-    case 'changePart': if (ui.opts.change) ui.opts.change = { ...ui.opts.change, part: [] }; break;
+    case 'changePart':
+      if (ui.opts.change) {
+        ui.opts.change = { ...ui.opts.change, part: [] };
+        const z = x.state.zones.find((q) => q.id === ui.opts.change!.zone), W = x.state.grid.width;
+        if (z && !inCity) map.centerOn(cellsOfRuns(z.runs, x.state.grid).map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.68, innerHeight * 0.44, 15);
+      }
+      break;
     case 'changeQueue': {
       const q = ui.opts.change && useQuote(x, ui.opts.change), plan = d.move === '1' ? q?.move : q?.plan;
       if (plan) x = applyPlan(cleared(x), plan);
@@ -928,7 +946,13 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'saleSize': if (ui.opts.sell) ui.opts.sell = { zone: ui.opts.sell.zone, size: Number(d.n) }; showLot(); break;
-    case 'saleMark': if (ui.opts.sell) ui.opts.sell = { zone: ui.opts.sell.zone, part: [] }; break;
+    case 'saleMark':
+      if (ui.opts.sell) {
+        ui.opts.sell = { zone: ui.opts.sell.zone, part: [] };
+        const z = x.state.zones.find((q) => q.id === ui.opts.sell!.zone), W = x.state.grid.width;
+        if (z && !inCity) map.centerOn(cellsOfRuns(z.runs, x.state.grid).map((c) => [c % W, Math.floor(c / W)] as const), innerWidth * 0.68, innerHeight * 0.44, 15);
+      }
+      break;
     case 'saleQueue': {
       const o = ui.opts.sell && saleOffer(x, ui.opts.sell), plan = d.mode === 'agreed' ? o?.agreed : o?.auction;
       if (plan) x = applyPlan(cleared(x), plan);

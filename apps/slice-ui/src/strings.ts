@@ -733,7 +733,7 @@ export const T = {
   guidance: l('指导', 'Guidance'),
   guidanceFull: l('完整（顾问）', 'Full (advisors)'),
   guidanceLow: l('精简', 'Low'),
-  guidanceToLow: l('切换到精简提示', 'Switch to Low Guidance'),
+  guidanceToLow: l('切换到简短提示', 'Switch to Brief notes'),
   guidanceFullTitle: l('完整指导：顾问会随时提点；点一下改为精简提示。', 'Full guidance: your advisors speak up as things change; click to switch to low guidance.'),
   guidanceLowTitle: l('精简提示：不弹顾问对话，新解锁和瓶颈只显示在提示条上。', 'Low guidance: no advisor pop-ups; new unlocks and bottlenecks show only on the strips.'),
   tipGotIt: l('知道了', 'Got it'),
