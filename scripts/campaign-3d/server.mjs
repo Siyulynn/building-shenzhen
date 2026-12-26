@@ -1,0 +1,41 @@
+// Test-only Vite instance. Neither the measurement hooks nor the harness enter a game build.
+import { createServer } from 'vite';
+
+function inject(source, anchor, replacement) {
+  if (source.split(anchor).length !== 2) throw Error('Update campaign probe for ' + anchor);
+  return source.replace(anchor, () => replacement);
+}
+
+const server = await createServer({
+  root: 'apps/slice-ui', logLevel: 'error',
+  server: { host: '127.0.0.1', port: 5281, strictPort: false, hmr: false },
+  plugins: [{
+    name: 'campaign-probe', enforce: 'pre',
+    configureServer(s) {
+      s.middlewares.use('/probe.html', (_, res) => {
+        res.setHeader('Content-Type', 'text/html');
+        res.end('<!doctype html><link rel="icon" href="data:,"><style>body{margin:0}#city{width:100vw;height:100vh;display:block}</style><main></main>');
+      });
+    },
+    transform(code, id) {
+      if (!id.endsWith('/src/campaign-three.ts')) return;
+      code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
+        const started = performance.now();`);
+      return inject(code, 'renderer.render(world, view.camera);', `
+        renderer.info.autoReset = false;
+        renderer.info.reset();
+        if (window.omitGround) board.land.visible = false;
+        renderer.render(world, view.camera);
+        const gl = renderer.getContext();
+        gl.readPixels(640, 360, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+        const ms = performance.now() - started;
+        const {calls, triangles} = renderer.info.render;
+        if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
+        window.samples.push({ms, calls, triangles, centre, scale:lod.scale,
+          pick:view.pick([640,360],scene.state.grid,board.centre)});
+      `);
+    },
+  }],
+});
+await server.listen();
+console.log('http://127.0.0.1:' + server.httpServer.address().port);

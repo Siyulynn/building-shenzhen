@@ -1,0 +1,74 @@
+// Browser only. Vite serves the live campaign modules from apps/slice-ui.
+export async function fixtures() {
+  const [{ loadSlice, readLater }, { newSession, enqueue, choose, unanswered, submit },
+    { gateLock }, { sessionFromSave }, { sceneOf }] = await Promise.all([
+    import('/src/load.ts'), import('/src/controller.ts'), import('/src/views.ts'),
+    import('/src/saves.ts'), import('/src/scene.ts'),
+  ]);
+  const slice = loadSlice(), cases = [];
+  const opening = newSession(slice, 1);
+  function add(name, session, focus, scale) {
+    const scene = sceneOf(session, slice, { layer: 'land_use', guide: false, selected: null, plan: null });
+    cases.push({ name, scene, focus, scale, month: scene.state.date });
+  }
+  async function checkpoint(date) {
+    const text = await readLater(`data/saves/shenzhen-${date}-checkpoint.json`);
+    const { session } = sessionFromSave(slice, text);
+    const [year, month] = date.split('-').map(Number);
+    if (session.state.date !== 12 * year + month - 1 || session.seed !== 1) {
+      throw new Error(`Expected ${date} checkpoint with seed 1, got month ${session.state.date}, seed ${session.seed}`);
+    }
+    return session;
+  }
+  if (opening.state.date !== 1979 * 12) throw new Error('Expected January 1979 opening');
+  add('overview', opening, [386, 378], .83);
+  add('village', opening, [375, 383], 3.5);
+
+  // Reproduce the direct path in r18-campaign.test.ts with an independent RNG.
+  let game = newSession(slice, 1);
+  function checked(next) {
+    if (next.error) throw new Error(`R18 month ${next.state.date}: ${next.error.what.en} ${next.error.detail ?? ''}`);
+    return next;
+  }
+  function quarter() {
+    for (let i = 0; i < 30; i++) {
+      for (const card of unanswered(game)) game = checked(choose(game, card.id, card.options[0]));
+      game = checked(submit(game));
+      if (game.mode !== 'paused') return;
+    }
+    throw new Error('R18 quarter stayed paused');
+  }
+  const locked = () => gateLock(game.state, slice, 'structure.power_station');
+  for (let i = 0; i < 30 && locked(); i++) quarter();
+  if (locked() || game.mode !== 'turn') throw new Error('R18 station did not unlock');
+  const prior = new Set(game.state.worksOrders.map(o => o.id));
+  game = checked(enqueue(game, { type: 'build_road', path: [[374, 379], [349, 379]] }));
+  game = checked(enqueue(game, { type: 'build_road', path: [[354, 378], [354, 365]] }));
+  game = checked(enqueue(game, { type: 'place_structure', kind: 'power_station', cell: [353, 370], attach: [354, 370] }));
+  quarter();
+  const cell = 370 * game.state.grid.width + 353;
+  const orders = game.state.worksOrders.filter(o => !prior.has(o.id));
+  const roads = orders.filter(o => o.path?.length);
+  if (roads.length !== 2 || !roads.some(o => o.unitsDone > 0 && o.unitsDone < o.unitsTotal)
+      || !orders.some(o => o.placement?.kind === 'power_station' && o.placement.cell === cell && o.placement.attach === cell + 1)) {
+    throw new Error('Expected R18 roads in progress and the attached station order');
+  }
+  add('road', game, [364, 379], 2.25);
+  // The direct road-only policy ends before station completion under current reviews.
+  // The January checkpoint has a completed station on the same site and attachment.
+  const early = await checkpoint('1984-01'), autumn = await checkpoint('1987-10'), late = await checkpoint('1988-01');
+  if (!early.state.structures.some(s => s.kind === 'power_station' && s.cell === cell && s.attach === cell + 1))
+    throw new Error('Missing completed checkpoint station');
+  add('station', early, [353, 370], 4.8);
+  add('headroom-050', opening, [386, 378], .5);
+  add('headroom-048', opening, [386, 378], .48);
+  add('dongmen-1979', opening, [385, 375], 3.5);
+  add('luohu-1984', early, [387, 381], 1.24);
+  add('luohu-1988', late, [387, 381], 1.24);
+  add('shangbu-1984', early, [355, 378], 2.1);
+  add('shangbu-1987', autumn, [355, 378], 2.1);
+  add('wide-1988', late, [387, 381], .48);
+  add('hills', opening, [440, 335], .83);
+  add('crossing', early, [385, 395], 3.5);
+  return { slice, cases };
+}
