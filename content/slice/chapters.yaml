@@ -128,7 +128,7 @@ upcoming_chapters:
     menu:
       year: "1992"
       entry: { kind: upcoming }
-      backdrop: "1988"                    # no 1992 city exists yet: the caption names the city actually shown
+      backdrop: "1992"
       row: { zh: 第四章 · 南方谈话, en: Chapter IV · Southern Tour }
       sub: { zh: 后续扩展 · 1992年1月, en: Upcoming · Jan 1992 }
       heading: { zh: 南方谈话之后, en: After the Southern Tour }
@@ -140,7 +140,7 @@ upcoming_chapters:
         zh: "本章尚未开放；当前完整战役可连续游玩至1991年底。"
         en: "Not yet playable; the campaign currently runs through December 1991."
       start: { zh: 本章正在开发中, en: Chapter in Development }
-      place: { zh: 底图为1988年1月的城市, en: Backdrop shows the January 1988 city }
+      place: { zh: 底图为1992年1月的城市, en: Backdrop shows the January 1992 city }
       claims:
         - { id: phase2.politics.southern_tour.1992, use: encyclopedia }
 

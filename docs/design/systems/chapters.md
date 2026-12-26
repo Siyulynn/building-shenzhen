@@ -43,6 +43,8 @@ The second plans service land at the pace a player's orders get (`crew_per_cell`
 
 The historical second plan also zones commercial land for offices, hotels and warehouses (b&c §13.3) from the first quarter of 1984, and keeps three servicing orders running (`services_at_once`), one for each of the zones with the least room. With one order at a time the offices waited for land from 1984 on.
 
+**The historical script follows the plans on the map** (§11) from January 1984. `pipeline/m3e_target_plans.py` writes the 1992 plan's blocks and roads for it to `packages/sim-core/src/targetPlan.ts`, and `policies.ts` says which block, or part of one, is drawn at which turn. A `once` zone is drawn at its own turn on the hectares still free, and `roads_in_stretches` lays a planned road in the gaps between streets that already stand. Three rules came from trials: the large blocks go first in 1984, while the first chapter's savings last, because spending has to stay under 1.25 times income each year; a row of shops on the main road is drawn in 1987, or the first land auctions have nothing to sell; and Futian Road is widened before the inner streets are laid, or Futian's goods never use the Huanggang yard. The aggressive script keeps the older layout.
+
 ## 6. What the runs give
 
 Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to about 272,900 (2.09 times; the zone's record is 2.10 times, to 599,600); a year's output ¥395M to about ¥1,741M (4.4 times; the record is 3.72). Output per person rises 2.11 times, against 1.77. The game's land held 45% of the zone's people in 1979 (31,900 of 71,400); the run keeps 46% in both 1983 and 1987. All nine reviews passed. Seeds 2 and 3 also finish. The aggressive player finishes but fails reviews when its scandals come out. The cautious player, who barely builds, is recalled in December 1984. `data/golden/slice/*-full-seed1.json` keep two of these runs.
@@ -50,7 +52,7 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to a
 ## 7. Known gaps
 
 - Exports are in dollars at a fixed rate and reach about $235M in the scripted run of 1987; the yuan's fall is not modelled.
-- The scripted historical city spends 1.13, 1.22, 0.97 and 0.74 of its income in 1984 to 1987 (the record: 0.95, 0.93, 0.92 and 0.80), and ends with ¥25M unspent. The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
+- The scripted historical city spends 1.12, 1.21, 1.19 and 1.15 of its income in 1984 to 1987 (the record: 0.95, 0.93, 0.92 and 0.80). The aggressive one spends 0.67 in 1987: the scripts run out of things to build before they run out of money.
 - The city still covers 32% of the ground built or cleared in the December 1987 satellite photo (`docs/research/ground-1987.md`); it was 25% before the land orders sped up. Floor per hectare already matches the record, so filling more needs more people and firms, not more spread.
 - Village added floors settle at about 30% of village floor.
 - There is no credit squeeze: no lending series has been found yet.
@@ -60,7 +62,7 @@ Seed 1, historical plan, end of 1983 to end of 1987: people present 130,500 to a
 
 - **`event.land_auction`** (December 1987) reports the first public land auction with its documented figures (`phase2.event.land_auction.1987` and the claims beside it). It unlocks land sales from January 1988 and changes no number itself. The verdict on 1987 comes in January 1988, once December's review is in (§10).
 - **The auction as a choice, and as a way to raise money,** starts in the next chapter: see [zoning, step 5](zoning-and-redevelopment.md#what-was-agreed).
-- **Saves.** `npm run save:checkpoints` writes the bundled saves. `shenzhen-1987-10-checkpoint.json` stands at the start of October 1987 with the last quarter to play, for the tests; the title screen's 1988 start is `shenzhen-1988-01-checkpoint.json`. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
+- **Saves.** `npm run save:checkpoints` writes the bundled saves. `shenzhen-1987-10-checkpoint.json` stands at the start of October 1987 with the last quarter to play, for the tests; the title screen's 1988 start is `shenzhen-1988-01-checkpoint.json`. `shenzhen-1992-01-checkpoint.json` is where the game stops today: it stands behind the 1992 chapter on the title screen, which can't be started yet. A save that has reached the end of 1987 plays on when the scenario grows longer (`resumeRun`).
 
 ## 9. Look and advisors
 
@@ -88,7 +90,7 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | News | the constitution on land-use rights, the separate line in the national plan, the Futian plan, the new station | each cites its claim |
 | Look | its own colours, title and opening page | |
 
-**The scripted historical player** gets a third plan. It lays streets off the old Guangzhou road into Futian and Shahe, widens that road from the east, and zones a factory block and homes at a time. It builds the second Wenjindu bridge from January 1988 and a road south to the Huanggang goods yard, and forms up to four zones side by side (`MapPlan.services_at_once`). These are design roads, not alignments of the time, and the real bridge was finished in 1984: the script waits because the crossing has room until 1988. The aggressive script also expands west along these roads with a larger credit share, a smaller school programme and a lower cash reserve. The cautious script keeps its second plan.
+**The scripted historical player** gets a third plan, drawn from the 1992 plan (§5): blocks in 1988, 1989 and 1990, Futian Road widened to the Huanggang goods yard, then the streets around the new blocks. It builds the second Wenjindu bridge from January 1988 and forms up to four zones side by side (`MapPlan.services_at_once`). These are design roads, not alignments of the time, and the real bridge was finished in 1984: the script waits because the crossing has room until 1988. The aggressive script expands west along the older design streets with a larger credit share, a smaller school programme and a lower cash reserve. The cautious script keeps its second plan.
 
 **Third chapter planning rules.** These are assumptions for the scripts. Both group zoning orders to leave turns for servicing, and use the connected road networks to match substation capacity to planned firm load. The optional utility field `delivery_fronts` limits new substations per turn. Completed and queued capacity count once per connected network. The optional `school_plan` gives a desired fraction of school demand and a parallel order limit, which `more` can raise from a turn on: the historical script has three schools under way at once, and six from July 1986. The optional `land_sales` puts one lot a quarter up for auction from a turn on. The script sets aside construction slots for schools in areas with many unserved children, counting seats under construction toward the goal. Cash, fees, staff, sites and construction rules stay the same as for a player.
 
@@ -104,7 +106,7 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 | More bought power | the line's limit is 45,000 kW from Shajiao B and 95,000 kW from 1990 | fits to the zone's electricity a person |
 | More builders | `team.outside_builders`, 6,000 crews from January 1988 | none: no headcount found |
 
-**Now** (seed 1; [tuning log](../m6-tuning-log.md), last section): the 1991 city has 1,587 people for every 100 in 1979 (record 1,678), output per person is ¥12,875 (¥13,454 after the service census), pay ¥445 (¥433), electricity 2,094 kWh a person (2,046), and 12.6 pupils per 100 registered residents (21.0). At the 5.5 of 2026-12-26, before the other three rows, the city built twice the factories it could run: goods, power and hands all ran short.
+**Now** (seed 1; [tuning log](../m6-tuning-log.md), last section): the 1991 city has 1,637 people for every 100 in 1979 (record 1,678), output per person is ¥12,893 (¥13,454 after the service census), pay ¥407 (¥433), electricity 2,205 kWh a person (2,046), and 11.7 pupils per 100 registered residents (21.0). At the 5.5 of 2026-12-26, before the other three rows, the city built twice the factories it could run: goods, power and hands all ran short.
 
 **Earlier run before the fiscal pass** (seed 1, with offices): 247,000 residents at the end of 1987, 409,000 at the end of 1991 (1.66 times; the record is 2.0). Without the four changes above, and before offices, it was 357,000. Output per person is ¥12,600 against ¥11,300, and pay ¥431 a month against ¥433. In a trial, twice the crews or three times the factories moved the 1991 city by 3% at most.
 
@@ -114,7 +116,7 @@ The third chapter, `chapter.third`, has 16 turns (37 to 52). This is the machine
 
 ## 11. The plan on the map
 
-The map's plan button draws one reference plan: `plan_1984` in the first chapter, `plan_1987` in the second and `plan_1992` in the third (`plan` in `content/slice/chapters.yaml`). While it is on, three year buttons beside it pick another. A pick lasts until another game is loaded or started. The plan creates no orders, and no check, review or script reads it.
+The map's plan button draws one reference plan: `plan_1984` in the first chapter, `plan_1987` in the second and `plan_1992` in the third (`plan` in `content/slice/chapters.yaml`). While it is on, three year buttons beside it pick another. A pick lasts until another game is loaded or started. The plan creates no orders and no check or review reads it. The scripted historical player builds toward the 1992 one (§5).
 
 - **1984** is the design map of [phase1-slice](phase1-slice.md) §5.9, unchanged.
 - **1987 and 1992** are `data/reference/target_plans.json`, made by `pipeline/m3e_target_plans.py` from `pipeline/target_plans.yaml`. How they were read and how far to trust them: [target-plans-1987-1992](../../research/target-plans-1987-1992.md). Each block has a use, whether it was built, under construction or kept empty, and a `basis`.

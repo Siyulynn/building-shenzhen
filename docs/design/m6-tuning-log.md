@@ -1758,3 +1758,36 @@ So `target.buildings.floor` now stops at 1987 and `target.buildings.floor_from_1
 **What is still missing in 1987 is homes.** Flats and dormitories come to 7.3 m² a person against 9.9. Rented rooms are full: 124,000 people share 74,000 beds. Yet a bed for each of them would add only about 5% to the floor. The rest is probably bigger homes: living space a person rose from 6.6 m² in 1980 to 9.35 in 1985 and 11.34 in 1991 (`phase2.municipal.sez.living_space.*`), while a place in the game's flats is always 14 m² of floor.
 
 **Tried and dropped.** Drawing the land for workers' dormitories one to two years earlier moved the 1987 floor by less than 1%.
+
+## The historical script builds toward the 1987 and 1992 plans (2026-12-26)
+
+The person asked for the saved cities to follow the plans drawn from the 1996 master plan's maps. The historical script now draws the plans' blocks from January 1984 ([chapters §5](systems/chapters.md)). No balance number moved; the first chapter, the 1984 save and the aggressive and cautious runs are unchanged.
+
+| Shops, homes and factories on the map, seed 1 | Hectares | On a block of the plan | With the plan's use |
+|---|---:|---:|---:|
+| January 1988, before | 936 | 668 | 335 |
+| January 1988, now | 844 | 792 | 561 |
+| January 1992, before | 1,656 | 776 | 383 |
+| January 1992, now | 2,383 | 2,331 | 2,084 |
+
+Much of the 1992 land is drawn but not yet built on. The end of each chapter, beside the record:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| 1987: people, 1979 = 100 | 840 | 858 | 853 |
+| 1987: output a person | ¥5,986 | ¥6,674 | ¥6,110 |
+| 1987: pay a month | ¥233 | ¥234 | ¥229 |
+| 1987: floor, 1979 = 100 | 1,198 | 981 | 900 |
+| 1987: pupils per 100 registered | 22.2 | 11.3 | 11.1 |
+| 1991: people, 1979 = 100 | 1,678 | 1,587 | 1,514 |
+| 1991: output a person, after the census | ¥13,454 | ¥12,875 | ¥12,896 |
+| 1991: pay a month | ¥433 | ¥445 | ¥400 |
+| 1991: industry and construction, after the census | 52% | 49% | 47% |
+| 1991: pupils per 100 registered | 21.0 | 12.6 | 11.9 |
+| 1991: spending over revenue | 89% | 104% | 109% |
+
+The gaps come from money. Whole blocks need more streets than strips along a road, so less land is made ready for each yuan: 1987 ends with ¥3.1M against ¥8.8M. Seeds 1 to 8 end as before: six reach January 1992, and seeds 5 and 6 lose office in December 1985 and December 1983.
+
+**Tried and dropped.** Every street of the plan at once (streets took the money for land, and 1991 had 20% fewer people than the record). More land in 1985 and 1986 (closer to the plan, but spending reached 1.57 times income). Drawing blocks every half year (the script stops preparing land in a turn it draws, so it draws once a year).
+
+**With Overseas Chinese Town on the map** ([semi-independent-zones](systems/semi-independent-zones.md)), merged the same day: 1987 has 859 people for every 100 in 1979, ¥6,096 of output a person, pay ¥229 and floor 904. 1991 has 1,637 people, ¥12,893 of output a person, pay ¥407, industry 48% after the census, 11.7 pupils and spending at 111% of revenue. Land with the plan's use is 743 hectares in January 1988 and 2,266 in January 1992, its own blocks included.
