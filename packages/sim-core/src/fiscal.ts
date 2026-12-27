@@ -282,7 +282,7 @@ export function buildPrices(s: GameState, w: WorksParams | undefined): number {
 export const cityFlatCostPerM2 = (s: GameState, p: SliceParams) =>
   p.construction.cost_per_m2.state_flats * buildPrices(s, p.works);
 
-/** public-servants.md §7: the pay the player's staffing sets: every building and park the city ordered, not its buses or the 1979 schools. */
+/** public-servants.md §7: the pay the player's staffing sets: every building and park the city ordered, not its buses or the opening schools. */
 export const isServicePay = (o: Obligation): boolean => o.kind === 'payroll' && /^(works|project)\./.test(o.createdBy);
 export function obligationDue(o: Obligation, s: GameState): number {
   const staff = s.policy.staffing;
