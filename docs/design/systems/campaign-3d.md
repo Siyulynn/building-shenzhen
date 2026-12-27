@@ -93,6 +93,10 @@ At 0.8 px/m each terrain texel spans 1.25 m. Bake wear and broad surfaces at lea
 
 **Landmark clearance.** Derive a shared list of numeric footprints and reserved approaches from the existing landmark placement and frontage layout. Account for rotation and every occupied cell. Use the same exclusions for ordinary infill, planting and props. For small standing landmarks use their actual envelope so nearby houses survive. Consume the Part 2.5 placement records. Keep whole-square clearing only for existing legacy replacements. Bind hosted frontage before generic shop detail, leaving the host shell and neighbouring bays intact. Keep figures out of solid walls without cutting their routes, erasing public paths or clearing traffic under a bridge deck. Test a watchtower, a rotated entrance, a multi-cell station and a bridge. No new simulation occupancy or worker infrastructure.
 
+## 3.5. Internal circulation
+
+**Planned after A.1.** Follow the [internal roads spec](campaign-internal-roads.md) and [implementation plan](campaign-internal-roads-plan.md). Start with straight continuations between serviced industrial yards in the same zone. Extend to compatible housing walks and verified commercial service entrances only after the industrial pilot passes. Keep circulation as ground paint, independent of the road graph, access, capacity and saved state.
+
 ## 4. Continue scenery beyond the board
 
 **Built, 2026-12-26.** What stands, and where it differs from the plan below:
@@ -144,7 +148,7 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 ## Parallel work and later features
 
-Start [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) alongside 5. The post-integration Phase B visual polish, atmosphere and night roadmap is detailed in [campaign-3d-phase-b.md](campaign-3d-phase-b.md). The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
+Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) with Part 5 on the streets branch. Next is [3.5A](campaign-internal-roads-plan.md) before B1 and B2. The post-integration Phase B visual polish, atmosphere and night roadmap is detailed in [campaign-3d-phase-b.md](campaign-3d-phase-b.md). The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.
@@ -164,7 +168,7 @@ Keep small reviewable changes. For each step pair the visible change with its te
 4. Join terrain and routes before adding distant massing. Test camera movement and cost after each addition.
 5. Compare the simple and shaded materials on the pilot blocks before extending supported families. Review district references and fallback behaviour with each extension.
 
-### Shared baseline for 5, 7A and 7B
+### Original integration procedure for 5, 7A and 7B
 
 1. One integrator joins Part 3 with Part 4 from main. Resolve board versus clearance halo, distant plots and shared ground first. Verify a single owner per object at the seam, board-only picking and the outside-build hint. Freeze the runner inputs, close views and wide return pans together. Capture two unchanged runs, record outstanding failures and tag the comparison revision in the report.
 2. Split from that revision. Architecture owns building batches, market detailing and style data. Daylight owns light and fog calculations. Water owns river and surface paint. The integrator owns shared scene wiring, ground call sites, horizon, fixtures and runner switches. Agree those small hooks first. Each track can ship with the other two on baseline settings.

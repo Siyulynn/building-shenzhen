@@ -1,88 +1,69 @@
-# Campaign 3D · Phase B Visual Polish, Atmosphere & Night Plan
+# Campaign 3D · Phase B roadmap
 
-**Status:** Planned (post–Phase A merge of `dev/campaign-3d-streets` into `main`).  
-**Parent spec:** [campaign-3d.md](campaign-3d.md) (Parts 6–10 roadmap), [campaign-architecture.md](campaign-architecture.md), [campaign-daylight.md](campaign-daylight.md), [campaign-water.md](campaign-water.md).  
-**Hard rules:** Renderer-only (`apps/slice-ui/src/`). Zero simulation, save-format, RNG or drift changes. Preserve City / Planning parity, bilingual `{zh, en}` labels, cached shadow maps (`shadowMap.autoUpdate = false`), and Windows ANGLE/D3D11 shader compile budgets (no `fwidth()` or implicit-gradient `texture2D()` inside divergent branches).
+**Status.** Phase A integrated Parts 7A and 7B into the streets branch. A.1 corrects geometry and measurement. The next implementation is [3.5A industrial circulation](campaign-internal-roads-plan.md). Part 3.5 and B1–B5 remain planned. Merging into main is a separate release decision.
 
----
+The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. Phase A improved the ground bake. The default SwiftShader overview **still exceeds 3,500 ms cold**. Its warm result passed in the Phase A sample. Record the outstanding miss on each comparison. The [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) measures another backend and cannot close the software gate.
 
-## Goals
+## Delivery sequence
 
-Phase A closes the cold-start 2D canvas bake gate, cleans up ground/road/crowd visual defects from the Part 3/5/7A/7B integration, and records a Windows hardware shader baseline.  
-**Phase B** builds on that clean baseline to lift the stylized 3D Shenzhen city from "clean architectural maquette" to a warm, living, era-layered historical city-builder—without chasing photorealism or blowing draw-call budgets.
+| Order | Deliverable | What must be true before moving on |
+|---|---|---|
+| A.1 | Continuous road ends, junction walkers, railway crossing, benchmark checks | Inspect actual geometry and verify hardware and software separately. |
+| 3.5A | Link compatible existing loading lanes inside serviced industrial zones | Demonstrate a useful real route and one safe rejection. Check seams, clearance and terrain cost. |
+| 3.5B | Court walks, then commercial service access where supported | Reserve agreed corridors before optional props. Defer unsupported layouts independently. |
+| B1 | Roof definition and static works stages | Keep restrained colours and existing silhouettes at distance. |
+| B2 | Trees, street lamps and civic detail | Protect internal paths. Share lamp coordinates with B4A. |
+| B3A | Surface classification, overcast and rain | Verify idle behaviour, material masks and Planning contrast. |
+| B4A | Blue hour, windows and street light pools | Preserve legibility and lighting continuity across detail levels. |
+| B3B / B4B | Optional weather motion, water glints, landmark lighting and headlights | Benchmark each effect independently before combining. |
+| B5 | Camera and tooling studies | Separate approval and profiling for each feature. |
 
----
+All work reads the existing campaign. Preserve simulation, saves, RNG, drift, picking, active drafts and inspector behaviour. Keep cached shadows and the static path's idle behaviour. Localize new controls in English and Simplified Chinese, leave place names bilingual, and keep existing user settings usable. Retain a development switch for comparing each new treatment with the last accepted baseline.
 
-## Track B1 · Roof, Old-Town & Slab Variety (Low Risk, High Visual Payoff)
+## A.1 and internal circulation
 
-1. **Dongmen (`深圳墟`) pitched-roof legibility (`campaign-houses.ts`):**
-   - Give individual Lingnan row-houses restrained per-house grey-tile & warm-terracotta tonal spread plus crisp pale ridge lines so `overview` and `wide-1988` read as dense tiled rooftops rather than a uniform matte grey mass.
-   - Keep instanced draw-call counts unchanged (use existing per-instance color + subtle ridge highlight geometry/vertex color).
-2. **Mid/high-rise flat-roof life (`campaign-model.ts`, `campaign-architecture.ts`):**
-   - Break the "grey dominoes" repetition on Luohu and Yuanling 6–12 storey slabs with subtle roof-deck tonal variation, crisp parapet rims, and restrained era-appropriate rooftop boxes (stair heads, water tanks, elevator penthouses, cooling vents) keyed stably by site/plot identity.
-3. **Unified construction-stage silhouettes (`campaign-model.ts`, `pilot/fabric-three.ts`):**
-   - Unify the mismatched `frame` / `yard` construction looks (currently bare floating vertical walls in `shangbu-1987` vs. wireframe scaffold cages in `loading-lanes`) into one coherent red-earth grading → bamboo/steel scaffold & floor-slab progression, with slow-turning tower cranes reserved for active high-rise/landmark worksites (`Guomao` etc.).
+At a round end the carriageway and shoulder reach the diameter. Road markings stop short. At a junction the rendered slab and directional arm widths determine which pedestrian poses and shadows are hidden. Maintain free passage on the open side of a T. The Luohu railway kit owns the crossing rails, with its central truss and side approaches aligned to the train path. Preserve the separate footbridge. Test both sides of the viaduct opening.
 
----
+Follow the [3.5 spec](campaign-internal-roads.md) and [implementation steps](campaign-internal-roads-plan.md). Use existing ground textures, a bounded world-space decision and Part 3 reservations. A painted lane confers no municipal access. Check `loading-lanes`, `shared-courts`, `luohu-frontage`, Dongmen and the edges of the live board. Do not make B1 depend on finding a commercial back door where none exists.
 
-## Track B2 · Subtropical Foliage & Street-Level Character
+## B1 · Buildings and construction
 
-1. **Softer, warmer subtropical trees (`campaign-trees.ts`):**
-   - Replace dark, chunky faceted icosahedra with slightly softer multi-lobe silhouettes and warmer subtropical greens (banyan, lychee, ornamental blossom, fuller avenue palms) while keeping far-band geometry simplification (`campaign-3d.md` §1) within the triangle budget.
-2. **Avenue tree rhythm & street micro-props (`campaign-streets.ts`, `campaign-aprons.ts`):**
-   - Increase palm/shade-tree density along paved avenues (`Shennan`, `Jianshe`, `Renmin`) where clear of entrances and intersections.
-   - Place instanced avenue lamp posts and low-poly utility/street props using deterministic world-metre anchors so the exact same lamp coordinates later drive Night Mode pools (Cityblock rule: *"every warm patch on the street comes from a lamp you can see"*).
-3. **Civic & landmark polish:**
-   - Vary adjacent clinic/hospital roofs so identical red-cross stamps don't repeat side-by-side (`luohu-1988`, `shangbu-1987`).
-   - Align the Shenzhen River railway truss bridge span cleanly across the full channel (`crossing`).
+- **Dongmen.** Improve pitched-roof definition with subtle ridge highlights, small value changes and readable eaves in the existing instances. Start from the resolved wall and roof colours in [campaign-architecture](campaign-architecture.md). Retain grey tile as the dominant roof surface. Keep stronger accents on shop cloth and signs. Preserve traced geometry and shop clearances.
+- **Slabs.** Use stable family-specific choices for parapets, stair heads, tanks, lift rooms and vents. Include an empty option. Use footprint checks and omit details below a useful screen size. Keep the roof distinct from façade trim. Do not infer a construction year from a cohort or change heights to suggest later redevelopment.
+- **Works.** Give `yard` and `frame` consistent grading, slab and scaffold silhouettes in `campaign-model.ts` and `pilot/fabric-three.ts`. Use only existing recorded stages. Verify paused sites and active tool markings. Leave rotating cranes and precise work history for Part 6.
+- Compare `overview`, `dongmen-arcades`, `luohu-1988`, `shangbu-1987`, `loading-lanes` and `wide-1988`. Check that weathering and accessory choices survive reload and detail changes without a renewed roof-colour patchwork.
 
----
+## B2 · Trees, lamps and public buildings
 
-## Track B3 · Atmospheric Weather & Subtle Water Life
+Try softer crowns, warmer greens and a restrained mixture of fuller shade trees and palms. Improve silhouette before adding density. Keep simplified distant crowns. Place avenue trees only where junction sight lines, gates, overhead structures, walkways and loading access permit them. Vary clinic roofs without losing service identification.
 
-1. **Shared atmosphere uniforms (`WEATHER_UNIFORMS` in `campaign-daylight.ts` / `campaign-three.ts`):**
-   - Promote the existing `DAYLIGHT_PRESETS` palette table into a small frozen uniform set (`uNight`, `uWetness`, `uRain`, `uCloudCover`, `uSunDir`, `uHorizon`) shared across ground, walls, roofs and water—allowing smooth transitions with **zero geometry rebuilds and zero shader recompiles**.
-2. **Subtropical Shenzhen looks (4–5 presets, optional seasonal bias or player toggle):**
-   - *Golden Afternoon* (shipped default), *Bright Coastal Morning*, *Humid Spring Mist / Overcast*, *Monsoon Downpour / Typhoon Squall*, and *Night* (Track B4).
-3. **Cheap weather layers:**
-   - **Drifting cloud shadows:** 1 low-frequency scrolling 2D noise term darkening direct sun 10–15% across ground & roofs when `uCloudCover > 0` (classic city-builder motion, ~0.1 ms).
-   - **Camera-wrapped rain volume:** 1 `THREE.LineSegments` draw call (~1,500–2,200 slanted streaks wrapping modulo around camera focus, ~0.2 ms; Jerusalem `precipitation.js` pattern), paused under `prefers-reduced-motion`.
-   - **Surface-aware wetness (`uWetness`):** Lower roughness and gently darken paved asphalt and tiled roofs when wet, while masking out soil/grass/red-earth (`leafy` / `earthy` check, FlyAroundBKK pattern) so farmland and earthworks stay matte instead of looking like wet plastic.
-   - **Optional typhoon flash:** Non-accumulating double-stroke `HemisphereLight` pulse tied to typhoon beats.
-4. **Subtle water life (optional post-7B upgrade):**
-   - Keep Part 7B's static painted water as the fallback/reference; test a lightweight masked specular glint + dual-sine ripple on `water` / `pond` / `lake` so Shenzhen Bay and Lizhi Park catch sun/moon shimmer without adding a reflection camera.
+Derive lamp anchors in world metres from completed street geometry and the final clearance layout. Use stable IDs, one owner per shared boundary and the same anchors for visible poles and B4A light pools. Internal paths get no automatic lamp entitlement. Compare missed entrances, blocked turns, repetitive clinic symbols, close triangles and both opening wide zooms.
 
----
+## B3A · Surface identity and first weather
 
-## Track B4 · Zero-PointLight Night Mode
+Use [daylight](campaign-daylight.md) presets and [water](campaign-water.md) as the static reference. Preserve Golden Afternoon as the initial appearance. Prototype an overcast look and optional rain. Allow a shared set of per-view uniform values for night amount, rain, wetness, cloud cover, sun direction and horizon colour. Update values in place. Keep shader variants stable across presets, evaluate derivatives and implicit texture gradients outside divergent branches and test programs before and after toggles.
 
-Built strictly with **zero dynamic WebGL `PointLight`s** so frame times stay flat and Windows ANGLE compiles stay fast:
+Build an explicit low-resolution classification mask from the same surface operations as the paint. Distinguish water, road and paving, earth, and vegetation. Give roofs material roles directly. Include 3.5 corridors and match board and horizon coordinates. Measure added bake work, texture memory and uploads. Avoid classification by colour thresholds. Use a dry fallback if a mask is unavailable. Verify wet roads, matte farms and distinct graded earth.
 
-1. **Readable "Blue Hour" ambient base (`campaign-daylight.ts`):**
-   - Never crush the map to black: keep a deep cool steel-blue `HemisphereLight` (`#5b6d99` sky / `#3a342e` ground, ~0.9) and soft cool moonlight `DirectionalLight` (~0.35) so streets, terrain and Planning overlays stay 100% playable.
-2. **Procedural hash-lit windows in `WallBatch` (`campaign-walls.ts`):**
-   - `WallBatch` already separates `szWallRole`, `szTrimRole` and `szGlassRole`!
-   - When `uNight > 0.01`, hash `(worldCellX, floorY, worldCellZ)` + building seed to glow ~40–55% of `szGlassRole` in warm tungsten/amber (`#ffa854`–`#ffdb9e` in 1980s; adding cooler fluorescent/commercial accents in 1990s+ retail corridors), modulated by `powerView()` area delivery share (illustrative cue only—dark windows never claim vacancy or disconnection).
-3. **2D Top-Down Street-Lamp Lightmap `DataTexture` (Jerusalem `night-lights.js` + FlyAroundBKK `lightmap.js` pattern):**
-   - Stamp active street lamps, avenue junctions and commercial frontages onto a single low-res 2D `DataTexture` (e.g. 256×256 or 512×512 RGBA half-float, RGB = warm/district colour, A = lamp height) covering the live board, rebuilt only when the board shifts or roads change.
-   - Ground, road, tree and wall shaders perform **one bilinear lookup** at `worldPos.xz` when `uNight > 0.01`, fading smoothly with height `y`—producing warm sodium pools on avenues, upward bounce on lower walls, and under-canopy glow on roadside trees for **0 lights and 1 texture fetch**.
-4. **Landmark uplighting & moving traffic lights:**
-   - Add a 3-line exponential upward warm wash (`exp(-max(localY, 0) / height)`) on Tier 1 landmarks (`Guomao`, `Shenzhen Theatre`, `Municipal Compound`, `Guanghua`) and active night-shift construction sites (Atlas Regio `NOCTURNO` pattern).
-   - Add tiny emissive headlight/taillight dots on moving vehicles in `campaign-crowd.ts` when `uNight > 0.2`.
+Pilot one camera-relative `LineSegments` rain batch. Keep streak count adjustable. Pause motion for reduced motion, hidden views and inactive effects. Provide a static look with zero redraws at rest. Verify contrast against all Planning layers and construction cues. Treat suggested frame costs as hypotheses until measured.
 
----
+## B4A · Readable night
 
-## Track B5 · Camera & Asset Tooling Polish (Optional / Later)
+- Start with cool blue-hour hemisphere and directional light. Use zero dynamic point lights. Check zone boundaries, routes, review marks, water and tools in both presentations.
+- Give `WallBatch` stable per-bay and per-floor emission gated by its glass role. Test the seed and bay rhythm through zoom. Supply compatible treatment for detailed buildings, old houses, landmarks and distant masses. Darken distant aggregate glazing smoothly to avoid whole districts switching on at a detail threshold.
+- Cache `powerView().areas[].share` on state change. Use it to modulate illustrative area-wide intensity. Never infer vacancy, disconnection, exact outage or household service from a single window. Compare controlled low and high shares. Include an area with no recorded demand.
+- Pilot a 256 × 256 top-down light texture anchored in world space. Stamp only existing B2 lamp anchors, clip spill at obstructions and test both tile edges. Measure resolution, upload frequency and memory before committing to the size. Verify a stationary toggle does not rebuild buildings or rebake terrain. Record any required shadow refresh separately.
 
-1. **90° yaw steps & optional low inspection angle (`campaign-three.ts`):** Keep isometric orthographic as the default planning view; verify hidden faces, picking, `campaign-water.ts`'s `LEVEL` stroke direction, and exact return to planning focus before shipping.
-2. **Parametric landmark kit helpers (`station-kit.ts` / `parts.ts`):** Add `.loft()` / tapered `.rod()` primitives only when a specific landmark needs them, plus `--at X,Y,PX_PER_M` scouting in `scripts/campaign-3d/run.py`.
-3. **Adaptive quality governor:** One-way GPU/CPU step-down (inspired by Worldhood `quality-governor.js` and Jerusalem `render-quality.js`) so weak laptops keep smooth pans without oscillating.
+## B3B and B4B · Optional effects
 
----
+Evaluate cloud shadows, masked water glints, a second daylight preset, landmark uplighting and vehicle headlight dots one at a time. Keep the static 7B water fallback. Defer storm flashes and event-driven weather to a separate accessibility and event review. Do not add a reflection camera or a light per vehicle. Compare idle work, animated frames and shader count with each effect off and on.
 
-## Delivery Order & Verification Gates
+## B5 · Separate investigations
 
-1. Ship **B1** (roof/Dongmen variety + unified construction) and verify in `overview`, `dongmen-arcades`, `luohu-1988`, `shangbu-1987`, `loading-lanes`, `wide-1988`.
-2. Ship **B2** (trees, avenue rhythm, lamp posts, crossing bridge) and verify triangle/horizon budgets stay strictly under §1 limits.
-3. Ship **B3** (weather uniforms + rain/cloud shadows/wetness) with `prefers-reduced-motion` and Planning-overlay contrast checks.
-4. Ship **B4** (Night Mode) with Windows hardware ANGLE compile timing, `powerView()` blackout/lit checks, and City/Planning legibility checks.
+- Scope 90° yaw as a separate milestone. Audit missing faces, distant massing, horizon coverage, directional water strokes, terrain occlusion, picks and exact return to the planning focus. Consider a low inspection angle afterwards.
+- Add tapered or lofted landmark helpers and arbitrary camera scouting only for a named asset or investigation needing them.
+- Consider a quality governor only after sustained pan and animation measurements on actual devices. Exclude first paint and shader warmup from downgrade decisions. Preserve a repeatable fixed-quality path for comparison.
+
+## Verification for every delivery
+
+Run the focused tests, full project check and playable build. Record fixture and revision, matched captures, first paint including readback, seven warm repaints, draw calls, triangle count, horizon contribution and resource lifetime. Check City and Planning, stationary toggles, direct versus return captures, draft retention, reduced motion and the existing fallback. Check hardware shader programs and backend after any material change. Preserve earlier captures and report failures and unsupported views explicitly.
