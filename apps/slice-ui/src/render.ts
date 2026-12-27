@@ -6,7 +6,7 @@
 import {
   type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, newFlatM2, fiscalFlows, isPowerStation, powerImportMaxKw,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, newcomerGain, sweepActive, zoneFrontage,
-  landMarket, saleCells, type LandMarket,
+  landMarket, suggestLot, type GameState, type LandMarket,
   type Intensity, type Slice, type StartSite,
   holderOf,
 } from '@sz/sim-core';
@@ -28,9 +28,9 @@ import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from 
 import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import type { CityPresentation } from './campaign-presentation.js';
 import {
-  DRAWERS, LAND_COVER_COLOR, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
-  commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
-  reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
+  DRAWERS, FILL_COVER_COLOR, LAND_COVER_COLOR, powerImportSqueeze, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
+  commitments, constraintLabel, finishedWork, formatReviewMetric, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
+  reviewLaggingItems, reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, GROUND_COLOR, trustView, villageView, VILLAGE_CHOICES,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, hallsView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
@@ -108,7 +108,7 @@ const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
 const EN_SINGULAR: Readonly<Record<string, string>> = {
   hectares: 'hectare', 'quarters left': 'quarter left', 'firms opened': 'firm opened',
   cells: 'cell', 'cells held back': 'cell held back', facilities: 'facility', sources: 'source',
-  'works done': 'work done', 'serviced cells': 'serviced cell', 'road cells': 'road cell',
+  'works done': 'work done', 'serviced cells': 'serviced cell', 'cells formed': 'cell formed', 'road cells': 'road cell',
 };
 const countUnit = (n: number, label: L, lang: Lang): string => {
   const text = pick(label, lang);
@@ -117,6 +117,7 @@ const countUnit = (n: number, label: L, lang: Lang): string => {
 /** R13.1: Chinese copy uses full-width punctuation; English keeps its half-width marks. */
 const colon = (lang: Lang) => (lang === 'zh' ? '：' : ': ');
 const parens = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : `(${text})`);
+const countTag = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : ` (${text})`);
 
 export const pageTitle = (lang: Lang) => pick(S.T.title, lang);
 export const htmlLang = (lang: Lang) => HTML_LANG[lang];
@@ -197,8 +198,22 @@ export function renderCue(v: View): string {
   }).join('');
 }
 
+/** Land-cover swatches, adding reclaimable wetland/sea and filled ground as those open. */
+function landCoverLegend(lang: Lang, s?: GameState): string {
+  const t = tx(lang);
+  const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
+  const rgb = (color: readonly number[]) => `rgba(${color.slice(0, 3).join(',')},.75)`;
+  const extra: ('wetland' | 'sea' | 'filled')[] = [];
+  if (s?.events.unlocked.includes('tools.fill')) extra.push('wetland');
+  if (s?.events.unlocked.includes('tools.fill_sea')) extra.push('sea');
+  if (s?.filled?.length) extra.push('filled');
+  const head = extra.map((k) => sample(rgb(FILL_COVER_COLOR[k]), t(S.LAND_COVER[k]!))).join('');
+  const rest = Object.entries(LAND_COVER_COLOR).map(([k, c]) => sample(rgb(c), t(S.LAND_COVER[k]!))).join('');
+  return head + rest;
+}
+
 /** Shared layer swatch HTML for 2D and 3D Planning legends (campaign-3d.md §2). */
-export function renderLayerDetail(layer: OverlayLayer, lang: Lang): string {
+export function renderLayerDetail(layer: OverlayLayer, lang: Lang, s?: GameState): string {
   const t = tx(lang), tr = (en: string, zh: string) => lang === 'zh' ? zh : en;
   const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
   const rgb = (color: readonly number[]) => `rgba(${color.slice(0, 3).join(',')},.75)`;
@@ -208,7 +223,7 @@ export function renderLayerDetail(layer: OverlayLayer, lang: Lang): string {
     case 'land_use': return `<b>${t(S.T.zoneKey)}</b>
       ${(['industrial', 'residential', 'commercial', 'park', 'civic'] as const).map((k) => sample(rgb(USE_COLOR[k]!), t(S.LAND_USE[k]!))).join('')}
       <div><i class="sw zone-edge"></i>${t(S.CITY_VIEW.zoneOutline)}</div>`;
-    case 'land_cover': return shades(LAND_COVER_COLOR, S.LAND_COVER);
+    case 'land_cover': return landCoverLegend(lang, s);
     case 'ground_1987': return `${shades(GROUND_COLOR, S.GROUND)}<div class="muted">${t(S.GROUND_NOTE)}</div>`;
     case 'held': return shades(RUNG_COLOR, S.RUNG);
     case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
@@ -246,10 +261,10 @@ export function renderCityLayerSelect(
 }
 
 /** 3D Planning active legend swatches (shown only in Planning mode, hidden in City mode; campaign-3d.md §2). */
-export function renderCityPlanningLegend(layer: OverlayLayer, showZones: boolean, building: boolean, lang: Lang): string {
+export function renderCityPlanningLegend(layer: OverlayLayer, showZones: boolean, building: boolean, lang: Lang, s?: GameState): string {
   const t = tx(lang), active: OverlayLayer = showZones ? 'land_use' : layer;
   return `<div class="key city-plan-key">
-    ${renderLayerDetail(active, lang)}
+    ${renderLayerDetail(active, lang, s)}
     ${building ? `<div><i class="sw water-edge"></i>${t(S.CITY_VIEW.waterBoundary)}</div>` : ''}
   </div>`;
 }
@@ -263,7 +278,7 @@ export function renderOverlaySelect(v: View): string {
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(a.name)} · ${t(S.T.focusArea)}`)}">${a.id}</button>
     <span class="areastat"><b>${esc(t(a.name))}</b>${a.held ? ` <i class="abadge">${t(S.T.areaHeld)}</i>` : ''}
       <small>${t(S.T.residents)} ${num(a.residents)} · ${t(S.T.jobsShort)} ${num(a.jobs.filled)}/${num(a.jobs.posted)}${a.serviceGap > 0 ? ` · ${t(S.T.serviceGap)} ${pct(a.serviceGap)}` : ''}</small>
-      ${a.held ? `<small class="heldline">${t(a.held.label)} (${num(a.held.cells)} ${t(S.T.cells)})</small>` : ''}</span></div>`).join('');
+      ${a.held ? `<small class="heldline">${t(a.held.label)}${countTag(v.lang, `${num(a.held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cells)}`)}</small>` : ''}</span></div>`).join('');
   const cardOnly = s.areas.filter((a) => a.access !== 'playable').map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(areaName(s, a.id))} · ${t(S.T.focusArea)}`)}">${a.id}</button>
     <span class="muted">${esc(t(areaName(s, a.id)))} · ${t(a.access === 'closed' ? S.T.closedLand : S.T.cardsOnly)}</span></div>`).join('');
@@ -281,7 +296,7 @@ export function renderOverlaySelect(v: View): string {
     Object.entries(colors).map(([k, c]) => sample(rgb(c), t(labels[k]!))).join('');
   const detail = () => {
     switch (layer) {
-      case 'land_cover': return shades(LAND_COVER_COLOR, S.LAND_COVER);
+      case 'land_cover': return landCoverLegend(v.lang, s);
       case 'ground_1987': return `${shades(GROUND_COLOR, S.GROUND)}<div class="muted">${t(S.GROUND_NOTE)}</div>`;
       case 'held': return shades(RUNG_COLOR, S.RUNG);
       case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
@@ -350,7 +365,7 @@ export function renderOverlaySelect(v: View): string {
       <b>${t(S.STRUCTURE.facility!)}</b>${Object.entries(FACILITY_MARK).map(([k, m]) =>
         `<div><svg class="facility-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="${m.color}" fill-rule="evenodd" d="${m.sign}"/></svg>${t(S.FACILITY[k]!)}</div>`).join('')}
       ${['track','street','avenue'].map(k => `<div><i class="sw ${k}"></i>${t(S.ROAD_CLASS[k]!)}</div>`).join('')}
-    <details class="key"><summary>${t(S.T.areasLegend)} (${status.length + s.areas.filter((a) => a.access !== 'playable').length})</summary>${areas}${cardOnly}</details>
+    <details class="key"><summary>${t(S.T.areasLegend)}${countTag(v.lang, String(status.length + s.areas.filter((a) => a.access !== 'playable').length))}</summary>${areas}${cardOnly}</details>
     <details class="key"><summary>${t(S.T.temporaryAlignments)}</summary><div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${v.slice.startNetwork.routes.map((r) =>
       `<div><i class="sw ${r.kind === 'road' ? 'street' : 'railway'}"></i>${esc(bi(r.name))}</div>`).join('')}</details>
     </section>
@@ -419,7 +434,7 @@ export function renderUnlocks(v: View): string {
   if (!list.length) return '';
   const t = tx(v.lang);
   const rows = list.map((n) => `<div class="unlock">
-    <button class="ub" data-act="unlock" data-key="${esc(n.key)}" data-drawer="${n.drawer}"><b>${t(S.T.unlockNew)}</b> ${t(n.label)}</button>
+    <button class="ub" data-act="unlock" data-key="${esc(n.key)}" data-drawer="${n.drawer}"${n.tool ? ` data-tool="${n.tool}"` : ''}${n.overlay ? ` data-overlay="${n.overlay}"` : ''}${n.fillKind ? ` data-fill="${n.fillKind}"` : ''}><b>${t(S.T.unlockNew)}</b> ${t(n.label)}</button>
     <button class="ux" data-act="dismissUnlock" data-key="${esc(n.key)}" aria-label="${esc(t(S.T.unlockDismiss))}">✕</button></div>`).join('');
   return `<div class="unlocks" role="group" aria-label="${esc(t(S.T.unlockNew))}">${rows}</div>`;
 }
@@ -745,7 +760,7 @@ function busPanel(v: View): string {
       ${tr(S.T.busMoney, yuan(m.fares - busUpkeep(s, v.slice.params, s.buses?.lines.find((x) => x.id === l.id)?.fleet ?? l.fleet)))}</table>`;
     return `<div class="busline"><div><b>${t(l.name)}</b> · ${num(l.stops.length)} ${t(S.T.busStopCount)}</div>
       <div class="bus-slider">${t(S.T.busFleet)} ${step('busFleet', id, l.fleet)}<input type="range" data-ui="busFleet" ${id} min="1" max="${MAX_LINE_FLEET}" value="${l.fleet}" ${on ? '' : 'disabled'}></div>${l.active ? month : ''}
-      <div class="opts">${needFleet > l.fleet ? `<button data-act="busMatch" ${id} data-fleet="${needFleet}" ${on ? '' : 'disabled'}>${t(S.T.busMatchDemand)} (${num(needFleet)})</button>` : ''}${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
+      <div class="opts">${needFleet > l.fleet ? `<button data-act="busMatch" ${id} data-fleet="${needFleet}" ${on ? '' : 'disabled'}>${t(S.T.busMatchDemand)}${countTag(v.lang, num(needFleet))}</button>` : ''}${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
       <button data-act="busRemove" ${id} ${on ? '' : 'disabled'}>${t(S.T.busRemove)}</button></div></div>`;
   };
   return `<div class="busline"><div><b>${t(S.T.busNew)}</b> · ${t(S.T.busHow)}</div><table class="params">
@@ -806,10 +821,12 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
     ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd || p.structure ? ` + $${num(p.forexUsd)}` : ''}`)}
     ${p.compensation ? tr(S.OBLIGATION.compensation!, yuan(p.compensation)) : ''}
+    ${p.budget > 0 && p.compensation > 0 ? tr(S.T.previewTotal, yuan(p.budget + p.compensation)) : ''}
     ${Object.keys(p.byClass).length > 0 ? tr(S.T.landCover, Object.entries(p.byClass).map(([k, n]) => `${t(S.LAND_COVER[k]!)} ${num(n!)}`).join(', ')) : ''}
     ${p.orders ? `${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(pool)}`)}${tr(S.T.months, num(p.months))}` : ''}
     ${structure}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
+    ${p.structure && p.placements?.[0] && !p.placements[0].effective && p.placements[0].source === 'missing' ? `<div class="down">${t(S.T.unconnectedWarn)}</div>` : ''}
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
     ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}${fillNote(p, v.lang)}`;
 }
@@ -1018,9 +1035,9 @@ function renderSale(v: View, o: NonNullable<View['ui']['opts']['sell']>): string
 
 /** Whether such land would sell now, and why: the floor builders want beside the free room they already have. */
 function marketLine(m: LandMarket, lang: Lang): string {
-  const t = tx(lang), A = S.SALE, zh = lang === 'zh', stop = zh ? '。' : '. ';
-  return `<b class="${m.buyers === 'set_price' ? 'up' : m.buyers === 'none' ? 'down' : ''}">${t(m.buyers === 'set_price' ? A.many : m.buyers === 'none' ? A.none : A.few)}</b>${stop}${
-    t(A.wanted)} ${num(m.wantedM2)} m²${zh ? '，' : ' '}${t(A.free)} ${num(m.freeM2)} m²${stop}`;
+  const t = tx(lang), A = S.SALE, zh = lang === 'zh', end = zh ? '。' : '.', sep = zh ? '' : ' ';
+  return `<b class="${m.buyers === 'set_price' ? 'up' : m.buyers === 'none' ? 'down' : ''}">${t(m.buyers === 'set_price' ? A.many : m.buyers === 'none' ? A.none : A.few)}${end}</b>${sep}${
+    t(A.wanted)} ${num(m.wantedM2)} m²${zh ? '，' : ' '}${t(A.free)} ${num(m.freeM2)} m²${end}`;
 }
 
 /** The Budget drawer's word on land sales: what would sell now, and the blocks with a lot ready. */
@@ -1029,11 +1046,12 @@ function landBuyers(v: View): string {
   if (!s.events.unlocked.includes('land.sales') || !v.slice.params.land_sale) return '';
   const shops = landMarket(s, 'commercial', w), homes = landMarket(s, 'residential', w);
   if (!shops || !homes) return '';
+  const maxHa = v.slice.params.land_sale.max_hectares;
   const ready = s.zones.flatMap((z) => {
     const m = z.use === 'commercial' ? shops : z.use === 'residential' && z.housing === 'family' ? homes : undefined;
     if (!m || m.buyers === 'none') return [];
-    const cells = saleCells(s, z, w);
-    return cells.length ? [{ z, cell: cells[0]!, n: cells.length }] : [];
+    const lot = suggestLot(s, z, w, maxHa);
+    return lot.length ? [{ z, cell: lot[0]!, n: lot.length }] : [];
   }).sort((a, b) => b.n - a.n).slice(0, 5);
   return `<h2>${t(A.buyers)}</h2><div class="buyers"><b>${t(A.forShops)}</b>${colon(v.lang)}${marketLine(shops, v.lang)}</div>
     <div class="buyers"><b>${t(A.forHomes)}</b>${colon(v.lang)}${marketLine(homes, v.lang)}</div>
@@ -1136,7 +1154,17 @@ export function renderBriefing(v: View): string {
   const failed = failedReviewList.length ? `<section class="review-failed" data-review-failed="${failedReviewList.length}">
     <h3>${t(S.T.failedReview)}</h3>${failedReviews}${reviewCost(v)}</section>` : '';
   // R22: the last warning stays at the top until the next review, whatever lowered the province's trust
-  const warning = trustView(s, slice).last && reviewView(s, slice).next ? `<div class="err" data-last-warning="1">${t(S.T.lastWarning)}</div>` : '';
+  const nextReview = reviewView(s, slice).next;
+  const warning = trustView(s, slice).last && nextReview ? `<div class="err" data-last-warning="1">${t(S.T.lastWarning)}</div>` : '';
+  const toDecember = (11 - (s.date % 12) + 12) % 12;
+  const passMark = slice.params.review.pass_mark;
+  const reviewPace = !failedReviewList.length && nextReview && toDecember <= 6 && nextReview.score < passMark && s.history.months.length >= 6
+    ? (() => {
+      const lagging = reviewLaggingItems(nextReview).slice(0, 2);
+      const items = lagging.map((i) => `${t(i.label)} ${esc(formatReviewMetric(i, i.value))} / ${esc(formatReviewMetric(i, i.target))}`).join(' · ');
+      return `<div class="warn" data-review-pace-warn="1"><b>${t(S.T.reviewPaceWarn)}</b>${colon(v.lang)}${nextReview.score.toFixed(2)} / ${passMark.toFixed(2)}${items ? `<div>${t(S.T.reviewLagging)}${colon(v.lang)}${items}</div>` : ''}
+        <button data-act="drawer" data-drawer="politics">${t(S.T.reviewPaceOpen)}</button></div>`;
+    })() : '';
   const work = x.lastTurnStart ? `<h3>${t(S.T.workFinished)}</h3>${fin}
     <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
     <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
@@ -1150,7 +1178,7 @@ export function renderBriefing(v: View): string {
   const due = beat && 'prologueTurn' in beat.trigger && s.turn === beat.trigger.prologueTurn
     && !s.events.fired.some((f) => f.id === beat.id);
   const offers = openOffers(v).size;
-  const decisions = offers ? `<button data-act="decisions">${t(S.T.reviewOffers)} (${offers})</button>` : '';
+  const decisions = offers ? `<button data-act="decisions">${t(S.T.reviewOffers)}${countTag(v.lang, String(offers))}</button>` : '';
   const held = mostHeldBack(s, slice);
   const dip = readinessNote(s, slice, x.lastTurnStart);
   // R9 (§11.2): the news since the previous turn's start, by desk, and the timed modifiers still in force
@@ -1165,7 +1193,7 @@ export function renderBriefing(v: View): string {
   }).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body">${warning}${failed}${chapterPage(v)}${sold}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <div class="modal-body">${warning}${failed}${reviewPace}${chapterPage(v)}${sold}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${countUnit(held.cells, S.T.cellsHeld, v.lang)}`)}</div>`
@@ -1206,7 +1234,7 @@ export function renderDecisions(v: View): string {
       ${options}</div>`;
   };
   const moreHtml = more.length
-    ? `<details class="more"${!main.length || more.some((c) => offers.has(c.id)) ? ' open' : ''}><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
+    ? `<details class="more"${!main.length || more.some((c) => offers.has(c.id)) ? ' open' : ''}><summary>${t(S.T.moreOffers)}${countTag(v.lang, String(more.length))}</summary>${more.map(html).join('')}</details>` : '';
   const must = unanswered(x).length;
   const foot = x.mode === 'paused'
     ? `<div class="modal-foot"><button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(S.T.confirmContinue)}</button><button data-act="closeDecisions">${t(S.T.close)}</button></div>`
@@ -1622,9 +1650,14 @@ function drawerEconomy(v: View): string {
           <input type="range" data-ui="powerBuyKw" min="${minBuy}" max="${remainingRoom}" step="500" value="${buyStep}" ${off(v)}>
           <span class="slider-val" data-live="powerBuyKw">${num(buyStep)} kW</span></div>` : ''}
         <div class="opts"><button data-act="buyPower" data-kw="${buyStep}" ${buyStep > 0 ? off(v) : 'disabled'}>${buyStep > 0 ? `${t(S.T.buyPower)} ${num(buyStep)} kW${buyCostNote}` : t(S.T.powerAtCap)}</button>
-          ${fillKw > 0 ? `<button data-act="buyPower" data-kw="${fillKw}" ${off(v)}>${t(S.T.fillGap)} (${num(fillKw)} kW)</button>` : ''}</div>`}
+          ${fillKw > 0 ? `<button data-act="buyPower" data-kw="${fillKw}" ${off(v)}>${t(S.T.fillGap)}${countTag(v.lang, `${num(fillKw)} kW`)}</button>` : ''}</div>`}
     ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
     ${autoPowerBox}
+    ${(() => {
+      const squeeze = powerImportSqueeze(s, v.slice);
+      return pw.imported > 0 && (squeeze.budgetCapped || squeeze.highCost) && !gateLock(s, v.slice, 'structure.power_station')
+        ? `<div class="hint down" data-power-squeeze="1">${t(squeeze.hasGasTurbine ? S.T.powerImportSqueeze : S.T.powerImportSqueezeStation)}</div>` : '';
+    })()}
     ${ledger('power-detail', t(S.T.powerDetailLedger), powerDetailBody)}
     <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${hallRows(v)}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
@@ -1718,7 +1751,7 @@ function drawerPolitics(v: View): string {
     + next
     + ledger('scrutiny-detail', t(S.T.scrutinyLedger), scrutinyBody)
     + ledger('leaders', t(S.T.leadersLedger), leadersBody)
-    + ledger('past-reviews', `${t(S.T.pastReviewsLedger)}${r.held.length ? ` (${r.held.length})` : ''}`, pastReviewsBody);
+    + ledger('past-reviews', `${t(S.T.pastReviewsLedger)}${r.held.length ? countTag(v.lang, String(r.held.length)) : ''}`, pastReviewsBody);
 }
 
 export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) => string>> = {

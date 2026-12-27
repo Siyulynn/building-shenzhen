@@ -9,7 +9,7 @@ import {
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneLandM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
-  VILLAGE_ARCHETYPES, SOURCE_KINDS, isPowerStation, areaTakes, poolFactor, poolShares, powerImportMaxKw, powerPool, importedKw, utilityShares,
+  VILLAGE_ARCHETYPES, SOURCE_KINDS, isPowerStation, areaTakes, poolFactor, poolShares, powerImportMaxKw, powerPool, importedKw, utilityShares, autoPowerQuote, fillableNow,
   buildPrices, cityPrices, pricedWorks, gatewayOpen, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
@@ -274,7 +274,7 @@ function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
   if (c.card === REVIEW_CARD && pl.review) {
     const r = pl.review as GameState['reviews']['held'][number];
     const verdictL = joinL([r.pass ? S.T.pass : S.T.fail, ...(r.vetoed ? [S.T.vetoed] : [])], ', ');
-    out.push({ label: S.T.score, value: cat(raw(`${r.score.toFixed(2)} (`), cat(verdictL, raw(')'), ''), '') });
+    out.push({ label: S.T.score, value: { zh: `${r.score.toFixed(2)}（${verdictL.zh}）`, en: `${r.score.toFixed(2)} (${verdictL.en})` } });
     for (const it of r.items) {
       const v = isReviewShare(it.indicator) ? `${num(it.value * 100)}%` : it.indicator === 'projects_completed' ? it.value.toFixed(1) : num(it.value);
       out.push({ label: S.INDICATOR[it.indicator] ?? raw(it.indicator), value: raw(`${v} → ${it.score.toFixed(2)}`) });
@@ -900,6 +900,10 @@ export const LAND_COVER_COLOR: Record<LandCoverClass, RGBA> = {
   village: [170, 80, 60, 220], town: [120, 60, 70, 220], upland: [170, 160, 90, 180], lowland_farm: [190, 210, 120, 170],
   transport_yard: [120, 112, 104, 210],
 };
+/** Distinct colours for reclaimable wetland/sea and filled ground once reclamation unlocks (land-reclamation.md). */
+export const FILL_COVER_COLOR: Readonly<Record<'wetland' | 'sea' | 'filled', RGBA>> = {
+  wetland: [72, 188, 162, 225], sea: [64, 168, 226, 225], filled: [198, 176, 126, 210],
+};
 
 /** The mean of a value over the people it is known for, in an area or the whole slice. */
 function peopleMean(s: GameState, of: (g: GameState['pops'][number]) => number | undefined, area?: number): number | undefined {
@@ -999,7 +1003,16 @@ export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Ui
   else if (layer === 'plan_1984' || layer === 'ground_1987') { /* sceneOf draws these references; no base tint */ }
   else if (layer === 'land_cover') {
     const lc = slice.tick.landcover;
-    if (lc) for (let c = 0; c < lc.classOf.length; c++) { const k = landCoverAt(lc, c); if (k) px.set(LAND_COVER_COLOR[k], c * 4); }
+    if (lc) {
+      const filled = s.filled?.length ? new Set(s.filled) : undefined;
+      for (let c = 0; c < lc.classOf.length; c++) {
+        const f = fillableNow(s, lc, c);
+        if (f) { px.set(FILL_COVER_COLOR[f], c * 4); continue; }
+        if (filled?.has(c)) { px.set(FILL_COVER_COLOR.filled, c * 4); continue; }
+        const k = landCoverAt(lc, c);
+        if (k) px.set(LAND_COVER_COLOR[k], c * 4);
+      }
+    }
   } else if (layer === 'buildable') {
     paint(openLand(s, slice), [150, 190, 120, 110]);
     paint(cellsOfRuns(s.servicedLand, s.grid), [60, 200, 120, 220]);
@@ -1705,18 +1718,41 @@ export function illegalTargetOf(s: GameState, slice: Slice): number {
   const all = slice.tick.targets ?? [], next = all[Math.min(s.reviews.held.length, all.length - 1)];   // after the last review, its own
   return next?.indicators.find((i) => i.indicator === 'order_check')?.target ?? 0.1;
 }
+/** Monthly power-import burden and auto-buy budget-cap status, read from sim-core's own autoPowerQuote. */
+export function powerImportSqueeze(s: GameState, slice: Slice): { share: number; budgetCapped: boolean; highCost: boolean; hasGasTurbine: boolean } {
+  const apq = autoPowerQuote(s, slice.params);
+  const rev = s.history.revenue.slice(-3);
+  const avgRev = rev.length ? sum(rev) / rev.length : 0;
+  const share = avgRev > 0 ? apq.existingCostMonth / avgRev : 0;
+  const budgetCapped = s.policy.autoPower?.enabled === true && apq.status === 'budget_capped';
+  const highCost = apq.existingCostMonth > 0 && share >= 0.20;
+  const hasGasTurbine = !gateLock(s, slice, 'structure.gas_turbine') && !!slice.params.works?.structures.gas_turbine;
+  return { share, budgetCapped, highCost, hasGasTurbine };
+}
+/** Format one review indicator's current or target value using the same rule as Politics and review cards. */
+export function formatReviewMetric(item: { share: boolean; indicator: string }, value: number): string {
+  return item.share ? pct(value) : item.indicator === 'projects_completed' ? value.toFixed(1) : num(value);
+}
+/** Unmet indicators of the next annual review, worst score first. */
+export function reviewLaggingItems(next: NonNullable<ReturnType<typeof reviewView>['next']>) {
+  return [...next.items].filter((i) => i.score < 1).sort((a, b) => a.score - b.score);
+}
 /**
  * The city's bottlenecks, worst first (§11.2, R13 B1): power, stalled works, housing, fiscal/review risk and idle crews.
  * A display ranking only: it reads existing views and never changes the sim. At most four are shown.
  */
 export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
   const out: Bottleneck[] = [];
-  // 1. the power pool: a deficit, or a spare margin genuinely too thin for the next firm (< 15% of the pool)
+  // 1. the power pool: a deficit, a spare margin too thin for the next firm (< 15%), or auto-buy budget-capped
   const pw = powerView(s, slice);
+  const squeeze = powerImportSqueeze(s, slice);
   const spareRatio = pw.total > 0 ? pw.spare / pw.total : 0;
-  if (pw.sited > 0 && (pw.spare <= 0 || spareRatio < 0.15)) {
+  if (pw.sited > 0 && (pw.spare <= 0 || spareRatio < 0.15 || squeeze.budgetCapped)) {
+    const extra: L[] = [];
+    if (squeeze.budgetCapped) extra.push(S.T.bnPowerBudgetCap);
+    else if (squeeze.highCost && pw.imported > 0) extra.push(S.T.bnPowerCostHigh);
     out.push({ id: 'power', rank: 1, label: S.T.bnPower, value: raw(`${num(pw.sited)} / ${num(pw.total)} kW`),
-      detail: cat(S.T.bnPowerHint, cat(S.T.bnSpare, raw(num(pw.spare)), ': '), ' · '), drawer: 'economy', overlay: 'utilities' });
+      detail: joinL([S.T.bnPowerHint, cat(S.T.bnSpare, raw(num(pw.spare)), ': '), ...extra], ' · '), drawer: 'economy', overlay: 'utilities' });
   }
   // 2. stalled works and projects, naming the cause the queue gives
   const causes = new Map<string, number>();
@@ -1761,12 +1797,16 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
       detail: joinL([first.label, ...issues.slice(1).map((i) => cat(i.label, raw(i.value), ' ')), ...extra], ' · '),
       drawer: fiscalRisk || !politicalRisk ? 'budget' : 'politics' });
   }
-  // 5. the annual review, in the quarter before December while a target is unmet
+  // 5. the annual review: mid-year pace warning when below pass mark, or in the quarter before December while a target is unmet
   const review = reviewView(s, slice).next, met = targetsMet(s, slice);
   const toDecember = (11 - (s.date % 12) + 12) % 12;
-  if (review && toDecember <= 3 && met.met < met.of) {
+  const passMark = slice.params.review.pass_mark;
+  const paceBehind = review !== undefined && toDecember <= 6 && review.score < passMark && s.history.months.length >= 6;
+  if (review && (paceBehind || (toDecember <= 3 && met.met < met.of))) {
+    const worst = reviewLaggingItems(review)[0];
+    const lag = worst ? [cat(worst.label, raw(`${formatReviewMetric(worst, worst.value)} / ${formatReviewMetric(worst, worst.target)}`), ' ')] : [];
     out.push({ id: 'review', rank: 4.5, label: S.T.bnReview, value: raw(`${met.met} / ${met.of}`),
-      detail: cat(S.T.bnTargetsLow, raw(`${review.score.toFixed(2)} / ${slice.params.review.pass_mark.toFixed(2)}`), ' · '), drawer: 'politics' });
+      detail: joinL([S.T.bnTargetsLow, raw(`${review.score.toFixed(2)} / ${passMark.toFixed(2)}`), ...lag], ' · '), drawer: 'politics' });
   }
   // 6. crews with too little work
   const crews = crewsView(s, slice), counts = worksCounts(s), idle = crews.total - crews.used;

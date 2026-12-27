@@ -70,8 +70,11 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                  dict(name=name, omit=args.omit_ground, repeat=0 if args.visual_only else 7,
                                       roundtrip=args.roundtrip, presentation=presentation,
                                       toggleCheck=args.toggle_check, hideShopSigns=args.hide_shop_signs,
-                                      simpleWalls=args.simple_walls))
+                                      simpleWalls=args.simple_walls,
+                                      **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
+            # Kept out of config so two light treatments can be compared.
+            report['daylight'] = data.pop('daylight')
             if errors:
                 raise RuntimeError(errors)
             path = out / (name + '.png')
@@ -148,6 +151,7 @@ if __name__ == '__main__':
     parser.add_argument('--roundtrip', action='store_true')
     parser.add_argument('--visual-only', action='store_true')
     parser.add_argument('--presentation', choices=['city', 'planning', 'both'], default='both')
+    parser.add_argument('--daylight', type=label)
     parser.add_argument('--toggle-check', action='store_true')
     parser.add_argument('--hide-shop-signs', action='store_true', help='Omit the Guanghua shop sign kit for a host comparison')
     parser.add_argument('--simple-walls', action='store_true', help='Disable the Part 5 WallBatch shader and fall back to simple walls')

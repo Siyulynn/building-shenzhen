@@ -4,6 +4,8 @@
 
 The atmosphere is an illustration. It supplies no historical claim about air quality, season, weather, power supply or time of day. No calendar input, new clock, moving sun, sky mesh, particles, bloom or post-processing. Seasonal comparisons, night and weather stay on the [roadmap](../../../PLAN.md#campaign-3d).
 
+**Built, 2026-12-26.** `campaign-daylight.ts` holds the light, and `golden-afternoon` is the shipped default. It goes further than the two candidates below: background and fog `#e4d1ba`, sky and ground `#a2caff` / `#cda985` at 1.55, sun `#ffd8a3` at 3.72, near = d − 0.08s and far = d + 3.35s. Shade turns bluer and lighter, and the distance fades into a warm haze. `reference` reproduces the light before this step exactly. The other presets (`clear-fill`, `clear-depth`, `golden-harbour`, `coastal-morning`) are for comparison only, and no player setting reaches them. Compare any of them with the runner's [`--daylight`](../../../scripts/campaign-3d/README.md) flag.
+
 ## Contract and ownership
 
 - A small pure module supplies a fixed palette for background, fog, hemisphere sky and ground, directional colour and intensity, plus two distance coefficients. Give the runner the existing preset and one candidate. Store numerical values with the captures. Select a single production default after review.

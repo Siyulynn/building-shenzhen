@@ -36,7 +36,7 @@ import { densityQuote, groundOffers, useQuote } from './change-block.js';
 import { saleOffer } from './sell-land.js';
 import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
-import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
+import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, STARTER_FROM, STARTER_TO, fillCells, saleLesson, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { CITY_VIEW, PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
@@ -599,7 +599,7 @@ function render(): void {
     ? renderCityLayerSelect(presentation.layer, presentation.showZones, ui.cityView, lang, presentation.forced)
     : undefined;
   const planningLegend = inCity && presentation.mode === 'planning'
-    ? renderCityPlanningLegend(presentation.layer, presentation.showZones, buildingNow, lang)
+    ? renderCityPlanningLegend(presentation.layer, presentation.showZones, buildingNow, lang, x.state)
     : undefined;
   show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle, {
     modern: map.modern,
@@ -1217,8 +1217,22 @@ document.addEventListener('click', (e) => {
       if (!ui.seenUnlocks.includes(key)) ui.seenUnlocks = [...ui.seenUnlocks, key];
       const tip = tipOfUnlock(key);
       if (tip) markTip(tip);
-      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       ui.decisions = false; ui.briefing = false;
+      if (d.tool === 'zone' && d.overlay === 'land_cover') {
+        ui.drawer = null;
+        setEditor(null);
+        ui.tool = 'zone'; draft = null;
+        clearBuildRefusal();
+        selectLayer('land_cover');
+        ui.toast = T.unlockFillToast;
+        const cells = d.fill === 'wetland' || d.fill === 'sea' ? fillCells(d.fill)(x.state, slice) : [];
+        if (cells.length) {
+          if (inCity) locate(cells[0]!);
+          else { map.ensureBuildView(); map.centerOn(cells.slice(0, 24), innerWidth * 0.5, innerHeight * 0.5, 12); }
+        } else if (!inCity && x.mode === 'turn') map.ensureBuildView();
+        break;
+      }
+      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       break;
     }
     case 'choose':

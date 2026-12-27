@@ -1,0 +1,166 @@
+/**
+ * Part 7A · Basic daylight and atmosphere (docs/design/systems/campaign-daylight.md).
+ * Pure palette and fog-plane helpers: no Three.js side effects, no calendar or clock input.
+ */
+
+export type DaylightPresetId = 'reference' | 'clear-fill' | 'clear-depth' | 'golden-harbour' | 'golden-afternoon' | 'coastal-morning';
+
+export interface DaylightPreset {
+  readonly id: DaylightPresetId;
+  readonly background: string;
+  readonly fog: string;
+  readonly sky: string;
+  readonly ground: string;
+  readonly hemiIntensity: number;
+  readonly sun: string;
+  readonly sunIntensity: number;
+  readonly fogNearScale: number;
+  readonly fogFarScale: number;
+}
+
+export interface FogPlanes {
+  readonly near: number;
+  readonly far: number;
+}
+
+/**
+ * Named daylight treatments for side-by-side comparison in the runner.
+ * Only DEFAULT_DAYLIGHT ships in the live production scene.
+ */
+export const DAYLIGHT_PRESETS: Readonly<Record<DaylightPresetId, DaylightPreset>> = {
+  // Exact reproduction of the shared 75fbb66 campaign-three.ts lighting and fog setup.
+  reference: {
+    id: 'reference',
+    background: '#c0cfca',
+    fog: '#c7d9de',
+    sky: '#d2e5ff',
+    ground: '#c4ab8c',
+    hemiIntensity: 1.15,
+    sun: '#ffe3b6',
+    sunIntensity: 3.9,
+    fogNearScale: 0.27,
+    fogFarScale: 5.7,
+  },
+  // Spec candidate 1: matched background/fog, less amber direct sun, slightly more sky fill.
+  'clear-fill': {
+    id: 'clear-fill',
+    background: '#c7d9de',
+    fog: '#c7d9de',
+    sky: '#d2e5ff',
+    ground: '#c4ab8c',
+    hemiIntensity: 1.25,
+    sun: '#ffeacf',
+    sunIntensity: 3.7,
+    fogNearScale: 0.27,
+    fogFarScale: 5.7,
+  },
+  // Spec candidate 2: candidate 1 with stronger distance separation (far = d + 5.0s).
+  'clear-depth': {
+    id: 'clear-depth',
+    background: '#c7d9de',
+    fog: '#c7d9de',
+    sky: '#d2e5ff',
+    ground: '#c4ab8c',
+    hemiIntensity: 1.25,
+    sun: '#ffeacf',
+    sunIntensity: 3.7,
+    fogNearScale: 0.27,
+    fogFarScale: 5.0,
+  },
+  // Warm golden-afternoon key with cool-sky shadow fill and soft warm-silver aerial haze.
+  'golden-harbour': {
+    id: 'golden-harbour',
+    background: '#d8cdc0',
+    fog: '#d8cdc0',
+    sky: '#a8ccff',
+    ground: '#bd9a7a',
+    hemiIntensity: 1.45,
+    sun: '#ffd8a4',
+    sunIntensity: 3.45,
+    fogNearScale: 0.16,
+    fogFarScale: 4.1,
+  },
+  // Scenic golden afternoon: warm sunlit key, cool-sky shadow fill, luminous warm coastal haze.
+  'golden-afternoon': {
+    id: 'golden-afternoon',
+    background: '#e4d1ba',
+    fog: '#e4d1ba',
+    sky: '#a2caff',
+    ground: '#cda985',
+    hemiIntensity: 1.55,
+    sun: '#ffd8a3',
+    sunIntensity: 3.72,
+    fogNearScale: 0.08,
+    fogFarScale: 3.35,
+  },
+  // Crisp subtropical coastal morning: warm sunlit roofs, deeper cool-sky fill, pale sea-mist depth.
+  'coastal-morning': {
+    id: 'coastal-morning',
+    background: '#c9dbe3',
+    fog: '#c9dbe3',
+    sky: '#aad2ff',
+    ground: '#ccb08e',
+    hemiIntensity: 1.42,
+    sun: '#ffebd0',
+    sunIntensity: 3.55,
+    fogNearScale: 0.20,
+    fogFarScale: 4.5,
+  },
+};
+
+export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
+  'reference',
+  'clear-fill',
+  'clear-depth',
+  'golden-harbour',
+  'golden-afternoon',
+  'coastal-morning',
+];
+
+/** Single steady production daylight preset for Part 7A. Multiple presets stay available for runner checks and future weather/night work. */
+export const DEFAULT_DAYLIGHT: DaylightPresetId = 'golden-afternoon';
+
+/** Fallback span (metres) used only if the very first camera span is non-positive or non-finite. */
+const DEFAULT_SPAN = 400;
+
+export function isDaylightPresetId(value: string): value is DaylightPresetId {
+  return Object.prototype.hasOwnProperty.call(DAYLIGHT_PRESETS, value);
+}
+
+export function daylightPreset(id: DaylightPresetId = DEFAULT_DAYLIGHT): DaylightPreset {
+  return DAYLIGHT_PRESETS[id] ?? DAYLIGHT_PRESETS[DEFAULT_DAYLIGHT];
+}
+
+/** Reference initialization planes for a given camera distance and preset. */
+export function initialFogPlanes(distance: number, preset: DaylightPreset): FogPlanes {
+  const safeDistance = Number.isFinite(distance) && distance > 0 ? distance : 2000;
+  const near = safeDistance - preset.fogNearScale * DEFAULT_SPAN;
+  const far = safeDistance + preset.fogFarScale * DEFAULT_SPAN;
+  return Number.isFinite(near) && Number.isFinite(far) && near < far
+    ? { near, far }
+    : { near: safeDistance - 0.27 * DEFAULT_SPAN, far: safeDistance + 5.7 * DEFAULT_SPAN };
+}
+
+/**
+ * Compute continuous orthographic fog planes from camera distance `d` and viewport ground `span`.
+ * Requires finite positive `distance` and `span` and strictly ordered `near < far`; otherwise
+ * preserves `lastValid` (or falls back to reference initialization).
+ */
+export function fogPlanes(
+  distance: number,
+  span: number,
+  preset: DaylightPreset,
+  lastValid?: FogPlanes,
+): FogPlanes {
+  if (Number.isFinite(distance) && distance > 0 && Number.isFinite(span) && span > 0) {
+    const near = distance - preset.fogNearScale * span;
+    const far = distance + preset.fogFarScale * span;
+    if (Number.isFinite(near) && Number.isFinite(far) && near < far) {
+      return { near, far };
+    }
+  }
+  if (lastValid && Number.isFinite(lastValid.near) && Number.isFinite(lastValid.far) && lastValid.near < lastValid.far) {
+    return lastValid;
+  }
+  return initialFogPlanes(distance, preset);
+}

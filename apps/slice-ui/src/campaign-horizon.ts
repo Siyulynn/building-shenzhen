@@ -3,9 +3,8 @@ import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { XY } from './tools.js';
 import type { Scene } from './map.js';
-import { ground, noise } from './campaign-ground.js';
+import { ground, waterways } from './campaign-ground.js';
 import { crownsOf, landmarkMasses, massesOf, stand, type Crown, type Mass } from './campaign-distance.js';
-import { paintRivers } from './campaign-river.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { deriveLiveCity, LIVE_RADIUS, type LiveCity } from './live-city.js';
 import { atMetre, railLine, railWorld } from './railway.js';
@@ -254,7 +253,7 @@ export class Horizon {
             ctx.fillRect(x * size + i, z * size + j, 20, 20);
           }
         }
-        paintRivers(ctx, left, top, w, w, noise);
+        waterways(ctx, scene, slice, left, top, w, w);
       }
       const lines = (roadsBy.get(name) ?? []).map(p => {
         const path = new Path2D(), dirt = opening.has(p.cell);

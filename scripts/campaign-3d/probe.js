@@ -1,4 +1,6 @@
 import { createLiveView } from '/src/campaign-three.ts';
+import { daylightPreset, DEFAULT_DAYLIGHT, isDaylightPresetId } from '/src/campaign-daylight.ts';
+import { DEFAULT_CROWD_STYLE } from '/src/street-colours.ts';
 import { fixtures } from './fixtures.js';
 
 const {slice, cases} = await fixtures();
@@ -7,7 +9,8 @@ let live;
 
 export const inventory = cases.map(({scene, ...info}) => info);
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false, simpleWalls = false}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false, simpleWalls = false, daylight = DEFAULT_DAYLIGHT}) {
+  if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
   const canvas = document.createElement('canvas');
@@ -18,7 +21,8 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.hideShopSigns = hideShopSigns;
   window.simpleWalls = simpleWalls;
   let failed = false;
-  live = createLiveView(canvas, slice, {}, focus, () => { failed = true; });
+  const daylightValues = daylightPreset(daylight);
+  live = createLiveView(canvas, slice, {}, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id);
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame(); // allow initial resize without rendering a scene
@@ -94,5 +98,5 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     const once = await trip(), twice = await trip();
     if (JSON.stringify(once) !== JSON.stringify(twice)) throw Error(`${name} resources grew: ${JSON.stringify([once, twice])}`);
   }
-  return {renderer, first, warm, ...(toggle ? {toggle} : {})};
+  return {renderer, daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
 }

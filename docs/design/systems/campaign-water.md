@@ -2,6 +2,19 @@
 
 **Decision.** Make a river crossing, managed pond, open water and tidal flat distinguishable in a still frame. Extend the existing painted ground. The first release has no moving highlights, transparent water plane, reflection camera, new shader pass, flow simulation, tide or seasonal level change.
 
+## Built, 2026-12-27
+
+W1 to W4 stand, on the 7A daylight. What is where, and where it differs from the plan below:
+
+- `campaign-water.ts` holds the colours, the broad patches and the strokes of still water. `surfacesOf` in `campaign-ground.ts` answers which water surely covers a point and whether a deck does. `campaign-river.ts` holds the river's strokes.
+- A stroke is drawn whole or not at all. It must lie wholly on its own kind of water, clear of the bank, the river and any road or railway over it. So tiles agree without clipping.
+- Strokes on still water run level across the picture. If the camera ever turns, `LEVEL` has to turn with it.
+- Tidal flats changed most. They were grey with blue shallows and as many glints as open water. They are now silt with dark damp streaks and a muddy edge.
+- The river yields where the record has open water: no bank crosses it. No traced reach meets open water today, so a test with a made-up mouth covers this.
+- There is no development switch between old and new water. Compare against a checkout of the earlier revision with the same `fixtures.js`.
+- No checkpoint holds filled land. The fill test sets it on four squares of the 1984 save.
+- Unrecorded sea past the map's coverage keeps its flat colour and square edges. That is the existing out-of-coverage rule.
+
 ## Authority and appearance
 
 Use the same resolved cover, fill state, river traces, park footprint and out-of-coverage rules as the current ground painter. Keep the existing distinction between a painted channel and a simulated wet cell. A decorative river bend cannot declare a cell blocked, and a smoothed bank cannot grant land. Preserve the exact tool overlay, crossing rules, `riverClearance`, grid picks and terrain heights.

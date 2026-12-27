@@ -75,6 +75,21 @@ Windows, Chrome 159.0.8154.113, SwiftShader, 1280 × 720, DPR 1, seed 1. Both pr
 
 **Parallel work.** Keep 7A in the daylight helper and light/fog setup. Keep 7B in surface and river paint shared by the board and horizon. Keep 5 in house batches and frontage treatments. Coordinate any edits to the shared runner, scene, ground or horizon with the integrator. No new draw calls are available for daylight or water. Opening at 0.5 px/m already reaches the 15,000 horizon triangle limit.
 
+## Water and banks · 2026-12-27
+
+Part 7B against `2b2cbcd`, one Linux host with Chromium and SwiftShader, City, golden-afternoon light. Draw calls, triangles and centre picks are the same in all 14 timed views, and no view missed a limit. Times before / after in milliseconds.
+
+| View | First | Warm |
+|---|---:|---:|
+| Opening overview | 1,967 / 2,046 | 252 / 266 |
+| Opening at 0.48 px/m | 2,095 / 1,898 | 312 / 291 |
+| Wide 1988 | 2,350 / 2,269 | 366 / 369 |
+| Crossing | 890 / 853 | 138 / 124 |
+| Reservoir | 805 / 788 | 128 / 115 |
+| Wide, river and coast | 1,448 / 1,344 | 188 / 173 |
+
+The water paints into the existing ground, so these differences are noise. The return trip matched the direct view exactly in both presentations for seven water and wide views.
+
 ## Cold-start investigation
 
 Renderer `a16651b`, before daylight and water. Windows Chrome 159.0.8154.113, ANGLE SwiftShader, City, 1280 × 720, DPR 1, seed 1. Times below measure a paint through a synchronous pixel readback. They exclude loading the page and checkpoint. These software results cannot predict a hardware GPU stall.
