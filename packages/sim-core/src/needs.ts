@@ -1,5 +1,5 @@
 /**
- * Needs and mood (needs-and-mood.md §5, §6): how well each group's six needs are met, and how content that leaves it.
+ * Needs and mood (needs-and-mood.md §5, §6): how well each group's needs are met, and how content that leaves it.
  * It reads the month and writes scores, moods and each area's service gap. What they change is in feedback.ts.
  */
 import { Heap } from './freight.js';

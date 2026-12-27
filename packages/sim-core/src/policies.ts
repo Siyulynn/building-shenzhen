@@ -232,7 +232,7 @@ const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link
   { path: [[400, 377], [400, 381]], class: 'street' },
 ];
-/** Police stations wait for April 1987: the budget of 1984 to 1986 has no room for more upkeep. */
+/** Police stations wait until the second chapter's last year: before it the budget has no room for more upkeep (public-servants.md §3). */
 const STATIONS_FROM = 33;
 const HISTORICAL_FACILITIES: MapPlan['facilities'] = [['school', 2], ['clinic', 2], ['clinic', 7], ['hospital', 7]];
 /**

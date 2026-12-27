@@ -131,7 +131,7 @@ export const GDP_SECTOR: Readonly<Record<string, L>> = {
 export const MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = {
   low: l('低落', 'low'), mid: l('一般', 'fair'), high: l('稳定', 'steady'),
 };
-/** needs-and-mood §6, §8: a group's mood in one word, and the six needs. */
+/** needs-and-mood §6, §8: a group's mood in one word, and the needs. */
 export const PEOPLE_MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = { low: l('不满', 'Unhappy'), mid: l('凑合', 'Getting by'), high: l('满意', 'Content') };
 /** needs-and-mood §14: what the living scale's bands are called, by the level each starts at. */
 export const LIVING: readonly { from: number; word: L }[] = [

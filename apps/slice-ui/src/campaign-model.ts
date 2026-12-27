@@ -320,7 +320,7 @@ function spareGround(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, 
 
 /**
  * A clinic or police station on the ground floor of a block that already stands (needs-and-mood.md §7): a white front with a red or blue line, a
- * hanging sign on the side of its road, and the cross on the roof that marks every health building.
+ * hanging sign on the side of its road, and a mark on the roof: the cross of every health building, or a blue board.
  */
 function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: ReadonlyMap<LivePlot, number>) {
   for (const s of sc.structures) {
@@ -348,11 +348,17 @@ function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: Re
     box(line, 0, 3.6, .5, front + .6, .7, 1);
     const side = front / 2 - .6;
     box('#f2efe6', side, 6.4, 1.7, .7, 4.4, 3.4);
-    if (police) { box(line, side, 6.4, 1.7, .9, 3, 2.2); continue; }      // a blue panel, and no cross on the roof
-    box('#b8332a', side, 6.4, 1.7, .9, 2.8, .9);
-    box('#b8332a', side, 6.4, 1.7, .9, .9, 2.6);
+    if (police) box(line, side, 6.4, 1.7, .9, 3, 2.2);
+    else {
+      box(line, side, 6.4, 1.7, .9, 2.8, .9);
+      box(line, side, 6.4, 1.7, .9, .9, 2.6);
+    }
     if (host.form === 'podium' || host.tower) continue;
-    for (const [long, wide] of [[7, 2.2], [2.2, 7]] as const) kit.box('#b8332a', x, host.height + 1, z, long, .7, wide, -host.yaw);
+    // a clinic's cross or a station's board on the roof, seen from every side
+    if (police) {
+      kit.box('#f2efe6', x, host.height + 1, z, 7.4, .7, 6, -host.yaw);
+      kit.box(line, x, host.height + 1.2, z, 6, .7, 4.6, -host.yaw);
+    } else for (const [long, wide] of [[7, 2.2], [2.2, 7]] as const) kit.box(line, x, host.height + 1, z, long, .7, wide, -host.yaw);
   }
 }
 
