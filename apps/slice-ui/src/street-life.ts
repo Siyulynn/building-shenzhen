@@ -27,8 +27,8 @@ export interface Lane {
   cells: number[];
   /** True when following a traced old-town street sitting directly on terrain rather than raised road slab. */
   oldTown?: boolean;
-  /** World centres of 3- or 4-way road junctions crossed by this lane, used to keep walkers out of junction asphalt. */
-  junctions?: Pair[];
+  /** Drawn centre slab and half-widths of connecting arms, in metres. Missing arms are zero. */
+  junctions?: { x: number; z: number; half: number; east: number; west: number; north: number; south: number }[];
 }
 export interface Figure {
   kind: FigureKind;
@@ -198,7 +198,13 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
         if (length < 20) continue;
         const junctions = isOldTown ? undefined : run
           .filter((c) => (roadLinks.get(c)?.length ?? 0) >= 3)
-          .map((c) => planToWorld(middle(c), SHENZHEN.cell_m));
+          .map((c) => {
+            const [x, z] = planToWorld(middle(c), SHENZHEN.cell_m);
+            const links = roadLinks.get(c)!, spans = centreline.spansOf(c);
+            const arm = (delta: number) => (spans[links.indexOf(c + delta)] ?? 0) / 2;
+            return { x, z, half: Math.max(...spans) / 2,
+              east: arm(1), west: arm(-1), north: arm(-width), south: arm(width) };
+          });
         const lane = lanes.push({
           points, at, length, half, cells: inCell,
           ...(isOldTown ? { oldTown: true } : {}),
@@ -259,7 +265,7 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   return { lanes, figures, stands };
 }
 
-export interface Pose { x: number; z: number; yaw: number; size: number; cell: number; oldTown: boolean }
+export interface Pose { x: number; z: number; yaw: number; size: number; suppressed: boolean; cell: number; oldTown: boolean }
 /** Where a figure is after `seconds`. It goes round its own stretch, small at both ends so it never pops in or out. */
 export function poseOf(life: StreetLife, f: Figure, seconds: number): Pose {
   const l = life.lanes[f.lane]!, d = (f.start + f.speed * seconds) % l.length;
@@ -277,19 +283,29 @@ export function poseOf(life: StreetLife, f: Figure, seconds: number): Pose {
       : half * (oldTown ? .26 : .24 + .12 * f.side);
   const x = a[0] + (b[0] - a[0]) * t - dz * off;
   const z = a[1] + (b[1] - a[1]) * t + dx * off;
-  // Keep walkers clear of 3- and 4-way asphalt junction boxes (fade out before the kerb, reappear across).
-  let crossing = 1;
+  // Walkers can be outside the central square while standing directly on a crossing arm.
+  // Measure along the approach, leaving half a walker's depth clear at the kerb.
+  let suppressed = false, atJunction = false;
   if (f.kind === 'walker' && l.junctions) {
-    for (const [jx, jz] of l.junctions) {
-      const box = Math.max(Math.abs(x - jx), Math.abs(z - jz));
-      if (box < half + 3) crossing = Math.min(crossing, Math.max(0, (box - (half + .5)) / 2.5));
+    const horizontal = Math.abs(dx) > Math.abs(dz);
+    for (const j of l.junctions) {
+      const along = Math.abs(horizontal ? x - j.x : z - j.z);
+      const across = horizontal ? z - j.z : x - j.x;
+      if (along > j.half + .4 || Math.abs(across) > SHENZHEN.cell_m / 2) continue;
+      atJunction = true;
+      const arm = horizontal ? (across > 0 ? j.south : j.north) : (across > 0 ? j.east : j.west);
+      if (Math.abs(across) <= j.half || (arm > 0 && along <= arm + .4)) {
+        suppressed = true;
+        break;
+      }
     }
   }
   return {
     x,
     z,
     yaw: Math.atan2(dx, dz),
-    size: Math.min(1, d / 2.5, (l.length - d) / 2.5) * crossing,
+    suppressed,
+    size: atJunction ? 1 : Math.min(1, d / 2.5, (l.length - d) / 2.5),
     cell: l.cells[i]!,
     oldTown,
   };

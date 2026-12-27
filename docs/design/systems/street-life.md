@@ -33,7 +33,7 @@ Two visual styles are available in the 3D key (`street-colours.ts`), sharing the
 
 ## 3. Where they are
 
-They follow the drawn centreline (`road-geometry.ts`) and keep to the right: motors by the middle, bicycles outside them, people along the edge. Through the old town they follow the sub-span of the traced street (`old-town.ts`) matching each road stretch, staying inside the narrow shopfront clearance. A figure goes round its own stretch and shrinks over the first and last 2.5 m so none pops in or out. They do not turn at junctions, queue or meet.
+They follow the drawn centreline (`road-geometry.ts`) and keep to the right: motors by the middle, bicycles outside them, people along the edge. Through the old town they follow the sub-span of the traced street (`old-town.ts`) matching each road stretch, staying inside the narrow shopfront clearance. A figure loops its own stretch, shrinking over the first and last 2.5 m at ordinary endpoints. At a three- or four-way junction, walkers keep their normal size. Suppress the walker and its shadow only where the pose crosses the centre slab or a connecting arm, with a 0.4 m margin along the approach. Use the drawn pavement widths, leaving the unbroken side of a T open. Bicycles and motors continue through. They do not turn at junctions, queue or meet.
 
 ## 4. Cost
 

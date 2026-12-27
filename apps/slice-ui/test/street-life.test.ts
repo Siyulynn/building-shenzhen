@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import type { GameState } from '@sz/sim-core';
+import { PAVEMENT } from '../src/campaign-streets.js';
 import { StreetClock, zoomBoost } from '../src/campaign-crowd.js';
 import { noise } from '../src/campaign-ground.js';
 import { loadSlice } from '../src/load.js';
 import { sessionFromSave } from '../src/saves.js';
 import { sceneOf } from '../src/scene.js';
-import { MOST_DRAWN, isDrawn, keepShare, poseOf, streetLife } from '../src/street-life.js';
+import { type Figure, type Lane, MOST_DRAWN, isDrawn, keepShare, poseOf, streetLife } from '../src/street-life.js';
 
 const slice = loadSlice();
 const session = sessionFromSave(slice, readFileSync(join(__dirname, '../../../data/saves/shenzhen-1984-01-checkpoint.json'), 'utf8')).session;
@@ -113,4 +114,25 @@ it('draws the trip lens larger as the view widens, and the diorama close to life
     expect(zoomBoost('lens', kind, .48)).toBeGreaterThan(zoomBoost('lens', kind, 1.24));
     expect(zoomBoost('diorama', kind, .48)).toBeLessThan(1.8);
   }
+});
+
+it('suppresses whole walkers across the actual slab and crossing arm, leaving the open side of a T alone', () => {
+  const wide = PAVEMENT.avenue! / 2;
+  const junction = { x: 0, z: 0, half: wide, west: wide, east: wide, south: 8, north: 0 };
+  const lane: Lane = { points: [[-50, 0], [50, 0]], at: [0, 100], length: 100, half: wide,
+    cells: [0, 0], junctions: [junction] };
+  const life = { lanes: [lane], figures: [], stands: 1 };
+  const walker: Figure = { kind: 'walker', trip: 'work', start: 50, lane: 0, side: 1, speed: 1, rank: 0 };
+  for (const side of [0, .5, 1]) {
+    expect(poseOf(life, { ...walker, side }, 8)).toMatchObject({ suppressed: true, size: 1 });
+    expect(poseOf(life, { ...walker, side }, 8.5)).toMatchObject({ suppressed: false, size: 1 });
+  }
+  lane.points.reverse();
+  expect(poseOf(life, walker, 0)).toMatchObject({ suppressed: false, size: 1 });
+  lane.points = [[0, -50], [0, 50]];
+  lane.half = 8;
+  expect(poseOf(life, walker, wide - 1)).toMatchObject({ suppressed: true, size: 1 });
+  expect(poseOf(life, walker, wide + 1)).toMatchObject({ suppressed: false, size: 1 });
+  expect(poseOf(life, { ...walker, kind: 'bike' }, 0).suppressed).toBe(false);
+  expect(poseOf(life, { ...walker, kind: 'van' }, 0).suppressed).toBe(false);
 });

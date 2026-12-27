@@ -21,7 +21,9 @@ export function centrelines(sc: Scene, slice: Slice, roads: ReadonlySet<number>,
   const classes = roadClasses(sc.state, slice.startNetwork), 
     links = drawnJoins(currentJoins(roads, sc.state.grid.width, apartOf(sc.state)), heldRoads(sc));
   const kind = (c: number) => classes.get(c) ?? 'street';
-  return { links, kind, pieces: roadPieces(links, sc.state.grid.width, kind, 0, visible, sc.bridges) };
+  // Each arm takes the narrower pavement of its two cells.
+  const spansOf = (c: number) => (links.get(c) ?? []).map(n => Math.min(pavementOf(kind(n)), pavementOf(kind(c))));
+  return { links, kind, spansOf, pieces: roadPieces(links, sc.state.grid.width, kind, 0, visible, sc.bridges) };
 }
 
 function streets(sc: Scene, slice: Slice) {
@@ -208,6 +210,8 @@ const slabOf = (spans: readonly number[], kind: string) => spans.length ? Math.m
 /** Follow the same centreline as the atlas. Slight overlap closes wedges between slabs. */
 function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => boolean) | null, pavement: string, y: number, bridge: boolean, dirt: boolean,
   spans: readonly number[]) {
+  // The isolated cell's placeholder line would poke out of its circular cap.
+  if (!bridge && !spans.length) return;
   const joined = spans.length === 2;
   for (const [k, line] of piece.lines.entries()) {
     const road = joined ? pavementOf(piece.kind) : spans[k] ?? pavementOf(piece.kind);
@@ -225,9 +229,11 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
       const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length;
       const stripe = (color: string, h: number, span: number, offset = 0, dash = 0, thickness = 0.07) => {
         const overlap = line.length === 4 ? Math.max(1, span * .15) : 0;
-        // Endpoints and intersections have a separate centre slab. Terminate
-        // each half-link at that slab to avoid coincident pavement faces.
-        const centre = !joined && i === 1;
+        // Meet square junctions at their edge. At a round cap the full width
+        // of the pavement and shoulder only meets the drum at its diameter.
+        // Keep the centre line back from the turnaround in either case.
+        const roundBase = spans.length === 1 && !bridge && span >= road;
+        const centre = !joined && i === 1 && !roundBase;
         const u = centre ? -Math.min(length, slabOf(spans, piece.kind) / 2) : i > 1 || joined ? overlap : 0;
         const v = i + 1 < points.length || joined ? overlap : 0;
         kit.stripe(color, [a[0] - dz * offset - dx * u, a[1] + dx * offset - dz * u],
@@ -252,12 +258,8 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
   workfronts(sc, cells, kit, index);
   const around = cityAround(sc.state), motors = cityDensity(sc.state, slice) > DENSE;
   const width = sc.state.grid.width;
-  const { links, kind, pieces } = centrelines(sc, slice, roads, cells);
-  const rank = ['track', 'street', 'avenue'];
+  const { links, kind, pieces, spansOf } = centrelines(sc, slice, roads, cells);
   const palms = (c: number) => kind(c) === 'avenue' && !opening.has(c) ? 'palm' as const : undefined;
-  // An arm takes the narrower of the two classes it joins.
-  const spansOf = (c: number) => links.get(c)!.map(n =>
-    pavementOf(rank.indexOf(kind(n)) < rank.indexOf(kind(c)) ? kind(n) : kind(c)));
   // A main street with only part of its line built on hides the rest of the grid's road among the houses.
   const laid = new Set(sc.roads), held = heldRoads(sc);
   const traced = (cell: number) => {
@@ -304,9 +306,9 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       const slab = built ? slabOf(spansOf(cell), kind(cell)) : 16;
       const deadEnd = built && !bridge && arms.length <= 1;
       if (deadEnd) {
-        // Neat rounded turnaround / curb cap where a paved or macadam road terminates.
+        // Both caps sit 35 mm beneath their overlapping approach strips.
         kit.drum('#a69780', x, y / 2, z, slab / 2 + 3.5, y);
-        kit.drum(pavement, x, y + .16, z, slab / 2, .07);
+        kit.drum(pavement, x, y + .16 - .035, z, slab / 2, .07);
       } else {
         // At a T/4-way junction where newly paved asphalt meets an opening macadam road,
         // use a worn tar-macadam transition colour rather than a harsh asphalt/dirt cliff.
