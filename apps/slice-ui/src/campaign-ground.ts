@@ -7,14 +7,17 @@ import { marketFronts } from './campaign-market.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { surface, LATTICE } from './campaign-relief.js';
+import { atMetre, railLine, railWorld } from './railway.js';
+import { sampleLine } from './road-geometry.js';
 import { wild } from './campaign-horizon.js';
-import { verges } from './campaign-streets.js';
-import { paintRivers } from './campaign-river.js';
+import { centrelines, PAVEMENT, verges } from './campaign-streets.js';
+import { paintRivers, riverClearance } from './campaign-river.js';
+import { drift, marksIn, paintMarks, WATER, type WaterRole } from './campaign-water.js';
 import { bareField, cityAround, fieldsIdle, noise } from './town-ground.js';
 export { noise };
 import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
-import { developedCells, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, yardOf } from './old-town.js';
+import { developedCells, insideRing, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, yardOf } from './old-town.js';
 import { landNow } from './land-now.js';
 
 type Brush = CanvasRenderingContext2D;
@@ -101,8 +104,9 @@ const tones: Record<LandCoverClass | 'unknown' | 'worked' | 'city' | 'scrub' | '
   // Idle fields: the old bunds still show faintly through rough grass and bare earth.
   scrub: [152, 152, 101, 214, 0, 0], cleared: [177, 145, 108, 228, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
-  tidal_flat: [144, 158, 132, 255, 0, 1],
+  tidal_flat: [131, 143, 108, 255, 0, 1],
 };
+const roleOf = new Map<Tone, WaterRole>([[tones.pond, 'pond'], [tones.water, 'water'], [tones.tidal_flat, 'tidal_flat']]);
 
 function smooth(t: number) {
   const v = Math.min(1, Math.max(0, t));
@@ -111,9 +115,24 @@ function smooth(t: number) {
 
 const blend = (a: Tone, b: Tone, t: number) => t ? a.map((v, n) => v + t * (b[n]! - v)) as unknown as Tone : a;
 
-// One coarse wash (5 m samples), upsampled by canvas. Read outside the board for
-// slopes and shores so a recentered window never becomes a new coastline.
-function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
+interface Surfaces {
+  /** The tone of a whole square. */
+  at(col: number, row: number): Tone;
+  /** The water that surely covers a point, clear of any bank. */
+  water(x: number, z: number): WaterRole | undefined;
+  /** Is a road deck, its approach or the railway over a point, within `room` metres? */
+  deck(x: number, z: number, room: number): boolean;
+}
+
+const ripple = (x: number, z: number) => Math.sin(.084 * x + .039 * z) + Math.cos(.061 * z - .032 * x);
+/** How far a point `u` metres off a square's middle has gone over to its neighbour, .5 at the edge. */
+const over = (u: number, warp: number) => .5 * smooth((u - 14 + warp * u * (50 - u)) / 36);
+
+const known = new WeakMap<Scene['state'], Surfaces>();
+/** The cover of every square as the painter shows it. Kept per state: a turn makes a new one. */
+export function surfacesOf(sc: Scene, slice: Slice): Surfaces {
+  const old = known.get(sc.state);
+  if (old) return old;
   const { width, height } = sc.state.grid, lc = landNow(sc.state, slice);
   const worked = new Set([...sc.state.cellWorks.map(c => c.cell), ...cellsOfRuns(sc.state.servicedLand, sc.state.grid)]);
   const around = cityAround(sc.state), idle = fieldsIdle(sc.state, slice);
@@ -126,41 +145,97 @@ function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number,
     // Fields fall idle as the city takes the land near them, then become town ground as it closes in.
     return blend(blend(tones[cover], bareField(cell) ? tones.cleared : tones.scrub, idle(cell)), tones.city, around(cell));
   };
+  const water = (x: number, z: number) => {
+    const i = Math.round(x / size), j = Math.round(z / size), role = roleOf.get(at(i, j));
+    if (!role) return undefined;
+    // The wash's own blend, so a stroke stops where the bank it paints begins.
+    const dx = x < i * size ? -1 : 1, dz = z < j * size ? -1 : 1, u = Math.abs(x - i * size), v = Math.abs(z - j * size);
+    const warp = (ripple(x, z) * 5 + (noise(x, z) - .5) * 7) / 700, s = over(u, warp), t = over(v, -warp);
+    const wet = (at(i, j)[5] * (1 - s) + at(i + dx, j)[5] * s) * (1 - t) + (at(i, j + dz)[5] * (1 - s) + at(i + dx, j + dz)[5] * s) * t;
+    return wet > .93 ? role : undefined;
+  };
+  let spans: { a: Pair; b: Pair; half: number }[] | undefined;
+  const deck = (x: number, z: number, room: number) => {
+    spans ??= decks(sc, slice, c => at(c % width, Math.floor(c / width))[5] === 1);
+    return spans.some(({ a, b, half }) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz;
+      const t = l ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l)) : 0;
+      return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz) < half + room;
+    });
+  };
+  const made = { at, water, deck };
+  known.set(sc.state, made);
+  return made;
+}
+
+/** Lines of the roads and rails that cross water, with half their width. */
+function decks(sc: Scene, slice: Slice, wet: (cell: number) => boolean) {
+  const { width } = sc.state.grid, out: { a: Pair; b: Pair; half: number }[] = [];
+  const crosses = (c: number) => wet(c) || riverClearance(c % width * size, Math.floor(c / width) * size) < 70;
+  const roads = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...sc.roads]);
+  const add = (line: readonly Pair[], half: number) => { for (let i = 1; i < line.length; i++) out.push({ a: line[i - 1]!, b: line[i]!, half }); };
+  for (const p of centrelines(sc, slice, roads, [...roads].filter(crosses)).pieces) {
+    for (const line of p.lines) add(sampleLine(line).map(q => planToWorld(q, size)), (PAVEMENT[p.kind] ?? PAVEMENT.street!) / 2 + 3);
+  }
+  // A crossing still being built shows its deck from the middle of the square to each side.
+  for (const { cell } of sc.building) if (crosses(cell)) {
+    const x = cell % width * size, z = Math.floor(cell / width) * size;
+    add([[x - 50, z], [x + 50, z]], 11);
+    add([[x, z - 50], [x, z + 50]], 11);
+  }
+  const rail = railLine(slice), end = rail.metres.at(-1) ?? 0;
+  let last: Pair | undefined;
+  for (let m = 0; m <= end; m += LATTICE) {
+    const p = railWorld(atMetre(rail, m).at), here = crosses(Math.round(p[1] / size) * width + Math.round(p[0] / size));
+    if (here && last) add([last, p], 9);
+    last = here ? p : undefined;
+  }
+  return out;
+}
+
+// One coarse wash (5 m samples), upsampled by canvas. Read outside the board for
+// slopes and shores so a recentered window never becomes a new coastline.
+function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
+  const { at, water, deck } = surfacesOf(sc, slice), roles = new Set<WaterRole>();
   const layer = document.createElement('canvas');
   layer.width = w / 5;
   layer.height = h / 5;
   const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
   const px = image.data;
-  const glints = new Path2D();
   const rise = (i: number, j: number) => at(i + 1, j)[4] - at(i - 1, j)[4]
     + .65 * (at(i, j + 1)[4] - at(i, j - 1)[4]);
   for (const cell of city.cells) {
-    const [i, j] = cellFromIndex(cell, sc.state.grid), a = at(i, j);
+    const [i, j] = cellFromIndex(cell, sc.state.grid), a = at(i, j), role = roleOf.get(a);
+    const look = role && WATER[role];
+    if (role) roles.add(role);
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
       const b = at(i + dx, j), c = at(i, j + dz), d = at(i + dx, j + dz);
       const ra = rise(i, j), rb = rise(i + dx, j), rc = rise(i, j + dz), rd = rise(i + dx, j + dz);
       for (let v = 2.5; v < 50; v += 5) for (let u = 2.5; u < 50; u += 5) {
         const x = i * size + dx * u, z = j * size + dz * v;
         const k = 4 * (Math.floor((z - top) / 5) * layer.width + Math.floor((x - left) / 5));
-        const ripple = Math.sin(.084 * x + .039 * z) + Math.cos(.061 * z - .032 * x);
+        const wave = ripple(x, z);
         const grit = noise(x, z) - .5;
-        const warp = (ripple * 5 + grit * 7) / 700;
-        const s = .5 * smooth((u - 14 + warp * u * (50 - u)) / 36);
-        const t = .5 * smooth((v - 14 - warp * v * (50 - v)) / 36);
+        const warp = (wave * 5 + grit * 7) / 700;
+        const s = over(u, warp);
+        const t = over(v, -warp);
         const mix = (n: 0 | 1 | 2 | 3 | 4 | 5) =>
           (a[n] + s * (b[n] - a[n])) * (1 - t) + (c[n] + s * (d[n] - c[n])) * t;
         const wet = mix(5);
         const slope = (ra + s * (rb - ra)) * (1 - t) + (rc + s * (rd - rc)) * t;
-        const shade = grit * 5 + wet * ripple * 3 + a[4] * (slope * 18 + ripple * 4);
+        const shade = grit * 5 + a[4] * (slope * 18 + wave * 4);
         px[k] = mix(0) + shade;
         px[k + 1] = mix(1) + shade;
         px[k + 2] = mix(2) + shade;
         px[k + 3] = mix(3);
+        if (look && wet > .5) {
+          const patch = drift(x, z) * (2 * wet - 1);
+          for (let n = 0; n < 3; n++) px[k + n] = px[k + n]! + look.drift[n]! * patch;
+        }
         if (wet > .12 && wet < .87) {
           // Only retreat inside a wet cell. Shared wet edges have no bank.
-          const edge = a[5] ? wet + .044 * ripple + .08 * grit : .4;
-          const bank = edge < .5 ? 0x78854e : edge < .61 ? (a === tones.pond ? 0xc8b478 : 0xa5ac79)
-            : edge < .69 ? 0x558477 : 0x80ac98;
+          const edge = look ? wet + .044 * wave + .08 * grit : .4;
+          const bank = !look || edge < .5 ? 0x78854e : look.edge[edge < .61 ? 1 : edge < .69 ? 2 : 3];
           const alpha = smooth((wet - .12) / .28) * smooth((.87 - wet) / .17);
           for (let n = 0; n < 3; n++) {
             const color = (bank >> (16 - n * 8)) & 255;
@@ -168,16 +243,16 @@ function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number,
           }
           px[k + 3] = px[k + 3]! * (1 - alpha) + 255 * alpha;
         }
-        if (wet > .83 && grit > .44) {
-          glints.rect(x - 3, z, 4 + noise(z, x) * 9, 1.2);
-        }
       }
     }
   }
   brush.putImageData(image, 0, 0);
   ctx.drawImage(layer, left, top, w, h);
-  ctx.fillStyle = '#e8f6d747';
-  ctx.fill(glints);
+  // A stroke may start in the next tile, so its own square decides, not this rectangle.
+  for (const role of roles) {
+    paintMarks(ctx, role, marksIn(role, [left, top, w, h],
+      (x, z) => water(x, z) === role && riverClearance(x, z) > 12 && !deck(x, z, 4)));
+  }
 }
 
 function yard(ctx: Brush, p: LivePlot) {
@@ -402,6 +477,9 @@ function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
         ctx.fillStyle = '#4f8d8a';
         ctx.fill();
         stroke(ctx, '#7fb0a2', 2.4);
+        const inside = (x: number, z: number) => [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]].every(([a, b]) => insideRing([x + a!, z + b!], lake));
+        const xs = lake.map(p => p[0]), zs = lake.map(p => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs);
+        paintMarks(ctx, 'lake', marksIn('lake', [x0, z0, Math.max(...xs) - x0, Math.max(...zs) - z0], inside));
       }
     } else for (const p of places.paving) {
       ctx.fillStyle = '#c3b99f';
@@ -481,7 +559,13 @@ export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left
   leftovers(ctx, sc, slice, city, centre);
   doorsteps(ctx, city);
   outside(ctx, slice, city, centre);
-  paintRivers(ctx, left, top, w, h, noise);
+  waterways(ctx, sc, slice, left, top, w, h);
+}
+
+/** The traced river, given way to where the record already has open water, with its strokes kept off every deck. */
+export function waterways(ctx: Brush, sc: Scene, slice: Slice, left: number, top: number, w: number, h: number) {
+  const { water, deck } = surfacesOf(sc, slice);
+  paintRivers(ctx, left, top, w, h, noise, { open: (x, z) => water(x, z) === 'water', deck: (x, z) => deck(x, z, 4) });
 }
 
 export function terrain(sc: Scene, slice: Slice, city: LiveCity) {

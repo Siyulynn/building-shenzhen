@@ -18,6 +18,12 @@ python scripts/campaign-3d/run.py market-review --visual-only --toggle-check --o
 
 The two close views use seed 1 at 5 px/m. In the first, secondary street shops can have canvas shades, while main-street arcades keep a masonry edge. In the second, the reserved shop forecourt must remain free of generic counters and posts. The colours, counter arrangement and movable yard details are illustrative. See the [visual evidence and open gaps](../../docs/research/1984-1992-3d-evidence-and-narrative-notes.md). The new fixture list changes the harness input hash, so retain older captures and use a new comparison pair for automated checks.
 
+For water, the seven `water-` views use the January 1984 save: the river's bend beside fishponds, the shore, inland ponds, an exposed tidal flat, the reservoir, the lake in Lizhi Park and the coast at the widest zoom.
+
+```powershell
+python scripts/campaign-3d/run.py water-review --visual-only --toggle-check --only crossing wide-1988 water-confluence water-shore water-ponds water-flat water-reservoir water-park-lake water-wide
+```
+
 Run from the repository root with the project's npm dependencies installed. The runner uses local Chrome, Python 3.10+, Playwright and Pillow. The first baseline used Python Playwright 1.61.0 and Pillow 12.3.0. Use the same Chrome build and host for both captures. The manifest records the version and rejects a different renderer, input set or fixture on comparison.
 
 ```powershell
