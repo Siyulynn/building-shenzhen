@@ -207,7 +207,7 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
     building,
     bridges: new Set(s.roads.filter((c) => slice.tick.landcover
       ? bridgeAt(s, slice.tick.landcover, c) : !isBuildable(slice, c))),
-    structures,
+    structures, kept: s.zones.flatMap((z) => z.services?.plots ?? []).filter((c) => !structures.some((q) => q.cell === c)),
     queued: actionCells(s, x.queue, x.queue, x.queue.some(a => a.type === 'build_road') ? [...queueFeedback(x).values()].flat() : []),
     review,
     preview: plan && plan.kind !== 'none' ? { cells: previewCells, ok: plan.kind !== 'refused' } : null,

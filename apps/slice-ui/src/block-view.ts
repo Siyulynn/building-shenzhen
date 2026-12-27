@@ -3,7 +3,7 @@
  * built and what holds builders back. It reads the simulation's own figures and changes nothing.
  */
 import {
-  cellsOfRuns, cityPrices, effectiveTier, emptyHallsM2, ESTATES_KEY, floorAt, intensityOf, landTiers, officeCapM2, landMarket, saleCells, type LandMarket, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
+  cellsOfRuns, cityPrices, effectiveTier, estateNeeds, liveOrder, mayHaveServices, type EstateNeed, emptyHallsM2, ESTATES_KEY, floorAt, intensityOf, landTiers, officeCapM2, landMarket, saleCells, type LandMarket, zoneLandM2, zoneRoomM2, type FloorUse, type GameState, type LandUse, type Slice,
 } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -25,6 +25,7 @@ export interface BlockView {
   sellable?: number;                             // hectares that could be sold now; absent before land sales open
   market?: LandMarket;                           // whether anyone would buy such land now, prepared or not (zoning §3.4)
   sale?: { status: 'offered' | 'sold' | 'unsold'; yuan: number; date: number; mode: string; buyer?: string };   // zoning §3.4
+  estate?: { on: boolean; fund: number; plot: boolean; needs: EstateNeed[] };   // needs-and-mood §18: its own school and clinic; plot: one waits, empty
   park?: { open: number; total: number; people: number; upkeep: number };   // hectares, people served, yuan a month
   reserved?: true;                               // nobody builds here, so an empty site is not worth saying
   here: { floor: FloorLine[]; limit?: number };  // the selected hectare alone
@@ -76,6 +77,10 @@ export function blockView(s: GameState, slice: Slice, cell: number): BlockView |
   if (!G) return v;
   const ready = k.developable.get(z.id) ?? [], tiers = landTiers(s);
   if (s.events.unlocked.includes('land.sales') && slice.params.land_sale) v.sellable = saleCells(s, z, { params: slice.params, network: slice.startNetwork }, ready).length;
+  if (slice.params.households?.families?.estates && mayHaveServices(z)) {
+    const taken = new Set([...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))].map((x) => x.cell));
+    v.estate = { on: !!z.services?.on, fund: z.services?.fund ?? 0, plot: !!z.services?.plots.some((c) => !taken.has(c)), needs: estateNeeds(s, slice.params, z) };
+  }
   const last = z.sale || z.unsold !== undefined ? s.landSales?.filter((x) => x.zone === z.id).at(-1) : undefined;
   if (last && (last.status !== 'unsold' || s.date < last.date + (slice.params.land_sale?.relist_months ?? 0))) {
     v.sale = { status: last.status, yuan: last.yuan, date: last.date, mode: last.mode, ...(last.buyer ? { buyer: last.buyer } : {}) };

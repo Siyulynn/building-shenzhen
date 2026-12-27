@@ -218,6 +218,18 @@ export const FLOOR_USE: Readonly<Record<string, L>> = {
   residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('写字楼、宾馆和仓库', 'Offices, hotels, warehouses'),
   warehouse: l('仓库', 'Warehouses'), vacant: l('空楼', 'Empty floors'),
 };
+/** needs-and-mood §18: a family block that brings its own school and clinic. */
+export const ESTATE = {
+  title: l('学校和诊所', 'School and clinic'), bring: l('自带学校和诊所', 'Comes with its own school and clinic'),
+  hint: l('谁来盖楼，谁就多付5%，存进这块地的配套款。留一块地建学校；诊所开在建好的楼里。教师、医护和日常费用仍由市里出。',
+    'Whoever builds the flats pays 5% extra into this block’s fund. One plot is kept for a school; the clinic opens in a finished building. The city still pays the staff and running costs.'),
+  start: l('自带学校和诊所', 'Bring its own school and clinic'), stop: l('不再收配套款', 'Stop collecting for its school and clinic'),
+  off: l('这块地不收配套款，学校和诊所由市里建。', 'Builders here pay nothing towards them. The city builds its schools and clinics.'),
+  waits: l('等第一批住宅开工', 'Waiting for the first flats to start'),
+  pupils: l('名学生', 'pupils'), visits: l('人次/月', 'visits a month'), building: l('在建', 'being built'),
+  fund: l('配套款', 'Fund'), plot: l('已留学校用地', 'plot kept for a school'), paidBy: l('盖楼单位已付', 'Paid by the block’s builders:'),
+} as const;
+
 export const BLOCK = {
   hectares: l('公顷', 'hectares'), plan: l('规划', 'Plan'), density: l('密度', 'density'), onSite: l('现状', 'On site'), room: l('余量', 'Room'),
   nothing: l('还没有楼房', 'Nothing built yet'), building: l('在建', 'being built'), left: l('还能建', 'left to build'),

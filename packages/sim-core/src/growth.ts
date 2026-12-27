@@ -20,6 +20,7 @@ import { ACTIVE_UTILITIES, SOURCE_KINDS, liveOrder, ownPlots, spatialViews } fro
 import { cellsOfRuns, runsOfCells } from './zones.js';
 import { flatBeds, organisationPeople } from './households.js';
 import { addServicedLand, buildPrices, cityFlatCostPerM2, moneyForProjects, payProject } from './fiscal.js';
+import { estateLevy, payEstate } from './home-services.js';
 import { reachClasses } from './reach.js';
 import { netLand, sumLand, type CellLand } from './land.js';
 import { emptyHallsM2, isEstate, placeFloor, setLandTier, takeHall, tierShortfallM2, zoneBuiltM2 } from './floor.js';
@@ -207,17 +208,25 @@ function startCohort(ctx: TickContext, b: BlockStock, c: Omit<Cohort, 'era' | 's
 
 /** Split m² over zones by their room, one cohort each (largest remainder, ties to the lower id). */
 function startInZones(ctx: TickContext, p: SliceParams, zones: { z: Zone; room: number }[], m2: number, archetype: 'shop_market' | 'dormitory' | 'state_flats' | 'office' | 'standard_factory',
-  builder: OrganicBuilder, months: number): void {
+  builder: OrganicBuilder, months: number): number {
   const s = ctx.state;
+  let levy = 0;                                        // needs-and-mood §18: what they paid towards the blocks' schools and clinics
   const split = largestRemainder(m2, zones.map((x) => x.room));
   zones.forEach(({ z }, i) => {
     const n = split[i]!;
     const b = s.blocks.find((x) => x.area === z.area);
     if (n <= 0 || !b) return;
+    if (archetype === 'state_flats') levy += payEstate(s, p, z, n);
     const extra = archetype === 'state_flats' ? Math.round(n * (1 - p.housing.m2_per_bed.state_flats / newFlatM2(s, p))) : 0;
     startCohort(ctx, b, { use: USE_OF[archetype], legality: 'permitted', m2: n, ...(extra > 0 ? { extraM2: extra } : {}), archetype, zone: z.id,
       due: s.date + months, workDone: 0, workTotal: months }, builder);
   });
+  return levy;
+}
+/** How much dearer a flat is over these zones, by their room: 1, or more where blocks bring their own school and clinic. */
+function withLevy(s: GameState, p: SliceParams, zones: { z: Zone; room: number }[]): number {
+  const room = zones.reduce((n, x) => n + x.room, 0);
+  return room > 0 && zones.some((x) => x.z.services?.on) ? 1 + zones.reduce((n, x) => n + x.room * estateLevy(s, p, x.z), 0) / room : 1;
 }
 
 /** The same, but land somebody bought is built on first; the rest goes to the city's own land. */
@@ -480,12 +489,11 @@ function cityFlats(ctx: TickContext, p: SliceParams, g: GrowthContent, room: (z:
   let money = Math.max(0, moneyForProjects(s, p)) * F.budget_share;            // one month's budget, over every town
   for (const c of [...new Set(zones.map((x) => classOf.get(x.z.area)))]) {
     const here = zones.filter((x) => classOf.get(x.z.area) === c);
-    const m2 = Math.floor(Math.min(familyMissing(s, p, (a) => classOf.get(a) === c) * perBed * F.response, here.reduce((n, x) => n + x.room, 0), cost > 0 ? money / cost : Infinity));
+    const m2 = Math.floor(Math.min(familyMissing(s, p, (a) => classOf.get(a) === c) * perBed * F.response, here.reduce((n, x) => n + x.room, 0), cost > 0 ? money / (cost * withLevy(s, p, here)) : Infinity));
     if (m2 < perBed) continue;
-    const paid = Math.round(m2 * cost);
+    const paid = Math.round(m2 * cost) + startInZones(ctx, p, here, m2, 'state_flats', 'city', F.build_months);
     payProject(s, p, paid, 'family_flats');
     money = Math.max(0, money - paid);
-    startInZones(ctx, p, here, m2, 'state_flats', 'city', F.build_months);
   }
 }
 
@@ -533,7 +541,7 @@ function organisationFlats(ctx: TickContext, p: SliceParams, room: (z: Zone) => 
   const others = new Set(s.zones.flatMap((z) => (z.owner ? [z.id] : [])));      // a neighbour's flats are not theirs
   const building = s.blocks.reduce((n, b) => n + sumM2(b, (c) => c.stage === 'under_construction' && c.builder === 'organisation' && c.archetype === 'state_flats' && !others.has(c.zone!), bedM2), 0);
   const missing = Math.max(0, (people.urban_resident + people.skilled) * base - building) * perBed / base;
-  const m2 = Math.floor(Math.min(missing * O.flats_response, zones.reduce((n, x) => n + x.room, 0)));
+  const m2 = Math.floor(Math.min((missing * O.flats_response) / withLevy(s, p, zones), zones.reduce((n, x) => n + x.room, 0)));
   if (m2 >= perBed) startInZones(ctx, p, zones, m2, 'state_flats', 'organisation', O.build_months);
 }
 

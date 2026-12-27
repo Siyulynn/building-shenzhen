@@ -41,6 +41,7 @@ households:                              # needs-and-mood.md §3: the share of e
     unemployment_push: 0.02              # per month, times the group's unemployment rate
     public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
     flats: { response: 0.5, budget_share: 0.0075, build_months: 8 }   # of the missing flats, and of the money for projects, a month
+    estates: { levy: 0.05, wanted: 0.4 }                             # needs-and-mood §18: builders pay 5% on top for the block's own school and clinic. Guesses
     organisations: { growth_month: 0.09, slows_at: 4000, waiting_months: 12, industry_share: 0.6, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
 
 needs:                                   # needs-and-mood.md §5, §6: what each kind judges the city by. Placeholders, not sourced

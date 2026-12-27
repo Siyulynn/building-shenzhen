@@ -79,6 +79,7 @@ export interface Scene {
   building: readonly { cell: number; bridge: boolean }[];   // live road orders' unbuilt path cells
   bridges: ReadonlySet<number>;            // built road cells off the buildable layer
   structures: readonly Structure[];
+  kept: readonly number[];                 // plots waiting for a block's school (needs-and-mood §18)
   queued: readonly number[];               // cells this turn's queue would touch, drawn dashed
   preview: { cells: readonly number[]; ok: boolean } | null;
   review?: ReviewInk | null;
@@ -495,6 +496,17 @@ export class SliceMap {
     const { ctx } = this, px = devicePixelRatio / this.view.scale;
     const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', gas_turbine: '#ff6428', water_source: '#50aaff', facility: '#c878ff' };
     ctx.save();
+    // needs-and-mood §18: a plot kept for a block's school: the school's sign, faint, in a dashed square
+    for (const c of sc.kept) {
+      const [x, y] = centreAt(c, sc.state.grid), mark = FACILITY_MARK.school!, size = Math.max(.7, 5 * px);
+      ctx.globalAlpha = .6; ctx.strokeStyle = mark.color; ctx.lineWidth = Math.max(px, .05); ctx.setLineDash([3 * px, 2 * px]);
+      ctx.strokeRect(x - size / 2, y - size / 2, size, size); ctx.setLineDash([]);
+      if (size / px >= 11) {
+        ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);
+        ctx.fillStyle = mark.color; ctx.fill(new Path2D(mark.sign), 'evenodd'); ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
     for (const s of sc.structures) {
       const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(s.hosted ? .5 : .7, 5 * px);
       const mark = s.kind === 'facility' ? FACILITY_MARK[s.facility ?? ''] : undefined;

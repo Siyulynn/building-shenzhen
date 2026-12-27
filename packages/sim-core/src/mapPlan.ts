@@ -350,7 +350,7 @@ function structureSite(s: GameState, tick: TickContent, zoneCells: ReadonlySet<n
   const feet = new Set([...s.structures.map((x) => x.cell), ...s.worksOrders.filter((o) => liveOrder(o) && o.placement).map((o) => o.placement!.cell)]);
   const playable = (c: number) => s.areas.some((a) => a.access === 'playable' && inSorted(a.cells, c));
   const prot = new Set([...openingProtectedCells(tick.landmarks), ...cellsOfRuns(s.parkLand ?? [], s.grid), ...heldCells(s),
-    ...s.zones.flatMap((z) => (z.protected ? cellsOfRuns(z.runs, s.grid) : []))]), rail = railwayCells(tick.network);
+    ...s.zones.flatMap((z) => (z.protected ? cellsOfRuns(z.runs, s.grid) : z.services?.plots ?? []))]), rail = railwayCells(tick.network);
   let best: [number, number] | undefined, top = -Infinity;
   for (const r of [...new Set([...roads, ...(extraRoads ?? [])])].sort((a, b) => a - b)) {
     if (attachable ? !attachable.has(r) : !neighbours(r, w).some((x) => zoneCells.has(x))) continue;
