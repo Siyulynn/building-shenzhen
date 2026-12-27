@@ -6,7 +6,7 @@
  * Zero simulation state changes, zero save fields and zero RNG consumption.
  */
 import { playableAreaOf, type Slice } from '@sz/sim-core';
-import { houseFinish } from './house-finish.js';
+import { houseFinish, refitWallTone } from './house-finish.js';
 import { dongmenStyle } from './dongmen-style.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
@@ -828,13 +828,16 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined,
   const v = variantById.get(variantId) ?? variantById.get(family.neutralVariantId)!;
   const seed = hash01(`${SALT}:${p.id}:seed`);
   const retrofitShopfront = selectedDoor && profile.id === 'shangbu-industrial' && p.mixedFrontage === 'commercial';
+  const settlementRefit = familyId === 'settlement_house' && p.refit === 'facade';
+  const wall = settlementRefit ? refitWallTone(v.wall, p.palette) : v.wall;
+  const glazing = settlementRefit ? '#33474d' : v.glazing;
 
   // Representative distant wall and roof tones match the detailed board's visual balance.
   const farWall = p.form === 'rental'
-    ? hexMix(v.wall, v.glazing, 0.38)
+    ? hexMix(wall, glazing, 0.38)
     : p.form
-      ? hexMix(v.podiumWall ?? v.wall, v.glazing, 0.42)
-      : v.wall;
+      ? hexMix(v.podiumWall ?? wall, glazing, 0.42)
+      : wall;
   const farRoof = p.roof === 'terrace' ? v.roof : hexMix(v.roof, '#5b6160', 0.12);
 
   return {
@@ -849,23 +852,25 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined,
     podiumBandM: v.podiumBandM,
     stairBay: v.stairBay,
     parapetBreak: v.parapetBreak,
-    wall: v.wall,
+    wall,
     trim: v.trim,
-    glazing: v.glazing,
+    glazing,
     roof: v.roof,
     accent: v.accent,
-    podiumWall: v.podiumWall ?? v.wall,
-    towerWall: v.towerWall ?? v.wall,
-    towerGlazing: v.towerGlazing ?? v.glazing,
+    podiumWall: v.podiumWall ?? wall,
+    towerWall: v.towerWall ?? wall,
+    towerGlazing: v.towerGlazing ?? glazing,
     farWall,
     farRoof,
     retrofitShopfront,
     evidenceClaims: retrofitShopfront ? [...profile.claimIds, 'phase2.district.shangbu.organic_retrofit'] : profile.claimIds,
     ...(fallbackReason ? { fallbackReason } : {}),
-    stableKey: `${p.id}|${familyId}|${profile.id}|${v.id}`,
+    stableKey: `${p.id}|${familyId}|${profile.id}|${v.id}${settlementRefit ? '|facade' : ''}`,
     seed,
   };
 }
+
+const REFIT_FASCIAS = ['#2f5a5c', '#8b3e34', '#3b536b', '#763b40', '#385e4e', '#4b5563'] as const;
 
 /** Pure deterministic appearance resolver for a traced OldHouse (Dongmen market or nearby settlement). */
 export function resolveHouseArchitecture(h: OldHouse, areaId: number | undefined): ResolvedArchitecture {
@@ -880,6 +885,12 @@ export function resolveHouseArchitecture(h: OldHouse, areaId: number | undefined
   const { wall, roof } = houseFinish(h, v);
   const market = dongmenStyle(h);
   const seed = hash01(`${SALT}:${h.id}:seed`);
+  const marketRefitTrim = h.market && h.refit
+    ? REFIT_FASCIAS[hash32(`${SALT}:${h.id}:refit-fascia`) % REFIT_FASCIAS.length]!
+    : undefined;
+  const glazing = h.market && h.refit
+    ? (h.refit === 'parapet' ? '#2c4654' : '#31464d')
+    : (!h.market && !h.flat && h.refit === 'facade' ? '#33474d' : v.glazing);
 
   return {
     familyId,
@@ -892,21 +903,21 @@ export function resolveHouseArchitecture(h: OldHouse, areaId: number | undefined
     bandMode: v.bandMode,
     podiumBandM: market ? 2.8 : 0,
     stairBay: 0,
-    parapetBreak: v.parapetBreak,
+    parapetBreak: (h.market && h.refit === 'parapet') || v.parapetBreak,
     wall,
-    trim: market?.fascia ?? v.trim,
-    glazing: v.glazing,
+    trim: marketRefitTrim ?? market?.fascia ?? v.trim,
+    glazing,
     roof,
     accent: market?.cloth ?? v.accent,
     podiumWall: wall,
     towerWall: wall,
-    towerGlazing: v.glazing,
+    towerGlazing: glazing,
     farWall: wall,
     farRoof: roof,
     retrofitShopfront: false,
     evidenceClaims: profile.claimIds,
     ...(fallbackReason ? { fallbackReason } : {}),
-    stableKey: `${h.id}|${familyId}|${profile.id}|${v.id}`,
+    stableKey: `${h.id}|${familyId}|${profile.id}|${v.id}${h.refit ? `|${h.refit}` : ''}`,
     seed,
   };
 }

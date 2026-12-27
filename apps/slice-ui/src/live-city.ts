@@ -7,7 +7,7 @@ import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { sampleLine } from './road-geometry.js';
-import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
+import { inTraced, oldHouses, rebuiltFloors, villageRefit, type OldHouse } from './old-town.js';
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
 import { corners, type LandmarkSite } from './landmark-sites.js';
@@ -29,6 +29,8 @@ export interface LivePlot extends FabricPlot {
   sheds?: true;
   /** Shallow street-front commercial retrofit on a surviving industrial shell (real mixed completed floor only). */
   mixedFrontage?: 'commercial';
+  /** Intermediate cosmetic refurbishment on an autonomous village house ahead of flat-roof rebuilding. */
+  refit?: 'facade';
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
 interface FabricWindow { cells: number[]; plots: LivePlot[]; houses: OldHouse[] }
@@ -78,7 +80,7 @@ function overlaps(a: Box, b: Box) {
   return !separated(a, b) && !separated(b, a);
 }
 
-function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number, ratio = 0) {
+function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number, ratio = 0, allowRefit = true) {
   const runs = settlementLanes(site, origin).flatMap(line => line.slice(1).map(([x, z], i) => {
     const [a, b] = line[i]!, dx = x - a, dz = z - b;
     return { centre: [(x + a) / 2, (z + b) / 2] as Pair, yaw: Math.atan2(dz, dx),
@@ -107,17 +109,19 @@ function settlement(city: LiveCity, cell: number, origin: Pair, site: string, ke
       if (progress < 0 || !dry(box)) continue;
       const roof = sample(id + ':roof');
       const old = roof < .09 ? 3 : 3 * (1 + Math.floor(3 * sample(id + ':height') ** 2.4));
-      const floors = rebuiltFloors(ratio, sample(id + ':turn'), sample(id + ':luck'));
+      const turn = sample(id + ':turn');
+      const floors = rebuiltFloors(ratio, turn, sample(id + ':luck'));
       if (floors !== undefined) {
         const height = Math.max(old, 3 * floors);
         city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')), stage: 'settled', roof: 'terrace', height,
           ...(height >= 12 ? { form: 'rental' as const } : {}) });
         continue;
       }
+      const refit = allowRefit ? villageRefit(ratio, turn) : undefined;
       city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')),
         stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
         roof: roof < .09 ? 'lean' : roof < .82 ? 'gable' : 'terrace',
-        height: old });
+        height: old, ...(refit ? { refit } : {}) });
     }
   }
 }
@@ -270,8 +274,11 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
   return found;
 }
 
+const defaultAllowRefit = () =>
+  typeof location === 'undefined' || !location.search || new URLSearchParams(location.search).get('refit') !== 'off';
+
 /** The city on the board round `focus`, or on `only` those squares when the scenery beyond the board asks for its own (campaign-horizon.ts). */
-export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: readonly number[]): LiveCity {
+export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: readonly number[], allowRefit = defaultAllowRefit()): LiveCity {
   const { state } = scene, { grid } = state, { buildable } = slice.tick, landcover = landNow(state, slice);
   const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
   const radius = LIVE_RADIUS + 1, visible = new Set<number>();
@@ -382,7 +389,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
       const key = `site:${site.id}:${dx}:${dy}`;
       const core = site.kind === 'town' ? 1.8 : 1.3;
       settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), site.id, key,
-        core - Math.hypot(dx, dy) * .85 + floors, floors);
+        core - Math.hypot(dx, dy) * .85 + floors, floors, allowRefit);
       free.delete(cell);
     }
   }
@@ -400,12 +407,12 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
     }
     const core = cover === 'town' ? .8 : .5, floors = area === undefined ? 0 : scene.villages.get(area) ?? 0;
     settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), `cover-${area}`,
-      `site:cover-${area}:${cell}`, core + near * .1 + floors, floors);
+      `site:cover-${area}:${cell}`, core + near * .1 + floors, floors, allowRefit);
   }
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
   const window = new Set(city.cells);
-  city.houses = oldHouses(scene, slice, window);
+  city.houses = oldHouses(scene, slice, window, allowRefit);
   // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   // One that only reaches into the board is drawn too, whole and once.
   const directory = placeDirectory(state, slice);

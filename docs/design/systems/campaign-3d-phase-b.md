@@ -11,7 +11,7 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | A.1 | Continuous road ends, junction walkers, railway crossing, benchmark checks | Inspect actual geometry and verify hardware and software separately. |
 | 3.5A | Link compatible existing loading lanes inside serviced industrial zones | Demonstrate a useful real route and one safe rejection. Check seams, clearance and terrain cost. |
 | 3.5B | Court walks, then commercial service access where supported | Reserve agreed corridors before optional props. Defer unsupported layouts independently. |
-| B1 | Roof definition and static works stages | Keep restrained colours and existing silhouettes at distance. |
+| B1 | Dongmen & village dynamic refurbishment, roof definition and static works stages | Keep restrained colours, existing silhouettes/clearances, zero date branching and zero sim changes. |
 | B2 | Trees, street lamps and civic detail | Protect internal paths. Share lamp coordinates with B4A. |
 | B3A | Surface classification, overcast and rain | Verify idle behaviour, material masks and Planning contrast. |
 | B4A | Blue hour, windows and street light pools | Preserve legibility and lighting continuity across detail levels. |
@@ -28,10 +28,17 @@ Follow the [3.5 spec](campaign-internal-roads.md) and [implementation steps](cam
 
 ## B1 · Buildings and construction
 
-- **Dongmen.** Improve pitched-roof definition with subtle ridge highlights, small value changes and readable eaves in the existing instances. Start from the resolved wall and roof colours in [campaign-architecture](campaign-architecture.md). Retain grey tile as the dominant roof surface. Keep stronger accents on shop cloth and signs. Preserve traced geometry and shop clearances.
+- **Dongmen dynamic refurbishment pilot (renderer-only, prior to [dongmen-redevelopment](dongmen-redevelopment.md)).** Prevent later hosted landmarks such as Guanghua Building (1990–92) from sitting amid wholly untouched 1979 rows without inventing floor area, storeys, demolition or calendar-date rules:
+  - Derive a pure commercial vitality scalar (`0..1`) from completed physical `shop` and `office` floor (`!building && m2 > 0`). Never read `state.date`, planned zone uses or `scene.villages`. Keep the 1979 opening and any stagnant city with zero completed commercial floor wholly unchanged.
+  - Assign deterministic, monotonic cosmetic states (`original → facade → parapet`) per traced shell ID by frontage priority (`arcade > streetShop > interior`):
+    - `facade`: refreshed 1980s–90s pale ceramic/mosaic stucco upper wall, crisper glazing and painted enamel fascia on the existing pitched shell.
+    - `parapet`: adds a street-facing flat tiled parapet fascia ("穿衣戴帽") with slim cornice coping strictly inside the existing pitched ridge height and behind the original eave overhang, keeping the grey-tile pitched roof behind it, the exact footprint and storey count, and all Part 3 `marketFronts` awning clearances untouched.
+  - Keep `dongmenStyle(h)` pure, preserve `OldHouse` object identity across board refills, and keep distant massing consistent via `resolveHouseArchitecture`. Provide a `?refit=off` development switch to compare against unrefurbished shells.
+- **Autonomous village refurbishment and rebuilt detail.** Drive an intermediate `facade` refurbishment band on non-market village houses (both traced settlements and generic settlement plots) monotonically from `scene.villages` (`ratio > OPENING_FLOORS`) ahead of the `rebuiltFloors` lift threshold, so villages move smoothly from weathered 1979 walls → refreshed pitched houses → flat-roofed concrete rentals. On rebuilt traced village houses (`flat: true`, near/mid bands), add compact rooftop water tanks and ground-floor roll-down shutters inside the existing instanced batches (zero extra draw calls).
+- **Dongmen roof finish.** Improve pitched-roof definition with subtle ridge highlights, small value changes and readable eaves in the existing instances. Start from the resolved wall and roof colours in [campaign-architecture](campaign-architecture.md). Retain grey tile as the dominant roof surface. Keep stronger accents on shop cloth and signs. Preserve traced geometry and shop clearances.
 - **Slabs.** Use stable family-specific choices for parapets, stair heads, tanks, lift rooms and vents. Include an empty option. Use footprint checks and omit details below a useful screen size. Keep the roof distinct from façade trim. Do not infer a construction year from a cohort or change heights to suggest later redevelopment.
 - **Works.** Give `yard` and `frame` consistent grading, slab and scaffold silhouettes in `campaign-model.ts` and `pilot/fabric-three.ts`. Use only existing recorded stages. Verify paused sites and active tool markings. Leave rotating cranes and precise work history for Part 6.
-- Compare `overview`, `dongmen-arcades`, `luohu-1988`, `shangbu-1987`, `loading-lanes` and `wide-1988`. Check that weathering and accessory choices survive reload and detail changes without a renewed roof-colour patchwork.
+- Compare `overview`, `dongmen-arcades`, `dongmen-arcades-1984`, `dongmen-arcades-1988`, `dongmen-arcades-1992`, `guanghua-1992`, `luohu-1988`, `shangbu-1987`, `loading-lanes`, `village` and `wide-1988`. Check that refurbishment, weathering and accessory choices survive reload and detail changes without a renewed roof-colour patchwork.
 
 ## B2 · Trees, lamps and public buildings
 

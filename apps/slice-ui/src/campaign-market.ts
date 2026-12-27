@@ -35,7 +35,7 @@ function trace() {
     const x = b[0] - a[0], z = b[1] - a[1];
     reserve(corners([0, -TRACED_HALF, Math.hypot(x, z), TRACED_HALF], -Math.atan2(z, x), a));
   }
-  const result = new Map<OldHouse, { depth: number; shape: Pair[]; cells: number[] }>();
+  const result = new Map<string, { depth: number; shape: Pair[]; cells: number[] }>();
   for (const h of marketRows) {
     if (!h.arcade && !h.streetShop) continue;
     for (const depth of h.arcade ? [1.65, 1.2, .75] : [1.2, .75]) {
@@ -43,7 +43,7 @@ function trace() {
       let blocked = false;
       visit(shape, key => { blocked ||= bins.get(key)?.some(w => overlap(shape, w)) ?? false; });
       if (blocked) continue;
-      result.set(h, { depth, shape, cells: touched(shape, SHENZHEN.width, SHENZHEN.height) });
+      result.set(h.id, { depth, shape, cells: touched(shape, SHENZHEN.width, SHENZHEN.height) });
       reserve(shape);
       break;
     }
@@ -69,7 +69,7 @@ export function marketFronts(sc: Scene, slice: Slice, city: LiveCity): Layout {
     const closed = developedCells(sc.state);
     for (const p of [...sc.building, ...sc.structures, ...sc.state.cellWorks]) closed.add(p.cell);
     for (const h of city.houses) {
-      const bay = traced.get(h);
+      const bay = traced.get(h.id);
       if (!bay || bay.cells.some(c => closed.has(c) || reserved.get(c)?.some(r => overlap(bay.shape, r)))) continue;
       shops.set(h, bay.depth);
       thresholds.push(bay.shape);

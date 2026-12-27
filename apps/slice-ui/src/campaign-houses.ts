@@ -61,15 +61,42 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
     // Sit just above the middle and carry the walls down to the lowest corner.
     const corners = [-.5, .5].flatMap(u => [-.5, .5].map(v => surface(x + c * w * u - s * d * v, z + s * w * u + c * d * v)));
     const floor = (surface(x, z) + Math.max(...corners)) / 2 + .2, low = Math.min(...corners) - .2;
-    const { wall, roof, glazing, trim: fascia, accent } = resolveHouseArchitecture(p, areaOf(p.cell));
+    const { wall, roof, glazing, trim: fascia, accent, seed } = resolveHouseArchitecture(p, areaOf(p.cell));
     const rise = Math.min(2.8, d * .27);
+    const parapet = p.market && p.refit === 'parapet' && !p.flat;
     walling.add(wall, x, low, z, w, floor + h - low, d, p.yaw);
     if (p.flat) {
+      // Keep the roof slab first in `trim` so resolved roof colour checks stay index 0.
       trim.add(roof, x, floor + h, z, w + .3, .5, d + .3, p.yaw);
       trim.add(wall, x + c * w * .22, floor + h + .5, z + s * w * .22, w * .34, 2.2, d * .36, p.yaw);
+      if (!far && w >= 6.5 && d >= 6.5 && seed < .55) {
+        const tw = Math.min(1.6, w * .22), td = Math.min(1.6, d * .22);
+        trim.add('#9fb0b8', x - c * w * .22, floor + h + .5, z - s * w * .22, tw, 1.3, td, p.yaw);
+      }
+    } else if (parapet) {
+      // Tuck the surviving pitched roof cleanly behind a street-facing tiled parapet fascia ("穿衣戴帽")
+      // strictly inside the existing roof ridge height and original eave overhang.
+      roofing.add(roof, x, floor + h - .05, z, w + .2, rise, Math.max(1, d - .15), p.yaw);
+      ends.add(wall, x, floor + h - .06, z, w, rise * .95, Math.max(1, d - .25), p.yaw);
+      const parapetH = Math.min(rise * .88, 1.55), frontZ = d / 2 - .06;
+      trim.add(wall, x - s * frontZ, floor + h - .08, z + c * frontZ, w + .14, parapetH, .34, p.yaw);
+      trim.add('#e2ddd3', x - s * (frontZ + .04), floor + h - .08 + parapetH, z + c * (frontZ + .04), w + .28, .18, .44, p.yaw);
+      if (!far) {
+        trim.add(fascia, x - s * (d / 2 + .06), floor + h - .14, z + c * (d / 2 + .06), w + .08, .28, .15, p.yaw);
+      }
     } else {
       roofing.add(roof, x, floor + h - .05, z, w + .5, rise, d + .8, p.yaw);
       ends.add(wall, x, floor + h - .06, z, w, rise * .95, d, p.yaw);
+      if (!far && p.refit === 'facade') {
+        if (p.market) {
+          trim.add('#98968f', x, floor + h + rise - .08, z, w + .22, .14, .22, p.yaw);
+          if (p.arcade || p.streetShop) {
+            trim.add(fascia, x - s * (d / 2 + .05), floor + h - .16, z + c * (d / 2 + .05), w + .08, .24, .14, p.yaw);
+          }
+        } else {
+          trim.add('#e2ddd2', x - s * (d / 2 + .04), floor + h - .16, z + c * (d / 2 + .04), w + .1, .2, .12, p.yaw);
+        }
+      }
     }
     // The view never turns, so only the long side towards the camera needs openings.
     // In the far band omit subpixel upper windows and tiny domestic doors, keeping market frontages.
@@ -88,17 +115,18 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
         const height = main ? 1.72 : 1.32;
         if (lod.band === 'near') {
           const frame = out - .035;
-          dark.add(main ? '#ead9b9' : fascia, x - s * frame, y - .14, z + c * frame,
+          dark.add(p.refit ? '#dfe5e3' : main ? '#ead9b9' : fascia, x - s * frame, y - .14, z + c * frame,
             w * shop.span * 1.12, height + .28, 1, turn);
         }
-        dark.add(main ? glazing : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn);
+        dark.add(p.refit || main ? glazing : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn);
         continue;
       }
       const door = i === 0 && front, bays = p.market ? 1 : Math.max(1, Math.round(w / 11)), bay = w / bays;
+      const shutter = door && !p.market && p.flat && !far && seed < .45;
       for (let k = 0; k < bays; k++) {
         const u = (k + .5) * bay - w / 2;
-        dark.add(door ? '#3b2c23' : glazing, x + c * u - s * out, floor + i * storey + (door ? .1 : 1), z + s * u + c * out,
-          door && p.market ? w * 1.55 : bay, door ? 2.3 : 1.25, 1, turn);
+        dark.add(shutter ? '#697276' : door ? '#3b2c23' : glazing, x + c * u - s * out, floor + i * storey + (door ? .1 : 1), z + s * u + c * out,
+          door && p.market ? w * 1.55 : shutter ? bay * 1.25 : bay, door ? 2.3 : 1.25, 1, turn);
       }
     }
     if (projection && shop) {
@@ -107,7 +135,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
       const arcade = p.arcade && p.floors > 1;
       const back = d / 2, drop = projection * shop.slope, lip = back + projection - .06;
       const top = floor + 2.85, span = projection - .06, mid = back + span / 2;
-      trim.add(key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw);
+      trim.add(p.refit ? '#2a3d47' : key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw);
       trim.add(arcade ? wall : accent, x - s * mid, top - drop / 2, z + c * mid, w * .96, arcade ? .32 : .09,
         Math.hypot(span, drop), p.yaw, Math.atan2(drop, span));
       if (lod.band === 'near') {
@@ -123,7 +151,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
         for (const u of [-w * .44, w * .44]) {
           const px = x + c * u - s * edge, pz = z + s * u + c * edge, ground = surface(px, pz);
           const height = top - drop - ground;
-          if (height > 0) trim.add(p.arcade ? '#d7c7a9' : '#715641', px, ground, pz, thick, height, thick, p.yaw);
+          if (height > 0) trim.add(p.arcade ? (p.refit ? '#e3dfd5' : '#d7c7a9') : '#715641', px, ground, pz, thick, height, thick, p.yaw);
         }
       }
     }
