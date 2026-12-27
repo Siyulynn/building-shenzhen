@@ -2,6 +2,7 @@ import * as T from 'three';
 import { eye, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { OldHouse } from './old-town.js';
+import { dongmenStyle } from './dongmen-style.js';
 import { openBox } from './pilot/station-kit.js';
 
 // Dense old fabric: a few shared shapes, one instance per house. Lime-washed and brick walls under grey tile.
@@ -11,7 +12,6 @@ const tiles = ['#77736c', '#857a6e', '#6b6965', '#94715d', '#7d7873', '#8a6a59',
 export const storey = 3.1;
 /** The same colours for the simpler houses beyond the board. */
 export const houses = { walls, render, tiles };
-const canvas = ['#b85a43', '#cb9c50', '#5e9387', '#d8c59b', '#994b3f', '#779396', '#c48859'];
 
 function shape(points: number[]) {
   const g = new T.BufferGeometry();
@@ -79,9 +79,24 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
     const side = -s * eye[0] + c * eye[2] > 0 ? 1 : -1, out = side * (d / 2 + .06);
     const front = side === 1, turn = p.yaw + (front ? 0 : Math.PI);
     const projection = !far && front && p.market ? storefronts.get(p) : undefined;
+    // Losing pavement clearance removes the awning, not the upper storey.
+    const shop = !far && front ? dongmenStyle(p) : undefined;
     const floors = far ? (front && p.market ? 1 : 0) : p.floors;
     for (let i = 0; i < floors; i++) {
-      if (!i && projection) continue;
+      if (!i && projection && shop) continue;
+      if (i && shop) {
+        // Reuse the paired opening batch for the surround and recessed-looking
+        // panes on the wall face. Only the near band needs a frame.
+        const main = shop.family === 'main', y = floor + i * storey + (main ? .68 : .98);
+        const height = main ? 1.72 : 1.32;
+        if (lod.band === 'near') {
+          const frame = out - .035;
+          dark.add(main ? '#ead9b9' : shop.fascia, x - s * frame, y - .14, z + c * frame,
+            w * shop.span * 1.12, height + .28, 1, turn);
+        }
+        dark.add(main ? '#344344' : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn);
+        continue;
+      }
       const door = i === 0 && front, bays = p.market ? 1 : Math.max(1, Math.round(w / 11)), bay = w / bays;
       for (let k = 0; k < bays; k++) {
         const u = (k + .5) * bay - w / 2;
@@ -89,14 +104,11 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
           door && p.market ? w * 1.55 : bay, door ? 2.3 : 1.25, 1, turn);
       }
     }
-    if (projection) {
+    if (projection && shop) {
       // Keep the sloping canvas and its valance inside the cleared strip.
-      let key = 0;
-      for (const ch of p.id) key = Math.imul(key ^ ch.charCodeAt(0), 16777619);
-      key = (key ^ (key >>> 16)) >>> 0;
+      const { key, cloth } = shop;
       const arcade = p.arcade && p.floors > 1;
-      const cloth = canvas[key % canvas.length]!, back = d / 2;
-      const drop = projection * (arcade ? .04 : .18 + .045 * ((key >>> 5) % 5)), lip = back + projection - .06;
+      const back = d / 2, drop = projection * shop.slope, lip = back + projection - .06;
       const top = floor + 2.85, span = projection - .06, mid = back + span / 2;
       trim.add(key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw);
       trim.add(arcade ? wall : cloth, x - s * mid, top - drop / 2, z + c * mid, w * .96, arcade ? .32 : .09,
@@ -109,7 +121,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
           const px = x + c * u - s * v, pz = z + s * u + c * v;
           trim.add('#9f7353', px, surface(px, pz), pz, w * .26, .92, .64, p.yaw);
         }
-        trim.add('#594032', x - s * (back + .1), floor + 2.34, z + c * (back + .1), w * .92, .36, .17, p.yaw);
+        trim.add(shop.fascia, x - s * (back + .1), floor + 2.34, z + c * (back + .1), w * .92, .36, .17, p.yaw);
         const thick = p.arcade ? .26 : .12, edge = lip - thick / 2;
         for (const u of [-w * .44, w * .44]) {
           const px = x + c * u - s * edge, pz = z + s * u + c * edge, ground = surface(px, pz);

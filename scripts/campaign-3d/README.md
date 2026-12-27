@@ -18,6 +18,13 @@ python scripts/campaign-3d/run.py market-review --visual-only --toggle-check --o
 
 The two close views use seed 1 at 5 px/m. In the first, secondary street shops can have canvas shades, while main-street arcades keep a masonry edge. In the second, the reserved shop forecourt must remain free of generic counters and posts. The colours, counter arrangement and movable yard details are illustrative. See the [visual evidence and open gaps](../../docs/research/1984-1992-3d-evidence-and-narrative-notes.md). The new fixture list changes the harness input hash, so retain older captures and use a new comparison pair for automated checks.
 
+For the architecture pilot use the same camera at (386,375) through five dates. Compare Guanghua separately at (386,374). The second command suppresses the restaurant sign kit in the development renderer. The host, reserved frontage and all other buildings stay in place. Expect a deliberate image difference confined to the signs and their shadows.
+
+```powershell
+python scripts/campaign-3d/run.py shop-rows --visual-only --toggle-check --only dongmen-arcades dongmen-arcades-1984 dongmen-arcades-1987 dongmen-arcades-1988 dongmen-arcades-1992 guanghua-1992
+python scripts/campaign-3d/run.py host-only --visual-only --hide-shop-signs --compare shop-rows --only guanghua-1992
+```
+
 Run from the repository root with the project's npm dependencies installed. The runner uses local Chrome, Python 3.10+, Playwright and Pillow. The first baseline used Python Playwright 1.61.0 and Pillow 12.3.0. Use the same Chrome build and host for both captures. The manifest records the version and rejects a different renderer, input set or fixture on comparison.
 
 ```powershell
