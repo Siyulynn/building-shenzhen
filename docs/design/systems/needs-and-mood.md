@@ -48,7 +48,7 @@ Groups stay per area and kind, never individuals. That is under 100 rows.
 ## 4. Homes and jobs for families
 
 - **Bed pool.** `skilled` uses `local` beds, so it is not one of `MIGRANT_KINDS`: every migrant kind sleeps in the `rental` pool. It gets its own arrival rule in the `needs` step, which runs after migration.
-- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (1.5%; 2% before flats grew) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
+- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (0.75%; 2% before flats grew, 1.5% before clinics and schools had a reach) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
 - **Roomier flats (2026-12-26).** A new family flat takes more floor a person as the years go by: 14 m² at the start, then as the record's living space a person grew (6.6 m² in 1980, 9.35 m² in 1984 and 1985, `phase2.municipal.sez.living_space.*`, in `content/slice/prices.yaml`), so 19.8 m² from 1984. Flats keep the size they were built with: a cohort's `extraM2` is the floor that adds room and no beds. Whoever builds pays for all of it. The record counts everyone's living space, and the game applies its growth to new flats only, which is a design choice.
 - **Arrivals.** Families come for open state and service posts (`pull_sectors`) and only into a free flat in the same road-linked area. A share of the state posts (`skilled_share`) calls for skilled people. Those without a flat are recorded as `waiting`, which is what the city builds for. From step 4 mood also counts.
 - **State organisations** (step 2b, the user's choice on 2026-12-24). State offices and firms want to come as the state's work here grows: each month new posts worth `growth_month` of the state posts in place, thinning out as they come (halved once `slows_at` posts have moved in), with at most `waiting_months` of them waiting. An organisation needs flats. It builds them in the family zones with its own money and contractors, then moves in with its posts, its staff and their families together. It takes only flats the waiting families leave. Its filled posts add to GDP and pay the city `tax_rate` of their value. They are factories and builders as well as offices, so `industry_share` of their output counts as industry (2026-12-25; the two army construction divisions that became city companies in 1983 are the best-known case, `phase1.event.construction_corps_transfer`; the share itself is fitted, not sourced). This is what makes the settled town grow, so the family land the player zones and forms sets the pace.
@@ -120,7 +120,19 @@ All use the facility path that schools use today: one roadside cell, crews and m
 | Cultural centre | Culture | Expensive. Raises skilled arrivals and leader standing once mood acts (step 4) |
 | University (step 9) | Culture, skilled people | Very expensive, and optional |
 
-**Where the scripted players put them** (`mapPlan.ts`): away from others of the same kind first, then away from any public building, then where the most homes are near. When several areas would serve about as many people, the one with the least of its own for its residents comes first. Where every roadside cell is zoned, a housing or shop zone gives up an unformed cell. Until 2026-12-26 they took the first free roadside cell, which put ten clinics, three libraries and a hospital in two rows beside the railway.
+**How far people come** (`needs.reach`, 2026-12-27; `service-reach.ts`). Where a school, clinic or hospital stands decides who uses it. The way runs along the roads from the homes, each area's old settlement or a housing zone, to the building. Everybody comes from within `best_km`, fewer from further, and nobody from beyond `far_km`:
+
+| | `best_km` | `far_km` |
+|---|---:|---:|
+| School | 1 | 8 |
+| Clinic | 1.5 | 6 |
+| Hospital | 4 | 15 |
+
+**These distances are guesses.** No source for the zone in these years was found. They are long because the scripted city's roads and districts are coarse, and one game clinic stands for about three real ones. Last month's jams count as extra kilometres, crossing queues included, so an avenue helps when it clears a jam; its number of lanes alone changes nothing. A bus line shortens the way by the time it saves. The services of 1979 stand among their own area's homes. Libraries, parks and cultural centres have no reach yet and still count by area. Without `needs.reach` every service does. The ways are worked out each time and never saved.
+
+**A clinic can move into a block** (`works.facilities.clinic.hosted`, 2026-12-27). On a finished block of homes or shops in one of the city's own zones it takes the ground floor: the block keeps all its floor and its people, and the clinic uses no land. Anywhere else it is a small building on its own square. A school or hospital always has its square to itself: nobody prepares or builds on it (before, homes could go up on a school's square). A player can still place a school on a square that is already built on; that older gap is open.
+
+**Where the scripted players put them** (`mapPlan.ts`). A building with a reach goes where the most people who go without would come, away from the next one that serves them (a clinic and a hospital serve the same need), and a clinic moves into a finished block where one will take it. A plot in a housing or shop zone counts for half a free one. No clinic or hospital goes within 300 m of another; a school may come closer only where its district has no better plot, because places are short. Other buildings go away from their own kind first, then away from any public building, then where the most homes are near; where every roadside cell is zoned, a housing or shop zone gives up an unformed cell. Two earlier rules each made rows: the first free roadside cell (until 2026-12-26), and spacing that gave way when the roads filled up (until 2026-12-27), which let a column of clinics grow back on Luohu's main road.
 
 **School size.** A school takes 600 pupils: the zone had 49,180 pupils in 82 primary and middle schools in 1985 (`phase2.school.sez.primary_pupils.1985`, `phase2.school.sez.middle_pupils.1985`, `phase2.school.sez.primary_schools.1985`, `phase2.school.sez.middle_schools.1985`). It was 285 in 1979 and 458 in 1983, so 600 is generous for the early years. Its price is still a guess.
 
@@ -141,7 +153,8 @@ Lizhi Park, when set aside, feeds leisure. **Merchants already meet much of the 
 - **Population panel:** adults, pupils and small children (step 1); one mood word and the worst need (step 3).
 - **Map:** mood, the service gap, and the gap for each service alone (step 3).
 - **Zoning housing:** dormitories or family flats, with the cost.
-- **Placing a facility:** how many people gain cover, and the monthly cost, before confirming.
+- **Placing a facility:** how many people gain cover, and the monthly cost, before confirming. For a school, clinic or hospital, the roads people would come along in blue, darker where more would, and both distances. Over a block that takes a clinic in, a line says so.
+- **A clinic inside a block:** a smaller mark on the map, and a red cross on the roof in 3D.
 - **Quarter report:** families who came and left, and why.
 
 All text is in English and Simplified Chinese.
