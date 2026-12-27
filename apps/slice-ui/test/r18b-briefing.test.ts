@@ -39,7 +39,7 @@ it('distinguishes the scheduled processing quarter from an actionable offer and 
     expect(lead).toContain(T.processingDue[lang]);
     const ready = renderBriefing(view(mixed));
     expect(ready).not.toContain(T.processingDue[lang]);
-    expect(ready).toContain(`data-act="decisions">${T.reviewOffers[lang]} (1)`);
+    expect(ready).toContain(`data-act="decisions">${T.reviewOffers[lang]}${lang === 'zh' ? '（1）' : ' (1)'}`);
     const cards = renderDecisions(view(mixed));
     expect(cards).toContain('<details class="more" open>');
     expect(cards).toContain(`data-card="${required.id}"`);

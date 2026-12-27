@@ -14,7 +14,7 @@ import type { UiState } from './render.js';
 import { chapterIndex, liangRetired, type AdvisorId } from './chapters.js';
 import { cityContent, shopDemand } from './change-block.js';
 import { blockView } from './block-view.js';
-import { creditView, crewsView, isGrowthUse, illegalTargetOf, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
+import { creditView, crewsView, gateLock, isGrowthUse, illegalTargetOf, powerImportSqueeze, powerView, pct, readinessView, reviewView, stuckGoods, worksCounts } from './views.js';
 import { buildPrices, cellsOfRuns, avenueAt, conversionQuote, fillableNow, HIGH_INTENSITY_KEY, landmarkOpenCells, landQuote, liveOrder, saleCells, suggestLot, runsOfCells, zoneCellsAllowed, moneyForProjects, realIllegalShare, trafficByCell, roadClasses, playableAreaOf, type FillKind, type GameState, type Slice } from '@sz/sim-core';
 import * as S from './strings.js';
 import type { L } from './strings.js';
@@ -157,7 +157,7 @@ function sellable(s: GameState, slice: Slice): number | undefined {
 }
 /** Whether a cell is water of a kind the city may fill now, in an area it may use. */
 const canFill = (kind: FillKind, s: GameState, slice: Slice) => (c: number) => fillableNow(s, slice.tick.landcover, c) === kind && playableAreaOf(s, c) > 0;
-const fillCells = (kind: FillKind) => (s: GameState, slice: Slice) => xy(s, [...(slice.tick.landcover?.fill?.kinds.keys() ?? [])].filter(canFill(kind, s, slice)));
+export const fillCells = (kind: FillKind) => (s: GameState, slice: Slice) => xy(s, [...(slice.tick.landcover?.fill?.kinds.keys() ?? [])].filter(canFill(kind, s, slice)));
 /** The same question without the list, as it is asked on every screen. */
 const fillOpen = (kind: FillKind, s: GameState, slice: Slice) => {
   const fill = slice.tick.landcover?.fill;
@@ -249,6 +249,15 @@ export const TIPS: readonly TipDef[] = [
     title: S.T.tipDeficitTitle,
     body: (s, slice) => (powerView(s, slice).room > 0 ? S.T.tipDeficitBody : S.T.tipDeficitCeilingBody),
     when: (s, slice) => { const pw = powerView(s, slice); return pw.sited > 0 && pw.spare <= 0; } },
+  { id: 'power-import-cost', by: 'fang', helper: 'economy',
+    title: S.T.tipPowerCostTitle,
+    body: (s, slice) => (powerImportSqueeze(s, slice).hasGasTurbine ? S.T.tipPowerCostBody : S.T.tipPowerCostStationBody),
+    when: (s, slice) => {
+      if (gateLock(s, slice, 'structure.power_station')) return false;
+      const sq = powerImportSqueeze(s, slice);
+      const pw = powerView(s, slice);
+      return pw.imported > 0 && pw.sited > pw.local + pw.stations && (sq.budgetCapped || sq.share >= 0.22);
+    } },
   { id: 'stalled', helper: 'building',
     title: S.T.tipStalledTitle, body: S.T.tipStalledBody,
     when: (s) => worksCounts(s).stalled > 0 },
@@ -291,7 +300,7 @@ export function normalizeSeenTips(ids: readonly string[]): string[] {
 }
 
 /** R13 C1: a low-guidance unlock badge on the persistent strip. `tip` is the dialogue it stands in for. */
-export interface UnlockNotice { key: string; label: L; drawer: HelperDrawer; tip?: string }
+export interface UnlockNotice { key: string; label: L; drawer: HelperDrawer; tip?: string; tool?: 'zone'; overlay?: 'land_cover'; fillKind?: FillKind }
 export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'tools.corps', label: S.T.unlockCorps, drawer: 'population', tip: 'corps' },
   { key: 'power.purchase', label: S.T.unlockPower, drawer: 'economy', tip: 'power-unlock' },
@@ -301,8 +310,8 @@ export const UNLOCK_NOTICES: readonly UnlockNotice[] = [
   { key: 'tools.import_quota', label: S.T.unlockQuota, drawer: 'politics', tip: 'quota' },
   { key: 'tools.parks', label: S.T.unlockParks, drawer: 'population', tip: 'parks' },
   { key: 'land.sales', label: S.T.unlockSales, drawer: 'budget', tip: 'land-sale' },
-  { key: 'tools.fill', label: S.T.unlockFill, drawer: 'building', tip: 'fill' },
-  { key: 'tools.fill_sea', label: S.T.unlockSea, drawer: 'building', tip: 'fill-sea' },
+  { key: 'tools.fill', label: S.T.unlockFill, drawer: 'building', tip: 'fill', tool: 'zone', overlay: 'land_cover', fillKind: 'wetland' },
+  { key: 'tools.fill_sea', label: S.T.unlockSea, drawer: 'building', tip: 'fill-sea', tool: 'zone', overlay: 'land_cover', fillKind: 'sea' },
   { key: 'intensity.high', label: S.T.unlockIntensity, drawer: 'economy', tip: 'intensity' },
 ];
 

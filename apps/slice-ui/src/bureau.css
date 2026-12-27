@@ -89,7 +89,7 @@ body:has(#stack .updates:not(:empty)) #tutorial:not(.dragged){bottom:calc(var(--
 #tutorial .tuthead b{font:700 16px var(--prose);text-transform:none}
 #tutorial .tutmode{font-size:11px;padding:2px 5px}
 #tutorial .tutportrait{width:60px;height:78px}
-#hover{left:var(--edge);right:auto;bottom:calc(var(--foot) + var(--tabs) + 6px);pointer-events:none;max-width:min(44vw,calc(100vw - var(--seal) - 360px));white-space:normal}
+#hover{left:var(--edge);right:auto;bottom:calc(var(--foot) + var(--tabs) + 6px);transform:none;pointer-events:none;max-width:min(44vw,calc(100vw - var(--seal) - 360px));white-space:normal}
 /* On the scenery past the 3D view's detailed squares it stands by the pointer: the build tools do nothing there. */
 #hover.away{left:min(var(--x),calc(100vw - 330px));top:auto;bottom:calc(100vh - var(--y) + 12px);max-width:310px;font-weight:700}
 /* Report tabs */
