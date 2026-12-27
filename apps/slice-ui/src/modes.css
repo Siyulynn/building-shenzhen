@@ -83,7 +83,8 @@
 #overlay .atlas-zoom button + button { border-top:1px solid var(--rule); }
 #overlay button.map-locate { top:calc(var(--atlas-y) + 113px); width:38px; cursor:pointer; }
 #overlay #locations {
-  position:fixed; inset:calc(var(--atlas-y) + 42px) calc(var(--atlas-right) + 44px) auto auto;
+  position:fixed; inset:calc(var(--atlas-y) + 113px) calc(var(--atlas-right) + 44px) auto auto;
+  z-index:6;
   margin:0;
 }
 #overlay #locations button { display:block; text-align:left; width:100%; min-height:32px; }
@@ -102,7 +103,7 @@
 #overlay .atlas-key section {
   margin-top:4px;
   width:min(310px, 83vw);
-  max-height:calc(100vh - var(--atlas-y) - 212px);
+  max-height:calc(100vh - var(--atlas-y) - var(--seal) - 215px);
   overflow:auto;
   overscroll-behavior:contain;
   padding:9px 13px;
