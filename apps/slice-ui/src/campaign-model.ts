@@ -318,6 +318,42 @@ function spareGround(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, 
   }
 }
 
+/**
+ * A clinic on the ground floor of a block that already stands (needs-and-mood.md §7): a white front with a red line, a
+ * hanging sign on the side of its road, and the cross on the roof that marks every health building.
+ */
+function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: ReadonlyMap<LivePlot, number>) {
+  for (const s of sc.structures) {
+    if (!s.hosted || !s.built) continue;
+    const road = centre(sc, sc.state.structures.find(q => q.cell === s.cell)!.attach);
+    const away = (p: LivePlot) => Math.hypot(p.centre[0] - road[0], p.centre[1] - road[1]);
+    const host = plots.filter(p => p.cell === s.cell && p.stage !== 'yard' && p.stage !== 'frame').sort((a, b) => away(a) - away(b))[0];
+    if (!host) continue;
+    const c = Math.cos(host.yaw), n = Math.sin(host.yaw), shape = host.form ? undefined : fabricLayout(host.id);
+    const u = host.width * (shape?.x ?? 0), v = host.depth * (shape?.z ?? 0), w = host.width * (shape?.w ?? 1), d = host.depth * (shape?.d ?? 1);
+    const x = host.centre[0] + c * u - n * v, z = host.centre[1] + n * u + c * v;
+    // the wall that looks most towards the road: its normal in the plot's own axes, its half length and its distance out
+    const [nx, nz, half, out] = ([[0, 1, w / 2, d / 2], [0, -1, w / 2, d / 2], [1, 0, d / 2, w / 2], [-1, 0, d / 2, w / 2]] as const)
+      .map(f => ({ f, dot: (c * f[0] - n * f[1]) * (road[0] - x) + (n * f[0] + c * f[1]) * (road[1] - z) })).sort((a, b) => b.dot - a.dot)[0]!.f;
+    kit.sit(levels.get(host)!);
+    /** A box `t` along the wall and `o` out from it. */
+    const box = (color: string, t: number, y: number, o: number, long: number, high: number, deep: number) => {
+      const a = nx * (out + o) - nz * t, b = nz * (out + o) + nx * t;
+      kit.box(color, x + c * a - n * b, y, z + n * a + c * b, nx ? deep : long, high, nx ? long : deep, -host.yaw);
+    };
+    const front = Math.min(half * 1.7, 16);
+    box('#f2efe6', 0, 1.7, .25, front, 3.2, .5);
+    box('#5d706f', 0, 1.3, .55, front * .7, 1.9, .2);
+    box('#b8332a', 0, 3.6, .5, front + .6, .7, 1);
+    const side = front / 2 - .6;
+    box('#f2efe6', side, 6.4, 1.7, .7, 4.4, 3.4);
+    box('#b8332a', side, 6.4, 1.7, .9, 2.8, .9);
+    box('#b8332a', side, 6.4, 1.7, .9, .9, 2.6);
+    if (host.form === 'podium' || host.tower) continue;
+    for (const [long, wide] of [[7, 2.2], [2.2, 7]] as const) kit.box('#b8332a', x, host.height + 1, z, long, .7, wide, -host.yaw);
+  }
+}
+
 /** Metres of the plain block that stands for each other facility. */
 const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital: 26, library: 14, cultural_centre: 20 };
 /** A generic school. It rises with the works and faces the road it is attached to. */
@@ -491,6 +527,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   landmarks(kit, city.landmarks, lod);
   for (const l of city.landmarks) if (l.clearsSquares) for (const cell of l.cells) occupied.add(cell);
   for (const s of sc.structures) {
+    if (s.hosted) continue;                             // drawn on its block, once the blocks stand
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;
     const [x, z] = centre(sc, s.cell);
@@ -590,6 +627,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     else if (!near.has(p)) silhouette(kit, faces, openings, p, level, far, lod.scale, door);
     if (door) streetDoor(faces, openings, p, level, near.has(p));
   }
+  clinicSigns(kit, sc, plots, levels);
   kit.sit(null);
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   faces.finish(model, facadeMat, true);
@@ -703,7 +741,7 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
   const pen = new Ink(), wash = new Ink(true), cover = landNow(sc.state, slice);
   const { width: W, height: H } = sc.state.grid;
   // Public places and schools are drawn as what they are, so the plain land-use colour would only veil them.
-  const drawn = new Set([...sc.structures.filter(x => x.kind === 'facility').map(x => x.cell),
+  const drawn = new Set([...sc.structures.filter(x => x.kind === 'facility' && !x.hosted).map(x => x.cell),
     ...sc.state.zones.filter(z => z.protected && (z.use === 'park' || z.use === 'civic')).flatMap(z => cellsOfRuns(z.runs, sc.state.grid)), ...parkCells(sc.state)]);
   const landUse = (px: Uint8ClampedArray, p: number) => Object.values(USE_COLOR).some(c => c.every((v, i) => px[p + i] === v));
   const visibleGround = new Set<number>();
@@ -809,7 +847,7 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
     }
   }
   const orders = new Map(sc.state.worksOrders.filter(liveOrder).map(o => [o.id, o]));
-  const standing = new Set(sc.structures.filter(x => x.built).map(x => x.cell));
+  const standing = new Set(sc.structures.filter(x => x.built && !x.hosted).map(x => x.cell));
   for (const w of sc.state.cellWorks) {
     if (!cells.has(w.cell) || w.stage === 'serviced') continue;
     const [x, z] = centre(sc, w.cell);
@@ -844,6 +882,10 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
   if (sc.preview) {
     for (const cell of sc.preview.cells) preview(cell, sc.preview.ok);
   } else if (ghost && cells.has(ghost.cell)) {
+    for (const [cell, share] of ghost.reach ?? []) if (cells.has(cell)) {
+      const [x, z] = centre(sc, cell), half = 15 + 20 * share;
+      pen.line('#146e96', [x - half, z], [x + half, z], 2 * half, share === 1 ? .62 : .15 + .3 * share);
+    }
     preview(ghost.cell, ghost.ok);
     const p = centre(sc, ghost.cell);
     pen.frame(p, 24, chalk, 3);

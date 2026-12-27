@@ -32,6 +32,7 @@ import {
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
+import { facilityReach } from './facility-reach.js';
 import { densityQuote, groundOffers, useQuote } from './change-block.js';
 import { saleOffer } from './sell-land.js';
 import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
@@ -132,7 +133,8 @@ function updateGhost(): void {
   const placement = hoverPlan.kind === 'actions' ? hoverPlan.preview.placements?.[0] : undefined;
   const attach = placement?.source === 'missing' ? undefined : placement?.attach;
   const cell = cellIndex(hoverCell.x, hoverCell.y, x.state.grid);
-  activeMap().setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
+  const reach = ui.tool === 'facility' ? facilityReach(x, ui.opts.facility, cell) : undefined;
+  activeMap().setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}), ...(reach ? { reach } : {}) });
 }
 
 function removeQueued(index: number, impact = removalImpact(x, index)): void {
