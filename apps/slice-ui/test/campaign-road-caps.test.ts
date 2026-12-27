@@ -10,12 +10,13 @@ import { Kit } from '../src/pilot/station-kit.js';
 // A flat, clear hectare. Probe the actual instanced surfaces at the seam.
 const slice = loadSlice();
 const scene = sceneOf(newSession(slice, 1), slice, { layer: 'land_use', guide: false, selected: null, plan: null });
-function cap(kind: 'track' | 'street' | 'avenue', direction: 'east' | 'north' | 'isolated') {
+function cap(kind: 'track' | 'street' | 'avenue', direction: 'east' | 'north' | 'isolated', extend = false) {
   const width = scene.state.grid.width, cell = 50 * width + 50;
   const roads = direction === 'isolated' ? [cell] : [cell, cell + (direction === 'east' ? 1 : -width)];
   const state = { ...scene.state, roads, roadClass: { track: [], street: [], avenue: [], [kind]: roads } };
   const kit = new Kit(), trees = new Trees({ band: 'near', includes: () => true });
-  transport({ ...scene, state, roads }, slice, new Set([cell]), kit, trees, () => .8);
+  const building = extend ? [{ cell: cell - 1, bridge: false }] : [];
+  transport({ ...scene, state, roads, building }, slice, new Set([cell]), kit, trees, () => .8);
   const group = kit.finish();
   group.updateMatrixWorld();
   return (along: number, across: number) => {
@@ -36,6 +37,13 @@ describe('round road ends', () => {
     expect(seam).toHaveLength(2);
     expect(seam[0]! - seam[1]!).toBeGreaterThan(.02);
     expect(hits(-.85 * r, .9 * r).some(h => h > .5)).toBe(false);
+  });
+
+  it('fills the approach to a live road order across the round end', () => {
+    const hits = cap('street', 'east', true);
+    expect(hits(-7, 7)[0]).toBeGreaterThan(.5);
+    expect(hits(-9, 10)[0]).toBeGreaterThan(.3);
+    expect(hits(-4, 2).filter(h => h > .5)).toHaveLength(2);
   });
 
   it('draws an isolated round pad without a stray placeholder strip', () => {

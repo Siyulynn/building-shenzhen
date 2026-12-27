@@ -331,8 +331,12 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
           [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash, thickness);
       if (network.has(cell) && meets(cell, n) && (!held.has(n) || links.get(cell)?.includes(n))) {
         if (!built || !roads.has(n)) {
-          strip(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : y, 22, 0, 0, 10, bridge ? .4 : .07);
-          strip(pavement, y + .16, 16, 0, 0, 8);
+          // A live work order can extend a finished round end before it gains a
+          // second built arm. Meet the diameter between cap and finished strip.
+          const cap = built && !bridge && (links.get(cell)?.length ?? 0) <= 1;
+          const joinY = cap ? y - .0175 : y;
+          strip(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : joinY, 22, 0, 0, cap ? 0 : 10, bridge ? .4 : .07);
+          strip(pavement, joinY + .16, 16, 0, 0, cap ? 0 : 8);
           strip(!built ? '#74401d' : opening.has(cell) ? '#ffce77' : '#fff6d6', y + .28, !built ? 7 : 1.6,
             0, !built ? 6 : opening.has(cell) ? 10 : 0, 10);
         }
