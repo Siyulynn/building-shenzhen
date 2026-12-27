@@ -11,6 +11,7 @@ const tiles = ['#77736c', '#857a6e', '#6b6965', '#94715d', '#7d7873', '#8a6a59',
 export const storey = 3.1;
 /** The same colours for the simpler houses beyond the board. */
 export const houses = { walls, render, tiles };
+const canvas = ['#b85a43', '#cb9c50', '#5e9387', '#d8c59b', '#994b3f', '#779396', '#c48859'];
 
 function shape(points: number[]) {
   const g = new T.BufferGeometry();
@@ -36,9 +37,9 @@ class Batch {
   private rows: { m: T.Matrix4; c: T.Color }[] = [];
   private pose = new T.Object3D();
   constructor(private geometry: () => T.BufferGeometry, private shadow = true) {}
-  add(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number) {
+  add(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, pitch = 0) {
     this.pose.position.set(x, y, z);
-    this.pose.rotation.y = -yaw;
+    this.pose.rotation.set(pitch, -yaw, 0, 'YXZ');
     this.pose.scale.set(w, h, d);
     this.pose.updateMatrix();
     this.rows.push({ m: this.pose.matrix.clone(), c: new T.Color(color) });
@@ -53,7 +54,7 @@ class Batch {
   }
 }
 
-export function houseModel(standing: readonly OldHouse[], lod: CampaignLod) {
+export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>) {
   const group = new T.Group(), walling = new Batch(wallsOnly), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
   const far = lod.band === 'far';
@@ -77,8 +78,10 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod) {
     // In the far band omit subpixel upper windows and tiny domestic doors, keeping market frontages.
     const side = -s * eye[0] + c * eye[2] > 0 ? 1 : -1, out = side * (d / 2 + .06);
     const front = side === 1, turn = p.yaw + (front ? 0 : Math.PI);
+    const projection = !far && front && p.market ? storefronts.get(p) : undefined;
     const floors = far ? (front && p.market ? 1 : 0) : p.floors;
     for (let i = 0; i < floors; i++) {
+      if (!i && projection) continue;
       const door = i === 0 && front, bays = p.market ? 1 : Math.max(1, Math.round(w / 11)), bay = w / bays;
       for (let k = 0; k < bays; k++) {
         const u = (k + .5) * bay - w / 2;
@@ -86,13 +89,33 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod) {
           door && p.market ? w * 1.55 : bay, door ? 2.3 : 1.25, 1, turn);
       }
     }
-    if (p.arcade && front && p.floors > 1 && lod.band !== 'far') {
-      // 骑楼: the upper floor reaches over the walk on a row of posts.
-      const v = d / 2 + .8;
-      trim.add(wall, x - s * v, floor + storey - .3, z + c * v, w, .5, 1.7, p.yaw);
-      if (lod.band === 'near') for (const u of [-.46, 0, .46]) {
-        const e = d / 2 + 1.4;
-        trim.add('#e2d5ba', x + c * w * u - s * e, floor - .2, z + s * w * u + c * e, .45, storey, .45, p.yaw);
+    if (projection) {
+      // Keep the sloping canvas and its valance inside the cleared strip.
+      let key = 0;
+      for (const ch of p.id) key = Math.imul(key ^ ch.charCodeAt(0), 16777619);
+      key = (key ^ (key >>> 16)) >>> 0;
+      const arcade = p.arcade && p.floors > 1;
+      const cloth = canvas[key % canvas.length]!, back = d / 2;
+      const drop = projection * (arcade ? .04 : .18 + .045 * ((key >>> 5) % 5)), lip = back + projection - .06;
+      const top = floor + 2.85, span = projection - .06, mid = back + span / 2;
+      trim.add(key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw);
+      trim.add(arcade ? wall : cloth, x - s * mid, top - drop / 2, z + c * mid, w * .96, arcade ? .32 : .09,
+        Math.hypot(span, drop), p.yaw, Math.atan2(drop, span));
+      if (lod.band === 'near') {
+        trim.add(key % 3 ? cloth : '#e0cb9e', x - s * lip, top - drop - .22, z + c * lip, w * .96, .25, .1, p.yaw);
+        // A short counter occupies just one side. Leave the central passage clear.
+        if (projection >= 1.2 && (key & 3) === 1) {
+          const u = (key & 16 ? 1 : -1) * w * .27, v = back + .49;
+          const px = x + c * u - s * v, pz = z + s * u + c * v;
+          trim.add('#9f7353', px, surface(px, pz), pz, w * .26, .92, .64, p.yaw);
+        }
+        trim.add('#594032', x - s * (back + .1), floor + 2.34, z + c * (back + .1), w * .92, .36, .17, p.yaw);
+        const thick = p.arcade ? .26 : .12, edge = lip - thick / 2;
+        for (const u of [-w * .44, w * .44]) {
+          const px = x + c * u - s * edge, pz = z + s * u + c * edge, ground = surface(px, pz);
+          const height = top - drop - ground;
+          if (height > 0) trim.add(p.arcade ? '#d7c7a9' : '#715641', px, ground, pz, thick, height, thick, p.yaw);
+        }
       }
     }
   }

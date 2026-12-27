@@ -63,10 +63,21 @@ export async function fixtures() {
   add('headroom-050', opening, [386, 378], .5);
   add('headroom-048', opening, [386, 378], .48);
   add('dongmen-1979', opening, [385, 375], 3.5);
+  add('dongmen-arcades', opening, [386, 375], 5);
+  const guanghua = await checkpoint('1992-01');
+  add('guanghua-1992', guanghua, [386, 374], 5);
+  // Match the opening arcade camera across all four checkpoints.
+  for (const [year, session] of [[1984, early], [1987, autumn], [1988, late], [1992, guanghua]]) {
+    add('dongmen-arcades-' + year, session, [386, 375], 5);
+  }
   add('luohu-1984', early, [387, 381], 1.24);
   add('luohu-1988', late, [387, 381], 1.24);
   add('shangbu-1984', early, [355, 378], 2.1);
   add('shangbu-1987', autumn, [355, 378], 2.1);
+  // Part 3: the detailed kit must meet the same walks as the distant buildings.
+  add('loading-lanes', autumn, [353, 379], 4.2);
+  add('shared-courts', autumn, [355, 373], 4.2);
+  add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
   add('hills', opening, [440, 335], .83);
   add('hill-edge', opening, [463, 371], .98, [464, 373]);

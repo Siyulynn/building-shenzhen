@@ -8,11 +8,14 @@ import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
+import { landmarkClearance } from './campaign-solids.js';
+import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
 import { noise, terrain } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
+import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -158,22 +161,25 @@ function relief({ camera, focus }: CampaignCamera) {
 }
 
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
-  focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE): LiveView {
+  focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE,
+  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
-  world.background = new T.Color('#c0cfca');
+  const daylight = daylightPreset(daylightId);
+  world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice);
   world.add(horizon.group);
-  const haze = new T.Fog('#c7d9de');
+  let fogState = initialFogPlanes(distance, daylight);
+  const haze = new T.Fog(daylight.fog, fogState.near, fogState.far);
   world.fog = haze;
-  const sun = new T.DirectionalLight('#ffe3b6', 3.9);
+  const sun = new T.DirectionalLight(daylight.sun, daylight.sunIntensity);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1536, 1536);
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  world.add(new T.HemisphereLight('#d2e5ff', '#c4ab8c', 1.15), sun, sun.target);
+  world.add(new T.HemisphereLight(daylight.sky, daylight.ground, daylight.hemiIntensity), sun, sun.target);
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
@@ -225,8 +231,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       // Orthographic depth from the centre to the far edge on the picked plane.
       const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
-      haze.near = distance - .27 * span;
-      haze.far = distance + 5.7 * span;
+      fogState = fogPlanes(distance, span, daylight, fogState);
+      haze.near = fogState.near;
+      haze.far = fogState.far;
       // Skip the surrounding horizon ring only when the conservative elevation-bounded viewport
       // lies entirely inside the live board. Cached until board or camera changes.
       const footprint = view.footprint();
@@ -257,7 +264,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
         renderer.shadowMap.needsUpdate = true;
-        crowd.look(life.of, scene.bridges, board.cells, lod);
+        crowd.look(life.of, scene.bridges, board.cells, lod,
+          landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
       }
       crowd.step(clock.seconds, lod);

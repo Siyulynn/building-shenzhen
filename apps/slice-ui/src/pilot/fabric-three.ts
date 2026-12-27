@@ -54,7 +54,9 @@ class Batch {
   }
 }
 
-export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p: P) => number = () => 0): T.Group {
+export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
+  plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
+): T.Group {
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
   for (const p of plots) {
     const { width: W, depth: D, height: h, roof, stage } = p;
@@ -68,10 +70,13 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
     const w = W * layout.w, d = D * layout.d, front = z + d / 2;
     const court = W * layout.court;
     const floors = Math.max(1, Math.round(h / 3.3)), storey = h / floors;
-    const workshop = roof === 'monitor' || roof === 'lean';
-    const shop = !workshop && (key & 6) === 2;
+    const cleared = doors?.has(p);
+    const sheetRoof = roof === 'monitor' || roof === 'lean';
+    const workshop = cleared ? p.builtUse === 'industrial' : sheetRoof;
+    const shop = cleared ? p.builtUse === 'commercial' : !workshop && (key & 6) === 2;
 
-    box(key & 8 ? '#caba9c' : '#c9b394', 0, 0.025, 0, W * 0.96, 0.05, D * 0.96);
+    // The existing terrain bake carries the walk right up to a cleared door.
+    if (!cleared) box(key & 8 ? '#caba9c' : '#c9b394', 0, 0.025, 0, W * 0.96, 0.05, D * 0.96);
     // Dark contact courses still read at the scale of the board's coarse sun map.
     box('#a49881', x, 0.07, z, w + 0.68, 0.04, d + 0.68);
     box(stone, x, 0.16, z, w + 0.24, 0.18, d + 0.24);
@@ -110,9 +115,12 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
         box(recess, bx, y, z - d / 2, span, 1.13, 0.09);
         if (!level && (shop || workshop)) continue;
         if (!level && !j) {
-          box(wood, bx, 1.26, front, 1.4, 2.1, 0.14);
-          box(recess, bx, 1.23, front + 0.08, 1.06, 2.02, 0.06);
-        } else {
+          // Clear walks meet the middle of the wall, including between two bays.
+          const door = cleared ? x : bx;
+          box(wood, door, 1.26, front, 1.4, 2.1, 0.14);
+          box(recess, door, 1.23, front + 0.08, 1.06, 2.02, 0.06);
+        }
+        if (level || (cleared ? Math.abs(bx - x) >= span / 2 + .8 : j)) {
           box((key >>> j) & 1 ? '#536563' : recess, bx, y, front, span, 1.23, 0.1);
           box(lime, bx, y - 0.62, front + 0.08, span + 0.2, 0.13, 0.25);
           box(paint, bx, y, front + 0.07, 0.1, 1.22, 0.09);
@@ -125,7 +133,7 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
       color: string) {
       const pitch = Math.atan2(drop, run), length = Math.hypot(run, drop);
       box(color, cx, cy, cz, width, 0.16, length, pitch);
-      const ribs = Math.ceil(width / (workshop ? 1.35 : 0.93));
+      const ribs = Math.ceil(width / (sheetRoof ? 1.35 : 0.93));
       for (let i = 0; i < ribs; i++) {
         const bx = cx + width * ((i + 0.5) / ribs - 0.5);
         box(i % 3 ? color : '#887e70', bx, cy + 0.09, cz, 0.095, 0.09, length, pitch);
@@ -146,13 +154,13 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
       infill.add(base, wall, x, h, z, w, rise, d);
       slope(x, h + rise / 2, z, w + 0.65, d + 0.68, rise * (1 + 0.68 / d), tile);
     } else {
-      const rise = Math.min(2.6, d * (workshop ? 0.12 : 0.23));
+      const rise = Math.min(2.6, d * (sheetRoof ? 0.12 : 0.23));
       for (const sign of [-1, 1]) {
         infill.add(base, wall, x, h, z + sign * d / 4, w, rise, d / 2, 0, sign < 0 ? Math.PI : 0);
         const run = d / 2 + 0.35, drop = rise * run / (d / 2);
         slope(x, h + rise - drop / 2, z + sign * run / 2, w + 0.72, run, sign * drop, tile);
       }
-      if (workshop) {
+      if (sheetRoof) {
         box(recess, x, h + rise, z, w * 0.81, 1.12, 1.34);
         box('#acb3a7', x, h + rise + 0.61, z, w * 0.86, 0.19, 1.75);
       } else {
@@ -169,12 +177,13 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
         box(wood, x + sign * opening / 2, 1.17, front + 1.36, 0.1, 2.25, 0.1);
       }
       if (shop) {
-        box(wood, x - side * w * 0.13, 0.5, front + 0.82, w * 0.45, 0.86, 0.72);
-        box(lime, x - side * w * 0.13, 0.98, front + 0.82, w * 0.48, 0.12, 0.8);
+        const counter = x - side * w * (cleared ? .27 : .13);
+        box(wood, counter, 0.5, front + 0.82, w * (cleared ? .2 : .45), 0.86, 0.72);
+        box(lime, counter, 0.98, front + 0.82, w * (cleared ? .23 : .48), 0.12, 0.8);
       } else {
         box('#798583', x, 2, front + 0.14, opening, 0.73, 0.09);
       }
-    } else if (key & 16) {
+    } else if (!cleared && (key & 16)) {
       // Drying pole and uneven lengths of cloth.
       const line = D * 0.37;
       for (const sign of [-1, 1]) box(wood, x + sign * w * 0.32, 1, line, 0.08, 2, 0.08);
@@ -184,7 +193,9 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
       }
     }
 
-    if (key & 32) {
+    // Adjacent sheds share the loading lane across their side courts.
+    const loadingLane = cleared && p.sheds;
+    if (!loadingLane && (key & 32)) {
       box('#b1987c', side * W * 0.48, 0.54, -D * 0.07, 0.16, 1, D * 0.76);
       box(stone, side * W * 0.48, 1.07, -D * 0.07, 0.22, 0.1, D * 0.76);
     }
@@ -197,9 +208,11 @@ export function fabricModel<P extends FabricPlot>(plots: readonly P[], level: (p
       infill.add(base, wall, court, ah, az, W * 0.205, 0.56, length);
       slope(court, ah + 0.28, az, W * 0.25, length + 0.44, 0.56 * (1 + 0.44 / length), '#77807b');
     }
-    box(wood, court, 0.39, D * 0.37, 1.14, 0.65, 0.86);
-    if (key & 512) box('#b88e64', court, 0.91, D * 0.37, 0.89, 0.4, 0.72);
-    drum(paint, court - side * 1.04, 0.5, D * 0.39, 0.35, 0.9, 0.35);
+    if (!loadingLane) {
+      box(wood, court, 0.39, D * 0.37, 1.14, 0.65, 0.86);
+      if (key & 512) box('#b88e64', court, 0.91, D * 0.37, 0.89, 0.4, 0.72);
+      drum(paint, court - side * 1.04, 0.5, D * 0.39, 0.35, 0.9, 0.35);
+    }
   }
 
   const group = new T.Group();

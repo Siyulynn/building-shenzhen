@@ -66,8 +66,11 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
             data = page.evaluate('opts => window.probe.measure(opts)',
                                  dict(name=name, omit=args.omit_ground, repeat=0 if args.visual_only else 7,
                                       roundtrip=args.roundtrip, presentation=presentation,
-                                      toggleCheck=args.toggle_check))
+                                      toggleCheck=args.toggle_check,
+                                      **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
+            # Kept out of config so two light treatments can be compared.
+            report['daylight'] = data.pop('daylight')
             if errors:
                 raise RuntimeError(errors)
             path = out / (name + '.png')
@@ -142,6 +145,7 @@ if __name__ == '__main__':
     parser.add_argument('--roundtrip', action='store_true')
     parser.add_argument('--visual-only', action='store_true')
     parser.add_argument('--presentation', choices=['city', 'planning', 'both'], default='both')
+    parser.add_argument('--daylight', type=label)
     parser.add_argument('--toggle-check', action='store_true')
     parser.add_argument('--channel', default='chrome')
     args = parser.parse_args()

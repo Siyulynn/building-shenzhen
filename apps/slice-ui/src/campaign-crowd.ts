@@ -167,6 +167,7 @@ export class Crowd {
   private keep = 1;
   private life: StreetLife | undefined;
   private bridges: ReadonlySet<number> = new Set();
+  private blocked: ((x: number, z: number, margin: number) => boolean) | undefined;
   private onBoard: ReadonlySet<number> = new Set();
   private at = new T.Object3D();
   private tint = new T.Color();
@@ -242,7 +243,9 @@ export class Crowd {
   }
 
   /** Choose who could be seen from here. Call it when the city or the camera's view changes. */
-  look(life: StreetLife, bridges: ReadonlySet<number>, onBoard: ReadonlySet<number>, lod: CampaignLod) {
+  look(life: StreetLife, bridges: ReadonlySet<number>, onBoard: ReadonlySet<number>, lod: CampaignLod,
+    blocked?: (x: number, z: number, margin: number) => boolean) {
+    this.blocked = blocked;
     [this.life, this.bridges, this.onBoard] = [life, bridges, onBoard];
     const seen = life.lanes.map((l) => l.points.some((p, i) => onBoard.has(l.cells[i]!) && lod.includes(p, 60)));
     // Sort once by (priority, rank) so the MOST_DRAWN cap thins fairly across all roads rather than cutting off later roads/walkers.
@@ -262,7 +265,10 @@ export class Crowd {
       if (!isDrawn(f, this.keep)) continue;
       const p = poseOf(this.life!, f, seconds);
       if (!this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
-      const lift = this.bridges.has(p.cell) ? 2.78 : p.oldTown ? .04 : .54;
+      // Suppress only this pose and its shadow. Keep the lane, clock and deck traffic.
+      const deck = this.bridges.has(p.cell);
+      if (!deck && this.blocked?.(p.x, p.z, KIND_BOX[f.kind].w / 2)) continue;
+      const lift = deck ? 2.78 : p.oldTown ? .04 : .54;
       const groundY = this.ground(p.x, p.z) + lift;
       const scale = Math.max(.01, p.size) * zoomBoost(this.style, f.kind, lod.scale);
 

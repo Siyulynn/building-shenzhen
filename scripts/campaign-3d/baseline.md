@@ -45,3 +45,32 @@ Step 4 against `main` at `0aaf650`, on one Linux host with Chromium and SwiftSha
 | Village | 100,768 / 100,768 | 11 / 11 | 168 / 189 | 1,038 / 1,055 |
 
 The return trip matched the direct view exactly at 0.48 px/m in 1979 and 1988, and a second trip left no more geometries or textures than the first.
+
+## Shared starting point for Parts 5, 7A and 7B
+
+Use **`75fbb66`** on `dev/campaign-3d`, including main through `aca4fd3`. The 25 fixtures include one fixed Dongmen camera at (386,375) and 5 px/m in 1979, 1984, 1987, 1988 and 1992. Guanghua is a separate camera one cell north. Keep the fixtures unchanged when comparing a treatment. See the [shared review protocol](../../docs/design/systems/campaign-3d.md#shared-baseline-for-5-7a-and-7b).
+
+Capture locally before making changes. Keep both captures on the same machine and in the same worktree. The runner stores images under ignored `build/campaign-3d/`. In a different worktree make a fresh reference there. The timed command reports missed targets even when a capture completes.
+
+```powershell
+python -X utf8 scripts/campaign-3d/run.py shared-75fbb66 --toggle-check
+python -X utf8 scripts/campaign-3d/run.py shared-repeat --visual-only --compare shared-75fbb66
+python -X utf8 scripts/campaign-3d/run.py shared-pan --visual-only --roundtrip --compare shared-75fbb66 --only headroom-048 wide-1988 crossing dongmen-arcades
+```
+
+Windows, Chrome 159.0.8154.113, SwiftShader, 1280 × 720, DPR 1, seed 1. Both presentations completed all 25 camera, pick, idle and stationary toggle checks. The table gives City / Planning values in that order. Warm times are medians of seven repaints with the shadow cache intact. The baseline is a comparison point with an **open cold-start failure**. The opening overview exceeded 3,500 ms in both modes. All other runner gates passed on the timed capture. The widest views have no cold time gate. Measure those too when changing ground paint. Timing on this host cannot establish the change from the Linux run above.
+
+| View | First ms | Warm ms | Warm calls | Warm triangles |
+|---|---:|---:|---:|---:|
+| Overview | 9,853 / 8,948 | 341 / 328 | 18 / 18 | 130,796 / 130,796 |
+| Village | 2,718 / 2,588 | 191 / 190 | 11 / 11 | 100,768 / 100,768 |
+| Road | 1,833 / 1,817 | 131 / 115 | 9 / 9 | 35,772 / 35,772 |
+| Station | 2,310 / 2,242 | 124 / 144 | 19 / 20 | 57,642 / 58,834 |
+| Opening at 0.48 px/m | 12,010 / 12,301 | 425 / 436 | 19 / 19 | 170,614 / 170,614 |
+| Wide 1988 | 12,774 / 14,155 | 461 / 565 | 30 / 31 | 213,895 / 223,919 |
+| Dongmen arcades | 3,528 / 2,975 | 225 / 236 | 18 / 18 | 99,128 / 99,128 |
+| Guanghua 1992 | 3,787 / 4,098 | 230 / 259 | 25 / 25 | 132,714 / 132,714 |
+
+**Repeatability.** A second browser launch matched all 50 images exactly. Both presentations also matched the direct captures after the four return trips above. The centre pick stayed fixed and the second trip retained the same geometry and texture counts as the first. Keep the input files byte-identical, including line endings, when moving between worktrees.
+
+**Parallel work.** Keep 7A in the daylight helper and light/fog setup. Keep 7B in surface and river paint shared by the board and horizon. Keep 5 in house batches and frontage treatments. Coordinate any edits to the shared runner, scene, ground or horizon with the integrator. No new draw calls are available for daylight or water. Opening at 0.5 px/m already reaches the 15,000 horizon triangle limit.

@@ -2,6 +2,22 @@
 
 See the [first baseline and geometry experiments](baseline.md) for measured costs and unresolved limits.
 
+For the Part 3 street pass, capture the five views below in both presentations. Compare the last two to earlier district shots. The three new close views need their own baseline.
+
+```powershell
+python scripts/campaign-3d/run.py frontage-review --visual-only --toggle-check --only loading-lanes shared-courts luohu-frontage luohu-1988 shangbu-1987
+```
+
+Check that loading lanes reach the shutters, gateposts leave the drive open, trees avoid residential walks and the Guomao approach stops at the verge. The wide views should retain the same paving as the detailed models. Hosted shops use the host's own ground treatment. Timing and visual checks are separate.
+
+For Dongmen, compare the opening arcade row with the later corner at Guanghua Building. Check both presentations and compare a return from a pan to the direct view. Also inspect the bicycle racks, stored materials, station forecourt and bridge approaches.
+
+```powershell
+python scripts/campaign-3d/run.py market-review --visual-only --toggle-check --only dongmen-1979 dongmen-arcades guanghua-1992 shared-courts loading-lanes station crossing
+```
+
+The two close views use seed 1 at 5 px/m. In the first, secondary street shops can have canvas shades, while main-street arcades keep a masonry edge. In the second, the reserved shop forecourt must remain free of generic counters and posts. The colours, counter arrangement and movable yard details are illustrative. See the [visual evidence and open gaps](../../docs/research/1984-1992-3d-evidence-and-narrative-notes.md). The new fixture list changes the harness input hash, so retain older captures and use a new comparison pair for automated checks.
+
 Run from the repository root with the project's npm dependencies installed. The runner uses local Chrome, Python 3.10+, Playwright and Pillow. The first baseline used Python Playwright 1.61.0 and Pillow 12.3.0. Use the same Chrome build and host for both captures. The manifest records the version and rejects a different renderer, input set or fixture on comparison.
 
 ```powershell
@@ -24,3 +40,10 @@ python scripts/campaign-3d/run.py budget --strict --only overview village road s
 The negative control must exit 1 **with** `overview-diff.png`. The return trip moves the camera five cells east and four north, sweeps minimum and maximum zoom and restores the original focus. It checks camera state and the picked centre cell, then makes a 1.4 km trip in each direction twice and fails if the renderer holds more after the second. Test actual mouse drags and tool interactions separately. The idle check observes 250 ms after the last scheduled repaint.
 
 Each measured view uses a fresh canvas and renderer. `manifest.json` records first paint including shadows, seven same-state repaints including ink rebuilds, and their median blocking time through a synchronous pixel read. The minimap paints after timing. Run measurements without other heavy workloads. `--visual-only` skips warm frames and budget checks. Default captures report [budget misses](../../docs/design/systems/campaign-3d.md#1-fixed-views-and-performance) so an over-budget baseline can still be recorded. `--strict` also exits 1 on any applicable miss. Treat the January 1984 station as a new reference because the old direct-play route ends before the station opens.
+
+To compare two light treatments from `campaign-daylight.ts`, name each with `--daylight`. Without the flag the run uses the shipped light. The manifest records the values used. A comparison between treatments is expected to report changed images.
+
+```powershell
+python scripts/campaign-3d/run.py light-before --visual-only --daylight reference
+python scripts/campaign-3d/run.py light-now --visual-only --compare light-before
+```
