@@ -8,7 +8,7 @@ import { buildableNow } from './fill.js';
 import { newSpending } from './feedback.js';
 import { SECTORS, USE_OF } from './enums.js';
 import { neighbourGround, neighbourPace, visitors, type Neighbour } from './neighbours.js';
-import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type EstateParams, type OfficeParams, type OrganicStream, type SliceParams } from './params.js';
+import { intensityOf, quotaParams, zonePowerKw, type GrowthParams, type EstateParams, type OfficeParams, type OrganicStream, type SliceParams, type WorksParams } from './params.js';
 import { modifierFactor } from './modifiers.js';
 import { largestRemainder } from './round.js';
 import type { StartNetwork } from './sites.js';
@@ -16,7 +16,7 @@ import type { BlockStock, Cohort, GameState, OrganicBuilder, ServicePosts, Zone 
 import type { TickContext } from './step.js';
 import { bedM2, bedsByPool, newFlatM2, villageM2 } from './systems/common.js';
 import { createFirm, orderFactor, prospectiveShare, sizeOffer } from './systems/industry.js';
-import { ACTIVE_UTILITIES, SOURCE_KINDS, liveOrder, spatialViews } from './works.js';
+import { ACTIVE_UTILITIES, SOURCE_KINDS, liveOrder, ownPlots, spatialViews } from './works.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 import { flatBeds, organisationPeople } from './households.js';
 import { addServicedLand, buildPrices, cityFlatCostPerM2, moneyForProjects, payProject } from './fiscal.js';
@@ -400,7 +400,7 @@ function estates(ctx: TickContext, p: SliceParams, g: GrowthContent, E: EstatePa
   const under = s.blocks.reduce((n, b) => n + sumM2(b, (c) => isEstate(c) && c.stage === 'under_construction'), 0);
   const finished = unlet - under + s.firms.reduce((n, f) => n + (f.rents ? f.floorM2 : 0), 0);
   const start = Math.min(Math.max(0, wanted - unlet) * G.response, Math.max(0, E.first_m2 + E.reinvest * finished - under));
-  if (zones.reduce((n, x) => n + x.room, 0) < start) estateGround(s, g, E, own);     // ready for next month's halls
+  if (zones.reduce((n, x) => n + x.room, 0) < start) estateGround(s, g, E, own, p.works);     // ready for next month's halls
   const m2 = Math.floor(Math.min(start, zones.reduce((n, x) => n + x.room, 0)));
   if (m2 < E.min_m2) return;
   // whole halls on as few zones as it takes, the roomiest first
@@ -418,10 +418,10 @@ function estates(ctx: TickContext, p: SliceParams, g: GrowthContent, E: EstatePa
  * with the most room first so that a whole hall fits, nearest the road first. They pay for the work and the villagers'
  * compensation. Ground the city has works on is left to the city.
  */
-function estateGround(s: GameState, g: GrowthContent, E: EstateParams, zones: readonly { z: Zone; free: number }[]): void {
+function estateGround(s: GameState, g: GrowthContent, E: EstateParams, zones: readonly { z: Zone; free: number }[], W?: WorksParams): void {
   let left = E.prepare_cells_month;
   if (left <= 0) return;
-  const open = preparable(s, g);
+  const open = preparable(s, g, W);
   for (const { z } of [...zones].sort((a, b) => b.free - a.free || a.z.id - b.z.id)) {
     if (left <= 0) return;
     const cells = open(z).slice(0, left).sort((a, b) => a - b);
@@ -434,9 +434,9 @@ function estateGround(s: GameState, g: GrowthContent, E: EstateParams, zones: re
 }
 
 /** The cells of a zone a company could prepare now, nearest the road first: buildable, within a road's reach, with no works or water. */
-export function preparable(s: GameState, g: GrowthContent): (z: Zone) => number[] {
+export function preparable(s: GameState, g: GrowthContent, W?: WorksParams): (z: Zone) => number[] {
   const { frontage } = spatialViews(s, g.network), land = netLand(s, g.network), buildable = buildableNow(s, g.buildable);
-  const busy = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.cellWorks.map((w) => w.cell), ...(s.settling ?? []).map((x) => x.cell), ...s.worksOrders.flatMap((o) => (liveOrder(o) ? (o.path ?? []).map((q) => q.cell) : []))]);
+  const busy = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.cellWorks.map((w) => w.cell), ...(s.settling ?? []).map((x) => x.cell), ...s.worksOrders.flatMap((o) => (liveOrder(o) ? (o.path ?? []).map((q) => q.cell) : [])), ...ownPlots(s, W)]);
   return (z) => cellsOfRuns(z.runs, s.grid)
     .filter((c) => !busy.has(c) && frontage.has(c) && land(c) > 0 && (!buildable || inSorted(buildable.cells, c)))
     .sort((a, b) => frontage.get(a)!.depth - frontage.get(b)!.depth || a - b);

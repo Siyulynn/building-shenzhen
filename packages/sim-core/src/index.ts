@@ -53,6 +53,8 @@ export * from './measures.js';
 export * from './feedback.js';
 export * from './rehousing.js';
 export * from './traffic-state.js';
+export { roadGraph, type RoadGraph, type Stretch } from './road-graph.js';
+export * from './service-reach.js';
 export * from './traffic.js';
 export * from './buses.js';
 export * from './mapPlan.js';

@@ -3,79 +3,20 @@
  * of tick step 9, reads the finished month and writes only `state.traffic`. With `params.traffic.felt` (step 2) next
  * month's jobs, services, moods and deliveries read it; without, only next month's own estimate does. No RNG.
  */
-import { SERVICE_NEEDS, isMigrant, type PopKind, type Sector } from './enums.js';
-import { Heap, allocateFreight, areaGrid, firmDemands, firmFreight, freightNetwork, gatewayFor, gatewayOpen, roadClasses, sentOn, type FreightContent } from './freight.js';
+import { SERVICE_NEEDS, type PopKind } from './enums.js';
+import { allocateFreight, areaGrid, firmDemands, firmFreight, freightNetwork, gatewayFor, gatewayOpen, roadClasses, sentOn, type FreightContent } from './freight.js';
 import { bridgeAt } from './fill.js';
 import type { LandCover } from './landcover.js';
 import { catchment, travelDistances } from './needs.js';
-import { apartOf, roadJoins, type RoadsApart } from './network.js';
-import { FACILITY_STOCK, ROAD_CLASSES, type RoadClass, type SliceParams, type TrafficParams } from './params.js';
-import type { GameState, Zone } from './state.js';
+import { apartOf } from './network.js';
+import { FACILITY_STOCK, type SliceParams, type TrafficParams } from './params.js';
+import type { GameState } from './state.js';
 import type { TickContext } from './step.js';
-import { isOpen } from './systems/industry.js';
+import { gap, headOf, KM, nearest, roadGraph, shortest, sum, walkBack, type RoadGraph, type Tree } from './road-graph.js';
 import type { BusLine } from './buses.js';
+import { serviceWays } from './service-reach.js';
 import { LOADS, PERIODS, TRIP_PURPOSES, bikeSlowness, hopSlowness, queueMinutes, type AccessPoint, type CommuteRow, type LineMonth, type LoadKind, type Period, type RoadLoad, type TrafficState, type TravelMode, type TripPurpose } from './traffic-state.js';
-import { cellsOfRuns } from './zones.js';
-
-const KM = 0.1;                                              // 100 m cells
-const sum = (xs: Iterable<number>) => { let n = 0; for (const x of xs) n += x; return n; };
-const gap = (a: number, b: number, w: number) => Math.abs((a % w) - (b % w)) + Math.abs(Math.floor(a / w) - Math.floor(b / w));
-/** The cell nearest `to`; the lower cell on a tie. */
-function nearest(cells: Iterable<number>, to: number, w: number): number | undefined {
-  let best: number | undefined, d = Infinity;
-  for (const c of cells) { const n = gap(c, to, w); if (n < d || (n === d && c < best!)) { d = n; best = c; } }
-  return best;
-}
-
-// ---- the road graph (§4.1) ----
-
-/** A stretch between two nodes. Directed link 2i runs a → b along `cells`; 2i + 1 runs back. */
-export interface Stretch { a: number; b: number; cells: number[]; class: RoadClass; km: number }
-export interface RoadGraph { cells: number[]; at: ReadonlyMap<number, number>; degree: number[]; stretches: Stretch[]; out: number[][] }
-const headOf = (g: RoadGraph, link: number) => (link & 1 ? g.stretches[link >> 1]!.a : g.stretches[link >> 1]!.b);
-
-/** The roads as nodes (crossings, ends, class changes and `stops`) and the stretches between them. */
-export function roadGraph(classes: ReadonlyMap<number, RoadClass>, width: number, apart: RoadsApart | undefined, stops: Iterable<number>): RoadGraph {
-  const joins = new Map([...classes.keys()].sort((a, b) => a - b).map((c) => [c, roadJoins(classes, c, width, apart).sort((a, b) => a - b)]));
-  const nodes = new Set<number>();
-  for (const c of stops) if (classes.has(c)) nodes.add(c);
-  for (const [c, ns] of joins) if (ns.length !== 2 || ns.some((n) => classes.get(n) !== classes.get(c))) nodes.add(c);
-  const seen = new Set<number>();
-  const flood = (from: number) => { const q = [from]; seen.add(from); for (const c of q) for (const n of joins.get(c)!) if (!seen.has(n)) { seen.add(n); q.push(n); } };
-  for (const c of nodes) if (!seen.has(c)) flood(c);
-  for (const c of joins.keys()) if (!seen.has(c)) { nodes.add(c); flood(c); }          // a ring on its own
-  const cells = [...nodes].sort((a, b) => a - b), at = new Map(cells.map((c, i) => [c, i]));
-  const stretches: Stretch[] = [], out: number[][] = cells.map(() => []);
-  for (const [a, start] of cells.entries()) for (const first of joins.get(start)!) {
-    const path = [start, first];
-    while (!at.has(path.at(-1)!)) path.push(joins.get(path.at(-1)!)!.find((n) => n !== path.at(-2))!);
-    const b = at.get(path.at(-1)!)!;
-    if (b <= a) continue;                                    // the other end adds it; a loop back to its start goes nowhere
-    const k = ROAD_CLASSES[Math.min(...path.map((c) => ROAD_CLASSES.indexOf(classes.get(c)!)))]!;
-    out[a]!.push(2 * stretches.length); out[b]!.push(2 * stretches.length + 1);
-    stretches.push({ a, b, cells: path, class: k, km: (path.length - 1) * KM });
-  }
-  return { cells, at, degree: cells.map((c) => joins.get(c)!.length), stretches, out };
-}
-
-interface Tree { dist: Float64Array; via: Int32Array }
-/** Shortest paths from a node. Ties keep the first way found, and nodes leave the heap lowest cell first. */
-function shortest(g: RoadGraph, cost: Float64Array, from: number): Tree {
-  const dist = new Float64Array(g.cells.length).fill(Infinity), via = new Int32Array(g.cells.length).fill(-1), heap = new Heap();
-  dist[from] = 0; heap.push([0, from]);
-  while (heap.size) {
-    const [d, n] = heap.pop();
-    if (-d > dist[n]!) continue;
-    for (const l of g.out[n]!) {
-      const m = headOf(g, l), t = dist[n]! + cost[l]!;
-      if (t < dist[m]!) { dist[m] = t; via[m] = l; heap.push([-t, m]); }
-    }
-  }
-  return { dist, via };
-}
-function walkBack(g: RoadGraph, tree: Tree, to: number, visit: (link: number) => void): void {
-  for (let n = to; tree.via[n]! >= 0;) { const l = tree.via[n]!; visit(l); n = headOf(g, l ^ 1); }
-}
+import { middle, places, put, type Weights } from './whereabouts.js';
 
 // ---- assignment (§4.4) ----
 
@@ -150,12 +91,6 @@ export function accessPoints(s: GameState, fc: FreightContent): Pick<TrafficStat
   for (const g of fc.gateways) if (gatewayOpen(s, g)) add(old((x) => x.gateway === g.id), () => ({ gateway: g.id, cell: g.cell }));
   return { nextAccessId, access: access.sort((a, b) => a.id - b.id) };
 }
-function middle(z: Zone, s: GameState): number {
-  const w = s.grid.width, cells = cellsOfRuns(z.runs, s.grid);
-  const x = sum(cells.map((c) => c % w)) / cells.length, y = sum(cells.map((c) => Math.floor(c / w))) / cells.length;
-  return nearest(cells, Math.round(y) * w + Math.round(x), w)!;
-}
-
 /** Steps from a cell over dry land, breadth first and lower cells first: up to `reach` steps, inside `inside`, until `stop` says so. */
 function wander(from: number, s: GameState, lc: LandCover | undefined, reach: number, inside: (c: number) => boolean, stop: (c: number) => boolean): Map<number, number> {
   const W = s.grid.width, H = s.grid.height, steps = new Map([[from, 0]]);
@@ -185,46 +120,6 @@ function attach(s: GameState, p: TrafficParams, fc: FreightContent, points: read
     }
     return found;
   });
-}
-
-type Weights = Map<number, number>;                          // by index into the access points
-const put = (m: Weights, i: number, n: number) => { if (n > 0) m.set(i, (m.get(i) ?? 0) + n); };
-
-/** What stands at each point: homes by who lives in them, and jobs by sector. Floor in no zone is in the old settlement. */
-function places(s: GameState, points: readonly AccessPoint[]) {
-  const old = new Map(points.flatMap((x, i) => (x.area !== undefined && x.zone === undefined ? [[x.area, i] as const] : [])));
-  const zoned = new Map(points.flatMap((x, i) => (x.zone !== undefined ? [[x.zone, i] as const] : [])));
-  const spot = (area: number, zone?: number) => (zone !== undefined ? zoned.get(zone) : undefined) ?? old.get(area)!;
-  const table = () => new Map([...old.keys()].map((a) => [a, new Map() as Weights]));
-  const village = table(), flats = table(), rooms = table(), shops = table(), sites = table(), works = table(), offices = table();
-  for (const b of s.blocks) for (const c of b.cohorts) {
-    const at = spot(b.area, c.zone);
-    if (!old.has(b.area)) continue;
-    if (c.stage === 'under_construction') { put(sites.get(b.area)!, at, c.m2); continue; }
-    if (c.stage !== 'completed') continue;
-    if (c.use === 'residential_owner') put((c.archetype === 'village_house' ? village : flats).get(b.area)!, at, c.m2);
-    else if (c.use === 'residential_rental' || (c.use === 'dormitory' && c.zone !== undefined)) put(rooms.get(b.area)!, at, c.m2);
-    else if (c.use === 'shop') put(shops.get(b.area)!, at, c.m2);
-  }
-  for (const f of s.firms) if (isOpen(f, s.date) && old.has(f.area)) {
-    put(rooms.get(f.area)!, spot(f.area, f.zone), f.dormM2);
-    put((f.sector === 'factory' ? works : offices).get(f.area)!, spot(f.area, f.zone), f.staffed);
-  }
-  const only = (area: number): Weights => new Map([[old.get(area)!, 1]]);
-  const some = (m: Weights | undefined, area: number) => (m && m.size ? m : only(area));
-  return {
-    spot, shops, sites, only,
-    homes: (area: number, kind: PopKind) => some((kind === 'villager' ? village : isMigrant(kind) ? rooms : flats).get(area), area),
-    jobs: (area: number, sector: Sector): Weights => {
-      if (sector === 'construction') return some(sites.get(area), area);
-      if (sector !== 'factory' && sector !== 'services') return only(area);
-      const out: Weights = new Map((sector === 'factory' ? works : offices).get(area));
-      const rest = Math.max(0, (s.labour.jobs.find((r) => r.area === area && r.sector === sector)?.filled ?? 0) - sum(out.values()));
-      const over = sector === 'services' ? some(shops.get(area), area) : only(area), all = sum(over.values());
-      for (const [i, n] of over) put(out, i, (rest * n) / all);
-      return some(out, area);
-    },
-  };
 }
 
 // ---- journeys (§4.2, §4.3) ----
@@ -337,11 +232,12 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
         return [a.id, own < 1 ? [[true, own], [false, 1 - own]] : [[true, 1]]];
       }));
       for (const x of s.pops) { const all = people.get(x.area) ?? (people.set(x.area, new Map()), people.get(x.area)!), hs = at.homes(x.area, x.kind), n = sum(hs.values()); for (const [i, m] of hs) put(all, i, (x.present * m) / n); }
+      const ways = serviceWays(s, p, fc.network);
       for (const need of SERVICE_NEEDS) {
         const distances = travelDistances(s, p, fc.network, need === 'school' ? 'school' : 'leisure');
         const hosts = new Map<number, Weights>();
         const hostsOf = (area: number) => hosts.get(area) ?? (hosts.set(area, serviceSpots(s, p, need, area, access, at)), hosts.get(area)!);
-        for (const f of catchment(s, p, need, distances).flows) for (const x of spread(f.n, people.get(f.from) ?? at.only(f.from), hostsOf(f.to), () => 1)) {
+        for (const f of catchment(s, p, need, distances, ways).flows) for (const x of spread(f.n, people.get(f.from) ?? at.only(f.from), hostsOf(f.to), () => 1)) {
           for (const [bike, part] of owners.get(f.from)!) travel(x.a, x.b, x.n * part, T.trips_month[need], need === 'school' ? 'school' : 'leisure', wage, bike);
         }
       }

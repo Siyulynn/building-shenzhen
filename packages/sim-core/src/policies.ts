@@ -365,7 +365,8 @@ const HISTORICAL_THIRD: MapPlan = {
 const HISTORICAL_THIRD_STREETS: MapPlan = {
   ...HISTORICAL_THIRD, roads: [...HISTORICAL_THIRD.roads, ...street('shangbu', 'caitian', 'nigang', 'hongli', 'huanggang', 'buji')],
 };
-const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_SECOND_PLAN, then: { from_turn: 29, plan: {
+// two public buildings at once until the streets of turn 29, three after: the budget has no room for a third beside the first schools
+const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_SECOND_PLAN, facilities_by_need: 2, then: { from_turn: 29, plan: {
   ...HISTORICAL_SECOND_PLAN, roads: [...HISTORICAL_SECOND_PLAN.roads, ...SECOND_STREETS], then: { from_turn: THIRD_CHAPTER, plan: {
     ...HISTORICAL_THIRD, then: { from_turn: 47, plan: HISTORICAL_THIRD_STREETS } } } } } };
 
