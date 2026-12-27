@@ -139,7 +139,7 @@ export const LIVING: readonly { from: number; word: L }[] = [
   { from: 13, word: l('小康', 'Well-off') }, { from: 17, word: l('殷实', 'Prosperous') }, { from: 21, word: l('富裕', 'Rich') }, { from: 25, word: l('豪富', 'Very rich') }];
 export const NEED: Readonly<Record<string, L>> = {
   work: l('工作', 'Work'), housing: l('住房', 'Housing'), school: l('上学', 'Schools'), health: l('看病', 'Health care'),
-  leisure: l('休闲', 'Leisure'), culture: l('文化', 'Culture'),
+  leisure: l('休闲', 'Leisure'), culture: l('文化', 'Culture'), safety: l('治安', 'Safety'),
 };
 export const ROLE: Readonly<Record<string, L>> = { secretary: l('书记', 'Secretary'), mayor: l('市长', 'Mayor') };
 export const TRAIT: Readonly<Record<string, L>> = { deal_maker: l('善于谈判', 'Deal-maker'), cautious: l('谨慎', 'Cautious') };
@@ -183,10 +183,10 @@ export const STRUCTURE: Readonly<Record<string, L>> = {
   power_substation: l('变电站', 'Substation'), power_station: l('电厂', 'Power station'), gas_turbine: l('燃气轮机电厂', 'Gas-turbine plant'),
 };
 export const FACILITY: Readonly<Record<string, L>> = { school: l('学校', 'School'), clinic: l('诊所', 'Clinic'), hospital: l('医院', 'Hospital'),
-  park: l('小公园', 'Small park'), library: l('图书馆', 'Library'), cultural_centre: l('文化中心', 'Cultural centre') };
+  park: l('小公园', 'Small park'), library: l('图书馆', 'Library'), cultural_centre: l('文化中心', 'Cultural centre'), police_station: l('派出所', 'Police station') };
 /** needs-and-mood §7: what a facility's capacity counts. */
 export const FACILITY_UNIT: Readonly<Record<string, L>> = { school: l('个学位', 'places'), clinic: l('人次/月', 'visits a month'), hospital: l('人次/月', 'visits a month'),
-  park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people') };
+  park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people'), police_station: l('人', 'people') };
 /** needs-and-mood §4: who a residential zone is for. */
 export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
 /** semi-independent-zones.md §7: land inside the city that somebody else runs. */
@@ -450,7 +450,7 @@ export const OVERLAYS: Readonly<Record<string, L>> = {
   areas: l('片区', 'Areas'), land_use: l('用地规划', 'Land use'), plan_1984: l('1984年规划', '1984 plan'), ground_1987: l('1987年实景', '1987 photo'), illegal: l('违建比例', 'Illegal floor share'),
   occupancy: l('出租屋拥挤度', 'Rental crowding'), service_gap: l('公共服务缺口', 'Service gap'),
   mood: l('居民心情', 'Mood'), gap_school: l('缺口：上学', 'Gap: schools'), gap_health: l('缺口：看病', 'Gap: health care'),
-  gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'),
+  gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'), gap_safety: l('缺口：治安', 'Gap: safety'),
   buildable: l('可建设用地与已平整土地', 'Buildable and formed land'), land_cover: l('1979年土地覆盖', 'Land cover, 1979'),
   stages: l('工程阶段', 'Works stages'), network: l('路网与临路深度', 'Road network and frontage'),
   traffic: l('早晚高峰路况', 'Rush-hour traffic'),
@@ -560,7 +560,7 @@ export const T = {
   reachHint: l('蓝色标出人们会来的道路，颜色越深来得越多。堵车的路算得更远。', 'Blue marks the roads people would come along: the darker, the readier. A jammed road counts as longer.'),
   hostedHere: l('设在这栋楼的底层，不占地', 'On the ground floor of this block. It takes no land'),
   noGain: l('这一带的需求已经满足，建了也没人受益', 'This need is already met around here: nobody would gain'),
-  policePosts: l('派出所', 'Police posts'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
+  policePosts: l('新增派出所可照看人数', 'People new police stations look after'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
   firms: l('企业', 'Firms'), pickArea: l('点击地图上的片区', 'Click an area on the map'),
   rapport: l('默契', 'Rapport'), standing: l('省里的信任', "Province's trust"), disciplineRisk: l('纪律风险', 'Discipline risk'),
   shortcuts: l('记录在案的捷径', 'Shortcuts on record'), falls: l('撤换', 'Replacements'),
@@ -934,7 +934,7 @@ export const T = {
   budgetHome: l('寄回家', 'Sent home'), budgetOther: l('其他开销', 'Other spending'), budgetSaved: l('存下', 'Saved'), budgetDrawn: l('动用存款', 'From savings'),
   budgetHungry: l('缺的口粮', 'Food they can’t afford'), budgetUnpaid: l('付不起的房租', 'Rent they can’t pay'),
   needsTitle: l('心情与最缺的', 'Mood, and what is missing most'), cityMood: l('全市', 'Whole city'), notJudged: l('第一个月后才有结果', 'Known after the first month'),
-  needsHint: l('心情低落时，家属会离开，来的人变少，工厂也会减产。用“公共设施”工具建学校、诊所、医院、公园和文化设施；商铺和村里的摊贩也能满足休闲需要。', 'When mood is low, families leave, fewer come, and factories make less. Build schools, clinics, hospitals, parks and cultural buildings with the Facilities tool. Shops and village stalls cover leisure too.'),
+  needsHint: l('心情低落时，家属会离开，来的人变少，工厂也会减产。用“公共设施”工具建学校、诊所、医院、公园、文化设施和派出所；市里一直出钱的基本警力只能照看一半的人；商铺和村里的摊贩也能满足休闲需要。', 'When mood is low, families leave, fewer come, and factories make less. Build schools, clinics, hospitals, parks, cultural buildings and police stations with the Facilities tool. The basic police the city always pays for look after only half of the people. Shops and village stalls cover leisure too.'),
   // run-comparison.md: the History drawer
   cmpYou: l('本局', 'You'), cmpNation: l('全国', 'Nation'), cmpShenzhen: l('深圳实况', 'Shenzhen'),
   cmpLiving: l('过得怎样', 'How people do'), cmpCity: l('城市的样子', 'What kind of city'),

@@ -25,12 +25,24 @@ export function needCurve(r: number, C: NeedsParams['curve']): number {
   return C.full + (1 - C.full) * (1 - Math.exp(-2 * (r - 1)));
 }
 
-const NEED_STOCK = { school: 'schoolPlaces', health: 'clinicVisits', leisure: 'leisurePlaces', culture: 'culturePlaces' } as const;
+const NEED_STOCK = { school: 'schoolPlaces', health: 'clinicVisits', leisure: 'leisurePlaces', culture: 'culturePlaces', safety: 'policePosts' } as const;
+/** The need a public building serves. */
+export const needOf = (facility: FacilityType): ServiceNeed => SERVICE_NEEDS.find((k) => NEED_STOCK[k] === FACILITY_STOCK[facility])!;
 const playableIds = (s: GameState) => s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
 
-/** What an area's people ask of a service in a month: pupils, clinic visits, or people weighted by kind. */
+/** public-servants.md §3: how much more than one person's worth of safety each person in an area asks for. Where they come from never counts. */
+export function safetyPressure(s: GameState, p: SliceParams, area: number): number {
+  const W = p.needs!.safety.pressure, a = s.areas.find((x) => x.id === area)!;
+  let force = 0, held = 0;
+  for (const g of s.pops) if (g.area === area) { force += labourForce(g, p); held += SECTORS.reduce((n, k) => n + g.employed[k], 0); }
+  const idle = force > 0 ? Math.max(0, 1 - held / force) : 0, crowding = s.housing.find((x) => x.area === area)?.crowding ?? 0;
+  return 1 + W.crowding * Math.max(0, crowding - 1) + W.idle * idle + W.illegal * a.illegalFloorShare;
+}
+const pressureOn = (s: GameState, p: SliceParams, need: ServiceNeed, area: number) => (need === 'safety' ? safetyPressure(s, p, area) : 1);
+
+/** What an area's people ask of a service in a month: pupils, clinic visits, people weighted by kind, or people under the area's pressure. */
 export function serviceDemand(s: GameState, p: SliceParams, need: ServiceNeed): ByArea {
-  return new Map(playableIds(s).map((a) => [a, s.pops.reduce((n, g) => n + (g.area === a ? groupDemand(g, p, need) : 0), 0)]));
+  return new Map(playableIds(s).map((a) => [a, s.pops.reduce((n, g) => n + (g.area === a ? groupDemand(g, p, need) : 0), 0) * pressureOn(s, p, need, a)]));
 }
 export function groupDemand(g: PopGroup, p: SliceParams, need: ServiceNeed): number {
   const N = p.needs!;
@@ -125,7 +137,7 @@ export function travelDistances(s: GameState, p: SliceParams, network: StartNetw
 const TRIP_FOR = (need: ServiceNeed): TripPurpose => (need === 'school' ? 'school' : 'leisure');
 
 export interface Catchment {
-  /** Per area: what it asks for, what it gets (never above either side), and its cover ratio, which can pass 1. */
+  /** Per area: what it asks for (of the stations, once the basic police have done their part), what it gets (never above either side), and its cover ratio, which can pass 1. */
   demand: ByArea; served: ByArea; ratio: ByArea;
   /** Who goes where: the served amount from one area to another (Stage 2's school, health and leisure trips). */
   flows: { from: number; to: number; n: number }[];
@@ -153,7 +165,7 @@ function hostsOf(s: GameState, p: SliceParams, need: ServiceNeed, capacity: ByAr
   return [...[...capacity].map(([area, c]): Host => ({ area, n: Math.max(0, c - (placed.get(area) ?? 0)) })), ...own];
 }
 /** The kind of building an area's opening services count as: its schools, and the small clinics of its villages. */
-const OPENING: Partial<Record<ServiceNeed, FacilityType>> = { school: 'school', health: 'clinic' };
+const OPENING: Partial<Record<ServiceNeed, FacilityType>> = { school: 'school', health: 'clinic', safety: 'police_station' };
 export const hasReach = (p: SliceParams, need: ServiceNeed): boolean => OPENING[need] !== undefined && p.needs?.reach?.[OPENING[need]!] !== undefined;
 
 /**
@@ -161,12 +173,15 @@ export const hasReach = (p: SliceParams, need: ServiceNeed): boolean => OPENING[
  * `ways`, a need whose buildings have a reach is met building by building and home by home (§7).
  */
 export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, distances: ReadonlyMap<number, ByArea>, ways?: ServiceWays, extra: readonly Host[] = []): Catchment {
-  const N = p.needs!, beta = N.beta_per_km[need], demand = serviceDemand(s, p, need), capacity = serviceCapacity(s, p, need);
+  const N = p.needs!, beta = N.beta_per_km[need], capacity = serviceCapacity(s, p, need);
+  // the basic police reach everyone alike, and the stations are asked for the rest
+  const basic = need === 'safety' ? N.safety.basic_cover * (1 - (s.fiscal.austerity ?? 0)) : 0;
+  const demand: ByArea = new Map([...serviceDemand(s, p, need)].map(([a, d]) => [a, d * (1 - basic)]));
   let origins: Origin[], hosts: Host[], likes: (o: Origin, h: Host) => number, retries: (o: Origin, h: Host) => number;
   if (ways && hasReach(p, need)) {
-    const at = new Map<number, number>();
+    const at = new Map<number, number>(), pressure: ByArea = new Map([...demand.keys()].map((a) => [a, pressureOn(s, p, need, a) * (1 - basic)]));
     for (const g of s.pops) if (demand.has(g.area)) {
-      const n = groupDemand(g, p, need);
+      const n = groupDemand(g, p, need) * pressure.get(g.area)!;
       if (n > 0) for (const [i, share] of ways.homesOf(g.area, g.kind)) at.set(i, (at.get(i) ?? 0) + n * share);
     }
     origins = [...at].sort((a, b) => a[0] - b[0]).map(([i, n]) => ({ area: ways.homes[i]!.area, n, at: i }));
@@ -210,7 +225,7 @@ export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, dista
   const served: ByArea = new Map();
   origins.forEach((o, i) => { if (got[i]! > 0) served.set(o.area, (served.get(o.area) ?? 0) + got[i]!); });
   return { demand, served, flows: [...sent.values()], short: origins.flatMap((o, i) => (o.at === undefined ? [] : [{ at: o.at, n: Math.max(0, o.n - got[i]!) }])),
-    ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, (reach.get(a) ?? 0) / d])) };
+    ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, basic + (1 - basic) * ((reach.get(a) ?? 0) / d)])) };
 }
 
 /**
@@ -221,8 +236,8 @@ export function facilityGain(s: GameState, p: SliceParams, facility: string, are
   far?: ReadonlyMap<number, ByArea>, ways = cell === undefined ? undefined : serviceWays(s, p, network)): { need: ServiceNeed; people: number } | undefined {
   const type = facility as FacilityType, stock = FACILITY_STOCK[type], spec = p.works?.facilities[facility];
   if (!p.needs || !s.needs || !stock || !spec || !playableIds(s).includes(area)) return undefined;
-  const need = SERVICE_NEEDS.find((k) => NEED_STOCK[k] === stock)!, distances = far ?? travelDistances(s, p, network, TRIP_FOR(need));
-  const served = (extra: readonly Host[] = []) => [...catchment(s, p, need, distances, ways, extra).served.values()].reduce((n, v) => n + v, 0);
+  const need = needOf(type), distances = far ?? travelDistances(s, p, network, TRIP_FOR(need));
+  const served = (extra: readonly Host[] = []) => [...catchment(s, p, need, distances, ways, extra).served].reduce((n, [a, v]) => n + v / pressureOn(s, p, need, a), 0);
   const extra: Host = { area, n: spec.capacity, ...(cell !== undefined && p.needs.reach?.[type] ? { cell, type } : {}) };
   return { need, people: Math.max(0, Math.round((served([extra]) - served()) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
 }

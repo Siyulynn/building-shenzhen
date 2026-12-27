@@ -234,6 +234,7 @@ export function traffic(p: SliceParams, fc?: FreightContent, lc?: LandCover) {
       for (const x of s.pops) { const all = people.get(x.area) ?? (people.set(x.area, new Map()), people.get(x.area)!), hs = at.homes(x.area, x.kind), n = sum(hs.values()); for (const [i, m] of hs) put(all, i, (x.present * m) / n); }
       const ways = serviceWays(s, p, fc.network);
       for (const need of SERVICE_NEEDS) {
+        if (!(T.trips_month[need] > 0)) continue;         // nobody travels to be safe
         const distances = travelDistances(s, p, fc.network, need === 'school' ? 'school' : 'leisure');
         const hosts = new Map<number, Weights>();
         const hostsOf = (area: number) => hosts.get(area) ?? (hosts.set(area, serviceSpots(s, p, need, area, access, at)), hosts.get(area)!);
@@ -460,7 +461,7 @@ export function spread(n: number, from: Weights, to: Weights, near: (a: number, 
 
 /** Where an area serves a need: its opening services in the old settlement, its facilities at the nearest point, and traders in the shops. */
 function serviceSpots(s: GameState, p: SliceParams, need: (typeof SERVICE_NEEDS)[number], area: number, access: readonly AccessPoint[], at: ReturnType<typeof places>): Weights {
-  const out: Weights = new Map(), old = at.spot(area), stock = { school: 'schoolPlaces', health: 'clinicVisits', leisure: 'leisurePlaces', culture: 'culturePlaces' }[need];
+  const out: Weights = new Map(), old = at.spot(area), stock = { school: 'schoolPlaces', health: 'clinicVisits', leisure: 'leisurePlaces', culture: 'culturePlaces', safety: 'policePosts' }[need];
   put(out, old, s.needs?.start.find((x) => x.area === area)?.[need] ?? 0);
   const mine = access.flatMap((x, i) => (x.area === area ? [i] : [])), cells = s.areas.find((a) => a.id === area)!.cells;
   for (const x of s.structures) if (x.kind === 'facility' && FACILITY_STOCK[x.facility as keyof typeof FACILITY_STOCK] === stock && cells.includes(x.cell)) {

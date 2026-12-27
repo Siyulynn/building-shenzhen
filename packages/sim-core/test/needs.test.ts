@@ -1,7 +1,7 @@
 /** needs-and-mood.md §5, §6, §9: needs are scored from the month, mood follows them, and nothing else moves. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  FACILITY_STOCK, NEEDS, Rng, SERVICE_NEEDS, areaDistances, catchment, cloneState, createInitialState, createTickSteps, facilityGain, loadGame, needCurve, playQuarters, policyNamed, saveGame,
+  FACILITY_STOCK, NEEDS, Rng, SERVICE_NEEDS, areaDistances, catchment, cloneState, createInitialState, createTickSteps, facilityGain, loadGame, needCurve, playQuarters, policyNamed, safetyPressure, saveGame,
   scoreNeeds, serviceCapacity, targetMood, validateParams, worstNeed, type GameState, type SliceParams,
 } from '../src/index.js';
 import { content, slice } from './fixtures.js';
@@ -74,7 +74,7 @@ describe('what a building can do', () => {
     for (const [type, spec] of Object.entries(P.works!.facilities)) {
       const a = settled(), b = settled(), gain = facilityGain(a, P, type, 1, slice.tick.network)!;
       b.areas.find((x) => x.id === 1)!.facilities[FACILITY_STOCK[type as keyof typeof FACILITY_STOCK]] += spec.capacity;
-      const d = areaDistances(a, slice.tick.network), served = (s: GameState) => [...catchment(s, P, gain.need, d).served.values()].reduce((x, y) => x + y, 0);
+      const d = areaDistances(a, slice.tick.network), served = (s: GameState) => [...catchment(s, P, gain.need, d).served].reduce((x, [area, y]) => x + y / (gain.need === 'safety' ? safetyPressure(s, P, area) : 1), 0);
       expect(gain.people).toBe(Math.round((served(b) - served(a)) / (gain.need === 'school' ? 1 : N.per_person[gain.need])));
       expect(gain.people).toBeGreaterThan(0);
       judge(a); judge(b);

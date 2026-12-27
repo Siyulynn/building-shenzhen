@@ -880,7 +880,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
 // ---- map overlays (§11): one RGBA pixel per cell ----
 
 export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'ground_1987', 'stages', 'network', 'traffic', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
-  'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'buildable', 'land_cover'] as const;
+  'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'gap_safety', 'buildable', 'land_cover'] as const;
 export type OverlayLayer = (typeof OVERLAY_LAYERS)[number];
 export type RGBA = [number, number, number, number];
 

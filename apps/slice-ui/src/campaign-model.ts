@@ -319,13 +319,14 @@ function spareGround(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, 
 }
 
 /**
- * A clinic on the ground floor of a block that already stands (needs-and-mood.md §7): a white front with a red line, a
+ * A clinic or police station on the ground floor of a block that already stands (needs-and-mood.md §7): a white front with a red or blue line, a
  * hanging sign on the side of its road, and the cross on the roof that marks every health building.
  */
 function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: ReadonlyMap<LivePlot, number>) {
   for (const s of sc.structures) {
     if (!s.hosted || !s.built) continue;
     const road = centre(sc, sc.state.structures.find(q => q.cell === s.cell)!.attach);
+    const police = s.facility === 'police_station', line = police ? '#2c4f8c' : '#b8332a';
     const away = (p: LivePlot) => Math.hypot(p.centre[0] - road[0], p.centre[1] - road[1]);
     const host = plots.filter(p => p.cell === s.cell && p.stage !== 'yard' && p.stage !== 'frame').sort((a, b) => away(a) - away(b))[0];
     if (!host) continue;
@@ -344,9 +345,10 @@ function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: Re
     const front = Math.min(half * 1.7, 16);
     box('#f2efe6', 0, 1.7, .25, front, 3.2, .5);
     box('#5d706f', 0, 1.3, .55, front * .7, 1.9, .2);
-    box('#b8332a', 0, 3.6, .5, front + .6, .7, 1);
+    box(line, 0, 3.6, .5, front + .6, .7, 1);
     const side = front / 2 - .6;
     box('#f2efe6', side, 6.4, 1.7, .7, 4.4, 3.4);
+    if (police) { box(line, side, 6.4, 1.7, .9, 3, 2.2); continue; }      // a blue panel, and no cross on the roof
     box('#b8332a', side, 6.4, 1.7, .9, 2.8, .9);
     box('#b8332a', side, 6.4, 1.7, .9, .9, 2.6);
     if (host.form === 'podium' || host.tower) continue;
@@ -355,7 +357,7 @@ function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: Re
 }
 
 /** Metres of the plain block that stands for each other facility. */
-const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital: 26, library: 14, cultural_centre: 20 };
+const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital: 26, library: 14, cultural_centre: 20, police_station: 11 };
 /** A generic school. It rises with the works and faces the road it is attached to. */
 function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
   const { at, size } = facing(x, z, front);
@@ -580,7 +582,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     kit.box('#a68d70', x, .25, z, 68, .5, 58);
     const facility = s.kind === 'facility', h = 1 + progress * (facility ? FACILITY_HEIGHT[type ?? ''] ?? 14 : 8);
     const health = type === 'clinic' || type === 'hospital';
-    const accent = health ? '#a89f8c' : facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
+    const accent = health ? '#a89f8c' : type === 'police_station' ? '#2c4f8c' : facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
     for (const side of [-1, 1]) {
       const bx = x + side * 16;
       if (s.kind === 'water_source') {

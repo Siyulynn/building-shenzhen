@@ -146,6 +146,8 @@ export interface NeedsParams {
   /** The opening schools take in more children, up to `full` times their first size, at most `growth_year` more a year. Absent: never. */
   old_schools?: { full: number; growth_year: number };
   leisure: { per_park_cell: number; per_trader: number };
+  /** public-servants.md §3: the police the city always pays for cover `basic_cover` of what every area asks for. Crowding past a bed each, the jobless share and the illegal share of floor each add to what is asked. */
+  safety: { basic_cover: number; pressure: { crowding: number; idle: number; illegal: number } };
   beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
   retry_km: number;                              // how far people a full place turned away go on to another one
   /** §7: how far people come to one of these along the roads. Absent, or a type left out: the whole area is as near as can be, and beta_per_km thins the rest. */
@@ -444,7 +446,7 @@ export interface StructureWorksParams {
 }
 /** The facility types a placed facility can be, and the area stock each feeds (b&c §13.2, R4.5). */
 export const FACILITY_STOCK = { school: 'schoolPlaces', clinic: 'clinicVisits', hospital: 'clinicVisits', park: 'leisurePlaces',
-  library: 'culturePlaces', cultural_centre: 'culturePlaces' } as const;
+  library: 'culturePlaces', cultural_centre: 'culturePlaces', police_station: 'policePosts' } as const;
 export type FacilityType = keyof typeof FACILITY_STOCK;
 
 export interface CellWorksParams { units_per_cell: number; yuan_per_cell: number }
@@ -684,7 +686,10 @@ export function validateParams(raw: unknown): SliceParams {
     }
     for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
     if (N.old_schools && !(N.old_schools.full >= 1 && N.old_schools.growth_year >= 0)) throw new Error('params: needs.old_schools: full must be >= 1 and growth_year >= 0');
-    for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
+    for (const k of ['health', 'leisure', 'culture', 'safety'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
+    if (!(N.safety && N.safety.basic_cover >= 0 && N.safety.basic_cover < 1 && ['crowding', 'idle', 'illegal'].every((k) => N.safety.pressure[k as 'idle'] >= 0))) {
+      throw new Error('params: needs.safety needs basic_cover in [0, 1) and pressures >= 0');
+    }
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
     if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
     for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);

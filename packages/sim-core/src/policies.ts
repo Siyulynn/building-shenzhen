@@ -232,6 +232,8 @@ const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link
   { path: [[400, 377], [400, 381]], class: 'street' },
 ];
+/** Police stations wait for April 1987: the budget of 1984 to 1986 has no room for more upkeep. */
+const STATIONS_FROM = 33;
 const HISTORICAL_FACILITIES: MapPlan['facilities'] = [['school', 2], ['clinic', 2], ['clinic', 7], ['hospital', 7]];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);
@@ -279,7 +281,7 @@ const HISTORICAL_LATER: MapPlan = {
   roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
   utilities: { headroom_jobs: 400, max_sources: 40, delivery_fronts: 3, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
-  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3, school_plan: { target: 1, parallel: 5, more: { from_turn: 29, parallel: 6 }, set_aside: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
+  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3, stations_from_turn: STATIONS_FROM, school_plan: { target: 1, parallel: 5, more: { from_turn: 29, parallel: 6 }, set_aside: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
   import_quota: { level: 'balanced', from_turn: 25 },          // open approval kept the province's eye on the city until it lost its post
 };
@@ -311,7 +313,7 @@ const FUTIAN_FIRST: MapPlan = {
   crossing: { template: 'project.wenjindu_bridge', from_turn: 36 },
   land_sales: { from_turn: 36, max_fail: 0.3 },                // pays for the schools
   room_ahead_m2: 100_000, services_at_once: 4,
-  facilities_by_need: 3, school_plan: { target: 1.08, parallel: 6, set_aside: 2 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
+  facilities_by_need: 3, stations_from_turn: STATIONS_FROM, school_plan: { target: 1.08, parallel: 6, set_aside: 2 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   utilities: { ...HISTORICAL_LATER.utilities, delivery_fronts: 4, import_kw: 6000, max_sources: 60, max_stations: 5, station_headroom_kw: 10_000 },
 };
 
@@ -376,7 +378,7 @@ const CAUTIOUS_SECOND: MapPlan = {
     { use: 'commercial', area: 2, cells: 8, from_turn: 25 }],
   roads: CAUTIOUS_PLAN.roads, crew_share: 0.5, room_ahead_m2: 30_000,
   utilities: { headroom_jobs: 200, max_sources: 4, import_kw: 500, import_from_turn: 4 },
-  facilities: [['clinic', 7]], facilities_by_need: 1, teams: [], reserve: 1_500_000,
+  facilities: [['clinic', 7]], facilities_by_need: 1, stations_from_turn: STATIONS_FROM, teams: [], reserve: 1_500_000,
 };
 /** The aggressive player opens factories and trade first and housing late, on the bank's money. */
 const AGGRESSIVE_SECOND: MapPlan = {
@@ -390,10 +392,10 @@ const AGGRESSIVE_SECOND: MapPlan = {
     roads: [...AGGRESSIVE_PLAN.roads, ...FUTIAN_STREETS, HUANGGANG_ROAD],
     upgrades: [...AGGRESSIVE_PLAN.upgrades!, ...FUTIAN_AVENUES, { path: HUANGGANG_ROAD, class: 'avenue' }],
     utilities: { ...FUTIAN_FIRST.utilities, delivery_fronts: 5, station_headroom_kw: 6000 },
-    facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 1, school_plan: { target: 0.6, parallel: 1 },
+    facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 1, stations_from_turn: STATIONS_FROM, school_plan: { target: 0.6, parallel: 1 },
     credit_share: 0.5, reserve: 0,
   } },
-  facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
+  facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, stations_from_turn: STATIONS_FROM, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
 };
 
 /**
