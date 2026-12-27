@@ -9,12 +9,14 @@ let live;
 
 export const inventory = cases.map(({scene, ...info}) => info);
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false, simpleWalls = false, daylight = DEFAULT_DAYLIGHT}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
   const canvas = document.createElement('canvas');
   canvas.id = 'city';
+  // Headed Chrome can round 100vw up by one CSS pixel under Windows scaling.
+  if (hardware) canvas.style.cssText = 'width:1280px;height:720px';
   document.querySelector('main').replaceChildren(canvas);
   window.samples = [];
   window.omitGround = omit;
@@ -27,9 +29,16 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   await frame();
   await frame(); // allow initial resize without rendering a scene
   const gl = canvas.getContext('webgl2');
-  const renderer = gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
-  if (!renderer.includes('SwiftShader') || canvas.width !== 1280 || canvas.height !== 720)
-    throw Error('Unexpected renderer or dimensions: ' + renderer);
+  const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+  if (!debug) throw Error('Cannot identify the WebGL backend');
+  const renderer = gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+  const expected = hardware
+    ? /ANGLE.*(Direct3D11|D3D11)/i.test(renderer) && !/SwiftShader|WARP|Basic Render|software|llvmpipe/i.test(renderer)
+    : renderer.includes('SwiftShader');
+  if (!expected || canvas.width !== 1280 || canvas.height !== 720)
+    throw Error(`Unexpected renderer or dimensions: ${renderer}, ${canvas.width}x${canvas.height}, hardware=${hardware}, DPR=${devicePixelRatio}`);
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', () => { lost = true; });
   const draw = async (setup = () => {}) => {
     const before = window.samples.length;
     live.setScene(scene);
@@ -98,5 +107,6 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     const once = await trip(), twice = await trip();
     if (JSON.stringify(once) !== JSON.stringify(twice)) throw Error(`${name} resources grew: ${JSON.stringify([once, twice])}`);
   }
-  return {renderer, daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
+  if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context or renderer');
+  return {renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
 }

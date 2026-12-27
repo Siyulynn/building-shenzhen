@@ -64,7 +64,9 @@ const server = await createServer({
         const ms = last - started;
         const {calls, triangles} = renderer.info.render;
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
-        window.samples.push({ms, phases, calls, triangles, centre, scale:lod.scale, rebuild,
+        const programs = renderer.info.programs;
+        const wallProgram = programs.some(p => p.cacheKey.includes('campaign-walls-'));
+        window.samples.push({ms, programs: programs.length, wallProgram, phases, calls, triangles, centre, scale:lod.scale, rebuild,
           horizon: horizon.group.visible ? horizon.triangles : 0, memory: {...renderer.info.memory},
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);

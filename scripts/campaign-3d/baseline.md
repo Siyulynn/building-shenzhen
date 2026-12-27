@@ -141,3 +141,30 @@ Normal Chrome 159.0.8154.113 on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001636
 | Overview | 1,949 ms / 10 ms | 1,872 ms / 10 ms |
 | Luohu 1988 | 1,121 ms / 10 ms | 1,158 ms / 11 ms |
 | Wide 1988 | 1,438 ms / 16 ms | 1,479 ms / 16 ms |
+
+## A.1 · Road ends, walkers and Luohu crossing
+
+Windows Chrome 159.0.8154.113, ANGLE SwiftShader, 1280 × 720, DPR 1, seed 1, static scene. Captures after the geometry commits `4f5414e` and `892dd05` use the updated runner. The road fixture was recaptured for the construction approach fix `0c7863b`. Each pair gives one first paint and the median of seven warm repaints in milliseconds. Both presentations passed stationary toggles, centre picks and idle checks.
+
+| Fixture | City cold / warm | Planning cold / warm |
+|---|---:|---:|
+| Overview | 5,351 / 323 | 4,346 / 314 |
+| Village | 2,106 / 170 | 2,081 / 165 |
+| Road | 2,003 / 108 | 1,475 / 105 |
+| Station | 1,700 / 122 | 1,669 / 132 |
+| Loading lanes | 2,052 / 201 | 2,133 / 221 |
+| Crossing | 1,793 / 119 | 1,835 / 111 |
+
+The overview missed 3,500 ms cold in both presentations. Both overview warm medians passed 350 ms. Village, road and station passed their runner limits. Loading lanes and crossing are diagnostic. Preserve this open miss when measuring Part 3.5. The road benchmark exercises the active works approach. The isolated pad and completed one-arm cases also have raycast tests in `campaign-road-caps.test.ts`.
+
+### A.1 hardware comparison
+
+Renderer `0c7863b`, Windows Chrome 159.0.8154.113, ANGLE AMD Radeon Graphics (0x00001636) D3D11, 1280 × 720, City, parallel compilation extension available. A fresh headed browser per wall mode and a new live view per fixture. First paint and seven-repaint median in milliseconds, followed by the Three.js program count. No errors, context loss, blank output or unexpected warm rebuilds.
+
+| View | WallBatch cold / warm / programs | Simple cold / warm / programs |
+|---|---:|---:|
+| Overview | 2,207 / 10 / 11 | 1,917 / 9 / 10 |
+| Luohu 1988 | 1,261 / 12 / 11 | 1,131 / 10 / 10 |
+| Wide 1988 | 1,403 / 15 / 12 | 1,329 / 15 / 11 |
+
+The wall program appeared in all three shaded views and none of the simple views. The elapsed difference includes the whole paint and browser variation. Do not read it as an isolated compile time or substitute these values for the SwiftShader gate.

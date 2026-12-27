@@ -76,8 +76,10 @@ The forced backend changes antialiasing. Its configuration is recorded separatel
 
 ### Windows hardware shader check
 
-To compare the shaded `WallBatch` path against `--simple-walls` on the host's real GPU/ANGLE backend (without comparing against SwiftShader timings):
+Run the following on Windows with Chrome. It uses separate headed sessions for WallBatch and simple walls, requires the same ANGLE D3D11 adapter in both and rejects known software backends. Keep this comparison separate from SwiftShader.
 
 ```powershell
 python -X utf8 scripts/campaign-3d/hw_check.py
 ```
+
+The shared probe checks a 1280 × 720 buffer, fixture focus, zoom, centre pick, one new sample per repaint, no unexpected warm rebuild, no idle redraw and no context loss. The checker reports the first paint and median of seven warm repaints. It rejects console and page errors, blank centre images, zero calls, triangles or programs, changing warm program counts, a missing WallBatch across the shaded set or a WallBatch program in simple mode. `programs` is the count from `renderer.info.programs`. `wallProgram` identifies the material cache key. The parallel compilation extension is reported as a capability. This is a rendering smoke test, not an individual shader compile timer or a forced failure-recovery test.
