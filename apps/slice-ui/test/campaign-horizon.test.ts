@@ -112,6 +112,35 @@ describe('scenery beyond the board (campaign-3d.md §4)', () => {
     expect(HORIZON_BUDGET).toBe(15_000);
   });
 
+  it('lights power hall windows but leaves stacks, tanks and park proxies dark', () => {
+    const cells = [380, 381, 382].map(x => 380 * W + x);
+    const city = deriveLiveCity(scene, slice, [0, 0], cells);
+    const structures = ['power_station', 'water_source', 'facility'].map((kind, i) =>
+      ({ cell: cells[i]!, kind, built: true, ...(i === 2 ? { facility: 'park' } : {}) }));
+    const masses = massesOf({ ...scene, structures }, slice, { ...city, plots: [], houses: [] });
+    const hall = masses.get(cells[0]!)![0]!, dark = [...masses.get(cells[0]!)!.slice(1),
+      ...masses.get(cells[1]!)!, ...masses.get(cells[2]!)!];
+    const lights = (parts: Mass[]) => {
+      const mesh = new Mesh(new BufferGeometry());
+      stand([], new Map(), new Map(), parts, 600, () => 1).finish(mesh);
+      return Math.max(...mesh.geometry.getAttribute('aGlow').array);
+    };
+    expect(lights([hall])).toBe(1);
+    expect(dark).toHaveLength(4);
+    expect(lights(dark)).toBe(0);
+    expect(lights(grouped(dark))).toBe(0);
+    expect(lights(grouped([hall, hall, hall]))).toBe(1);
+  });
+
+  it('lights only glass on a completed distant station', () => {
+    const station = { id: 'station-1991', name: { zh: '', en: '' }, kit: 'station-1991',
+      centre: [0, 0] as Pair, yaw: 0, cell: 0, cells: [0], clearsSquares: false };
+    const built = landmarkMasses({ ...station, stage: 'built' });
+    expect(built.some(m => m.wall === '#40576b' && m.windows)).toBe(true);
+    expect(built.some(m => m.wall === '#e6e6e0' && !m.windows)).toBe(true);
+    expect(landmarkMasses({ ...station, stage: 'works' }).some(m => m.windows)).toBe(false);
+  });
+
   it('groups a far square into two blocks of the same height that stay on the square', () => {
     const list: Mass[] = Array.from({ length: 12 }, (_, i) => ({ x: 38000 - 36 + 24 * (i % 4), z: 38000 - 30 + 30 * Math.floor(i / 4), yaw: 0, w: 12, d: 10, from: 0, h: 9, wall: '#ffffff', roof: '#000000' }));
     const two = grouped(list);

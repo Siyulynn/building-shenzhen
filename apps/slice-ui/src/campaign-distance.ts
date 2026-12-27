@@ -5,7 +5,7 @@ import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
 import { storey } from './campaign-houses.js';
 import { schoolBlocks } from './campaign-model.js';
-import type { Glow } from './campaign-night.js';
+import { isGlass, type Glow } from './campaign-night.js';
 import { SITE } from './campaign-rooftops.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
@@ -20,7 +20,7 @@ import { noise } from './town-ground.js';
 // and trees at the same places, with less on them. Nothing here casts a shadow, answers a click or moves.
 
 /** One upright box: middle, turn, footprint and height. `pad` is only the ground a building will stand on, `frame` an unfinished building, never merged with finished ones. */
-export interface Mass { x: number; z: number; yaw: number; w: number; d: number; from: number; h: number; wall: string; roof: string; pad?: true; frame?: true }
+export interface Mass { x: number; z: number; yaw: number; w: number; d: number; from: number; h: number; wall: string; roof: string; pad?: true; frame?: true; windows?: boolean }
 export interface Crown { x: number; z: number; radius: number }
 
 /** Triangles for a box seen from the fixed camera: its top and the two sides that face it. */
@@ -33,7 +33,7 @@ function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   const [px, pz] = p.centre, yaw = p.yaw;
   const arch = resolvePlotArchitecture(p, areaId);
   if (p.form) {
-    const body = { x: px, z: pz, yaw, from: 0, roof: arch.farRoof };
+    const body = { x: px, z: pz, yaw, from: 0, windows: true, roof: arch.farRoof };
     // From here the window bands and the wall between them read as one tone.
     if (p.form === 'rental') return [{ ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall }];
     const base: Mass = { ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall };
@@ -48,7 +48,7 @@ function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   if (p.stage === 'frame') return [{ ...at, h: p.height * .84, wall: SITE.column, roof: SITE.slab, frame: true }];
   const flat = p.roof === 'terrace';
   // A pitched roof stands as a flat one at half its rise.
-  return [{ ...at, h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
+  return [{ ...at, windows: true, h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
 }
 
 /** The buildings on each square, kept by square so a city's distant part can be drawn from its nearest squares out. */
@@ -59,15 +59,16 @@ export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, M
   for (const h of city.houses) {
     const arch = resolveHouseArchitecture(h, playableAreaOf(sc.state, h.cell));
     add(h.cell, { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
-      h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)), wall: arch.farWall, roof: arch.farRoof });
+      windows: true, h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)), wall: arch.farWall, roof: arch.farRoof });
   }
   for (const s of sc.structures) {
     if (!s.built || s.hosted) continue;
     const x = s.cell % sc.state.grid.width * 100, z = Math.floor(s.cell / sc.state.grid.width) * 100;
-    const box = (u: number, v: number, w: number, d: number, h: number, wall: string, roof = '#a89f8c'): Mass => ({ x: x + u, z: z + v, yaw: 0, w, d, from: 0, h, wall, roof });
-    if (s.kind === 'power_station' || s.kind === 'gas_turbine') add(s.cell, box(-6, 4, 39, 22, 13, '#b66443', '#78918e'), box(17, -8, 4, 4, 34, '#b66443'), box(25, -8, 4, 4, 34, '#b66443'));
-    else if (s.facility === 'school') add(s.cell, ...schoolBlocks(s.size).map(([u, v, w, d, storeys]) => box(u, v, w, d, storeys * 3.5, '#c6bc9d')));
-    else add(s.cell, box(0, 0, 44, 24, 12, '#c9bfa9'));
+    const box = (u: number, v: number, w: number, d: number, h: number, wall: string, windows: boolean, roof = '#a89f8c'): Mass => ({ windows, x: x + u, z: z + v, yaw: 0, w, d, from: 0, h, wall, roof });
+    if (s.kind === 'power_station' || s.kind === 'gas_turbine') add(s.cell, box(-6, 4, 39, 22, 13, '#b66443', true, '#78918e'),
+      ...[17, 25].map(u => box(u, -8, 4, 4, 34, '#b66443', false)));
+    else if (s.facility === 'school') add(s.cell, ...schoolBlocks(s.size).map(([u, v, w, d, storeys]) => box(u, v, w, d, storeys * 3.5, '#c6bc9d', true)));
+    else add(s.cell, box(0, 0, 44, 24, 12, '#c9bfa9', s.kind !== 'water_source' && s.facility !== 'park'));
   }
   return out;
 }
@@ -78,6 +79,7 @@ export function landmarkMasses(l: LiveCity['landmarks'][number]): Mass[] {
   return landmarkParts(l.kit).filter(p => p.form !== 'tree' && p.y + p.h / 2 > .5).sort((a, b) => b.w * b.h * b.d - a.w * a.h * a.d)
     .filter((p, i) => i < 10 && p.w * p.h * p.d > 60)
     .map(p => ({ x: l.centre[0] + c * p.x + s * p.z, z: l.centre[1] - s * p.x + c * p.z, yaw: -l.yaw - (p.yaw ?? 0), w: p.w, d: p.d,
+      windows: l.stage === 'built' && p.form === 'box' && isGlass(p.color),
       from: Math.max(0, p.form === 'roof' ? p.y : p.y - p.h / 2), h: p.form === 'roof' ? p.h / 2 : p.h, wall: p.color, roof: p.color }));
 }
 
@@ -96,7 +98,7 @@ function blocks(solid: readonly Mass[]): readonly Mass[] {
     const from = Math.min(...xs), to = Math.max(...xs), w = Math.max(18, (to - from) * .9 + 8);
     const big = half.reduce((a, b) => b.w * b.d * b.h > a.w * a.d * a.h ? b : a);
     return [{ x: (from + to) / 2, z: half.reduce((n, m) => n + m.z, 0) / half.length, yaw: 0, w, d: Math.min(40, area / w), from: 0,
-      h: half.reduce((n, m) => n + m.w * m.d * (m.from + m.h), 0) / area, wall: big.wall, roof: big.roof, ...(big.frame ? { frame: true as const } : {}) }];
+      h: half.reduce((n, m) => n + m.w * m.d * (m.from + m.h), 0) / area, wall: big.wall, roof: big.roof, windows: !!big.windows, ...(big.frame ? { frame: true as const } : {}) }];
   });
 }
 
@@ -145,7 +147,7 @@ export class Standing {
     const up = corners.map(([x, z]) => [x, top, z] as const);
     this.quad(0, m.roof, 1, [0, 1, 0], up[3]!, up[2]!, up[1]!, up[0]!);
     if (m.pad) return;
-    const glow = m.frame ? 0 : this.lit(m.x, m.z);
+    const glow = m.windows && !m.frame ? this.lit(m.x, m.z) : 0;
     for (let i = 0; i < 4; i++) {
       const p = corners[i]!, q = corners[(i + 1) % 4]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l;

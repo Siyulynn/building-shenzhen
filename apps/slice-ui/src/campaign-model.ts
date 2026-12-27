@@ -13,14 +13,14 @@ import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
 import { spareLand } from './spare-land.js';
 import { civicPlaces, facing } from './civic-scenery.js';
-import { corners, type LandmarkSite } from './landmark-sites.js';
+import { corners, turn, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
 import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
-import { partGlow, powerGlow } from './campaign-night.js';
+import { partGlow, powerGlow, type Shade } from './campaign-night.js';
 import type { Lamp } from './campaign-lamps.js';
 import { WallBatch } from './campaign-walls.js';
 import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
@@ -28,7 +28,7 @@ import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
-import { Kit, stationKit } from './pilot/station-kit.js';
+import { Kit, stacks, stationKit } from './pilot/station-kit.js';
 import { landNow } from './land-now.js';
 import { railModel, type RailScene } from './campaign-rail.js';
 
@@ -322,7 +322,7 @@ function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
 }
 
 // The park's orchard and the municipal compound (city-building.md, "Public places").
-function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees: Trees, occupied: Set<number>) {
+function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees: Trees, occupied: Set<number>, walls: Shade[]) {
   const places = civicPlaces(sc.state, slice, noise);
   for (const cells of [places.park, places.civic]) for (const cell of cells) occupied.add(cell);
   places.trees.forEach((t, i) => {
@@ -331,6 +331,7 @@ function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees
   });
   for (const b of places.boxes) {
     if (!lod.includes([b.x, b.z], Math.hypot(b.w, b.d) / 2 + b.to)) continue;
+    if (b.from === 0 && b.to >= 1.5 && b.part !== 'hedge') walls.push({ centre: [b.x, b.z], yaw: 0, width: b.w, depth: b.d });
     const long = b.w >= b.d, h = b.to - b.from;
     const small = b.part === 'wall' || b.part === 'hedge' || b.part === 'post' || b.part === 'canopy';
     if (small) kit.sit(null); else plinth(kit, b.x, b.z, b.w, b.d, 0);
@@ -443,7 +444,7 @@ const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital:
 export const schoolBlocks = (size = 1): readonly (readonly [number, number, number, number, number])[] => [
   [-4, -26, 62, 11, size > 2 ? 5 : 4], [32, 2, 11, 36, size > 2 ? 5 : 3], ...(size > 1 ? [[-36, 2, 8, 36, size > 2 ? 5 : 3] as const] : [])];
 /** A generic school. It rises with the works and faces the road it is attached to. */
-function school(kit: Kit, x: number, z: number, front: Pair, progress: number, grown = 1) {
+function school(kit: Kit, walls: Shade[], x: number, z: number, front: Pair, progress: number, grown = 1) {
   const { at, size } = facing(x, z, front);
   const box = (color: string, u: number, y: number, v: number, w: number, h: number, d: number) => {
     const [bx, bz] = at(u, v), [bw, bd] = size(w, d);
@@ -457,6 +458,8 @@ function school(kit: Kit, x: number, z: number, front: Pair, progress: number, g
   // Open corridors face the yard.
   for (const [u, v, w, d, storeys] of schoolBlocks(grown)) {
     const h = Math.max(1, storeys * 3.5 * progress), floors = Math.max(1, Math.round(h / 3.5)), side = w < d, yard = u < 0 ? 1 : -1;
+    const [width, depth] = size(w, d);
+    if (h > 1.5) walls.push({ centre: at(u, v), yaw: 0, width, depth });
     box('#e2d3ae', u, h / 2, v, w, h, d);
     if (progress < 1) continue;
     box('#a89f8c', u, h + .3, v, w + 1, .6, d + 1);
@@ -540,8 +543,12 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
+  const clearance = landmarkClearance(city.landmarks, placeDirectory(sc.state, slice));
+  // Keep only the handful of non-fabric footprints whose placement is known here.
+  const walls: Shade[] = [...clearance.walls];
+  model.userData.walls = walls;
   const trees = new Trees(lod, city.plots, city.entrances, [
-    ...landmarkClearance(city.landmarks, placeDirectory(sc.state, slice)).planting,
+    ...clearance.planting,
     ...layout.paving, ...layout.gates.map(g => corners([-4, -1, 4, 1], 0, g)),
     ...layout.shelters.map(p => corners([-4.5, -1.75, 4.5, 1.75], 0, p)), ...market.thresholds,
     ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
@@ -551,6 +558,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
     const [x, z] = centre, variation = noise(x, z);
     if (kind === 'wall') {
+      walls.push({ centre, yaw: 0, width: 12, depth: .4 });
       const h = 1.6 + variation * .45;
       kit.lay(variation < .5 ? '#af8b73' : '#b9aa90', x, h / 2 - .1, z, 12, h + .2, .4);
       if (lod.band === 'near') kit.lay('#766b5f', x, h + .06, z, 12, .14, .5);
@@ -610,7 +618,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   }
   const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale, lamps);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
-  publicPlaces(sc, slice, lod, kit, trees, occupied);
+  publicPlaces(sc, slice, lod, kit, trees, occupied, walls);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   landmarks(kit, city.landmarks, lod);
@@ -641,13 +649,16 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
           for (const d of [32, 46, 60, 74]) trees.add(...at(d, 9), 3 + noise(s.cell, d));
         }
       }
+      const yaw = station.rotation.y;
+      if (progress > 0) walls.push({ centre: turn([-6, 7], yaw, [x, z]), yaw: -yaw, width: 38, depth: 18 });
+      for (const sx of stacks) walls.push({ centre: turn([sx, 10], yaw, [x, z]), yaw: -yaw, width: 7, depth: 12 });
       model.add(station);
       continue;
     }
     if (s.kind === 'facility' && (order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility) === 'school') {
       const attach = order?.placement?.attach ?? sc.state.structures.find(q => q.cell === s.cell)?.attach;
       const [ax, az] = attach === undefined || attach === s.cell ? [x, z + size] : centre(sc, attach);
-      school(kit, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress, s.size);
+      school(kit, walls, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress, s.size);
       continue;
     }
     const type = s.kind === 'facility' ? order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility : undefined;
@@ -672,6 +683,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     const accent = health ? '#a89f8c' : type === 'police_station' ? '#2c4f8c' : facility ? '#918b83' : s.kind === 'water_source' ? '#69858a' : '#bba273';
     for (const side of [-1, 1]) {
       const bx = x + side * 16;
+      const tank = s.kind === 'water_source';
+      if (h > 1.5) walls.push({ centre: [bx, z], yaw: 0, width: tank ? 26 : 25, depth: tank ? 26 : 34 });
       if (s.kind === 'water_source') {
         kit.drum('#e1d0af', bx, h / 2, z, 13, h);
         kit.drum(accent, bx, h, z, 12, 1);
@@ -739,7 +752,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   wallBatch?.finish(model, true);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
-  return model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city)),
+  return model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
     fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit));
 }
 

@@ -82,4 +82,6 @@ Run the following on Windows with Chrome. It uses separate headed sessions for W
 python -X utf8 scripts/campaign-3d/hw_check.py
 ```
 
+After timing, each session loads Luohu 1988 twice, starting once in Day and once in Evening. The same pixel check runs in SwiftShader with `--toggle-check`. Each light must produce a different picture and reproduce its own full WebGL buffer exactly on return. Keep reduced motion on and the camera fixed. This catches a lost lamp texture even when the program and texture counts stay constant.
+
 The shared probe checks a 1280 × 720 buffer, fixture focus, zoom, centre pick, one new sample per repaint, no unexpected warm rebuild, no idle redraw and no context loss. The checker reports the first paint and median of seven warm repaints. It rejects console and page errors, blank centre images, zero calls, triangles or programs, changing warm program counts, a missing WallBatch across the shaded set or a WallBatch program in simple mode. `programs` is the count from `renderer.info.programs`. `wallProgram` identifies the material cache key. The parallel compilation extension is reported as a capability. This is a rendering smoke test, not an individual shader compile timer or a forced failure-recovery test.

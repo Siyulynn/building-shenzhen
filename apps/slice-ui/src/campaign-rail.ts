@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHENZHEN, type Pair } from '@sz/spatial';
 import type { Slice } from '@sz/sim-core';
+import type { Shade } from './campaign-night.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { surface, type Height } from './campaign-relief.js';
 import type { Scene } from './map.js';
@@ -52,7 +53,7 @@ export function railScene(sc: Scene, slice: Slice): RailScene {
 }
 
 /** Track, bank, viaduct, station and yard within view. */
-export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station: 'old' | 'works' | 'open'): T.Group {
+export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station: 'old' | 'works' | 'open', walls?: Shade[]): T.Group {
   const { slice, level, double, gates } = rail, line = railLine(slice), phase = railPhase(sc.state);
   const kit = new Kit(level), rows = crossings(slice, new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...sc.roads]));
   const own = new Set(slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells));
@@ -221,6 +222,8 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
     box(dark, row, -12, 13.8, 58.4, 3.2, 40);
     box('#cfcdc4', row, -12, 17.8, 60, .8, 48);
     for (const s of [-1, 1]) for (const off of [-extra - 16, half + 3.6]) box('#bdb7a8', row + s * .19, off, 5, 1.8, 10, 1.8);
+    const west = beside(row, -47);
+    walls?.push({ centre: west.at, yaw: -west.yaw, width: 11, depth: 130 });
     box(white, row, -47, 11, 11, 22, 130);
     box(dark, row, -47, 12, 11.6, 11, 112);
     box('#cfcdc4', row, -47, 22.4, 12.6, .8, 132);
@@ -228,6 +231,8 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
   if (station === 'old' && lod.includes(beside(mid, 26).at, 60)) {
     // Size, colours and the side it stands on are guesses; the source gives two small storeys.
     const house = (row: number, w: number, h: number, d: number) => {
+      const east = beside(row, 27);
+      walls?.push({ centre: east.at, yaw: -east.yaw, width: w, depth: d });
       box('#e3d6b8', row, 27, h / 2 + .6, w, h, d);
       box('#a4553f', row, 27, h + 1, w + 2.4, .8, d + 2.4);
       for (let y = 2.8; y < h; y += 4.2) box('#4d5c60', row, 27, y, w + .5, 1.7, d - 5);

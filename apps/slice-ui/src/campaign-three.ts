@@ -8,7 +8,7 @@ import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
-import { landmarkClearance } from './campaign-solids.js';
+import { lampWalls, landmarkClearance } from './campaign-solids.js';
 import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
 import { noise, terrain } from './campaign-ground.js';
@@ -17,7 +17,7 @@ import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import type { Lamp } from './campaign-lamps.js';
-import { lampMap, Night, powerGlow } from './campaign-night.js';
+import { lampMap, Night, powerGlow, type Shade } from './campaign-night.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -187,7 +187,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   world.add(sky, sun, sun.target);
   const night = new Night();
   night.on = !!daylight.night;
-  let lampsOf: T.Group | undefined;                     // the model whose lamps light the ground now
+  let lampsOf: number | undefined; // Keep only the model ID so Day can release an old Evening model.
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
@@ -279,9 +279,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
           landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
       }
-      if (night.on && lampsOf !== visible.model) {
-        lampsOf = visible.model;
-        night.lamps(lampMap(lampsOf.userData.lamps as Lamp[], surface, powerGlow(scene.state, slice), board.city.plots));
+      if (night.on && lampsOf !== visible.model.id) {
+        const { id, userData } = visible.model;
+        lampsOf = id;
+        const lamps = userData.lamps as Lamp[];
+        const walls = lamps.length ? lampWalls(board.city, userData.walls as Shade[]) : [];
+        night.lamps(lampMap(lamps, surface, powerGlow(scene.state, slice), walls));
       }
       crowd.step(clock.seconds, lod);
       trains.step(clock.seconds, lod);

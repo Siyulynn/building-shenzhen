@@ -40,9 +40,10 @@ export function powerGlow(s: GameState, slice: Slice): Glow {
 const GLASS = new Set(['#273f43', '#46585d', '#4d6468', '#5a6a68', '#56635f', '#5d706f', '#7c97a1', '#8ea5a7', '#6e8893', '#87959f', '#78908c',
   // landmark kits
   '#5a6a6b', '#4a5557', '#4d4a44', '#3f4c50', '#3f474a', '#5b7079', '#5f6f77', '#54656d', '#40576b', '#5f7788', '#474c4c']);
+export const isGlass = (color: string) => GLASS.has(color);
 /** Lamp heads and the lit side windows. */
 const LIGHTS = new Set(['#ffd583', '#e9e4d1']);
-export const partGlow = (color: string, level: number) => !level ? 0 : LIGHTS.has(color) ? ALWAYS : GLASS.has(color) ? level : 0;
+export const partGlow = (color: string, level: number) => !level ? 0 : LIGHTS.has(color) ? ALWAYS : isGlass(color) ? level : 0;
 
 /** Pixels along each side of the lamp map. */
 export const LAMP_MAP = 512;
@@ -52,6 +53,21 @@ const POOL = 17, ARM = 2.8;
 export interface LampMap { data: Uint8Array; /** West and north edge, and metres a side. */ box: readonly [number, number, number]; /** Lowest ground and the rise above it, in metres. */ low: number; rise: number }
 /** A wall that stops light: a building's plan. */
 export interface Shade { centre: Pair; yaw: number; width: number; depth: number }
+
+/** Project a head and its wall into the wall's axes once per lamp. */
+function blocker(s: Shade, x: number, z: number) {
+  const c = Math.cos(s.yaw), n = Math.sin(s.yaw), w = s.width / 2, d = s.depth / 2;
+  const u = c * (x - s.centre[0]) + n * (z - s.centre[1]);
+  const v = c * (z - s.centre[1]) - n * (x - s.centre[0]);
+  if (Math.abs(u) > w + POOL || Math.abs(v) > d + POOL) return;
+  // Separating axes of a rectangle and segment: both wall axes and the segment normal.
+  // Touching the front face alone is allowed. A thin pier anywhere along the ray still blocks.
+  return (dx: number, dz: number) => {
+    const a = (c * dx + n * dz) / 2, b = (c * dz - n * dx) / 2;
+    return Math.abs(u + a) < w + Math.abs(a) && Math.abs(v + b) < d + Math.abs(b)
+      && Math.abs(u * b - v * a) < w * Math.abs(b) + d * Math.abs(a);
+  };
+}
 
 /**
  * Lamp light on the ground, seen from above: red is brightness, green the height of the lit ground. The square covers
@@ -67,18 +83,26 @@ export function lampMap(lamps: readonly Lamp[], ground: (x: number, z: number) =
   const side = Math.max(max(h => h.x) + edge - x0, max(h => h.z) + edge - z0, 200), step = side / size;
   const low = min(h => h.y), rise = Math.max(1, max(h => h.y) - low);
   // Look buildings up by hectare.
-  const near = new Map<string, Shade[]>(), key = (x: number, z: number) => `${Math.floor(x / 100)},${Math.floor(z / 100)}`;
+  const near = new Map<string, Shade[]>();
+  const bucket = (x: number) => Math.floor(x / 100);
   for (const s of shades) {
     const r = Math.hypot(s.width, s.depth) / 2 + POOL;
-    for (const k of new Set([-r, 0, r].flatMap(a => [-r, 0, r].map(b => key(s.centre[0] + a, s.centre[1] + b))))) near.set(k, [...near.get(k) ?? [], s]);
+    // Include intermediate buckets too, even for halls spanning several hectares.
+    for (let i = bucket(s.centre[0] - r); i <= bucket(s.centre[0] + r); i++) {
+      for (let j = bucket(s.centre[1] - r); j <= bucket(s.centre[1] + r); j++) {
+        const k = i + ',' + j, list = near.get(k);
+        if (list) list.push(s);
+        else near.set(k, [s]);
+      }
+    }
   }
-  const inside = (s: Shade, x: number, z: number) => {
-    const dx = x - s.centre[0], dz = z - s.centre[1], c = Math.cos(s.yaw), n = Math.sin(s.yaw);
-    return Math.abs(c * dx + n * dz) < s.width / 2 && Math.abs(c * dz - n * dx) < s.depth / 2;
-  };
   for (const h of heads) {
     if (!h.level) continue;
-    const walls = (near.get(key(h.x, h.z)) ?? []).filter(s => Math.hypot(s.centre[0] - h.x, s.centre[1] - h.z) < Math.hypot(s.width, s.depth) / 2 + POOL);
+    const walls = [];
+    for (const s of near.get(bucket(h.x) + ',' + bucket(h.z)) ?? []) {
+      const blocks = blocker(s, h.x, h.z);
+      if (blocks) walls.push(blocks);
+    }
     const reach = Math.ceil((POOL + 2 * step) / step), ci = Math.floor((h.x - x0) / step), cj = Math.floor((h.z - z0) / step);
     for (let j = Math.max(0, cj - reach); j <= Math.min(size - 1, cj + reach); j++) for (let i = Math.max(0, ci - reach); i <= Math.min(size - 1, ci + reach); i++) {
       const x = x0 + (i + .5) * step, z = z0 + (j + .5) * step, d = Math.hypot(x - h.x, z - h.z), at = 4 * (j * size + i);
@@ -86,7 +110,7 @@ export function lampMap(lamps: readonly Lamp[], ground: (x: number, z: number) =
       if (!data[at]) data[at + 1] = Math.round(255 * (h.y - low) / rise);
       if (d >= POOL) continue;
       // The first wall on the way stays lit, and the ground behind it does not.
-      if (walls.length && [.35, .6, .85].some(t => walls.some(s => inside(s, h.x + (x - h.x) * t, h.z + (z - h.z) * t)))) continue;
+      if (walls.some(blocks => blocks(x - h.x, z - h.z))) continue;
       const f = 1 - d * d / (POOL * POOL);
       data[at] = Math.min(255, data[at]! + Math.round(255 * h.level * f * f));
     }
@@ -133,8 +157,8 @@ uniform vec2 szLampRise;
 const POOL_BODY = /* glsl */ `
 {
   vec2 szUv = (vNightAt.xz - szLampBox.xy) / szLampBox.z;
+  vec2 szPool = texture2D(szLamps, szUv).rg;
   if (szUv.x > 0.0 && szUv.y > 0.0 && szUv.x < 1.0 && szUv.y < 1.0) {
-    vec2 szPool = texture2D(szLamps, szUv).rg;
     float szHigh = vNightAt.y - (szLampRise.x + szPool.g * szLampRise.y);
     totalEmissiveRadiance += (diffuseColor.rgb + 0.05) * vec3(1.0, 0.72, 0.4) * szPool.r * 1.05 * (1.0 - smoothstep(4.0, 9.0, szHigh));
   }
@@ -167,11 +191,11 @@ const panes = (glass: string, pane: string, seed: string) => /* glsl */ `
 `;
 
 type Hook = (shader: T.WebGLProgramParametersWithUniforms, renderer: T.WebGLRenderer) => void;
-const day = new WeakMap<T.Material, { hook: Hook; key: () => string }>();
 
 /** One view's evening: its lamp map, and which materials wear the evening shader. */
 export class Night {
   on = false;
+  private modes = new WeakMap<T.Material, { evening: boolean }>();
   private texture = this.sheet(new Uint8Array(4), 1);
   private uniforms = { szLamps: { value: this.texture }, szLampBox: { value: new T.Vector3(0, 0, 1) }, szLampRise: { value: new T.Vector2(0, 1) } };
 
@@ -196,18 +220,22 @@ export class Night {
       if (!(o instanceof T.Mesh)) return;
       const m: unknown = o.material;
       if (!(m instanceof T.MeshStandardMaterial || m instanceof T.MeshLambertMaterial)) return;
-      const own = day.get(m);
-      if (!!own === this.on) return;
-      if (own) {
-        m.onBeforeCompile = own.hook;
-        m.customProgramCacheKey = own.key;
-        day.delete(m);
-      } else {
-        const hook = m.onBeforeCompile as Hook, key = m.customProgramCacheKey, before = key.call(m), windows = 'SZ_PLAIN_WALLS' in (m.defines ?? {}) || !!o.geometry.getAttribute('aGlow');
-        day.set(m, { hook, key });
-        m.onBeforeCompile = ((shader, renderer) => { hook.call(m, shader, renderer); evening(shader, windows); Object.assign(shader.uniforms, this.uniforms); }) as Hook;
-        m.customProgramCacheKey = () => `${before}|evening-${windows ? 'panes' : 'pools'}-v1`;
-      }
+      const mode = this.modes.get(m);
+      if ((mode?.evening ?? false) === this.on) return;
+      if (!mode) {
+        const hook = m.onBeforeCompile as Hook, before = m.customProgramCacheKey();
+        const windows = 'SZ_PLAIN_WALLS' in (m.defines ?? {}) || !!o.geometry.getAttribute('aGlow');
+        const state = { evening: true };
+        this.modes.set(m, state);
+        // Three keeps the uniforms of the last compiled variant when switching back to a cached
+        // program. Both variants need the same live entries even though only Evening samples them.
+        m.onBeforeCompile = ((shader, renderer) => {
+          hook.call(m, shader, renderer);
+          if (state.evening) evening(shader, windows);
+          Object.assign(shader.uniforms, this.uniforms);
+        }) as Hook;
+        m.customProgramCacheKey = () => state.evening ? `${before}|evening-${windows ? 'panes' : 'pools'}-v1` : before;
+      } else mode.evening = this.on;
       m.needsUpdate = true;
     });
   }

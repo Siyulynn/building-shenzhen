@@ -85,7 +85,7 @@ describe('the Day and Evening switch', () => {
     expect(s.fragmentShader).toContain('szGlassNow = szGlassRole');
   });
 
-  it('puts the day materials back exactly', () => {
+  it('preserves Day shaders and binds the same lamp uniforms even if Day compiles second', () => {
     const night = new Night(), group = new T.Group(), wall = createWallMaterial(), plain = new T.MeshStandardMaterial();
     group.add(new T.Mesh(new T.BoxGeometry(), wall), new T.Mesh(new T.BoxGeometry(), plain));
     const before = [wall, plain].map(m => [m.onBeforeCompile, m.customProgramCacheKey(), m.version]);
@@ -97,9 +97,27 @@ describe('the Day and Evening switch', () => {
     expect(new Set([...keys, ...before.map(b => b[1])]).size).toBe(4);
     night.dress(group);
     expect([wall, plain].map(m => m.version)).toEqual([1, 1]);
+    const compile = () => [wall, plain].map(m => {
+      const s = shader();
+      m.onBeforeCompile(s as never, undefined as never);
+      return s;
+    });
+    const lit = compile();
     night.on = false;
     night.dress(group);
-    expect([wall, plain].map(m => [m.onBeforeCompile, m.customProgramCacheKey()])).toEqual(before.map(b => b.slice(0, 2)));
+    expect([wall, plain].map(m => m.customProgramCacheKey())).toEqual(before.map(b => b[1]));
+    compile().forEach((s, i) => {
+      expect(s.fragmentShader).not.toContain('szLamps');
+      for (const key of ['szLamps', 'szLampBox', 'szLampRise'] as const) {
+        const binding = Reflect.get(s.uniforms, key);
+        expect(binding).toBeDefined();
+        expect(binding).toBe(Reflect.get(lit[i]!.uniforms, key));
+      }
+    });
+    night.on = true;
+    night.dress(group);
+    expect([wall, plain].map(m => m.customProgramCacheKey())).toEqual(keys);
+    night.dispose();
   });
 
   it('starts on Day, is remembered, and survives blocked storage', () => {

@@ -24,7 +24,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.simpleWalls = simpleWalls;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
-  live = createLiveView(canvas, slice, {}, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id);
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id);
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame(); // allow initial resize without rendering a scene
@@ -86,6 +86,13 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     };
     const toOther = await flip(other);
     const back = await flip(presentation);
+    // Read only after the timed draws, in the same animation frame as each repaint.
+    const pixels = () => {
+      const bytes = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      return bytes;
+    };
+    const reference = new Map([[daylight, pixels()]]);
     // The Day / Evening switch changes materials and lights only.
     const light = async (id) => {
       const before = window.samples.length;
@@ -94,6 +101,14 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
       const sample = window.samples.at(-1);
       if (failed || window.samples.length !== before + 1) throw Error(`${name} light change paint failed (${id})`);
       if (sample.rebuild?.terrain || sample.rebuild?.model || sample.rebuild?.shadows) throw Error(`${name} light change rebuilt the city (${id}): ${JSON.stringify(sample.rebuild)}`);
+      const now = pixels(), prior = reference.get(id);
+      if (prior) {
+        if (now.some((v, i) => v !== prior[i])) throw Error(`${name} pixels changed on return to ${id}`);
+      } else {
+        const original = reference.get(daylight);
+        if (now.every((v, i) => v === original[i])) throw Error(`${name} no visible change to ${id}`);
+        reference.set(id, now);
+      }
       return sample;
     };
     const toLight = await light(daylight === 'evening' ? DEFAULT_DAYLIGHT : 'evening'), lightBack = await light(daylight);
