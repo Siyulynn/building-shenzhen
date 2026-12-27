@@ -3,6 +3,7 @@ import { CLEARANCE, currentJoins, roadPieces, sampleLine, trackJoins, type RoadP
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import type { Trees } from './campaign-trees.js';
+import { streetLamps, type Lamp } from './campaign-lamps.js';
 import { drawnJoins, heldRoads, marketAt, onMainStreet } from './old-town.js';
 import { cityAround, cityDensity, DENSE } from './town-ground.js';
 import type { Kit } from './pilot/station-kit.js';
@@ -251,15 +252,30 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
   }
 }
 
+/** A concrete post with one arm and a hooded head. From far out only the post is left, a little thicker so it still shows. */
+function lamp(kit: Kit, { at: [x, z], over: [dx, dz] }: Lamp, scale: number) {
+  const far = scale < 1.5, thick = far ? .5 : .4, yaw = Math.atan2(dx, dz);
+  kit.box('#a8a699', x, 4.4, z, thick, 8.8, thick);
+  if (far) return;
+  kit.box('#8f928c', x + dx * 1.3, 8.7, z + dz * 1.3, .18, .18, 2.9, yaw);
+  kit.box('#e9e4d2', x + dx * 2.8, 8.55, z + dz * 2.8, .5, .26, 1.1, yaw);
+}
+
 /** Completed pavement uses the atlas geometry. The railway draws itself (campaign-rail.ts). Workfronts retain path progress. */
-export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise) {
+export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise, scale = 5) {
   const index = streets(sc, slice);
   const { opening, rail, building, roads, network, meets } = index;
   workfronts(sc, cells, kit, index);
   const around = cityAround(sc.state), motors = cityDensity(sc.state, slice) > DENSE;
   const width = sc.state.grid.width;
   const { links, kind, pieces, spansOf } = centrelines(sc, slice, roads, cells);
-  const palms = (c: number) => kind(c) === 'avenue' && !opening.has(c) ? 'palm' as const : undefined;
+  // Paved avenues mix palms with broad shade trees. Other paved streets in town are mostly shade trees.
+  const leafy = (c: number, key: number) => {
+    if (opening.has(c)) return undefined;
+    const pick = noise(key + 7, c);
+    return kind(c) === 'avenue' ? (pick < .55 ? 'palm' as const : 'shade' as const)
+      : around(c) >= .3 && pick < .65 ? 'shade' as const : undefined;
+  };
   // A main street with only part of its line built on hides the rest of the grid's road among the houses.
   const laid = new Set(sc.roads), held = heldRoads(sc);
   const traced = (cell: number) => {
@@ -276,6 +292,17 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
     else if (!bridge && !building.has(cell) && !rail.has(cell)) roadside(cell, curves.flatMap(sampleLine));
   }
 
+  const lamps = streetLamps({
+    pieces, links, around, pavement: c => pavementOf(kind(c)),
+    finished: c => kind(c) !== 'track' && !opening.has(c) && !sc.bridges.has(c)
+      && !building.has(c) && !rail.has(c) && !held.has(c) && !traced(c),
+    open: (c, x, z) => trees.open(c, x, z, 1.2) && !trees.atEntrance(x, z, 1.2),
+  });
+  for (const l of lamps) {
+    trees.keepClear(l.at);
+    if (scale >= .8) lamp(kit, l, scale);
+  }
+
   /** Poles and trees along a curve. Straight links place theirs with their carts below. */
   function roadside(cell: number, points: Pair[]) {
     const half = pavementOf(kind(cell)) / 2 + 3;
@@ -289,7 +316,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
         const x = b[0] - (b[1] - a[1]) / l * offset, z = b[1] + (b[0] - a[0]) / l * offset;
         if (!trees.open(cell, x, z, 3)) continue;
         if (side === 1 && !i && noise(cell, 74) > .28) kit.box('#635342', x, 6, z, .72, 12, .72);
-        else if (noise(key, cell) > .31) trees.add(x, z, 3.8 + 1.8 * noise(cell, key), false, palms(cell));
+        else if (noise(key, cell) > .31) trees.add(x, z, 3.8 + 1.8 * noise(cell, key), false, leafy(cell, key));
       }
     }
   }
@@ -368,7 +395,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
             if (pole) {
               kit.box('#635342', tx, 6, tz, .72, 12, .72);
               kit.box('#55463c', tx, 11, tz, .8 + Math.abs(dz) * 4, .56, .8 + Math.abs(dx) * 4);
-            } else if (noise(key, cell) > .31) trees.add(tx, tz, 3.8 + 1.8 * noise(cell, key), false, palms(cell));
+            } else if (noise(key, cell) > .31) trees.add(tx, tz, 3.8 + 1.8 * noise(cell, key), false, leafy(cell, key));
           }
         }
       }

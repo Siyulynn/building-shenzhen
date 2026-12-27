@@ -737,13 +737,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Once the houses around it have mostly been rebuilt (four floors or more on average), an archway stands where the forecourt leaves the road. It follows the houses, never a year, and carries no name. The market never gets one: the project's only notes on its gates are leads.
 - Modern Shenzhen villages suggested this arrangement. It is illustrative, with no claim, and drawing only: frontage, reach and cost don't change.
 
-**Trees (3D).** Besides the two general shapes and the park's lychee trees, there are three kinds, each tied to a place:
+**Trees (3D).** Besides the two general shapes and the park's lychee trees, there are four kinds, each tied to a place:
 
 - **Banyans**, wide and low, among village houses: at most one to a square.
-- **Palms** along paved avenues.
+- **Palms** along paved avenues, a little over half the trees there.
+- **Shade trees**, broad and full, for the rest of an avenue and most of the trees on other paved streets in town.
 - **Flowering trees**, about one in four in small gardens.
 
-They are illustrative. No claim places a banyan or a palm. `phase1.housing.yumin.site_layout.1984_02` mentions roadside flowering trees, for Yumin only. Village squares keep the number of trees they had.
+They are illustrative. No claim places a banyan, a palm or a street's shade trees. `phase1.housing.yumin.site_layout.1984_02` mentions roadside flowering trees, for Yumin only. Village squares keep the number of trees they had.
 
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
