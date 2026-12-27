@@ -76,6 +76,10 @@ export async function fixtures() {
   add('shangbu-1987', autumn, [355, 378], 2.1);
   // Part 3: the detailed kit must meet the same walks as the distant buildings.
   add('loading-lanes', autumn, [353, 379], 4.2);
+  // Part 3.5 inventory. An aligned pair, a lone shared lane and an isolated industrial cell.
+  add('loading-pair', autumn, [351, 379], 4.2);
+  add('loading-alone', autumn, [253, 374], 4.2);
+  add('factory-alone', guanghua, [382, 348], 4.2);
   add('shared-courts', autumn, [355, 373], 4.2);
   add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
