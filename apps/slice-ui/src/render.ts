@@ -676,7 +676,7 @@ export function renderFlyout(v: View): string {
         title="${esc(k === 'family' ? `${t(S.T.flatsHint)} ${t(S.T.flatCost)}: ${yuan(perPerson)}` : t(S.T.dormHint))}">${t(S.HOUSING_FOR[k]!)}</button>`).join('')}</div>
       <div class="hint">${t(forWhom === 'family' ? S.T.flatsHint : S.T.dormHint)}</div>
       ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}${tr(S.T.organisationsWaiting, num(v.x.state.labour.organisations?.waiting ?? 0))}</table>` : ''}
-      ${forWhom === 'family' && slice.params.households.families.estates ? `<label><input type="checkbox" data-ui="services" ${ui.opts.noServices ? '' : 'checked'}> ${t(S.ESTATE.bring)}</label><div class="hint">${t(S.ESTATE.hint)}</div>` : ''}`;
+      ${forWhom === 'family' && slice.params.households.families.estates ? `<label title="${esc(t(S.ESTATE.hint))}"><input type="checkbox" data-ui="services" ${ui.opts.noServices ? '' : 'checked'}> ${t(S.ESTATE.bring)}</label><div class="hint">${t(S.ESTATE.hint)}</div>` : ''}`;
     body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}${homes}
       ${park ? `<div class="hint">${t(S.PARK.notes)}</div>` : `<div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>`}
