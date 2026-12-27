@@ -192,20 +192,20 @@ export function clearedRoofs(slice: Slice): Set<number> {
 
 // Village plots carry about 1.6 floors when the game starts.
 const OPENING_FLOORS = 1.65, ALL_REBUILT = 5, MOST_FLOORS = 8;
-const VITALITY_CAP_M2 = 4_000_000;
+/** Shop floor at which the market's facelift is as far along as it gets. A drawing choice, not a recorded figure. */
+const FULL_REFIT_SHOP_M2 = 1_600_000;
 
 /**
- * Pure commercial vitality (0..1) from completed shop & office floor area across the city.
+ * How far shopping has grown (0..1), from the city's completed shop floor. Offices don't count: a market street follows trade.
  * Reads completed physical floor only (`!building && m2 > 0`); never reads calendar dates,
  * planned zone uses, or village floor ratios.
  */
 export function marketVitality(s: GameState): number {
-  let commercialM2 = 0;
+  let shopM2 = 0;
   for (const r of s.floor ?? []) {
-    if (!r.building && r.m2 > 0 && (r.use === 'shop' || r.use === 'office')) commercialM2 += r.m2;
+    if (!r.building && r.m2 > 0 && r.use === 'shop') shopM2 += r.m2;
   }
-  if (commercialM2 <= 0) return 0;
-  return Math.min(1, Math.sqrt(commercialM2 / VITALITY_CAP_M2));
+  return Math.min(1, shopM2 / FULL_REFIT_SHOP_M2);
 }
 
 function marketSample(id: string): number {

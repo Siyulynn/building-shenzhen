@@ -79,19 +79,21 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
       roofing.add(roof, x, floor + h - .05, z, w + .2, rise, Math.max(1, d - .15), p.yaw);
       ends.add(wall, x, floor + h - .06, z, w, rise * .95, Math.max(1, d - .25), p.yaw);
       const parapetH = Math.min(rise * .88, 1.55), frontZ = d / 2 - .06;
-      trim.add(wall, x - s * frontZ, floor + h - .08, z + c * frontZ, w + .14, parapetH, .34, p.yaw);
-      trim.add('#e2ddd3', x - s * (frontZ + .04), floor + h - .08 + parapetH, z + c * (frontZ + .04), w + .28, .18, .44, p.yaw);
-      if (!far) {
-        trim.add(fascia, x - s * (d / 2 + .06), floor + h - .14, z + c * (d / 2 + .06), w + .08, .28, .15, p.yaw);
+      // From behind, only the rough back of the parapet shows over the roof. Keep it as quiet as the tiles.
+      const seen = c * eye[2] - s * eye[0] > 0;
+      trim.add(seen ? wall : roof, x - s * frontZ, floor + h - .08, z + c * frontZ, w + .06, seen ? parapetH : parapetH * .6, .34, p.yaw);
+      if (!far && seen) {
+        trim.add(fascia, x - s * (d / 2 + .06), floor + h - .3, z + c * (d / 2 + .06), w * .94, .62, .15, p.yaw);
       }
     } else {
       roofing.add(roof, x, floor + h - .05, z, w + .5, rise, d + .8, p.yaw);
       ends.add(wall, x, floor + h - .06, z, w, rise * .95, d, p.yaw);
+      // A lime ridge line separates one packed roof from the next.
+      if (!far && p.market) trim.add(p.refit ? '#b9b5aa' : '#8f897e', x, floor + h + rise - .16, z, w + .3, .26, .42, p.yaw);
       if (!far && p.refit === 'facade') {
         if (p.market) {
-          trim.add('#98968f', x, floor + h + rise - .08, z, w + .22, .14, .22, p.yaw);
           if (p.arcade || p.streetShop) {
-            trim.add(fascia, x - s * (d / 2 + .05), floor + h - .16, z + c * (d / 2 + .05), w + .08, .24, .14, p.yaw);
+            trim.add(fascia, x - s * (d / 2 + .05), floor + h - .3, z + c * (d / 2 + .05), w * .94, .42, .14, p.yaw);
           }
         } else {
           trim.add('#e2ddd2', x - s * (d / 2 + .04), floor + h - .16, z + c * (d / 2 + .04), w + .1, .2, .12, p.yaw);

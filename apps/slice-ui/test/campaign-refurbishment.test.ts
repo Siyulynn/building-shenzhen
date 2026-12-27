@@ -50,8 +50,15 @@ describe('Phase B1 dynamic Dongmen and autonomous village refurbishment', () => 
       expect(v).toBeGreaterThanOrEqual(prevVitality);
       prevVitality = v;
     }
-    expect(marketVitality(checkpoints[0]!.sc.state)).toBeGreaterThan(0.15);
-    expect(marketVitality(checkpoints[3]!.sc.state)).toBeGreaterThan(0.9);
+    // Most of the change belongs after 1987, close to the 1990 host building.
+    const vitality = checkpoints.map(c => marketVitality(c.sc.state));
+    expect(vitality[0]!).toBeGreaterThan(0.05);
+    expect(vitality[1]!).toBeLessThan(vitality[3]! / 2);
+    expect(vitality[3]!).toBeGreaterThan(0.85);
+
+    // Offices alone never change a shopping street.
+    const { state } = checkpoints[3]!.sc;
+    expect(marketVitality({ ...state, floor: state.floor!.filter(r => r.use !== 'shop') })).toBe(0);
 
     // Check 1992 Dongmen around Guanghua Building.
     const late = checkpoints[3]!.sc;
