@@ -5,6 +5,7 @@ import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
 import { storey } from './campaign-houses.js';
 import { schoolBlocks } from './campaign-model.js';
+import { SITE } from './campaign-rooftops.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
 import { civicPlaces } from './civic-scenery.js';
@@ -17,7 +18,7 @@ import { noise } from './town-ground.js';
 // Buildings and trees beyond the board (docs/design/systems/campaign-3d.md §4). They are the board's own plots, houses
 // and trees at the same places, with less on them. Nothing here casts a shadow, answers a click or moves.
 
-/** One upright box: middle, turn, footprint and height. `pad` is only the ground a building will stand on, `frame` that ground with its two end walls up. */
+/** One upright box: middle, turn, footprint and height. `pad` is only the ground a building will stand on, `frame` an unfinished building, never merged with finished ones. */
 export interface Mass { x: number; z: number; yaw: number; w: number; d: number; from: number; h: number; wall: string; roof: string; pad?: true; frame?: true }
 export interface Crown { x: number; z: number; radius: number }
 
@@ -42,8 +43,8 @@ function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   }
   const layout = fabricLayout(p.id), c = Math.cos(yaw), s = Math.sin(yaw), u = p.width * layout.x, v = p.depth * layout.z;
   const at = { x: px + c * u - s * v, z: pz + s * u + c * v, yaw, from: 0, w: p.width * layout.w, d: p.depth * layout.d };
-  if (p.stage === 'yard') return [{ ...at, h: .24, wall: '#928977', roof: '#928977', pad: true }];
-  if (p.stage === 'frame') return [{ ...at, h: p.height * .84, wall: '#b5a68e', roof: '#928977', frame: true }];
+  if (p.stage === 'yard') return [{ ...at, h: .24, wall: SITE.slab, roof: SITE.slab, pad: true }];
+  if (p.stage === 'frame') return [{ ...at, h: p.height * .84, wall: SITE.column, roof: SITE.slab, frame: true }];
   const flat = p.roof === 'terrace';
   // A pitched roof stands as a flat one at half its rise.
   return [{ ...at, h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
@@ -137,18 +138,9 @@ export class Standing {
     const corners = [at(-a, -b), at(a, -b), at(a, b), at(-a, b)], ground = corners.map(p => surface(...p));
     const level = (surface(m.x, m.z) + Math.max(...ground)) / 2, top = level + m.from + m.h;
     const low = m.from ? level + m.from : Math.min(...ground) - .3;
-    const up = corners.map(([x, z], i) => [x, m.frame ? ground[i]! + .3 : top, z] as const);
+    const up = corners.map(([x, z]) => [x, top, z] as const);
     this.quad(m.roof, 1, [0, 1, 0], up[3]!, up[2]!, up[1]!, up[0]!);
     if (m.pad) return;
-    if (m.frame) {
-      // The two end walls, each from the side the camera sees.
-      const turn = c * eye[0] + s * eye[2] > 0 ? 1 : -1;
-      for (const [p, q] of [[corners[1]!, corners[2]!], [corners[0]!, corners[3]!]] as const) {
-        const [f, g] = turn > 0 ? [p, q] : [q, p];
-        this.quad(m.wall, 1, [turn * c, 0, turn * s], [g[0], low, g[1]], [f[0], low, f[1]], [f[0], top, f[1]], [g[0], top, g[1]]);
-      }
-      return;
-    }
     for (let i = 0; i < 4; i++) {
       const p = corners[i]!, q = corners[(i + 1) % 4]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l;

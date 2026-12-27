@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { ResolvedArchitecture } from '../campaign-architecture.js';
+import { pouredFloors, ROOF_TONES, rooftop, SITE } from '../campaign-rooftops.js';
 import { fabricLayout, type FabricPlot } from './fabric.js';
 
 // Rendered plaster, weathered tile/sheet, painted wood or canvas.
@@ -57,7 +58,7 @@ class Batch {
 
 export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
   plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
-  styleOf?: (p: P) => ResolvedArchitecture | undefined,
+  styleOf?: (p: P) => ResolvedArchitecture | undefined, marked: (p: P) => boolean = () => false,
 ): T.Group {
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
   for (const p of plots) {
@@ -93,18 +94,22 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         box(j === 2 ? wood : '#b79164', x, 0.14 + j * 0.18, D * 0.35, w * 0.61, 0.16, 0.92);
         box('#ae7357', court, 0.26, z + j * 0.89, 1.23, 0.42 + j * 0.14, 0.76);
       }
-      for (const sign of [-1, 1]) {
-        const sx = x + sign * (w / 2 - 0.14);
-        const rise = stage === 'frame' ? h * 0.83 : 0.56;
-        for (const dz of [-1, 0, 1]) {
-          box('#b5a68e', sx, rise / 2 + 0.2, z + dz * (d / 2 - 0.14), 0.28, rise, 0.28);
-        }
-        if (stage === 'frame') {
-          box(wood, sx, rise, z, 0.22, 0.26, d);
-          box(wood, x, rise, z + sign * (d / 2 - 0.14), w, 0.28, 0.22);
-          box('#b58165', sx, 0.78, z - d * 0.18, 0.24, 1.1, d * 0.62);
-        }
+      box(SITE.earth, 0, 0.06, 0, W * 0.96, 0.06, D * 0.96);
+      if (stage === 'yard') {
+        // Pegged ground slab with starter bars where the columns will stand.
+        box(SITE.slab, x, 0.2, z, w * 0.84, 0.3, d * 0.84);
+        for (const a of [-0.38, 0, 0.38]) for (const b of [-0.36, 0.36]) box(SITE.column, x + a * w, 0.7, z + b * d, 0.4, 0.8, 0.4);
+        continue;
       }
+      const poured = pouredFloors(h), up = poured[poured.length - 1]!;
+      box(SITE.slab, x, 0.2, z, w, 0.3, d);
+      for (const y of poured) box(SITE.slab, x, y, z, w, 0.34, d);
+      for (const a of [-0.46, 0, 0.46]) for (const b of [-0.44, 0.44]) box(SITE.column, x + a * w, up / 2, z + b * d, 0.5, up, 0.5);
+      // The brick infill starts from the ground, behind a bamboo scaffold on the street side.
+      box(SITE.brick, x, Math.min(poured[0]!, 3) / 2, z - d * 0.4, w * 0.9, Math.min(poured[0]!, 3), 0.24);
+      const poles = Math.max(3, Math.round(w / 3)), face = front + 0.9;
+      for (let j = 0; j <= poles; j++) box(SITE.bamboo, x + w * (j / poles - 0.5), (up + 1.4) / 2, face, 0.14, up + 1.4, 0.14);
+      for (const y of [...poured, up + 1]) box(SITE.bamboo, x, y, face, w + 0.8, 0.14, 0.16);
       continue;
     }
 
@@ -158,9 +163,13 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         box(wall, x, h + 0.31, z + sign * d / 2, w, 0.4, 0.16);
         box(wall, x + sign * w / 2, h + 0.31, z, 0.16, 0.4, d);
       }
-      box(wall, x - side * w * 0.25, h + 1.05, z - d * 0.24, 2, 2, 2.2);
-      box(tile, x - side * w * 0.25, h + 2.1, z - d * 0.24, 2.24, 0.17, 2.47);
-      drum('#788582', x + side * w * 0.23, h + 0.75, z - d * 0.25, 0.78, 1.3, 0.78);
+      const pieces = rooftop(p.id, arch?.familyId ?? 'generic_shell', w, d, h, marked(p));
+      for (const r of pieces) {
+        const y = h + 0.12 + r.h / 2;
+        if (r.part === 'tank') drum(ROOF_TONES.tank, x + r.x, y, z + r.z, r.w / 2, r.h, r.d / 2);
+        else box(r.part === 'vent' ? ROOF_TONES.vent : wall, x + r.x, y, z + r.z, r.w, r.h, r.d);
+        if (r.part === 'stair' || r.part === 'lift') box(tile, x + r.x, h + 0.2 + r.h, z + r.z, r.w + 0.24, 0.17, r.d + 0.24);
+      }
     } else if (roof === 'lean') {
       const rise = Math.min(1.6, d * 0.17);
       infill.add(base, wall, x, h, z, w, rise, d);

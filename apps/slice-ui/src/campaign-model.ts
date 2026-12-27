@@ -21,6 +21,7 @@ import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from '
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
 import { WallBatch } from './campaign-walls.js';
+import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
@@ -74,16 +75,34 @@ function plinth(kit: Kit, x: number, z: number, w: number, d: number, yaw: numbe
   return level;
 }
 
+/** Pieces smaller than this many pixels are left off the roof. */
+const ROOF_PX = 3.5;
+function roofPieces(kit: Kit, arch: ResolvedArchitecture, id: string, x: number, z: number, w: number, d: number, yaw: number,
+  top: number, scale: number, marked: boolean) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  for (const r of rooftop(id, arch.familyId, w, d, top, marked)) {
+    if (Math.max(r.w, r.d) * scale < ROOF_PX) continue;
+    const color = r.part === 'tank' || r.part === 'vent' ? ROOF_TONES[r.part] : arch.wall;
+    kit.box(color, x + c * r.x - s * r.z, top + .3 + r.h / 2, z + s * r.x + c * r.z, r.w, r.h, r.d, -yaw);
+  }
+}
+
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
-  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean) {
+  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
   const w = p.width * layout.w, d = p.depth * layout.d, h = p.height;
   if (p.stage === 'yard' || p.stage === 'frame') {
-    kit.box('#928977', x, .12, z, w, .24, d, -p.yaw);
-    if (p.stage === 'frame') for (const side of [-1, 1]) {
-      kit.box('#b5a68e', x + side * c * w / 2, h * .42, z + side * s * w / 2, .4, h * .84, d, -p.yaw);
+    // Graded ground, then the ground slab, then the floors poured so far on their columns.
+    kit.cap(SITE.earth, p.centre[0], .1, p.centre[1], p.width * .96, p.depth * .96, -p.yaw);
+    kit.box(SITE.slab, x, .2, z, w * (p.stage === 'yard' ? .84 : 1), .3, d * (p.stage === 'yard' ? .84 : 1), -p.yaw);
+    if (p.stage === 'yard') return;
+    const floors = pouredFloors(h), up = floors[floors.length - 1]!;
+    const shown = far ? floors.filter((_, i) => i === floors.length - 1 || i === Math.floor((floors.length - 1) / 2)) : floors;
+    for (const y of shown) kit.box(SITE.slab, x, y, z, w, .4, d, -p.yaw);
+    for (const a of far ? [-.46, .46] : [-.46, 0, .46]) for (const b of [-.44, .44]) {
+      kit.box(SITE.column, x + c * a * w - s * b * d, up / 2, z + s * a * w + c * b * d, .6, up, .6, -p.yaw);
     }
     return;
   }
@@ -116,6 +135,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
       if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw);
     }
+    roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked);
   } else {
     const a = w / 2 + .36, b = d / 2 + .35, lean = p.roof === 'lean';
     const ridge = lean ? -b : 0;
@@ -227,7 +247,7 @@ export const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#7
 export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
-function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number) {
+function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
   const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
     upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
@@ -270,11 +290,12 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
   const office = p.palette % 2 === 0, storeys = (h: number, most: number) => Math.min(most, Math.max(2, Math.round(h / arch.floorM)));
   shaft(p.width, p.depth, 0, p.height, arch.podiumWall, arch.glazing, storeys(p.height, 10), false,
     arch.podiumBandM, arch.stairBay, arch.bandMode, arch.parapetBreak);
-  if (!p.tower) return;
+  if (!p.tower) { roofPieces(kit, arch, p.id, x, z, p.width, p.depth, p.yaw, p.height, scale, marked); return; }
   const { width, depth, height } = p.tower;
   shaft(width, depth, p.height, height, office ? arch.towerWall : arch.wall, arch.towerGlazing,
     office ? 6 : storeys(height - p.height, 14), office, 0, arch.stairBay, office ? 'curtain' : arch.bandMode, false);
   if (height > 90) kit.box('#8c9494', x, height + 2.4, z, width * .5, 4, depth * .5, -p.yaw);
+  else roofPieces(kit, arch, p.id, x, z, width, depth, p.yaw, height, scale, false);
 }
 
 // Borrow the Economy drawer's area-level delivery signal, not individual connections.
@@ -687,14 +708,15 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const levels = new Map<LivePlot, number>();
   const styles = new Map<LivePlot, ResolvedArchitecture>();
   const far = lod.band === 'far', nearBand = lod.band === 'near';
+  const hosts = new Set(sc.structures.filter(s => s.hosted && s.built).map(s => s.cell));
   for (const p of plots) {
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
     const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
     levels.set(p, level);
     styles.set(p, arch);
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, wallBatch, p, arch, level);
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door);
+    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell));
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell));
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
@@ -704,7 +726,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
   return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p)), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell)));
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell)), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell)));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

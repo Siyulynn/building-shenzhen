@@ -168,3 +168,19 @@ Renderer `0c7863b`, Windows Chrome 159.0.8154.113, ANGLE AMD Radeon Graphics (0x
 | Wide 1988 | 1,403 / 15 / 12 | 1,329 / 15 / 11 |
 
 The wall program appeared in all three shaded views and none of the simple views. The elapsed difference includes the whole paint and browser variation. Do not read it as an isolated compile time or substitute these values for the SwiftShader gate.
+
+## B1 · Facelift, rooftops and building sites
+
+Linux host, Chromium with SwiftShader, City, 1280 × 720, seed 1, stationary toggles checked. Before is the branch joined with `main`, before these three changes. Warm times are medians of seven repaints. Every limit that applies passed.
+
+| View | Warm triangles before / after | Warm ms before / after |
+|---|---:|---:|
+| Overview | 130,754 / 130,842 | 292 / 291 |
+| Village | 102,166 / 101,904 | 209 / 214 |
+| Road | 36,096 / 36,096 | 144 / 148 |
+| Station | 56,184 / 57,632 | 154 / 162 |
+| Opening at 0.48 px/m | 171,860 / 172,138 | 332 / 362 |
+| Luohu 1988 | 126,266 / 126,870 | 280 / 300 |
+| Wide 1988 | 211,059 / 219,381 | 382 / 411 |
+
+Real graphics hardware was not checked for this step.
