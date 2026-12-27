@@ -2,13 +2,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   Rng, catchment, cloneState, createInitialState, createTickSteps, facilityGain, firstOption, loadGame, playQuarters, policyNamed, safetyPressure, saveGame,
-  scoreNeeds, serviceWays, travelDistances, validateParams, type GameState,
+  saveFromJson, scoreNeeds, serviceWays, travelDistances, validateParams, type GameState,
 } from '../src/index.js';
-import { content, fullSlice as slice } from './fixtures.js';
+import { content, fullSlice as slice, readRepo } from './fixtures.js';
 
 const P = slice.params, N = P.needs!, net = slice.tick.network;
 let s: GameState;
-beforeAll(() => { s = playQuarters(createInitialState(slice.init), new Rng(1), createTickSteps(P, slice.tick), policyNamed('historical_prologue', P, 1, slice.tick), 40).final; });
+/** The scripted city's own save of January 1992: a test further on checks that its stations are there. */
+beforeAll(() => { s = loadGame(saveFromJson((JSON.parse(readRepo('data/saves/shenzhen-1992-01-checkpoint.json')) as { sim: string }).sim)).state; });
 const bare = () => {
   const x = cloneState(s);
   x.structures = x.structures.filter((f) => f.facility !== 'police_station');
