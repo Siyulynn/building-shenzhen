@@ -17,6 +17,16 @@ Freeze the current Dongmen shades, counters, court furniture and yard stacks as 
 
 ## Selection contract
 
+### Dongmen pilot and autonomous rebuilding
+
+Shenzhenxu uses two paths in the same view. [Village floor intensity](../../../apps/slice-ui/src/views.ts) divides completed village floor by village footprint for each area. [Neighbouring houses](../../../apps/slice-ui/src/old-town.ts) use that signal to switch to a taller flat-roofed form on the same plot. [Other settlements](../../../apps/slice-ui/src/live-city.ts) use it in the settlement layout and rental form. Resolve those forms after growth. Zoning density alone cannot reproduce them.
+
+The traced market is the exception under [city building](city-building.md). Surviving main and secondary shop rows retain their original shells. Clearing and landmark occupation can still remove a house. Use the surviving objects directly for Part 3's frontage lookup. Select Part 5 finishes by trace ID, frontage type and dimensions. Losing room for an awning affects only the ground-floor projection. Rebuilding a neighbour does not reset an upper window. The illustrative paired openings and fascia colours carry no construction date. Interior houses, autonomous conversions and named kits keep their own treatments.
+
+The [market tests](../../../apps/slice-ui/test/campaign-market.test.ts) compare the opening with all four checkpoints and a synthetic increase in village intensity. Keep the separate [rebuilding tests](../../../apps/slice-ui/test/village-rebuilding.test.ts) for the surrounding houses. To allow the market itself to grow vertically in future, first define a simulation signal for the affected properties and amend the survival rule. An area average alone cannot identify a rebuilt shop.
+
+### Profile data
+
 Keep profiles in versioned renderer content. Implement a pure resolver beside `live-city.ts`, shared by detailed and distant drawing. No new simulation fields. The following records describe renderer inputs and outputs only.
 
 | Record | Required contents |

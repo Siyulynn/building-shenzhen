@@ -18,6 +18,12 @@ const server = await createServer({
       });
     },
     transform(code, id) {
+      if (id.endsWith('/src/campaign-model.ts')) {
+        // Suppress only the hosted sign geometry. Leave its host, reservation,
+        // clearance checks and place directory untouched.
+        return inject(code, 'for (const l of sites) {', `for (const l of sites) {
+          if (window.hideShopSigns && l.kit === 'guanghua-shop-signs') continue;`);
+      }
       if (!id.endsWith('/src/campaign-three.ts')) return;
       code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
         const started = performance.now();
