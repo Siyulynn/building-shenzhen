@@ -158,7 +158,7 @@ Each line can be expanded by tax. Citywide (全市) and municipal-level (市级)
 
 | Baseline | Obligation |
 |---|---|
-| Municipal administration | `per_resident.admin × resident pop`, or the city officials' pay and offices where `fiscal.officials` is set ([public-servants](public-servants.md) §2) |
+| Municipal administration | `per_resident.admin × resident pop`. It pays the city officials and runs their offices ([public-servants](public-servants.md) §2) |
 | Basic public security | `per_present.police × present pop` (the actually-present count) |
 | Compulsory schooling for eligible children | `per_pupil × eligible children`. Eligibility is set by the era's rules: hukou children always, non-hukou children only once a policy extends it |
 | Basic sanitation and street cleaning | `per_m2_built × built floor space` |

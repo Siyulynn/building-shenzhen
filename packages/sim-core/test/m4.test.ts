@@ -10,7 +10,7 @@ import {
   ACCOUNTS, DEFICIT_CARD, LOAN_CARD, Rng, createFirm, createTickSteps, debtServiceAt, fiscalViews, firstOption,
   isLive, loadGame, obligationDue, parseYM, previewOffer, principalOutstanding, replay, runMonths, saveFromJson, saveGame, saveToJson,
   sizeOffer, step, validateParams, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent, type SliceParams,
-  type TickStep, addObligation, adminPerResident, baselineDue, compileBuildable, compileFiscal, compileInvestors, moneyForProjects, runQuarter,
+  type TickStep, addObligation, baselineDue, compileBuildable, compileFiscal, compileInvestors, moneyForProjects, runQuarter,
 } from '../src/index.js';
 import { cohortCrew } from '../src/systems/projects.js';
 import { ROOT, areasJson, buildable, content, fiscal, initial, investors, params, precedents } from './fixtures.js';
@@ -19,10 +19,8 @@ import { checkInvariants, checkLedger } from './invariants.js';
 const HK = 'investor.hk_processing', SOE = 'investor.inland_state_unit';
 const BUILD = params.investors.archetypes[HK]!.build_months;
 /** Params with some fiscal fields replaced. */
-// these cases isolate money rules, so they keep the flat administration line; families.test.ts covers the officials who replace it
-const { officials: _officials, ...FLAT } = params.fiscal;
 const withFiscal = (f: Partial<SliceParams['fiscal']>, extra: Partial<SliceParams> = {}) =>
-  validateParams({ ...params, ...extra, fiscal: { ...FLAT, ...f } });
+  validateParams({ ...params, ...extra, fiscal: { ...params.fiscal, ...f } });
 const stepsFor = (p: SliceParams = params, more: { investors?: boolean } = {}) =>
   createTickSteps(p, { precedents, buildable, fiscal, ...(more.investors ? { investors } : {}) });
 const STEPS = stepsFor();
@@ -421,9 +419,9 @@ describe('M4: the preview', () => {
     const F = P.fiscal;
     expect(zone!.fiscal).toEqual({ cashThisQuarter: 0,
       retainedTaxPerYear: Math.round(zone!.perYear.valueAdded * 0.1 * F.collection_efficiency),
-      newObligationsPerYear: Math.round(12 * (100 * (adminPerResident(s, P) + F.police_per_present_month)
+      newObligationsPerYear: Math.round(12 * (100 * (F.admin_per_resident_month + F.police_per_present_month)
         + (zone!.floorM2 + zone!.dormM2) * F.sanitation_per_m2_month)) });
-    expect(prem!.fiscal!.newObligationsPerYear).toBe(Math.round(12 * 100 * (adminPerResident(s, P) + F.police_per_present_month)));
+    expect(prem!.fiscal!.newObligationsPerYear).toBe(Math.round(12 * 100 * (F.admin_per_resident_month + F.police_per_present_month)));
     expect(previewOffer(s, card, P, { investors }).sites[0]!.fiscal).toBeUndefined();
     // land-use fees under the contracting regime, once the land rules are in force
     const later = { ...s, date: parseYM('1982-01'), fiscal: { ...s.fiscal, regime: 'regime.contracting_1980s' } };

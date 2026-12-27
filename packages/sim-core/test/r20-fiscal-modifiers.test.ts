@@ -30,7 +30,7 @@ function oneMonth(s0: GameState, p: SliceParams, seed = 1) {
 // A clean baseline: only the county's 100,000/month obligation is cuttable, and no other general revenue is expected.
 const baseFiscal = {
   county_base_obligations_per_month: 100_000,
-  admin_per_resident_month: 0, officials: { per_resident: 0, office_month: 0 }, police_per_present_month: 0, sanitation_per_m2_month: 0,
+  admin_per_resident_month: 0, police_per_present_month: 0, sanitation_per_m2_month: 0,
   provincial_base_grant_per_year: 0, county_base_revenue_per_month: 0,
 };
 

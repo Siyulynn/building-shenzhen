@@ -4,7 +4,7 @@
   "quarters": 21,
   "content": {
     "areas_sha256": "e942da5e364f94170c471d22a5432ecddc26c33e2cdb5d802695cd613b198ed1",
-    "params_sha256": "d7e816c47746df36b4224ba1ab0e393c8e8503ac39a6e06965d8ff6f8c4870da",
+    "params_sha256": "0c89aeb9d84aee751b585fd3c8d43439085369daa629eade8595c9000bbff2a9",
     "precedents_sha256": "d54f17661a4348d98d655754b9e42dea47173e09d8f6d19566de79d2094104f4",
     "investors_sha256": "adc3094d4f690a30c2fb3f684ea30e2695beb29e9c7cf9c1932ec44e967e97ae",
     "landcover_sha256": "af2f886375f948d1bf60cf45cbdf6e926127c84e810879c67faed29ca6e98631",
@@ -20,38 +20,38 @@
   "years": [
     {
       "at": "1979-12",
-      "residents": 31553,
-      "registered": 31214,
+      "residents": 31564,
+      "registered": 31224,
       "presentNonlocal": 320,
       "migrants": 320,
       "firmJobs": 0,
-      "gdp": 40439768,
+      "gdp": 40440728,
       "exports": 0,
       "revenue": 3425858,
-      "obligationsPaid": 1884020,
+      "obligationsPaid": 1999837,
       "projectSpend": 2308000,
-      "electricityKwhYear": 14947344,
+      "electricityKwhYear": 14948304,
       "gdpSector": {
-        "primary": 788271,
+        "primary": 788270,
         "secondary": 899648,
-        "tertiary": 1953277,
+        "tertiary": 1953236,
         "construction": 342311
       },
       "gdpSectorYear": {
-        "primary": 8872222,
-        "secondary": 9710941,
-        "tertiary": 21856605,
-        "construction": 3437559
+        "primary": 8872275,
+        "secondary": 9711228,
+        "tertiary": 21857225,
+        "construction": 3437829
       },
       "population": {
-        "registered": 31214,
+        "registered": 31224,
         "temporary": {
           "migrantConstruction": 130,
           "migrantFactory": 190,
           "other": 20,
           "total": 340
         },
-        "totalPresent": 31554
+        "totalPresent": 31564
       },
       "foreignValueAddedShare": 0,
       "foreignCapitalUsdYear": 432000,
@@ -64,9 +64,9 @@
       "forexEarnedUsdYear": 0,
       "forexUsd": 50000,
       "bankShareYear": 0,
-      "wageMonth": 69.1283,
+      "wageMonth": 69.1286,
       "shedBeds": 169,
-      "reserve": 1226838,
+      "reserve": 1148521,
       "debt": 3000000,
       "arrears": 0,
       "scrutiny": 16.7238,
@@ -74,219 +74,219 @@
     },
     {
       "at": "1980-12",
-      "residents": 32498,
-      "registered": 31591,
-      "presentNonlocal": 2698,
-      "migrants": 2698,
+      "residents": 32499,
+      "registered": 31583,
+      "presentNonlocal": 2760,
+      "migrants": 2760,
       "firmJobs": 1503,
-      "gdp": 50542049,
-      "exports": 3455637,
-      "revenue": 3493636,
-      "obligationsPaid": 2360726,
+      "gdp": 50537521,
+      "exports": 3443655,
+      "revenue": 3493450,
+      "obligationsPaid": 2469747,
       "projectSpend": 713500,
-      "electricityKwhYear": 17928057,
+      "electricityKwhYear": 17935401,
       "gdpSector": {
-        "primary": 908263,
-        "secondary": 1591723,
-        "tertiary": 2307096,
-        "construction": 585895
+        "primary": 908318,
+        "secondary": 1591944,
+        "tertiary": 2307760,
+        "construction": 585896
       },
       "gdpSectorYear": {
-        "primary": 10222821,
-        "secondary": 14786268,
-        "tertiary": 25532959,
-        "construction": 5486561
+        "primary": 10223085,
+        "secondary": 14780321,
+        "tertiary": 25534114,
+        "construction": 5486941
       },
       "population": {
-        "registered": 31591,
+        "registered": 31583,
         "temporary": {
-          "migrantConstruction": 823,
-          "migrantFactory": 1875,
+          "migrantConstruction": 825,
+          "migrantFactory": 1935,
           "other": 20,
-          "total": 2718
+          "total": 2780
         },
-        "totalPresent": 34309
+        "totalPresent": 34363
       },
       "foreignValueAddedShare": 0.8524,
       "foreignCapitalUsdYear": 3377733,
       "landRevenueYear": 0,
       "landShare": 0,
       "debtToRevenue": 0.8587,
-      "customsYear": 9261,
-      "customsShare": 0.0027,
+      "customsYear": 9229,
+      "customsShare": 0.0026,
       "importsUsdYear": 0,
-      "forexEarnedUsdYear": 230376,
-      "forexUsd": 260376,
+      "forexEarnedUsdYear": 229577,
+      "forexUsd": 259577,
       "bankShareYear": 0,
-      "wageMonth": 79.9832,
-      "shedBeds": 761,
-      "reserve": 2359748,
+      "wageMonth": 80.0218,
+      "shedBeds": 762,
+      "reserve": 2172224,
       "debt": 3000000,
       "arrears": 0,
-      "scrutiny": 14.7219,
+      "scrutiny": 14.7225,
       "illegalShare": 0
     },
     {
       "at": "1981-12",
-      "residents": 36732,
-      "registered": 31985,
-      "presentNonlocal": 10378,
-      "migrants": 10378,
+      "residents": 36734,
+      "registered": 31975,
+      "presentNonlocal": 10390,
+      "migrants": 10390,
       "firmJobs": 7398,
-      "gdp": 74165748,
-      "exports": 18572202,
-      "revenue": 3768977,
-      "obligationsPaid": 3220582,
+      "gdp": 74175534,
+      "exports": 18551047,
+      "revenue": 3768590,
+      "obligationsPaid": 3326779,
       "projectSpend": 1868933,
-      "electricityKwhYear": 29152882,
+      "electricityKwhYear": 29160274,
       "gdpSector": {
-        "primary": 1046332,
-        "secondary": 3803763,
-        "tertiary": 3118220,
-        "construction": 955228
+        "primary": 1046415,
+        "secondary": 3802628,
+        "tertiary": 3119911,
+        "construction": 955605
       },
       "gdpSectorYear": {
-        "primary": 11775094,
-        "secondary": 30342121,
-        "tertiary": 32048533,
-        "construction": 8696685
+        "primary": 11776057,
+        "secondary": 30339316,
+        "tertiary": 32060161,
+        "construction": 8702112
       },
       "population": {
-        "registered": 31985,
+        "registered": 31975,
         "temporary": {
-          "migrantConstruction": 1866,
-          "migrantFactory": 8512,
+          "migrantConstruction": 1856,
+          "migrantFactory": 8534,
           "other": 20,
-          "total": 10398
+          "total": 10410
         },
-        "totalPresent": 42383
+        "totalPresent": 42385
       },
       "foreignValueAddedShare": 0.9217,
       "foreignCapitalUsdYear": 5732133,
       "landRevenueYear": 0,
       "landShare": 0,
-      "debtToRevenue": 0.9756,
-      "customsYear": 49808,
+      "debtToRevenue": 0.9881,
+      "customsYear": 49753,
       "customsShare": 0.0132,
       "importsUsdYear": 0,
-      "forexEarnedUsdYear": 1238146,
-      "forexUsd": 1478522,
-      "bankShareYear": 0.5763,
-      "wageMonth": 95.3784,
-      "shedBeds": 1407,
-      "reserve": 2709830,
-      "debt": 3677120,
+      "forexEarnedUsdYear": 1236737,
+      "forexUsd": 1476314,
+      "bankShareYear": 0.6013,
+      "wageMonth": 95.4039,
+      "shedBeds": 1408,
+      "reserve": 2424902,
+      "debt": 3723800,
       "arrears": 0,
-      "scrutiny": 12.1376,
-      "illegalShare": 0.0039
+      "scrutiny": 12.1456,
+      "illegalShare": 0.004
     },
     {
       "at": "1982-12",
-      "residents": 48303,
-      "registered": 32397,
-      "presentNonlocal": 22951,
-      "migrants": 22951,
-      "firmJobs": 15573,
-      "gdp": 128750243,
-      "exports": 55732306,
-      "revenue": 4456957,
-      "obligationsPaid": 3754959,
+      "residents": 48271,
+      "registered": 32375,
+      "presentNonlocal": 23951,
+      "migrants": 23951,
+      "firmJobs": 15693,
+      "gdp": 127804021,
+      "exports": 54932480,
+      "revenue": 4445155,
+      "obligationsPaid": 3827150,
       "projectSpend": 2350167,
-      "electricityKwhYear": 44943641,
+      "electricityKwhYear": 44648117,
       "gdpSector": {
-        "primary": 1250601,
-        "secondary": 8001523,
-        "tertiary": 4520231,
-        "construction": 1758412
+        "primary": 1250675,
+        "secondary": 7941674,
+        "tertiary": 4414732,
+        "construction": 1745531
       },
       "gdpSectorYear": {
-        "primary": 13724717,
-        "secondary": 69783728,
-        "tertiary": 45241798,
-        "construction": 14335232
+        "primary": 13725713,
+        "secondary": 69020635,
+        "tertiary": 45057672,
+        "construction": 14227857
       },
       "population": {
-        "registered": 32397,
+        "registered": 32375,
         "temporary": {
-          "migrantConstruction": 3283,
-          "migrantFactory": 19668,
+          "migrantConstruction": 3251,
+          "migrantFactory": 20700,
           "other": 20,
-          "total": 22971
+          "total": 23971
         },
-        "totalPresent": 55368
+        "totalPresent": 56346
       },
-      "foreignValueAddedShare": 0.9375,
+      "foreignValueAddedShare": 0.936,
       "foreignCapitalUsdYear": 7146933,
       "landRevenueYear": 2947251,
-      "landShare": 0.3981,
-      "debtToRevenue": 0.9261,
-      "customsYear": 149762,
-      "customsShare": 0.0336,
+      "landShare": 0.3987,
+      "debtToRevenue": 0.8112,
+      "customsYear": 147590,
+      "customsShare": 0.0332,
       "importsUsdYear": 0,
-      "forexEarnedUsdYear": 3715486,
-      "forexUsd": 5174008,
-      "bankShareYear": 0.4553,
-      "wageMonth": 115.2652,
-      "shedBeds": 2686,
-      "reserve": 3411828,
-      "debt": 4127373,
+      "forexEarnedUsdYear": 3662164,
+      "forexUsd": 5118478,
+      "bankShareYear": 0.2153,
+      "wageMonth": 115.027,
+      "shedBeds": 2636,
+      "reserve": 2906851,
+      "debt": 3605815,
       "arrears": 0,
-      "scrutiny": 28.9875,
-      "illegalShare": 0.0916
+      "scrutiny": 28.8249,
+      "illegalShare": 0.0917
     },
     {
       "at": "1983-12",
-      "residents": 62908,
-      "registered": 32811,
-      "presentNonlocal": 35136,
-      "migrants": 35136,
+      "residents": 63514,
+      "registered": 32765,
+      "presentNonlocal": 33885,
+      "migrants": 33885,
       "firmJobs": 26103,
-      "gdp": 222808773,
-      "exports": 108390961,
-      "revenue": 4756244,
-      "obligationsPaid": 4962751,
+      "gdp": 222297011,
+      "exports": 108105213,
+      "revenue": 4750916,
+      "obligationsPaid": 4960148,
       "projectSpend": 372800,
-      "electricityKwhYear": 62579167,
+      "electricityKwhYear": 62678440,
       "gdpSector": {
-        "primary": 1494950,
-        "secondary": 13986303,
-        "tertiary": 6405036,
-        "construction": 1775428
+        "primary": 1495015,
+        "secondary": 13903686,
+        "tertiary": 6426779,
+        "construction": 1796948
       },
       "gdpSectorYear": {
-        "primary": 16700436,
-        "secondary": 139126565,
-        "tertiary": 66981773,
-        "construction": 20701648
+        "primary": 16701319,
+        "secondary": 138588884,
+        "tertiary": 67006808,
+        "construction": 20866275
       },
       "population": {
-        "registered": 32811,
+        "registered": 32765,
         "temporary": {
-          "migrantConstruction": 2797,
-          "migrantFactory": 32339,
+          "migrantConstruction": 2831,
+          "migrantFactory": 31054,
           "other": 20,
-          "total": 35156
+          "total": 33905
         },
-        "totalPresent": 67967
+        "totalPresent": 66670
       },
       "foreignValueAddedShare": 0.942,
       "foreignCapitalUsdYear": 5472000,
-      "landRevenueYear": 4566716,
-      "landShare": 0.4898,
-      "debtToRevenue": 0.7443,
-      "customsYear": 291422,
-      "customsShare": 0.0613,
+      "landRevenueYear": 4577031,
+      "landShare": 0.4907,
+      "debtToRevenue": 0.6613,
+      "customsYear": 290653,
+      "customsShare": 0.0612,
       "importsUsdYear": 0,
-      "forexEarnedUsdYear": 7226063,
-      "forexUsd": 12380071,
-      "bankShareYear": 0.7347,
-      "wageMonth": 137.5961,
-      "shedBeds": 2162,
-      "reserve": 3205321,
-      "debt": 3539953,
+      "forexEarnedUsdYear": 7207013,
+      "forexUsd": 12305491,
+      "bankShareYear": 0.9408,
+      "wageMonth": 137.0162,
+      "shedBeds": 2196,
+      "reserve": 2697619,
+      "debt": 3141687,
       "arrears": 0,
-      "scrutiny": 29.1408,
-      "illegalShare": 0.2276
+      "scrutiny": 29.225,
+      "illegalShare": 0.2295
     }
   ],
   "checkpoints": [
@@ -295,20 +295,20 @@
       "at": "1980-01",
       "months": 12,
       "population": {
-        "registered": 31214,
-        "resident": 31553,
-        "present": 31554,
+        "registered": 31224,
+        "resident": 31564,
+        "present": 31564,
         "presentNonlocal": 320,
         "migrants": 320,
         "categories": {
-          "registered": 31214,
+          "registered": 31224,
           "temporary": {
             "migrantConstruction": 130,
             "migrantFactory": 190,
             "other": 20,
             "total": 340
           },
-          "totalPresent": 31554
+          "totalPresent": 31564
         }
       },
       "land": {
@@ -348,7 +348,7 @@
         "turnedAway": 0
       },
       "energy": {
-        "electricityKwhYear": 14947344
+        "electricityKwhYear": 14948304
       },
       "works": {
         "roadCells": 72,
@@ -357,13 +357,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 1226838,
-        "moneyForProjects": 1242720,
+        "reserve": 1148521,
+        "moneyForProjects": 1070059,
         "debtOutstanding": 3000000,
         "arrears": 0,
         "revenueYear": 3425858,
-        "spendingYear": 4192020,
-        "spendingOverRevenue": 1.223640909810039
+        "spendingYear": 4307837,
+        "spendingOverRevenue": 1.257447623339905
       }
     },
     {
@@ -371,20 +371,20 @@
       "at": "1980-07",
       "months": 18,
       "population": {
-        "registered": 31394,
-        "resident": 31731,
-        "present": 32340,
-        "presentNonlocal": 926,
-        "migrants": 926,
+        "registered": 31393,
+        "resident": 31729,
+        "present": 32349,
+        "presentNonlocal": 936,
+        "migrants": 936,
         "categories": {
-          "registered": 31394,
+          "registered": 31393,
           "temporary": {
             "migrantConstruction": 541,
-            "migrantFactory": 385,
+            "migrantFactory": 395,
             "other": 20,
-            "total": 946
+            "total": 956
           },
-          "totalPresent": 32340
+          "totalPresent": 32349
         }
       },
       "land": {
@@ -415,16 +415,16 @@
       "jobs": {
         "firmPosted": 480,
         "filled": 17390,
-        "vacancies": 0
+        "vacancies": 1
       },
       "housing": {
         "rentalBeds": 1112,
-        "rentalOccupants": 926,
-        "crowding": 0.8327338129496403,
+        "rentalOccupants": 936,
+        "crowding": 0.841726618705036,
         "turnedAway": 0
       },
       "energy": {
-        "electricityKwhYear": 16015680
+        "electricityKwhYear": 16016544
       },
       "works": {
         "roadCells": 77,
@@ -433,13 +433,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 1760843,
-        "moneyForProjects": 2300122,
+        "reserve": 1627062,
+        "moneyForProjects": 2119771,
         "debtOutstanding": 3000000,
         "arrears": 0,
-        "revenueYear": 3446762,
-        "spendingYear": 3761251,
-        "spendingOverRevenue": 1.0912418670044524
+        "revenueYear": 3446737,
+        "spendingYear": 3911924,
+        "spendingOverRevenue": 1.1349644605898275
       }
     },
     {
@@ -447,20 +447,20 @@
       "at": "1984-01",
       "months": 60,
       "population": {
-        "registered": 32811,
-        "resident": 62908,
-        "present": 67967,
-        "presentNonlocal": 35136,
-        "migrants": 35136,
+        "registered": 32765,
+        "resident": 63514,
+        "present": 66670,
+        "presentNonlocal": 33885,
+        "migrants": 33885,
         "categories": {
-          "registered": 32811,
+          "registered": 32765,
           "temporary": {
-            "migrantConstruction": 2797,
-            "migrantFactory": 32339,
+            "migrantConstruction": 2831,
+            "migrantFactory": 31054,
             "other": 20,
-            "total": 35156
+            "total": 33905
           },
-          "totalPresent": 67967
+          "totalPresent": 66670
         }
       },
       "land": {
@@ -486,21 +486,21 @@
         "commercialBuiltM2": 0,
         "commercialOccupiedM2": 0,
         "residentialM2": 36186,
-        "villageRentalM2": 88451
+        "villageRentalM2": 89412
       },
       "jobs": {
         "firmPosted": 26103,
-        "filled": 49610,
-        "vacancies": 1412
+        "filled": 49827,
+        "vacancies": 1243
       },
       "housing": {
-        "rentalBeds": 22030,
-        "rentalOccupants": 35136,
-        "crowding": 1.5949160236041762,
+        "rentalBeds": 22202,
+        "rentalOccupants": 33885,
+        "crowding": 1.526213854607693,
         "turnedAway": 0
       },
       "energy": {
-        "electricityKwhYear": 62579167
+        "electricityKwhYear": 62678440
       },
       "works": {
         "roadCells": 77,
@@ -509,13 +509,13 @@
         "facilities": 3
       },
       "fiscal": {
-        "reserve": 3205321,
-        "moneyForProjects": 6836848,
-        "debtOutstanding": 3539953,
+        "reserve": 2697619,
+        "moneyForProjects": 6038724,
+        "debtOutstanding": 3141687,
         "arrears": 0,
-        "revenueYear": 4756244,
-        "spendingYear": 5335551,
-        "spendingOverRevenue": 1.1217992600884228
+        "revenueYear": 4750916,
+        "spendingYear": 5332948,
+        "spendingOverRevenue": 1.1225094276556353
       }
     }
   ],
@@ -529,25 +529,25 @@
     {
       "index": 1,
       "at": "1980-12",
-      "score": 0.6532,
+      "score": 0.6526,
       "pass": true
     },
     {
       "index": 2,
       "at": "1981-12",
-      "score": 0.6925,
+      "score": 0.6922,
       "pass": true
     },
     {
       "index": 3,
       "at": "1982-12",
-      "score": 0.7292,
+      "score": 0.7248,
       "pass": true
     },
     {
       "index": 4,
       "at": "1983-12",
-      "score": 0.7976,
+      "score": 0.7965,
       "pass": true
     }
   ],
@@ -558,31 +558,31 @@
   },
   "verdict": {
     "growth": {
-      "residents": 1.9937,
-      "gdp": 5.5096
+      "residents": 2.0122,
+      "gdp": 5.4969
     },
     "ledger": {
-      "reserve": 3205321,
-      "debtOutstanding": 3539953,
+      "reserve": 2697619,
+      "debtOutstanding": 3141687,
       "arrears": 0
     },
     "lastReview": {
       "index": 4,
       "date": 23807,
       "lightweight": false,
-      "score": 0.7976,
+      "score": 0.7965,
       "pass": true,
       "caught": false,
       "items": [
         {
           "indicator": "exports_usd",
-          "value": 72260640,
-          "score": 0.7687
+          "value": 72070142,
+          "score": 0.7667
         },
         {
           "indicator": "forex_earned_usd",
-          "value": 7226063,
-          "score": 0.7687
+          "value": 7207013,
+          "score": 0.7667
         },
         {
           "indicator": "foreign_firm_jobs",
@@ -596,35 +596,35 @@
         },
         {
           "indicator": "order_check",
-          "value": 0.1138,
-          "score": 0.9655
+          "value": 0.1148,
+          "score": 0.9631
         },
         {
           "indicator": "city_mood",
-          "value": 0.5506,
-          "score": 0.502
+          "value": 0.5507,
+          "score": 0.5022
         }
       ]
     },
-    "scrutiny": 29.1408,
-    "illegalShare": 0.2276,
+    "scrutiny": 29.225,
+    "illegalShare": 0.2295,
     "fiscalTest": {
       "grantFactor": 0,
-      "revenuePerYear": 4040104,
-      "dueNext12": 4938647,
-      "balance": -898543,
-      "debtService": 1195163
+      "revenuePerYear": 4027536,
+      "dueNext12": 4857486,
+      "balance": -829950,
+      "debtService": 1063986
     },
     "forex": {
       "burnedUsd": 0,
-      "earnedUsd": 12410071,
-      "quotaUsd": 12380071
+      "earnedUsd": 12335491,
+      "quotaUsd": 12305491
     },
-    "bankShare": 0.4935,
+    "bankShare": 0.3146,
     "briefingLoan": 1400000,
-    "debtToRevenue": 0.7443,
-    "wageMonth": 138,
-    "shedBeds": 2162
+    "debtToRevenue": 0.6613,
+    "wageMonth": 137,
+    "shedBeds": 2196
   },
   "fired": [
     "event.first_project@1979-01",

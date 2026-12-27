@@ -4,7 +4,7 @@
   "quarters": 21,
   "content": {
     "areas_sha256": "e942da5e364f94170c471d22a5432ecddc26c33e2cdb5d802695cd613b198ed1",
-    "params_sha256": "d7e816c47746df36b4224ba1ab0e393c8e8503ac39a6e06965d8ff6f8c4870da",
+    "params_sha256": "0c89aeb9d84aee751b585fd3c8d43439085369daa629eade8595c9000bbff2a9",
     "precedents_sha256": "d54f17661a4348d98d655754b9e42dea47173e09d8f6d19566de79d2094104f4",
     "investors_sha256": "adc3094d4f690a30c2fb3f684ea30e2695beb29e9c7cf9c1932ec44e967e97ae",
     "landcover_sha256": "af2f886375f948d1bf60cf45cbdf6e926127c84e810879c67faed29ca6e98631",
@@ -28,7 +28,7 @@
       "gdp": 40014373,
       "exports": 299520,
       "revenue": 3431305,
-      "obligationsPaid": 1810712,
+      "obligationsPaid": 1922692,
       "projectSpend": 0,
       "electricityKwhYear": 14925720,
       "gdpSector": {
@@ -66,7 +66,7 @@
       "bankShareYear": 0,
       "wageMonth": 69.0741,
       "shedBeds": 0,
-      "reserve": 1920593,
+      "reserve": 1808613,
       "debt": 0,
       "arrears": 0,
       "scrutiny": 3.61,
@@ -82,7 +82,7 @@
       "gdp": 46384610,
       "exports": 680976,
       "revenue": 3441693,
-      "obligationsPaid": 1499750,
+      "obligationsPaid": 1589910,
       "projectSpend": 0,
       "electricityKwhYear": 15110703,
       "gdpSector": {
@@ -120,7 +120,7 @@
       "bankShareYear": 0,
       "wageMonth": 79.3139,
       "shedBeds": 0,
-      "reserve": 3862536,
+      "reserve": 3660396,
       "debt": 3000000,
       "arrears": 0,
       "scrutiny": 11.9507,
@@ -136,7 +136,7 @@
       "gdp": 53319674,
       "exports": 818338,
       "revenue": 3102514,
-      "obligationsPaid": 1550756,
+      "obligationsPaid": 1631723,
       "projectSpend": 0,
       "electricityKwhYear": 15134991,
       "gdpSector": {
@@ -174,7 +174,7 @@
       "bankShareYear": 0,
       "wageMonth": 90.8416,
       "shedBeds": 0,
-      "reserve": 5414294,
+      "reserve": 5131187,
       "debt": 3000000,
       "arrears": 0,
       "scrutiny": 16.4577,
@@ -249,13 +249,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 1920593,
-        "moneyForProjects": 1784328,
+        "reserve": 1808613,
+        "moneyForProjects": 1662884,
         "debtOutstanding": 0,
         "arrears": 0,
         "revenueYear": 3431305,
-        "spendingYear": 1810712,
-        "spendingOverRevenue": 0.5277035996508617
+        "spendingYear": 1922692,
+        "spendingOverRevenue": 0.5603384135190547
       }
     },
     {
@@ -325,13 +325,13 @@
         "facilities": 0
       },
       "fiscal": {
-        "reserve": 2932413,
-        "moneyForProjects": 5782407,
+        "reserve": 2776103,
+        "moneyForProjects": 5617031,
         "debtOutstanding": 3000000,
         "arrears": 0,
         "revenueYear": 3438604,
-        "spendingYear": 1669874,
-        "spendingOverRevenue": 0.4856255620013238
+        "spendingYear": 1768106,
+        "spendingOverRevenue": 0.5141929690071901
       }
     }
   ],

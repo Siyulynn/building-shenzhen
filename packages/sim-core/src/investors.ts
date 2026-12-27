@@ -11,7 +11,7 @@ import type { TickContext } from './step.js';
 import { createFirm, firmTerms, sizeOffer, type FirmOffer } from './systems/industry.js';
 import { cellsOfRuns } from './zones.js';
 import { tierShortfallM2, zoneBuiltM2 } from './floor.js';
-import { adminPerResident, landFeeRate, regimeOf, withdrawCofinanced, type FiscalContent } from './fiscal.js';
+import { landFeeRate, regimeOf, withdrawCofinanced, type FiscalContent } from './fiscal.js';
 import { withdrawCofinancedOrder } from './orders.js';
 import { modifierFactor } from './modifiers.js';
 import { CELL_M2, netLand, sumLand } from './land.js';
@@ -345,7 +345,7 @@ export function previewOffer(s: GameState, card: CardInstance, p: SliceParams, c
       cashThisQuarter: Math.round(fees(0) + fees(1) + fees(2)),
       retainedTaxPerYear: Math.round(perYear.valueAdded * regime.tax.value_added_rate[o.ownership] * F.collection_efficiency
         * regime.tax.local_share),
-      newObligationsPerYear: Math.round(12 * (o.jobs * (adminPerResident(s, p) + F.police_per_present_month)
+      newObligationsPerYear: Math.round(12 * (o.jobs * (F.admin_per_resident_month + F.police_per_present_month)
         + builtM2 * F.sanitation_per_m2_month)),
     } };
   };

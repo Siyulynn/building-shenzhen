@@ -521,7 +521,7 @@ export const T = {
   statePostsTitle: l('国营岗位由谁发工资', 'Who pays for the state jobs'),
   postsOfficials: l('市政府机关（市财政）', 'City officials (the city)'), postsServices: l('学校、医院等公共服务（市财政）', 'Schools, clinics and other services (the city)'),
   postsOrganisations: l('迁入的国营单位（自付）', 'State organisations that moved in (themselves)'), postsOther: l('国营商店、银行、邮电等（自付）', 'State shops, banks, post and the like (themselves)'),
-  statePostsHint: l('机关干部随常住人口增加，工资和办公费计入“基本支出”。', 'Officials grow with settled residents. Their pay and offices are part of Baseline spending.'),
+  statePostsHint: l('机关干部随常住人口增加，工资和办公费已包含在“基本支出”中。', 'Officials grow with settled residents. Baseline spending already covers their pay and offices.'),
   jobs: l('岗位（已填/总数）', 'Jobs (filled / posted)'), utilities: l('富余容量', 'Spare capacity'),
   power: l('电力（千瓦）', 'Power (kW)'), water: l('供水（吨/日）', 'Water (m³/day)'),
   powerPool: l('全市电力（千瓦）', 'City power pool (kW)'), powerLocal: l('本地电源', 'Local plant'),

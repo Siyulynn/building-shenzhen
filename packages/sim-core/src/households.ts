@@ -71,7 +71,7 @@ export function statePosts(s: GameState, p: SliceParams): StatePosts {
   const take = (n: number) => { const x = Math.min(left, n); left -= x; return x; };
   const organisations = take((s.labour.organisations?.posts ?? []).reduce((n, x) => n + x.posts, 0));
   const services = take(s.structures.reduce((n, x) => n + (x.facility !== undefined ? p.works?.facilities[x.facility]?.staff ?? 0 : 0), 0));
-  const officials = take(Math.round((p.fiscal.officials?.per_resident ?? 0) * s.pops.reduce((n, g) => n + g.stayedSixMonths, 0)));
+  const officials = take(Math.round((p.fiscal.officials_per_resident ?? 0) * s.pops.reduce((n, g) => n + g.stayedSixMonths, 0)));
   return { officials, services, organisations, other: left };
 }
 
