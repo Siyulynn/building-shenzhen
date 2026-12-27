@@ -264,7 +264,7 @@ export class Crowd {
       if (all >= MOST_DRAWN) break;
       if (!isDrawn(f, this.keep)) continue;
       const p = poseOf(this.life!, f, seconds);
-      if (!this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
+      if (p.size <= .01 || !this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
       // Suppress only this pose and its shadow. Keep the lane, clock and deck traffic.
       const deck = this.bridges.has(p.cell);
       if (!deck && this.blocked?.(p.x, p.z, KIND_BOX[f.kind].w / 2)) continue;

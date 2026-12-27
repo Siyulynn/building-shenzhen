@@ -115,3 +115,29 @@ With the test suite stopped, both runs passed stationary presentation toggles an
 | Luohu 1988 | 10,047 | 340 | 2,341 | 298 |
 
 **Open gate.** The default overview missed 3,500 ms cold and 350 ms warm. Village passed. Luohu is diagnostic. The CPU canvas option is confined to the test harness and changes the rendering backend. Do not substitute its timings or images for default acceptance.
+
+## Phase A integration, canvas batching & Windows hardware shader check · 2026-12-27
+
+Integrated `main` (Part 7A `golden-afternoon` daylight + Part 7B water & banks) into `dev/campaign-3d-streets` (`49eb4b8` + Phase A fixes), batched `paddies()`, `yards()`, `verges()`, `outside()`, `setAside()`, `leftovers()` and horizon shadows/crowns, switched `DEFAULT_CROWD_STYLE` to `diorama`, and added junction walker fade plus road dead-end caps and asphalt-to-macadam transitions.
+
+### SwiftShader timed capture (Windows Chrome 159.0.8154.113, City, 1280 × 720, DPR 1)
+
+| View | Before cold ms | Phase A cold ms | Warm median ms | Warm calls / tris | Budget status |
+|---|---:|---:|---:|---:|---|
+| Overview | 11,590 | 4,707 | **308** | 19 / 130,782 | Warm PASS; cold still >3,500 ms on SwiftShader |
+| Village | 3,022 | **1,998** | **162** | 11 / 102,166 | PASS |
+| Road | 1,833 | **1,487** | **104** | 10 / 35,886 | PASS |
+| Station | 2,310 | **1,672** | **112** | 20 / 57,110 | PASS |
+| Luohu 1988 | 9,420 | 4,219 | 248 | 27 / 122,918 | Diagnostic |
+| Wide 1988 | 13,813 | 5,315 | 399 | 30 / 205,371 | Diagnostic |
+| Crossing | 2,938 | 1,740 | 117 | 14 / 58,506 | Diagnostic |
+
+### Windows hardware shader check (`scripts/campaign-3d/hw_check.py`)
+
+Normal Chrome 159.0.8154.113 on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001636) Direct3D11 vs_5_0 ps_5_0, D3D11)`, `KHR_parallel_shader_compile: true`, 1280 × 720, DPR 1, City, zero console/page errors, zero context loss. Do not compare hardware timings against SwiftShader.
+
+| View | `WallBatch` cold / warm | `--simple-walls` cold / warm |
+|---|---:|---:|
+| Overview | 1,949 ms / 10 ms | 1,872 ms / 10 ms |
+| Luohu 1988 | 1,121 ms / 10 ms | 1,158 ms / 11 ms |
+| Wide 1988 | 1,438 ms / 16 ms | 1,479 ms / 16 ms |

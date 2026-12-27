@@ -27,6 +27,8 @@ export interface Lane {
   cells: number[];
   /** True when following a traced old-town street sitting directly on terrain rather than raised road slab. */
   oldTown?: boolean;
+  /** World centres of 3- or 4-way road junctions crossed by this lane, used to keep walkers out of junction asphalt. */
+  junctions?: Pair[];
 }
 export interface Figure {
   kind: FigureKind;
@@ -96,7 +98,8 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   if (!T || !s.traffic) return none;
   const width = s.grid.width, height = s.grid.height, k = PERIODS.indexOf('peak'), hours = T.hours_day.peak * T.days_month;
   const roads = new Set([...slice.startNetwork.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...sc.roads]);
-  const held = heldRoads(sc), traced = heldStreets(held), pieces = new Map(centrelines(sc, slice, roads, roads).pieces.map((p) => [p.cell, p]));
+  const held = heldRoads(sc), traced = heldStreets(held), centreline = centrelines(sc, slice, roads, roads);
+  const pieces = new Map(centreline.pieces.map((p) => [p.cell, p])), roadLinks = centreline.links;
   const tracedCum = traced.map((t) => polylineCum(t.line));
   const middle = (c: number): Pair => [c % width + .5, Math.floor(c / width) + .5];
   const edge = (a: number, b: number): Pair => { const [p, q] = [middle(a), middle(b)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
@@ -193,7 +196,14 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
         for (let u = 1; u < points.length; u++) at.push(at[u - 1]! + near(points[u - 1]!, points[u]!));
         const length = at[at.length - 1]!, km = length / 1000;
         if (length < 20) continue;
-        const lane = lanes.push({ points, at, length, half, cells: inCell, ...(isOldTown ? { oldTown: true } : {}) }) - 1;
+        const junctions = isOldTown ? undefined : run
+          .filter((c) => (roadLinks.get(c)?.length ?? 0) >= 3)
+          .map((c) => planToWorld(middle(c), SHENZHEN.cell_m));
+        const lane = lanes.push({
+          points, at, length, half, cells: inCell,
+          ...(isOldTown ? { oldTown: true } : {}),
+          ...(junctions?.length ? { junctions } : {}),
+        }) - 1;
         const put = (kind: FigureKind, trip: LoadKind, perHour: number, kmh: number) => {
           if (perHour > 0) wanted.push({ kind, trip, lane, n: (perHour * km) / kmh, speed: (kmh * 1000) / HOUR });
         };
@@ -265,11 +275,21 @@ export function poseOf(life: StreetLife, f: Figure, seconds: number): Pose {
     : f.kind === 'bike'
       ? half * (oldTown ? .46 + .24 * f.side : .56 + .28 * f.side)
       : half * (oldTown ? .26 : .24 + .12 * f.side);
+  const x = a[0] + (b[0] - a[0]) * t - dz * off;
+  const z = a[1] + (b[1] - a[1]) * t + dx * off;
+  // Keep walkers clear of 3- and 4-way asphalt junction boxes (fade out before the kerb, reappear across).
+  let crossing = 1;
+  if (f.kind === 'walker' && l.junctions) {
+    for (const [jx, jz] of l.junctions) {
+      const box = Math.max(Math.abs(x - jx), Math.abs(z - jz));
+      if (box < half + 3) crossing = Math.min(crossing, Math.max(0, (box - (half + .5)) / 2.5));
+    }
+  }
   return {
-    x: a[0] + (b[0] - a[0]) * t - dz * off,
-    z: a[1] + (b[1] - a[1]) * t + dx * off,
+    x,
+    z,
     yaw: Math.atan2(dx, dz),
-    size: Math.min(1, d / 2.5, (l.length - d) / 2.5),
+    size: Math.min(1, d / 2.5, (l.length - d) / 2.5) * crossing,
     cell: l.cells[i]!,
     oldTown,
   };

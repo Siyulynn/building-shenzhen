@@ -73,3 +73,11 @@ python scripts/campaign-3d/run.py canvas-software --cpu-canvas --presentation ci
 ```
 
 The forced backend changes antialiasing. Its configuration is recorded separately, so pixel comparisons across backends are rejected. Keep the default run for acceptance. See [cold-start investigation](baseline.md#cold-start-investigation).
+
+### Windows hardware shader check
+
+To compare the shaded `WallBatch` path against `--simple-walls` on the host's real GPU/ANGLE backend (without comparing against SwiftShader timings):
+
+```powershell
+python -X utf8 scripts/campaign-3d/hw_check.py
+```

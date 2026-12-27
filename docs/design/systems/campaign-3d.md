@@ -144,7 +144,7 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 ## Parallel work and later features
 
-Start [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) alongside 5. The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
+Start [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) alongside 5. The post-integration Phase B visual polish, atmosphere and night roadmap is detailed in [campaign-3d-phase-b.md](campaign-3d-phase-b.md). The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.

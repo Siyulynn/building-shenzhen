@@ -28,8 +28,8 @@ A jammed road slows its motors by the traffic result's own slowdown, so it is bo
 People on foot are not counted road by road in the sim, so **where** they walk inside an area is a guess weighted by adjacent settlement and zone frontage. How many there are is not.
 
 Two visual styles are available in the 3D key (`street-colours.ts`), sharing the same multi-part silhouettes and semi-transparent sun-angled ground shadows:
-- **Trip Lens (default):** cartographic trip colours (work, school, goods, clinics and leisure, bus) repeated in the map key. The whole figure takes the colour, and figures grow up to 2.8 times as the view widens, so the fullest road can be picked out from far off.
-- **Diorama:** period 1979–1980s Shenzhen clothing, straw hats, cream-and-red or blue buses, olive and slate lorries with khaki canvas beds, and muted vans, close to true scale at every zoom. The colours are a designer's guess, not a sourced record.
+- **Diorama (default):** period 1979–1980s Shenzhen clothing, straw hats, cream-and-red or blue buses, olive and slate lorries with khaki canvas beds, and muted vans, close to true scale at every zoom. The colours are a designer's guess, not a sourced record.
+- **Trip Lens:** cartographic trip colours (work, school, goods, clinics and leisure, bus) repeated in the map key. The whole figure takes the colour, and figures grow up to 2.8 times as the view widens, so the fullest road can be picked out from far off.
 
 ## 3. Where they are
 
