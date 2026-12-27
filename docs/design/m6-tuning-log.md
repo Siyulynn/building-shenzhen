@@ -2064,3 +2064,32 @@ On seeds 2, 3 and 4, 1991 is now 0.99, 1.05 and 1.01.
 **What is left is mostly the bill for bought power,** ¥19.8M of ¥86.5M revenue in 1991. The 1990 report names no such spending. The player's city pays that bill, so it still counts. Without it the game would be 16 points *below* the record in 1990 and 11 in 1991, so the city would have room for more schools and works.
 
 **Tried and dropped** (seed 1). Holding works to 35%, 30% or 25% of revenue instead of 40%: 1991 spending stays at 1.01 to 1.03, with 2 to 6% fewer people and 1990 or 1991 short of pupils. Buying power in smaller steps: 0.98 to 1.00, but up to 5% fewer people in 1989. Bought power a quarter cheaper: 0.94, but no source gives a price.
+
+## Where a clinic stands (2026-12-27)
+
+**What was wrong.** A review picture showed a column of clinics beside Luohu's main road in 1988. A clinic's place inside its area made no difference to whom it served, and the script's spacing gave way once the roads filled up. In January 1988 two clinics or hospitals often stood 100 to 300 m apart.
+
+**Change** ([needs-and-mood](systems/needs-and-mood.md) §7). Schools, clinics and hospitals have a reach along the roads, and the script sites them by it. Clinics move into finished blocks. Three numbers and one rule moved with it, to keep the 1983 to 1985 budget inside its bounds:
+
+- The city's own family flats take 0.75% of the money for projects a month instead of 1.5%. Families who are better served stay, and the city was paying for their flats: 1983 spending went to 1.25 times revenue against a bound of 1.20.
+- The historical script builds two other public buildings at once until turn 29 instead of three. It had started two more libraries in 1985.
+- A planned street that the buildings refuse no longer holds back the widening of other roads. One such street kept Futian Road narrow to 1991 in this run, and Futian's goods never used Huanggang.
+
+Historical script, seed 1:
+
+| 1991 unless said | Record | Before | Now |
+|---|---:|---:|---:|
+| People, 1979 = 100 | 1,678 | 1,693 | 1,769 |
+| Output a person, after the census | ¥13,454 | ¥12,724 | ¥12,364 |
+| Pupils per 100 | 21.0 | 18.7 | 19.2 |
+| Pupils per 100, 1984 | 19.7 | 13.1 | 11.7 |
+| Pay a month | ¥433 | ¥415 | ¥422 |
+| Electricity a person, kWh | 2,046 | 2,274 | 2,167 |
+| Spending over revenue | 89% | 101% | 100% |
+| Floor, 1987 | 1,198 | 1,101 | 1,094 |
+
+**What got worse:** 1984 pupils, because children far from the few schools of those years no longer reach them; people, 5% over the record instead of 1%; output a person after the census, 8% short instead of 5%. Fewer clinics and hospitals stand in January 1988, 16 instead of 19, and they serve 71% of visits instead of 79%.
+
+**Seeds 1 to 4** finish 1987 inside the 1983 bounds, except seed 4's residents, 3.494 against 3.49, which it missed before. In 1984 seed 2 spends 1.26 times revenue (1.23 before).
+
+**Tried and dropped** (seed 1). Other reaches (schools 5, 6 or 10 km, clinics 4 or 5, hospitals 10) leave 1983's spending at 1.25. More flats by the state organisations bring 1983's residents past their bound. Three or four schools at once instead of five holds the budget with fewer places.

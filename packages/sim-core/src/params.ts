@@ -148,11 +148,16 @@ export interface NeedsParams {
   leisure: { per_park_cell: number; per_trader: number };
   beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
   retry_km: number;                              // how far people a full place turned away go on to another one
+  /** §7: how far people come to one of these along the roads. Absent, or a type left out: the whole area is as near as can be, and beta_per_km thins the rest. */
+  reach?: Partial<Record<FacilityType, ServiceReach>>;
   expected_wage: Record<PopKind, number>;               // yuan a month at the start; grows with the inland wage
   fair_rent_share: number;                              // a renter's rent ÷ wage that counts as full cover
   matters_from: number;                                 // a need with at least this weight can be a group's worst
   bottleneck: number; mood_speed: number;
 }
+
+/** Everyone within `best_km` of road comes as readily as from next door, and nobody from `far_km` on. Jams count as extra kilometres. */
+export interface ServiceReach { best_km: number; far_km: number }
 
 /** What people buy, by kind of price (population-and-needs.md §4.2). */
 export const SPENDING = ['food', 'goods', 'services'] as const;
@@ -435,6 +440,7 @@ export interface StructureWorksParams {
   units: number; yuan: number; capacity: number; forex_usd?: number;
   build_months?: number; fuel_per_month?: number;     // power stations: fixed build schedule and any recurring fuel cost
   staff?: number; service_per_place_month?: number;   // facilities only (R4.5): as project.school's
+  hosted?: boolean;                                   // facilities only (needs-and-mood §7): small enough for the ground floor of a block of homes or shops
 }
 /** The facility types a placed facility can be, and the area stock each feeds (b&c §13.2, R4.5). */
 export const FACILITY_STOCK = { school: 'schoolPlaces', clinic: 'clinicVisits', hospital: 'clinicVisits', park: 'leisurePlaces',
@@ -672,6 +678,10 @@ export function validateParams(raw: unknown): SliceParams {
     need(N.start_coverage, SERVICE_NEEDS, 'needs.start_coverage');
     need(N.beta_per_km, SERVICE_NEEDS, 'needs.beta_per_km');
     if (!(N.retry_km >= 0)) throw new Error('params: needs.retry_km must be >= 0');
+    for (const [k, r] of Object.entries(N.reach ?? {})) {
+      if (!Object.hasOwn(FACILITY_STOCK, k)) throw new Error(`params: needs.reach.${k}: unknown facility`);
+      if (!(r.best_km > 0 && r.far_km > r.best_km)) throw new Error(`params: needs.reach.${k}: best_km must be positive and below far_km`);
+    }
     for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
     if (N.old_schools && !(N.old_schools.full >= 1 && N.old_schools.growth_year >= 0)) throw new Error('params: needs.old_schools: full must be >= 1 and growth_year >= 0');
     for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);

@@ -10,7 +10,7 @@ import type { Intensity } from './enums.js';
 import { setLandTier } from './floor.js';
 import { allocateUtility, apartOf, roadNetwork, zoneFrontage, type Frontage, type RoadNetwork } from './network.js';
 import type { Priority } from './fiscal.js';
-import type { RoadClass } from './params.js';
+import type { RoadClass, WorksParams } from './params.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState } from './state.js';
 import type { YM } from './ym.js';
@@ -190,6 +190,25 @@ export function checkPlacement(s: GameState, p: StructurePlacement, protectedCel
   if ((p.kind === 'facility') !== (typeof p.facility === 'string' && p.facility.length > 0)) {
     throw new Error('a facility, and only a facility, names its facility type');
   }
+}
+
+/** The cells of the city's own housing and shop zones where a finished building could take in a clinic. */
+export function hostCells(s: GameState): Set<number> {
+  const mine = new Set(s.zones.flatMap((z) => ((z.use === 'residential' || z.use === 'commercial') && !z.owner && !z.protected && !z.sale ? cellsOfRuns(z.runs, s.grid) : [])));
+  return new Set((s.floor ?? []).flatMap((r) => (r.m2 > 0 && !r.building && mine.has(r.cell) ? [r.cell] : [])));
+}
+/** The squares whose block has taken a small public building in, or is having one fitted out: they keep their homes and shops. */
+export function hostedCells(s: GameState, W: WorksParams | undefined): Set<number> {
+  const small = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))].filter((x) => x.facility && W?.facilities[x.facility]?.hosted);
+  if (!small.length) return new Set();
+  const hosts = hostCells(s);
+  return new Set(small.flatMap((x) => (hosts.has(x.cell) ? [x.cell] : [])));
+}
+
+/** The squares a public building has to itself, standing or ordered: nothing is formed there. One a block takes in needs none (needs-and-mood §7). */
+export function ownPlots(s: GameState, W: WorksParams | undefined): Set<number> {
+  const all = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))];
+  return new Set(all.flatMap((x) => (x.kind === 'facility' && !W?.facilities[x.facility!]?.hosted ? [x.cell] : [])));
 }
 
 export function placeStructure(s: GameState, p: StructurePlacement): PlacedStructure {

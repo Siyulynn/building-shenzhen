@@ -284,7 +284,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
   const network = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...scene.roads,
     ...scene.building.filter(b => !b.bridge).map(b => b.cell)]);
   const closed = new Set([...slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells),
-    ...scene.structures.map(x => x.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell)]);
+    ...scene.structures.filter(x => !x.hosted).map(x => x.cell), ...state.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell)]);
 
   const eligible = developableCells(state, { network: slice.startNetwork, buildable });
   const shared = new Set([...eligible.values()].flat().filter(c => free.has(c) && network.has(c) && !closed.has(c)));
@@ -293,7 +293,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
   for (const route of slice.startNetwork.routes) for (const cell of route.cells) free.delete(cell);
   for (const cell of scene.roads) free.delete(cell);
   for (const { cell } of scene.building) free.delete(cell);
-  for (const { cell } of scene.structures) free.delete(cell);
+  for (const { cell, hosted } of scene.structures) if (!hosted) free.delete(cell);
   for (const w of state.cellWorks) if (w.stage !== 'serviced' && !w.upgrade) free.delete(w.cell);
   const land = netLand(state, slice.startNetwork), densities = zoneDensity(state, slice);
   // Classify physical floor exhaustively with the inspector's own rules (floor-class.ts).

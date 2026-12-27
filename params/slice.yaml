@@ -40,7 +40,7 @@ households:                              # needs-and-mood.md §3: the share of e
     skilled_share: 0.4                   # of the families drawn by state posts
     unemployment_push: 0.02              # per month, times the group's unemployment rate
     public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
-    flats: { response: 0.5, budget_share: 0.015, build_months: 8 }   # of the missing flats, and of the money for projects, a month
+    flats: { response: 0.5, budget_share: 0.0075, build_months: 8 }   # of the missing flats, and of the money for projects, a month
     organisations: { growth_month: 0.09, slows_at: 4000, waiting_months: 12, industry_share: 0.6, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
 
 needs:                                   # needs-and-mood.md §5, §6: what each kind judges the city by. Placeholders, not sourced
@@ -60,6 +60,12 @@ needs:                                   # needs-and-mood.md §5, §6: what each
   leisure: { per_park_cell: 500, per_trader: 5 }           # people a hectare of park, or a trader at work (shop, stall or village street), gives somewhere to go
   beta_per_km: { school: 0.8, health: 0.4, leisure: 0.5, culture: 0.2 }
   retry_km: 8                              # people a full place turns away go on to another this near, jams counted. A guess
+  # how far people come to one along the roads: everyone from within best_km, nobody from far_km on, jams counted as extra
+  # kilometres (needs-and-mood §7). Guesses: a game school or clinic stands for one or more of the record's
+  reach:
+    school:   { best_km: 1,   far_km: 8 }
+    clinic:   { best_km: 1.5, far_km: 6 }
+    hospital: { best_km: 4,   far_km: 15 }
   expected_wage: { villager: 40, urban_resident: 52, skilled: 55, migrant_factory: 50, migrant_construction: 55, hk_manager: 60 }
   fair_rent_share: 0.25
   matters_from: 0.1
@@ -315,7 +321,7 @@ works:                                   # R2 municipal works orders (buildings-
     # (phase2.school.sez.{primary,middle}_{pupils,schools}.1985). Price, staff and service are placeholders
     school: { units: 160, yuan: 300000, capacity: 600, staff: 12, service_per_place_month: 0.5 }
     # needs-and-mood §7. Placeholders, not sourced. Capacity is a month's visits for health, people for the rest
-    clinic: { units: 80, yuan: 120000, capacity: 2500, staff: 10, service_per_place_month: 0.1 }
+    clinic: { units: 80, yuan: 120000, capacity: 2500, staff: 10, service_per_place_month: 0.1, hosted: true }   # hosted: a block of homes or shops takes it in
     hospital: { units: 720, yuan: 1000000, capacity: 12000, staff: 100, service_per_place_month: 0.15 }
     park: { units: 40, yuan: 60000, capacity: 2500, staff: 3, service_per_place_month: 0.05 }
     library: { units: 120, yuan: 400000, capacity: 8000, staff: 12, service_per_place_month: 0.1 }

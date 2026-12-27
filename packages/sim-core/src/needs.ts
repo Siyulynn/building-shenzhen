@@ -10,6 +10,7 @@ import { addObligation, cityPrices } from './fiscal.js';
 import { flatBeds, lifeStages } from './households.js';
 import { apartOf, roadJoins } from './network.js';
 import { FACILITY_STOCK, type FacilityType, type NeedsParams, type SliceParams } from './params.js';
+import { reachAt, serviceWays, type ByArea, type ServiceWays } from './service-reach.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState, PopGroup } from './state.js';
 import type { TickContext } from './step.js';
@@ -26,7 +27,6 @@ export function needCurve(r: number, C: NeedsParams['curve']): number {
 
 const NEED_STOCK = { school: 'schoolPlaces', health: 'clinicVisits', leisure: 'leisurePlaces', culture: 'culturePlaces' } as const;
 const playableIds = (s: GameState) => s.areas.filter((a) => a.access === 'playable').map((a) => a.id);
-export type ByArea = Map<number, number>;
 
 /** What an area's people ask of a service in a month: pupils, clinic visits, or people weighted by kind. */
 export function serviceDemand(s: GameState, p: SliceParams, need: ServiceNeed): ByArea {
@@ -129,67 +129,102 @@ export interface Catchment {
   demand: ByArea; served: ByArea; ratio: ByArea;
   /** Who goes where: the served amount from one area to another (Stage 2's school, health and leisure trips). */
   flows: { from: number; to: number; n: number }[];
+  /** With buildings of a reach: how many ask in vain at each home of `ServiceWays.homes`. */
+  short: { at: number; n: number }[];
 }
 
 /** How often people turned away try again: a few rounds place nearly all whom there is room for. */
 const ROUNDS = 4;
-/** One service need over the slice (§5): demand splits by capacity and distance, then each host serves what it can. */
-export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, distances: ReadonlyMap<number, ByArea>): Catchment {
-  const beta = p.needs!.beta_per_km[need], demand = serviceDemand(s, p, need), capacity = serviceCapacity(s, p, need);
-  const wants: { from: number; to: number; n: number }[] = [], asked: ByArea = new Map();
-  for (const [from, d] of demand) {
-    if (d <= 0) continue;
-    const hosts = [...(distances.get(from) ?? new Map([[from, 0]]))].map(([to, km]) => ({ to, w: (capacity.get(to) ?? 0) * Math.exp(-beta * km) }));
-    const all = hosts.reduce((n, h) => n + h.w, 0);
-    if (all <= 0) continue;
-    for (const h of hosts) if (h.w > 0) {
-      const n = (d * h.w) / all;
-      wants.push({ from, to: h.to, n });
-      asked.set(h.to, (asked.get(h.to) ?? 0) + n);
-    }
-  }
-  const served: ByArea = new Map(), reach: ByArea = new Map();
-  const flows = wants.map((x) => {
-    const fill = capacity.get(x.to)! / asked.get(x.to)!, n = x.n * Math.min(1, fill);
-    served.set(x.from, (served.get(x.from) ?? 0) + n);
-    reach.set(x.from, (reach.get(x.from) ?? 0) + x.n * fill);
-    return { ...x, n };
+/** Somewhere people live (`at` indexes `ServiceWays.homes`; absent: the whole area) and somewhere that serves them (a building's cell and type; absent: the whole area). */
+interface Origin { area: number; n: number; at?: number }
+export interface Host { area: number; n: number; cell?: number; type?: FacilityType }
+
+/** The area's services as places to go: each building whose type has a reach by itself, and all else as one place in the old settlement. */
+/** `extra` adds places that don't stand yet. */
+function hostsOf(s: GameState, p: SliceParams, need: ServiceNeed, capacity: ByArea, ways: ServiceWays, extra: readonly Host[]): Host[] {
+  const cut = 1 - (s.fiscal.austerity ?? 0), areaOf = ways.areaOf;
+  const own = s.structures.flatMap((x): Host[] => {
+    const type = x.facility as FacilityType | undefined, area = areaOf(x.cell);
+    return type && p.needs!.reach![type] && FACILITY_STOCK[type] === NEED_STOCK[need] && area !== undefined && capacity.has(area) ? [{ area, n: x.capacity * cut, cell: x.cell, type }] : [];
   });
-  // whoever a full place turns away goes on to one with room, near ones first (§5)
-  const room = new Map([...capacity].map(([a, c]) => [a, c - Math.min(c, asked.get(a) ?? 0)] as const));
-  for (let round = 0; round < ROUNDS; round++) {
-    const next: { from: number; to: number; n: number }[] = [], want: ByArea = new Map();
-    for (const [from, d] of demand) {
-      const left = d - (served.get(from) ?? 0);
-      if (left < 1) continue;
-      const hosts = [...(distances.get(from) ?? new Map([[from, 0]]))].filter(([, km]) => km <= p.needs!.retry_km).map(([to, km]) => ({ to, w: (room.get(to) ?? 0) * Math.exp(-beta * km) }));
-      const all = hosts.reduce((n, h) => n + h.w, 0);
-      if (all <= 0) continue;
-      for (const h of hosts) if (h.w > 0) {
-        next.push({ from, to: h.to, n: (left * h.w) / all });
-        want.set(h.to, (want.get(h.to) ?? 0) + (left * h.w) / all);
-      }
+  const placed: ByArea = new Map();
+  for (const h of own) placed.set(h.area, (placed.get(h.area) ?? 0) + h.n);
+  own.push(...extra.map((h) => ({ ...h, n: h.n * cut })));
+  return [...[...capacity].map(([area, c]): Host => ({ area, n: Math.max(0, c - (placed.get(area) ?? 0)) })), ...own];
+}
+/** The kind of building an area's opening services count as: its schools, and the small clinics of its villages. */
+const OPENING: Partial<Record<ServiceNeed, FacilityType>> = { school: 'school', health: 'clinic' };
+export const hasReach = (p: SliceParams, need: ServiceNeed): boolean => OPENING[need] !== undefined && p.needs?.reach?.[OPENING[need]!] !== undefined;
+
+/**
+ * One service need over the slice (§5): demand splits by capacity and distance, then each host serves what it can. With
+ * `ways`, a need whose buildings have a reach is met building by building and home by home (§7).
+ */
+export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, distances: ReadonlyMap<number, ByArea>, ways?: ServiceWays, extra: readonly Host[] = []): Catchment {
+  const N = p.needs!, beta = N.beta_per_km[need], demand = serviceDemand(s, p, need), capacity = serviceCapacity(s, p, need);
+  let origins: Origin[], hosts: Host[], likes: (o: Origin, h: Host) => number, retries: (o: Origin, h: Host) => number;
+  if (ways && hasReach(p, need)) {
+    const at = new Map<number, number>();
+    for (const g of s.pops) if (demand.has(g.area)) {
+      const n = groupDemand(g, p, need);
+      if (n > 0) for (const [i, share] of ways.homesOf(g.area, g.kind)) at.set(i, (at.get(i) ?? 0) + n * share);
     }
-    if (!next.length) break;
-    for (const x of next) {
-      const n = x.n * Math.min(1, room.get(x.to)! / want.get(x.to)!), was = flows.find((f) => f.from === x.from && f.to === x.to);
-      if (was) was.n += n; else flows.push({ ...x, n });
-      served.set(x.from, (served.get(x.from) ?? 0) + n);
-      reach.set(x.from, (reach.get(x.from) ?? 0) + n);
-    }
-    for (const [a, n] of want) room.set(a, Math.max(0, room.get(a)! - n));
+    origins = [...at].sort((a, b) => a[0] - b[0]).map(([i, n]) => ({ area: ways.homes[i]!.area, n, at: i }));
+    hosts = hostsOf(s, p, need, capacity, ways, extra);
+    likes = (o, h) => reachAt(N.reach![h.type ?? OPENING[need]!]!, h.cell === undefined ? ways.toOld(o.at!, h.area) : ways.km(o.at!, h.cell));
+    retries = likes;
+  } else {
+    origins = [...demand].map(([area, n]) => ({ area, n }));
+    hosts = [...capacity].map(([area, n]) => ({ area, n: extra.reduce((m, h) => (h.area === area ? m + h.n * (1 - (s.fiscal.austerity ?? 0)) : m), n) }));
+    const km = (o: Origin, h: Host) => distances.get(o.area)?.get(h.area) ?? (o.area === h.area ? 0 : Infinity);
+    likes = (o, h) => Math.exp(-beta * km(o, h));
+    retries = (o, h) => (km(o, h) <= N.retry_km ? Math.exp(-beta * km(o, h)) : 0);
   }
-  return { demand, served, flows, ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, (reach.get(a) ?? 0) / d])) };
+  const got = origins.map(() => 0), reach: ByArea = new Map(), sent = new Map<string, { from: number; to: number; n: number }>();
+  /** Everyone in `left` asks once, sharing themselves over the hosts by `room` and liking; each host takes what it can. */
+  const ask = (left: readonly number[], room: readonly number[], like: typeof likes, plenty: boolean): number[] => {
+    const wants: { o: number; h: number; n: number }[] = [], asked = hosts.map(() => 0);
+    origins.forEach((o, i) => {
+      if (!(left[i]! > 0)) return;
+      const w = hosts.map((h, j) => (room[j]! > 0 ? room[j]! * like(o, h) : 0)), all = w.reduce((n, x) => n + x, 0);
+      if (all <= 0) return;
+      w.forEach((x, j) => { if (x > 0) { const n = (left[i]! * x) / all; wants.push({ o: i, h: j, n }); asked[j]! += n; } });
+    });
+    for (const x of wants) {
+      const fill = room[x.h]! / asked[x.h]!, n = x.n * Math.min(1, fill), from = origins[x.o]!.area, to = hosts[x.h]!.area, key = `${from}:${to}`;
+      got[x.o]! += n;
+      reach.set(from, (reach.get(from) ?? 0) + (plenty ? x.n * fill : n));
+      const was = sent.get(key);
+      if (was) was.n += n; else sent.set(key, { from, to, n });
+    }
+    return asked;
+  };
+  const asked = ask(origins.map((o) => o.n), hosts.map((h) => h.n), likes, true);
+  // whoever a full place turns away goes on to one with room (§5)
+  let room = hosts.map((h, j) => h.n - Math.min(h.n, asked[j]!));
+  for (let round = 0; round < ROUNDS; round++) {
+    const more = ask(origins.map((o, i) => { const left = o.n - got[i]!; return left < (ways ? 1e-3 : 1) ? 0 : left; }), room, retries, false);
+    if (!more.some((n) => n > 0)) break;
+    room = room.map((r, j) => Math.max(0, r - more[j]!));
+  }
+  const served: ByArea = new Map();
+  origins.forEach((o, i) => { if (got[i]! > 0) served.set(o.area, (served.get(o.area) ?? 0) + got[i]!); });
+  return { demand, served, flows: [...sent.values()], short: origins.flatMap((o, i) => (o.at === undefined ? [] : [{ at: o.at, n: Math.max(0, o.n - got[i]!) }])),
+    ratio: new Map([...demand].filter(([, d]) => d > 0).map(([a, d]) => [a, (reach.get(a) ?? 0) / d])) };
 }
 
-/** What one more facility in an area would do (§8): the people who would gain a place somewhere, and the need it serves. */
-export function facilityGain(s: GameState, p: SliceParams, facility: string, area: number, network?: StartNetwork): { need: ServiceNeed; people: number } | undefined {
-  const stock = FACILITY_STOCK[facility as FacilityType], spec = p.works?.facilities[facility];
+/**
+ * What one more facility would do (§8): the people who would gain a place somewhere, and the need it serves. `cell` is
+ * where it would stand; without one, or for a type with no reach, anywhere in the area is the same.
+ */
+export function facilityGain(s: GameState, p: SliceParams, facility: string, area: number, network?: StartNetwork, cell?: number,
+  far?: ReadonlyMap<number, ByArea>, ways = cell === undefined ? undefined : serviceWays(s, p, network)): { need: ServiceNeed; people: number } | undefined {
+  const type = facility as FacilityType, stock = FACILITY_STOCK[type], spec = p.works?.facilities[facility];
   if (!p.needs || !s.needs || !stock || !spec || !playableIds(s).includes(area)) return undefined;
-  const need = SERVICE_NEEDS.find((k) => NEED_STOCK[k] === stock)!, distances = travelDistances(s, p, network, TRIP_FOR(need));
-  const more = { ...s, areas: s.areas.map((a) => (a.id === area ? { ...a, facilities: { ...a.facilities, [stock]: a.facilities[stock] + spec.capacity } } : a)) };
-  const served = (x: GameState) => [...catchment(x, p, need, distances).served.values()].reduce((n, v) => n + v, 0);
-  return { need, people: Math.max(0, Math.round((served(more) - served(s)) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
+  const need = SERVICE_NEEDS.find((k) => NEED_STOCK[k] === stock)!, distances = far ?? travelDistances(s, p, network, TRIP_FOR(need));
+  const served = (extra: readonly Host[] = []) => [...catchment(s, p, need, distances, ways, extra).served.values()].reduce((n, v) => n + v, 0);
+  const extra: Host = { area, n: spec.capacity, ...(cell !== undefined && p.needs.reach?.[type] ? { cell, type } : {}) };
+  return { need, people: Math.max(0, Math.round((served([extra]) - served()) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
 }
 
 /** Work (§5): the employed share, times the wage against what the kind expects that month. */
@@ -269,7 +304,8 @@ export const scoreNeeds = (p: SliceParams, network?: StartNetwork) => (ctx: Tick
       ...Object.fromEntries(SERVICE_NEEDS.map((k) => [k, Math.round(by[k].get(area)! * N.start_coverage[k])])) as Record<ServiceNeed, number> })));
   }
   const far = { school: travelDistances(s, p, network, 'school'), leisure: travelDistances(s, p, network, 'leisure') };
-  const cover = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, catchment(s, p, k, far[k === 'school' ? 'school' : 'leisure']).ratio])) as Record<ServiceNeed, ByArea>;
+  const ways = serviceWays(s, p, network);
+  const cover = Object.fromEntries(SERVICE_NEEDS.map((k) => [k, catchment(s, p, k, far[k === 'school' ? 'school' : 'leisure'], ways).ratio])) as Record<ServiceNeed, ByArea>;
   growOldSchools(s, p, cover.school);
   for (const g of s.pops) {
     const first = g.needs === undefined;

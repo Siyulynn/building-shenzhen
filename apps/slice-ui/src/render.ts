@@ -815,7 +815,8 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   const kind = plan.actions.find((a) => a.type === 'place_structure')?.kind;
   const role = kind && isPowerStation(kind) ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
   const structure = p.structure ? tr(role, t(p.structure.capacity)) + (p.structure.monthly !== undefined ? tr(S.T.monthlyCost, yuan(p.structure.monthly)) : '')
-    + (p.structure.people !== undefined ? tr(S.T.peopleGain, num(p.structure.people)) : '') : '';
+    + (p.structure.people !== undefined ? tr(S.T.peopleGain, num(p.structure.people)) : '')
+    + (p.structure.reach ? tr(S.T.reachBest, `${p.structure.reach.best_km} km`) + tr(S.T.reachFar, `${p.structure.reach.far_km} km`) : '') : '';
   const heading = p.placements ? `<b>${t(S.PLACEMENT.allowed)}</b>${p.structure ? ` · ${p.placements[0]!.start}` : ''}` : '';
   return `${heading}${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${connections(p.placements, v.lang)}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}${colon(v.lang)}${t(use)}</div>` : ''}<table>
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
@@ -828,6 +829,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
     ${p.structure && p.placements?.[0] && !p.placements[0].effective && p.placements[0].source === 'missing' ? `<div class="down">${t(S.T.unconnectedWarn)}</div>` : ''}
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
+    ${p.structure?.hosted ? `<div>${t(S.T.hostedHere)}</div>` : ''}${p.structure?.reach ? `<div class="muted">${t(S.T.reachHint)}</div>` : ''}
     ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}${fillNote(p, v.lang)}`;
 }
 
@@ -900,7 +902,8 @@ export function renderInspector(v: View): string {
       ${tr(S.T.stage, pick(c.stage, v.lang))}
       ${c.structure ? `<tr><td>${t(S.T.structure)}</td><td class="n">${t(c.structure.kind)}</td></tr>
         ${c.structure.capacity ? tr(S.T.structCapacity, pick(c.structure.capacity, v.lang)) : ''}
-        <tr><td>${t(S.T.attachedRoad)}</td><td class="n">${c.structure.attach[0]},${c.structure.attach[1]} · ${t(c.structure.attachedToRoad ? S.T.roadAccess : S.T.noRoadAccess)}</td></tr>` : ''}
+        <tr><td>${t(S.T.attachedRoad)}</td><td class="n">${c.structure.attach[0]},${c.structure.attach[1]} · ${t(c.structure.attachedToRoad ? S.T.roadAccess : S.T.noRoadAccess)}</td></tr>
+        ${c.structure.hosted ? `<tr><td colspan="2">${t(S.T.hostedHere)}</td></tr>` : ''}` : ''}
       ${c.progress ? `<tr><td>${t(S.T.progress)}${bar(c.progress.done / c.progress.total)}</td><td class="n">${num(c.progress.done)} / ${num(c.progress.total)}</td></tr>` : ''}
       ${tr(S.T.roadAccess, c.roadOnCell ? t(c.roadOnCell) : c.frontage ? `${t(S.T.depth)} ${c.frontage.depth} / ${c.frontage.max}`
         : c.prospectiveFrontage ? `${t(S.T.frontageIfZoned)} · ${t(S.T.depth)} ${c.prospectiveFrontage.depth} / ${c.prospectiveFrontage.max}`

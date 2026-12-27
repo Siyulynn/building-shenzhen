@@ -56,7 +56,7 @@ export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, M
     h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)),
     wall: (h.flat ? houseColours.render : houseColours.walls)[h.palette]!, roof: h.flat ? '#aba391' : houseColours.tiles[(h.palette * 3 + h.floors) % 7]! });
   for (const s of sc.structures) {
-    if (!s.built) continue;
+    if (!s.built || s.hosted) continue;
     const x = s.cell % sc.state.grid.width * 100, z = Math.floor(s.cell / sc.state.grid.width) * 100;
     const box = (u: number, v: number, w: number, d: number, h: number, wall: string, roof = '#a89f8c'): Mass => ({ x: x + u, z: z + v, yaw: 0, w, d, from: 0, h, wall, roof });
     if (s.kind === 'power_station' || s.kind === 'gas_turbine') add(s.cell, box(-6, 4, 39, 22, 13, '#b66443', '#78918e'), box(17, -8, 4, 4, 34, '#b66443'), box(25, -8, 4, 4, 34, '#b66443'));

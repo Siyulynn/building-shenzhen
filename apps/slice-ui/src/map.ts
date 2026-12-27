@@ -78,7 +78,7 @@ export interface Scene {
   roads: readonly number[];                // built road cells (start roads draw as their routes)
   building: readonly { cell: number; bridge: boolean }[];   // live road orders' unbuilt path cells
   bridges: ReadonlySet<number>;            // built road cells off the buildable layer
-  structures: readonly { cell: number; kind: string; built: boolean; facility?: string }[];
+  structures: readonly Structure[];
   queued: readonly number[];               // cells this turn's queue would touch, drawn dashed
   preview: { cells: readonly number[]; ok: boolean } | null;
   review?: ReviewInk | null;
@@ -95,6 +95,10 @@ export interface Scene {
   villages: ReadonlyMap<number, number>;   // core zoom: village floor over footprint, by area
   buses: readonly BusInk[];                // the bus lines, on the rush-hour layer and under the bus tool
 }
+/** A placed building, or one under way. `hosted`: inside a block that stands (needs-and-mood §7). */
+export interface Structure { cell: number; kind: string; built: boolean; facility?: string; hosted?: true }
+/** The tool's building before the click. `reach`: how readily people along each road would come to it, 0 to 1. */
+export interface Ghost { cell: number; ok: boolean; attach?: readonly [number, number]; reach?: ReadonlyMap<number, number> }
 /** A bus line's road, or straight dashes between its stops until it has run a month. `draft`: still being drawn. */
 export interface BusInk { stops: readonly number[]; path?: readonly number[]; color: string; name?: string; draft?: boolean }
 
@@ -133,7 +137,7 @@ export class SliceMap {
   private scene: Scene | null = null;
   private pending = false;
   /** R13 B3: the structure tool's hover ghost, drawn before the click. */
-  private ghost: { cell: number; ok: boolean; attach?: readonly [number, number] } | null = null;
+  private ghost: Ghost | null = null;
   /** Left drags draw with a build tool; otherwise they pan. Right-drag always pans, even while building (R11.1). */
   drawMode = false;
   private zoneMode = false;
@@ -200,7 +204,7 @@ export class SliceMap {
   setDrawMode(on: boolean) { this.drawMode = on; this.canvas.classList.toggle('drawing', on); }
   setPointMode(on: boolean) { this.points.setMode(on); }
   /** R13 B3: the hover ghost for a single-click structure tool; null clears it. */
-  setGhost(g: { cell: number; ok: boolean; attach?: readonly [number, number] } | null) {
+  setGhost(g: Ghost | null) {
     this.ghost = g;
     this.request();
   }
@@ -358,6 +362,13 @@ export class SliceMap {
       // R13 B3: a translucent footprint and its road attachment, green when it would build, red when refused
       const g = this.ghost, [gx, gy] = at(g.cell);
       ctx.save();
+      // the roads people would come along: solid from within its best distance, thinner to where nobody comes
+      ctx.lineCap = 'butt';
+      for (const [c, share] of g.reach ?? []) {
+        const [x, y] = at(c), wide = .3 + .4 * share;
+        ctx.fillStyle = `rgba(20,110,150,${share === 1 ? .85 : .2 + .45 * share})`;
+        ctx.fillRect(x + (1 - wide) / 2, y + (1 - wide) / 2, wide, wide);
+      }
       ctx.fillStyle = g.ok ? 'rgba(120,200,120,.42)' : 'rgba(220,70,60,.42)';
       ctx.fillRect(gx, gy, 1, 1);
       ctx.strokeStyle = g.ok ? '#2f5d34' : '#8f2622';
@@ -484,7 +495,7 @@ export class SliceMap {
     const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', gas_turbine: '#ff6428', water_source: '#50aaff', facility: '#c878ff' };
     ctx.save();
     for (const s of sc.structures) {
-      const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(.7, 5 * px);
+      const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(s.hosted ? .5 : .7, 5 * px);
       const mark = s.kind === 'facility' ? FACILITY_MARK[s.facility ?? ''] : undefined;
       if (mark) {
         // a public building: a paper plate with its own sign, plain colour once too small to read
