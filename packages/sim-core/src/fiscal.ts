@@ -448,6 +448,11 @@ export function constructionFinance(s: GameState, from: YM, to: YM):
 // ---- money for projects ----
 
 const last = (a: readonly number[]) => (a.length ? a[a.length - 1]! : 0);
+/** Administration for each settled resident a month, at base prices (public-servants.md §2): the officials' pay and offices, or the flat line without them. */
+export function adminPerResident(s: GameState, p: SliceParams): number {
+  const O = p.fiscal.officials;
+  return O ? O.per_resident * (s.labour.wage.state / cityPrices(s) + O.office_month) : p.fiscal.admin_per_resident_month;
+}
 /** The baselines due this month (fiscal §6.1, §5.6): the county's own spending, per head and per m² of completed floor. */
 export function baselineDue(s: GameState, p: SliceParams, r?: Regime): number {
   const F = p.fiscal;
@@ -464,7 +469,7 @@ export function baselineDue(s: GameState, p: SliceParams, r?: Regime): number {
     if (c.stage === 'completed' && (offices || c.archetype !== 'office')) floor += c.m2;
   }
   // chapters.md §4: from the dated years on, the city's own staff and supplies cost more as pay does
-  return Math.round((F.county_base_obligations_per_month + F.admin_per_resident_month * resident
+  return Math.round((F.county_base_obligations_per_month + adminPerResident(s, p) * resident
     + F.police_per_present_month * present + F.sanitation_per_m2_month * floor
     + perPupil * pupils) * cityPrices(s) * scale);
 }

@@ -106,6 +106,8 @@ export interface SliceParams {
     county_base_revenue_per_month: number;
     county_base_obligations_per_month: number;
     admin_per_resident_month: number; police_per_present_month: number; sanitation_per_m2_month: number;
+    /** public-servants.md §2: city officials per settled resident, and each one's office costs a month at base prices. Their bill replaces admin_per_resident_month; absent = the old line. */
+    officials?: { per_resident: number; office_month: number };
     school_per_pupil_month?: number;         // fiscal-and-macro §6.1: per-pupil municipal education baseline; absent = 0
     collection_efficiency: number;
     reserve_months: number;
@@ -942,6 +944,9 @@ function validateFiscalParams(p: SliceParams): void {
   for (const k of ['provincial_base_grant_per_year', 'county_base_revenue_per_month', 'county_base_obligations_per_month',
     'admin_per_resident_month', 'police_per_present_month', 'sanitation_per_m2_month', 'reserve_months'] as const) {
     if (!(F[k] >= 0)) throw new Error(`params: fiscal.${k} must be >= 0`);
+  }
+  if (F.officials && !(F.officials.per_resident >= 0 && F.officials.per_resident <= 1 && F.officials.office_month >= 0)) {
+    throw new Error('params: fiscal.officials needs per_resident in [0, 1] and office_month >= 0');
   }
   if (F.school_per_pupil_month !== undefined && !(F.school_per_pupil_month >= 0)) {
     throw new Error('params: fiscal.school_per_pupil_month must be >= 0');

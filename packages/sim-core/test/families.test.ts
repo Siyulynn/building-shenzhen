@@ -1,7 +1,7 @@
 /** needs-and-mood.md §3, §4: families are born, grow up, move in and out, and live in flats the city pays for. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  FLAT_KINDS, POP_KINDS, Rng, households, applyZoneAction, createInitialState, createTickSteps, flatBeds, lifeStages, loadGame, policyNamed, publicPosts, organisationPeople,
+  FLAT_KINDS, POP_KINDS, Rng, households, applyZoneAction, createInitialState, createTickSteps, flatBeds, lifeStages, loadGame, policyNamed, publicPosts, statePosts, adminPerResident, baselineDue, cityPrices, organisationPeople,
   saveGame, type DecisionPolicy, type GameState, type PlayerAction, type SimEvent, type SliceParams,
 } from '../src/index.js';
 import { gdpBySector, playQuarters } from '../src/index.js';
@@ -171,5 +171,29 @@ describe('a save from before families', () => {
     month(state, 0);
     expect(state.pops.filter((g) => g.kind === 'villager').every((g) => (g.pupils ?? 0) > 0)).toBe(true);
     expect(POP_KINDS).toContain('skilled');
+  });
+});
+
+/** public-servants.md §2: every state post has one employer, and officials are paid once. */
+describe('who pays for state posts', () => {
+  const { officials: _o, ...flat } = P.fiscal, old: SliceParams = { ...P, fiscal: flat };
+  const O = P.fiscal.officials!;
+  it('splits the state posts without losing or adding any', () => {
+    const s = fresh();
+    s.labour.organisations = { posts: [{ area: 1, posts: 700 }], waiting: 0 };
+    const x = statePosts(s, P), jobs = s.labour.jobs.length ? s.labour.jobs : s.labour.baseJobs;
+    expect(x.officials + x.services + x.organisations + x.other).toBe(jobs.reduce((n, r) => n + (r.sector === 'state' ? r.jobs : 0), 0));
+    expect(x.organisations).toBe(700);
+    expect(x.officials).toBeGreaterThan(0);
+    expect(statePosts(s, old).officials).toBe(0);
+  });
+  it('charges the officials in place of the flat line, never beside it', () => {
+    const s = fresh(), residents = s.pops.reduce((n, g) => n + g.stayedSixMonths, 0);
+    expect(adminPerResident(s, old)).toBe(P.fiscal.admin_per_resident_month);
+    const bill = residents * O.per_resident * (s.labour.wage.state + O.office_month * cityPrices(s));
+    const flatBill = residents * P.fiscal.admin_per_resident_month * cityPrices(s);
+    expect(Math.abs(baselineDue(s, P) - baselineDue(s, old) - (bill - flatBill))).toBeLessThanOrEqual(1);
+    const doubled = { ...P, fiscal: { ...P.fiscal, admin_per_resident_month: 2 } };
+    expect(baselineDue(s, doubled)).toBe(baselineDue(s, P));
   });
 });

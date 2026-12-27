@@ -32,6 +32,18 @@ describe('the Population panel', () => {
   });
 });
 
+describe('the Economy panel', () => {
+  it('says who pays for the state jobs', () => {
+    const slice = loadSlice(), x = newSession(slice);
+    x.state.labour.organisations = { posts: [{ area: 1, posts: 654 }], waiting: 0 };
+    for (const lang of ['en', 'zh'] as const) {
+      const html = renderDrawer({ slice, x, lang, ui: { ...initialUi(slice), drawer: 'economy' } });
+      for (const k of ['statePostsTitle', 'postsOfficials', 'postsServices', 'postsOrganisations', 'postsOther'] as const) expect(html).toContain(S.T[k][lang]);
+      expect(html).toContain('654');
+    }
+  });
+});
+
 describe('the zone tool', () => {
   const ui = (slice: ReturnType<typeof loadSlice>, opts: object) => ({ ...initialUi(slice), tool: 'zone' as const, opts: { ...initialUi(slice).opts, ...opts } });
   it('asks who a housing zone is for, starting with workers, and names what flats cost', () => {

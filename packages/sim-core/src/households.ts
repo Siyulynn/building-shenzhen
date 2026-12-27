@@ -63,6 +63,18 @@ export function publicPosts(s: GameState, p: SliceParams): Map<number, number> {
   return out;
 }
 
+/** The state's posts by who pays them (public-servants.md §2). They sum to the state posts of the month's job rows. */
+export interface StatePosts { officials: number; services: number; organisations: number; other: number }
+export function statePosts(s: GameState, p: SliceParams): StatePosts {
+  const jobs = s.labour.jobs.length ? s.labour.jobs : s.labour.baseJobs;
+  let left = jobs.reduce((n, r) => n + (r.sector === 'state' ? r.jobs : 0), 0);
+  const take = (n: number) => { const x = Math.min(left, n); left -= x; return x; };
+  const organisations = take((s.labour.organisations?.posts ?? []).reduce((n, x) => n + x.posts, 0));
+  const services = take(s.structures.reduce((n, x) => n + (x.facility !== undefined ? p.works?.facilities[x.facility]?.staff ?? 0 : 0), 0));
+  const officials = take(Math.round((p.fiscal.officials?.per_resident ?? 0) * s.pops.reduce((n, g) => n + g.stayedSixMonths, 0)));
+  return { officials, services, organisations, other: left };
+}
+
 /** The people a number of an organisation's posts brings: staff and their families, by kind (§4). */
 export function organisationPeople(posts: number, p: SliceParams): Record<FlatKind, number> {
   const skilled = Math.round(posts * (p.households?.families?.skilled_share ?? 0));

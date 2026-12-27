@@ -6,7 +6,7 @@
 import {
   type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, newFlatM2, fiscalFlows, isPowerStation, powerImportMaxKw,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, newcomerGain, sweepActive, zoneFrontage,
-  landMarket, suggestLot, type GameState, type LandMarket,
+  landMarket, suggestLot, statePosts, type GameState, type LandMarket,
   type Intensity, type Slice, type StartSite,
   holderOf,
 } from '@sz/sim-core';
@@ -1566,6 +1566,9 @@ function drawerEconomy(v: View): string {
   const buyLock = gateLock(s, v.slice, 'power.buy');
   const bySector = new Map<string, { jobs: number; filled: number }>();
   for (const j of s.labour.jobs) { const r = bySector.get(j.sector) ?? { jobs: 0, filled: 0 }; bySector.set(j.sector, { jobs: r.jobs + j.jobs, filled: r.filled + j.filled }); }
+  const posts = statePosts(s, v.slice.params);
+  const statePostsBody = `<table>${tr(S.T.postsOfficials, num(posts.officials))}${tr(S.T.postsServices, num(posts.services))}${tr(S.T.postsOrganisations, num(posts.organisations))}${tr(S.T.postsOther, num(posts.other))}</table>
+    <div class="hint">${t(S.T.statePostsHint)}</div>`;
   const exportsQ = s.history.exports.slice(-3).reduce((a, n) => a + n, 0);
   const exportsUsd = exportsQ / (v.slice.params.fiscal.forex.yuan_per_usd || 1);
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
@@ -1661,6 +1664,7 @@ function drawerEconomy(v: View): string {
     ${ledger('power-detail', t(S.T.powerDetailLedger), powerDetailBody)}
     <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${hallRows(v)}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
+    ${ledger('state-posts', t(S.T.statePostsTitle), statePostsBody)}
     ${gdpBar}${gdpChart}
     ${ledger('gdp-detail', t(S.T.gdpDetailLedger), gdpDetailBody)}
     ${ledger('commercial-detail', t(S.T.commercialLedger), commercialBody)}${drawerFreight(v)}`;
