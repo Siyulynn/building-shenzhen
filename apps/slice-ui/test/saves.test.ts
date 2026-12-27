@@ -7,7 +7,7 @@ import { choose, enqueue, newSession, submit, unanswered, type Session } from '.
 import { deriveLiveCity } from '../src/live-city.js';
 import { sceneOf } from '../src/scene.js';
 import {
-  canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave, writeSlot,
+  canSave, deleteSlot, exportName, fileCopied, fileCopyDue, latestSlot, listSlots, newFileCopy, readSlot, remindLater, sessionFromSave, sessionToSave, writeSlot,
 } from '../src/saves.js';
 
 const slice = loadFirstChapter(), full = loadSlice();
@@ -116,6 +116,20 @@ describe('R12 save and load', () => {
     expect(y.mode).toBe('turn');
     expect(formatYM(y.state.date)).toBe('1984-04');
   }, 30_000);
+
+  it('asks for a file copy after two turns, then a year after each export or "Later", and keeps that in the save', () => {
+    const x = newSession(slice, 1);
+    const at = (turn: number): Session => ({ ...x, state: { ...x.state, turn } });
+    const start = newFileCopy(0);
+    expect([0, 1, 2].map((n) => fileCopyDue(start, at(n)))).toEqual([false, false, true]);
+    expect(fileCopyDue(start, { ...at(2), mode: 'over' })).toBe(false);
+    const copied = fileCopied(2);
+    expect([2, 5, 6].map((n) => fileCopyDue(copied, at(n)))).toEqual([false, false, true]);
+    expect(remindLater(copied, 6)).toEqual({ last: 2, quiet: 10 });
+    const guidance = { guidanceMode: 'full' as const, seenTips: [], seenUnlocks: [] };
+    expect(sessionFromSave(slice, sessionToSave(x, { ...guidance, fileCopy: copied })).ui.fileCopy).toEqual(copied);
+    expect(sessionFromSave(slice, sessionToSave(x, guidance)).ui.fileCopy).toEqual(start);   // a save from before this
+  });
 
   it('names an export by the game date and turn', () => {
     expect(exportName(newSession(slice, 1).state)).toBe('shenzhen-1979-01-turn1.json');

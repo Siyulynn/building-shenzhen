@@ -218,6 +218,13 @@ export const FLOOR_USE: Readonly<Record<string, L>> = {
   residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('写字楼、宾馆和仓库', 'Offices, hotels, warehouses'),
   warehouse: l('仓库', 'Warehouses'), vacant: l('空楼', 'Empty floors'),
 };
+/** public-servants.md §7: the staff of public buildings. */
+export const STAFFING = {
+  title: l('公共设施的人手', 'Staff in public buildings'), share: l('全市人手（平时为100%）', 'Staff, whole city (usual: 100%)'),
+  serves: l('能服务', 'They serve'), pay: l('每月工资', 'Pay a month'), saves: l('省下', 'saves'), costs: l('多花', 'costs'),
+  hint: l('管你建的学校、诊所、医院、派出所、公园和文化设施。减一成人手，约少服务8%的人；加一成，只多服务5%。下个月起生效。',
+    'For the schools, clinics, hospitals, stations, parks and culture you built. A tenth fewer staff serve about 8% fewer people; a tenth more serve only 5% more. It starts next month.'),
+} as const;
 /** needs-and-mood §18: a family block that brings its own school and clinic. */
 export const ESTATE = {
   title: l('学校和诊所', 'School and clinic'), bring: l('自带学校和诊所', 'Comes with its own school and clinic'),
@@ -1377,6 +1384,12 @@ export const MENU = {
   badFile: l('无法读取此文件', 'Could not read this file'),
   leaveWarning: l('未保存的进度将丢失。', 'Unsaved progress will be lost.'),
   autosaveNote: l('每个回合开始时自动存档。', 'The game autosaves at the start of each turn.'),
+  browserOnly: l('存档只保存在这台设备的这个浏览器里，清除浏览器数据就会丢失。导出文件可留作备份，也可在另一台设备上读取。',
+    'Saves stay in this browser on this device, and clearing its data deletes them. Export a file to keep a copy or to play on another device.'),
+  noCopy: l('这局游戏还没有导出过文件', 'No file copy of this game yet'), lastCopy: l('上次导出文件：', 'Last file copy: '),
+  savedHere: l('已保存在此浏览器；要留备份，请再导出到文件', 'Saved in this browser; export to a file as well to keep a copy'),
+  copySaved: l('已导出文件，可用“从文件读取”载入', 'File exported; open it again with Load from file'),
+  copyTitle: l('留一份存档文件', 'Keep a copy of your game'), copyLater: l('以后再说', 'Later'),
 };
 /** The five looks (main-menu-and-themes.md §6). The years are labels only: the look follows the chapter. */
 export const THEMES: Readonly<Record<ThemeId, { name: L; years: L }>> = {

@@ -213,7 +213,7 @@ describe('R13 C1 — low guidance and the unlock strip', () => {
 });
 
 describe('R13 C1 — persistence and pre-C1 saves', () => {
-  const guidance = { guidanceMode: 'low' as const, seenTips: ['corps'], seenUnlocks: ['tools.corps'] };
+  const guidance = { guidanceMode: 'low' as const, seenTips: ['corps'], seenUnlocks: ['tools.corps'], fileCopy: { quiet: 2 } };
   const x = opened(base, 'tools.corps');
 
   it('round-trips mode, seen tips and dismissed badges through a save', () => {

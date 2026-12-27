@@ -50,13 +50,13 @@ import type { L } from './strings.js';
 import { formatValidationError, historicalPlan, targetPlans, PLAN_IDS, powerView, worksView, yuan, num, type DrawerId, type OverlayLayer, type GroundPhoto } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
-  canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
-  storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
+  canSave, deleteSlot, exportName, fileCopied, latestSlot, listSlots, newFileCopy, readSlot, remindLater, sessionFromSave, sessionToSave,
+  storeGuidanceMode, writeSlot, type FileCopy, type GuidanceMode, type GuidanceSave, type SlotId,
 } from './saves.js';
 import { MENU } from './strings.js';
 import modernGroundUrl from '../public/city-2025/game-ground.json?url';
 import modernSaveUrl from '../public/city-2025/game-save.json?url';
-import { BUREAUS, type Bureau, type CellRuns, MAX_BUREAU_RESERVE, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
+import { BUREAUS, type Bureau, type CellRuns, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass, Slice } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -108,6 +108,7 @@ let tutorialFocusStep = -1;                        // centre the starter block o
 // R12: the title screen opens first; the Game menu saves and loads in play
 let menu: MenuPage | null = 'home';
 let gameMenu = false;
+let autosaved: Session | undefined;                 // what the autosave slot holds, while it is this run's
 let menuNote: MenuNote | undefined;
 let settings = false;                              // over the title screen or the Game menu
 let look: ThemePreference = readStoredTheme();
@@ -739,7 +740,7 @@ function renderMenus(): void {
   };
   if (!menu) $('mainmenu').style.display = 'none';
   sheet('loadmenu', menu === 'load' && renderLoad(lang, slots, menuNote));
-  sheet('gamemenu', gameMenu && !menu && renderGameMenu(lang, x, slots, menuNote));
+  sheet('gamemenu', gameMenu && !menu && renderGameMenu(lang, x, slots, menuNote, ui.fileCopy));
   sheet('settings', settings && (!!menu || gameMenu) && renderSettings(lang, prefs()));
 }
 
@@ -772,7 +773,7 @@ function setGuidance(mode: GuidanceMode): void {
 }
 
 /** The guidance state a save carries: the mode and what has already been shown or dismissed. */
-const guidanceSave = (): GuidanceSave => ({ guidanceMode: ui.guidanceMode, seenTips: ui.seenTips, seenUnlocks: ui.seenUnlocks });
+const guidanceSave = (): GuidanceSave => ({ guidanceMode: ui.guidanceMode, seenTips: ui.seenTips, seenUnlocks: ui.seenUnlocks, fileCopy: ui.fileCopy });
 
 /** Mark one one-time dialogue seen, so no reload or mode switch repeats it. */
 function markTip(id: string): void {
@@ -783,6 +784,8 @@ function markTip(id: string): void {
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   resetViews();
   x = next;
+  autosaved = undefined;
+  ui.fileCopy = g?.fileCopy ?? newFileCopy(x.state.turn);
   ui.chapterStart = false;
   standOn(x.slice);
   map.frame('basin');
@@ -859,17 +862,26 @@ function standOn(next: Slice): void {
 
 /** Autosave at each new turn's start; quietly skipped when storage refuses it. */
 function autosave(): void {
-  if (canSave(x)) writeSlot(x, 'auto', new Date().toISOString(), undefined, guidanceSave());
+  if (canSave(x) && writeSlot(x, 'auto', new Date().toISOString(), undefined, guidanceSave())) autosaved = x;
+}
+
+/** Record an export or a "Later". The autosave of this turn learns it too, without the choices made since. */
+function setFileCopy(copy: FileCopy): void {
+  ui.fileCopy = copy;
+  if (autosaved?.turnStart !== x.turnStart) return;
+  const at = listSlots(slice).find((s) => s.slot === 'auto')?.savedAt;     // its time stays, so Continue still picks the newest save
+  if (at) writeSlot(autosaved, 'auto', at, undefined, guidanceSave());
 }
 
 function exportSave(): void {
   if (!canSave(x)) { menuNote = { what: MENU.saveOnlyAtTurnStart, warn: true }; return; }
+  setFileCopy(fileCopied(x.state.turn));
   const url = URL.createObjectURL(new Blob([sessionToSave(x, guidanceSave())], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url; a.download = exportName(x.state);
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
-  menuNote = { what: MENU.saved, detail: a.download };
+  menuNote = { what: MENU.copySaved, detail: a.download };
 }
 
 ($('importFile') as HTMLInputElement).addEventListener('change', async (e) => {
@@ -982,14 +994,21 @@ document.addEventListener('click', (e) => {
     case 'settingsClose': settings = false; break;
     case 'theme': if (isThemePreference(d.mode)) { look = d.mode; storeTheme(look); } break;
     case 'timeOfDay': time = d.mode === 'evening' ? 'evening' : 'day'; storeTime(time); city?.setDaylight(daylightFor(time)); break;
-    case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
+    case 'menuLoad': {
+      const before = x;
+      loadText(readSlot(d.slot as SlotId), d.slot ?? '');
+      if (d.slot === 'auto' && x !== before) autosaved = x;
+      break;
+    }
     case 'menuDelete': deleteSlot(d.slot as SlotId); menuNote = undefined; break;
     case 'menuSave':
       menuNote = !canSave(x) ? { what: MENU.saveOnlyAtTurnStart, warn: true }
-        : writeSlot(x, d.slot as SlotId, new Date().toISOString(), undefined, guidanceSave()) ? { what: MENU.saved, detail: `${pickSlot(d.slot)}` }
+        : writeSlot(x, d.slot as SlotId, new Date().toISOString(), undefined, guidanceSave()) ? { what: MENU.savedHere, detail: `${pickSlot(d.slot)}` }
         : { what: MENU.storageFull, warn: true };
       break;
     case 'menuExport': exportSave(); break;
+    case 'copyExport': exportSave(); ui.toast = MENU.copySaved; menuNote = undefined; break;
+    case 'copyLater': setFileCopy(remindLater(ui.fileCopy, x.state.turn)); break;
     case 'menuImport': ($('importFile') as HTMLInputElement).click(); return;
     case 'gameMenu':
       if (opening) { generation++; opening = false; }
@@ -1347,6 +1366,7 @@ document.addEventListener('input', (e) => {
   if (k === 'powerBuyKw') readout.textContent = `${num(v)} kW`;
   else if (k === 'creditDrawAmt' || k === 'repayAmt') readout.textContent = yuan(v);
   else if (k === 'autoPowerShare') readout.textContent = `${v}%`;
+  else if (k === 'staffing') readout.textContent = `${num(v)}%`;
   else if (k === 'autoRepayMonths' || k === 'bureauReserve') readout.textContent = `${num(v)}`;
 });
 
@@ -1414,6 +1434,12 @@ document.addEventListener('change', (e) => {
         ?? x.state.policy.autoRepay?.enabled ?? false;
       x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_repay') };
       x = enqueue(x, { type: 'set_auto_repay', enabled, reserveMonths: months });
+      break;
+    }
+    case 'staffing': {
+      const share = Math.max(MIN_STAFFING, Math.min(MAX_STAFFING, Math.round(Number(t.value)) / 100));
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_staffing') };
+      if (share !== (x.state.policy.staffing ?? 1)) x = enqueue(x, { type: 'set_staffing', share });
       break;
     }
     case 'bureau': case 'bureauReserve': {

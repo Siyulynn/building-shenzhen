@@ -93,3 +93,26 @@ Tests: `packages/sim-core/test/police.test.ts`.
 | Stations replace the police line | Stations on top of it | A city with no stations would pay nothing and save about 7% of its 1991 revenue |
 | Patrol teams as step 3 | Wait for a source | §4 |
 | Migrants raise crime pressure | Left out | §3 |
+
+## 7. How many staff the public buildings get (built)
+
+One slider in the Population panel, beside the bureaus, sets the staff of everything the player built for the public: schools, clinics, hospitals, stations, parks and culture. It runs from 70% to 130% of the usual number, for the whole city. The scripted players never touch it.
+
+- **Pay follows the staff.** The monthly pay of those buildings is multiplied by the slider, and so are their posts (§2). Bus staff, officials, the basic police and the 1979 schools and clinics are not touched: their pay is in other lines.
+- **People served follow less closely** (`needs.staffing`, guesses). A tenth fewer staff serve 8% fewer people; a tenth more serve 5% more. So the slider bridges a bad year or a full district. It never replaces a building.
+- **Running costs and upkeep stay.** The saving is only the pay, which is why cutting staff frees less money than it seems to.
+- **The bureaus judge buildings as if they had their usual staff.** Otherwise a cut in staff would make them build a second school beside a half-empty one.
+- **With austerity,** both cuts apply, one on top of the other.
+
+**What it does over a whole run** (`historical_prologue`, seed 1, bureaus on, family blocks bringing their own schools, the slider set once in 1979, end of 1991):
+
+| | 70% | 100% | 130% |
+|---|---:|---:|---:|
+| Children with a school place | 82% | 93% | 94% |
+| Clinic visits met | 79% | 91% | 94% |
+| Project money at the end | ¥28M | ¥19M | ¥13M |
+| People | 543,981 | 533,118 | 529,826 |
+
+Reviews barely differ. So a long cut costs places and hardly anything else: the reviews and the population react little to poor services. That is a matter for the next balance pass, not for this slider.
+
+**What it is not.** It is not the wage: all state staff are still paid the state wage. No source gives the real staffing of these years, so the range and both shares are design choices.

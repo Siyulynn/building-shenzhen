@@ -96,4 +96,6 @@ export const BUREAUS = ['education', 'health', 'police'] as const;
 export type Bureau = (typeof BUREAUS)[number];
 export interface BureauPolicy { on: Bureau[]; reserveMonths: number }
 export const MAX_BUREAU_RESERVE = 24;
+/** public-servants.md §7: how far the player may move the staff of public buildings from the usual number. */
+export const MIN_STAFFING = 0.7, MAX_STAFFING = 1.3;
 export const DEFAULT_BUREAU_RESERVE = 3;
