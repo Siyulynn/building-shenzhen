@@ -203,3 +203,16 @@ Linux host, Chromium with SwiftShader, City, 1280 × 720, seed 1. Before is `mai
 | Wide 1988 | 219,381 / 218,805 | 408 / 404 |
 
 Real graphics hardware was not checked for this step. Planning was not timed.
+
+## B4A · The evening view
+
+Linux host, Chromium with SwiftShader, City, 1280 × 720, seed 1. Before is `main` at `beff9b8`. Warm times are medians of seven repaints, two runs each for Day and Evening. Triangles and draw calls don't change.
+
+| View | Before, ms | Day, ms | Evening, ms | Limit |
+|---|---:|---:|---:|---:|
+| Overview | 292 | 281, 272 | 301, 302 | 350 |
+| Road | 140 | 146, 145 | 154, 150 | 180 |
+| Station | 157 | 171, 156 | 170, 182 | 180 |
+| Luohu 1988 | 285 | 294, 292 | 305, 311 | none |
+
+Evening passed its limits except one station run, 2 ms over. The first switch to Evening compiles its shaders and took 0.5 to 1.4 s here in software drawing. `--toggle-check` now also switches the light both ways, and fails if that rebuilds ground, buildings or shadows, or leaves a texture behind. Real graphics hardware was not checked for this step.

@@ -5,6 +5,7 @@
  */
 import { formatYM, parseYM, type Slice } from '@sz/sim-core';
 import { MENU_CHAPTERS, THEME_IDS, type MenuChapter, type ThemeId, type ThemePreference } from './chapters.js';
+import type { TimeOfDay } from './campaign-daylight.js';
 import type { Session } from './controller.js';
 import { HTML_LANG, LANG_NAME, LANGS, pick, type Lang } from './lang.js';
 import { compactMoney, esc } from './render.js';
@@ -16,7 +17,7 @@ import { chipsView, commitments, yuan } from './views.js';
 export interface MenuNote { readonly what: L; readonly detail?: string; readonly warn?: boolean }
 export type MenuPage = 'home' | 'load';
 /** What the player has set: shared by the title screen, Settings and the Game menu. */
-export interface MenuPrefs { theme: ThemePreference; guidance: GuidanceMode; banner: boolean }
+export interface MenuPrefs { theme: ThemePreference; guidance: GuidanceMode; banner: boolean; time: TimeOfDay }
 /** The title screen: the chapter picked, the look on screen, and that chapter's opening city once it is read. */
 export interface TitleView {
   lang: Lang; slice: Slice; chapter: MenuChapter; look: ThemeId; prefs: MenuPrefs;
@@ -136,6 +137,8 @@ export function renderSettings(lang: Lang, p: MenuPrefs): string {
     ${group(MENU.theme, MENU.themeHint, `<button class="look-auto ${p.theme === 'auto' ? 'sel' : ''}" aria-pressed="${p.theme === 'auto'}" data-act="theme" data-mode="auto">
       <span>${t(MENU.themeAuto)}</span><span class="dots" aria-hidden="true">${THEME_IDS.map((id) => `<i data-look="${id}"></i>`).join('')}</span></button>
       <div class="looks">${cards}</div>`)}
+    ${group(MENU.view, MENU.viewHint, `<div class="seg">${(['day', 'evening'] as const).map((id) =>
+      `<button data-act="timeOfDay" data-mode="${id}" ${on(p.time === id)}>${t(id === 'day' ? MENU.day : MENU.evening)}</button>`).join('')}</div>`)}
     ${group(T.slogans, MENU.sloganHint, `<div class="seg"><button data-act="slogans" data-mode="on" ${on(p.banner)}>${t(MENU.show)}</button>
       <button data-act="slogans" data-mode="off" ${on(!p.banner)}>${t(MENU.hide)}</button></div>`)}
     ${group(MENU.guidance, MENU.guidanceHint, `<div class="seg"><button data-act="guidanceSet" data-mode="full" ${on(p.guidance === 'full')}>${t(MENU.advisorsFull)}</button>

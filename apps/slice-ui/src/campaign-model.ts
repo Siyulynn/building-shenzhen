@@ -20,6 +20,8 @@ import { frontageLayout } from './campaign-aprons.js';
 import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
+import { partGlow, powerGlow } from './campaign-night.js';
+import type { Lamp } from './campaign-lamps.js';
 import { WallBatch } from './campaign-walls.js';
 import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
@@ -88,7 +90,7 @@ function roofPieces(kit: Kit, arch: ResolvedArchitecture, id: string, x: number,
 }
 
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
-  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean) {
+  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -113,7 +115,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       bayM: arch.bayM, floorM: arch.floorM,
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
-      stairBay: arch.stairBay, seed: arch.seed,
+      stairBay: arch.stairBay, seed: arch.seed, glow,
     });
   } else {
     kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);
@@ -247,7 +249,7 @@ export const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#7
 export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
-function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean) {
+function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
   const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
     upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
@@ -256,7 +258,7 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
         wall, glazing: ink, trim: arch.trim,
         bayM: arch.bayM, floorM: arch.floorM,
         winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
-        bandMode, podiumBandM, stairBay, seed: arch.seed,
+        bandMode, podiumBandM, stairBay, seed: arch.seed, glow,
       });
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
@@ -534,7 +536,8 @@ const stationNow = (city: LiveCity) => {
 };
 
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true) {
-  const model = new T.Group(), kit = new Kit(surface);
+  const model = new T.Group(), kit = new Kit(surface), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
+  model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
   const trees = new Trees(lod, city.plots, city.entrances, [
@@ -605,7 +608,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       if (lod.band === 'near') kit.wall('#a34230', u, 1.65, z, .89, .32, .89);
     }
   }
-  const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale);
+  const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale, lamps);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
@@ -726,8 +729,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     levels.set(p, level);
     styles.set(p, arch);
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell));
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell));
+    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre));
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre));
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
@@ -736,8 +739,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   wallBatch?.finish(model, true);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
-  return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell)), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell)));
+  return model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city)),
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

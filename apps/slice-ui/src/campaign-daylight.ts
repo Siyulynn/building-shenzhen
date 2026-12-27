@@ -3,7 +3,7 @@
  * Pure palette and fog-plane helpers: no Three.js side effects, no calendar or clock input.
  */
 
-export type DaylightPresetId = 'reference' | 'clear-fill' | 'clear-depth' | 'golden-harbour' | 'golden-afternoon' | 'coastal-morning';
+export type DaylightPresetId = 'reference' | 'clear-fill' | 'clear-depth' | 'golden-harbour' | 'golden-afternoon' | 'coastal-morning' | 'evening';
 
 export interface DaylightPreset {
   readonly id: DaylightPresetId;
@@ -16,6 +16,8 @@ export interface DaylightPreset {
   readonly sunIntensity: number;
   readonly fogNearScale: number;
   readonly fogFarScale: number;
+  /** Lit windows and street lamps (campaign-night.ts). */
+  readonly night?: true;
 }
 
 export interface FogPlanes {
@@ -106,6 +108,20 @@ export const DAYLIGHT_PRESETS: Readonly<Record<DaylightPresetId, DaylightPreset>
     fogNearScale: 0.20,
     fogFarScale: 4.5,
   },
+  // Step B4A, blue hour: low cool light from the same side as the sun, so the shadows drawn for the day still fit.
+  evening: {
+    id: 'evening',
+    background: '#3d4f73',
+    fog: '#3d4f73',
+    sky: '#86a8f0',
+    ground: '#5c5f7c',
+    hemiIntensity: 1.2,
+    sun: '#b9c3ee',
+    sunIntensity: .9,
+    fogNearScale: 0.08,
+    fogFarScale: 4.5,
+    night: true,
+  },
 };
 
 export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
@@ -115,10 +131,22 @@ export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
   'golden-harbour',
   'golden-afternoon',
   'coastal-morning',
+  'evening',
 ];
 
-/** Single steady production daylight preset for Part 7A. Multiple presets stay available for runner checks and future weather/night work. */
+/** Single steady production daylight preset for Part 7A. The others are for runner checks. */
 export const DEFAULT_DAYLIGHT: DaylightPresetId = 'golden-afternoon';
+
+/** The player's choice in Settings, View (campaign-3d-phase-b.md, B4A). It changes the 3D picture only and never follows the calendar. */
+export type TimeOfDay = 'day' | 'evening';
+export const daylightFor = (time: TimeOfDay): DaylightPresetId => (time === 'evening' ? 'evening' : DEFAULT_DAYLIGHT);
+const TIME_KEY = 'sz.slice-ui.time-of-day';
+export function readStoredTime(storage: () => Storage = () => localStorage): TimeOfDay {
+  try { return storage().getItem(TIME_KEY) === 'evening' ? 'evening' : 'day'; } catch { return 'day'; }
+}
+export function storeTime(time: TimeOfDay, storage: () => Storage = () => localStorage): void {
+  try { storage().setItem(TIME_KEY, time); } catch { /* storage blocked: the choice lasts this page only */ }
+}
 
 /** Fallback span (metres) used only if the very first camera span is non-positive or non-finite. */
 const DEFAULT_SPAN = 400;

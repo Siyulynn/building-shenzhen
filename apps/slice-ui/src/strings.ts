@@ -1365,6 +1365,8 @@ export const MENU = {
   theme: l('界面外观主题', 'Interface theme'), themeHint: l('默认随章节演进，也可固定一种', 'Follows the chapters, or stays on the one you pick'),
   themeAuto: l('随年代自动切换（默认）', 'Follow the Era (Default)'),
   themeFollows: l('随年代', 'Auto'), themeLocked: l('已锁定', 'Locked'),
+  view: l('景观', 'View'), viewHint: l('只改变三维画面的光线', 'Changes only the light in the 3D picture'),
+  day: l('白天', 'Day'), evening: l('傍晚', 'Evening'),
   sloganHint: l('显示在顶栏，都有史料出处', 'In the top bar; each has a source'), show: l('显示', 'Show'), hide: l('隐藏', 'Hide'),
   guidance: l('顾问指引', 'Advisor guidance'), guidanceHint: l('游戏中可随时切换', 'Can be changed at any time in play'),
   game: l('游戏', 'Game'), save: l('保存', 'Save'), close: l('关闭', 'Close'),

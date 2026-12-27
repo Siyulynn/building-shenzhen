@@ -16,6 +16,8 @@ import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
+import type { Lamp } from './campaign-lamps.js';
+import { lampMap, Night, powerGlow } from './campaign-night.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -25,6 +27,8 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
   setActive(active: boolean): void;
   setCrowdStyle(style: CrowdStyle): void;
   setPresentation(next: InkPresentation): void;
+  /** Change the light. Nothing is rebuilt. */
+  setDaylight(id: DaylightPresetId): void;
   dispose(): void;
 }
 
@@ -166,8 +170,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
-  const daylight = daylightPreset(daylightId);
-  world.background = new T.Color(daylight.background);
+  let daylight = daylightPreset(daylightId);
+  const background = world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice);
   world.add(horizon.group);
   let fogState = initialFogPlanes(distance, daylight);
@@ -179,7 +183,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false;
-  world.add(new T.HemisphereLight(daylight.sky, daylight.ground, daylight.hemiIntensity), sun, sun.target);
+  const sky = new T.HemisphereLight(daylight.sky, daylight.ground, daylight.hemiIntensity);
+  world.add(sky, sun, sun.target);
+  const night = new Night();
+  night.on = !!daylight.night;
+  let lampsOf: T.Group | undefined;                     // the model whose lamps light the ground now
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
@@ -190,6 +198,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const trains = new Trains(), busy = () => crowd.busy || trains.busy;
   world.add(crowd.group, trains.group);
+  night.dress(horizon.group);
   let ink = new T.Group(), dirty = true, frame = 0, asked = true;
   let presentation: InkPresentation = { mode: 'city', showZones: false };
   let horizonCache: { key: string; visible: boolean } | undefined;
@@ -226,6 +235,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         const land = new T.Group().add(terrain(scene, slice, city));
         horizon.surround(centre);
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
+        night.dress(land);
         world.add(land);
         dirty = true;
       }
@@ -253,6 +263,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (visible) release(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
         visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };
+        night.dress(visible.model);
         world.add(visible.model);
         dirty = true;
         // Fit the cached map to this batch, including retained pan and caster margins.
@@ -267,6 +278,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         crowd.look(life.of, scene.bridges, board.cells, lod,
           landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
+      }
+      if (night.on && lampsOf !== visible.model) {
+        lampsOf = visible.model;
+        night.lamps(lampMap(lampsOf.userData.lamps as Lamp[], surface, powerGlow(scene.state, slice), board.city.plots));
       }
       crowd.step(clock.seconds, lod);
       trains.step(clock.seconds, lod);
@@ -413,6 +428,23 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       dirty = true;
       request();
     },
+    setDaylight(id) {
+      const next = daylightPreset(id);
+      if (next === daylight) return;
+      daylight = next;
+      background.set(next.background);
+      haze.color.set(next.fog);
+      sky.color.set(next.sky);
+      sky.groundColor.set(next.ground);
+      sky.intensity = next.hemiIntensity;
+      sun.color.set(next.sun);
+      sun.intensity = next.sunIntensity;
+      if (night.on !== !!next.night) {
+        night.on = !!next.night;
+        for (const g of [horizon.group, board?.land, visible?.model]) if (g) night.dress(g);
+      }
+      request();
+    },
     setActive(on) {
       active = on;
       inset.setActive(on);
@@ -440,6 +472,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       crowd.dispose();
       trains.dispose();
       horizon.dispose();
+      night.dispose();
       sun.shadow.dispose();
       renderer.dispose();
     },

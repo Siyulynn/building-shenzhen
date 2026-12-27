@@ -258,11 +258,11 @@ function lamp(kit: Kit, { at: [x, z], over: [dx, dz] }: Lamp, scale: number) {
   kit.box('#a8a699', x, 4.4, z, thick, 8.8, thick);
   if (far) return;
   kit.box('#8f928c', x + dx * 1.3, 8.7, z + dz * 1.3, .18, .18, 2.9, yaw);
-  kit.box('#e9e4d2', x + dx * 2.8, 8.55, z + dz * 2.8, .5, .26, 1.1, yaw);
+  kit.box('#e9e4d1', x + dx * 2.8, 8.55, z + dz * 2.8, .5, .26, 1.1, yaw);
 }
 
 /** Completed pavement uses the atlas geometry. The railway draws itself (campaign-rail.ts). Workfronts retain path progress. */
-export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise, scale = 5) {
+export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit, trees: Trees, noise: Noise, scale = 5, standing: Lamp[] = []) {
   const index = streets(sc, slice);
   const { opening, rail, building, roads, network, meets } = index;
   workfronts(sc, cells, kit, index);
@@ -298,6 +298,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       && !building.has(c) && !rail.has(c) && !held.has(c) && !traced(c),
     open: (c, x, z) => trees.open(c, x, z, 1.2) && !trees.atEntrance(x, z, 1.2),
   });
+  standing.push(...lamps);
   for (const l of lamps) {
     trees.keepClear(l.at);
     if (scale >= .8) lamp(kit, l, scale);

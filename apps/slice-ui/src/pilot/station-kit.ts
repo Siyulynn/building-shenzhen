@@ -45,7 +45,7 @@ function pitched() {
 
 // Instance the small architectural details together, including the repeating window bays.
 export class Kit {
-  private parts = new Map<string, { geometry: T.BufferGeometry; matrices: T.Matrix4[]; colors: T.Color[] }>();
+  private parts = new Map<string, { geometry: T.BufferGeometry; matrices: T.Matrix4[]; colors: T.Color[]; inks: string[] }>();
   private pose = new T.Object3D();
   // Ground height under each part. A caller may seat a whole building on one level instead.
   private seat: number | null = null;
@@ -61,7 +61,7 @@ export class Kit {
       const geometry = shape === 'box' ? new T.BoxGeometry() : shape === 'wall' ? openBox(1, 1, 1, false)
         : shape === 'strip' ? flatQuad()
         : shape === 'roof' ? pitched() : new T.CylinderGeometry(Number(shape), 1, 1, 16);
-      batch = { geometry, matrices: [], colors: [] };
+      batch = { geometry, matrices: [], colors: [], inks: [] };
       this.parts.set(shape, batch);
     }
     this.pose.position.set(x, y + (this.seat ?? this.ground(x, z)), z);
@@ -70,6 +70,7 @@ export class Kit {
     this.pose.updateMatrix();
     batch.matrices.push(this.pose.matrix.clone());
     batch.colors.push(new T.Color(color));
+    batch.inks.push(color);
   }
 
   box(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
@@ -122,13 +123,16 @@ export class Kit {
     this.sit(null);
   }
 
-  finish(ghost?: string) {
+  /** `glow` says how brightly a part of this colour, standing here, is lit in the evening view. */
+  finish(ghost?: string, glow?: (color: string, x: number, z: number) => number) {
     const group = new T.Group();
     const material = new T.MeshStandardMaterial({
       roughness: 0.89, transparent: !!ghost, opacity: ghost ? 0.62 : 1,
     });
-    for (const [shape, { geometry, matrices, colors }] of this.parts) {
+    for (const [shape, { geometry, matrices, colors, inks }] of this.parts) {
       const mesh = new T.InstancedMesh(geometry, material, matrices.length);
+      if (glow) geometry.setAttribute('aGlow', new T.InstancedBufferAttribute(
+        new Float32Array(inks.map((ink, i) => shape === 'box' || shape === 'wall' ? glow(ink, matrices[i]!.elements[12]!, matrices[i]!.elements[14]!) : 0)), 1));
       matrices.forEach((matrix, i) => {
         mesh.setMatrixAt(i, matrix);
         const color = colors[i]!;
