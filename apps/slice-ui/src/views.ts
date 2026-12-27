@@ -846,7 +846,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'set_project_priority': return cat(cat(S.T.priority, raw(` #${a.project}`), ''), S.PRIORITY[a.priority] ?? raw(a.priority), ': ');
     case 'edit_zone': {
       const count = (runs: CellRuns | undefined) => (runs ? cellsOfRuns(runs, s.grid).length : 0), [more, less] = [count(a.add), count(a.remove)];
-      const what: L[] = [...(a.intensity ? [cat(S.BLOCK.plan, S.INTENSITY[a.intensity]!)] : []), ...(more ? [lv(S.SHAPE.add, `+${more}`)] : []), ...(less ? [lv(S.SHAPE.trim, `−${less}`)] : [])];
+      const what: L[] = [...(a.intensity ? [cat(S.BLOCK.plan, S.INTENSITY[a.intensity]!)] : []), ...(more ? [lv(S.SHAPE.add, `+${more}`)] : []), ...(less ? [lv(S.SHAPE.trim, `−${less}`)] : []), ...(a.services === undefined ? [] : [a.services ? S.ESTATE.start : S.ESTATE.stop])];
       return cat(zoneRef(s, slice, a.zone), what.length ? joinL(what, ' · ') : S.T.zones, ': ');
     }
     case 'change_use': return cat(zoneRef(s, slice, a.zone), joinL([a.convert ? S.CHANGE.move : S.CHANGE.open, S.PLANNED_FOR[a.use] ?? raw(a.use),
@@ -2021,6 +2021,7 @@ export function chipsView(s: GameState, slice: Slice, queuedBudget = 0): Chip[] 
 export interface WorkRow {
   id: number; kind: L; where: L; stage: L; waiting?: L; paused: boolean; priority: string;
   done: number; total: number; spent: number; budget: number;
+  estate?: number;                                        // needs-and-mood §18: yuan its block's builders paid for it
   crew: number; crewDefault: number; crewMax: number;    // R11.2/R13: this order's cap and the drawer's choices
   crewPerCell?: number; crewReachable?: number;          // R13 B2: a service order's per-cell step and reached cells
   ownPace?: true;                                         // R8c: a power station keeps its own schedule, whatever crews it has
@@ -2072,7 +2073,7 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
     return {
       id: o.id, kind: S.orderKind(o), where: orderWhere(s, slice, o), stage: S.ORDER_STAGE[o.stage]!,
       ...(o.waiting ? { waiting: S.WAITING[o.waiting] ?? raw(o.waiting) } : {}), paused: o.paused, priority: o.priority,
-      done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget,
+      done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget, ...(o.estate !== undefined ? { estate: o.estate } : {}),
       crew, crewDefault: defaultCrew, crewMax, ...(ownPace ? { ownPace } : {}), ...(canBoost ? { boost } : {}),
       ...(o.kind === 'service' && works ? { crewPerCell: works.crew_per_cell, crewReachable: reachable } : {}),
       ...(crewsQueued.has(o.id) ? { crewPending: true } : {}), cancelling: cancelling.has(o.id),

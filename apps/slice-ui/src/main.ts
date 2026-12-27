@@ -1064,6 +1064,11 @@ document.addEventListener('click', (e) => {
       delete ui.density;
       break;
     }
+    case 'blockServices': {   // needs-and-mood §18: the block's own school and clinic, on or off
+      const zone = ui.selected && zoneAt(ui.selected);
+      if (zone) x = enqueue(cleared(x), { type: 'edit_zone', zone, services: d.on === '1' });
+      break;
+    }
     case 'shapeOpen': {
       const zone = ui.selected && zoneAt(ui.selected);
       if (zone) { setEditor(null); draft = null; ui.drawer = null; delete ui.density; ui.tool = 'shape'; ui.opts.shape = { zone, mode: 'add' }; }
@@ -1359,6 +1364,7 @@ document.addEventListener('change', (e) => {
     }
     case 'facility': ui.opts.facility = t.value; break;
     case 'planOnly': ui.opts.planOnly = t.checked; break;
+    case 'services': if (t.checked) delete ui.opts.noServices; else ui.opts.noServices = true; break;   // needs-and-mood §18
     case 'guide':
       ui.guide = t.checked;
       break;

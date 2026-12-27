@@ -31,6 +31,7 @@ export interface ToolOptions {
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
+  noServices?: true;         // needs-and-mood §18: family blocks bring their own school and clinic unless this is set
   shape?: { zone: number; mode: 'add' | 'trim' };   // zoning-and-redevelopment §4.4: the block being reshaped
   change?: { zone: number; use?: LandUse; housing?: HousingFor; part?: CellRuns };   // zoning-and-redevelopment §4.3: the block, its new use, and the part marked (absent: all of it; empty: none marked yet)
   sell?: { zone: number; size?: number; part?: CellRuns };   // §3.4 there: the block, and how many hectares the panel picks (absent: 1) or the lot marked by hand
@@ -398,7 +399,7 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
       if (holder) return heldBy(x, holder.id);
       return zonePlan(x, o, { type: 'create_zone', use: o.use, runs,
         ...(o.use !== 'park' && o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}),
-        ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const } : {}) });
+        ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const, ...(o.noServices || !x.slice.params.households?.families?.estates ? {} : { services: true }) } : {}) });
     }
     case 'road': {
       const path = g.path?.map(([cx, cy]): [number, number] => [cx, cy]) ?? roadWaypoints(g.from, g.to);

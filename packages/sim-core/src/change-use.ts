@@ -145,7 +145,9 @@ export function splitLot(s: GameState, z: Zone, cells: readonly number[], avenue
     throw new SimValidationError('cell_has_works', `cell ${w.cell} already has works underway`, { cell: w.cell });
   }
   if (z.intensity === 'high') { checkHigh(s, cells, avenueAt); checkHigh(s, rest, avenueAt); }
-  const { template: _, runs: __, ...same } = z;
+  // the part cut off starts without services of its own; its plots go free
+  const { template: _, runs: __, services: ___, ...same } = z;
+  if (z.services) z.services.plots = z.services.plots.filter((c) => !part.has(c));
   const made: Zone = { ...same, id: s.nextZoneId++, runs: [], created: s.date, name: { kind: 'generic' } };
   setCells(s, made, [...cells].sort((a, b) => a - b));
   setCells(s, z, rest);
@@ -204,7 +206,7 @@ export function applyChangeUse(s: GameState, a: ChangeUse, w: ChangeUseContent, 
     z = splitLot(s, z, cells, avenueAt);
   } else if (!a.convert && a.use === z.use && (a.housing ?? 'workers') === (z.housing ?? 'workers')) throw new Error(`zone ${z.id} is already ${a.use}`);
   z.use = a.use;
-  if (checkHousing(a.housing, a.use) === 'family') z.housing = 'family'; else delete z.housing;
+  if (checkHousing(a.housing, a.use) === 'family') z.housing = 'family'; else { delete z.housing; delete z.services; }
   if (a.convert) convert(s, z, w);
 }
 

@@ -143,6 +143,7 @@ export interface Zone {
   intensity?: Intensity;      // R8b (§5.3): absent = standard
   servicedShare?: number;     // §5.5 hook: the share of its buildable cells serviced (三通一平), 0-1; absent = 1. Set by M4
   housing?: HousingFor;       // needs-and-mood §4: residential zones only; absent = workers' dormitories
+  services?: { on: boolean; fund: number; plots: number[] };   // needs-and-mood §18: family blocks that bring their own school and clinic; the fund in yuan, the cells kept for schools, built on or not
   sale?: 'offered' | 'sold';  // zoning-and-redevelopment §3.4: absent = the city's; a sold block keeps its plan
   unsold?: YM;                // the same: when nobody bought it at an auction
   owner?: string;             // semi-independent-zones.md: whose block it is; absent = the city's. Always protected too
@@ -217,8 +218,8 @@ export type PlayerAction =
   | { type: 'set_auto_repay'; enabled: boolean; reserveMonths?: number }
   | { type: 'set_auto_crews'; enabled: boolean }
   | { type: 'set_bureaus'; on: Bureau[]; reserveMonths?: number }
-  | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
-  | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
+  | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor; services?: boolean }
+  | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor; services?: boolean }
   // zoning-and-redevelopment §4.3: a new plan for a block, or for the part named in `runs`; `convert` pays its factories to move
   | { type: 'sell_land'; zone: number; mode: SaleMode; runs?: CellRuns }   // zoning-and-redevelopment §3.4
   | { type: 'change_use'; zone: number; use: LandUse; housing?: HousingFor; runs?: CellRuns; convert?: true }
@@ -628,7 +629,7 @@ export function cloneState(s: GameState): GameState {
       ...(s.policy.bureaus ? { bureaus: { on: [...s.policy.bureaus.on], reserveMonths: s.policy.bureaus.reserveMonths } } : {}),
       ...(s.policy.autoRepay ? { autoRepay: { ...s.policy.autoRepay } } : {}),
     },
-    zones: s.zones.map((z) => ({ ...z, runs: z.runs.map((r) => [...r] as CellRuns[number]), name: { ...z.name } })),
+    zones: s.zones.map((z) => ({ ...z, ...(z.services ? { services: { ...z.services, plots: [...z.services.plots] } } : {}), runs: z.runs.map((r) => [...r] as CellRuns[number]), name: { ...z.name } })),
     firms: s.firms.map((f) => ({ ...f, ...(f.terms ? { terms: { ...f.terms } } : {}) })),
     fiscal: cloneFiscal(s.fiscal),
     servicedLand: s.servicedLand.map((r) => [...r] as CellRuns[number]),

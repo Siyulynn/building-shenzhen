@@ -207,6 +207,7 @@ export interface HouseholdParams {
     small_years: number; school_years: number;      // years below school age, and of school age
     birth_month: number; death_month: number;       // per adult
     arrival_response: number;                       // share of the families wanted who can come in a month
+    estates?: { levy: number; wanted: number };       // needs-and-mood §18: what builders pay on top of a flat's price for the block's school and clinic, and the share of one its flats must fill
     pull_sectors: Sector[];                         // whose vacancies draw families
     skilled_share: number;                          // of those drawn by state posts
     unemployment_push: number;                      // share of the unemployed who leave in a month, as a share of the group
@@ -669,6 +670,8 @@ export function validateParams(raw: unknown): SliceParams {
         if (!(v > 0)) throw new Error(`params: households.families.organisations.${k} must be positive`);
       }
     }
+    const est = fam.estates;
+    if (est && !(est.levy > 0 && est.levy < 1 && est.wanted > 0 && est.wanted <= 1)) throw new Error('params: households.families.estates needs a levy and a wanted share between 0 and 1');
     for (const k of fam.pull_sectors) if (!(SECTORS as readonly string[]).includes(k)) throw new Error(`params: households.families.pull_sectors names ${k}`);
   }
   if (p.bureaus) {
