@@ -2093,3 +2093,19 @@ Historical script, seed 1:
 **Seeds 1 to 4** finish 1987 inside the 1983 bounds, except seed 4's residents, 3.494 against 3.49, which it missed before. In 1984 seed 2 spends 1.26 times revenue (1.23 before).
 
 **Tried and dropped** (seed 1). Other reaches (schools 5, 6 or 10 km, clinics 4 or 5, hospitals 10) leave 1983's spending at 1.25. More flats by the state organisations bring 1983's residents past their bound. Three or four schools at once instead of five holds the budget with fewer places.
+
+## Missing schools and clinics cost families (2026-12-27)
+
+[needs-and-mood](systems/needs-and-mood.md) §19. Families leave, or don't come, when schools and clinics fall short of what their living level makes them expect, and the reviews from the sixth on count it. This also moves the random draws, so every figure moves a little. Historical script, seed 1:
+
+| 1991 unless said | Record | Before | Now |
+|---|---:|---:|---:|
+| People, 1979 = 100 | 1,678 | 1,768 | 1,778 |
+| Output a person, after the census | ¥13,454 | ¥12,419 | ¥13,029 |
+| Pupils per 100 | 21.0 | 19.2 | 19.4 |
+| Spending over revenue | 89% | 100% | 97% |
+| Living income, worker families | ¥350 | ¥339 | ¥385 |
+| Services in output, after the census | 47% | 51% | 54% |
+| Floor, new count, 1988 = 100 | 139 | 165 | 168 |
+
+**What got worse:** services take a larger share of output, and worker families' income is 10% over the record instead of 3% under. **Seeds 1 to 4** all finish 1991.

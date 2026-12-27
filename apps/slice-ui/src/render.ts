@@ -9,7 +9,7 @@ import {
   landMarket, suggestLot, statePosts, type GameState, type LandMarket,
   type Intensity, type Slice, type StartSite,
   holderOf,
-  BUREAU_BUILDS, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING,
+  BUREAU_BUILDS, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, servicesMet,
 } from '@sz/sim-core';
 import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './charts.js';
 import { unanswered, type Session, type UiError } from './controller.js';
@@ -1480,7 +1480,8 @@ function movesBlock(v: View): string {
   return `<h2>${t(S.T.movesTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
     ${line(S.T.movedIn, (m) => m.movedIn ?? 0)}${line(S.T.movedOut, (m) => m.movedOut ?? 0)}
     ${line(S.T.leftNoRoom, (m) => m.leftNoRoom ?? 0)}${line(S.T.leftNoWork, (m) => m.leftNoWork ?? 0)}${
-      v.slice.params.feedback ? line(S.T.leftUnhappy, (m) => m.leftUnhappy ?? 0) : ''}</table>
+      v.slice.params.feedback ? line(S.T.leftUnhappy, (m) => m.leftUnhappy ?? 0) : ''}${
+      v.slice.params.feedback?.services ? line(S.T.leftServices, (m) => m.leftServices ?? 0) : ''}</table>
     <div class="muted">${t(S.T.movesHint)}</div>`;
 }
 
@@ -1537,7 +1538,8 @@ function servicesBlock(v: View): string {
         <span class="slider-val" data-live="staffing">${Math.round(f.share * 100)}%</span></div>
       <div>${t(F.serves)}${colon(v.lang)}<b>${Math.round(f.serves * 100)}%</b> · ${t(F.pay)}${colon(v.lang)}<b>${yuan(f.pay)}</b>${f.change ? ` · <b>${t(f.change < 0 ? F.saves : F.costs)} ${yuan(Math.abs(f.change))}</b>` : ''}</div>
       <div class="hint">${t(F.hint)}</div></div>`;
-  return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${buttons ? `<div class="opts">${buttons}</div>` : ''}${staffing}
+  const got = servicesMet(x.state, p), met = !p.feedback?.services ? '' : `<div>${t(S.T.servicesMet)}${colon(v.lang)}<b class="${got < 0.9 ? 'down' : ''}">${Math.round(got * 100)}%</b></div><div class="hint">${t(S.T.servicesMetHint)}</div>`;
+  return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${met}${buttons ? `<div class="opts">${buttons}</div>` : ''}${staffing}
     <div class="auto-box"><div class="auto-head"><b>${t(S.T.bureausTitle)}</b></div>
       ${rows.map((r) => `<label class="auto-toggle"><input type="checkbox" data-ui="bureau" data-bureau="${r.bureau}" ${b.on.includes(r.bureau) ? 'checked' : ''} ${off(v)}> ${t(S.BUREAU[r.bureau]!)}${zh ? '：' : ': '}${t(S.FACILITY[r.facility]!)}</label>`).join('')}
       <div class="slider-row"><span>${t(S.T.bureausReserve)}</span>

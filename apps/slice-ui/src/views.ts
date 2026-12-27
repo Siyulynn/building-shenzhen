@@ -576,7 +576,7 @@ export interface FailedReviewReport {
   detailMissing: boolean;
 }
 
-const isReviewShare = (indicator: string) => ['order_check', 'city_mood', 'recurring_coverage'].includes(indicator);
+const isReviewShare = (indicator: string) => ['order_check', 'city_mood', 'recurring_coverage', 'services_met'].includes(indicator);
 
 /** Format a review indicator using the UI's shared number, percentage and money forms. */
 export const reviewIndicatorText = (indicator: string, x: number): string =>

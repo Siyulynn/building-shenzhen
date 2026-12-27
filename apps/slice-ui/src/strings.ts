@@ -115,6 +115,7 @@ export const INDICATOR: Readonly<Record<string, L>> = {
   order_check: l('违建比例（可见）', 'Illegal floor share (visible)'),
   recurring_coverage: l('收入覆盖到期支出（含还贷）', 'Revenue covers bills (incl. loans)'),
   city_mood: l('市民满意度', 'Civic mood'),
+  services_met: l('学校和诊所达到家庭期望', 'Schools and clinics, against what families expect'),
 };
 /** R20: the reasons an annual review can be vetoed, in the player's language. */
 export const VETO_REASON: Readonly<Record<string, L>> = {
@@ -931,6 +932,9 @@ export const T = {
   movesTitle: l('上月搬家和离开', 'Moved or left last month'), movesHere: l('本区', 'Here'), movesCity: l('全市', 'City'),
   movedIn: l('从别的区搬来', 'Moved in from another area'), movedOut: l('搬去别的区', 'Moved to another area'),
   leftNoRoom: l('住得太挤，离开深圳', 'Left the city: too crowded'), leftNoWork: l('没有工作，离开深圳', 'Left the city: no work'),
+  leftServices: l('上学看病太难，离开深圳', 'Left the city: too few school and clinic places'),
+  servicesMet: l('全市家庭期望的学校和诊所，已达到', 'Of the schools and clinics the city’s families expect, they get'),
+  servicesMetHint: l('生活越好，期望越高。达不到时，每月有家庭离开，新来的家庭也少；从1984年起，年度考核也看这一项。', 'The better they live, the more they expect. When they get less, families leave each month and fewer come. From the 1984 review on, the province marks you on it too.'),
   leftUnhappy: l('过得不满意，离开深圳', 'Left the city: unhappy'),
   trafficTitle: l('上月交通', 'Traffic last month'), trafficPeak: l('高峰', 'Rush hour'), trafficOff: l('其余时段', 'Rest of day'),
   trafficFull: l('占用通行能力', 'Capacity used'), trafficCrossing: l('路口占用', 'Crossing used'),

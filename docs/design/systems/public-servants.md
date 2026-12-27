@@ -113,6 +113,6 @@ One slider in the Population panel, beside the bureaus, sets the staff of everyt
 | Project money at the end | ¥28M | ¥19M | ¥13M |
 | People | 543,981 | 533,118 | 529,826 |
 
-Reviews barely differ. So a long cut costs places and hardly anything else: the reviews and the population react little to poor services. That is a matter for the next balance pass, not for this slider.
+Reviews barely differed, so a long cut cost places and hardly anything else. Since then families leave over missing places and the reviews mark them: [needs-and-mood](needs-and-mood.md) §19, with new figures. The table above is from before.
 
 **What it is not.** It is not the wage: all state staff are still paid the state wage. No source gives the real staffing of these years, so the range and both shares are design choices.
