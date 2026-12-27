@@ -101,7 +101,7 @@ const atPrice = (s: GameState, w: WorksParams) => { const k = buildPrices(s, w);
 const cellRate = (c: CellWorksParams) => c.yuan_per_cell / c.units_per_cell;
 /** The order's yuan per unit, from params by its kind (§13.2). */
 function rateOf(o: WorksOrder, w: WorksParams): number {
-  if (o.cofinanced) return 0;                // R9 (§5.8): an investor pays for it
+  if (o.cofinanced || o.estate !== undefined) return 0;                // R9 (§5.8): an investor pays for it
   const k = o.price ?? 1;
   if (o.park && w.park) return cellRate(w.park) * k;
   if (o.kind === 'service') return cellRate(w.service) * (o.rateFactor ?? 1) * k;
@@ -252,7 +252,7 @@ function settle(s: GameState, o: WorksOrder, w: WorksParams): void {
   if (o.stage !== 'done') return;
   o.completed = s.date;
   // R4 (phase1-slice §5.11): finished works owe maintenance on what they cost, from the next month
-  const maint = (o.spent * w.maint_rate_year) / 12;
+  const maint = ((o.spent + (o.estate ?? 0)) * w.maint_rate_year) / 12;
   if (Math.round(maint) > 0) addObligation(s, { kind: 'maintenance', perMonth: maint, index: 'prices', baseWage: cityPrices(s), from: s.date + 1,
     createdBy: `works.${o.id}` });
 }
@@ -599,6 +599,13 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   return o;
 }
 
+/** needs-and-mood §18: a school or clinic a family block's fund pays for. It costs the city nothing until it opens. */
+export function orderEstate(s: GameState, wc: WorksContent, a: PlayerAction & { type: 'place_structure' }, yuan: number): WorksOrder {
+  const o = orderStructure(s, wc, a);
+  delete o.price;
+  return Object.assign(o, { estate: yuan, budget: 0 });
+}
+
 /**
  * R9 (§5.8): the lowest playable free cell of an area four-adjacent to a road (start, built or planned by an order),
  * not zoned, with no works, path or structure; undefined when the area has none. Its attach cell is its lowest road
@@ -698,6 +705,9 @@ function cancelWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
     // nothing was contracted: the forex quota drawn at commit goes back
     const fx = -s.fiscal.ledger.filter((l) => l.ref === `works.${o.id}` && l.account === 'forex').reduce((n, l) => n + l.amount, 0);
     if (fx > 0) post(s, 'import', 'forex', fx, `cancel:works.${o.id}`);
+    // needs-and-mood §18: what the block's builders paid goes back to its fund
+    const z = o.estate !== undefined && s.zones.find((q) => q.services && cellsOfRuns(q.runs, s.grid).includes(o.placement!.cell));
+    if (z) z.services!.fund += o.estate!;
   }
   if (units === 0) throw new SimValidationError('cancel_no_unstarted', `works order ${o.id} has no unstarted work to cancel there`, { order: o.id });
   shrink(s, o, wc.works, units);

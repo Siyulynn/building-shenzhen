@@ -675,7 +675,8 @@ export function renderFlyout(v: View): string {
       <div class="opts">${HOUSING_FOR.map((k) => `<button data-act="housingFor" data-for="${k}" class="${forWhom === k ? 'sel' : ''}"
         title="${esc(k === 'family' ? `${t(S.T.flatsHint)} ${t(S.T.flatCost)}: ${yuan(perPerson)}` : t(S.T.dormHint))}">${t(S.HOUSING_FOR[k]!)}</button>`).join('')}</div>
       <div class="hint">${t(forWhom === 'family' ? S.T.flatsHint : S.T.dormHint)}</div>
-      ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}${tr(S.T.organisationsWaiting, num(v.x.state.labour.organisations?.waiting ?? 0))}</table>` : ''}`;
+      ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}${tr(S.T.organisationsWaiting, num(v.x.state.labour.organisations?.waiting ?? 0))}</table>` : ''}
+      ${forWhom === 'family' && slice.params.households.families.estates ? `<label><input type="checkbox" data-ui="services" ${ui.opts.noServices ? '' : 'checked'}> ${t(S.ESTATE.bring)}</label><div class="hint">${t(S.ESTATE.hint)}</div>` : ''}`;
     body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}${homes}
       ${park ? `<div class="hint">${t(S.PARK.notes)}</div>` : `<div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>`}
@@ -956,6 +957,14 @@ function renderNeighbour(v: View, n: NeighbourView): string {
     </dl>`;
 }
 
+/** needs-and-mood §18: what the block's builders have paid in, and how far its school and clinic keep up with its homes. */
+function estateLines(e: NonNullable<BlockView['estate']>, lang: Lang): string {
+  const t = tx(lang), E = S.ESTATE, gap = lang === 'zh' ? '' : ' ';
+  if (!e.on && !e.fund) return `<div class="muted">${t(E.off)}</div>`;
+  const rows = e.needs.filter((n) => n.asked > 0 || n.have > 0).map((n) => `<div>${t(S.FACILITY[n.service]!)}${colon(lang)}${num(n.have)} / ${num(n.asked)}${gap}${t(n.service === 'school' ? E.pupils : E.visits)}${n.busy ? ` · ${t(E.building)}` : ''}</div>`).join('');
+  return `${e.on ? '' : `<div class="muted">${t(E.off)}</div>`}${rows || `<div class="muted">${t(E.waits)}</div>`}<div class="muted">${t(E.fund)} ${yuan(e.fund)}${e.plot ? ` · ${t(E.plot)}` : ''}</div>`;
+}
+
 /** zoning-and-redevelopment.md §6.1: the whole block first: what is planned, what stands there, and what fits. */
 function renderBlock(v: View, b: BlockView): string {
   const t = tx(v.lang), B = S.BLOCK, zh = v.lang === 'zh', m2 = (n: number) => `${num(n)} m²`, comma = zh ? '，' : ', ';
@@ -973,6 +982,7 @@ function renderBlock(v: View, b: BlockView): string {
       ${line(B.plan, `${t(b.plan)}${b.density ? ` · ${zh ? `${t(b.density)}${t(B.density)}` : `${t(b.density)} ${t(B.density)}`}` : ''}`)}
       ${b.sale ? line(S.SALE.sold, b.sale.status === 'sold' ? `<div>${yuan(b.sale.yuan)} · ${formatYM(b.sale.date)} · ${t(S.SALE_MODE[b.sale.mode]!)}</div><div class="muted">${b.sale.buyer ? `${t(S.SALE.buyer)}${zh ? '：' : ': '}${t(S.BUYER[b.sale.buyer] ?? { zh: b.sale.buyer, en: b.sale.buyer })}${zh ? '。' : '. '}` : ''}${t(S.SALE.soldFixed)}</div>`
         : `<div class="down">${t(b.sale.status === 'offered' ? S.SALE.offered : S.SALE.unsold)}</div>`) : ''}
+      ${b.estate ? line(S.ESTATE.title, estateLines(b.estate, v.lang)) : ''}
       ${b.park ? line(S.PARK.opened, `${num(b.park.open)} / ${num(b.park.total)} ${t(B.hectares)}`) + (b.park.open ? line(S.PARK.visitors, num(b.park.people)) : '') + line(S.PARK.upkeep, yuan(b.park.upkeep)) : ''}
       ${b.reserved && !b.onSite.length ? '' : line(B.onSite, `${b.onSite.map(floor).join('') || t(B.nothing)}${b.mismatch ? `<div class="down">${t(B.mismatch)}${zh ? '' : ' '}${t(b.mismatch)}</div>` : ''}
         ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}${b.settling ? `<div class="muted">${num(b.settling.hectares)} ${t(B.settlingNow)} ${formatYM(b.settling.ready)}</div>` : ''}
@@ -1092,6 +1102,7 @@ function renderChange(v: View, b: BlockView): { orders: string; offers: string; 
   const choices = densityChoices(x, z.id), changing = reused || queued.some((q) => { const a = x.queue[q.index]!; return a.type === 'edit_zone' && a.intensity !== undefined; });
   const buttons = `<div class="block-acts">${choices.length && !changing ? `<button data-act="density">${t(D.open)}</button>` : ''}
     ${choices.length && !reused ? `<button data-act="changeOpen">${t(S.CHANGE.open)}</button>` : ''}
+    ${b.estate && !queued.length ? `<button data-act="blockServices" data-on="${b.estate.on ? 0 : 1}">${t(b.estate.on ? S.ESTATE.stop : S.ESTATE.start)}</button>` : ''}
     ${b.sellable && !reused ? `<button data-act="saleOpen">${t(S.SALE.open)}</button>` : ''}
     ${reused || z.sale ? '' : `<button data-act="shapeOpen">${t(S.SHAPE.open)}</button>`}</div>${b.market && !reused ? `<div class="muted">${marketLine(b.market, v.lang)}</div>` : ''}`;
   if (ui.density && choices.length && !changing) {
@@ -1302,7 +1313,7 @@ function drawerBuilding(v: View): string {
   const works = workRows.map((w) => `<div class="card"><b>#${w.id}</b> ${t(w.kind)} · ${t(w.where)}
       ${w.priority === 'high' ? `<span class="tag">${t(S.T.highPriority)}</span>` : ''}
       ${feedback.has(w.id) ? connections([feedback.get(w.id)!], v.lang) : ''}
-      <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}</div>
+      <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${w.estate !== undefined ? `${t(S.ESTATE.paidBy)} ${yuan(w.estate)}` : `${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}`}</div>
       ${w.compensation ? `<div class="line">${t(S.T.compensation)}${colon(v.lang)}${yuan(w.compensation)}</div>` : ''}
       ${w.byClass ? `<div class="line">${t(S.T.landCover)}${colon(v.lang)}${Object.entries(w.byClass).map(([k, n]) => `${t(S.LAND_COVER[k] ?? { zh: k, en: k })} ${num(n!)}`).join(' · ')}</div>` : ''}
       ${bar(w.total ? w.done / w.total : 0)}

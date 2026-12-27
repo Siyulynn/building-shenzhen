@@ -79,6 +79,7 @@ export interface WorksOrder {
   pace?: Exclude<WorksPace, 'normal'>;     // R9 (§5.6): absent = normal
   paceBase?: { units: number; spent: number };   // R9: units done and spent when the pace last changed; later units at its rate
   bureau?: Bureau;                         // bureaus.md: ordered by a city bureau; absent = by the player, a card or an investor
+  estate?: number;                         // needs-and-mood §18: yuan a family block's builders paid for it; the city pays 0 and keeps it up
   crew?: number;                           // R11.2/R13 B2 (§5.6): a flat monthly cap; absent = the per-cell/per-front default
 }
 /** R9 (§5.6): a works order's pace, the money-for-time lever. */
@@ -206,10 +207,11 @@ export function hostedCells(s: GameState, W: WorksParams | undefined): Set<numbe
   return new Set(small.flatMap((x) => (hosts.has(x.cell) ? [x.cell] : [])));
 }
 
-/** The squares a public building has to itself, standing or ordered: nothing is formed there. One a block takes in needs none (needs-and-mood §7). */
+/** The squares a public building has to itself, standing or ordered: nothing is formed there, nor on the plots a family block keeps for its schools (§18). One a block takes in needs none (needs-and-mood §7). */
 export function ownPlots(s: GameState, W: WorksParams | undefined): Set<number> {
   const all = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))];
-  return new Set(all.flatMap((x) => (x.kind === 'facility' && !W?.facilities[x.facility!]?.hosted ? [x.cell] : [])));
+  return new Set([...all.flatMap((x) => (x.kind === 'facility' && !W?.facilities[x.facility!]?.hosted ? [x.cell] : [])),
+    ...s.zones.flatMap((z) => z.services?.plots ?? [])]);
 }
 
 /** needs-and-mood §7: whether a building can still get bigger on its own plot, and isn't being enlarged already. */

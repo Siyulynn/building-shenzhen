@@ -318,3 +318,17 @@ The feedback switch of the population spec (its §5 and §6). Parameters are und
 **Where it departs from the spec.** People still come only where there is a vacancy. The spec would let a good life alone draw people to a city with no open jobs; in this game they would find no work and leave the next month (§1's test). It can be added when casual work has its own pool.
 
 **Still to build from the spec:** the wage floor for casual work, the shift from stalls to shops as people get richer, and the worst-need weighting by the people affected.
+
+## 18. Homes that bring their own school and clinic
+
+A block for families can come with its own school and clinic, so the player zones once and does not place them by hand. Parameters are in `households.families.estates`; both are guesses. Without the block's switch nothing here runs, and the scripted players never use it.
+
+1. **Who pays.** Whoever builds flats in the block pays `levy` (5%) of the flats' price on top, into the block's fund: the city for its own flats (inside its flats budget, so it builds a little less), state organisations and developers for theirs. Builders stop paying while the fund already holds the price of the next school step and the next clinic step.
+2. **Land.** One roadside hectare near the middle of the block is kept for a school. Nothing is prepared or built on it. Land not yet prepared is preferred. A block too small to fill 40% of a school (`wanted`) keeps all its land for homes. A big block keeps another plot once the first holds a school, if a free one is left.
+3. **What is built.** Each month the block compares the pupils and visits its flats bring, finished or going up, with what it has. When the gap passes 40% of a school or clinic and the fund covers it, one is ordered: a bigger school on its plot (§7), or a new one; a clinic goes into a finished block and grows there. What is missed most comes first, and the fund waits for it.
+4. **What the city still pays.** Staff, running costs and upkeep, as for any other school. The order itself costs the city nothing.
+5. **Limits.** Only blocks for families that the city still holds: not workers' dormitories, not sold land. Switching it off stops the payments and keeps the fund. Splitting a block leaves its fund with the old part; changing it to another use drops the fund.
+
+**What the record says.** The city's December 1990 government report asks for schools, nurseries and shops to be completed together with housing ([gazette](https://www.sz.gov.cn/zfgb/1900/gb12/content/post_10034189.html)). The 1994 rules for residential areas make developers pay 2% of an estate's construction cost into a public facilities fund ([gazette](https://www.sz.gov.cn/zfgb/1994/gb56/content/post_10060172.html)); that fund is not for schools in particular. Neither says who paid for an estate's school in the 1980s, so builders paying for it is a design choice.
+
+**State.** `Zone.services` holds the switch, the fund in yuan and the plots; an order it pays for has `estate`, the price. Both are optional, so older saves load unchanged.
