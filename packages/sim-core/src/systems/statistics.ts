@@ -12,6 +12,7 @@ import type { StartNetwork } from '../sites.js';
 import { accessibleAreas } from './migration.js';
 import { gatewayOpen, type Gateway } from '../freight.js';
 import { catchment, travelDistances } from '../needs.js';
+import { serviceWays } from '../service-reach.js';
 import { READINGS } from '../measures.js';
 
 /** R9.3, R10a (§5.6, §5.13): a month's value added by sector; `construction` is a part of `secondary`, not added to it. */
@@ -90,7 +91,7 @@ export function statistics(p?: SliceParams, network?: StartNetwork, gateways?: r
       const r = h.readings ??= { from: s.date, pay: [], income: [], level: [], pupils: [] };
       for (const k of ['pay', 'income', 'level', 'pupils'] as const) r[k].push(READINGS[k](s));
       if (p.needs) {
-        const school = catchment(s, p, 'school', travelDistances(s, p, network, 'school'));
+        const school = catchment(s, p, 'school', travelDistances(s, p, network, 'school'), serviceWays(s, p, network));
         const served = [...school.served.values()].reduce((n, x) => n + x, 0);
         const registered = h.registered.at(-1)!;
         (r.servedPupils ??= []).push(registered > 0 ? 100 * served / registered : 0);

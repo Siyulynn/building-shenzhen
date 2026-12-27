@@ -14,7 +14,7 @@ import {
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, type SettlingCell, groundAt, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
-  areaGrid, parkCells, holderOf, previewWorks, applyWorksAction, type RoadClass,
+  areaGrid, parkCells, holderOf, hostedCells, previewWorks, applyWorksAction, type RoadClass,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
 import * as S from './strings.js';
@@ -1532,6 +1532,7 @@ export interface InspectorView {
   site?: L; route?: L;
   /** R13: a built or in-progress structure on this cell, so the inspector reads as a structure, not "not zoned". */
   structure?: {
+    hosted?: true;
     kind: L; status: L; capacity?: L;
     attach: readonly [number, number]; attachedToRoad: boolean;
     progress?: { done: number; total: number };
@@ -1620,6 +1621,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
       ...(cap ? { capacity: cap } : {}),
       attach: [builtSt.attach % W, Math.floor(builtSt.attach / W)] as const,
       attachedToRoad: k.spatial.roads.component.has(builtSt.attach),
+      ...(hostedCells(s, slice.params.works).has(cell) ? { hosted: true as const } : {}),
     };
     v.stage = S.T.structureBuilt;
   } else if (buildOrder?.placement) {

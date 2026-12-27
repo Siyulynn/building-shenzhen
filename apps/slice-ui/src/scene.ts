@@ -2,13 +2,13 @@
  * What the planning map draws (phase1-slice.md §11.2), as a pure function of the session, the UI's choices and the
  * gesture being drawn. No DOM: map.ts only paints this. Nothing here is saved, and the sim never reads it.
  */
-import { cellsOfRuns, expandPath, liveOrder, bridgeAt, type GameState, type PlayerAction, type Slice, type Zone } from '@sz/sim-core';
+import { cellsOfRuns, expandPath, hostedCells, liveOrder, bridgeAt, type GameState, type PlayerAction, type Slice, type Zone } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex } from '@sz/spatial';
 import type { Session } from './controller.js';
 import { queueFeedback, type Placement } from './placement.js';
 import { neighbourMarks, outlineOf } from './neighbour-view.js';
 import { busesNow, type Plan, type XY } from './tools.js';
-import type { BusInk } from './map.js';
+import type { BusInk, Structure } from './map.js';
 import { makesZone,
   USE_COLOR, constraintContext, floorSpread, groundRgba, isBuildable, overlayRgba, villageFloors, zoneName,
   type GroundPhoto, type HistoricalPlan, type OverlayLayer, type RGBA,
@@ -160,12 +160,14 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const floorUse = new Map<number, string>();
   for (const c of floor.keys()) { const z = k.zoneAt.get(c); if (z) floorUse.set(c, z.use); }
   const building: { cell: number; bridge: boolean }[] = [];
-  const structures: { cell: number; kind: string; built: boolean; facility?: string }[] = s.structures.map((q) => ({ cell: q.cell, kind: q.kind, built: true, ...(q.facility ? { facility: q.facility } : {}) }));
+  // needs-and-mood §7: a clinic inside a standing block leaves the block's homes and shops where they are
+  const hosted = hostedCells(s, slice.params.works), inside = (cell: number, facility?: string) => (facility && hosted.has(cell) ? { hosted: true as const } : {});
+  const structures: Structure[] = s.structures.map((q) => ({ cell: q.cell, kind: q.kind, built: true, ...(q.facility ? { facility: q.facility } : {}), ...inside(q.cell, q.facility) }));
   const built = new Set(s.roads);
   for (const o of s.worksOrders) {
     if (!liveOrder(o)) continue;
     if (o.path) for (const p of o.path) if (!built.has(p.cell)) building.push({ cell: p.cell, bridge: p.bridge });
-    if (o.placement) structures.push({ cell: o.placement.cell, kind: o.placement.kind, built: false, ...(o.placement.facility ? { facility: o.placement.facility } : {}) });
+    if (o.placement) structures.push({ cell: o.placement.cell, kind: o.placement.kind, built: false, ...(o.placement.facility ? { facility: o.placement.facility } : {}), ...inside(o.placement.cell, o.placement.facility) });
   }
   const plan = ui.plan;
   const placements = plan?.kind === 'actions' ? plan.preview.placements ?? [] : [];

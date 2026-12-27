@@ -262,9 +262,9 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   const landmarks = places.filter(p => hasForecourt(p) && live.has(p.cell));
   const schools = state.structures.filter(s => s.kind === 'facility' && s.facility === 'school' && live.has(s.cell));
   if (!entries.length && !landmarks.length && !schools.length) return { doors, paving, gates, shelters, benches, yardDetails };
-  const structures = new Set(scene.structures.map(s => s.cell));
+  const structures = new Set(scene.structures.filter(s => !s.hosted).map(s => s.cell));
   const blocked = new Set([...railwayCells(slice.startNetwork), ...scene.bridges,
-    ...scene.building.map(b => b.cell), ...scene.structures.filter(s => !s.built).map(s => s.cell),
+    ...scene.building.map(b => b.cell), ...scene.structures.filter(s => !s.built && !s.hosted).map(s => s.cell),
     ...parkCells(state), ...state.zones.flatMap(z => z.protected && (z.use === 'park' || z.use === 'civic')
       ? cellsOfRuns(z.runs, state.grid) : []),
     ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell)]);

@@ -21,6 +21,7 @@ import type { SimEvent, TickStep } from './step.js';
 import {
   OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, isPowerStation, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
   type CellWork, type PathCell, type PlacedStructure, type SpatialViews, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
+  ownPlots,
 } from './works.js';
 import { SimValidationError, type ValidationCode, type ValidationMeta } from './validation.js';
 import { cellsOfRuns, checkHigh, parkCells, type AvenueAt } from './zones.js';
@@ -314,12 +315,13 @@ function commitWorks(s: GameState, wc: WorksContent, a: PlayerAction & { type: '
   if (park && (a.upgrade || !wc.works.park)) throw new SimValidationError('zone_no_formable', `zone ${z.id} is a park`, { zone: z.id });
   // what is on the ground: a park is never laid out over a building, a road or a site at work
   const taken = park ? new Set([...parkCells(s), ...(s.floor ?? []).map((r) => r.cell), ...roadSet(s, wc.network), ...footprints(s)]) : undefined;
+  const plots = ownPlots(s, wc.works);
   const eligible = (c: number) => {
     const w = works.get(c), idle = !w || w.order === undefined || !live.has(w.order);
     if (land(c) <= 0 || queued.has(c) || !idle || settling.has(c)) return false;
     if (tiers) return served.has(c) && INTENSITIES.indexOf(tiers.get(c) ?? 'standard') < INTENSITIES.indexOf(planned);
     if (taken) return !taken.has(c);
-    return !served.has(c) && w?.stage !== 'serviced' && !w?.park;
+    return !served.has(c) && w?.stage !== 'serviced' && !w?.park && !plots.has(c);
   };
   // as M4's site preparation: an unbuildable cell adds no capacity, so it is never serviced (§5.5, §13.2). With the
   // land-cover layer (R8a), the buildable cells are the formable classes'; a village, hill or water cell is refused
