@@ -47,3 +47,16 @@ python scripts/campaign-3d/run.py budget --strict --only overview village road s
 The negative control must exit 1 **with** `overview-diff.png`. The return trip moves the camera five cells east and four north, sweeps minimum and maximum zoom and restores the original focus. It checks camera state and the picked centre cell, then makes a 1.4 km trip in each direction twice and fails if the renderer holds more after the second. Test actual mouse drags and tool interactions separately. The idle check observes 250 ms after the last scheduled repaint.
 
 Each measured view uses a fresh canvas and renderer. `manifest.json` records first paint including shadows, seven same-state repaints including ink rebuilds, and their median blocking time through a synchronous pixel read. The minimap paints after timing. Run measurements without other heavy workloads. `--visual-only` skips warm frames and budget checks. Default captures report [budget misses](../../docs/design/systems/campaign-3d.md#1-fixed-views-and-performance) so an over-budget baseline can still be recorded. `--strict` also exits 1 on any applicable miss. Treat the January 1984 station as a new reference because the old direct-play route ends before the station opens.
+
+### Diagnosing first paint
+
+Each sample reports elapsed milliseconds between reached boundaries in `phases`. A cached pass can skip boundaries. In particular, `submit` measures time inside Three.js including synchronous waits for earlier canvas work. `readback` waits for outstanding work after submission.
+
+Run the following twice with distinct output names. Add `--cpu-canvas` on the second run to isolate Chrome's 2D canvas backend while keeping WebGL on SwiftShader.
+
+```sh
+python scripts/campaign-3d/run.py canvas-default --presentation city --only overview village luohu-1988
+python scripts/campaign-3d/run.py canvas-software --cpu-canvas --presentation city --only overview village luohu-1988
+```
+
+The forced backend changes antialiasing. Its configuration is recorded separately, so pixel comparisons across backends are rejected. Keep the default run for acceptance. See [cold-start investigation](baseline.md#cold-start-investigation).

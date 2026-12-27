@@ -49,6 +49,8 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
         git = lambda *cmd: subprocess.check_output(['git', *cmd], cwd=ROOT, text=True).strip()
         config = dict(browser=browser.version, pixels=[1280, 720], dpr=1, seed=1,
                       reducedMotion=True, layer='land_use', presentation=presentation, pixelTolerance=0)
+        if args.cpu_canvas:
+            config['canvas2d'] = 'forced-software'
         inputs = [Path(__file__).with_name('fixtures.js'), ROOT / 'params/slice.yaml']
         for folder in ['data/saves', 'data/starts', 'content/slice']:
             inputs.extend(sorted(p for p in (ROOT / folder).iterdir() if p.suffix in {'.json', '.yaml'}))
@@ -105,6 +107,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
 
 def capture(pw, url, args, out):
     browser = pw.chromium.launch(channel=args.channel, args=[
+        *(['--disable-accelerated-2d-canvas'] if args.cpu_canvas else []),
         '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
     page = browser.new_page(viewport={'width': 1280, 'height': 720},
                             device_scale_factor=1, reduced_motion='reduce')
@@ -140,6 +143,7 @@ if __name__ == '__main__':
     parser.add_argument('--compare', type=label)
     parser.add_argument('--only', nargs='+')
     parser.add_argument('--strict', action='store_true')
+    parser.add_argument('--cpu-canvas', action='store_true', help='Diagnostic only. Force software 2D canvas rasterization alongside SwiftShader.')
     parser.add_argument('--omit-ground', action='store_true')
     parser.add_argument('--roundtrip', action='store_true')
     parser.add_argument('--visual-only', action='store_true')

@@ -74,3 +74,29 @@ Windows, Chrome 159.0.8154.113, SwiftShader, 1280 × 720, DPR 1, seed 1. Both pr
 **Repeatability.** A second browser launch matched all 50 images exactly. Both presentations also matched the direct captures after the four return trips above. The centre pick stayed fixed and the second trip retained the same geometry and texture counts as the first. Keep the input files byte-identical, including line endings, when moving between worktrees.
 
 **Parallel work.** Keep 7A in the daylight helper and light/fog setup. Keep 7B in surface and river paint shared by the board and horizon. Keep 5 in house batches and frontage treatments. Coordinate any edits to the shared runner, scene, ground or horizon with the integrator. No new draw calls are available for daylight or water. Opening at 0.5 px/m already reaches the 15,000 horizon triangle limit.
+
+## Cold-start investigation
+
+Renderer `a16651b`, before daylight and water. Windows Chrome 159.0.8154.113, ANGLE SwiftShader, City, 1280 × 720, DPR 1, seed 1. Times below measure a paint through a synchronous pixel readback. They exclude loading the page and checkpoint. These software results cannot predict a hardware GPU stall.
+
+### What blocked first paint
+
+- Before the correction, the overview took 11.13 s. City objects and street life took 119 ms. Submission took 8.43 s and the final readback took 1.53 s. Omitting the live terrain mesh still left 8.13 s because the horizon also uses painted terrain.
+- On the corrected overview, Chrome CPU profiling pointed to Three.js program first use. Two program log queries waited 6.11 s and 2.34 s. A test with explicit precompilation still waited 5.14 s and 2.03 s. The two screenshots matched exactly. Blocking calls can absorb earlier queued work.
+- Forcing a synchronous pixel read after each graphics command moved the two long waits to the 2200 px horizon canvas upload (5.47 s) and the 2000 px live ground canvas upload (2.22 s). Reading both canvases into raw RGBA first shifted the time into horizon and terrain preparation (6.34 s and 2.72 s), leaving 299 ms in submission. Total time was still 11.14 s. The overview image matched the original.
+- A separate forced read after each ground layer attributed about 3.60 s to fields and 2.11 s to yards across the board and surrounding tiles. These synchronizations perturb timings. Use them for attribution only. All forced reads above were temporary experiments.
+- Forcing CPU 2D rasterization while retaining SwiftShader reduced the overview to 3.27 s cold and 378 ms warm in an exploratory run. The backend changed pixels. The [paired runner](README.md#diagnosing-first-paint) keeps the default comparator intact.
+
+Prioritize reducing repeated canvas path work in fields and yards, especially in low-resolution horizon tiles. Verify the same locations, return trips, picks and texture counts before changing the bake. Keep the wall shader, diagnostic checks and geometry budgets intact while isolating this cost.
+
+### Paired capture after the correction
+
+With the test suite stopped, both runs passed stationary presentation toggles and agreed on centre picks and triangle counts. Warm times are medians of seven repaints. Each cold value is one measurement in milliseconds.
+
+| City view | Default cold | Default warm | CPU canvas cold | CPU canvas warm |
+|---|---:|---:|---:|---:|
+| Overview | 10,019 | 361 | 2,573 | 341 |
+| Village | 3,022 | 243 | 1,235 | 203 |
+| Luohu 1988 | 10,047 | 340 | 2,341 | 298 |
+
+**Open gate.** The default overview missed 3,500 ms cold and 350 ms warm. Village passed. Luohu is diagnostic. The CPU canvas option is confined to the test harness and changes the rendering backend. Do not substitute its timings or images for default acceptance.

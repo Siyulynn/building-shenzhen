@@ -27,7 +27,22 @@ const server = await createServer({
       if (!id.endsWith('/src/campaign-three.ts')) return;
       code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
         const started = performance.now();
+        let last = started;
+        const phases = {};
+        function mark(name) {
+          const next = performance.now();
+          phases[name] = next - last;
+          last = next;
+        }
         const rebuild = { terrain: false, model: false, shadows: false, ink: false };`);
+      // Record the elapsed interval at each reached boundary. Repaints skip
+      // cached phases. GPU and canvas work can finish in a later interval.
+      for (const [anchor, phase] of [
+        ['const city = deriveLiveCity(scene, slice, centre);', 'derive'],
+        ['horizon.surround(centre);', 'terrain'],
+        ['const lod = view.lod;', 'horizon'],
+        ['world.add(visible.model);', 'modelAndLife'],
+      ]) code = inject(code, anchor, anchor + ' mark("' + phase + '");');
       code = inject(code, 'const land = new T.Group().add(terrain(scene, slice, city));',
         `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city));`);
       code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };',
@@ -37,16 +52,19 @@ const server = await createServer({
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
         `rebuild.ink = true;\n        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);`);
       return inject(code, 'renderer.render(world, view.camera);', `
+        mark('overlayAndCrowd');
         renderer.info.autoReset = false;
         renderer.info.reset();
         if (window.omitGround) board.land.visible = false;
-        renderer.render(world, view.camera);
         const gl = renderer.getContext();
+        renderer.render(world, view.camera);
+        mark('submit');
         gl.readPixels(640, 360, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-        const ms = performance.now() - started;
+        mark('readback');
+        const ms = last - started;
         const {calls, triangles} = renderer.info.render;
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
-        window.samples.push({ms, calls, triangles, centre, scale:lod.scale, rebuild,
+        window.samples.push({ms, phases, calls, triangles, centre, scale:lod.scale, rebuild,
           horizon: horizon.group.visible ? horizon.triangles : 0, memory: {...renderer.info.memory},
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);
