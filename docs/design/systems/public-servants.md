@@ -40,7 +40,7 @@ These posts give town families work, and the total of state posts also sets how 
 ## 3. Police (chosen, built)
 
 - **The basic bill stays.** The city always pays `police_per_present_month`. It buys `needs.safety.basic_cover` of the safety every area asks for (half, a guess), less whatever austerity leaves unpaid.
-- **Stations cover the rest.** `police_station` (`派出所`) is an ordinary facility feeding `policePosts`. It costs its own payroll, service and upkeep on top of the bill: ¥200,000 at 1979 prices, 20 staff, cover for 25,000 people. All guesses, the first three from the proposal.
+- **Stations cover the rest.** `police_station` (`派出所`) is an ordinary facility feeding `policePosts`. It costs its own payroll, service and upkeep on top of the bill: ¥400,000 at 1979 prices, 40 staff, cover for 50,000 people beyond the basic police. All guesses. The proposal had half of each, which asked for about 14 stations by 1992, their reaches lying over one another in the small core. At 50,000 it takes about seven, one to a large district (the user's review, 2026-12-27).
 - **The county's police of 1979** count as an opening station's worth in each area, sized to 35% of what its people asked for (`start_coverage.safety`, a guess). An older save loads without it.
 - **Where a station stands matters.** It uses the same reach as schools and clinics (§7 of [needs-and-mood](needs-and-mood.md)): everyone within 2 km of road, nobody past 8 km, both guesses. It may sit inside a finished block, as clinics do. Nobody makes a trip to a station, so it adds no traffic.
 - **What safety asks for** (`safetyPressure`). One person's worth for everyone present, raised by crowding past a bed each (0.2), the jobless share (0.5) and the illegal share of floor (0.3). Where people come from never counts: the proposal's `w_migrant` has no source, and it would make the game say that newcomers are criminals.
@@ -54,12 +54,12 @@ These posts give town families work, and the total of state posts also sets how 
 | | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
 |---|---:|---:|---:|---:|
 | People present, before | 563,981 | 587,413 | 580,136 | 566,765 |
-| People present, after | 564,187 | 582,765 | 573,934 | 567,053 |
+| People present, after | 563,701 | 583,952 | 582,018 | 567,014 |
 | Highest spending over revenue 1984 to 1986, before | 1.220 | 1.263 | 1.219 | 1.230 |
 | Highest spending over revenue 1984 to 1986, after | 1.221 | 1.224 | 1.221 | 1.232 |
-| New stations | 6 | 4 | 4 | 4 |
+| New stations | 4 | 2 | 2 | 3 |
 
-Mood changes by less than 0.02. The scripted city stays thinly policed, with a safety score near 0.5: it could use about twice as many stations.
+Mood changes by less than 0.02. The scripted city stays thinly policed, with a safety score of 0.48 to 0.63: it builds two to four of the seven stations it could use.
 
 **Patrol teams (`治安联防队`) come later.** The choice between none, village patrols and citywide teams needs a source for the 1990 provincial rules first. When it is built, show its cost to migrants (fees and checks) as plainly as its benefit. As proposed, citywide teams cost about a tenth of the stations they replace, so the price also needs work.
 

@@ -8,7 +8,7 @@ import { content, fullSlice as slice } from './fixtures.js';
 
 const P = slice.params, N = P.needs!, net = slice.tick.network;
 let s: GameState;
-beforeAll(() => { s = playQuarters(createInitialState(slice.init), new Rng(1), createTickSteps(P, slice.tick), policyNamed('historical_prologue', P, 1, slice.tick), 36).final; });
+beforeAll(() => { s = playQuarters(createInitialState(slice.init), new Rng(1), createTickSteps(P, slice.tick), policyNamed('historical_prologue', P, 1, slice.tick), 40).final; });
 const bare = () => {
   const x = cloneState(s);
   x.structures = x.structures.filter((f) => f.facility !== 'police_station');
