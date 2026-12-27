@@ -1,6 +1,6 @@
 # Part 3.5 · Internal circulation · 地块内部通行
 
-**Design approved for planning. Implementation pending.** This extends [Part 3](campaign-3d.md#3-connect-buildings-to-streets) after A.1. See the [implementation plan](campaign-internal-roads-plan.md) and [Phase B order](campaign-3d-phase-b.md).
+**Design approved for planning. Implementation pending.** **Optional, after night (user, 2026-12-27).** This extends [Part 3](campaign-3d.md#3-connect-buildings-to-streets) after A.1. See the [implementation plan](campaign-internal-roads-plan.md) and [Phase B order](campaign-3d-phase-b.md).
 
 ## Player promise
 

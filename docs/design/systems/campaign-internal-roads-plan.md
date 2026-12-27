@@ -1,6 +1,6 @@
 # Part 3.5 · Internal circulation implementation plan
 
-**Plan only.** Follow the [circulation contract](campaign-internal-roads.md) and [Phase B dependencies](campaign-3d-phase-b.md). Deliver the smallest useful industrial connection before extending coverage. Keep one reviewable commit per step. No edits to sim-core, saves, road routing, fiscal rules or historical claims.
+**Plan only.** **Optional, after night (user, 2026-12-27).** Follow the [circulation contract](campaign-internal-roads.md) and [Phase B dependencies](campaign-3d-phase-b.md). Deliver the smallest useful industrial connection before extending coverage. Keep one reviewable commit per step. No edits to sim-core, saves, road routing, fiscal rules or historical claims.
 
 ## 0. Inventory and control views
 
