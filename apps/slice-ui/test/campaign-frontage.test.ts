@@ -23,9 +23,25 @@ it('reuses the Shangbu layout across zoom changes and recovers it on a fresh boa
     '../../../data/saves/shenzhen-1987-10-checkpoint.json'), 'utf8'));
   const sc = sceneOf(session, slice, { layer: 'land_use', guide: false, selected: null, plan: null });
   const city = deriveLiveCity(sc, slice, [355, 378]);
+  expect(city.cells).toHaveLength(25 ** 2);
+  expect(city.halo?.cells).toHaveLength(27 ** 2);
+  const atCorner = deriveLiveCity(sc, slice, [0, 0]);
+  expect(atCorner.cells).toHaveLength(13 ** 2);
+  expect(atCorner.halo?.cells).toHaveLength(14 ** 2);
   const layout = frontageLayout(sc, slice, city);
   expect(frontageLayout(sc, slice, city)).toBe(layout);
   expect([...layout.doors].some(p => p.sheds)).toBe(true);
+  expect(layout.shelters.length).toBeGreaterThan(0);
+  expect(layout.yardDetails.length).toBeGreaterThan(0);
+  // Put the same row of sheds at the last visible cell. The adjoining road
+  // belongs to the query halo, and the apron must still reach its shoulder.
+  const edge = deriveLiveCity(sc, slice, [355, 367]);
+  const edgeLayout = frontageLayout(sc, slice, edge);
+  const row = (paths: typeof layout.paving) => paths.filter(shape =>
+    shape[0]![0] > 35250 && shape[0]![0] < 35350 && shape[0]![1] > 37850 && shape[0]![1] < 37950);
+  expect(row(layout.paving).length).toBeGreaterThan(2);
+  expect(row(edgeLayout.paving)).toEqual(row(layout.paving));
+  expect(edge.plots.every(p => edge.cells.includes(p.cell))).toBe(true);
   const again = frontageLayout(sc, slice, deriveLiveCity(sc, slice, [355, 378]));
   expect(again.paving).toEqual(layout.paving);
   expect([...again.doors].map(p => p.id)).toEqual([...layout.doors].map(p => p.id));

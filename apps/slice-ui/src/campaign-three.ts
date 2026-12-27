@@ -8,6 +8,8 @@ import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
+import { landmarkClearance } from './campaign-solids.js';
+import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
 import { noise, terrain } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
@@ -249,7 +251,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         sun.shadow.camera.updateProjectionMatrix();
         sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
         renderer.shadowMap.needsUpdate = true;
-        crowd.look(life.of, scene.bridges, board.cells, lod);
+        crowd.look(life.of, scene.bridges, board.cells, lod,
+          landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
       }
       crowd.step(clock.seconds, lod);

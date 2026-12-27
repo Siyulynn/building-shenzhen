@@ -63,6 +63,8 @@ export async function fixtures() {
   add('headroom-050', opening, [386, 378], .5);
   add('headroom-048', opening, [386, 378], .48);
   add('dongmen-1979', opening, [385, 375], 3.5);
+  add('dongmen-arcades', opening, [386, 375], 5);
+  add('guanghua-1992', await checkpoint('1992-01'), [386, 374], 5);
   add('luohu-1984', early, [387, 381], 1.24);
   add('luohu-1988', late, [387, 381], 1.24);
   add('shangbu-1984', early, [355, 378], 2.1);

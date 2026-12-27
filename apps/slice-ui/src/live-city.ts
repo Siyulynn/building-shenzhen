@@ -29,7 +29,13 @@ export interface LivePlot extends FabricPlot {
   sheds?: true;
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
-export interface LiveCity { cells: number[]; plots: LivePlot[]; houses: OldHouse[]; entrances: Entrance[]; landmarks: LandmarkSite[] }
+interface FabricWindow { cells: number[]; plots: LivePlot[]; houses: OldHouse[] }
+export interface LiveCity extends FabricWindow {
+  entrances: Entrance[];
+  landmarks: LandmarkSite[];
+  /** Board plus one neighbouring cell on every side, for clearance queries only. */
+  halo?: FabricWindow;
+}
 
 // Local illustration noise: dropping one candidate never advances another's sequence.
 function sample(key: string): number {
@@ -263,9 +269,12 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
 export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
   const { state } = scene, { grid } = state, { buildable } = slice.tick, landcover = landNow(state, slice);
   const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
-  for (let y = Math.max(0, focus[1] - LIVE_RADIUS); y <= Math.min(grid.height - 1, focus[1] + LIVE_RADIUS); y++) {
-    for (let x = Math.max(0, focus[0] - LIVE_RADIUS); x <= Math.min(grid.width - 1, focus[0] + LIVE_RADIUS); x++) {
-      city.cells.push(cellIndex(x, y, grid));
+  const radius = LIVE_RADIUS + 1, visible = new Set<number>();
+  for (let y = Math.max(0, focus[1] - radius); y <= Math.min(grid.height - 1, focus[1] + radius); y++) {
+    for (let x = Math.max(0, focus[0] - radius); x <= Math.min(grid.width - 1, focus[0] + radius); x++) {
+      const cell = cellIndex(x, y, grid);
+      city.cells.push(cell);
+      if (Math.abs(x - focus[0]) <= LIVE_RADIUS && Math.abs(y - focus[1]) <= LIVE_RADIUS) visible.add(cell);
     }
   }
   const free = new Set(city.cells);
@@ -384,9 +393,9 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
   }
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
-  city.houses = oldHouses(scene, slice, new Set(city.cells));
-  // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   const window = new Set(city.cells);
+  city.houses = oldHouses(scene, slice, window);
+  // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   // One that only reaches into the board is drawn too, whole and once.
   const directory = placeDirectory(state, slice);
   city.landmarks = directory.places.flatMap(p => p.site && [...p.cells, ...p.site.cells].some(c => window.has(c)) ? [p.site] : []);
@@ -404,6 +413,14 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     const walls = corners([-h.width / 2, -h.depth / 2, h.width / 2, h.depth / 2], -h.yaw, h.centre);
     return !plots.some(p => overlap(walls, p));
   });
+  // Share plot identities with the clearance index. Entrance selection still uses
+  // the original board and its own three-cell inset, never the extra neighbours.
+  city.halo = { cells: city.cells, plots: city.plots, houses: city.houses };
+  city.cells = [...visible];
+  city.plots = city.plots.filter(p => visible.has(p.cell));
+  city.houses = city.houses.filter(h => visible.has(h.cell));
+  city.landmarks = city.landmarks.filter(l => l.cells.some(c => visible.has(c)) ||
+    directory.byId.get(l.id)?.cells.some(c => visible.has(c)));
   city.entrances = entrances(scene, slice, city);
   return city;
 }

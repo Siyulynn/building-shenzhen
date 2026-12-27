@@ -10,6 +10,14 @@ python scripts/campaign-3d/run.py frontage-review --visual-only --toggle-check -
 
 Check that loading lanes reach the shutters, gateposts leave the drive open, trees avoid residential walks and the Guomao approach stops at the verge. The wide views should retain the same paving as the detailed models. Hosted shops use the host's own ground treatment. Timing and visual checks are separate.
 
+For Dongmen, compare the opening arcade row with the later corner at Guanghua Building. Check both presentations and compare a return from a pan to the direct view. Also inspect the bicycle racks, stored materials, station forecourt and bridge approaches.
+
+```powershell
+python scripts/campaign-3d/run.py market-review --visual-only --toggle-check --only dongmen-1979 dongmen-arcades guanghua-1992 shared-courts loading-lanes station crossing
+```
+
+The two close views use seed 1 at 5 px/m. In the first, secondary street shops can have canvas shades, while main-street arcades keep a masonry edge. In the second, the reserved shop forecourt must remain free of generic counters and posts. The colours, counter arrangement and movable yard details are illustrative. See the [visual evidence and open gaps](../../docs/research/1984-1992-3d-evidence-and-narrative-notes.md). The new fixture list changes the harness input hash, so retain older captures and use a new comparison pair for automated checks.
+
 Run from the repository root with the project's npm dependencies installed. The runner uses local Chrome, Python 3.10+, Playwright and Pillow. The first baseline used Python Playwright 1.61.0 and Pillow 12.3.0. Use the same Chrome build and host for both captures. The manifest records the version and rejects a different renderer, input set or fixture on comparison.
 
 ```powershell

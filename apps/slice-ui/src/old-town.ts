@@ -17,6 +17,8 @@ const cellOf = (p: readonly number[]) => Math.floor(p[1]!) * width + Math.floor(
 export interface OldHouse {
   id: string; cell: number; plan: Pair; centre: Pair; yaw: number; width: number; depth: number;
   floors: number; palette: number; market: boolean; arcade: boolean;
+  /** A traced secondary street frontage. Interior rows remain plain. */
+  streetShop?: true;
   /** Rebuilt with a flat roof. */
   flat?: boolean;
 }
@@ -25,9 +27,11 @@ type Row = readonly (number | string)[];
 function house(id: string, i: number, row: Row, floors: number, isMarket: boolean): OldHouse {
   const [x, y, yaw, w, d] = row as readonly number[], plan: Pair = [x!, y!];
   return { id: `${id}:${i}`, cell: cellOf(plan), plan, centre: world(plan), yaw: yaw!, width: w! * metre, depth: d! * metre,
-    floors, palette: i % 7, market: isMarket, arcade: row[5] === 'frontage_main' };
+    floors, palette: i % 7, market: isMarket, arcade: row[5] === 'frontage_main',
+    ...(row[5] === 'frontage_street' ? { streetShop: true as const } : {}) };
 }
 const marketHouses = (market.roofs as Row[]).map((r, i) => house('market', i, r, r[6] as number, true));
+export const marketRows: readonly OldHouse[] = marketHouses;
 const nearby = around.settlements.flatMap(s =>
   (s.houses as Row[]).map((r, i) => house(s.id, i, r, r[5] as number, false)));
 

@@ -1,6 +1,7 @@
-import { isFormable, railwayCells, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, isFormable, parkCells, railwayCells, type Slice } from '@sz/sim-core';
 import { planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { riverClearance } from './campaign-river.js';
+import { surface, type Height } from './campaign-relief.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { onEntrance } from './entrances.js';
 import { landNow } from './land-now.js';
@@ -10,6 +11,7 @@ import type { Scene } from './map.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { overlap, placeDirectory, touched, type Place } from './places.js';
 import { sampleLine } from './road-geometry.js';
+import { noise } from './town-ground.js';
 
 type Shape = readonly Pair[];
 const complete = (p: LivePlot) => (p.stage === 'settled' || p.stage === 'extended')
@@ -67,7 +69,7 @@ export function doorstep(p: LivePlot, streets: Shape[], clear: (shape: Pair[]) =
 /** Planned courts face inwards. Shed rows face south, with a shared lane
  * along the side that leaves the most room beside the shifted row. */
 export function sharedPaving(plots: LivePlot[], centre: Pair, clear: (shape: Pair[]) => boolean,
-  streets: Shape[] = [], approachClear = clear): Layout {
+  streets: Shape[] = [], approachClear = clear): Pick<Layout, 'doors' | 'paving' | 'gates'> {
   const [x, z] = centre, doors = new Set<LivePlot>(), paving: Pair[][] = [];
   const gates: Pair[] = [];
   const rows = plots.filter(complete);
@@ -149,7 +151,91 @@ export function forecourt(place: LandmarkFront, streets: Shape[], clear: (shape:
   return [pad];
 }
 
-type Layout = { doors: Set<LivePlot>; paving: Pair[][]; gates: Pair[] };
+/** Match school()'s gate, including its south-facing default on a shared
+ * road cell. An approach is drawn only if it reaches the recorded attachment. */
+export function schoolApproach(cell: number, attach: number, width: number,
+  streets: ReadonlyMap<number, Shape[]>, clear: (shape: Pair[]) => boolean): Pair[][] {
+  const road = streets.get(attach);
+  if (!road?.length) return [];
+  const x = cell % width, z = Math.floor(cell / width);
+  const dx = attach % width - x, dz = Math.floor(attach / width) - z;
+  if (Math.abs(dx) + Math.abs(dz) > 1) return [];
+  const yaw = cell === attach ? 0 : Math.atan2(dx, dz);
+  const centre: Pair = [x * SHENZHEN.cell_m, z * SHENZHEN.cell_m];
+  const walk = (d: number) => corners([-4, 37, 4, 37 + d], yaw, centre);
+  const reach = 85, distance = clipToStreet(road, walk, reach);
+  if (distance < 2.5 || distance >= reach) return [];
+  const shape = walk(distance);
+  if (cell !== attach && streets.get(cell)?.some(r => overlap(shape, r))) return [];
+  return clear(shape) ? [shape] : [];
+}
+
+/** One east-west bicycle shelter beside the shared square. The inner end
+ * meets the court edge while the middle remains open to the entrance walks. */
+export function bicycleShelter([x, z]: Pair, paths: Shape[], clear: (shape: Pair[]) => boolean, height: Height = surface): Pair | undefined {
+  const start = Math.floor(noise(x, z) * 4);
+  for (let i = 0; i < 4; i++) {
+    const corner = (start + i) % 4;
+    const centre: Pair = [x + (corner % 2 ? 12.5 : -12.5), z + (corner < 2 ? -11.25 : 11.25)];
+    const base = corners([-4.5, -1.75, 4.5, 1.75], 0, centre);
+    if (!clear(base) || paths.some(path => overlap(base, path))) continue;
+    const levels = [...base, centre].map(([u, v]) => height(u, v));
+    if (Math.max(...levels) - Math.min(...levels) <= .35) return centre;
+  }
+  return undefined;
+}
+
+/** At most one inward-facing seat on each of the north and south edges. */
+export function courtBenches([x, z]: Pair, reserved: Shape[], clear: (shape: Pair[]) => boolean, height: Height = surface) {
+  const benches: Pair[] = [];
+  for (const dz of [-10.5, 10.5]) {
+    const first = noise(x, z + dz) < .5 ? -5 : 5;
+    for (const dx of [first, -first]) {
+      const centre: Pair = [x + dx, z + dz];
+      const base = corners([-1.5, -.4, 1.5, .4], 0, centre);
+      if (!clear(base) || reserved.some(path => overlap(base, path))) continue;
+      const levels = [...base, centre].map(([u, v]) => height(u, v));
+      if (Math.max(...levels) - Math.min(...levels) > .12) continue;
+      benches.push(centre);
+      break;
+    }
+  }
+  return benches;
+}
+
+type YardDetail = { centre: Pair; kind: 'wall' | 'stack' };
+
+/** Rear boundary and one pair of stored loads in a gap between shed rows.
+ * Keep a half metre clear around each piece. Never move loads onto a drive. */
+export function industrialDetails([x, z]: Pair, reserved: Shape[], clear: (shape: Pair[]) => boolean,
+  height: Height = surface): YardDetail[] {
+  const details: YardDetail[] = [];
+  const fits = ([u, v]: Pair, w: number, d: number) => {
+    const box = corners([-w - .5, -d - .5, w + .5, d + .5], 0, [u, v]);
+    if (!clear(box) || reserved.some(path => overlap(path, box))) return false;
+    const levels = box.map(([a, b]) => height(a, b));
+    levels.push(height(u, v));
+    return Math.max(...levels) - Math.min(...levels) <= .3;
+  };
+  const side = noise(x, z) < .5 ? -1 : 1;
+  const start = 10 + Math.floor(noise(x + 1, z) * 11);
+  for (const offset of [start, start + 13]) {
+    const centre: Pair = [x + side * offset, z - 48];
+    if (fits(centre, 6, .25)) details.push({ centre, kind: 'wall' });
+  }
+  const gaps = noise(x, z + 1) < .5 ? [-17, 15] : [15, -17];
+  for (const dz of gaps) {
+    for (const sign of [side, -side]) {
+      const pair: Pair[] = [start + 9, start + 14].map(dx => [x + sign * dx, z + dz]);
+      if (!pair.every(p => fits(p, 2, 1.2))) continue;
+      for (const centre of pair) details.push({ centre, kind: 'stack' });
+      return details;
+    }
+  }
+  return details;
+}
+
+type Layout = { doors: Set<LivePlot>; paving: Pair[][]; gates: Pair[]; shelters: Pair[]; benches: Pair[]; yardDetails: YardDetail[] };
 const cache = new WeakMap<LiveCity, { state: Scene['state']; slice: Slice; layout: Layout }>();
 
 /** Share the exact same door and paving decisions between model and terrain. */
@@ -165,14 +251,22 @@ export function frontageLayout(scene: Scene, slice: Slice, city: LiveCity) {
 function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   const entries = city.plots.filter(complete);
   const doors = new Set<LivePlot>(), paving: Pair[][] = [];
-  const gates: Pair[] = [];
+  const gates: Pair[] = [], shelters: Pair[] = [], benches: Pair[] = [];
+  const yardDetails: YardDetail[] = [];
+  const compounds: { centre: Pair; clear: (shape: Pair[]) => boolean; industrial: boolean; full: boolean }[] = [];
   const { state } = scene, { width, height } = state.grid, cover = landNow(state, slice);
-  const board = new Set(city.cells);
+  // Only visible sites emit geometry. Clearance uses the surrounding fabric
+  // so the last visible row can reach a street just past the texture edge.
+  const halo = city.halo ?? city, board = new Set(halo.cells), live = new Set(city.cells);
   const { places } = placeDirectory(state, slice);
-  const landmarks = places.filter(p => hasForecourt(p) && board.has(p.cell));
-  if (!entries.length && !landmarks.length) return { doors, paving, gates };
+  const landmarks = places.filter(p => hasForecourt(p) && live.has(p.cell));
+  const schools = state.structures.filter(s => s.kind === 'facility' && s.facility === 'school' && live.has(s.cell));
+  if (!entries.length && !landmarks.length && !schools.length) return { doors, paving, gates, shelters, benches, yardDetails };
+  const structures = new Set(scene.structures.map(s => s.cell));
   const blocked = new Set([...railwayCells(slice.startNetwork), ...scene.bridges,
-    ...scene.building.map(b => b.cell), ...scene.structures.map(s => s.cell),
+    ...scene.building.map(b => b.cell), ...scene.structures.filter(s => !s.built).map(s => s.cell),
+    ...parkCells(state), ...state.zones.flatMap(z => z.protected && (z.use === 'park' || z.use === 'civic')
+      ? cellsOfRuns(z.runs, state.grid) : []),
     ...state.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell)]);
   const walls = new Map<number, Shape[]>(), streets = new Map<number, Shape[]>();
   const lot = new Map<LivePlot, Shape>();
@@ -180,7 +274,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     if (!index.has(cell)) index.set(cell, []);
     index.get(cell)!.push(shape);
   }
-  for (const building of [...city.plots, ...city.houses]) {
+  for (const building of [...halo.plots, ...halo.houses]) {
     const { centre, width: w, depth: d, yaw } = building;
     if ('stage' in building && (building.sheds || building.court) && complete(building) && !building.form) {
       // The full lot would block the loading lane. Reserve the actual shell and annex.
@@ -201,7 +295,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     for (const cell of touched(shape, width, height)) add(walls, cell, shape);
   }
   const roads = new Set([...scene.roads, ...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)]);
-  for (const piece of centrelines(scene, slice, roads, city.cells).pieces) {
+  for (const piece of centrelines(scene, slice, roads, halo.cells).pieces) {
     // Extend the paint 0.6 m under the shoulder so a two-metre setback
     // remains visible even on the 1.25 m terrain texture.
     const half = (PAVEMENT[piece.kind] ?? PAVEMENT.street!) / 2 + 2.4;
@@ -218,7 +312,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   const within = (shape: Shape, x: number, z: number, r: number) =>
     !shape.every(v => v[0] < x - r) && !shape.every(v => v[0] > x + r)
     && !shape.every(v => v[1] < z - r) && !shape.every(v => v[1] > z + r);
-  function clearance(shape: Pair[], ownLot?: Shape, confined?: number) {
+  function clearance(shape: Pair[], ownLot?: Shape, confined?: number, school?: number) {
     const [a, , b] = shape, x = (a![0] + b![0]) / 2, z = (a![1] + b![1]) / 2;
     const radius = Math.hypot(x - a![0], z - a![1]);
     // touched() clips its answer at map bounds. Reject off-map corners too.
@@ -227,14 +321,18 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     const cells = touched(shape, width, height);
     if (!cells.length || (confined !== undefined && (cells.length !== 1 || cells[0] !== confined))) return false;
     for (const c of cells) {
-      if (!board.has(c) || blocked.has(c) || (cover && !isFormable(cover, c))) return false;
+      if (!board.has(c) || blocked.has(c) || (structures.has(c) && c !== school) || (cover && !isFormable(cover, c))) return false;
       if (neighbours.some(n => walls.get(c + n)?.some(w => w !== ownLot && within(w, x, z, radius) && overlap(shape, w)))) return false;
     }
     // The circumscribed disk keeps both banks and existing village entrances clear.
     return riverClearance(x, z) > radius && !onEntrance(city.entrances, x, z, radius);
   }
+  for (const { cell, attach } of schools) {
+    if (blocked.has(attach) || (attach !== cell && structures.has(attach))) continue;
+    paving.push(...schoolApproach(cell, attach, width, streets, shape => clearance(shape, undefined, undefined, cell)));
+  }
   for (const place of landmarks) {
-    const nearby = neighbours.flatMap(n => blocked.has(place.cell + n) ? [] : streets.get(place.cell + n) ?? []);
+    const nearby = neighbours.flatMap(n => blocked.has(place.cell + n) || structures.has(place.cell + n) ? [] : streets.get(place.cell + n) ?? []);
     paving.push(...forecourt(place, nearby, shape => clearance(shape, place.outline)));
   }
   const groups = new Map<number, LivePlot[]>();
@@ -254,8 +352,9 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
       groups.delete(p.cell);
       const centre: Pair = [(p.cell % width) * SHENZHEN.cell_m, Math.floor(p.cell / width) * SHENZHEN.cell_m];
       const paths = sharedPaving(group, centre, clear, nearby, shape => clearance(shape));
+      if (paths.doors.size) compounds.push({ centre, clear, industrial: !!p.sheds, full: paths.doors.size === 4 });
       paving.push(...paths.paving);
-      gates.push(...paths.gates);
+      gates.push(...paths.gates.filter(g => touched(corners([-4, -1, 4, 1], 0, g), width, height).every(c => live.has(c))));
       for (const door of paths.doors) doors.add(door);
     }
     if (doors.has(p)) continue;
@@ -268,5 +367,18 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     const post = corners([-.5, -.5, .5, .5], 0, [x + offset, z]);
     return !paving.some(path => within(path, x + offset, z, 1) && overlap(path, post));
   }));
-  return { doors, paving, gates: free };
+  const reserved = [...paving, ...free.map(g => corners([-4, -1, 4, 1], 0, g))];
+  for (const { centre, clear, industrial, full } of compounds) {
+    const nearby = reserved.filter(path => within(path, centre[0], centre[1], industrial ? 50 : 18));
+    if (industrial) yardDetails.push(...industrialDetails(centre, nearby, clear));
+    else {
+      const shelter = bicycleShelter(centre, nearby, clear);
+      if (shelter) {
+        shelters.push(shelter);
+        nearby.push(corners([-4.5, -1.75, 4.5, 1.75], 0, shelter));
+      }
+      if (full) benches.push(...courtBenches(centre, nearby, clear));
+    }
+  }
+  return { doors, paving, gates: free, shelters, benches, yardDetails };
 }

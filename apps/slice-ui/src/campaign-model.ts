@@ -17,6 +17,9 @@ import { corners, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
+import { marketFronts } from './campaign-market.js';
+import { landmarkClearance } from './campaign-solids.js';
+import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
@@ -411,10 +414,65 @@ const stationNow = (city: LiveCity) => {
 export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
-  const layout = frontageLayout(sc, slice, city);
+  const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
   const trees = new Trees(lod, city.plots, city.entrances, [
+    ...landmarkClearance(city.landmarks, placeDirectory(sc.state, slice)).planting,
     ...layout.paving, ...layout.gates.map(g => corners([-4, -1, 4, 1], 0, g)),
+    ...layout.shelters.map(p => corners([-4.5, -1.75, 4.5, 1.75], 0, p)), ...market.thresholds,
+    ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
+    ...layout.yardDetails.map(({ centre, kind }) => corners(kind === 'wall' ? [-6, -.25, 6, .25] : [-2, -1.2, 2, 1.2], 0, centre)),
   ]);
+  if (lod.band !== 'far') for (const { centre, kind } of layout.yardDetails) {
+    if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
+    const [x, z] = centre, variation = noise(x, z);
+    if (kind === 'wall') {
+      const h = 1.6 + variation * .45;
+      kit.lay(variation < .5 ? '#af8b73' : '#b9aa90', x, h / 2 - .1, z, 12, h + .2, .4);
+      if (lod.band === 'near') kit.lay('#766b5f', x, h + .06, z, 12, .14, .5);
+    } else {
+      // Stack the bundles level, with a skirt extending to the lowest corner.
+      const { level, drop } = footing(x, z, 4, 2.4, 0), h = .85 + variation * .55;
+      kit.sit(level);
+      kit.box(variation < .5 ? '#a86948' : '#ac8b61', x, (h - drop) / 2, z, 4, h + drop, 2.4);
+      if (lod.band === 'near') {
+        kit.box('#c19c70', x, h + .19, z, 3.9, .38, 2.3);
+        for (const u of [x - 1.2, x + 1.2]) kit.box('#53594f', u, h + .39, z, .12, .04, 2.32);
+      }
+      kit.sit(null);
+    }
+  }
+  // The cycle shelter has a level sheet roof and four legs cut to the ground.
+  if (lod.band !== 'far') for (const shelter of layout.shelters) {
+    if (!lod.includes(shelter, 5)) continue;
+    const [x, z] = shelter, legs = corners([-4, -1.35, 4, 1.35], 0, shelter);
+    const roof = Math.max(surface(x, z), ...legs.map(p => surface(...p))) + 2.35;
+    kit.sit(0);
+    kit.box('#788c88', x, roof + .09, z, 9, .18, 3.5);
+    for (const [u, v] of legs) {
+      const base = surface(u, v);
+      kit.wall('#4f5a57', u, (base + roof) / 2, v, .16, roof - base, .16);
+    }
+    if (lod.band === 'near') {
+      const bar = surface(x, z + .65) + .8;
+      kit.box('#515956', x, bar, z + .65, 7.2, .11, .11);
+      for (let i = -4; i <= 4; i++) {
+        const u = x + .88 * i, base = surface(u, z + .65);
+        if (base < bar) kit.wall('#636865', u, (base + bar) / 2, z + .65, .09, bar - base, .09);
+      }
+    }
+    kit.sit(null);
+  }
+  if (lod.band === 'near') for (const seat of layout.benches) {
+    if (!lod.includes(seat, 2)) continue;
+    const [x, z] = seat, y = Math.max(surface(x - 1, z), surface(x + 1, z)) + .46;
+    kit.sit(0);
+    kit.box('#9a7250', x, y + .07, z, 3, .14, .72);
+    for (const u of [x - 1, x + 1]) {
+      const base = surface(u, z);
+      kit.wall('#827c70', u, (base + y) / 2, z, .26, y - base, .58);
+    }
+    kit.sit(null);
+  }
   // Sample each pier at its own ground level and keep the loading lane open.
   if (lod.band !== 'far') for (const gate of layout.gates) {
     if (!lod.includes(gate, 5)) continue;
@@ -431,7 +489,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   spareGround(sc, slice, city, lod, kit, trees, occupied);
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   landmarks(kit, city.landmarks, lod);
-  for (const l of city.landmarks) for (const cell of l.cells) occupied.add(cell);
+  for (const l of city.landmarks) if (l.clearsSquares) for (const cell of l.cells) occupied.add(cell);
   for (const s of sc.structures) {
     occupied.add(s.cell);
     if (!cells.has(s.cell)) continue;
@@ -508,10 +566,15 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   for (const h of city.houses) if (h.market) occupied.add(h.cell);
   trees.plant(slice, sc.state.grid, cells, occupied, [...city.plots,
     ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);
-  // The green in the middle of a court, once a block stands beside it.
+  // Plant the four green corners. The centre and its entrance walks stay open.
   for (const cell of new Set(city.plots.filter(p => p.court && p.stage !== 'yard' && p.stage !== 'frame').map(p => p.cell))) {
     const [x, z] = centre(sc, cell);
-    for (let i = 0; i < 5; i++) trees.add(x - 15 + 30 * noise(cell, 360 + i), z - 13 + 26 * noise(cell, 370 + i), 2.8 + 1.8 * noise(cell, 380 + i));
+    for (let i = 0; i < 4; i++) {
+      if (noise(cell, 350 + i) < .18) continue;
+      const u = x + (i & 1 ? 1 : -1) * (12 + 7 * noise(cell, 360 + i));
+      const v = z + (i & 2 ? 1 : -1) * (14 + 6 * noise(cell, 370 + i));
+      if (trees.open(cell, u, v, 2)) trees.add(u, v, 2.8 + 1.8 * noise(cell, 380 + i));
+    }
   }
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
@@ -531,7 +594,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
-  return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)), fabricModel([...near], p => levels.get(p)!, layout.doors), trees.finish(), houseModel(city.houses, lod));
+  return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)), fabricModel([...near], p => levels.get(p)!, layout.doors), trees.finish(), houseModel(city.houses, lod, market.shops));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

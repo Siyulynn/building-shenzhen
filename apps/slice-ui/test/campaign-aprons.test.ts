@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pair } from '@sz/spatial';
-import { doorstep, forecourt, sharedPaving } from '../src/campaign-aprons.js';
+import { bicycleShelter, courtBenches, doorstep, forecourt, industrialDetails, schoolApproach, sharedPaving } from '../src/campaign-aprons.js';
 import { corners } from '../src/landmark-sites.js';
 import type { LivePlot } from '../src/live-city.js';
 import { fabricLayout } from '../src/pilot/fabric.js';
@@ -12,6 +12,24 @@ const shop: LivePlot = {
 };
 const street = corners([-50, 30, 50, 52], 0, [0, 0]);
 const clear = () => true;
+
+describe('school approaches', () => {
+  const road = corners([189, 50, 211, 150], 0, [0, 0]);
+  const streets = new Map([[12, [road]]]);
+  it('joins the east gate to its recorded shoulder and leaves the pavement clear', () => {
+    const [path] = schoolApproach(11, 12, 10, streets, clear);
+    expect(path![0]![0]).toBeCloseTo(137);
+    expect(path![0]![1]).toBeCloseTo(104);
+    expect(path![2]![0]).toBeCloseTo(189, 1);
+    expect(overlap(path!, road)).toBe(false);
+  });
+  it('ignores unrelated roads and leaves no stub when obstructed or the attached road misses the gate', () => {
+    expect(schoolApproach(11, 21, 10, streets, clear)).toEqual([]);
+    expect(schoolApproach(11, 12, 10, streets, () => false)).toEqual([]);
+    const miss = corners([189, 120, 211, 150], 0, [0, 0]);
+    expect(schoolApproach(11, 12, 10, new Map([[12, [miss]]]), clear)).toEqual([]);
+  });
+});
 
 describe('commercial landmark forecourts', () => {
   const tower = {
@@ -38,6 +56,53 @@ describe('commercial landmark forecourts', () => {
 });
 
 describe('compound paving', () => {
+  it('keeps paired loads off the lane and wall segments off gates, rejecting steep or occupied ground', () => {
+    const centre: Pair = [100, 200], flat = () => 0;
+    const details = industrialDetails(centre, [], clear, flat);
+    expect(details.map(d => d.kind)).toEqual(['wall', 'wall', 'stack', 'stack']);
+    expect(industrialDetails(centre, [], clear, flat)).toEqual(details);
+    const gate = corners([-4, -1, 4, 1], 0, details[0]!.centre);
+    const lane = corners([-45, -2.5, 45, 2.5], 0, [100, details[2]!.centre[1]]);
+    const shifted = industrialDetails(centre, [gate, lane], clear, flat);
+    expect(shifted.map(d => d.kind)).toEqual(['wall', 'stack', 'stack']);
+    for (const { centre: point, kind } of shifted) {
+      const base = corners(kind === 'wall' ? [-6, -.25, 6, .25] : [-2, -1.2, 2, 1.2], 0, point);
+      expect(base.every(([x, z]) => Math.abs(x - 100) < 50 && Math.abs(z - 200) < 50)).toBe(true);
+      expect(overlap(base, gate) || overlap(base, lane)).toBe(false);
+    }
+    expect(industrialDetails(centre, [], () => false, flat)).toEqual([]);
+    expect(industrialDetails(centre, [], clear, x => .1 * x)).toEqual([]);
+  });
+
+  it('tries the other corners after a late walk or obstruction and skips steep courts', () => {
+    const centre: Pair = [100, 200], flat = () => 0;
+    const square = corners([-9, -9, 9, 9], 0, centre);
+    const first = bicycleShelter(centre, [square], clear, flat)!;
+    expect(bicycleShelter(centre, [square], clear, flat)).toEqual(first);
+    const walk = corners([-2, -5, 2, 5], 0, first);
+    const fallback = bicycleShelter(centre, [square, walk], clear, flat);
+    expect(fallback).toBeDefined();
+    expect(fallback).not.toEqual(first);
+    expect(bicycleShelter(centre, [square, walk], clear, flat)).toEqual(fallback);
+    const offsets = [0, 100, 200, 300, 400, 500].map(x => {
+      const [u, v] = bicycleShelter([x, 0], [], clear, flat)!;
+      return [u - x, v].join(',');
+    });
+    expect(new Set(offsets).size).toBeGreaterThan(1);
+    expect(bicycleShelter(centre, [], () => false, flat)).toBeUndefined();
+    expect(bicycleShelter(centre, [], clear, x => .1 * x)).toBeUndefined();
+  });
+
+  it('keeps the seats on opposite edges clear of paths, shelter, buildings and slopes', () => {
+    const centre: Pair = [100, 200], flat = () => 0;
+    const walk = corners([-7, -16, -3, -8], 0, centre);
+    const shelter = corners([2, 9, 11, 12.5], 0, centre);
+    const seats = courtBenches(centre, [walk, shelter], clear, flat);
+    expect(seats).toEqual([[105, 189.5], [95, 210.5]]);
+    expect(courtBenches(centre, [walk, shelter], base => base[0]![0] < 100, flat)).toEqual([seats[1]]);
+    expect(courtBenches(centre, [], clear, x => .1 * x)).toEqual([]);
+  });
+
   it('joins inward doors to the same central court and suppresses a blocked court', () => {
     const rows: LivePlot[] = [
       { ...shop, builtUse: 'residential', court: true, centre: [0, -39], width: 62, depth: 14 },

@@ -3,6 +3,7 @@ import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/s
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { STREET } from './entrances.js';
 import { frontageLayout } from './campaign-aprons.js';
+import { marketFronts } from './campaign-market.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { surface, LATTICE } from './campaign-relief.js';
@@ -298,7 +299,7 @@ function outside(ctx: Brush, slice: Slice, city: LiveCity, centre: (cell: number
 }
 
 // Trodden earth under the traced settlements. Its edge fades into the fields. Developed cells keep their own ground.
-function settled(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) => Pair, market: boolean) {
+function settled(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: (cell: number) => Pair, market: boolean) {
   const trace = (points: readonly Pair[]) => { for (const p of points) ctx.lineTo(...planToWorld(p, size)); };
   const developed = developedCells(sc.state);
   ctx.save();
@@ -328,12 +329,24 @@ function settled(ctx: Brush, sc: Scene, city: LiveCity, centre: (cell: number) =
     stroke(ctx, '#cdb98f', lane.half * 2 * size);
   }
   if (market) {
-    ctx.fillStyle = '#d3bf98';
+    // The traced lanes are polygons. Feather the worn edges without widening
+    // their reserved passage or painting over the thresholds of adjacent shops.
+    ctx.beginPath();
     for (const lane of marketLanes) {
-      ctx.beginPath();
+      ctx.moveTo(...planToWorld(lane[0]!, size));
       trace(lane);
       ctx.closePath();
+    }
+    stroke(ctx, '#8f754d54', 3.6);
+    ctx.fillStyle = '#d3bf98';
+    ctx.fill();
+    for (const path of marketFronts(sc, slice, city).thresholds) {
+      ctx.beginPath();
+      for (const point of path) ctx.lineTo(...point);
+      ctx.closePath();
+      ctx.fillStyle = '#bfb299';
       ctx.fill();
+      stroke(ctx, '#76614788', .8);
     }
     for (const street of marketStreets) {
       ctx.beginPath();
@@ -462,14 +475,14 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   ctx.translate(-left, -top);
   paddies(ctx, left, top, w, h, slice);
   wash(ctx, sc, slice, city, left, top, w, h);
-  settled(ctx, sc, city, centre, false);
+  settled(ctx, sc, slice, city, centre, false);
   for (const plot of city.plots) yard(ctx, plot);
   alleys(ctx, city.plots, centre);
   verges(ctx, sc, slice, city.cells, noise);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
   paving(ctx, frontageLayout(sc, slice, city).paving);
-  settled(ctx, sc, city, centre, true);
+  settled(ctx, sc, slice, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city);
   leftovers(ctx, sc, slice, city, centre);
