@@ -12,6 +12,7 @@ const isFamily = (k: PopKind) => (FLAT_KINDS as readonly PopKind[]).includes(k);
 /** The city with every family's school and clinic score set to one number, and everyone content enough otherwise. */
 const at = (score: number) => {
   const s = cloneState(saved);
+  for (const m of s.housing) delete m.leftServices;
   for (const g of s.pops) if (g.needs) { g.mood = 0.9; g.needs = { ...g.needs, ...(g.needs.school !== undefined ? { school: score } : {}), health: score }; }
   return s;
 };
