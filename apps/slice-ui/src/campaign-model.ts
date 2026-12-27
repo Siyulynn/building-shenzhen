@@ -17,7 +17,7 @@ import { corners, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
-import { resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
+import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
 import { WallBatch } from './campaign-walls.js';
@@ -99,7 +99,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
   } else {
     kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);
   }
-  const terrace = p.roof === 'terrace', tile = terrace ? arch.roof : arch.roof;
+  const terrace = p.roof === 'terrace', tile = arch.roof;
   function face(target: Facades, color: string, ...xyz: number[]) {
     const base = target.positions.length / 3, tint = target.tint.set(color);
     for (let i = 0; i < xyz.length; i += 3) {
@@ -160,9 +160,9 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       }
     }
   }
-  if (!hasDoor && (arch.retrofitShopfront || (layout.key & 6) === 2 || p.roof === 'lean' || p.roof === 'monitor')) {
+  if (!hasDoor && ((layout.key & 6) === 2 || p.roof === 'lean' || p.roof === 'monitor')) {
     const front = d / 2;
-    face(faces, arch.retrofitShopfront ? arch.accent : arch.accent, -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
+    face(faces, arch.accent, -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
       w * .42, 2.2, front + 1.6, w * .42, 2.6, front);
   }
   if (p.stage === 'extended') {
@@ -241,7 +241,7 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
     }
-    kit.box(parapet ? arch.trim : arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw);
+    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw);
     if (wallBatch) return;
     const tint = faces.tint.set(ink);
     // Along each face: its outward normal, its half length and its distance from the middle.
@@ -472,12 +472,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     ...layout.paving, ...layout.gates.map(g => corners([-4, -1, 4, 1], 0, g)),
     ...layout.shelters.map(p => corners([-4.5, -1.75, 4.5, 1.75], 0, p)), ...market.thresholds,
     ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
-    ...layout.shadeTrees.map(t => corners([-2.1, -2.1, 2.1, 2.1], 0, t.centre)),
     ...layout.yardDetails.map(({ centre, kind }) => corners(kind === 'wall' ? [-6, -.25, 6, .25] : [-2, -1.2, 2, 1.2], 0, centre)),
-  ]);
-  if (lod.band !== 'far') for (const t of layout.shadeTrees) {
-    if (lod.includes(t.centre, t.radius + 2)) trees.add(t.centre[0], t.centre[1], t.radius);
-  }
+  ], layout.shadeTrees);
   if (lod.band !== 'far') for (const { centre, kind } of layout.yardDetails) {
     if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
     const [x, z] = centre, variation = noise(x, z);
@@ -599,7 +595,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     kit.box('#a68d70', x, .25, z, 68, .5, 58);
     const facility = s.kind === 'facility', h = 1 + progress * (facility ? FACILITY_HEIGHT[type ?? ''] ?? 14 : 8);
     const health = type === 'clinic' || type === 'hospital';
-    const accent = health ? '#a89f8c' : facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
+    const accent = health ? '#a89f8c' : facility ? '#918b83' : s.kind === 'water_source' ? '#69858a' : '#bba273';
     for (const side of [-1, 1]) {
       const bx = x + side * 16;
       if (s.kind === 'water_source') {
@@ -632,6 +628,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       if (trees.open(cell, u, v, 2)) trees.add(u, v, 2.8 + 1.8 * noise(cell, 380 + i));
     }
   }
+  const shopDoors = mixedDoors(layout.doors);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
@@ -642,7 +639,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const far = lod.band === 'far', nearBand = lod.band === 'near';
   for (const p of plots) {
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
-    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell));
+    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
     levels.set(p, level);
     styles.set(p, arch);
     const door = !far && layout.doors.has(p);
@@ -656,7 +653,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
   return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p)), trees.finish(), houseModel(city.houses, lod, market.shops));
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p)), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell)));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

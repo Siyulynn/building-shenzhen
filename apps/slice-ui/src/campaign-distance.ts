@@ -2,8 +2,8 @@ import * as T from 'three';
 import { cellsOfRuns, playableAreaOf, type Slice } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
-import { resolvePlotArchitecture } from './campaign-architecture.js';
-import { houses as houseColours, storey } from './campaign-houses.js';
+import { resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
+import { storey } from './campaign-houses.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
 import { civicPlaces } from './civic-scenery.js';
@@ -53,9 +53,11 @@ export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, M
   const out = new Map<number, Mass[]>(city.cells.map(c => [c, []]));
   const add = (cell: number, ...m: Mass[]) => out.get(cell)?.push(...m);
   for (const p of city.plots) add(p.cell, ...plotMasses(p, playableAreaOf(sc.state, p.cell)));
-  for (const h of city.houses) add(h.cell, { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
-    h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)),
-    wall: (h.flat ? houseColours.render : houseColours.walls)[h.palette]!, roof: h.flat ? '#aba391' : houseColours.tiles[(h.palette * 3 + h.floors) % 7]! });
+  for (const h of city.houses) {
+    const arch = resolveHouseArchitecture(h, playableAreaOf(sc.state, h.cell));
+    add(h.cell, { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
+      h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)), wall: arch.farWall, roof: arch.farRoof });
+  }
   for (const s of sc.structures) {
     if (!s.built) continue;
     const x = s.cell % sc.state.grid.width * 100, z = Math.floor(s.cell / sc.state.grid.width) * 100;

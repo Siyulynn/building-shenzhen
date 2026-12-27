@@ -62,6 +62,13 @@ These are tests to run against the [evidence dossier](../../research/1984-1992-3
 | 渔民村 Yumin / 湖贝 Hubei settlements | Keep the existing low house, market edge or rental form. Test stair heads only on a compatible roof | Exclude later Yumin handshake imagery from this slice. Preserve player-built height. `phase2.district.yumin.handshake_buildings_post_1992`, `phase2.district.hubei.village_and_market` |
 | Other areas, including 福田 Futian, and uncertain boundaries | Neutral family, existing land cover and real stage | No skyline inferred from a later business centre, no early transfer of 1996 finishes. Add a coverage record before extending |
 
+### Current coverage and colour rules
+
+- Use the Luohu commercial treatment only in Area 2. Area 3 keeps the generic family. Area 7 covers several neighbourhoods. Give its planned courts a common Shangbu finish inspired by Yuanling and keep ordinary rows generic. The area alone cannot identify a Yuanling estate or a Huaqiangbei street.
+- A mixed industrial cell in Shangbu may show one illustrative ground-floor shop at a cleared door. Require completed shop activity and a commercial secondary share of at least 10%. Skip cells already given separate shop slots. Choose the lowest stable eligible plot ID before camera culling. Preserve the industrial variant, upper bays, roof and distant mass. The inventory counts the underlying shell. This is a visual interpretation of mixed use, never a dated parcel conversion.
+- Require the named site and compatible form for low Yumin houses and rebuilt Hubei rentals. The low-house reference is `phase1.housing.yumin.villas.1984_02`. Other settlements and candidate traces keep neutral finishes unless supported independently. Both distances use the same resolved traced-house colours.
+- Use subdued mineral roof finishes, including over projecting parapets. Reserve stronger colour for small features such as shop cloth and signage. Blend a quarter of the previous traced swatch into each resolved finish to keep some variation within a row.
+
 ### Period review
 
 Use these as comparison windows. They never select a city-wide palette.

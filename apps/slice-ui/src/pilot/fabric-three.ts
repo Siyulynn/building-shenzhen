@@ -81,7 +81,7 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
     const cleared = doors?.has(p);
     const sheetRoof = roof === 'monitor' || roof === 'lean';
     const workshop = cleared ? p.builtUse === 'industrial' : sheetRoof;
-    const shop = arch?.retrofitShopfront ? true : (cleared ? p.builtUse === 'commercial' : !workshop && (key & 6) === 2);
+    const shop = cleared ? p.builtUse === 'commercial' || arch?.retrofitShopfront : !workshop && (key & 6) === 2;
 
     // The existing terrain bake carries the walk right up to a cleared door.
     if (!cleared) box(key & 8 ? '#caba9c' : '#c9b394', 0, 0.025, 0, W * 0.96, 0.05, D * 0.96);
@@ -153,7 +153,7 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
     }
 
     if (roof === 'terrace') {
-      box(arch?.parapetBreak ? trimCol : '#aaa28f', x, h, z, w + 0.34, arch?.parapetBreak ? 0.38 : 0.25, d + 0.34);
+      box(arch?.roof ?? '#aaa28f', x, h, z, w + 0.34, arch?.parapetBreak ? 0.38 : 0.25, d + 0.34);
       for (const sign of [-1, 1]) {
         box(wall, x, h + 0.31, z + sign * d / 2, w, 0.4, 0.16);
         box(wall, x + sign * w / 2, h + 0.31, z, 0.16, 0.4, d);

@@ -6,6 +6,7 @@
  * Zero simulation state changes, zero save fields and zero RNG consumption.
  */
 import { playableAreaOf, type Slice } from '@sz/sim-core';
+import { houseFinish } from './house-finish.js';
 import { dongmenStyle } from './dongmen-style.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
@@ -76,7 +77,7 @@ export interface LocalProfile {
   readonly name: BilingualName;
   readonly priority: CoveragePriority;
   readonly areaIds?: readonly number[];
-  readonly requiresMixedFrontage?: 'commercial';
+  readonly sitePrefix?: string;
   readonly requiresTracedMarket?: true;
   readonly compatibleFamilies: readonly FamilyId[];
   readonly variantWeights: Readonly<Record<string, number>>;
@@ -326,24 +327,24 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
   },
   {
     id: 'comm_podium.luohu_cream', familyId: 'commercial_podium', weight: 2.2,
-    wall: '#e6dfd0', trim: '#c7beaa', glazing: '#395461', roof: '#b8b1a0', accent: '#35776f',
-    podiumWall: '#ece5d6', towerWall: '#e2dcd0', towerGlazing: '#456a79',
+    wall: '#ded8cc', trim: '#c7beaa', glazing: '#395461', roof: '#afa99d', accent: '#35776f',
+    podiumWall: '#e2dccf', towerWall: '#e2dcd0', towerGlazing: '#456a79',
     bayM: 3.8, floorM: 3.4, winWidthRatio: 0.72, winHeightRatio: 0.52, bandMode: 'ribbon',
     podiumBandM: 4.2, stairBay: 0, parapetBreak: true,
     artisticChoice: 'Pale cream-tiled podium with broad glazed commercial base and parapet cornice break (Luohu streetscape).',
   },
   {
     id: 'comm_podium.luohu_maroon', familyId: 'commercial_podium', weight: 1.5,
-    wall: '#dcd0c4', trim: '#a67b72', glazing: '#3b4e5a', roof: '#aba197', accent: '#8e453b',
-    podiumWall: '#d1b5ab', towerWall: '#dfd7cc', towerGlazing: '#4c6573',
+    wall: '#dcd0c4', trim: '#a18e85', glazing: '#3b4e5a', roof: '#aba197', accent: '#8e453b',
+    podiumWall: '#d6cbc0', towerWall: '#dfd7cc', towerGlazing: '#4c6573',
     bayM: 3.6, floorM: 3.4, winWidthRatio: 0.68, winHeightRatio: 0.5, bandMode: 'ribbon',
     podiumBandM: 4.0, stairBay: 0, parapetBreak: true,
     artisticChoice: 'Maroon-trimmed tile podium base under regular pale upper commercial bays (1991 stock-rush/Luohu palette).',
   },
   {
     id: 'comm_podium.luohu_glass', familyId: 'commercial_podium', weight: 1.2,
-    wall: '#d7dedd', trim: '#b7c0be', glazing: '#365666', roof: '#9fa9a8', accent: '#486d78',
-    podiumWall: '#e3e4dc', towerWall: '#8ca5ae', towerGlazing: '#3c5d6d',
+    wall: '#d7dedd', trim: '#b7c0be', glazing: '#365666', roof: '#a6aaa6', accent: '#486d78',
+    podiumWall: '#e3e4dc', towerWall: '#a8b4b5', towerGlazing: '#3c5d6d',
     bayM: 3.2, floorM: 3.5, winWidthRatio: 0.76, winHeightRatio: 0.58, bandMode: 'curtain',
     podiumBandM: 4.4, stairBay: 0, parapetBreak: true,
     artisticChoice: 'Cooler blue-grey glazed commercial tower over a broad stone-clad podium.',
@@ -366,13 +367,13 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
   },
   {
     id: 'comm_shop.luohu_warm', familyId: 'commercial_shop', weight: 1.3,
-    wall: '#d9c6b4', trim: '#a97e71', glazing: '#3b4d55', roof: '#96877a', accent: '#974f3d',
+    wall: '#d7cdbf', trim: '#a39287', glazing: '#3b4d55', roof: '#96877a', accent: '#974f3d',
     bayM: 3.5, floorM: 3.4, winWidthRatio: 0.64, winHeightRatio: 0.48, bandMode: 'ribbon',
     podiumBandM: 3.5, stairBay: 0, parapetBreak: true,
     artisticChoice: 'Warm terracotta-trimmed shopfront base with regular upper bays in Luohu.',
   },
 
-  // Industrial sheds — neutral + Shangbu/Bagualing + Huaqiangbei mixed-frontage retrofit
+  // Industrial sheds — neutral + Shangbu/Bagualing
   {
     id: 'ind_shed.neutral', familyId: 'industrial_shed', weight: 1,
     wall: '#c7bea9', trim: '#928d82', glazing: '#475658', roof: '#626b6d', accent: '#586969',
@@ -389,21 +390,13 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
   },
   {
     id: 'ind_shed.shangbu_ochre', familyId: 'industrial_shed', weight: 1.4,
-    wall: '#cfc4ad', trim: '#9a9180', glazing: '#415052', roof: '#5e6664', accent: '#586866',
+    wall: '#c8c3b7', trim: '#9a9180', glazing: '#415052', roof: '#5e6664', accent: '#586866',
     bayM: 5.0, floorM: 3.8, winWidthRatio: 0.72, winHeightRatio: 0.38, bandMode: 'ribbon',
     podiumBandM: 0, stairBay: 0, parapetBreak: false,
     artisticChoice: 'Shangbu utilitarian pale-ochre plaster workshop with continuous horizontal glazing.',
   },
-  {
-    id: 'ind_shed.huaqiangbei_retrofit', familyId: 'industrial_shed', weight: 2.0,
-    wall: '#c6c9c2', trim: '#3f6e6a', glazing: '#3b4e54', roof: '#576368', accent: '#9c4b3a',
-    podiumWall: '#dcd8ce',
-    bayM: 5.2, floorM: 3.7, winWidthRatio: 0.72, winHeightRatio: 0.4, bandMode: 'ribbon',
-    podiumBandM: 3.3, stairBay: 0, parapetBreak: false,
-    artisticChoice: 'Shallow street-front commercial shop layer (一层皮) added to a surviving Shangbu factory shell.',
-  },
 
-  // Multi-storey industrial blocks — neutral + Shangbu/Bagualing + Huaqiangbei retrofit
+  // Multi-storey industrial blocks — neutral + Shangbu/Bagualing
   {
     id: 'ind_block.neutral', familyId: 'industrial_block', weight: 1,
     wall: '#c9c2b2', trim: '#979184', glazing: '#49585a', roof: '#98948a', accent: '#5a6b6b',
@@ -420,18 +413,10 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
   },
   {
     id: 'ind_block.shangbu_warm', familyId: 'industrial_block', weight: 1.4,
-    wall: '#d3cab7', trim: '#9d9584', glazing: '#3f5054', roof: '#999284', accent: '#566968',
+    wall: '#cbc8bc', trim: '#9d9584', glazing: '#3f5054', roof: '#999284', accent: '#566968',
     bayM: 5.2, floorM: 3.6, winWidthRatio: 0.74, winHeightRatio: 0.4, bandMode: 'ribbon',
     podiumBandM: 0, stairBay: 0, parapetBreak: false,
     artisticChoice: 'Warm-stone standard multi-storey factory block in Shangbu/Bagualing.',
-  },
-  {
-    id: 'ind_block.huaqiangbei_retrofit', familyId: 'industrial_block', weight: 2.0,
-    wall: '#c9cdc7', trim: '#3b6d68', glazing: '#3a4e55', roof: '#929895', accent: '#994a39',
-    podiumWall: '#e2ded3',
-    bayM: 5.4, floorM: 3.6, winWidthRatio: 0.76, winHeightRatio: 0.42, bandMode: 'ribbon',
-    podiumBandM: 3.6, stairBay: 0, parapetBreak: true,
-    artisticChoice: 'Multi-storey Shangbu factory block retaining upper industrial bays over a shallow commercial ground retrofit.',
   },
 
   // Planned residential courts — neutral + Yuanling local variants
@@ -443,14 +428,14 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
     artisticChoice: 'Generic planned housing court with regular stair bays.',
   },
   {
-    id: 'court.yuanling_cream', familyId: 'planned_court', weight: 2.2,
-    wall: '#e1d9c8', trim: '#c5bca8', glazing: '#465859', roof: '#b7b09f', accent: '#5f7d6e',
+    id: 'court.shangbu_cream', familyId: 'planned_court', weight: 2.2,
+    wall: '#dad5c9', trim: '#c5bca8', glazing: '#465859', roof: '#b7b09f', accent: '#5f7d6e',
     bayM: 2.9, floorM: 3.0, winWidthRatio: 0.52, winHeightRatio: 0.46, bandMode: 'punched',
     podiumBandM: 0, stairBay: 3, parapetBreak: true,
     artisticChoice: 'Yuanling-inspired pale plaster walk-up court with repeating vertical stair-landing bays and aligned roof trim.',
   },
   {
-    id: 'court.yuanling_sage', familyId: 'planned_court', weight: 1.5,
+    id: 'court.shangbu_sage', familyId: 'planned_court', weight: 1.5,
     wall: '#d3d7cd', trim: '#b4bab0', glazing: '#435558', roof: '#a7aea5', accent: '#627a6c',
     bayM: 3.0, floorM: 3.0, winWidthRatio: 0.52, winHeightRatio: 0.46, bandMode: 'punched',
     podiumBandM: 0, stairBay: 3, parapetBreak: true,
@@ -460,19 +445,11 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
   // Planned residential rows & mid-rise flats — neutral + Yuanling
   {
     id: 'row.neutral', familyId: 'planned_row', weight: 1,
-    wall: '#d4c5aa', trim: '#ada492', glazing: '#495758', roof: '#a89f8d', accent: '#6d806b',
+    wall: '#d0c7b7', trim: '#ada492', glazing: '#495758', roof: '#a89f8d', accent: '#6d806b',
     podiumWall: '#cfc1a7', towerWall: '#d6cbb7', towerGlazing: '#506368',
     bayM: 3.2, floorM: 3.1, winWidthRatio: 0.54, winHeightRatio: 0.44, bandMode: 'punched',
     podiumBandM: 0, stairBay: 0, parapetBreak: false,
     artisticChoice: 'Generic residential row / dormitory block.',
-  },
-  {
-    id: 'row.yuanling_walkup', familyId: 'planned_row', weight: 2.0,
-    wall: '#dfd5c3', trim: '#c1b8a5', glazing: '#46585a', roof: '#b2aa9a', accent: '#627c6e',
-    podiumWall: '#dbd0bd', towerWall: '#e2dacb', towerGlazing: '#4c6166',
-    bayM: 3.0, floorM: 3.0, winWidthRatio: 0.52, winHeightRatio: 0.46, bandMode: 'punched',
-    podiumBandM: 0, stairBay: 4, parapetBreak: true,
-    artisticChoice: 'Planned residential slab with repeating stairwell landings and uniform roof parapet.',
   },
 
   // Settlement rebuilt rental housing — neutral + Yumin/Hubei
@@ -501,7 +478,7 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
   // Settlement low houses — neutral + Yumin/Hubei
   {
     id: 'village_house.neutral', familyId: 'settlement_house', weight: 1,
-    wall: '#d4c2a2', trim: '#9d907d', glazing: '#4a4943', roof: '#766f66', accent: '#87684c',
+    wall: '#cfc3ae', trim: '#9d907d', glazing: '#4a4943', roof: '#766f66', accent: '#87684c',
     bayM: 2.8, floorM: 3.1, winWidthRatio: 0.46, winHeightRatio: 0.42, bandMode: 'punched',
     podiumBandM: 0, stairBay: 0, parapetBreak: false,
     artisticChoice: 'Vernacular lime-washed village house under grey tile.',
@@ -548,32 +525,10 @@ export const LOCAL_PROFILES: readonly LocalProfile[] = [
     ],
   },
   {
-    id: 'shangbu-huaqiangbei-retrofit',
-    name: { zh: '上步/华强北工改商混合界面', en: 'Shangbu / Huaqiangbei mixed commercial retrofit' },
-    priority: 'subarea',
-    areaIds: [7],
-    requiresMixedFrontage: 'commercial',
-    compatibleFamilies: ['industrial_shed', 'industrial_block'],
-    variantWeights: {
-      'ind_shed.huaqiangbei_retrofit': 2.0,
-      'ind_block.huaqiangbei_retrofit': 2.0,
-    },
-    claimIds: [
-      'phase2.district.shangbu.organic_retrofit',
-      'phase2.district.huaqiangbei.seg_market_1988_area',
-    ],
-    uncertainties: [
-      'Applies only when real completed industrial and commercial floor coexist on the cell; no district-wide conversion from SEG market opening alone.',
-    ],
-    artisticChoices: [
-      'Shallow ground-floor shopfront fascia band (一层皮) while keeping upper industrial bay rhythm unchanged.',
-    ],
-  },
-  {
     id: 'luohu-commercial',
     name: { zh: '罗湖商业裙楼与街面', en: 'Luohu commercial podiums and frontage' },
     priority: 'area',
-    areaIds: [2, 3],
+    areaIds: [2],
     compatibleFamilies: ['commercial_podium', 'commercial_shop'],
     variantWeights: {
       'comm_podium.luohu_cream': 2.2,
@@ -616,15 +571,14 @@ export const LOCAL_PROFILES: readonly LocalProfile[] = [
     ],
   },
   {
-    id: 'yuanling-planned-housing',
-    name: { zh: '园岭组团式规划住宅', en: 'Yuanling planned residential courts' },
+    id: 'shangbu-planned-courts',
+    name: { zh: '上步规划住宅院落', en: 'Shangbu planned courts' },
     priority: 'area',
     areaIds: [7],
-    compatibleFamilies: ['planned_court', 'planned_row'],
+    compatibleFamilies: ['planned_court'],
     variantWeights: {
-      'court.yuanling_cream': 2.2,
-      'court.yuanling_sage': 1.5,
-      'row.yuanling_walkup': 2.0,
+      'court.shangbu_cream': 2.2,
+      'court.shangbu_sage': 1.5,
     },
     claimIds: [
       'phase2.district.yuanling.connected_walkways',
@@ -638,26 +592,28 @@ export const LOCAL_PROFILES: readonly LocalProfile[] = [
     ],
   },
   {
-    id: 'yumin-hubei-settlement',
-    name: { zh: '渔民村/湖贝传统村落与改建民宅', en: 'Yumin / Hubei settlements' },
-    priority: 'area',
-    areaIds: [1, 2],
-    compatibleFamilies: ['settlement_rental', 'settlement_house'],
-    variantWeights: {
-      'rental.hubei_tile': 2.0,
-      'rental.hubei_blush': 1.3,
-      'village_house.yumin_low': 2.0,
-    },
-    claimIds: [
-      'phase2.district.yumin.handshake_buildings_post_1992',
-      'phase2.district.hubei.village_and_market',
-    ],
-    uncertainties: [
-      'Yumin dense handshake buildings emerged post-1992; low village houses retain their pre-1992 silhouette and player-built height.',
-    ],
-    artisticChoices: [
-      'Pale ceramic-tiled walk-up finishes with stair heads and tanks only on compatible flat-roofed rental forms.',
-    ],
+    id: 'yumin-low-houses',
+    name: { zh: '渔民村低层住宅', en: 'Yumin low houses' },
+    priority: 'subarea',
+    areaIds: [2],
+    sitePrefix: 'site:site.yumin:',
+    compatibleFamilies: ['settlement_house'],
+    variantWeights: { 'village_house.yumin_low': 2.0 },
+    claimIds: ['phase1.housing.yumin.villas.1984_02'],
+    uncertainties: ['Site coverage is approximate. No later dense redevelopment is inferred.'],
+    artisticChoices: ['Warm plaster on existing low houses.'],
+  },
+  {
+    id: 'hubei-rentals',
+    name: { zh: '湖贝改建民宅', en: 'Hubei rebuilt houses' },
+    priority: 'subarea',
+    areaIds: [1],
+    sitePrefix: 'site:site.hubei:',
+    compatibleFamilies: ['settlement_rental'],
+    variantWeights: { 'rental.hubei_tile': 2.0, 'rental.hubei_blush': 1.3 },
+    claimIds: ['phase2.district.hubei.village_and_market'],
+    uncertainties: ['Nearby traced candidate roofs alone do not identify the village.'],
+    artisticChoices: ['Pale tile on existing rebuilt forms.'],
   },
   {
     id: 'generic-fallback',
@@ -743,7 +699,7 @@ export function architectureErrors(
     if (!famIds.has(v.familyId)) errors.push(`variant ${v.id} references unknown family ${v.familyId}`);
   }
 
-  // Reject ambiguous equal-priority overlaps for the same (priority, area/traced, mixedFrontage, family).
+  // Reject ambiguous equal-priority overlaps for the same (priority, area/traced, site, family).
   const coverage = new Map<string, string>();
   for (const p of catalog.profiles) {
     if (profIds.has(p.id)) errors.push(`duplicate profile id: ${p.id}`);
@@ -753,7 +709,7 @@ export function architectureErrors(
       if (!famIds.has(fId)) errors.push(`profile ${p.id} references unknown family ${fId}`);
       const scopes = p.areaIds?.length ? p.areaIds.map(String) : [p.requiresTracedMarket ? 'traced' : 'all'];
       for (const scope of scopes) {
-        const slot = `${p.priority}|${scope}|${p.requiresMixedFrontage ?? ''}|${fId}`;
+        const slot = `${p.priority}|${scope}|${p.sitePrefix ?? ''}|${fId}`;
         const prev = coverage.get(slot);
         if (prev) errors.push(`ambiguous equal-priority overlap on ${slot}: ${prev} vs ${p.id}`);
         else coverage.set(slot, p.id);
@@ -814,14 +770,14 @@ const PRIORITY_RANK: Readonly<Record<CoveragePriority, number>> = {
 function selectProfile(
   familyId: FamilyId,
   areaId: number | undefined,
-  opts: { tracedMarket?: boolean; mixedFrontage?: 'commercial' },
+  opts: { tracedMarket?: boolean; id: string },
 ): { profile: LocalProfile; fallbackReason?: string } {
   let matched: LocalProfile | undefined;
   let matchedRank = Infinity;
   for (const profile of LOCAL_PROFILES) {
     if (!profile.compatibleFamilies.includes(familyId)) continue;
     if (profile.requiresTracedMarket && !opts.tracedMarket) continue;
-    if (profile.requiresMixedFrontage && profile.requiresMixedFrontage !== opts.mixedFrontage) continue;
+    if (profile.sitePrefix && !opts.id.startsWith(profile.sitePrefix)) continue;
     if (profile.areaIds && (areaId === undefined || !profile.areaIds.includes(areaId))) continue;
     const rank = PRIORITY_RANK[profile.priority];
     if (rank < matchedRank) {
@@ -834,7 +790,7 @@ function selectProfile(
   const areaHasAnyProfile = areaId !== undefined && LOCAL_PROFILES.some(p => p.areaIds?.includes(areaId));
   const fallbackReason = familyId === 'construction_works'
     ? 'construction_stage'
-    : areaId === undefined
+    : !areaId
       ? 'outside_playable_area'
       : areaHasAnyProfile
         ? 'no_local_treatment_for_family'
@@ -842,13 +798,25 @@ function selectProfile(
   return { profile: fallback, fallbackReason };
 }
 
+// Select once across all cleared approaches before camera culling. A mixed cell
+// can support a single illustrative shopfront, never a converted factory row.
+export function mixedDoors(doors: ReadonlySet<LivePlot>) {
+  const chosen = new Map<number, LivePlot>();
+  for (const p of doors) {
+    if (!p.mixedFrontage || p.builtUse !== 'industrial' || p.stage === 'yard' || p.stage === 'frame') continue;
+    const previous = chosen.get(p.cell);
+    if (!previous || p.id < previous.id) chosen.set(p.cell, p);
+  }
+  return new Set(chosen.values());
+}
+
 /**
  * Pure deterministic appearance resolver for a LivePlot.
  * Never reads camera, current month, zone plan, road class or array order.
  */
-export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined): ResolvedArchitecture {
+export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined, selectedDoor = false): ResolvedArchitecture {
   const familyId = familyOfPlot(p);
-  const { profile, fallbackReason } = selectProfile(familyId, areaId, { mixedFrontage: p.mixedFrontage });
+  const { profile, fallbackReason } = selectProfile(familyId, areaId, { id: p.id });
   const family = familyById.get(familyId)!;
   const candidates = Object.entries(profile.variantWeights)
     .filter(([vId]) => variantById.get(vId)?.familyId === familyId)
@@ -859,7 +827,7 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined)
   const variantId = candidates.length ? pickVariant(rhythmKey, candidates) : family.neutralVariantId;
   const v = variantById.get(variantId) ?? variantById.get(family.neutralVariantId)!;
   const seed = hash01(`${SALT}:${p.id}:seed`);
-  const retrofitShopfront = profile.id === 'shangbu-huaqiangbei-retrofit';
+  const retrofitShopfront = selectedDoor && profile.id === 'shangbu-industrial' && p.mixedFrontage === 'commercial';
 
   // Representative distant wall and roof tones match the detailed board's visual balance.
   const farWall = p.form === 'rental'
@@ -892,7 +860,7 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined)
     farWall,
     farRoof,
     retrofitShopfront,
-    evidenceClaims: profile.claimIds,
+    evidenceClaims: retrofitShopfront ? [...profile.claimIds, 'phase2.district.shangbu.organic_retrofit'] : profile.claimIds,
     ...(fallbackReason ? { fallbackReason } : {}),
     stableKey: `${p.id}|${familyId}|${profile.id}|${v.id}`,
     seed,
@@ -902,13 +870,14 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined)
 /** Pure deterministic appearance resolver for a traced OldHouse (Dongmen market or nearby settlement). */
 export function resolveHouseArchitecture(h: OldHouse, areaId: number | undefined): ResolvedArchitecture {
   const familyId: FamilyId = h.market ? 'dongmen_market' : h.flat ? 'settlement_rental' : 'settlement_house';
-  const { profile, fallbackReason } = selectProfile(familyId, areaId, { tracedMarket: h.market });
+  const { profile, fallbackReason } = selectProfile(familyId, areaId, { tracedMarket: h.market, id: h.id });
   const family = familyById.get(familyId)!;
   const candidates = Object.entries(profile.variantWeights)
     .filter(([vId]) => variantById.get(vId)?.familyId === familyId)
     .map(([id, weight]) => ({ id, weight }));
   const variantId = candidates.length ? pickVariant(h.id, candidates) : family.neutralVariantId;
   const v = variantById.get(variantId) ?? variantById.get(family.neutralVariantId)!;
+  const { wall, roof } = houseFinish(h, v);
   const market = dongmenStyle(h);
   const seed = hash01(`${SALT}:${h.id}:seed`);
 
@@ -924,16 +893,16 @@ export function resolveHouseArchitecture(h: OldHouse, areaId: number | undefined
     podiumBandM: market ? 2.8 : 0,
     stairBay: 0,
     parapetBreak: v.parapetBreak,
-    wall: v.wall,
+    wall,
     trim: market?.fascia ?? v.trim,
     glazing: v.glazing,
-    roof: v.roof,
+    roof,
     accent: market?.cloth ?? v.accent,
-    podiumWall: v.wall,
-    towerWall: v.wall,
+    podiumWall: wall,
+    towerWall: wall,
     towerGlazing: v.glazing,
-    farWall: v.wall,
-    farRoof: v.roof,
+    farWall: wall,
+    farRoof: roof,
     retrofitShopfront: false,
     evidenceClaims: profile.claimIds,
     ...(fallbackReason ? { fallbackReason } : {}),

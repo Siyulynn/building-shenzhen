@@ -7,6 +7,8 @@ import { surface } from './campaign-relief.js';
 import { riverClearance } from './campaign-river.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { LivePlot } from './live-city.js';
+import type { ShadeTree } from './campaign-aprons.js';
+import { corners } from './landmark-sites.js';
 
 type Yard = Pick<LivePlot, 'id' | 'cell' | 'centre' | 'yaw' | 'width' | 'depth'>;
 
@@ -97,10 +99,10 @@ export function pavingExclusion(paving: readonly Pair[][]) {
   const buckets = new Map<number, Array<(x: number, z: number, margin: number) => boolean>>();
   const bin = (v: number) => Math.floor(v / SHENZHEN.cell_m);
   const key = (x: number, z: number) => x + z * 65536;
-  for (const path of paving) {
+  function reserve(path: Pair[]) {
     const a = path[0]!, b = path[1]!, c = path[2]!;
     const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    if (!w || !d) continue;
+    if (!w || !d) return;
     const cos = (b[0] - a[0]) / w, sin = (b[1] - a[1]) / w;
     const cx = (a[0] + c[0]) / 2, cz = (a[1] + c[1]) / 2;
     const inside = (x: number, z: number, margin: number) =>
@@ -114,8 +116,10 @@ export function pavingExclusion(paving: readonly Pair[][]) {
       buckets.get(k)!.push(inside);
     }
   }
-  return (x: number, z: number, margin: number) =>
+  paving.forEach(reserve);
+  const blocked = (x: number, z: number, margin: number) =>
     buckets.get(key(bin(x), bin(z)))?.some(test => test(x, z, margin)) ?? false;
+  return Object.assign(blocked, { reserve });
 }
 
 export class Trees {
@@ -124,9 +128,16 @@ export class Trees {
   private palms: Tree[] = [];
   private built = new Map<number, Yard[]>();
   private readonly paved: ReturnType<typeof pavingExclusion>;
-  constructor(private lod: Pick<CampaignLod, 'band' | 'includes'>, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = [], paving: readonly Pair[][] = []) {
+  constructor(private lod: Pick<CampaignLod, 'band' | 'includes'>, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = [],
+    paving: readonly Pair[][] = [], shadeTrees: readonly ShadeTree[] = []) {
     this.paved = pavingExclusion(paving);
     for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
+    // Check each forecourt tree against existing obstacles before reserving
+    // its trunk for subsequent trees and street poles, even at distant zoom.
+    for (const { centre, radius } of shadeTrees) {
+      if (lod.band !== 'far' && lod.includes(centre, radius + 2)) this.add(...centre, radius);
+      this.paved.reserve(corners([-2.1, -2.1, 2.1, 2.1], 0, centre));
+    }
   }
 
   /** Does a street tree or pole stand clear of the buildings in its cell? */

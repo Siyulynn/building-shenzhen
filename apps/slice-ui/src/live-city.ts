@@ -349,7 +349,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
           const secCount = !forcedStage && resolved.secondary && resolved.secondaryShare >= .1 && slots.length >= 2
             ? Math.max(1, Math.min(slots.length - 1, Math.round(slots.length * resolved.secondaryShare))) : 0;
           slots.forEach(({ id, ...box }, i) =>
-            raise(city, cell, id, box, i < secCount ? resolved.secondary! : use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, 'plots', forcedStage, i < secCount ? undefined : mixedFrontage));
+            raise(city, cell, id, box, i < secCount ? resolved.secondary! : use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, 'plots', forcedStage, secCount ? undefined : mixedFrontage));
         }
         continue;
       }

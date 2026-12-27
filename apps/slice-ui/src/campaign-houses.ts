@@ -2,16 +2,11 @@ import * as T from 'three';
 import { eye, surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { OldHouse } from './old-town.js';
+import { resolveHouseArchitecture } from './campaign-architecture.js';
 import { dongmenStyle } from './dongmen-style.js';
 import { openBox } from './pilot/station-kit.js';
 
-// Dense old fabric: a few shared shapes, one instance per house. Lime-washed and brick walls under grey tile.
-const walls = ['#d9c8a8', '#c9b390', '#e0d3b8', '#b98d70', '#cfc0a2', '#c2a582', '#d4c5a6'];
-const render = ['#e0d8c8', '#d8cbbb', '#cdd2cc', '#e4d8c0', '#c9bfb2', '#dbd1c6', '#d3cdbf'];
-const tiles = ['#77736c', '#857a6e', '#6b6965', '#94715d', '#7d7873', '#8a6a59', '#716f69'];
 export const storey = 3.1;
-/** The same colours for the simpler houses beyond the board. */
-export const houses = { walls, render, tiles };
 
 function shape(points: number[]) {
   const g = new T.BufferGeometry();
@@ -54,7 +49,8 @@ class Batch {
   }
 }
 
-export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>) {
+export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>,
+  areaOf: (cell: number) => number | undefined) {
   const group = new T.Group(), walling = new Batch(wallsOnly), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
   const far = lod.band === 'far';
@@ -65,13 +61,14 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
     // Sit just above the middle and carry the walls down to the lowest corner.
     const corners = [-.5, .5].flatMap(u => [-.5, .5].map(v => surface(x + c * w * u - s * d * v, z + s * w * u + c * d * v)));
     const floor = (surface(x, z) + Math.max(...corners)) / 2 + .2, low = Math.min(...corners) - .2;
-    const wall = (p.flat ? render : walls)[p.palette]!, rise = Math.min(2.8, d * .27);
+    const { wall, roof, glazing, trim: fascia, accent } = resolveHouseArchitecture(p, areaOf(p.cell));
+    const rise = Math.min(2.8, d * .27);
     walling.add(wall, x, low, z, w, floor + h - low, d, p.yaw);
     if (p.flat) {
-      trim.add('#aba391', x, floor + h, z, w + .3, .5, d + .3, p.yaw);
-      trim.add('#b9b2a4', x + c * w * .22, floor + h + .5, z + s * w * .22, w * .34, 2.2, d * .36, p.yaw);
+      trim.add(roof, x, floor + h, z, w + .3, .5, d + .3, p.yaw);
+      trim.add(wall, x + c * w * .22, floor + h + .5, z + s * w * .22, w * .34, 2.2, d * .36, p.yaw);
     } else {
-      roofing.add(tiles[(p.palette * 3 + p.floors) % 7]!, x, floor + h - .05, z, w + .5, rise, d + .8, p.yaw);
+      roofing.add(roof, x, floor + h - .05, z, w + .5, rise, d + .8, p.yaw);
       ends.add(wall, x, floor + h - .06, z, w, rise * .95, d, p.yaw);
     }
     // The view never turns, so only the long side towards the camera needs openings.
@@ -91,37 +88,37 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
         const height = main ? 1.72 : 1.32;
         if (lod.band === 'near') {
           const frame = out - .035;
-          dark.add(main ? '#ead9b9' : shop.fascia, x - s * frame, y - .14, z + c * frame,
+          dark.add(main ? '#ead9b9' : fascia, x - s * frame, y - .14, z + c * frame,
             w * shop.span * 1.12, height + .28, 1, turn);
         }
-        dark.add(main ? '#344344' : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn);
+        dark.add(main ? glazing : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn);
         continue;
       }
       const door = i === 0 && front, bays = p.market ? 1 : Math.max(1, Math.round(w / 11)), bay = w / bays;
       for (let k = 0; k < bays; k++) {
         const u = (k + .5) * bay - w / 2;
-        dark.add(door ? '#3b2c23' : '#4a4943', x + c * u - s * out, floor + i * storey + (door ? .1 : 1), z + s * u + c * out,
+        dark.add(door ? '#3b2c23' : glazing, x + c * u - s * out, floor + i * storey + (door ? .1 : 1), z + s * u + c * out,
           door && p.market ? w * 1.55 : bay, door ? 2.3 : 1.25, 1, turn);
       }
     }
     if (projection && shop) {
       // Keep the sloping canvas and its valance inside the cleared strip.
-      const { key, cloth } = shop;
+      const { key } = shop;
       const arcade = p.arcade && p.floors > 1;
       const back = d / 2, drop = projection * shop.slope, lip = back + projection - .06;
       const top = floor + 2.85, span = projection - .06, mid = back + span / 2;
       trim.add(key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw);
-      trim.add(arcade ? wall : cloth, x - s * mid, top - drop / 2, z + c * mid, w * .96, arcade ? .32 : .09,
+      trim.add(arcade ? wall : accent, x - s * mid, top - drop / 2, z + c * mid, w * .96, arcade ? .32 : .09,
         Math.hypot(span, drop), p.yaw, Math.atan2(drop, span));
       if (lod.band === 'near') {
-        trim.add(key % 3 ? cloth : '#e0cb9e', x - s * lip, top - drop - .22, z + c * lip, w * .96, .25, .1, p.yaw);
+        trim.add(key % 3 ? accent : '#e0cb9e', x - s * lip, top - drop - .22, z + c * lip, w * .96, .25, .1, p.yaw);
         // A short counter occupies just one side. Leave the central passage clear.
         if (projection >= 1.2 && (key & 3) === 1) {
           const u = (key & 16 ? 1 : -1) * w * .27, v = back + .49;
           const px = x + c * u - s * v, pz = z + s * u + c * v;
           trim.add('#9f7353', px, surface(px, pz), pz, w * .26, .92, .64, p.yaw);
         }
-        trim.add(shop.fascia, x - s * (back + .1), floor + 2.34, z + c * (back + .1), w * .92, .36, .17, p.yaw);
+        trim.add(fascia, x - s * (back + .1), floor + 2.34, z + c * (back + .1), w * .92, .36, .17, p.yaw);
         const thick = p.arcade ? .26 : .12, edge = lip - thick / 2;
         for (const u of [-w * .44, w * .44]) {
           const px = x + c * u - s * edge, pz = z + s * u + c * edge, ground = surface(px, pz);

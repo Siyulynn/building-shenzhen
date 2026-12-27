@@ -8,7 +8,7 @@ import {
   architectureInventory,
   familyOfPlot,
   resolveHouseArchitecture,
-  resolvePlotArchitecture,
+  mixedDoors, resolvePlotArchitecture,
 } from '../src/campaign-architecture.js';
 import { massesOf } from '../src/campaign-distance.js';
 import { choose, enqueue, newSession, submit, unanswered } from '../src/controller.js';
@@ -107,18 +107,24 @@ describe('Part 5 district recognition and architectural continuity', () => {
     expect(shangbuComm.fallbackReason).toBe('no_local_treatment_for_family');
   });
 
-  it('applies Huaqiangbei shallow commercial retrofit ONLY on real mixed industrial+commercial shells in Area 7', () => {
+  it('applies Shangbu shallow commercial retrofit ONLY on real mixed industrial+commercial shells in Area 7', () => {
     const pureFactory = resolvePlotArchitecture({ ...basePlot, builtUse: 'industrial', form: 'block' }, 7);
-    const mixedFactory = resolvePlotArchitecture({ ...basePlot, builtUse: 'industrial', form: 'block', mixedFrontage: 'commercial' }, 7);
-    const outsideMixed = resolvePlotArchitecture({ ...basePlot, builtUse: 'industrial', form: 'block', mixedFrontage: 'commercial' }, 5);
+    const mixedFactory = resolvePlotArchitecture({ ...basePlot, builtUse: 'industrial', form: 'block', mixedFrontage: 'commercial' }, 7, true);
+    const outsideMixed = resolvePlotArchitecture({ ...basePlot, builtUse: 'industrial', form: 'block', mixedFrontage: 'commercial' }, 5, true);
 
     expect(pureFactory.profileId).toBe('shangbu-industrial');
     expect(pureFactory.retrofitShopfront).toBe(false);
     expect(pureFactory.podiumBandM).toBe(0);
 
-    expect(mixedFactory.profileId).toBe('shangbu-huaqiangbei-retrofit');
+    expect(mixedFactory.profileId).toBe('shangbu-industrial');
     expect(mixedFactory.retrofitShopfront).toBe(true);
-    expect(mixedFactory.podiumBandM).toBeGreaterThan(3);
+    expect({ ...mixedFactory, retrofitShopfront: false, evidenceClaims: pureFactory.evidenceClaims }).toEqual(pureFactory);
+    const a: LivePlot = { ...basePlot, id: 'a', builtUse: 'industrial', mixedFrontage: 'commercial' };
+    const b = { ...a, id: 'b' };
+    expect(resolvePlotArchitecture(a, 7).retrofitShopfront).toBe(false);
+    expect([...mixedDoors(new Set([b, a]))]).toEqual([a]);
+    expect([...mixedDoors(new Set([a, b]))]).toEqual([a]);
+    expect([...mixedDoors(new Set([b]))]).toEqual([b]);
 
     expect(outsideMixed.profileId).toBe('generic-fallback');
     expect(outsideMixed.retrofitShopfront).toBe(false);
@@ -127,17 +133,20 @@ describe('Part 5 district recognition and architectural continuity', () => {
   it('keeps planned courts (Yuanling), settlements (Yumin/Hubei) and construction stages distinct', () => {
     const court = resolvePlotArchitecture({ ...basePlot, builtUse: 'residential', court: true, form: undefined }, 7);
     const otherCourt = resolvePlotArchitecture({ ...basePlot, builtUse: 'residential', court: true, form: undefined }, 4);
-    expect(court.profileId).toBe('yuanling-planned-housing');
+    expect(court.profileId).toBe('shangbu-planned-courts');
     expect(court.stairBay).toBeGreaterThan(0);
     expect(court.parapetBreak).toBe(true);
     expect(otherCourt.profileId).toBe('generic-fallback');
 
-    const yuminLow = resolvePlotArchitecture({ ...basePlot, id: 'site:yumin:0:0:0', builtUse: undefined, form: undefined }, 2);
-    const hubeiRental = resolvePlotArchitecture({ ...basePlot, id: 'site:hubei:0:0:0', builtUse: undefined, form: 'rental' }, 1);
+    expect(resolvePlotArchitecture({ ...basePlot, builtUse: 'residential', court: false }, 7).profileId).toBe('generic-fallback');
+    expect(resolvePlotArchitecture({ ...basePlot, id: 'site:cover-1', builtUse: undefined, form: 'rental' }, 1).profileId).toBe('generic-fallback');
+    expect(resolvePlotArchitecture(basePlot, 0).fallbackReason).toBe('outside_playable_area');
+    const yuminLow = resolvePlotArchitecture({ ...basePlot, id: 'site:site.yumin:0:0:0', builtUse: undefined, form: undefined }, 2);
+    const hubeiRental = resolvePlotArchitecture({ ...basePlot, id: 'site:site.hubei:0:0:0', builtUse: undefined, form: 'rental' }, 1);
     expect(yuminLow.familyId).toBe('settlement_house');
-    expect(yuminLow.profileId).toBe('yumin-hubei-settlement');
+    expect(yuminLow.profileId).toBe('yumin-low-houses');
     expect(hubeiRental.familyId).toBe('settlement_rental');
-    expect(hubeiRental.profileId).toBe('yumin-hubei-settlement');
+    expect(hubeiRental.profileId).toBe('hubei-rentals');
 
     const works = resolvePlotArchitecture({ ...basePlot, stage: 'frame' }, 2);
     expect(familyOfPlot({ ...basePlot, stage: 'frame' })).toBe('construction_works');
@@ -186,7 +195,7 @@ describe('Part 5 district recognition and architectural continuity', () => {
     const afterCity = deriveLiveCity(afterScene, slice, focus);
     const retrofitted = afterCity.plots.filter(q => q.cell === builtCell && q.mixedFrontage === 'commercial');
     for (const p of retrofitted) {
-      const next = resolvePlotArchitecture(p, playableAreaOf(afterScene.state, p.cell));
+      const next = resolvePlotArchitecture(p, playableAreaOf(afterScene.state, p.cell), true);
       expect(next.retrofitShopfront).toBe(playableAreaOf(afterScene.state, p.cell) === 7);
     }
 
