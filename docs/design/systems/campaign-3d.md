@@ -120,6 +120,8 @@ Match the horizon's inner edge to the board's 25 m vertices before transitioning
 
 ## 5. Make districts recognisable
 
+**Dongmen has a separate simulation proposal.** [Autonomous commercial redevelopment](dongmen-redevelopment.md) defines the site audit, reuse of private shop demand and construction, village boundaries and [implementation order](dongmen-redevelopment.md#implementation-plan). First measure where an extension is possible. Existing renderer-only work must still preserve the simulation and saves. Test enabled economic changes separately against matched disabled runs. Daylight and water remain independent.
+
 The [architecture specification and rollout](campaign-architecture.md) own area, period, continuity and kit selection. Part 3 owns the location and usable extent of each approach, opening, canopy and yard. Its provisional materials and details are comparison samples. All new local styling belongs here. Part 4 landed on main in `2590b59`. Use its shared ground painter and distant building batches when integrating these changes.
 
 Use the [Part 2.5 host and frontage rules](campaign-landmarks.md) when applying district kits. Compare each street with named details disabled and enabled. The ordinary fabric must convey district character independently.
