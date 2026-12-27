@@ -83,12 +83,14 @@ export function autoSite(s: GameState, tick: TickContent, p: SliceParams, facili
 /** The first month of a quarter: the bureau whose service is worst covered orders one building where the most go without, again and again until the money, the need or its limit runs out. */
 export function runBureaus(s: GameState, tick: TickContent, p: SliceParams, wc: WorksContent): void {
   const on = s.policy.bureaus?.on ?? [], B = p.bureaus;
+  // a building short of staff wants staff, not a second building beside it (public-servants.md §7)
+  const usual = (): GameState => ((s.policy.staffing ?? 1) < 1 ? { ...s, policy: { ...s.policy, staffing: 1 } } : s);
   if (!B || !on.length || !p.works || !p.needs || !s.needs) return;
   const W = pricedWorks(p.works, buildPrices(s, p.works));
   const open = new Set<Bureau>(on);
   while (open.size) {
     // the worst covered service goes first each time, so one bureau can't take the money of the others
-    const gaps = shortfall(s, tick, p);
+    const gaps = shortfall(usual(), tick, p);
     const cover = (b: Bureau) => { const rows = coverOf(gaps, BUREAU_BUILDS[b]); return rows.reduce((n, r) => n + r.served, 0) / Math.max(1, rows.reduce((n, r) => n + r.asked, 0)); };
     const worst = BUREAUS.filter((b) => open.has(b)).map((b) => [b, cover(b)] as const).reduce((m, x) => (x[1] < m[1] ? x : m))[0];
     if (!orderOne(worst, gaps)) open.delete(worst);
@@ -99,7 +101,7 @@ export function runBureaus(s: GameState, tick: TickContent, p: SliceParams, wc: 
     const money = bureauMoney(s, p);
     if (sp.yuan * Math.min(1, sp.grow?.cost ?? 1) > money) return false;
     if (s.worksOrders.filter((o) => liveOrder(o) && o.placement?.facility === facility).length >= B!.at_once) return false;
-    const far = gaps.far(needOf(facility));
+    const far = gaps.far(needOf(facility)), u = usual();
     const poor = coverOf(gaps, facility).filter((r) => r.asked > 0 && r.served < B!.cover * r.asked).sort((x, y) => y.short - x.short || x.area - y.area);
     // a full district's people go to the nearest one with a plot, if enough of them would
     const tried = new Set<number>();
@@ -111,8 +113,8 @@ export function runBureaus(s: GameState, tick: TickContent, p: SliceParams, wc: 
       if (tried.has(area)) continue;
       tried.add(area);
       // a school or clinic that stands there gets bigger first
-      const grown = growIn(s, tick, p, gaps, facility, area), site = grown ?? siteIn(s, tick, p, gaps, facility, area);
-      if (!site || (!grown && (sp.yuan > money || gainAt(s, tick, p, gaps, facility, area, site[0]) < B!.wanted * roomFor(p, facility)))) continue;
+      const grown = growIn(u, tick, p, gaps, facility, area), site = grown ?? siteIn(u, tick, p, gaps, facility, area);
+      if (!site || (!grown && (sp.yuan > money || gainAt(u, tick, p, gaps, facility, area, site[0]) < B!.wanted * roomFor(p, facility)))) continue;
       const a = place(s, facility, site);
       if (!gateAllows(s, tick, a)) continue;
       try { applyWorksAction(s, wc, a); } catch (e) { if (e instanceof SimValidationError) continue; throw e; }

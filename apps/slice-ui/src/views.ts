@@ -823,6 +823,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
         ? { zh: `${S.T.policyOn.zh} · ${m}${S.BADGE.months!.zh}`, en: `${S.T.policyOn.en} · ${m} ${S.BADGE.months!.en}` }
         : S.T.policyOff, ': ');
     }
+    case 'set_staffing': return cat(S.STAFFING.title, raw(`${Math.round(a.share * 100)}%`), ': ');
     case 'set_bureaus': {
       const m = a.reserveMonths ?? s.policy.bureaus?.reserveMonths ?? DEFAULT_BUREAU_RESERVE;
       return cat(S.T.bureausTitle, a.on.length ? joinL([...a.on.map((b) => S.BUREAU[b]!), { zh: `${m}${S.BADGE.months!.zh}`, en: `${m} ${S.BADGE.months!.en}` }], ' · ') : S.T.policyOff, ': ');

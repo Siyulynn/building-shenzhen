@@ -2,6 +2,7 @@
 import {
   BUREAUS, BUREAU_BUILDS, DEFAULT_BUREAU_RESERVE, applyTurnAction, autoSite, buildPrices, bureauMoney, cloneState, districtCover, liveOrder,
   type Bureau, type BureauPolicy, type GameState, type PlayerAction, type Slice, type SliceParams,
+  fullDue, isServicePay, staffServes,
 } from '@sz/sim-core';
 import type { Session } from './controller.js';
 
@@ -81,6 +82,13 @@ export function effectiveBureaus(x: Session): BureauPolicy {
   let cur = x.state.policy.bureaus ?? { on: [], reserveMonths: DEFAULT_BUREAU_RESERVE };
   for (const a of x.queue) if (a.type === 'set_bureaus') cur = { on: a.on, reserveMonths: a.reserveMonths ?? cur.reserveMonths };
   return cur;
+}
+/** public-servants.md §7: the staffing as this turn's queue leaves it, what it serves, and what it saves or costs a month. */
+export function staffingView(x: Session): { share: number; serves: number; pay: number; change: number } {
+  let share = x.state.policy.staffing ?? 1;
+  for (const a of x.queue) if (a.type === 'set_staffing') share = a.share;
+  const s = x.state, pay = s.fiscal.obligations.reduce((n, o) => n + (isServicePay(o) && o.from <= s.date && (o.until === undefined || o.until >= s.date) ? fullDue(o, s) : 0), 0);
+  return { share, serves: staffServes({ policy: { ...s.policy, staffing: share } }, x.slice.params), pay: Math.round(pay * share), change: Math.round(pay * (share - 1)) };
 }
 /** What the bureaus could order for if the turn ended now. */
 export const bureauBudget = (x: Session): number => bureauMoney(withQueue(x), x.slice.params, effectiveBureaus(x).reserveMonths);

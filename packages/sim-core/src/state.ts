@@ -126,6 +126,7 @@ export interface PolicyLevers {
   autoPower?: AutoPowerPolicy;            // Track 3: standing policy to auto-buy imported power up to budget share
   autoRepay?: AutoRepayPolicy;            // Track 3: standing policy to auto-repay loans above reserve buffer
   bureaus?: BureauPolicy;                 // bureaus.md: which bureaus order their own everyday buildings, and the reserve they leave
+  staffing?: number;                      // public-servants.md §7: staff in public buildings, as a share of the usual number; absent = 1
   autoCrews?: boolean;                    // Track 3: standing policy to assign idle pool crews to active works
 }
 
@@ -217,6 +218,7 @@ export type PlayerAction =
   | { type: 'set_auto_power'; enabled: boolean; maxBudgetShare?: number }
   | { type: 'set_auto_repay'; enabled: boolean; reserveMonths?: number }
   | { type: 'set_auto_crews'; enabled: boolean }
+  | { type: 'set_staffing'; share: number }
   | { type: 'set_bureaus'; on: Bureau[]; reserveMonths?: number }
   | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor; services?: boolean }
   | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor; services?: boolean }

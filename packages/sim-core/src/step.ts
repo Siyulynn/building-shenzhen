@@ -4,7 +4,7 @@
  */
 import type { Rng, Stream } from './rng.js';
 import { cloneState, isFinished, type CardInstance, type GameState, type PlayerAction, type SubStep } from './state.js';
-import { BUREAUS, DEFAULT_BUREAU_RESERVE, ENFORCEMENT_LEVELS, IMPORT_QUOTAS, MAX_BUREAU_RESERVE, PERMIT_REGIMES } from './enums.js';
+import { BUREAUS, DEFAULT_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, ENFORCEMENT_LEVELS, IMPORT_QUOTAS, MAX_BUREAU_RESERVE, PERMIT_REGIMES } from './enums.js';
 import { formatYM, type YM } from './ym.js';
 import { statistics } from './systems/statistics.js';
 import { applyZoneAction, isZoneAction, type AvenueAt } from './zones.js';
@@ -120,6 +120,9 @@ export function applyTurnAction(s: GameState, action: PlayerAction, steps: reado
   } else if (action.type === 'set_auto_crews') {
     if (typeof action.enabled !== 'boolean') throw new Error('set_auto_crews needs a boolean enabled');
     if (action.enabled) s.policy.autoCrews = true; else delete s.policy.autoCrews;
+  } else if (action.type === 'set_staffing') {
+    if (typeof action.share !== 'number' || !(action.share >= MIN_STAFFING && action.share <= MAX_STAFFING)) throw new Error(`staffing must be between ${MIN_STAFFING} and ${MAX_STAFFING}, got ${action.share}`);
+    if (action.share === 1) delete s.policy.staffing; else s.policy.staffing = action.share;
   } else if (action.type === 'set_bureaus') {
     setBureaus(s, action.on, action.reserveMonths);
   } else if (isZoneAction(action)) {

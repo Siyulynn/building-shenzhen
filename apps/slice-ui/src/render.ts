@@ -9,14 +9,14 @@ import {
   landMarket, suggestLot, statePosts, type GameState, type LandMarket,
   type Intensity, type Slice, type StartSite,
   holderOf,
-  BUREAU_BUILDS, MAX_BUREAU_RESERVE,
+  BUREAU_BUILDS, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING,
 } from '@sz/sim-core';
 import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './charts.js';
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import { renderComparison } from './comparison.js';
 import { FACILITY_MARK } from './facility-marks.js';
-import { bureauBudget, bureauOrders, effectiveBureaus, growthAt, serviceRows, siteFor } from './services-view.js';
+import { bureauBudget, bureauOrders, effectiveBureaus, growthAt, serviceRows, siteFor, staffingView } from './services-view.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type GesturePreview, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
@@ -1521,8 +1521,14 @@ function servicesBlock(v: View): string {
     return `<button data-act="buildHere" data-bureau="${r.bureau}" data-area="${area}" ${off(v)}>${t(grows ? S.T.enlargeHere : S.T.buildHere)}${gap}${name} · ${yuan(f.yuan * (grows ? f.grow!.cost : 1))}</button>`;
   };
   const buttons = lock ? `<div class="muted">${t(lock)}</div>` : rows.filter((r) => r.worthOne).map(button).join('');
-  const b = effectiveBureaus(x);
-  return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${buttons ? `<div class="opts">${buttons}</div>` : ''}
+  const b = effectiveBureaus(x), f = staffingView(x), F = S.STAFFING;
+  const staffing = !p.needs?.staffing ? '' : `<div class="auto-box"><div class="auto-head"><b>${t(F.title)}</b></div>
+      <div class="slider-row"><span>${t(F.share)}</span>
+        <input type="range" data-ui="staffing" min="${MIN_STAFFING * 100}" max="${MAX_STAFFING * 100}" step="5" value="${Math.round(f.share * 100)}" aria-label="${esc(t(F.title))}" ${off(v)}>
+        <span class="slider-val" data-live="staffing">${Math.round(f.share * 100)}%</span></div>
+      <div>${t(F.serves)}${colon(v.lang)}<b>${Math.round(f.serves * 100)}%</b> · ${t(F.pay)}${colon(v.lang)}<b>${yuan(f.pay)}</b>${f.change ? ` · <b>${t(f.change < 0 ? F.saves : F.costs)} ${yuan(Math.abs(f.change))}</b>` : ''}</div>
+      <div class="hint">${t(F.hint)}</div></div>`;
+  return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${buttons ? `<div class="opts">${buttons}</div>` : ''}${staffing}
     <div class="auto-box"><div class="auto-head"><b>${t(S.T.bureausTitle)}</b></div>
       ${rows.map((r) => `<label class="auto-toggle"><input type="checkbox" data-ui="bureau" data-bureau="${r.bureau}" ${b.on.includes(r.bureau) ? 'checked' : ''} ${off(v)}> ${t(S.BUREAU[r.bureau]!)}${zh ? '：' : ': '}${t(S.FACILITY[r.facility]!)}</label>`).join('')}
       <div class="slider-row"><span>${t(S.T.bureausReserve)}</span>

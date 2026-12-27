@@ -50,9 +50,15 @@ export function groupDemand(g: PopGroup, p: SliceParams, need: ServiceNeed): num
   return need === 'school' ? lifeStages(g, p).pupils : g.size * N.per_person[need];
 }
 
+/** public-servants.md §7: how much of its usual number a building the city staffs can serve. Fewer staff serve fewer people; extra staff add less each. */
+export function staffServes(s: Pick<GameState, 'policy'>, p: SliceParams): number {
+  const T = p.needs?.staffing, share = s.policy.staffing ?? 1;
+  return T ? 1 + (share < 1 ? T.loss : T.gain) * (share - 1) : 1;
+}
+
 /** What each area can serve in a month: its share of the opening services, and what the city has added since. */
 export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed): ByArea {
-  const N = p.needs!, cut = 1 - (s.fiscal.austerity ?? 0);
+  const N = p.needs!, cut = 1 - (s.fiscal.austerity ?? 0), staff = staffServes(s, p);
   return new Map(playableIds(s).map((id) => {
     const a = s.areas.find((x) => x.id === id)!;
     const start = s.needs?.start.find((x) => x.area === id)?.[need] ?? 0;
@@ -65,9 +71,9 @@ export function serviceCapacity(s: GameState, p: SliceParams, need: ServiceNeed)
       // merchants already live off the villages, homes and shop zones: private, so the city's austerity never cuts them
       const posts = s.labour.servicePosts.find((x) => x.area === id), row = s.labour.jobs.find((x) => x.area === id && x.sector === 'services');
       const traders = posts && row && row.jobs > 0 ? (posts.formal + posts.informal) * (row.filled / row.jobs) : 0;
-      return [id, (start + added + park * N.leisure.per_park_cell) * cut + traders * N.leisure.per_trader];
+      return [id, (start + (added + park * N.leisure.per_park_cell) * staff) * cut + traders * N.leisure.per_trader];
     }
-    return [id, (start + added) * cut];
+    return [id, (start + added * staff) * cut];
   }));
 }
 
@@ -154,7 +160,7 @@ export interface Host { area: number; n: number; cell?: number; type?: FacilityT
 /** The area's services as places to go: each building whose type has a reach by itself, and all else as one place in the old settlement. */
 /** `extra` adds places that don't stand yet. */
 function hostsOf(s: GameState, p: SliceParams, need: ServiceNeed, capacity: ByArea, ways: ServiceWays, extra: readonly Host[]): Host[] {
-  const cut = 1 - (s.fiscal.austerity ?? 0), areaOf = ways.areaOf;
+  const cut = (1 - (s.fiscal.austerity ?? 0)) * staffServes(s, p), areaOf = ways.areaOf;
   const own = s.structures.flatMap((x): Host[] => {
     const type = x.facility as FacilityType | undefined, area = areaOf(x.cell);
     return type && p.needs!.reach![type] && FACILITY_STOCK[type] === NEED_STOCK[need] && area !== undefined && capacity.has(area) ? [{ area, n: x.capacity * cut, cell: x.cell, type }] : [];
@@ -190,7 +196,7 @@ export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, dista
     retries = likes;
   } else {
     origins = [...demand].map(([area, n]) => ({ area, n }));
-    hosts = [...capacity].map(([area, n]) => ({ area, n: extra.reduce((m, h) => (h.area === area ? m + h.n * (1 - (s.fiscal.austerity ?? 0)) : m), n) }));
+    hosts = [...capacity].map(([area, n]) => ({ area, n: extra.reduce((m, h) => (h.area === area ? m + h.n * (1 - (s.fiscal.austerity ?? 0)) * staffServes(s, p) : m), n) }));
     const km = (o: Origin, h: Host) => distances.get(o.area)?.get(h.area) ?? (o.area === h.area ? 0 : Infinity);
     likes = (o, h) => Math.exp(-beta * km(o, h));
     retries = (o, h) => (km(o, h) <= N.retry_km ? Math.exp(-beta * km(o, h)) : 0);

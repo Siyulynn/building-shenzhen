@@ -55,7 +55,7 @@ export function publicPosts(s: GameState, p: SliceParams): Map<number, number> {
   const split = largestRemainder(extra, here);
   areas.forEach((a, i) => { if (split[i]! > 0) out.set(a, split[i]!); });
   for (const x of s.structures) {
-    const staff = x.facility !== undefined ? p.works?.facilities[x.facility]?.staff ?? 0 : 0;
+    const staff = x.facility !== undefined ? Math.round((p.works?.facilities[x.facility]?.staff ?? 0) * (s.policy.staffing ?? 1)) : 0;
     const area = staff > 0 ? s.areas.find((a) => a.access === 'playable' && a.cells.includes(x.cell))?.id : undefined;
     if (area !== undefined) out.set(area, (out.get(area) ?? 0) + staff);
   }
@@ -70,7 +70,7 @@ export function statePosts(s: GameState, p: SliceParams): StatePosts {
   let left = jobs.reduce((n, r) => n + (r.sector === 'state' ? r.jobs : 0), 0);
   const take = (n: number) => { const x = Math.min(left, n); left -= x; return x; };
   const organisations = take((s.labour.organisations?.posts ?? []).reduce((n, x) => n + x.posts, 0));
-  const services = take(s.structures.reduce((n, x) => n + (x.facility !== undefined ? p.works?.facilities[x.facility]?.staff ?? 0 : 0), 0));
+  const services = take(s.structures.reduce((n, x) => n + (x.facility !== undefined ? Math.round((p.works?.facilities[x.facility]?.staff ?? 0) * (s.policy.staffing ?? 1)) : 0), 0));
   const officials = take(Math.round((p.fiscal.officials_per_resident ?? 0) * s.pops.reduce((n, g) => n + g.stayedSixMonths, 0)));
   return { officials, services, organisations, other: left };
 }
