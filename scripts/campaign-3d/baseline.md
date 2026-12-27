@@ -89,3 +89,82 @@ Part 7B against `2b2cbcd`, one Linux host with Chromium and SwiftShader, City, g
 | Wide, river and coast | 1,448 / 1,344 | 188 / 173 |
 
 The water paints into the existing ground, so these differences are noise. The return trip matched the direct view exactly in both presentations for seven water and wide views.
+
+## Cold-start investigation
+
+Renderer `a16651b`, before daylight and water. Windows Chrome 159.0.8154.113, ANGLE SwiftShader, City, 1280 × 720, DPR 1, seed 1. Times below measure a paint through a synchronous pixel readback. They exclude loading the page and checkpoint. These software results cannot predict a hardware GPU stall.
+
+### What blocked first paint
+
+- Before the correction, the overview took 11.13 s. City objects and street life took 119 ms. Submission took 8.43 s and the final readback took 1.53 s. Omitting the live terrain mesh still left 8.13 s because the horizon also uses painted terrain.
+- On the corrected overview, Chrome CPU profiling pointed to Three.js program first use. Two program log queries waited 6.11 s and 2.34 s. A test with explicit precompilation still waited 5.14 s and 2.03 s. The two screenshots matched exactly. Blocking calls can absorb earlier queued work.
+- Forcing a synchronous pixel read after each graphics command moved the two long waits to the 2200 px horizon canvas upload (5.47 s) and the 2000 px live ground canvas upload (2.22 s). Reading both canvases into raw RGBA first shifted the time into horizon and terrain preparation (6.34 s and 2.72 s), leaving 299 ms in submission. Total time was still 11.14 s. The overview image matched the original.
+- A separate forced read after each ground layer attributed about 3.60 s to fields and 2.11 s to yards across the board and surrounding tiles. These synchronizations perturb timings. Use them for attribution only. All forced reads above were temporary experiments.
+- Forcing CPU 2D rasterization while retaining SwiftShader reduced the overview to 3.27 s cold and 378 ms warm in an exploratory run. The backend changed pixels. The [paired runner](README.md#diagnosing-first-paint) keeps the default comparator intact.
+
+Prioritize reducing repeated canvas path work in fields and yards, especially in low-resolution horizon tiles. Verify the same locations, return trips, picks and texture counts before changing the bake. Keep the wall shader, diagnostic checks and geometry budgets intact while isolating this cost.
+
+### Paired capture after the correction
+
+With the test suite stopped, both runs passed stationary presentation toggles and agreed on centre picks and triangle counts. Warm times are medians of seven repaints. Each cold value is one measurement in milliseconds.
+
+| City view | Default cold | Default warm | CPU canvas cold | CPU canvas warm |
+|---|---:|---:|---:|---:|
+| Overview | 10,019 | 361 | 2,573 | 341 |
+| Village | 3,022 | 243 | 1,235 | 203 |
+| Luohu 1988 | 10,047 | 340 | 2,341 | 298 |
+
+**Open gate.** The default overview missed 3,500 ms cold and 350 ms warm. Village passed. Luohu is diagnostic. The CPU canvas option is confined to the test harness and changes the rendering backend. Do not substitute its timings or images for default acceptance.
+
+## Phase A integration, canvas batching & Windows hardware shader check · 2026-12-27
+
+Integrated `main` (Part 7A `golden-afternoon` daylight + Part 7B water & banks) into `dev/campaign-3d-streets` (`49eb4b8` + Phase A fixes), batched `paddies()`, `yards()`, `verges()`, `outside()`, `setAside()`, `leftovers()` and horizon shadows/crowns, switched `DEFAULT_CROWD_STYLE` to `diorama`, and added junction walker fade plus road dead-end caps and asphalt-to-macadam transitions.
+
+### SwiftShader timed capture (Windows Chrome 159.0.8154.113, City, 1280 × 720, DPR 1)
+
+| View | Before cold ms | Phase A cold ms | Warm median ms | Warm calls / tris | Budget status |
+|---|---:|---:|---:|---:|---|
+| Overview | 11,590 | 4,707 | **308** | 19 / 130,782 | Warm PASS; cold still >3,500 ms on SwiftShader |
+| Village | 3,022 | **1,998** | **162** | 11 / 102,166 | PASS |
+| Road | 1,833 | **1,487** | **104** | 10 / 35,886 | PASS |
+| Station | 2,310 | **1,672** | **112** | 20 / 57,110 | PASS |
+| Luohu 1988 | 9,420 | 4,219 | 248 | 27 / 122,918 | Diagnostic |
+| Wide 1988 | 13,813 | 5,315 | 399 | 30 / 205,371 | Diagnostic |
+| Crossing | 2,938 | 1,740 | 117 | 14 / 58,506 | Diagnostic |
+
+### Windows hardware shader check (`scripts/campaign-3d/hw_check.py`)
+
+Normal Chrome 159.0.8154.113 on `ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001636) Direct3D11 vs_5_0 ps_5_0, D3D11)`, `KHR_parallel_shader_compile: true`, 1280 × 720, DPR 1, City, zero console/page errors, zero context loss. Do not compare hardware timings against SwiftShader.
+
+| View | `WallBatch` cold / warm | `--simple-walls` cold / warm |
+|---|---:|---:|
+| Overview | 1,949 ms / 10 ms | 1,872 ms / 10 ms |
+| Luohu 1988 | 1,121 ms / 10 ms | 1,158 ms / 11 ms |
+| Wide 1988 | 1,438 ms / 16 ms | 1,479 ms / 16 ms |
+
+## A.1 · Road ends, walkers and Luohu crossing
+
+Windows Chrome 159.0.8154.113, ANGLE SwiftShader, 1280 × 720, DPR 1, seed 1, static scene. Captures after the geometry commits `4f5414e` and `892dd05` use the updated runner. The road fixture was recaptured for the construction approach fix `0c7863b`. Each pair gives one first paint and the median of seven warm repaints in milliseconds. Both presentations passed stationary toggles, centre picks and idle checks.
+
+| Fixture | City cold / warm | Planning cold / warm |
+|---|---:|---:|
+| Overview | 5,351 / 323 | 4,346 / 314 |
+| Village | 2,106 / 170 | 2,081 / 165 |
+| Road | 2,003 / 108 | 1,475 / 105 |
+| Station | 1,700 / 122 | 1,669 / 132 |
+| Loading lanes | 2,052 / 201 | 2,133 / 221 |
+| Crossing | 1,793 / 119 | 1,835 / 111 |
+
+The overview missed 3,500 ms cold in both presentations. Both overview warm medians passed 350 ms. Village, road and station passed their runner limits. Loading lanes and crossing are diagnostic. Preserve this open miss when measuring Part 3.5. The road benchmark exercises the active works approach. The isolated pad and completed one-arm cases also have raycast tests in `campaign-road-caps.test.ts`.
+
+### A.1 hardware comparison
+
+Renderer `0c7863b`, Windows Chrome 159.0.8154.113, ANGLE AMD Radeon Graphics (0x00001636) D3D11, 1280 × 720, City, parallel compilation extension available. A fresh headed browser per wall mode and a new live view per fixture. First paint and seven-repaint median in milliseconds, followed by the Three.js program count. No errors, context loss, blank output or unexpected warm rebuilds.
+
+| View | WallBatch cold / warm / programs | Simple cold / warm / programs |
+|---|---:|---:|
+| Overview | 2,207 / 10 / 11 | 1,917 / 9 / 10 |
+| Luohu 1988 | 1,261 / 12 / 11 | 1,131 / 10 / 10 |
+| Wide 1988 | 1,403 / 15 / 12 | 1,329 / 15 / 11 |
+
+The wall program appeared in all three shaded views and none of the simple views. The elapsed difference includes the whole paint and browser variation. Do not read it as an isolated compile time or substitute these values for the SwiftShader gate.

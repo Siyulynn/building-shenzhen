@@ -17,8 +17,10 @@ import { corners, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
+import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
+import { WallBatch } from './campaign-walls.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
@@ -72,7 +74,8 @@ function plinth(kit: Kit, x: number, z: number, w: number, d: number, yaw: numbe
   return level;
 }
 
-function silhouette(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, level: number, far: boolean, scale: number, hasDoor: boolean) {
+function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
+  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -84,8 +87,19 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, le
     }
     return;
   }
-  kit.wall(walls[p.palette]!, x, h / 2, z, w, h, d, -p.yaw);
-  const terrace = p.roof === 'terrace', tile = terrace ? '#aaa28f' : tiles[p.palette]!;
+  const shaded = !!wallBatch;
+  if (wallBatch) {
+    wallBatch.box(x, level, z, w, h, d, p.yaw, {
+      wall: arch.wall, glazing: arch.glazing, trim: arch.trim,
+      bayM: arch.bayM, floorM: arch.floorM,
+      winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
+      bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
+      stairBay: arch.stairBay, seed: arch.seed,
+    });
+  } else {
+    kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);
+  }
+  const terrace = p.roof === 'terrace', tile = arch.roof;
   function face(target: Facades, color: string, ...xyz: number[]) {
     const base = target.positions.length / 3, tint = target.tint.set(color);
     for (let i = 0; i < xyz.length; i += 3) {
@@ -98,7 +112,10 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, le
   }
   if (terrace) {
     if (far) kit.cap(tile, x, h + .04, z, w + .6, d + .6, -p.yaw);
-    else kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
+    else {
+      kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
+      if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw);
+    }
   } else {
     const a = w / 2 + .36, b = d / 2 + .35, lean = p.roof === 'lean';
     const ridge = lean ? -b : 0;
@@ -108,42 +125,44 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, le
     else face(faces, tile, a, top, 0, a, h, -b, -a, h, -b, -a, top, 0);
     for (const sign of [-1, 1]) {
       const end = sign * w / 2;
-      face(faces, walls[p.palette]!, end, h, sign * b, end, h, -sign * b, end, top, ridge);
+      face(faces, arch.wall, end, h, sign * b, end, h, -sign * b, end, top, ridge);
     }
-    if (p.roof === 'monitor') kit.box('#46565a', x, top + .35, z, w * .82, 1.2, 1.5, -p.yaw);
+    if (p.roof === 'monitor') kit.box(arch.glazing, x, top + .35, z, w * .82, 1.2, 1.5, -p.yaw);
   }
-  const frontSign = -s * eye[0] + c * eye[2] > 0 ? 1 : -1;
-  const sideSign = c * eye[0] + s * eye[2] > 0 ? 1 : -1;
-  const front = frontSign * (d / 2 + .09), side = sideSign * (w / 2 + .09);
-  if (!far) {
-    const floors = Math.max(1, Math.round(h / 3.3));
-    for (let i = 0; i < floors; i++) {
-      const y = (i + .55) * h / floors;
-      for (const bay of [-.22, .22]) {
-        const l = w * bay - frontSign * .96, r = w * bay + frontSign * .96;
-        const m = d * bay + sideSign * .89, n = d * bay - sideSign * .89;
-        face(openings, '#394647', l, y - .57, front, r, y - .57, front, r, y + .57, front, l, y + .57, front);
-        face(openings, '#526061', side, y - .53, m, side, y - .53, n, side, y + .53, n, side, y + .53, m);
+  if (!shaded) {
+    const frontSign = -s * eye[0] + c * eye[2] > 0 ? 1 : -1;
+    const sideSign = c * eye[0] + s * eye[2] > 0 ? 1 : -1;
+    const front = frontSign * (d / 2 + .09), side = sideSign * (w / 2 + .09);
+    if (!far) {
+      const floors = Math.max(1, Math.round(h / arch.floorM));
+      for (let i = 0; i < floors; i++) {
+        const y = (i + .55) * h / floors;
+        for (const bay of [-.22, .22]) {
+          const l = w * bay - frontSign * .96, r = w * bay + frontSign * .96;
+          const m = d * bay + sideSign * .89, n = d * bay - sideSign * .89;
+          face(openings, arch.glazing, l, y - .57, front, r, y - .57, front, r, y + .57, front, l, y + .57, front);
+          face(openings, arch.glazing, side, y - .53, m, side, y - .53, n, side, y + .53, n, side, y + .53, m);
+        }
       }
-    }
-  } else if (h * scale >= 6) {
-    // At default zoom (1.24 px/m), keep inexpensive horizontal storefront/window bands on
-    // readable façades while preserving far-zoom savings on tiny distant buildings.
-    if (w * scale >= 12) {
-      const l = -frontSign * w * .38, r = frontSign * w * .38;
-      const bands = h >= 8 && h * scale >= 11 ? [h * .28, h * .68] : [h * .52];
-      for (const y of bands) {
-        face(openings, '#394647', l, y - .58, front, r, y - .58, front, r, y + .58, front, l, y + .58, front);
+    } else if (h * scale >= 6) {
+      // At default zoom (1.24 px/m), keep inexpensive horizontal storefront/window bands on
+      // readable façades while preserving far-zoom savings on tiny distant buildings.
+      if (w * scale >= 12) {
+        const l = -frontSign * w * .38, r = frontSign * w * .38;
+        const bands = h >= 8 && h * scale >= 11 ? [h * .28, h * .68] : [h * .52];
+        for (const y of bands) {
+          face(openings, arch.glazing, l, y - .58, front, r, y - .58, front, r, y + .58, front, l, y + .58, front);
+        }
       }
-    }
-    if (d * scale >= 11) {
-      const m = sideSign * d * .35, n = -sideSign * d * .35, y = h * .55;
-      face(openings, '#526061', side, y - .55, m, side, y - .55, n, side, y + .55, n, side, y + .55, m);
+      if (d * scale >= 11) {
+        const m = sideSign * d * .35, n = -sideSign * d * .35, y = h * .55;
+        face(openings, arch.glazing, side, y - .55, m, side, y - .55, n, side, y + .55, n, side, y + .55, m);
+      }
     }
   }
   if (!hasDoor && ((layout.key & 6) === 2 || p.roof === 'lean' || p.roof === 'monitor')) {
     const front = d / 2;
-    face(faces, '#526d67', -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
+    face(faces, arch.accent, -w * .42, 2.6, front, -w * .42, 2.2, front + 1.6,
       w * .42, 2.2, front + 1.6, w * .42, 2.6, front);
   }
   if (p.stage === 'extended') {
@@ -157,15 +176,35 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, le
 
 // Reuse the façade batches and the shell's plinth height. The detailed kit
 // already includes awnings on shops and workshops, and a centred door elsewhere.
-function streetDoor(faces: Facades, openings: Facades, p: LivePlot, level: number, detailed: boolean) {
-  const loading = p.builtUse === 'industrial', shop = p.builtUse === 'commercial';
-  if (detailed && (loading || shop)) return;
+function streetDoor(kit: Kit, faces: Facades, openings: Facades, p: LivePlot, arch: ResolvedArchitecture,
+  level: number, detailed: boolean, nearBand: boolean) {
+  const loading = p.builtUse === 'industrial' && !arch.retrofitShopfront;
+  const shop = p.builtUse === 'commercial' || arch.retrofitShopfront;
   const shape = p.form ? undefined : fabricLayout(p.id);
   const w = p.width * (shape?.w ?? 1), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const front = p.depth * (shape ? shape.z + shape.d / 2 : .5);
   const axis = p.width * (shape?.x ?? 0);
   const half = detailed ? 1 : Math.min(w * .35, loading ? 3.4 : shop ? 3 : 1.1);
   const height = detailed ? 2.4 : Math.min(p.height - .4, loading ? 3.8 : shop ? 2.8 : 2.4);
+
+  // Part 3: bounded commercial entrance steps inside the cleared apron when footing stands above grade.
+  if (shop && nearBand) {
+    const dx = p.centre[0] + c * axis - s * (front + .6), dz = p.centre[1] + s * axis + c * (front + .6);
+    const rise = Math.min(1.6, Math.max(p.form ? .34 : 0, level - surface(dx, dz)));
+    if (rise > .24) {
+      const treads = rise > .75 ? 3 : rise > .42 ? 2 : 1;
+      const span = Math.min(w * .45, Math.max(2.6, half * 1.4));
+      kit.sit(level);
+      for (let i = 0; i < treads; i++) {
+        const stepH = rise * (1 - i / treads), depth = .52;
+        const off = front + .26 + i * depth;
+        kit.box('#c7beab', p.centre[0] + c * axis - s * off, -rise + stepH / 2, p.centre[1] + s * axis + c * off,
+          span + i * .3, stepH, depth, -p.yaw);
+      }
+    }
+  }
+  if (detailed && (loading || shop)) return;
+
   function panel(batch: Facades, color: string, span: number, y0: number, z0: number, y1: number, z1: number) {
     const base = batch.positions.length / 3, tint = batch.tint.set(color);
     for (const i of [0, 1, 2, 3]) {
@@ -180,7 +219,7 @@ function streetDoor(faces: Facades, openings: Facades, p: LivePlot, level: numbe
     if (loading) panel(openings, '#85918e', half * .96, height * .38, .2, height, .2);
   }
   // Start at the outside lip and wind back to the wall so the top faces up.
-  const color = shop ? (p.palette % 2 ? '#974f3d' : '#35776f') : loading ? '#586969' : '#988871';
+  const color = shop ? arch.accent : loading ? '#586969' : arch.trim;
   panel(faces, color, half + .26, height - .25, shop ? 1.8 : 1.2, height, 0);
 }
 
@@ -188,11 +227,22 @@ export const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#7
 export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
-function tall(kit: Kit, faces: Facades, p: LivePlot, level: number) {
+function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
-  const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number, upright: boolean) => {
-    kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
-    kit.box('#aaa28f', x, to + .3, z, w + .8, .7, d + .8, -p.yaw);
+  const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
+    upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
+    if (wallBatch) {
+      wallBatch.box(x, level + from, z, w, to - from, d, p.yaw, {
+        wall, glazing: ink, trim: arch.trim,
+        bayM: arch.bayM, floorM: arch.floorM,
+        winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
+        bandMode, podiumBandM, stairBay, seed: arch.seed,
+      });
+    } else {
+      kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
+    }
+    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw);
+    if (wallBatch) return;
     const tint = faces.tint.set(ink);
     // Along each face: its outward normal, its half length and its distance from the middle.
     for (const [nx, nz, half, out] of [[0, 1, w / 2, d / 2], [0, -1, w / 2, d / 2], [1, 0, d / 2, w / 2], [-1, 0, d / 2, w / 2]] as const) {
@@ -211,17 +261,19 @@ function tall(kit: Kit, faces: Facades, p: LivePlot, level: number) {
   };
   if (p.form === 'rental') {
     // A rebuilt village house: pale tile, a window band on each floor, a stair head and a water tank on the roof.
-    shaft(p.width, p.depth, 0, p.height, tiled[p.palette]!, '#5b6665', Math.round(p.height / 3), false);
+    shaft(p.width, p.depth, 0, p.height, arch.wall, arch.glazing, Math.round(p.height / 3), false, 0, 0, arch.bandMode, arch.parapetBreak);
     const side = p.palette % 2 ? 1 : -1, u = side * p.width * .24;
-    kit.box('#b9b2a4', x + c * u, p.height + 1.6, z + s * u, p.width * .36, 2.4, p.depth * .4, -p.yaw);
-    kit.box('#9fb0b8', x - c * u, p.height + 1.2, z - s * u, 2.2, 1.6, 2.2, -p.yaw);
+    kit.box(arch.trim, x + c * u, p.height + 1.6, z + s * u, p.width * .36, 2.4, p.depth * .4, -p.yaw);
+    kit.box(arch.accent, x - c * u, p.height + 1.2, z - s * u, 2.2, 1.6, 2.2, -p.yaw);
     return;
   }
-  const office = p.palette % 2 === 0, storeys = (h: number, most: number) => Math.min(most, Math.max(2, Math.round(h / 3.2)));
-  shaft(p.width, p.depth, 0, p.height, paint[p.palette]!, '#4b5c60', storeys(p.height, 10), false);
+  const office = p.palette % 2 === 0, storeys = (h: number, most: number) => Math.min(most, Math.max(2, Math.round(h / arch.floorM)));
+  shaft(p.width, p.depth, 0, p.height, arch.podiumWall, arch.glazing, storeys(p.height, 10), false,
+    arch.podiumBandM, arch.stairBay, arch.bandMode, arch.parapetBreak);
   if (!p.tower) return;
   const { width, depth, height } = p.tower;
-  shaft(width, depth, p.height, height, office ? glass[p.palette]! : paint[p.palette]!, office ? '#4f6a78' : '#55676b', office ? 6 : storeys(height - p.height, 14), office);
+  shaft(width, depth, p.height, height, office ? arch.towerWall : arch.wall, arch.towerGlazing,
+    office ? 6 : storeys(height - p.height, 14), office, 0, arch.stairBay, office ? 'curtain' : arch.bandMode, false);
   if (height > 90) kit.box('#8c9494', x, height + 2.4, z, width * .5, 4, depth * .5, -p.yaw);
 }
 
@@ -440,6 +492,8 @@ function entrance(kit: Kit, trees: Trees, e: Entrance, city: LiveCity) {
 /** Named buildings (docs/design/landmarks.md). They join the ordinary batch, so they add no draw of their own. */
 function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
   for (const l of sites) {
+    // The railway batch seats the truss and its rails on the same grade as the trains.
+    if (l.kit === 'luohu-rail-bridge') continue;
     const [x, z] = l.centre, bridge = l.kit.startsWith('luohu-');
     if (!lod.includes(l.centre, bridge ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67)) continue;
     if (l.size) {
@@ -458,7 +512,7 @@ const stationNow = (city: LiveCity) => {
   return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
 };
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene) {
+export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true) {
   const model = new T.Group(), kit = new Kit(surface);
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
@@ -468,7 +522,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     ...layout.shelters.map(p => corners([-4.5, -1.75, 4.5, 1.75], 0, p)), ...market.thresholds,
     ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
     ...layout.yardDetails.map(({ centre, kind }) => corners(kind === 'wall' ? [-6, -.25, 6, .25] : [-2, -1.2, 2, 1.2], 0, centre)),
-  ]);
+  ], layout.shadeTrees);
   if (lod.band !== 'far') for (const { centre, kind } of layout.yardDetails) {
     if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
     const [x, z] = centre, variation = noise(x, z);
@@ -591,7 +645,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     kit.box('#a68d70', x, .25, z, 68, .5, 58);
     const facility = s.kind === 'facility', h = 1 + progress * (facility ? (FACILITY_HEIGHT[type ?? ''] ?? 14) + 4 * ((s.size ?? 1) - 1) : 8);
     const health = type === 'clinic' || type === 'hospital';
-    const accent = health ? '#a89f8c' : type === 'police_station' ? '#2c4f8c' : facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
+    const accent = health ? '#a89f8c' : type === 'police_station' ? '#2c4f8c' : facility ? '#918b83' : s.kind === 'water_source' ? '#69858a' : '#bba273';
     for (const side of [-1, 1]) {
       const bx = x + side * 16;
       if (s.kind === 'water_source') {
@@ -624,26 +678,33 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       if (trees.open(cell, u, v, 2)) trees.add(u, v, 2.8 + 1.8 * noise(cell, 380 + i));
     }
   }
+  const shopDoors = mixedDoors(layout.doors);
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
   const faces = new Facades(), openings = new Facades();
+  const wallBatch = useWallShader ? new WallBatch() : undefined;
   const levels = new Map<LivePlot, number>();
-  const far = lod.band === 'far';
+  const styles = new Map<LivePlot, ResolvedArchitecture>();
+  const far = lod.band === 'far', nearBand = lod.band === 'near';
   for (const p of plots) {
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
+    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
     levels.set(p, level);
+    styles.set(p, arch);
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, p, level);
-    else if (!near.has(p)) silhouette(kit, faces, openings, p, level, far, lod.scale, door);
-    if (door) streetDoor(faces, openings, p, level, near.has(p));
+    if (p.form) tall(kit, openings, wallBatch, p, arch, level);
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door);
+    if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
   kit.sit(null);
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
+  wallBatch?.finish(model, true);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
-  return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)), fabricModel([...near], p => levels.get(p)!, layout.doors), trees.finish(), houseModel(city.houses, lod, market.shops));
+  return model.add(kit.finish(), railModel(sc, rail, lod, stationNow(city)),
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p)), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell)));
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

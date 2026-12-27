@@ -667,7 +667,9 @@ The traced market and the four settlements beside it are drawn in both views fro
 - A traced house gives way when its cell is zoned, formed, paved, under works or holds a structure. Generic village houses stay off the traced ground.
 - Inside the market, 解放路 and 人民北路 stand in for the opening roads on their line, and those strips are hidden. Each street runs on through the houses and widens to meet the road outside, so no road is cut off at the market's outline. Any other opening road that clips the outline is drawn whole.
 - The few traced houses standing on those joins are left out (`old-town.ts`). The atlas data doesn't change. If the player paves or develops a street's squares, their road is drawn instead. The roads still count in the rules throughout.
-- **Villages rebuild themselves.** As an area's village floor grows, its houses are replaced one by one on the same plots and lanes. The market doesn't change. The stage follows the area's floor ratio (village floor ÷ plot footprint), never a year:
+- **Traced market today.** Surviving shops keep their original roofs and storeys regardless of date or village floor ratio. Existing clearance and landmark exclusions still apply.
+- **Proposed opt-in [Dongmen redevelopment](dongmen-redevelopment.md).** Autonomous commercial growth would require a completed private `shop_market` addition tied to a vetted main or side street parcel. Keep the roof until completion and resolve the result once for 2D and 3D. Fit-outs add zero floor area. Exclude reserved landmark ground and hosted frontage. No new zoning, village conversion, calendar trigger or area-wide height increase.
+- **Villages rebuild themselves.** As an area's village floor grows, its houses are replaced one by one on the same plots and lanes. The stage follows the area's floor ratio (village floor ÷ plot footprint), never a year:
   - up to 1.65, the opening's tiled houses;
   - from there to 5, a growing share are rebuilt with flat roofs, in a fixed order. At 3, the most the rules allow at medium enforcement, that is about four in ten, at two or three storeys;
   - rebuilt houses keep rising with the ratio, to eight storeys at most.

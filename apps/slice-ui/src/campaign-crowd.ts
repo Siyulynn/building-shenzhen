@@ -252,7 +252,7 @@ export class Crowd {
     this.near = life.figures
       .filter((f) => seen[f.lane])
       .sort((a, b) => (priorityOf(a.kind) - priorityOf(b.kind)) || (a.rank - b.rank));
-    this.keep = keepShare(this.near.filter((f) => { const p = poseOf(life, f, 0); return onBoard.has(p.cell) && lod.includes([p.x, p.z], 60); }));
+    this.keep = keepShare(this.near.filter((f) => { const p = poseOf(life, f, 0); return !p.suppressed && onBoard.has(p.cell) && lod.includes([p.x, p.z], 60); }));
   }
 
   /** Put everyone where they are after `seconds`. */
@@ -264,7 +264,7 @@ export class Crowd {
       if (all >= MOST_DRAWN) break;
       if (!isDrawn(f, this.keep)) continue;
       const p = poseOf(this.life!, f, seconds);
-      if (!this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
+      if (p.suppressed || p.size <= .01 || !this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
       // Suppress only this pose and its shadow. Keep the lane, clock and deck traffic.
       const deck = this.bridges.has(p.cell);
       if (!deck && this.blocked?.(p.x, p.z, KIND_BOX[f.kind].w / 2)) continue;

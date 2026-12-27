@@ -7,7 +7,11 @@ import { SHENZHEN } from '@sz/spatial';
 import { landNow } from '../src/land-now.js';
 import { loadSlice } from '../src/load.js';
 import { newSession } from '../src/controller.js';
-import { atRow, crossings, GRADE, piers, railLine, railPhase, railwayContent, rise, spread, TRAIN, TRAIN_LENGTH, trainsAt } from '../src/railway.js';
+import { sceneOf } from '../src/scene.js';
+import { railScene } from '../src/campaign-rail.js';
+import { surface } from '../src/campaign-relief.js';
+import { riverClearance } from '../src/campaign-river.js';
+import { atRow, crossings, GRADE, piers, railLine, railPhase, railWorld, railwayContent, rise, spread, TRAIN, TRAIN_LENGTH, trainsAt } from '../src/railway.js';
 
 const slice = loadSlice(), line = railLine(slice), W = SHENZHEN.width;
 const opening = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
@@ -59,6 +63,20 @@ it('narrows to one track for the border bridge', () => {
   expect(spread(390, true)).toBe(1);
   expect(spread(395, true)).toBe(0);
   expect(spread(390, false)).toBe(0);
+});
+
+it('keeps the train centred on the full Luohu deck and reaches dry ground at both ends', () => {
+  const sc = sceneOf(newSession(slice, 1), slice, { layer: 'land_use', guide: false, selected: null, plan: null });
+  const rail = railScene(sc, slice), [x, z] = rail.bridge!;
+  expect(riverClearance(x, z)).toBeLessThan(0);
+  for (const dz of [-50, 50]) expect(riverClearance(x, z + dz)).toBeGreaterThan(0);
+  for (let dz = -50; dz <= 50; dz += 5) {
+    const row = (z + dz) / SHENZHEN.cell_m + .5;
+    expect(railWorld(atRow(line, row).at)[0]).toBeCloseTo(x);
+    expect(spread(row, true)).toBe(0);
+    const train = rail.level(x, z + dz) + 1;
+    expect(train - surface(x, z + dz)).toBeCloseTo(3.05, 1);
+  }
 });
 
 it('runs one train there and back on one track, and one each way on two, without jumps', () => {

@@ -6,10 +6,10 @@ import { frontageLayout } from './campaign-aprons.js';
 import { marketFronts } from './campaign-market.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
-import { surface, LATTICE } from './campaign-relief.js';
+import { surface, LATTICE, seaOrLake } from './campaign-relief.js';
 import { atMetre, railLine, railWorld } from './railway.js';
 import { sampleLine } from './road-geometry.js';
-import { wild } from './campaign-horizon.js';
+import { wildRgb } from './campaign-horizon.js';
 import { centrelines, PAVEMENT, verges } from './campaign-streets.js';
 import { paintRivers, riverClearance } from './campaign-river.js';
 import { drift, marksIn, paintMarks, WATER, type WaterRole } from './campaign-water.js';
@@ -38,8 +38,22 @@ export function corner(i: number, j: number): Pair {
 const harvest = ['#afba67', '#c9b874', '#d6c586', '#a7ae5a', '#b9bd72', '#bca46a'];
 const green = ['#8da35b', '#94af64', '#849c52', '#a5b86c', '#a0ae5c', '#8fa861'];
 
-function paddies(ctx: Brush, left: number, top: number, w: number, h: number, slice: Slice) {
+function paddies(ctx: Brush, left: number, top: number, w: number, h: number, slice: Slice, scale = .8) {
   const lc = slice.tick.landcover;
+  const opaque = (col: number, row: number) => {
+    if (!lc) return false;
+    if (col < 0 || row < 0 || col >= lc.width || row >= SHENZHEN.height) return true;
+    const cover = landCoverAt(lc, row * lc.width + col);
+    return !cover || cover === 'water' || cover === 'pond' || cover === 'tidal_flat' || cover === 'hill';
+  };
+  const covered = (minX: number, maxX: number, minZ: number, maxZ: number) => {
+    if (!lc) return false;
+    // Wash blends up to 36 m across cell boundaries; skip only when every touching cell is opaque.
+    const c0 = Math.floor((minX - 36) / size + .5), c1 = Math.floor((maxX + 36) / size + .5);
+    const r0 = Math.floor((minZ - 36) / size + .5), r1 = Math.floor((maxZ + 36) / size + .5);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (!opaque(c, r)) return false;
+    return true;
+  };
   const damp = (x: number, z: number) => {
     if (!lc) return false;
     const col = Math.round(x / size), row = Math.round(z / size);
@@ -52,57 +66,97 @@ function paddies(ctx: Brush, left: number, top: number, w: number, h: number, sl
   };
   ctx.fillStyle = '#717640';
   ctx.fillRect(left, top, w, h);
+
+  const fine = scale >= .4;
+  const fills = new Map<string, Path2D>();
+  const shades = new Map<string, Path2D>();
+  const bucket = (map: Map<string, Path2D>, color: string) => {
+    let p = map.get(color);
+    if (!p) map.set(color, p = new Path2D());
+    return p;
+  };
+  const outline = new Path2D();
+  const rowsNormal = new Path2D(), rowsFlood = new Path2D();
+  const bund = new Path2D();
+  const majorBase = new Path2D(), majorNormal = new Path2D(), majorFlood = new Path2D();
+
   for (let j = Math.floor(top / 33) - 3; j <= (top + h) / 33 + 2; j++) {
     for (let i = Math.floor(left / 56) - 3; i <= (left + w) / 56 + 2; i++) {
       const a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
+      const minX = Math.min(a[0], b[0], c[0], d[0]), maxX = Math.max(a[0], b[0], c[0], d[0]);
+      const minZ = Math.min(a[1], b[1], c[1], d[1]), maxZ = Math.max(a[1], b[1], c[1], d[1]);
+      if (maxX < left || minX > left + w || maxZ < top || minZ > top + h) continue;
+      if (covered(minX, maxX, minZ, maxZ)) continue;
+
       const bi = Math.floor(i / 3), bj = Math.floor(j / 4), block = noise(bi, bj);
       // Neighbouring plots share a crop; a few differ, so blocks read before single fields.
       const crop = noise(bi + 4001, bj);
       const seed = noise(i, -j), flooded = seed < .25 && damp((a[0] + c[0]) / 2, (a[1] + c[1]) / 2);
       const palette = (noise(-i, j) < .12 ? 1 - crop : crop) > .7 ? harvest : green;
-      ctx.beginPath();
-      for (const p of [a, b, c, d]) ctx.lineTo(...p);
-      ctx.closePath();
-      const tint = ctx.createLinearGradient(...a, ...c);
-      tint.addColorStop(0, flooded ? '#91b39b' : palette[Math.floor((.7 * block + .3 * seed) * palette.length)]!);
-      tint.addColorStop(1, flooded ? '#648f81' : palette[Math.floor((.7 * block + .3 * noise(j, -i)) * palette.length)]!);
-      ctx.fillStyle = tint;
-      ctx.fill();
-      stroke(ctx, '#59633490', 1.6);
+      const c0 = flooded ? '#7aa18e' : palette[Math.floor((.7 * block + .3 * seed) * palette.length)]!;
+      const c1 = flooded ? '#648f81' : palette[Math.floor((.7 * block + .3 * noise(j, -i)) * palette.length)]!;
+
+      const fp = bucket(fills, c0);
+      fp.moveTo(...a); fp.lineTo(...b); fp.lineTo(...c); fp.lineTo(...d); fp.closePath();
+      if (fine && c1 !== c0) {
+        const sp = bucket(shades, c1);
+        sp.moveTo(...b); sp.lineTo(...c); sp.lineTo(...d); sp.closePath();
+      }
+      if (fine) {
+        // Draw only top and left edges per quad so shared interior edges are stroked once, not twice.
+        outline.moveTo(...a); outline.lineTo(...b);
+        outline.moveTo(...a); outline.lineTo(...d);
+      }
+
       const [u, v] = block < .42 ? [d, b] : [b, d];
-      const row = (t: number) => {
-        ctx.moveTo(a[0] + (u[0] - a[0]) * t, a[1] + (u[1] - a[1]) * t);
-        ctx.lineTo(v[0] + (c[0] - v[0]) * t, v[1] + (c[1] - v[1]) * t);
+      const addRow = (target: Path2D, t: number) => {
+        target.moveTo(a[0] + (u[0] - a[0]) * t, a[1] + (u[1] - a[1]) * t);
+        target.lineTo(v[0] + (c[0] - v[0]) * t, v[1] + (c[1] - v[1]) * t);
       };
-      ctx.beginPath();
-      const rows = Math.round(Math.hypot(u[0] - a[0], u[1] - a[1]) / (3 + seed));
-      for (let n = 1; n < rows; n++) row(n / rows);
-      stroke(ctx, flooded ? '#c4dd9c88' : '#fff1ae40', 1.25);
-      ctx.beginPath();
-      row(.04);
-      if (seed > .64) row(.35 + .26 * noise(i, j));
-      stroke(ctx, '#555c32aa', 2.4);
-      stroke(ctx, '#d7c483', 1.1);
+      if (fine) {
+        const rows = Math.round(Math.hypot(u[0] - a[0], u[1] - a[1]) / (5.5 + 1.5 * seed));
+        const target = flooded ? rowsFlood : rowsNormal;
+        for (let n = 1; n < rows; n++) addRow(target, n / rows);
+        addRow(bund, .04);
+        if (seed > .64) addRow(bund, .35 + .26 * noise(i, j));
+      }
       if (j % 4 === 0 || i % 5 === 0) {
-        ctx.beginPath();
-        ctx.moveTo(...a);
-        ctx.lineTo(...(j % 4 === 0 ? b : d));
-        stroke(ctx, '#55633e', 4.4);
-        stroke(ctx, flooded ? '#82aa92' : '#beb17c', 2.4);
+        const end = j % 4 === 0 ? b : d;
+        majorBase.moveTo(...a); majorBase.lineTo(...end);
+        const topPath = flooded ? majorFlood : majorNormal;
+        topPath.moveTo(...a); topPath.lineTo(...end);
       }
     }
   }
+
+  for (const [color, path] of fills) { ctx.fillStyle = color; ctx.fill(path); }
+  if (fine && shades.size) {
+    ctx.save();
+    ctx.globalAlpha = .45;
+    for (const [color, path] of shades) { ctx.fillStyle = color; ctx.fill(path); }
+    ctx.restore();
+  }
+  if (fine) {
+    ctx.strokeStyle = '#59633490'; ctx.lineWidth = 1.6; ctx.stroke(outline);
+    ctx.strokeStyle = '#fff1ae40'; ctx.lineWidth = 1.4; ctx.stroke(rowsNormal);
+    ctx.strokeStyle = '#c4dd9c88'; ctx.lineWidth = 1.4; ctx.stroke(rowsFlood);
+    ctx.strokeStyle = '#555c32aa'; ctx.lineWidth = 2.4; ctx.stroke(bund);
+    ctx.strokeStyle = '#d7c483'; ctx.lineWidth = 1.1; ctx.stroke(bund);
+  }
+  ctx.strokeStyle = '#55633e'; ctx.lineWidth = 4.4; ctx.stroke(majorBase);
+  ctx.strokeStyle = '#beb17c'; ctx.lineWidth = 2.4; ctx.stroke(majorNormal);
+  ctx.strokeStyle = '#82aa92'; ctx.lineWidth = 2.4; ctx.stroke(majorFlood);
 }
 
 // RGB, opacity over the fields, relative relief, wet. Values are paint, not elevations.
 type Tone = readonly [number, number, number, number, number, number];
-const tones: Record<LandCoverClass | 'unknown' | 'worked' | 'city' | 'scrub' | 'cleared', Tone> = {
-  unknown: [179, 183, 171, 0, 0, 0], hill: [82, 116, 70, 255, 0, 0],
+const tones: Record<LandCoverClass | 'unknown' | 'unknown_land' | 'worked' | 'city' | 'scrub' | 'cleared', Tone> = {
+  unknown: [179, 183, 171, 0, 0, 0], unknown_land: [163, 171, 134, 255, 0, 0], hill: [82, 116, 70, 255, 0, 0],
   upland: [130, 150, 84, 190, 0, 0], lowland_farm: [154, 171, 93, 0, 0, 0],
-  town: [176, 158, 112, 225, 0, 0], village: [150, 152, 94, 190, 0, 0],
-  transport_yard: [149, 136, 112, 245, 0, 0], worked: [171, 152, 114, 221, 0, 0], city: [147, 166, 113, 240, 0, 0],
+  town: [176, 158, 112, 232, 0, 0], village: [150, 152, 94, 200, 0, 0],
+  transport_yard: [149, 136, 112, 248, 0, 0], worked: [171, 152, 114, 244, 0, 0], city: [147, 166, 113, 252, 0, 0],
   // Idle fields: the old bunds still show faintly through rough grass and bare earth.
-  scrub: [152, 152, 101, 214, 0, 0], cleared: [177, 145, 108, 228, 0, 0],
+  scrub: [152, 152, 101, 224, 0, 0], cleared: [177, 145, 108, 238, 0, 0],
   water: [54, 119, 133, 255, 0, 1], pond: [85, 145, 121, 255, 0, 1],
   tidal_flat: [131, 143, 108, 255, 0, 1],
 };
@@ -139,7 +193,9 @@ export function surfacesOf(sc: Scene, slice: Slice): Surfaces {
   const at = (x: number, z: number) => {
     if (!lc || x < 0 || z < 0 || x >= width || z >= height) return tones.unknown;
     const cell = z * width + x;
-    const cover = landCoverAt(lc, cell) ?? 'unknown';
+    const cover = landCoverAt(lc, cell);
+    // Feather dry unrecorded land (e.g. south bank across the border) smoothly in wash(); keep unrecorded sea flat.
+    if (!cover) return seaOrLake(x, z) ? tones.unknown : tones.unknown_land;
     if (worked.has(cell)) return tones.worked;
     if (cover !== 'lowland_farm' && cover !== 'upland') return tones[cover];
     // Fields fall idle as the city takes the land near them, then become town ground as it closes in.
@@ -224,9 +280,20 @@ function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number,
         const wet = mix(5);
         const slope = (ra + s * (rb - ra)) * (1 - t) + (rc + s * (rd - rc)) * t;
         const shade = grit * 5 + a[4] * (slope * 18 + wave * 4);
-        px[k] = mix(0) + shade;
-        px[k + 1] = mix(1) + shade;
-        px[k + 2] = mix(2) + shade;
+        // For unrecorded dry land (e.g. Hong Kong hills across the border), shade with continuous wild() relief
+        // so transitions from recorded fields feather smoothly with zero cell-border seams.
+        const unkWeight = ((a === tones.unknown_land ? 1 : 0) * (1 - s) + (b === tones.unknown_land ? 1 : 0) * s) * (1 - t)
+          + ((c === tones.unknown_land ? 1 : 0) * (1 - s) + (d === tones.unknown_land ? 1 : 0) * s) * t;
+        let r0 = mix(0), g0 = mix(1), b0 = mix(2);
+        if (unkWeight > 0) {
+          const [wr, wg, wb] = wildRgb(x, z);
+          r0 += (wr - 163) * unkWeight;
+          g0 += (wg - 171) * unkWeight;
+          b0 += (wb - 134) * unkWeight;
+        }
+        px[k] = r0 + shade;
+        px[k + 1] = g0 + shade;
+        px[k + 2] = b0 + shade;
         px[k + 3] = mix(3);
         if (look && wet > .5) {
           const patch = drift(x, z) * (2 * wet - 1);
@@ -255,38 +322,52 @@ function wash(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number,
   }
 }
 
-function yard(ctx: Brush, p: LivePlot) {
-  const [x, z] = p.centre, u = p.width / 2, v = p.depth / 2;
+function yards(ctx: Brush, plots: readonly LivePlot[], scale = .8) {
+  if (!plots.length) return;
+  const fine = scale >= .4;
+  const buckets = new Map<string, Path2D>();
+  const bucket = (color: string) => {
+    let p = buckets.get(color);
+    if (!p) buckets.set(color, p = new Path2D());
+    return p;
+  };
+  const paths = fine ? new Path2D() : null;
+  for (const p of plots) {
+    const [x, z] = p.centre, u = p.width / 2, v = p.depth / 2;
+    const cs = Math.cos(p.yaw), sn = Math.sin(p.yaw);
+    const wx = (lx: number, lz: number) => x + cs * lx - sn * lz;
+    const wz = (lx: number, lz: number) => z + sn * lx + cs * lz;
+    const earth = p.stage === 'yard' ? '#ae9065' : noise(z, x) < .5 ? '#c6ae80' : '#baaa79';
+    const rings = fine ? ([0, 1, 2] as const) : ([1] as const);
+    for (const i of rings) {
+      const spread = 1.35 - i * .24, jitter = (k: number) => noise(x + i * 7 + k, z) - .5;
+      const alpha = fine ? ['20', '36', '4a'][i]! : '68';
+      const bp = bucket(earth + alpha);
+      bp.moveTo(wx(-u * spread, v * (.72 + jitter(0))), wz(-u * spread, v * (.72 + jitter(0))));
+      bp.lineTo(wx(-u * .68, -v * (.78 + jitter(1))), wz(-u * .68, -v * (.78 + jitter(1))));
+      bp.lineTo(wx(u * (.14 + jitter(2)), -v * .87), wz(u * (.14 + jitter(2)), -v * .87));
+      bp.lineTo(wx(u * (.87 + jitter(3)), -v * .32), wz(u * (.87 + jitter(3)), -v * .32));
+      bp.lineTo(wx(u * spread, v * (.78 + jitter(4))), wz(u * spread, v * (.78 + jitter(4))));
+      bp.lineTo(wx(u * (.3 + jitter(5)), v + 3 + jitter(6) * 3), wz(u * (.3 + jitter(5)), v + 3 + jitter(6) * 3));
+      bp.closePath();
+    }
+    if (paths) {
+      if (!p.id.startsWith('site:')) {
+        paths.moveTo(wx(-u - 2, v + 3), wz(-u - 2, v + 3));
+        paths.quadraticCurveTo(wx(0, v + 5), wz(0, v + 5), wx(u + 2, v + 3), wz(u + 2, v + 3));
+      }
+      const gate = u * (noise(x, z) - .5);
+      paths.moveTo(wx(gate, v * .32), wz(gate, v * .32));
+      paths.quadraticCurveTo(wx(gate, v * .85), wz(gate, v * .85), wx(gate + 1.8, v + 3), wz(gate + 1.8, v + 3));
+    }
+  }
   ctx.save();
-  ctx.translate(x, z);
-  ctx.rotate(p.yaw);
-  // Wear fans out from the doorway into the common lane. Leave the back
-  // garden and fragments of the underlying fields visible between houses.
   ctx.lineCap = ctx.lineJoin = 'round';
-  const earth = p.stage === 'yard' ? '#ae9065' : noise(z, x) < .5 ? '#c6ae80' : '#baaa79';
-  for (let i = 0; i < 3; i++) {
-    const spread = 1.35 - i * .24, jitter = (k: number) => noise(x + i * 7 + k, z) - .5;
-    ctx.beginPath();
-    ctx.moveTo(-u * spread, v * (.72 + jitter(0)));
-    ctx.lineTo(-u * .68, -v * (.78 + jitter(1)));
-    ctx.lineTo(u * (.14 + jitter(2)), -v * .87);
-    ctx.lineTo(u * (.87 + jitter(3)), -v * .32);
-    ctx.lineTo(u * spread, v * (.78 + jitter(4)));
-    ctx.lineTo(u * (.3 + jitter(5)), v + 3 + jitter(6) * 3);
-    ctx.closePath();
-    ctx.fillStyle = earth + ['20', '36', '4a'][i];
-    ctx.fill();
+  for (const [color, bp] of buckets) { ctx.fillStyle = color; ctx.fill(bp); }
+  if (paths) {
+    ctx.strokeStyle = '#c4ab7852'; ctx.lineWidth = 6; ctx.stroke(paths);
+    ctx.strokeStyle = '#dac29280'; ctx.lineWidth = 2.4; ctx.stroke(paths);
   }
-  ctx.beginPath();
-  if (!p.id.startsWith('site:')) {
-    ctx.moveTo(-u - 2, v + 3);
-    ctx.quadraticCurveTo(0, v + 5, u + 2, v + 3);
-  }
-  const gate = u * (noise(x, z) - .5);
-  ctx.moveTo(gate, v * .32);
-  ctx.quadraticCurveTo(gate, v * .85, gate + 1.8, v + 3);
-  stroke(ctx, '#c4ab7852', 6);
-  stroke(ctx, '#dac29280', 2.4);
   ctx.restore();
 }
 
@@ -306,9 +387,9 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
       ctx.lineTo(...c);
     }
   }
-  stroke(ctx, '#bea6743b', 12);
-  stroke(ctx, '#b49b6991', 6);
-  stroke(ctx, '#dcc18bbd', 3);
+  stroke(ctx, '#bea6744a', 12);
+  stroke(ctx, '#b9a374a8', 6.5);
+  stroke(ctx, '#e2cd9dd4', 3.4);
   ctx.restore();
 }
 
@@ -360,17 +441,32 @@ function doorsteps(ctx: Brush, city: LiveCity) {
   ctx.restore();
 }
 
-// Outside playable coverage: scrub or water by the modern relief, with no crop or house implied.
-function outside(ctx: Brush, slice: Slice, city: LiveCity, centre: (cell: number) => Pair) {
-  const cover = slice.tick.landcover;
-  for (const cell of city.cells) {
-    if (cover && landCoverAt(cover, cell)) continue;
+// Outside playable coverage: unrecorded sea keeps its flat colour and square edges (campaign-water.md);
+// dry unrecorded land is already shaded continuously by wild() relief inside wash().
+function outside(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: (cell: number) => Pair, left: number, top: number, w: number, h: number, scale = .8) {
+  const cover = slice.tick.landcover, { width } = sc.state.grid;
+  const blankSea = city.cells.filter(cell => !(cover && landCoverAt(cover, cell)) && seaOrLake(cell % width, Math.floor(cell / width)));
+  if (!blankSea.length) return;
+  const step = scale < .4 ? 20 : 10;
+  const layer = document.createElement('canvas');
+  layer.width = Math.max(1, Math.round(w / step));
+  layer.height = Math.max(1, Math.round(h / step));
+  const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
+  const px = image.data;
+  for (const cell of blankSea) {
     const [x, z] = centre(cell);
-    for (let u = x - 50; u < x + 50; u += 10) for (let v = z - 50; v < z + 50; v += 10) {
-      ctx.fillStyle = wild(u + 5, v + 5);
-      ctx.fillRect(u, v, 10.6, 10.6);
+    for (let v = z - 50; v < z + 50; v += step) for (let u = x - 50; u < x + 50; u += step) {
+      const ix = Math.floor((u - left) / step), iz = Math.floor((v - top) / step);
+      if (ix < 0 || iz < 0 || ix >= layer.width || iz >= layer.height) continue;
+      const k = 4 * (iz * layer.width + ix);
+      px[k] = 74; px[k + 1] = 127; px[k + 2] = 144; px[k + 3] = 255; // #4a7f90
     }
   }
+  brush.putImageData(image, 0, 0);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(layer, left, top, w, h);
+  ctx.restore();
 }
 
 // Trodden earth under the traced settlements. Its edge fades into the fields. Developed cells keep their own ground.
@@ -441,7 +537,7 @@ function settled(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: (c
 }
 
 // Lawn, lake and paths on the land set aside for the park and the compound, over the fields that were there.
-function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
+function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity, left: number, top: number, w: number, h: number) {
   const { width } = sc.state.grid;
   const line = (points: readonly Pair[]) => { ctx.beginPath(); for (const p of points) ctx.lineTo(...p); };
   const soft = (points: readonly Pair[]) => {
@@ -460,14 +556,27 @@ function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
     ctx.beginPath();
     for (const c of here) ctx.rect(c % width * size - 50, Math.floor(c / width) * size - 50, size, size);
     ctx.clip();
+    const step = 5;
+    const layer = document.createElement('canvas');
+    layer.width = Math.max(1, Math.round(w / step));
+    layer.height = Math.max(1, Math.round(h / step));
+    const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
+    const px = image.data, isPark = cells === places.park;
     for (const c of here) {
       const x0 = c % width * size - 50, z0 = Math.floor(c / width) * size - 50;
-      for (let x = x0; x < x0 + size; x += 5) for (let z = z0; z < z0 + size; z += 5) {
+      for (let z = z0; z < z0 + size; z += step) for (let x = x0; x < x0 + size; x += step) {
+        const ix = Math.floor((x - left) / step), iz = Math.floor((z - top) / step);
+        if (ix < 0 || iz < 0 || ix >= layer.width || iz >= layer.height) continue;
         const n = noise(x, z) * 8 + 10 * noise(Math.floor(x / 25), Math.floor(z / 25));
-        ctx.fillStyle = cells === places.park ? `rgb(${112 + n},${138 + n},${76 + n * .6})` : `rgb(${134 + n},${152 + n},${92 + n * .6})`;
-        ctx.fillRect(x, z, 5.6, 5.6);
+        const k = 4 * (iz * layer.width + ix);
+        px[k] = (isPark ? 112 : 134) + n;
+        px[k + 1] = (isPark ? 138 : 152) + n;
+        px[k + 2] = (isPark ? 76 : 92) + n * .6;
+        px[k + 3] = 255;
       }
     }
+    brush.putImageData(image, 0, 0);
+    ctx.drawImage(layer, left, top, w, h);
     ctx.lineCap = ctx.lineJoin = 'round';
     if (cells === places.park) {
       for (const path of places.paths) { line(path); stroke(ctx, '#a08a62', 5.4); stroke(ctx, '#d8c49a', 3.8); }
@@ -490,20 +599,37 @@ function setAside(ctx: Brush, sc: Scene, places: CivicPlaces, city: LiveCity) {
 }
 
 // The ground of gardens, courts, nurseries and yards on spare land. Their edges stay ragged against the fields.
-function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: (cell: number) => Pair) {
+function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: (cell: number) => Pair, left: number, top: number, w: number, h: number) {
   const spare = spareLand(sc, slice, city, noise), { width } = sc.state.grid;
-  ctx.save();
-  ctx.lineCap = ctx.lineJoin = 'round';
+  if (!spare.size) return;
+  const step = 5;
+  const layer = document.createElement('canvas');
+  layer.width = Math.max(1, Math.round(w / step));
+  layer.height = Math.max(1, Math.round(h / step));
+  const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
+  const px = image.data;
   for (const [cell, use] of spare) {
     const [x, z] = centre(cell);
     const [r, g, b] = use === 'yard' ? [178, 156, 118] : use === 'nursery' ? [138, 142, 88] : [128, 152, 92];
-    for (let u = -50; u < 50; u += 5) for (let v = -50; v < 50; v += 5) {
+    for (let v = -50; v < 50; v += step) for (let u = -50; u < 50; u += step) {
       const edge = Math.min(50 - Math.abs(u + 2.5), 50 - Math.abs(v + 2.5));
       if (edge < 5 && noise(x + u, z + v) < .4) continue;
+      const ix = Math.floor((x + u - left) / step), iz = Math.floor((z + v - top) / step);
+      if (ix < 0 || iz < 0 || ix >= layer.width || iz >= layer.height) continue;
       const n = 9 * noise(x + u, z + v) + 9 * noise(Math.floor((x + u) / 20), Math.floor((z + v) / 20));
-      ctx.fillStyle = `rgb(${r! + n},${g! + n},${b! + n * .7})`;
-      ctx.fillRect(x + u, z + v, 5.6, 5.6);
+      const k = 4 * (iz * layer.width + ix);
+      px[k] = r! + n;
+      px[k + 1] = g! + n;
+      px[k + 2] = b! + n * .7;
+      px[k + 3] = 255;
     }
+  }
+  brush.putImageData(image, 0, 0);
+  ctx.save();
+  ctx.drawImage(layer, left, top, w, h);
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [cell, use] of spare) {
+    const [x, z] = centre(cell);
     if (use === 'garden') {
       // Paths lead from the middle to the sides that have a street or another garden.
       const ways = ([[1, 0], [0, 1], [-1, 0], [0, -1]] as const).filter(([dx, dz]) => {
@@ -542,23 +668,23 @@ function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: 
 const centreOf = (sc: Scene) => (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
 
 /** Everything painted on the land. The board and the scenery beyond it share this, so their fields and yards meet. */
-export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
+export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8) {
   const centre = centreOf(sc);
-  paddies(ctx, left, top, w, h, slice);
+  paddies(ctx, left, top, w, h, slice, scale);
   wash(ctx, sc, slice, city, left, top, w, h);
   settled(ctx, sc, slice, city, centre, false);
-  for (const plot of city.plots) yard(ctx, plot);
+  yards(ctx, city.plots, scale);
   alleys(ctx, city.plots, centre);
-  verges(ctx, sc, slice, city.cells, noise);
+  verges(ctx, sc, slice, city.cells, noise, scale);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
   paving(ctx, frontageLayout(sc, slice, city).paving);
   settled(ctx, sc, slice, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
-  setAside(ctx, sc, places, city);
-  leftovers(ctx, sc, slice, city, centre);
+  setAside(ctx, sc, places, city, left, top, w, h);
+  leftovers(ctx, sc, slice, city, centre, left, top, w, h);
   doorsteps(ctx, city);
-  outside(ctx, slice, city, centre);
+  outside(ctx, sc, slice, city, centre, left, top, w, h, scale);
   waterways(ctx, sc, slice, left, top, w, h);
 }
 

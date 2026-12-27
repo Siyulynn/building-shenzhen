@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { cellsOfRuns, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, playableAreaOf, type Slice } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
-import { houses as houseColours, storey } from './campaign-houses.js';
-import { glass, paint, schoolBlocks, tiled, tiles, walls } from './campaign-model.js';
+import { resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
+import { storey } from './campaign-houses.js';
+import { schoolBlocks } from './campaign-model.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
 import { civicPlaces } from './civic-scenery.js';
@@ -26,17 +27,18 @@ const CROWN = 2;
 
 const mix = (a: string, b: string, t: number) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
 
-function plotMasses(p: LivePlot): Mass[] {
+function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   const [px, pz] = p.centre, yaw = p.yaw;
+  const arch = resolvePlotArchitecture(p, areaId);
   if (p.form) {
-    const body = { x: px, z: pz, yaw, from: 0, roof: '#aaa28f' };
+    const body = { x: px, z: pz, yaw, from: 0, roof: arch.farRoof };
     // From here the window bands and the wall between them read as one tone.
-    if (p.form === 'rental') return [{ ...body, w: p.width, d: p.depth, h: p.height, wall: mix(tiled[p.palette]!, '#5b6665', .45) }];
-    const base: Mass = { ...body, w: p.width, d: p.depth, h: p.height, wall: mix(paint[p.palette]!, '#4b5c60', .5) };
+    if (p.form === 'rental') return [{ ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall }];
+    const base: Mass = { ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall };
     if (!p.tower) return [base];
     const office = p.palette % 2 === 0, { width, depth, height } = p.tower;
     return [base, { ...body, from: p.height, w: width, d: depth, h: height - p.height,
-      wall: office ? mix(glass[p.palette]!, '#4f6a78', .6) : mix(paint[p.palette]!, '#55676b', .5) }];
+      wall: mix(arch.towerWall, arch.towerGlazing, office ? .55 : .44) }];
   }
   const layout = fabricLayout(p.id), c = Math.cos(yaw), s = Math.sin(yaw), u = p.width * layout.x, v = p.depth * layout.z;
   const at = { x: px + c * u - s * v, z: pz + s * u + c * v, yaw, from: 0, w: p.width * layout.w, d: p.depth * layout.d };
@@ -44,17 +46,19 @@ function plotMasses(p: LivePlot): Mass[] {
   if (p.stage === 'frame') return [{ ...at, h: p.height * .84, wall: '#b5a68e', roof: '#928977', frame: true }];
   const flat = p.roof === 'terrace';
   // A pitched roof stands as a flat one at half its rise.
-  return [{ ...at, h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: walls[p.palette]!, roof: flat ? '#aaa28f' : tiles[p.palette]! }];
+  return [{ ...at, h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
 }
 
 /** The buildings on each square, kept by square so a city's distant part can be drawn from its nearest squares out. */
 export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, Mass[]> {
   const out = new Map<number, Mass[]>(city.cells.map(c => [c, []]));
   const add = (cell: number, ...m: Mass[]) => out.get(cell)?.push(...m);
-  for (const p of city.plots) add(p.cell, ...plotMasses(p));
-  for (const h of city.houses) add(h.cell, { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
-    h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)),
-    wall: (h.flat ? houseColours.render : houseColours.walls)[h.palette]!, roof: h.flat ? '#aba391' : houseColours.tiles[(h.palette * 3 + h.floors) % 7]! });
+  for (const p of city.plots) add(p.cell, ...plotMasses(p, playableAreaOf(sc.state, p.cell)));
+  for (const h of city.houses) {
+    const arch = resolveHouseArchitecture(h, playableAreaOf(sc.state, h.cell));
+    add(h.cell, { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
+      h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)), wall: arch.farWall, roof: arch.farRoof });
+  }
   for (const s of sc.structures) {
     if (!s.built || s.hosted) continue;
     const x = s.cell % sc.state.grid.width * 100, z = Math.floor(s.cell / sc.state.grid.width) * 100;
