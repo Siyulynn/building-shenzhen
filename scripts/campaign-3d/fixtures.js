@@ -82,6 +82,14 @@ export async function fixtures() {
   add('hills', opening, [440, 335], .83);
   add('hill-edge', opening, [463, 371], .98, [464, 373]);
   add('crossing', early, [385, 395], 3.5);
+  // Part 7B: every kind of water in the record, and the painted river where its reaches join.
+  add('water-confluence', early, [381, 389], 2.4);
+  add('water-shore', early, [338, 406], 1.24);
+  add('water-ponds', early, [313, 409], 1.8);
+  add('water-flat', early, [281, 397], 2.4);
+  add('water-reservoir', early, [425, 344], 1.24);
+  add('water-park-lake', early, [371, 376], 5);
+  add('water-wide', early, [365, 397], .48);
 
   // Step 2: planned change of use on a built industrial block where old factories remain visibly in place.
   const factoryZone = early.state.zones.find(z => z.use === 'industrial' && !z.protected &&
