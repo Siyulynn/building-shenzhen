@@ -18,6 +18,13 @@ python scripts/campaign-3d/run.py market-review --visual-only --toggle-check --o
 
 The two close views use seed 1 at 5 px/m. In the first, secondary street shops can have canvas shades, while main-street arcades keep a masonry edge. In the second, the reserved shop forecourt must remain free of generic counters and posts. The colours, counter arrangement and movable yard details are illustrative. See the [visual evidence and open gaps](../../docs/research/1984-1992-3d-evidence-and-narrative-notes.md). The new fixture list changes the harness input hash, so retain older captures and use a new comparison pair for automated checks.
 
+For the architecture pilot use the same camera at (386,375) through five dates. Compare Guanghua separately at (386,374). The second command suppresses the restaurant sign kit in the development renderer. The host, reserved frontage and all other buildings stay in place. Expect a deliberate image difference confined to the signs and their shadows.
+
+```powershell
+python scripts/campaign-3d/run.py shop-rows --visual-only --toggle-check --only dongmen-arcades dongmen-arcades-1984 dongmen-arcades-1987 dongmen-arcades-1988 dongmen-arcades-1992 guanghua-1992
+python scripts/campaign-3d/run.py host-only --visual-only --hide-shop-signs --compare shop-rows --only guanghua-1992
+```
+
 For water, the seven `water-` views use the January 1984 save: the river's bend beside fishponds, the shore, inland ponds, an exposed tidal flat, the reservoir, the lake in Lizhi Park and the coast at the widest zoom.
 
 ```powershell
@@ -53,3 +60,26 @@ To compare two light treatments from `campaign-daylight.ts`, name each with `--d
 python scripts/campaign-3d/run.py light-before --visual-only --daylight reference
 python scripts/campaign-3d/run.py light-now --visual-only --compare light-before
 ```
+
+### Diagnosing first paint
+
+Each sample reports elapsed milliseconds between reached boundaries in `phases`. A cached pass can skip boundaries. In particular, `submit` measures time inside Three.js including synchronous waits for earlier canvas work. `readback` waits for outstanding work after submission.
+
+Run the following twice with distinct output names. Add `--cpu-canvas` on the second run to isolate Chrome's 2D canvas backend while keeping WebGL on SwiftShader.
+
+```sh
+python scripts/campaign-3d/run.py canvas-default --presentation city --only overview village luohu-1988
+python scripts/campaign-3d/run.py canvas-software --cpu-canvas --presentation city --only overview village luohu-1988
+```
+
+The forced backend changes antialiasing. Its configuration is recorded separately, so pixel comparisons across backends are rejected. Keep the default run for acceptance. See [cold-start investigation](baseline.md#cold-start-investigation).
+
+### Windows hardware shader check
+
+Run the following on Windows with Chrome. It uses separate headed sessions for WallBatch and simple walls, requires the same ANGLE D3D11 adapter in both and rejects known software backends. Keep this comparison separate from SwiftShader.
+
+```powershell
+python -X utf8 scripts/campaign-3d/hw_check.py
+```
+
+The shared probe checks a 1280 × 720 buffer, fixture focus, zoom, centre pick, one new sample per repaint, no unexpected warm rebuild, no idle redraw and no context loss. The checker reports the first paint and median of seven warm repaints. It rejects console and page errors, blank centre images, zero calls, triangles or programs, changing warm program counts, a missing WallBatch across the shaded set or a WallBatch program in simple mode. `programs` is the count from `renderer.info.programs`. `wallProgram` identifies the material cache key. The parallel compilation extension is reported as a capability. This is a rendering smoke test, not an individual shader compile timer or a forced failure-recovery test.

@@ -969,7 +969,7 @@ The [live campaign renderer](docs/design/systems/campaign-3d.md) can advance alo
 2. Give players a natural city view and show zoning and planning marks when they build.
 3. Connect buildings to streets with forecourts, paths, working yards and frontage details.
 4. Continue distant scenery beyond the active board and smooth transitions between levels of detail. Built on main in `2590b59`.
-5. Give [ordinary streets local and period character](docs/design/systems/campaign-architecture.md). Settle the Part 3 boundary in Dongmen first. Compare procedural façades against simple materials.
+5. Give [ordinary streets local and period character](docs/design/systems/campaign-architecture.md). Start with [Dongmen shop improvements and autonomous extensions](docs/design/systems/dongmen-redevelopment.md#implementation-plan). Audit sites and private demand before enabling economic changes. Compare procedural façades against simple materials.
 
 **Alongside 5** after joining the street and horizon work on one measured baseline
 

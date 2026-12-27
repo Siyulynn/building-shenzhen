@@ -3,7 +3,7 @@ import type { L } from './strings.js';
 
 export const CROWD_STYLES = ['lens', 'diorama'] as const;
 export type CrowdStyle = (typeof CROWD_STYLES)[number];
-export const DEFAULT_CROWD_STYLE: CrowdStyle = 'lens';
+export const DEFAULT_CROWD_STYLE: CrowdStyle = 'diorama';
 
 export const CROWD_STYLE_LABEL: Readonly<Record<CrowdStyle, L>> = {
   lens: { zh: '出行图例', en: 'Trip Lens' },

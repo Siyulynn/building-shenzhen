@@ -27,6 +27,8 @@ export interface Lane {
   cells: number[];
   /** True when following a traced old-town street sitting directly on terrain rather than raised road slab. */
   oldTown?: boolean;
+  /** Drawn centre slab and half-widths of connecting arms, in metres. Missing arms are zero. */
+  junctions?: { x: number; z: number; half: number; east: number; west: number; north: number; south: number }[];
 }
 export interface Figure {
   kind: FigureKind;
@@ -96,7 +98,8 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   if (!T || !s.traffic) return none;
   const width = s.grid.width, height = s.grid.height, k = PERIODS.indexOf('peak'), hours = T.hours_day.peak * T.days_month;
   const roads = new Set([...slice.startNetwork.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...sc.roads]);
-  const held = heldRoads(sc), traced = heldStreets(held), pieces = new Map(centrelines(sc, slice, roads, roads).pieces.map((p) => [p.cell, p]));
+  const held = heldRoads(sc), traced = heldStreets(held), centreline = centrelines(sc, slice, roads, roads);
+  const pieces = new Map(centreline.pieces.map((p) => [p.cell, p])), roadLinks = centreline.links;
   const tracedCum = traced.map((t) => polylineCum(t.line));
   const middle = (c: number): Pair => [c % width + .5, Math.floor(c / width) + .5];
   const edge = (a: number, b: number): Pair => { const [p, q] = [middle(a), middle(b)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
@@ -193,7 +196,20 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
         for (let u = 1; u < points.length; u++) at.push(at[u - 1]! + near(points[u - 1]!, points[u]!));
         const length = at[at.length - 1]!, km = length / 1000;
         if (length < 20) continue;
-        const lane = lanes.push({ points, at, length, half, cells: inCell, ...(isOldTown ? { oldTown: true } : {}) }) - 1;
+        const junctions = isOldTown ? undefined : run
+          .filter((c) => (roadLinks.get(c)?.length ?? 0) >= 3)
+          .map((c) => {
+            const [x, z] = planToWorld(middle(c), SHENZHEN.cell_m);
+            const links = roadLinks.get(c)!, spans = centreline.spansOf(c);
+            const arm = (delta: number) => (spans[links.indexOf(c + delta)] ?? 0) / 2;
+            return { x, z, half: Math.max(...spans) / 2,
+              east: arm(1), west: arm(-1), north: arm(-width), south: arm(width) };
+          });
+        const lane = lanes.push({
+          points, at, length, half, cells: inCell,
+          ...(isOldTown ? { oldTown: true } : {}),
+          ...(junctions?.length ? { junctions } : {}),
+        }) - 1;
         const put = (kind: FigureKind, trip: LoadKind, perHour: number, kmh: number) => {
           if (perHour > 0) wanted.push({ kind, trip, lane, n: (perHour * km) / kmh, speed: (kmh * 1000) / HOUR });
         };
@@ -249,7 +265,7 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   return { lanes, figures, stands };
 }
 
-export interface Pose { x: number; z: number; yaw: number; size: number; cell: number; oldTown: boolean }
+export interface Pose { x: number; z: number; yaw: number; size: number; suppressed: boolean; cell: number; oldTown: boolean }
 /** Where a figure is after `seconds`. It goes round its own stretch, small at both ends so it never pops in or out. */
 export function poseOf(life: StreetLife, f: Figure, seconds: number): Pose {
   const l = life.lanes[f.lane]!, d = (f.start + f.speed * seconds) % l.length;
@@ -265,11 +281,31 @@ export function poseOf(life: StreetLife, f: Figure, seconds: number): Pose {
     : f.kind === 'bike'
       ? half * (oldTown ? .46 + .24 * f.side : .56 + .28 * f.side)
       : half * (oldTown ? .26 : .24 + .12 * f.side);
+  const x = a[0] + (b[0] - a[0]) * t - dz * off;
+  const z = a[1] + (b[1] - a[1]) * t + dx * off;
+  // Walkers can be outside the central square while standing directly on a crossing arm.
+  // Measure along the approach, leaving half a walker's depth clear at the kerb.
+  let suppressed = false, atJunction = false;
+  if (f.kind === 'walker' && l.junctions) {
+    const horizontal = Math.abs(dx) > Math.abs(dz);
+    for (const j of l.junctions) {
+      const along = Math.abs(horizontal ? x - j.x : z - j.z);
+      const across = horizontal ? z - j.z : x - j.x;
+      if (along > j.half + .4 || Math.abs(across) > SHENZHEN.cell_m / 2) continue;
+      atJunction = true;
+      const arm = horizontal ? (across > 0 ? j.south : j.north) : (across > 0 ? j.east : j.west);
+      if (Math.abs(across) <= j.half || (arm > 0 && along <= arm + .4)) {
+        suppressed = true;
+        break;
+      }
+    }
+  }
   return {
-    x: a[0] + (b[0] - a[0]) * t - dz * off,
-    z: a[1] + (b[1] - a[1]) * t + dx * off,
+    x,
+    z,
     yaw: Math.atan2(dx, dz),
-    size: Math.min(1, d / 2.5, (l.length - d) / 2.5),
+    suppressed,
+    size: atJunction ? 1 : Math.min(1, d / 2.5, (l.length - d) / 2.5),
     cell: l.cells[i]!,
     oldTown,
   };

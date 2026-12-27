@@ -1,4 +1,6 @@
 import * as T from 'three';
+import type { ResolvedArchitecture } from '../campaign-architecture.js';
+import { pouredFloors, ROOF_TONES, rooftop, SITE } from '../campaign-rooftops.js';
 import { fabricLayout, type FabricPlot } from './fabric.js';
 
 // Rendered plaster, weathered tile/sheet, painted wood or canvas.
@@ -56,6 +58,7 @@ class Batch {
 
 export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
   plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
+  styleOf?: (p: P) => ResolvedArchitecture | undefined, marked: (p: P) => boolean = () => false,
 ): T.Group {
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
   for (const p of plots) {
@@ -65,15 +68,21 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
     const drum = drums.add.bind(drums, base);
     const layout = fabricLayout(p.id);
     const { key, side } = layout;
-    const [wall, tile, paint] = finishes[p.palette]!;
+    const arch = styleOf?.(p);
+    const [baseWall, baseTile, basePaint] = finishes[p.palette]!;
+    const wall = arch?.wall ?? baseWall;
+    const tile = arch?.roof ?? baseTile;
+    const paint = arch?.accent ?? basePaint;
+    const glass = arch?.glazing ?? recess;
+    const trimCol = arch?.trim ?? lime;
     const x = W * layout.x, z = D * layout.z;
     const w = W * layout.w, d = D * layout.d, front = z + d / 2;
     const court = W * layout.court;
-    const floors = Math.max(1, Math.round(h / 3.3)), storey = h / floors;
+    const floors = Math.max(1, Math.round(h / (arch?.floorM ?? 3.3))), storey = h / floors;
     const cleared = doors?.has(p);
     const sheetRoof = roof === 'monitor' || roof === 'lean';
     const workshop = cleared ? p.builtUse === 'industrial' : sheetRoof;
-    const shop = cleared ? p.builtUse === 'commercial' : !workshop && (key & 6) === 2;
+    const shop = cleared ? p.builtUse === 'commercial' || arch?.retrofitShopfront : !workshop && (key & 6) === 2;
 
     // The existing terrain bake carries the walk right up to a cleared door.
     if (!cleared) box(key & 8 ? '#caba9c' : '#c9b394', 0, 0.025, 0, W * 0.96, 0.05, D * 0.96);
@@ -85,45 +94,53 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         box(j === 2 ? wood : '#b79164', x, 0.14 + j * 0.18, D * 0.35, w * 0.61, 0.16, 0.92);
         box('#ae7357', court, 0.26, z + j * 0.89, 1.23, 0.42 + j * 0.14, 0.76);
       }
-      for (const sign of [-1, 1]) {
-        const sx = x + sign * (w / 2 - 0.14);
-        const rise = stage === 'frame' ? h * 0.83 : 0.56;
-        for (const dz of [-1, 0, 1]) {
-          box('#b5a68e', sx, rise / 2 + 0.2, z + dz * (d / 2 - 0.14), 0.28, rise, 0.28);
-        }
-        if (stage === 'frame') {
-          box(wood, sx, rise, z, 0.22, 0.26, d);
-          box(wood, x, rise, z + sign * (d / 2 - 0.14), w, 0.28, 0.22);
-          box('#b58165', sx, 0.78, z - d * 0.18, 0.24, 1.1, d * 0.62);
-        }
+      box(SITE.earth, 0, 0.06, 0, W * 0.96, 0.06, D * 0.96);
+      if (stage === 'yard') {
+        // Pegged ground slab with starter bars where the columns will stand.
+        box(SITE.slab, x, 0.2, z, w * 0.84, 0.3, d * 0.84);
+        for (const a of [-0.38, 0, 0.38]) for (const b of [-0.36, 0.36]) box(SITE.column, x + a * w, 0.7, z + b * d, 0.4, 0.8, 0.4);
+        continue;
       }
+      const poured = pouredFloors(h), up = poured[poured.length - 1]!;
+      box(SITE.slab, x, 0.2, z, w, 0.3, d);
+      for (const y of poured) box(SITE.slab, x, y, z, w, 0.34, d);
+      for (const a of [-0.46, 0, 0.46]) for (const b of [-0.44, 0.44]) box(SITE.column, x + a * w, up / 2, z + b * d, 0.5, up, 0.5);
+      // The brick infill starts from the ground, behind a bamboo scaffold on the street side.
+      box(SITE.brick, x, Math.min(poured[0]!, 3) / 2, z - d * 0.4, w * 0.9, Math.min(poured[0]!, 3), 0.24);
+      const poles = Math.max(3, Math.round(w / 3)), face = front + 0.9;
+      for (let j = 0; j <= poles; j++) box(SITE.bamboo, x + w * (j / poles - 0.5), (up + 1.4) / 2, face, 0.14, up + 1.4, 0.14);
+      for (const y of [...poured, up + 1]) box(SITE.bamboo, x, y, face, w + 0.8, 0.14, 0.16);
       continue;
     }
 
     box(wall, x, h / 2 + 0.12, z, w, h - 0.24, d);
     box('#796e60', x, 0.36, z, w + 0.08, 0.24, d + 0.08);
-    const bays = Math.max(2, Math.round(w / 3));
+    const bayStep = arch?.bayM ?? 3;
+    const bays = Math.max(2, Math.round(w / bayStep));
+    const ribbon = arch?.bandMode === 'ribbon';
     for (let level = 0; level < floors; level++) {
       const y = (level + 0.55) * storey;
       // Paired side lights, then the street and courtyard elevations.
       for (const dz of [-0.23, 0.23]) {
-        box('#526061', x, y, z + d * dz, w + 0.06, 1.06, Math.min(2, d * 0.23));
+        box(glass, x, y, z + d * dz, w + 0.06, ribbon ? 1.24 : 1.06, Math.min(2, d * 0.23));
       }
       for (let j = 0; j < bays; j++) {
         const bx = x + side * w * ((j + 0.5) / bays - 0.5);
-        const span = Math.min(1.65, w / bays * 0.58);
-        box(recess, bx, y, z - d / 2, span, 1.13, 0.09);
+        const span = Math.min(ribbon ? bayStep * 0.78 : 1.65, w / bays * (ribbon ? 0.78 : 0.58));
+        const stairCol = !!(arch?.stairBay && j % arch.stairBay === 0);
+        const wy = stairCol && level < floors - 1 ? y + storey * 0.42 : y;
+        box(glass, bx, y, z - d / 2, span, 1.13, 0.09);
         if (!level && (shop || workshop)) continue;
         if (!level && !j) {
           // Clear walks meet the middle of the wall, including between two bays.
           const door = cleared ? x : bx;
           box(wood, door, 1.26, front, 1.4, 2.1, 0.14);
-          box(recess, door, 1.23, front + 0.08, 1.06, 2.02, 0.06);
+          box(glass, door, 1.23, front + 0.08, 1.06, 2.02, 0.06);
         }
         if (level || (cleared ? Math.abs(bx - x) >= span / 2 + .8 : j)) {
-          box((key >>> j) & 1 ? '#536563' : recess, bx, y, front, span, 1.23, 0.1);
-          box(lime, bx, y - 0.62, front + 0.08, span + 0.2, 0.13, 0.25);
-          box(paint, bx, y, front + 0.07, 0.1, 1.22, 0.09);
+          box((key >>> j) & 1 ? '#536563' : glass, bx, wy, front, stairCol ? span * 0.72 : span, stairCol ? 1.55 : 1.23, 0.1);
+          box(trimCol, bx, wy - (stairCol ? 0.8 : 0.62), front + 0.08, span + 0.2, 0.13, 0.25);
+          box(paint, bx, wy, front + 0.07, 0.1, stairCol ? 1.52 : 1.22, 0.09);
         }
       }
     }
@@ -141,14 +158,18 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
     }
 
     if (roof === 'terrace') {
-      box('#aaa28f', x, h, z, w + 0.34, 0.25, d + 0.34);
+      box(arch?.roof ?? '#aaa28f', x, h, z, w + 0.34, arch?.parapetBreak ? 0.38 : 0.25, d + 0.34);
       for (const sign of [-1, 1]) {
         box(wall, x, h + 0.31, z + sign * d / 2, w, 0.4, 0.16);
         box(wall, x + sign * w / 2, h + 0.31, z, 0.16, 0.4, d);
       }
-      box(wall, x - side * w * 0.25, h + 1.05, z - d * 0.24, 2, 2, 2.2);
-      box(tile, x - side * w * 0.25, h + 2.1, z - d * 0.24, 2.24, 0.17, 2.47);
-      drum('#788582', x + side * w * 0.23, h + 0.75, z - d * 0.25, 0.78, 1.3, 0.78);
+      const pieces = rooftop(p.id, arch?.familyId ?? 'generic_shell', w, d, h, marked(p));
+      for (const r of pieces) {
+        const y = h + 0.12 + r.h / 2;
+        if (r.part === 'tank') drum(ROOF_TONES.tank, x + r.x, y, z + r.z, r.w / 2, r.h, r.d / 2);
+        else box(r.part === 'vent' ? ROOF_TONES.vent : wall, x + r.x, y, z + r.z, r.w, r.h, r.d);
+        if (r.part === 'stair' || r.part === 'lift') box(tile, x + r.x, h + 0.2 + r.h, z + r.z, r.w + 0.24, 0.17, r.d + 0.24);
+      }
     } else if (roof === 'lean') {
       const rise = Math.min(1.6, d * 0.17);
       infill.add(base, wall, x, h, z, w, rise, d);
