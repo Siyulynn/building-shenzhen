@@ -963,18 +963,23 @@ These are the next simulation deliverables. The stages below cut across the long
 
 The [live campaign renderer](docs/design/systems/campaign-3d.md) can advance alongside the two playable slices. The simulation order and chapter gates above stay unchanged. The standalone atlas stays separate.
 
-**Approved for implementation, in order**
+**Campaign work in progress** (numbers stay stable for cross-references)
 
 1. Capture fixed camera views and measure rendering cost against repeatable campaign saves.
 2. Give players a natural city view and show zoning and planning marks when they build.
 3. Connect buildings to streets with forecourts, paths, working yards and frontage details.
-4. Continue distant scenery beyond the active board and smooth transitions between levels of detail.
-5. Give districts distinctive architecture with procedural façades and subtle shading where buildings meet the ground.
+4. Continue distant scenery beyond the active board and smooth transitions between levels of detail. Built on main in `2590b59`.
+5. Give [ordinary streets local and period character](docs/design/systems/campaign-architecture.md). Settle the Part 3 boundary in Dongmen first. Compare procedural façades against simple materials.
+
+**Alongside 5** after joining the street and horizon work on one measured baseline
+
+- 7A. [Basic daylight and haze](docs/design/systems/campaign-daylight.md).
+- 7B. [Static water and banks](docs/design/systems/campaign-water.md).
 
 **Later, unscheduled**
 
 6. Show construction and neighbourhood transformation over time.
-7. Add atmospheric lighting presets and animated water.
+7. Revisit seasonal variation and animated water after the static treatments pass.
 8. Light the city at night using area-level electricity supply.
 9. Let players rotate the camera to inspect streets behind buildings.
 10. Add animated weather and advanced effects where performance allows.

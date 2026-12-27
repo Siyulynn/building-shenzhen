@@ -1,6 +1,6 @@
 # The playable city in 3D
 
-**Approved scope, 2026-12-26.** Implement the first five improvements in order. This is the plan for the live campaign in `apps/slice-ui`. The review images were experiments. The standalone atlas and modern stress viewer keep their own presentation.
+**Revised scope.** Parts 1–5 plus the static daylight and water portions of 7. See [delivery and review](#delivery-and-review) for parallel work. This is the plan for the live campaign in `apps/slice-ui`. The review images were experiments. The standalone atlas and modern stress viewer keep their own presentation.
 
 [City building](city-building.md) owns picking, tools, relief and the shared controller. Keep the simulation, save format, order queue and 2D rules unchanged. Keep existing evidence statuses intact. Scenery reads the same campaign state and never consumes simulation randomness.
 
@@ -21,7 +21,7 @@
 
 Read `shenzhen-1984-01-checkpoint.json`, `shenzhen-1987-10-checkpoint.json` and `shenzhen-1988-01-checkpoint.json` from `data/saves/` via `readLater` in `load.ts`. The menu shortcut table omits October 1987. After `setScene`, call `zoomBy(scale / 1.24)` then `jump(focus)` before the first frame. Verify camera centre and scale on a slope, since zoom anchors to the picked terrain.
 
-Add January 1992 once a real checkpoint exists. Keep the date of each source save intact. Compare each fixture against its own baseline. Cross-date pairs illustrate growth and can expose existing placement changes.
+Use the January 1992 checkpoint for Guanghua. Keep the date of each source save intact. Compare each fixture against its own baseline. Cross-date pairs illustrate growth and can expose existing placement changes.
 
 **Acceptance.** Two captures of an unchanged build on the same host must agree. Calibrate any pixel tolerance from repeat captures and record it. Flag larger changes for side-by-side review at native size. Prove the comparison detects a deliberately missing ground layer. Repeat after panning away and returning, zooming across both detail thresholds and reloading. Check matching cell picks and stable geometry, including an upland slope and a water crossing. Resolve unexplained differences before promoting new baselines.
 
@@ -109,6 +109,8 @@ Match the horizon's inner edge to the board's 25 m vertices before transitioning
 
 ## 5. Make districts recognisable
 
+The [architecture specification and rollout](campaign-architecture.md) own area, period, continuity and kit selection. Part 3 owns the location and usable extent of each approach, opening, canopy and yard. Its provisional materials and details are comparison samples. All new local styling belongs here. Part 4 landed on main in `2590b59`. Use its shared ground painter and distant building batches when integrating these changes.
+
 Use the [Part 2.5 host and frontage rules](campaign-landmarks.md) when applying district kits. Compare each street with named details disabled and enabled. The ordinary fabric must convey district character independently.
 
 **Prototype.** Compare one ordinary Luohu commercial block with one Shangbu workshop in daylight. Establish silhouette, ground floor, roofline and spacing first. Retain the existing named landmark kits. A player should recognise the two streets without zoning colour or a landmark in frame.
@@ -127,9 +129,9 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 **Wall material.** Compute derivatives on continuous local coordinates before repeating the pattern or taking branches that vary across fragments. Reuse those gradients for filtering. Keep implicit-gradient texture sampling out of divergent control flow, or supply appropriate explicit gradients where needed. Test the result while zooming past fine window bands. See the [GLSL ES derivative rules](https://docs.gl/el3/dFdx). Keep wall, glazing and trim roles separate from their colour so later lighting can distinguish them. No new night shader in this step.
 
-## Design notes for the five later features
+## Parallel work and later features
 
-These are options to evaluate when the [later roadmap](../../../PLAN.md#campaign-3d) opens. They add no prerequisites to the first five steps.
+Start [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) alongside 5. The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.
@@ -141,7 +143,7 @@ These are options to evaluate when the [later roadmap](../../../PLAN.md#campaign
 
 ## Delivery and review
 
-Implement one numbered step at a time in small reviewable changes. The scope and order are approved. Controls, visual treatments and internal interfaces above are proposed defaults to test. For each step pair the visible change with its tests and record the matched views, performance differences and any remaining failures. Keep the last passing implementation available for comparison.
+Keep small reviewable changes. For each step pair the visible change with its tests and record matched views, performance differences and any remaining failures. Keep the last passing implementation available for comparison.
 
 1. Establish the capture command, fixtures and a measured baseline. If over budget, first cull subpixel openings and unnecessary shadow detail, then rerun the same shots before adding geometry.
 2. Land presentation state and tests, then the ground and overlay changes together with controls, translations and guidance.
@@ -149,6 +151,13 @@ Implement one numbered step at a time in small reviewable changes. The scope and
 4. Join terrain and routes before adding distant massing. Test camera movement and cost after each addition.
 5. Compare the simple and shaded materials on the pilot blocks before extending supported families. Review district references and fallback behaviour with each extension.
 
-Run `npm run check` and `npm run build:play` for implementation changes. Expect identical simulation results, save data, RNG and drift rows. Investigate differences before accepting a baseline. Use the [roadmap](../../../PLAN.md#campaign-3d) for the five later features. No weather controller, new clock, lighting cycle, rotating camera or new construction stages in this pass.
+### Shared baseline for 5, 7A and 7B
+
+1. One integrator joins Part 3 with Part 4 from main. Resolve board versus clearance halo, distant plots and shared ground first. Verify a single owner per object at the seam, board-only picking and the outside-build hint. Freeze the runner inputs, close views and wide return pans together. Capture two unchanged runs, record outstanding failures and tag the comparison revision in the report.
+2. Split from that revision. Architecture owns building batches, market detailing and style data. Daylight owns light and fog calculations. Water owns river and surface paint. The integrator owns shared scene wiring, ground call sites, horizon, fixtures and runner switches. Agree those small hooks first. Each track can ship with the other two on baseline settings.
+3. Use development-only switches for existing/candidate architecture, light and water. Compare each alone with the baseline, then all three together. If a combined shot fails, test the three pairs. Record settings in the manifest. Compare simple and shaded walls under the same light. Keep Planning, City, selected tools, reduced motion and fallback in the checks.
+4. Hold the whole scene to §1 including cold and warm times. Keep the built horizon at two calls and ≤15,000 triangles. No separate allowances to add together. Recheck the combined revision after each merge. If it fails, revert the offending treatment to its fallback and keep the previous reference captures.
+
+Run `npm run check` and `npm run build:play` for implementation changes. Expect identical simulation results, save data, RNG and drift rows. Investigate differences before accepting a baseline. No weather controller, new clock, lighting cycle, rotating camera or new construction stages in this pass.
 
 **Known issue to track.** Compare the Electronics Building at the same Shangbu focus across the 1984 and 1987 saves. The current [placement rule](../landmarks.md) can choose a different eligible cell as development changes. Record placement separately from rendering regressions. A persistent location needs its own ownership and save decision. Never pin it through camera history or a renderer cache.
