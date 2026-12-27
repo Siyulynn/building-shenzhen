@@ -213,6 +213,7 @@ fiscal:
   county_base_revenue_per_month: 168000  # the town's and county's existing taxes and fees
   county_base_obligations_per_month: 100000   # county administration beyond the per-head baselines
   admin_per_resident_month: 1            # per resident (stayed six months)
+  officials_per_resident: 0.003          # public-servants.md §2: city officials, paid from the line above; its rest runs their offices. A guess
   police_per_present_month: 0.3          # per person present
   sanitation_per_m2_month: 0.01          # per m² of completed floor
   collection_efficiency: 0.9

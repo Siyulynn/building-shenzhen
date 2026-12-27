@@ -12,6 +12,8 @@ A historical city-builder: Shenzhen, 1979–2009. Master plan: `PLAN.md`. Pillar
 
 **Land the player can't plan (Overseas Chinese Town):** [semi-independent-zones](docs/design/systems/semi-independent-zones.md).
 
+**State jobs, city officials and police:** [public-servants](docs/design/systems/public-servants.md).
+
 **Named places, the city register and the 3D plan:** [campaign-landmarks](docs/design/systems/campaign-landmarks.md), [campaign-3d](docs/design/systems/campaign-3d.md).
 
 **Title screen, looks and settings:** [main-menu-and-themes](docs/design/systems/main-menu-and-themes.md).
