@@ -57,7 +57,7 @@ Groups stay per area and kind, never individuals. That is under 100 rows.
 
 ## 5. Needs
 
-Six needs, each scored 0 to 1 for a group in its area. A need the group has no demand for is left out, and its weight is shared among the others.
+Seven needs, each scored 0 to 1 for a group in its area. A need the group has no demand for is left out, and its weight is shared among the others.
 
 | Need | Score from | Source |
 |---|---|---|
@@ -67,21 +67,22 @@ Six needs, each scored 0 to 1 for a group in its area. A need the group has no d
 | Health | Visits reached ÷ visits needed | new |
 | Leisure | Places in parks and with merchants reached ÷ demand | new |
 | Culture | Library and cultural centre capacity reached ÷ demand; the campus from step 9 | new |
+| Safety | The basic police everyone gets, then stations reached ÷ what is left ([public-servants](public-servants.md) §3) | 2026-12-27 |
 
-| Kind | Work | Housing | School | Health | Leisure | Culture |
-|---|---:|---:|---:|---:|---:|---:|
-| Factory migrant | 0.45 | 0.30 | 0 | 0.10 | 0.15 | 0 |
-| Construction migrant | 0.50 | 0.30 | 0 | 0.10 | 0.10 | 0 |
-| Villager | 0.30 | 0.10 | 0.25 | 0.20 | 0.10 | 0.05 |
-| Urban resident | 0.25 | 0.20 | 0.25 | 0.15 | 0.10 | 0.05 |
-| Skilled | 0.20 | 0.25 | 0.20 | 0.10 | 0.10 | 0.15 |
-| Settled worker | 0.30 | 0.25 | 0.20 | 0.15 | 0.10 | 0 |
+| Kind | Work | Housing | School | Health | Leisure | Culture | Safety |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Factory migrant | 0.40 | 0.30 | 0 | 0.10 | 0.15 | 0 | 0.05 |
+| Construction migrant | 0.45 | 0.30 | 0 | 0.10 | 0.10 | 0 | 0.05 |
+| Villager | 0.25 | 0.10 | 0.25 | 0.20 | 0.10 | 0.05 | 0.05 |
+| Urban resident | 0.20 | 0.20 | 0.25 | 0.15 | 0.10 | 0.05 | 0.05 |
+| Skilled | 0.20 | 0.20 | 0.20 | 0.10 | 0.10 | 0.15 | 0.05 |
+| Settled worker | 0.25 | 0.25 | 0.20 | 0.15 | 0.10 | 0 | 0.05 |
 
-**The curve** for the four service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
+**The curve** for the service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
 
 **Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Whoever a full host turns away goes on to one with room within `retry_km` (8, a guess), near ones first, for up to four rounds (2026-12-26; before that they gave up, so pupils went without beside empty desks). Travel cost is 0 at home, the road distance between areas joined by finished roads, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
 
-`serviceGap` is 1 − the people-weighted mean of the four service scores.
+`serviceGap` is 1 − the people-weighted mean of the five service scores.
 
 **Who may use services.** A policy lever, `serviceAccess` (`local_only`, `permit_holders`, `all_residents`), decides whether settled workers' children get school places. An excluded child still counts as unmet for their own group. It arrives with settled workers (step 6), because nobody else is excluded before then.
 
@@ -117,6 +118,7 @@ All use the facility path that schools use today: one roadside cell, crews and m
 | Hospital | Health | Large, slow to build, high wages |
 | Park | Leisure | Cheap to run, takes land |
 | Library | Culture | Modest upkeep |
+| Police station | Safety | Covers what the basic police don't: [public-servants](public-servants.md) §3 |
 | Cultural centre | Culture | Expensive. Raises skilled arrivals and leader standing once mood acts (step 4) |
 | University (step 9) | Culture, skilled people | Very expensive, and optional |
 
@@ -127,6 +129,7 @@ All use the facility path that schools use today: one roadside cell, crews and m
 | School | 1 | 8 |
 | Clinic | 1.5 | 6 |
 | Hospital | 4 | 15 |
+| Police station | 2 | 8 |
 
 **These distances are guesses.** No source for the zone in these years was found. They are long because the scripted city's roads and districts are coarse, and one game clinic stands for about three real ones. Last month's jams count as extra kilometres, crossing queues included, so an avenue helps when it clears a jam; its number of lanes alone changes nothing. A bus line shortens the way by the time it saves. The services of 1979 stand among their own area's homes. Libraries, parks and cultural centres have no reach yet and still count by area. Without `needs.reach` every service does. The ways are worked out each time and never saved.
 

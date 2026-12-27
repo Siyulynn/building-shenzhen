@@ -85,8 +85,8 @@ export type Ownership = (typeof OWNERSHIPS)[number];
 export const FOREIGN_OWNERSHIPS: readonly Ownership[] = ['hk_processing', 'joint_venture', 'foreign_owned', 'overseas_chinese'];
 export const isForeignOwnership = (o: Ownership): boolean => FOREIGN_OWNERSHIPS.includes(o);
 
-/** needs-and-mood.md §5: what a group judges the city by. The last four are services, shared between areas by catchment. */
-export const NEEDS = ['work', 'housing', 'school', 'health', 'leisure', 'culture'] as const;
+/** needs-and-mood.md §5: what a group judges the city by. The last five are services, shared between areas by catchment. */
+export const NEEDS = ['work', 'housing', 'school', 'health', 'leisure', 'culture', 'safety'] as const;
 export type NeedKind = (typeof NEEDS)[number];
-export const SERVICE_NEEDS = ['school', 'health', 'leisure', 'culture'] as const;
+export const SERVICE_NEEDS = ['school', 'health', 'leisure', 'culture', 'safety'] as const;
 export type ServiceNeed = (typeof SERVICE_NEEDS)[number];

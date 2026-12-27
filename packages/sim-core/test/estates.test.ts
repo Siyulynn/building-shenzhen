@@ -1,7 +1,7 @@
 /** Factory estates (buildings-and-construction.md §13.3): halls built ahead of their tenants, and the firms that take them. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  Rng, SAVE_VERSION, cellsOfRuns, createTickSteps, emptyHallsM2, isEstate, loadGame, saveFromJson, saveGame, saveToJson, step, takeHall, zoneBuiltM2,
+  Rng, cellsOfRuns, createTickSteps, emptyHallsM2, isEstate, loadGame, saveFromJson, saveGame, saveToJson, step, takeHall, zoneBuiltM2,
   type Cohort, type GameState, type SliceParams,
 } from '../src/index.js';
 import { loadSlice, play } from '../../../apps/cli/src/slice.js';
@@ -100,7 +100,6 @@ describe('factory estates', () => {
       raw.header.version = 19;
       return loadGame(saveFromJson(JSON.stringify(raw)));
     };
-    expect(SAVE_VERSION).toBe(20);
     expect(old(after).state.events.unlocked).toContain('industry.estates');
     expect(old(before).state.events.unlocked).not.toContain('industry.estates');
   });

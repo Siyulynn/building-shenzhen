@@ -232,7 +232,7 @@ export function renderLayerDetail(layer: OverlayLayer, lang: Lang, s?: GameState
     case 'utilities':
     case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
     case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
-    case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture':
+    case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture': case 'gap_safety':
       return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Well served to unserved', '服务充足至没有服务'));
     case 'illegal':
     case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));
@@ -251,7 +251,7 @@ export function renderCityLayerSelect(
   const groups: readonly [L, readonly OverlayLayer[]][] = [
     [S.CITY_VIEW.onSite, ['stages', 'land_cover', 'buildable', 'ground_1987']],
     [S.CITY_VIEW.infrastructure, ['network', 'utilities', 'traffic', 'held', 'demand']],
-    [S.CITY_VIEW.districts, ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal']],
+    [S.CITY_VIEW.districts, ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'gap_safety', 'occupancy', 'illegal']],
   ];
   return `<label class="city-layer-pick">${t(S.T.overlay)} <select data-ui="layer"${forced ? ' disabled' : ''}>
     <option value="land_use" ${active === 'land_use' ? 'selected' : ''}>${t(baseLabel)}</option>
@@ -287,7 +287,7 @@ export function renderOverlaySelect(v: View): string {
   const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');
   const names = { city: tr('City', '城区'), land: tr('Land', '地类'), net: tr('Access', '通达'), area: tr('Districts', '片区') };
   const layers: Record<keyof typeof names, OverlayLayer[]> = {
-    city: ['land_use', 'stages'], land: ['buildable', 'land_cover', 'ground_1987'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
+    city: ['land_use', 'stages'], land: ['buildable', 'land_cover', 'ground_1987'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'gap_safety', 'occupancy', 'illegal'],
   };
   const layer = v.ui.layer;
   const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
@@ -305,7 +305,7 @@ export function renderOverlaySelect(v: View): string {
       case 'utilities':
       case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
       case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
-      case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture':
+      case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture': case 'gap_safety':
         return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Well served to unserved', '服务充足至没有服务'));
       case 'illegal':
       case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));

@@ -23,7 +23,7 @@ import { landQuote, lotRuns, suggestLot } from './land-sale.js';
 import { bridgeAt } from './fill.js';
 import { coverFactors, landCoverAt } from './landcover.js';
 import { railwayCells } from './sites.js';
-import { catchment, facilityGain, travelDistances, type Catchment } from './needs.js';
+import { catchment, facilityGain, needOf, travelDistances, type Catchment } from './needs.js';
 import { reachAt, sameService, serviceWays, type ByArea, type ServiceWays } from './service-reach.js';
 import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerImportMaxKw, powerPool } from './power.js';
@@ -91,6 +91,8 @@ export interface MapPlan {
    * the most people for its money. Absent: the list only.
    */
   facilities_by_need?: number;
+  /** public-servants.md §3: from this turn on, one police station at a time wherever it reaches enough people. Absent: the basic police alone. */
+  stations_from_turn?: number;
   /** needs-and-mood §7: a hospital for every this many people, as soon as the money covers one. Absent: whichever serves most for its price. */
   people_per_hospital?: number;
   /** Schools until this share of the children has a place (above 1: seats for those to come), so many under way at once, or more from a turn on. */
@@ -392,7 +394,7 @@ function shortfall(s: GameState, tick: TickContent, p: SliceParams): Shortfall {
     return far.get(trip)!;
   };
   return { ways, far: farFor, sites, short: (facility) => {
-    const need = facility === 'school' ? 'school' : 'health', coming = sites.filter((x) => sameService(x.facility, facility)), key = `${need}:${coming.length}`;
+    const need = needOf(facility), coming = sites.filter((x) => sameService(x.facility, facility)), key = `${need}:${coming.length}`;
     if (!short.has(key)) short.set(key, catchment(s, p, need, farFor(need), ways, coming.map((x) => ({ area: ways!.areaOf(x.cell)!, n: p.works!.facilities[x.facility]!.capacity, cell: x.cell, type: x.facility as FacilityType }))).short);
     return short.get(key)!;
   } };
@@ -874,10 +876,12 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
   }
   const hospitals = [...s.structures, ...live.flatMap((o) => (o.placement ? [o.placement] : []))].filter((x) => x.facility === 'hospital').length;
   const hospitalDue = plan.people_per_hospital !== undefined && hospitals < Math.floor(s.pops.reduce((n, g) => n + g.size, 0) / plan.people_per_hospital);
-  for (let k = building.size; k < (plan.facilities_by_need ?? 0); k++) {
+  // stations have a slot of their own, so they never take a clinic's or a park's turn; they cost little, so theirs comes first
+  const others = Math.max(0, (plan.facilities_by_need ?? 0) - [...building].filter((f) => f !== 'police_station').length);
+  for (const police of [...(plan.stations_from_turn !== undefined && s.turn >= plan.stations_from_turn ? [true] : []), ...Array<boolean>(others).fill(false)]) {
     const options: { facility: string; area: number; worth: number; short: number; site?: [number, number] | undefined }[] = [];
     for (const [facility, sp] of Object.entries(W.facilities)) {
-      if ((plan.school_plan && facility === 'school') || building.has(facility) || sp.yuan > money + credit || (sp.forex_usd ?? 0) > forex) continue;
+      if ((facility === 'police_station') !== police || (plan.school_plan && facility === 'school') || building.has(facility) || sp.yuan > money + credit || (sp.forex_usd ?? 0) > forex) continue;
       const capacity = sp.capacity / (facility === 'clinic' || facility === 'hospital' ? p.needs!.per_person.health : 1);
       const due = facility === 'hospital' && hospitalDue;
       for (const a of s.areas) {
@@ -898,7 +902,7 @@ export function planWorks(s: GameState, tick: TickContent, p: SliceParams, plan:
     const best = options.filter((o) => o.facility === top?.facility).sort((a, b) =>
       Number(b.worth >= 0.85 * top!.worth) - Number(a.worth >= 0.85 * top!.worth) || b.short - a.short || a.area - b.area)
       .map((o) => ({ ...o, site: o.site ?? publicSite(s, tick, p, gaps, o.facility, new Set(s.areas.find((x) => x.id === o.area)!.cells), used) })).find((o) => o.site);
-    if (!best) break;
+    if (!best) continue;
     const { site } = best as { site: [number, number] };
     building.add(best.facility);
     const a: PlayerAction = { type: 'place_structure', kind: 'facility', facility: best.facility, cell: xy(site[0], w), attach: xy(site[1], w) };

@@ -1,12 +1,12 @@
 # Public servants and police
 
-**Status:** §2 is built (2026-12-27); §3 is design. It reworks the user's proposal of the same day, "Public Servants Accounting & Minimal Policing"; §6 says what changed and why. The user chose both on 2026-12-27: keep the state posts and say who pays (§2), and stations on top of a basic bill (§3). Every number here is a placeholder unless it cites a claim.
+**Status:** §2 and §3 are built (2026-12-27), except the patrol teams. It reworks the user's proposal of the same day, "Public Servants Accounting & Minimal Policing"; §6 says what changed and why. The user chose both on 2026-12-27: keep the state posts and say who pays (§2), and stations on top of a basic bill (§3). Every number here is a placeholder unless it cites a claim.
 
 ## 1. What was wrong
 
 - **Jobs nobody pays for.** `public_posts` adds 60 state posts for every 1,000 people above the 1979 town: about 30,000 by late 1991. No one paid them.
 - **Payments that employ nobody.** The city paid ¥1 a month per resident for administration and ¥0.3 per person present for police (before price rises). Neither had staff or a building.
-- **Police that do nothing.** `facilities.policePosts` exists and is always 0.
+- **Police that did nothing.** `facilities.policePosts` existed and was always 0.
 
 ## 2. Who pays for state jobs (chosen, built)
 
@@ -37,14 +37,29 @@ The number of posts stays as it is. Each post gets an employer:
 
 These posts give town families work, and the total of state posts also sets how many state organisations want to come (`households.ts`). So the cut spreads through the city.
 
-## 3. Police (chosen, not built)
+## 3. Police (chosen, built)
 
-- **The basic bill stays.** The city always pays `police_per_present_month`. It buys `basic_cover` of the safety each area asks for (placeholder: half), less whatever austerity leaves unpaid.
-- **Stations cover the rest.** `police_station` (`派出所`) is an ordinary facility feeding `policePosts`. It costs its own payroll, service and upkeep on top of the bill. Placeholders from the proposal: ¥200,000, 20 staff, cover for 25,000 people.
-- **Where a station stands matters.** It uses the same travel reach as schools and clinics, and may sit inside an existing block as clinics do. Both come from the schools and clinics rework, so stations are built after that merges.
-- **What safety asks for.** People present, raised gently by crowding, joblessness and illegal floor. Being a migrant does not raise it by itself: the proposal's `w_migrant` has no source, and it would make the game say that newcomers are criminals.
-- **What it does.** A `safety` need with a small weight for each kind of people, and a part in service cover at reviews. No separate crime index before 1993.
+- **The basic bill stays.** The city always pays `police_per_present_month`. It buys `needs.safety.basic_cover` of the safety every area asks for (half, a guess), less whatever austerity leaves unpaid.
+- **Stations cover the rest.** `police_station` (`派出所`) is an ordinary facility feeding `policePosts`. It costs its own payroll, service and upkeep on top of the bill: ¥400,000 at 1979 prices, 40 staff, cover for 50,000 people beyond the basic police. All guesses. The proposal had half of each, which asked for about 14 stations by 1992, their reaches lying over one another in the small core. At 50,000 it takes about seven, one to a large district (the user's review, 2026-12-27).
+- **The county's police of 1979** count as an opening station's worth in each area, sized to 35% of what its people asked for (`start_coverage.safety`, a guess). An older save loads without it.
+- **Where a station stands matters.** It uses the same reach as schools and clinics (§7 of [needs-and-mood](needs-and-mood.md)): everyone within 2 km of road, nobody past 8 km, both guesses. It may sit inside a finished block, as clinics do. Nobody makes a trip to a station, so it adds no traffic.
+- **What safety asks for** (`safetyPressure`). One person's worth for everyone present, raised by crowding past a bed each (0.2), the jobless share (0.5) and the illegal share of floor (0.3). Where people come from never counts: the proposal's `w_migrant` has no source, and it would make the game say that newcomers are criminals.
+- **What it does.** A `safety` need that weighs 0.05 for each kind of people, taken from work (from housing for skilled families). That is too little to be the thing a group misses most. It is also a fifth of each area's service cover, which the reviews read. No separate crime index before 1993.
+- **What the player sees.** The Facilities tool offers the station, the map has a "Gap: safety" layer, and the People panel lists safety among the needs. In the 3D plan a station has a blue band, or a blue sign and a blue roof board on the block it shares.
+- **The scripted players** build one station at a time from April 1987 (`stations_from_turn`), where it reaches the most people. Starting in 1984 left seed 4 at 1.247 times its revenue that year, against a limit of 1.25.
 - **Fire stations are out.** Fires stay with the fire event and village upgrades.
+
+**What moved** (`historical_prologue`, before and after, end of 1991):
+
+| | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
+|---|---:|---:|---:|---:|
+| People present, before | 563,981 | 587,413 | 580,136 | 566,765 |
+| People present, after | 563,701 | 583,952 | 582,018 | 567,014 |
+| Highest spending over revenue 1984 to 1986, before | 1.220 | 1.263 | 1.219 | 1.230 |
+| Highest spending over revenue 1984 to 1986, after | 1.221 | 1.224 | 1.221 | 1.232 |
+| New stations | 4 | 2 | 2 | 3 |
+
+Mood changes by less than 0.02. The scripted city stays thinly policed, with a safety score of 0.48 to 0.63: it builds two to four of the seven stations it could use.
 
 **Patrol teams (`治安联防队`) come later.** The choice between none, village patrols and citywide teams needs a source for the 1990 provincial rules first. When it is built, show its cost to migrants (fees and checks) as plainly as its benefit. As proposed, citywide teams cost about a tenth of the stations they replace, so the price also needs work.
 
@@ -64,10 +79,10 @@ These posts give town families work, and the total of state posts also sets how 
 ## 5. Build order
 
 1. **State jobs** (§2): built.
-2. **Stations and the safety need** (§3), after the schools and clinics rework merges. Scripts place stations by need, as they do clinics. Rebuild the goldens and saves, and explain what moved.
+2. **Stations and the safety need** (§3): built.
 3. **Patrol teams**, once sourced.
 
-Tests for step 2: a city with no stations still pays the basic bill; a station raises safety near it more than far away; safety stays between 0 and 1; without the new params a run is unchanged.
+Tests: `packages/sim-core/test/police.test.ts`.
 
 ## 6. What changed from the proposal
 
