@@ -55,7 +55,7 @@ import {
 import { MENU } from './strings.js';
 import modernGroundUrl from '../public/city-2025/game-ground.json?url';
 import modernSaveUrl from '../public/city-2025/game-save.json?url';
-import { BUREAUS, type Bureau, type CellRuns, MAX_BUREAU_RESERVE, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
+import { BUREAUS, type Bureau, type CellRuns, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass, Slice } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -1344,6 +1344,7 @@ document.addEventListener('input', (e) => {
   if (k === 'powerBuyKw') readout.textContent = `${num(v)} kW`;
   else if (k === 'creditDrawAmt' || k === 'repayAmt') readout.textContent = yuan(v);
   else if (k === 'autoPowerShare') readout.textContent = `${v}%`;
+  else if (k === 'staffing') readout.textContent = `${num(v)}%`;
   else if (k === 'autoRepayMonths' || k === 'bureauReserve') readout.textContent = `${num(v)}`;
 });
 
@@ -1411,6 +1412,12 @@ document.addEventListener('change', (e) => {
         ?? x.state.policy.autoRepay?.enabled ?? false;
       x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_repay') };
       x = enqueue(x, { type: 'set_auto_repay', enabled, reserveMonths: months });
+      break;
+    }
+    case 'staffing': {
+      const share = Math.max(MIN_STAFFING, Math.min(MAX_STAFFING, Math.round(Number(t.value)) / 100));
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_staffing') };
+      if (share !== (x.state.policy.staffing ?? 1)) x = enqueue(x, { type: 'set_staffing', share });
       break;
     }
     case 'bureau': case 'bureauReserve': {

@@ -57,6 +57,7 @@ needs:                                   # needs-and-mood.md §5, §6: what each
   start_coverage: { school: 0.9, health: 0.85, leisure: 0.8, culture: 0.6, safety: 0.35 }   # the town had a middle school and a hospital; their size isn't known
   # the 1979 schools take in more children while some go without. full: 285 pupils a school in 1979, 600 in 1985
   # (phase2.school.sez.{primary,middle}_{pupils,schools}.{1979,1985}). growth_year is a fit: the record gives 13% a year to 1983
+  staffing: { loss: 0.8, gain: 0.5 }     # public-servants.md §7: 10% fewer staff serve 8% fewer people, 10% more serve 5% more. Guesses
   old_schools: { full: 2.1, growth_year: 0.1 }
   leisure: { per_park_cell: 500, per_trader: 5 }           # people a hectare of park, or a trader at work (shop, stall or village street), gives somewhere to go
   # public-servants.md §3: the basic police bill (fiscal.police_per_present_month) covers half of what each area asks for. All guesses

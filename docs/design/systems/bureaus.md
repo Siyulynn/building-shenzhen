@@ -58,4 +58,4 @@ The alert strip names the worst district when under 60% of what it asks for is s
 ## 6. Later
 
 - Clinics run by work units and private doctors: waits for a source on who ran the city's 260 clinics of 1991.
-- A slider for staff pay. Schools that come with a housing zone are built: [needs-and-mood](needs-and-mood.md) §18.
+- Built since: the staff slider ([public-servants](public-servants.md) §7), and schools that come with a housing zone ([needs-and-mood](needs-and-mood.md) §18).

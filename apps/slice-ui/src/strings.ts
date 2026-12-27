@@ -218,6 +218,13 @@ export const FLOOR_USE: Readonly<Record<string, L>> = {
   residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('写字楼、宾馆和仓库', 'Offices, hotels, warehouses'),
   warehouse: l('仓库', 'Warehouses'), vacant: l('空楼', 'Empty floors'),
 };
+/** public-servants.md §7: the staff of public buildings. */
+export const STAFFING = {
+  title: l('公共设施的人手', 'Staff in public buildings'), share: l('全市人手（平时为100%）', 'Staff, whole city (usual: 100%)'),
+  serves: l('能服务', 'They serve'), pay: l('每月工资', 'Pay a month'), saves: l('省下', 'saves'), costs: l('多花', 'costs'),
+  hint: l('管你建的学校、诊所、医院、派出所、公园和文化设施。减一成人手，约少服务8%的人；加一成，只多服务5%。下个月起生效。',
+    'For the schools, clinics, hospitals, stations, parks and culture you built. A tenth fewer staff serve about 8% fewer people; a tenth more serve only 5% more. It starts next month.'),
+} as const;
 /** needs-and-mood §18: a family block that brings its own school and clinic. */
 export const ESTATE = {
   title: l('学校和诊所', 'School and clinic'), bring: l('自带学校和诊所', 'Comes with its own school and clinic'),
