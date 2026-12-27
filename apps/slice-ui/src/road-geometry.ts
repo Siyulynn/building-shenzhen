@@ -1,7 +1,7 @@
 import { roadJoins, type RoadsApart } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 
-type Links = ReadonlyMap<number, readonly number[]>;
+export type Links = ReadonlyMap<number, readonly number[]>;
 export type RoadLine = [Pair, Pair] | [Pair, Pair, Pair, Pair];
 export interface RoadPiece {
   cell: number;

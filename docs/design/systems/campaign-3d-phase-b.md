@@ -1,6 +1,6 @@
 # Campaign 3D · Phase B roadmap
 
-**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1 is built. Next is B2. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. [Part 3.5](campaign-internal-roads-plan.md) and rain wait, and either can be dropped. Merging into main is a separate release decision.
+**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1 and B2 are built. Next is B4A. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. [Part 3.5](campaign-internal-roads-plan.md) and rain wait, and either can be dropped. Merging into main is a separate release decision.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -10,7 +10,7 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 |---|---|---|
 | A.1 (built) | Continuous road ends, junction walkers, railway crossing, benchmark checks | Inspect actual geometry and verify hardware and software separately. |
 | B1 (built) | Old-town and village facelift, roof definition, varied rooftops, works stages | Keep restrained colours, existing silhouettes and clearances. No date branching, no sim changes. |
-| B2 | Trees, street lamps and civic detail | Share lamp coordinates with B4A. |
+| B2 (built) | Trees, street lamps and civic detail | Share lamp coordinates with B4A. |
 | B4A | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
 | Later, optional: 3.5A, 3.5B | Link loading lanes inside industrial zones, then court walks and commercial service access | Count the real pairs first (plan step 0). Too few, and the part is dropped. |
 | Later, optional: B3A | Surface classification, overcast and rain | Verify idle behaviour, material masks and Planning contrast. |
@@ -45,6 +45,12 @@ Follow the [3.5 spec](campaign-internal-roads.md) and [implementation steps](cam
 Try softer crowns, warmer greens and a restrained mixture of fuller shade trees and palms. Improve silhouette before adding density. Keep simplified distant crowns. Place avenue trees only where junction sight lines, gates, overhead structures, walkways and loading access permit them. Clinics and police stations now stand inside ordinary blocks, marked by a sign on the wall and a cross or a blue board on the roof ([needs and mood](needs-and-mood.md)). No rooftop detail, tree or lamp may cover those marks. Vary the roofs of the older separate clinics without losing the cross.
 
 Derive lamp anchors in world metres from completed street geometry and the final clearance layout. Use stable IDs, one owner per shared boundary and the same anchors for visible poles and B4A light pools. Internal paths, if 3.5 is ever built, get no lamps of their own. Compare missed entrances, blocked turns, repetitive clinic symbols, close triangles and both opening wide zooms.
+
+**Built, 2026-12-27.** All of it is illustrative: no claim dates a street lamp or places an avenue tree.
+
+- **Trees.** Near crowns have a fourth lobe and are lit as one rounded mass, and every crown is a warmer green. Avenues mix palms with broad shade trees. Other paved streets in town are mostly shade trees. Trees stay where the clearance rules already allowed them.
+- **Lamps.** `streetLamps` in `campaign-lamps.ts` is the only list of lamps, for the posts and for B4A's light pools. Each has an id (road square and side), a place in world metres and the direction of its arm. They stand 2.4 m off finished paved streets, alternating sides every 50 m, once the city has closed in on that road. Junctions, road ends, bridges, level crossings, works, opening roads and the traced market have none. A lamp moves 6 m for a door, drive or building, or is left out. Below 0.8 px/m the posts aren't drawn, but trees still keep clear, so nothing jumps with zoom.
+- **Separate clinics.** The cross is on one wing only, on either side. The other wing has a stair head with skylights or a tank, and a covered way joins the two. Hospitals keep a cross on both wings.
 
 ## B3A · Surface identity and first weather
 

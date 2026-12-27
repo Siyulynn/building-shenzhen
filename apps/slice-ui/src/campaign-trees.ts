@@ -28,6 +28,8 @@ function treeGeometry(tall: boolean, far: boolean) {
     }
     shape.dispose();
   }
+  // Light the foliage as one rounded mass. Faceted normals made every crown read as a cut stone.
+  const heart = [-.02, tall ? 1.75 : 1.45, 0] as const;
   const trunk = new T.CylinderGeometry(.055, .105, 1.7, 3, 1, true);
   part(trunk.toNonIndexed().rotateZ(-.07).translate(.06, .85, 0), '#815338', false);
   trunk.dispose();
@@ -40,11 +42,20 @@ function treeGeometry(tall: boolean, far: boolean) {
     part(new T.IcosahedronGeometry(1).scale(.68, .76, .64).rotateY(.64).translate(tall ? .42 : .69, 1.51, .21), '#538743');
     part(new T.IcosahedronGeometry(1).scale(.57, .54, .6)
       .translate(-.43, tall ? 1.39 : 1.57, .54), '#659348');
+    part(new T.IcosahedronGeometry(1).scale(.6, .58, .62)
+      .translate(-.62, tall ? 1.5 : 1.6, -.38), '#6f9a45');
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
+  const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), facet = new T.Vector3(), out = new T.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < .75 && Math.hypot(p.getX(i), p.getZ(i)) < .2) continue;            // the bole
+    out.set(p.getX(i) - heart[0], p.getY(i) - heart[1], p.getZ(i) - heart[2]).normalize();
+    facet.fromBufferAttribute(n, i).lerp(out, .65).normalize();
+    n.setXYZ(i, facet.x, facet.y, facet.z);
+  }
   return geometry;
 }
 
@@ -91,7 +102,7 @@ function clear(x: number, z: number, radius: number, plots: Yard[]) {
 
 interface Tree { x: number; z: number; radius: number; damp: boolean; kind?: TreeKind }
 /** Where each stands is in city-building.md, "Trees". */
-export type TreeKind = 'lychee' | 'banyan' | 'flower' | 'palm';
+export type TreeKind = 'lychee' | 'banyan' | 'flower' | 'palm' | 'shade';
 
 // A pole on the neighbouring hectare can still obstruct a drive. Index rotated
 // rectangles by their full extent, with room for the street furniture clearance.
@@ -148,6 +159,11 @@ export class Trees {
       return Math.abs(c * dx + s * dz) > p.width / 2 + radius || Math.abs(c * dz - s * dx) > p.depth / 2 + radius;
     });
   }
+
+  atEntrance(x: number, z: number, radius: number) { return onEntrance(this.entrances, x, z, radius); }
+
+  /** Later trees stay off this spot. */
+  keepClear(at: Pair) { this.paved.reserve(corners([-1.5, -1.5, 1.5, 1.5], 0, at)); }
 
   add(x: number, z: number, radius: number, damp = false, kind?: TreeKind) {
     if (this.paved(x, z, 1)) return;
@@ -233,7 +249,8 @@ export class Trees {
         const lychee = kind === 'lychee';
         transform.position.set(x, surface(x, z), z);
         transform.rotation.y = noise(z, x) * Math.PI * 2;
-        transform.scale.set(radius, radius * (lychee || kind === 'banyan' ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
+        const broad = kind === 'shade' ? 1.18 : 1;
+        transform.scale.set(radius * broad, radius * (lychee || kind === 'banyan' ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * broad * (kind === 'shade' ? .9 + .2 * noise(z + 6, x) : .8 + .4 * noise(z + 6, x)));
         transform.updateMatrix();
         mesh.setMatrixAt(i, transform.matrix);
         const warmth = noise(x - 3, z) * (lychee ? .25 : damp ? .5 : 1);
@@ -242,7 +259,7 @@ export class Trees {
           mesh.setColorAt(i, kind === 'palm' ? tint.setRGB(light, light, light) : tint.setRGB(3.6 * light, .42 * light, 3.4 * light));
           return;
         }
-        mesh.setColorAt(i, tint.setRGB(.42 + warmth, .95, 1.46 - warmth * .84)
+        mesh.setColorAt(i, tint.setRGB(.66 + .62 * warmth, .96, 1.12 - .56 * warmth)
           .multiplyScalar(lychee ? .72 + .22 * noise(z - 4, x) : .67 + .58 * noise(z - 4, x)));
       });
       mesh.castShadow = mesh.receiveShadow = true;

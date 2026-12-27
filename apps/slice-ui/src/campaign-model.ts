@@ -605,7 +605,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       if (lod.band === 'near') kit.wall('#a34230', u, 1.65, z, .89, .32, .89);
     }
   }
-  const occupied = transport(sc, slice, cells, kit, trees, noise);
+  const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
@@ -676,6 +676,17 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
         kit.box(health ? '#e6e0d2' : '#e2c9a4', bx, h / 2, z, 25, h, 34);
         kit.box(accent, bx, h, z, 26, .9, 35);
         for (let level = 3; level < h; level += 4) kit.box(ink, bx, level, z, 20, 1.5, 34.4);
+        // A clinic carries its cross on one wing. Which one, and what stands on the other, differs from clinic to clinic.
+        if (type === 'clinic' && progress === 1) {
+          const look = Math.floor(noise(s.cell, 601) * 3), crossed = look === 1 ? 1 : -1;
+          if (side !== crossed) {
+            kit.box('#e6e0d2', bx, h + 1.5, z - 9, 6, 2.6, 5);
+            if (look === 2) kit.box(ROOF_TONES.tank, bx, h + 1.2, z + 6, 4, 1.8, 4);
+            else for (const v of [2, 9]) kit.box('#c9d2cd', bx, h + .7, z + v, 16, .5, 2.4);
+            continue;
+          }
+          kit.box('#cfc8b8', x, 3, z + 4, 9, .4, 5);     // the covered way between the wings
+        }
         if (health && progress === 1) for (const [w, d] of [[9, 3], [3, 9]] as const) kit.box('#b8332a', bx, h + .7, z, w, .6, d);
         if (!facility) for (let i = -1; i <= 1; i++) {
           kit.drum(ink, bx + i * 7, h + 2, z, 1.7, 4);

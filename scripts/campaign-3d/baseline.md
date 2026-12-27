@@ -184,3 +184,22 @@ Linux host, Chromium with SwiftShader, City, 1280 × 720, seed 1, stationary tog
 | Wide 1988 | 211,059 / 219,381 | 382 / 411 |
 
 Real graphics hardware was not checked for this step.
+
+## B2 · Trees, street lamps and clinic roofs
+
+Linux host, Chromium with SwiftShader, City, 1280 × 720, seed 1. Before is `main` at `cdd1233`. Warm times are medians of seven repaints. Every limit that applies passed. Stationary toggles were checked on overview, village, road and Luohu 1988.
+
+| View | Warm triangles before / after | Warm ms before / after |
+|---|---:|---:|
+| Overview | 130,842 / 130,842 | 305 / 309 |
+| Village | 101,904 / 105,304 | 221 / 222 |
+| Road | 36,096 / 40,216 | 154 / 154 |
+| Station | 57,632 / 59,836 | 164 / 159 |
+| Opening at 0.48 px/m | 172,138 / 172,138 | 356 / 356 |
+| Luohu 1988 | 126,870 / 126,834 | 309 / 307 |
+| Shangbu 1987 | 88,120 / 91,504 | 225 / 228 |
+| Loading lanes | 113,674 / 115,658 | 272 / 264 |
+| Luohu frontage | 133,608 / 136,140 | 292 / 278 |
+| Wide 1988 | 219,381 / 218,805 | 408 / 404 |
+
+Real graphics hardware was not checked for this step. Planning was not timed.
