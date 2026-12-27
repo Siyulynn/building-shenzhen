@@ -21,12 +21,19 @@ export const HORIZON_BUDGET = 15_000;
 const FINE = 2_000;
 const plain = new T.Color('#a3ab86'), slope = new T.Color('#64854f'), water = new T.Color('#4a7f90');
 
+const _wild = new T.Color();
+/** Ground with no land-cover record, in sRGB 0..255 bytes: scrub that darkens on slopes, or open water. */
+export function wildRgb(x: number, z: number): readonly [number, number, number] {
+  if (seaOrLake(Math.round(x / size), Math.round(z / size))) _wild.copy(water);
+  else _wild.copy(plain).lerp(slope, T.MathUtils.smoothstep(steepness(x, z), .06, .34));
+  const hex = _wild.getHex();
+  return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+}
+
 /** Ground with no land-cover record: scrub that darkens on the slopes, or open water. */
 export function wild(x: number, z: number) {
-  const out = new T.Color();
-  if (seaOrLake(Math.round(x / size), Math.round(z / size))) out.copy(water);
-  else out.copy(plain).lerp(slope, T.MathUtils.smoothstep(steepness(x, z), .06, .34));
-  return '#' + out.getHexString();
+  const [r, g, b] = wildRgb(x, z);
+  return '#' + ((r << 16) | (g << 8) | b).toString(16).padStart(6, '0');
 }
 
 const run = Math.hypot(eye[0], eye[2]), full = Math.hypot(run, eye[1]);
@@ -242,17 +249,32 @@ export class Horizon {
       ctx.scale(SCALE, SCALE);
       ctx.translate(-left, -top);
       const blank = (c: number) => !!cover && !landCoverAt(cover, c), known = here.some(c => !blank(c));
-      if (known) ground(ctx, scene, slice, { ...city, cells: here, plots: plotsBy.get(name) ?? [], houses: housesBy.get(name) ?? [] }, left, top, w, w);
+      if (known) ground(ctx, scene, slice, { ...city, cells: here, plots: plotsBy.get(name) ?? [], houses: housesBy.get(name) ?? [] }, left, top, w, w, SCALE);
       if (here.length < TILE * TILE || here.some(blank)) {
         // No record, or off the map: scrub and open water by the modern relief, in whole pixels so nothing shows between.
+        const step = 20, layer = document.createElement('canvas');
+        layer.width = layer.height = Math.round(w / step);
+        const brush = layer.getContext('2d')!, img = brush.createImageData(layer.width, layer.height);
+        const px = img.data;
         for (let v = 0; v < TILE; v++) for (let u = 0; u < TILE; u++) {
           const x = t[0] * TILE + u, z = t[1] * TILE + v;
           if (x >= 0 && z >= 0 && x < W && z < H && !blank(z * W + x)) continue;
-          for (let i = -50; i < 50; i += 20) for (let j = -50; j < 50; j += 20) {
-            ctx.fillStyle = wild(x * size + i + 10, z * size + j + 10);
-            ctx.fillRect(x * size + i, z * size + j, 20, 20);
+          for (let j = -50; j < 50; j += step) for (let i = -50; i < 50; i += step) {
+            const ix = Math.floor((x * size + i - left) / step), iz = Math.floor((z * size + j - top) / step);
+            if (ix < 0 || iz < 0 || ix >= layer.width || iz >= layer.height) continue;
+            const [wr, wg, wb] = wildRgb(x * size + i + 10, z * size + j + 10);
+            const k = 4 * (iz * layer.width + ix);
+            px[k] = wr;
+            px[k + 1] = wg;
+            px[k + 2] = wb;
+            px[k + 3] = 255;
           }
         }
+        brush.putImageData(img, 0, 0);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(layer, left, top, w, w);
+        ctx.restore();
         waterways(ctx, scene, slice, left, top, w, w);
       }
       const lines = (roadsBy.get(name) ?? []).map(p => {
@@ -266,29 +288,33 @@ export class Horizon {
       for (const l of lines) draw(l.dirt ? '#97724e' : '#495354', l.wide, l.path);
       ctx.lineCap = 'butt';
       for (const l of lines) if (!l.track) draw(l.dirt ? '#ffce77' : '#fff6d6', 1.6, l.path);
-      // Shadows are part of the ground here: nothing beyond the board casts one.
-      ctx.strokeStyle = '#2c33268c';
+      // Shadows are part of the ground here: nothing beyond the board casts one. Batch by quantized width.
+      const shadows = new Map<number, Path2D>(), crowns = new Path2D();
+      const shadowBucket = (wKey: number) => {
+        let p = shadows.get(wKey);
+        if (!p) shadows.set(wKey, p = new Path2D());
+        return p;
+      };
       for (const c of here) {
         for (const m of this.masses.get(c) ?? []) if (!m.pad) {
           const [dx, dz] = shade, l = Math.hypot(dx, dz), turn = Math.cos(m.yaw) * dz - Math.sin(m.yaw) * dx;
           const wide = Math.abs(turn) / l * m.w + Math.sqrt(Math.max(0, 1 - (turn / l) ** 2)) * m.d, back = m.w * m.d / wide / 2 / l;
-          ctx.lineWidth = wide;
-          ctx.beginPath();
-          ctx.moveTo(m.x, m.z);
-          ctx.lineTo(m.x + dx * (m.from + m.h + back), m.z + dz * (m.from + m.h + back));
-          ctx.stroke();
+          const sp = shadowBucket(Math.max(4, Math.round(wide / 4) * 4));
+          sp.moveTo(m.x, m.z);
+          sp.lineTo(m.x + dx * (m.from + m.h + back), m.z + dz * (m.from + m.h + back));
         }
         for (const { x, z, radius: r } of this.crowns.get(c) ?? []) {
-          ctx.lineWidth = 1.4 * r;
-          ctx.beginPath();
-          ctx.moveTo(x, z);
-          ctx.lineTo(x + shade[0] * 2 * r, z + shade[1] * 2 * r);
-          ctx.stroke();
+          const sp = shadowBucket(Math.max(4, Math.round(1.4 * r / 2) * 2));
+          sp.moveTo(x, z);
+          sp.lineTo(x + shade[0] * 2 * r, z + shade[1] * 2 * r);
           // The crown itself, seen from above, for the trees a wide picture has no triangles left for.
-          ctx.fillStyle = '#4c6b33';
-          ctx.fillRect(x - r, z - r, 2 * r, 2 * r);
+          crowns.rect(x - r, z - r, 2 * r, 2 * r);
         }
       }
+      ctx.strokeStyle = '#2c33268c';
+      for (const [lw, sp] of shadows) { ctx.lineWidth = lw; ctx.stroke(sp); }
+      ctx.fillStyle = '#4c6b33';
+      ctx.fill(crowns);
       ctx.restore();
       this.painted.set(slot, name);
     }

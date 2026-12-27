@@ -28,12 +28,12 @@ A jammed road slows its motors by the traffic result's own slowdown, so it is bo
 People on foot are not counted road by road in the sim, so **where** they walk inside an area is a guess weighted by adjacent settlement and zone frontage. How many there are is not.
 
 Two visual styles are available in the 3D key (`street-colours.ts`), sharing the same multi-part silhouettes and semi-transparent sun-angled ground shadows:
-- **Trip Lens (default):** cartographic trip colours (work, school, goods, clinics and leisure, bus) repeated in the map key. The whole figure takes the colour, and figures grow up to 2.8 times as the view widens, so the fullest road can be picked out from far off.
-- **Diorama:** period 1979–1980s Shenzhen clothing, straw hats, cream-and-red or blue buses, olive and slate lorries with khaki canvas beds, and muted vans, close to true scale at every zoom. The colours are a designer's guess, not a sourced record.
+- **Diorama (default):** period 1979–1980s Shenzhen clothing, straw hats, cream-and-red or blue buses, olive and slate lorries with khaki canvas beds, and muted vans, close to true scale at every zoom. The colours are a designer's guess, not a sourced record.
+- **Trip Lens:** cartographic trip colours (work, school, goods, clinics and leisure, bus) repeated in the map key. The whole figure takes the colour, and figures grow up to 2.8 times as the view widens, so the fullest road can be picked out from far off.
 
 ## 3. Where they are
 
-They follow the drawn centreline (`road-geometry.ts`) and keep to the right: motors by the middle, bicycles outside them, people along the edge. Through the old town they follow the sub-span of the traced street (`old-town.ts`) matching each road stretch, staying inside the narrow shopfront clearance. A figure goes round its own stretch and shrinks over the first and last 2.5 m so none pops in or out. They do not turn at junctions, queue or meet.
+They follow the drawn centreline (`road-geometry.ts`) and keep to the right: motors by the middle, bicycles outside them, people along the edge. Through the old town they follow the sub-span of the traced street (`old-town.ts`) matching each road stretch, staying inside the narrow shopfront clearance. A figure loops its own stretch, shrinking over the first and last 2.5 m at ordinary endpoints. At a three- or four-way junction, walkers keep their normal size. Suppress the walker and its shadow only where the pose crosses the centre slab or a connecting arm, with a 0.4 m margin along the approach. Use the drawn pavement widths, leaving the unbroken side of a T open. Bicycles and motors continue through. They do not turn at junctions, queue or meet.
 
 ## 4. Cost
 

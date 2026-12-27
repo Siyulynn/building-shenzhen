@@ -17,6 +17,20 @@ Freeze the current Dongmen shades, counters, court furniture and yard stacks as 
 
 ## Selection contract
 
+### Dongmen pilot and autonomous rebuilding
+
+Shenzhenxu uses two paths in the same view. [Village floor intensity](../../../apps/slice-ui/src/views.ts) divides completed village floor by village footprint for each area. [Neighbouring houses](../../../apps/slice-ui/src/old-town.ts) use that signal to switch to a taller flat-roofed form on the same plot. [Other settlements](../../../apps/slice-ui/src/live-city.ts) use it in the settlement layout and rental form. Resolve those forms after growth. Zoning density alone cannot reproduce them.
+
+The traced market is the exception under [city building](city-building.md). Surviving main and secondary shop rows retain their original shells. Clearing and landmark occupation can still remove a house. Use the surviving objects directly for Part 3's frontage lookup. Select Part 5 finishes by trace ID, frontage type and dimensions. Losing room for an awning affects only the ground-floor projection. Rebuilding a neighbour does not reset an upper window. The illustrative paired openings and fascia colours carry no construction date. Interior houses, autonomous conversions and named kits keep their own treatments.
+
+**Dynamic cosmetic refurbishment (Phase B1 pilot).** Before full parcel redevelopment lands, surviving traced Dongmen rows may take a pure renderer-only cosmetic refurbishment state (`facade` or `parapet`) driven solely by city-wide completed physical shop floor (`shop` records, never calendar dates, planned uses or village ratios), ordered by frontage priority (`arcade > streetShop > interior`) so 1979 opening and stagnant cities remain untouched while 1984–1992 rows renew organically around Guanghua Building without altering footprints, storey counts, `dongmenStyle(h)` or Part 3 awning clearances. Autonomous village houses (traced settlements and generic settlement plots) likewise gain an intermediate `facade` refurbishment band driven monotonically by `scene.villages` ahead of the `rebuiltFloors` flat-roof lift, and rebuilt flat-roof traced houses add rooftop water tanks and ground-floor shutter cues within existing instanced batches.
+
+**Deferred opt-in growth.** [Dongmen redevelopment](dongmen-redevelopment.md) is parked for post-Part 5 / Chapter 4. Under that deferred proposal, only a completed private `shop_market` addition on a vetted main or side street parcel could change its shell, keeping the existing roof through proposals and construction and protecting Guanghua and its hosted frontage. Parts 3 and 5 ship strictly on surviving shells with no simulation or save changes.
+
+The [market tests](../../../apps/slice-ui/test/campaign-market.test.ts) still cover the opening, all four checkpoints, board refills and synthetic increases in village intensity. Require unchanged slots for the default rules, finish-only comparisons and surviving shops without a completed addition. With growth enabled, test the completed parcel separately and retain unchanged neighbours as controls. Keep the [village rebuilding tests](../../../apps/slice-ui/test/village-rebuilding.test.ts) independent.
+
+### Profile data
+
 Keep profiles in versioned renderer content. Implement a pure resolver beside `live-city.ts`, shared by detailed and distant drawing. No new simulation fields. The following records describe renderer inputs and outputs only.
 
 | Record | Required contents |
@@ -50,6 +64,13 @@ These are tests to run against the [evidence dossier](../../research/1984-1992-3
 | 渔民村 Yumin / 湖贝 Hubei settlements | Keep the existing low house, market edge or rental form. Test stair heads only on a compatible roof | Exclude later Yumin handshake imagery from this slice. Preserve player-built height. `phase2.district.yumin.handshake_buildings_post_1992`, `phase2.district.hubei.village_and_market` |
 | Other areas, including 福田 Futian, and uncertain boundaries | Neutral family, existing land cover and real stage | No skyline inferred from a later business centre, no early transfer of 1996 finishes. Add a coverage record before extending |
 
+### Current coverage and colour rules
+
+- Use the Luohu commercial treatment only in Area 2. Area 3 keeps the generic family. Area 7 covers several neighbourhoods. Give its planned courts a common Shangbu finish inspired by Yuanling and keep ordinary rows generic. The area alone cannot identify a Yuanling estate or a Huaqiangbei street.
+- A mixed industrial cell in Shangbu may show one illustrative ground-floor shop at a cleared door. Require completed shop activity and a commercial secondary share of at least 10%. Skip cells already given separate shop slots. Choose the lowest stable eligible plot ID before camera culling. Preserve the industrial variant, upper bays, roof and distant mass. The inventory counts the underlying shell. This is a visual interpretation of mixed use, never a dated parcel conversion.
+- Require the named site and compatible form for low Yumin houses and rebuilt Hubei rentals. The low-house reference is `phase1.housing.yumin.villas.1984_02`. Other settlements and candidate traces keep neutral finishes unless supported independently. Both distances use the same resolved traced-house colours.
+- Use subdued mineral roof finishes, including over projecting parapets. Reserve stronger colour for small features such as shop cloth and signage. Blend a quarter of the previous traced swatch into each resolved finish to keep some variation within a row.
+
 ### Period review
 
 Use these as comparison windows. They never select a city-wide palette.
@@ -62,7 +83,7 @@ Use these as comparison windows. They never select a city-wide palette.
 ## Implementation and acceptance
 
 1. **Inventory and control views.** After the [shared baseline](campaign-3d.md#shared-baseline-for-5-7a-and-7b), report counts by area, family, form, stage, supported profile and fallback reason for each save. Identify genuinely comparable ordinary shells. Add a fixed view at the same Dongmen coordinates across dates. The current opening and Guanghua close-ups differ by one cell.
-2. **Dongmen first.** Extract one row and the Guanghua exclusion as a vertical test of the resolver with simple materials. Compare main and side shops, with and without named detail, in City and Planning. Assert identical slots, picks, obstacles, hosted register and approach polygons. Keep old-town instancing intact.
+2. **Dongmen first.** Extract one row and the Guanghua exclusion as a vertical test of the resolver with simple materials. Compare main and side shops, with and without named detail, in City and Planning. For a fixed simulation state, assert identical slots, picks, obstacles, hosted register and approach polygons. Keep old-town instancing intact.
 3. **Commercial and industrial pilot.** Compare Luohu and Shangbu in the existing daylight. Include the same use and similar height in two areas, two uses within one area, and an unchanged building beside a changed one. If no matching save pair exists, use a controlled renderer fixture and label it synthetic. Do not imply local specificity without evidence.
 4. **Wall experiment.** Follow the [wall contract](campaign-3d.md#architectural-continuity-and-shader-checks). Compare simple strips and filtered walls on those identical plots. Test failure fallback, existing power cues, roof joins, slopes, rotated façades, shadow cost and the 1.5 and 2.75 px/m transitions. Keep the simple path if shading adds shimmer, breaks a budget or offers no readable improvement.
 5. **Expand by family.** Planned courts, then settlement housing, then eligible retrofit. Each addition needs a positive case, an incompatible neighbour, missing evidence and unchanged-shell tests. Keep excluded cases in the coverage report.

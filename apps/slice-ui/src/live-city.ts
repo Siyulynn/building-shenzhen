@@ -7,7 +7,7 @@ import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { sampleLine } from './road-geometry.js';
-import { inTraced, oldHouses, rebuiltFloors, type OldHouse } from './old-town.js';
+import { inTraced, oldHouses, rebuiltFloors, villageRefit, type OldHouse } from './old-town.js';
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
 import { corners, type LandmarkSite } from './landmark-sites.js';
@@ -27,6 +27,10 @@ export interface LivePlot extends FabricPlot {
   court?: true;
   /** Part of a planned group of industrial sheds. */
   sheds?: true;
+  /** Shallow street-front commercial retrofit on a surviving industrial shell (real mixed completed floor only). */
+  mixedFrontage?: 'commercial';
+  /** Intermediate cosmetic refurbishment on an autonomous village house ahead of flat-roof rebuilding. */
+  refit?: 'facade';
 }
 /** `houses` is the traced old fabric. `plots` holds growth and the generic villages elsewhere. */
 interface FabricWindow { cells: number[]; plots: LivePlot[]; houses: OldHouse[] }
@@ -76,7 +80,7 @@ function overlaps(a: Box, b: Box) {
   return !separated(a, b) && !separated(b, a);
 }
 
-function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number, ratio = 0) {
+function settlement(city: LiveCity, cell: number, origin: Pair, site: string, key: string, signal: number, ratio = 0, allowRefit = true) {
   const runs = settlementLanes(site, origin).flatMap(line => line.slice(1).map(([x, z], i) => {
     const [a, b] = line[i]!, dx = x - a, dz = z - b;
     return { centre: [(x + a) / 2, (z + b) / 2] as Pair, yaw: Math.atan2(dz, dx),
@@ -105,17 +109,19 @@ function settlement(city: LiveCity, cell: number, origin: Pair, site: string, ke
       if (progress < 0 || !dry(box)) continue;
       const roof = sample(id + ':roof');
       const old = roof < .09 ? 3 : 3 * (1 + Math.floor(3 * sample(id + ':height') ** 2.4));
-      const floors = rebuiltFloors(ratio, sample(id + ':turn'), sample(id + ':luck'));
+      const turn = sample(id + ':turn');
+      const floors = rebuiltFloors(ratio, turn, sample(id + ':luck'));
       if (floors !== undefined) {
         const height = Math.max(old, 3 * floors);
         city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')), stage: 'settled', roof: 'terrace', height,
           ...(height >= 12 ? { form: 'rental' as const } : {}) });
         continue;
       }
+      const refit = allowRefit ? villageRefit(ratio, turn) : undefined;
       city.plots.push({ ...box, cell, id, palette: Math.floor(6 * sample(id + ':paint')),
         stage: progress < .2 ? 'yard' : progress < .8 ? 'frame' : progress < 3 ? 'settled' : 'extended',
         roof: roof < .09 ? 'lean' : roof < .82 ? 'gable' : 'terrace',
-        height: old });
+        height: old, ...(refit ? { refit } : {}) });
     }
   }
 }
@@ -129,7 +135,7 @@ type Use = ShellUse;
 
 // Two offset lanes per hectare. Each bank has its own start and setbacks; the
 // outer margin leaves room to rotate the whole group without crossing a cell.
-function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, signal: number, forcedStage?: 'yard' | 'frame') {
+function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, signal: number, forcedStage?: 'yard' | 'frame', mixedFrontage?: 'commercial') {
   const [x, y] = planToWorld(cellCentrePlan(...xy), SHENZHEN.cell_m);
   const factory = use === 'industrial';
   const angle = Math.floor(sample(key + ':axis') * 2) * Math.PI / 2 + (sample(key + ':bend') - .5) * .24;
@@ -145,13 +151,13 @@ function group(city: LiveCity, cell: number, xy: XY, key: string, use: Use, sign
       const u = (i + .5) * pitch - 40 + offset;
       const v = (row < 2 ? -22 : 22) + side * (10 + sample(id + ':setback') * 2);
       raise(city, cell, id, { width, depth, centre: [x + c * u - s * v, y + s * u + c * v],
-        yaw: angle + (side > 0 ? Math.PI : 0) + (sample(id + ':turn') - .5) * .09 }, use, signal, 'plots', forcedStage);
+        yaw: angle + (side > 0 ? Math.PI : 0) + (sample(id + ':turn') - .5) * .09 }, use, signal, 'plots', forcedStage, mixedFrontage);
     }
   }
 }
 
 /** Put a building on a plot once the zone has grown enough for it. */
-function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, signal: number, layout: Layout = 'plots', forcedStage?: 'yard' | 'frame') {
+function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, signal: number, layout: Layout = 'plots', forcedStage?: 'yard' | 'frame', mixedFrontage?: 'commercial') {
   // Signals are area floor ratios or total zone m², never a per-cell
   // allocation. Stagger starts and durations even along the same bank.
   const phase = sample(id + ':start'), pace = .5 + sample(id + ':pace');
@@ -168,6 +174,7 @@ function raise(city: LiveCity, cell: number, id: string, box: Box, use: Use, sig
     palette: neutral ? 2 : Math.floor(6 * sample(layout === 'plots' ? id + ':paint' : `${cell}:${layout}:paint`)),
     ...(layout === 'court' ? { court: true as const } : {}),
     ...(layout === 'sheds' ? { sheds: true as const } : {}),
+    ...(mixedFrontage && factory ? { mixedFrontage } : {}),
   });
 }
 
@@ -208,7 +215,7 @@ function lots(xy: XY, key: string, towers: boolean): Lot[] {
 }
 
 /** Share a cell's floor between its lots, as blocks or as towers on podiums. */
-function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean, layout: Layout = 'plots') {
+function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, floor: number, towers: boolean, layout: Layout = 'plots', mixedFrontage?: 'commercial') {
   const base = use === 'commercial' ? 3 : 2, slab = floor > 80_000 ? .88 : .72;   // the densest towers get wider floors, not just more of them
   const plan = plots.map(p => {
     const width = p.width * slab, depth = p.depth * slab;
@@ -222,6 +229,7 @@ function rise(city: LiveCity, cell: number, plots: readonly Lot[], use: Use, flo
     city.plots.push({ ...box, id, cell, builtUse: use, stage: 'settled', roof: 'terrace', height, palette: Math.floor(6 * sample(id + ':paint')),
       form: towers ? 'podium' : 'block', ...(layout === 'court' && !towers ? { court: true as const } : {}),
       ...(layout === 'sheds' && !towers ? { sheds: true as const } : {}),
+      ...(mixedFrontage && use === 'industrial' ? { mixedFrontage } : {}),
       ...(towers ? { tower: { width, depth, height: height + storeys * STOREY } } : {}) });
   }
 }
@@ -266,8 +274,11 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
   return found;
 }
 
+const defaultAllowRefit = () =>
+  typeof location === 'undefined' || !location.search || new URLSearchParams(location.search).get('refit') !== 'off';
+
 /** The city on the board round `focus`, or on `only` those squares when the scenery beyond the board asks for its own (campaign-horizon.ts). */
-export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: readonly number[]): LiveCity {
+export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: readonly number[], allowRefit = defaultAllowRefit()): LiveCity {
   const { state } = scene, { grid } = state, { buildable } = slice.tick, landcover = landNow(state, slice);
   const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
   const radius = LIVE_RADIUS + 1, visible = new Set<number>();
@@ -300,8 +311,10 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
   const zoneUseByCell = new Map<number, (typeof state.zones)[number]['use']>();
   for (const z of state.zones) for (const c of cellsOfRuns(z.runs, grid)) zoneUseByCell.set(c, z.use);
   const floorByCell = new Map<number, FloorSummary>();
+  const completedShopCells = new Set<number>();
   for (const r of state.floor ?? []) {
     if (r.m2 <= 0) continue;
+    if (!r.building && r.use === 'shop') completedShopCells.add(r.cell);
     let s = floorByCell.get(r.cell);
     if (!s) { s = emptyFloorSummary(); floorByCell.set(r.cell, s); }
     addFloorRecord(s, r, zoneUseByCell.get(r.cell));
@@ -324,6 +337,9 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
       if (!use) continue;
       const forcedStage: 'yard' | 'frame' | undefined = resolved.constructionOnly
         ? (resolved.buildingM2 < 2_000 ? 'yard' : 'frame') : undefined;
+      const mixedFrontage: 'commercial' | undefined = !forcedStage && use === 'industrial'
+        && resolved.secondary === 'commercial' && resolved.secondaryShare >= .1
+        && completedShopCells.has(cell) ? 'commercial' : undefined;
       const piece = shared.has(cell) ? pieces.get(cell) : undefined;
       const key = `zone:${z.id}:${cell}`, xy = cellFromIndex(cell, grid);
       // Cells with the largest share turn first, so a zone changes over many turns instead of one.
@@ -334,22 +350,22 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
         const arms = piece.lines.map(line => sampleLine(line).map((p): Pair => [...planToWorld(p, SHENZHEN.cell_m)]));
         const half = (PAVEMENT[piece.kind] ?? PAVEMENT.street!) / 2 + 3;
         const large = dense ? frontages(cell, xy, key + ':large', use, arms, half, true) : [];
-        if (large.length) rise(city, cell, large, use, share * land(cell), towers);
+        if (large.length) rise(city, cell, large, use, share * land(cell), towers, 'plots', mixedFrontage);
         else {
           const slots = frontages(cell, xy, key, use, arms, half);
           const secCount = !forcedStage && resolved.secondary && resolved.secondaryShare >= .1 && slots.length >= 2
             ? Math.max(1, Math.min(slots.length - 1, Math.round(slots.length * resolved.secondaryShare))) : 0;
           slots.forEach(({ id, ...box }, i) =>
-            raise(city, cell, id, box, i < secCount ? resolved.secondary! : use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, 'plots', forcedStage));
+            raise(city, cell, id, box, i < secCount ? resolved.secondary! : use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, 'plots', forcedStage, secCount ? undefined : mixedFrontage));
         }
         continue;
       }
       if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
       const start = city.plots.length;
       const layout = layoutOf(z.id, xy, use);
-      if (dense) rise(city, cell, towers || layout === 'plots' ? lots(xy, key, towers) : planned(xy, key, layout, true), use, share * land(cell), towers, layout);
-      else if (layout === 'plots') group(city, cell, xy, key, use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, forcedStage);
-      else for (const { id, ...box } of planned(xy, key, layout, false)) raise(city, cell, id, box, use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, layout, forcedStage);
+      if (dense) rise(city, cell, towers || layout === 'plots' ? lots(xy, key, towers) : planned(xy, key, layout, true), use, share * land(cell), towers, layout, mixedFrontage);
+      else if (layout === 'plots') group(city, cell, xy, key, use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, forcedStage, mixedFrontage);
+      else for (const { id, ...box } of planned(xy, key, layout, false)) raise(city, cell, id, box, use, forcedStage ? Math.max(floor, resolved.buildingM2) : floor, layout, forcedStage, mixedFrontage);
       // Growth steps off the channel too, but a developed cell never looks empty because of scenery.
       const grown = city.plots.splice(start), banked = grown.filter(dry);
       city.plots.push(...(banked.length ? banked : grown));
@@ -373,7 +389,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
       const key = `site:${site.id}:${dx}:${dy}`;
       const core = site.kind === 'town' ? 1.8 : 1.3;
       settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), site.id, key,
-        core - Math.hypot(dx, dy) * .85 + floors, floors);
+        core - Math.hypot(dx, dy) * .85 + floors, floors, allowRefit);
       free.delete(cell);
     }
   }
@@ -391,12 +407,12 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
     }
     const core = cover === 'town' ? .8 : .5, floors = area === undefined ? 0 : scene.villages.get(area) ?? 0;
     settlement(city, cell, planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m), `cover-${area}`,
-      `site:cover-${area}:${cell}`, core + near * .1 + floors, floors);
+      `site:cover-${area}:${cell}`, core + near * .1 + floors, floors, allowRefit);
   }
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
   const window = new Set(city.cells);
-  city.houses = oldHouses(scene, slice, window);
+  city.houses = oldHouses(scene, slice, window, allowRefit);
   // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   // One that only reaches into the board is drawn too, whole and once.
   const directory = placeDirectory(state, slice);
