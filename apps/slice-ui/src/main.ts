@@ -37,6 +37,7 @@ import { densityQuote, groundOffers, useQuote } from './change-block.js';
 import { saleOffer } from './sell-land.js';
 import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
+import { effectiveBureaus, siteFor } from './services-view.js';
 import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, STARTER_FROM, STARTER_TO, fillCells, saleLesson, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { CITY_VIEW, PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
@@ -54,7 +55,7 @@ import {
 import { MENU } from './strings.js';
 import modernGroundUrl from '../public/city-2025/game-ground.json?url';
 import modernSaveUrl from '../public/city-2025/game-save.json?url';
-import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
+import { BUREAUS, type Bureau, type CellRuns, MAX_BUREAU_RESERVE, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass, Slice } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -1134,6 +1135,18 @@ document.addEventListener('click', (e) => {
       if (line) x = changeLine(cleared(x), line.id, { fleet });
       break;
     }
+    case 'buildHere': {
+      // bureaus.md §4: the search the bureaus use picks the cell; the order joins the queue and the map shows where
+      const order = siteFor(x, d.bureau as Bureau, Number(d.area));
+      if (!order) { ui.toast = T.noSite; break; }
+      const y = enqueue(cleared(x), order);
+      if (y.queue.length === x.queue.length) { x = y; break; }
+      x = y;
+      ui.selected = { x: order.cell[0], y: order.cell[1] };
+      ui.toast = T.autoSited;
+      locate(order.cell);
+      break;
+    }
     case 'boostAllCrews': {
       const rows = worksView(x.state, slice, x.queue);
       let next = x;
@@ -1175,6 +1188,7 @@ document.addEventListener('click', (e) => {
       // R13 B1: a sick pill opens its drawer and, when it has one, its overlay at the same time
       if (ui.decisions && unanswered(x).length) return;
       if (d.overlay) selectLayer(d.overlay as OverlayLayer);
+      if (d.area) ui.area = Number(d.area);
       ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       ui.decisions = false; ui.briefing = false;
       break;
@@ -1320,7 +1334,7 @@ document.addEventListener('input', (e) => {
   if (k === 'powerBuyKw') readout.textContent = `${num(v)} kW`;
   else if (k === 'creditDrawAmt' || k === 'repayAmt') readout.textContent = yuan(v);
   else if (k === 'autoPowerShare') readout.textContent = `${v}%`;
-  else if (k === 'autoRepayMonths') readout.textContent = `${num(v)}`;
+  else if (k === 'autoRepayMonths' || k === 'bureauReserve') readout.textContent = `${num(v)}`;
 });
 
 document.addEventListener('change', (e) => {
@@ -1386,6 +1400,14 @@ document.addEventListener('change', (e) => {
         ?? x.state.policy.autoRepay?.enabled ?? false;
       x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_repay') };
       x = enqueue(x, { type: 'set_auto_repay', enabled, reserveMonths: months });
+      break;
+    }
+    case 'bureau': case 'bureauReserve': {
+      const cur = effectiveBureaus(x), b = t.dataset.bureau as Bureau;
+      const on = t.dataset.ui === 'bureau' ? BUREAUS.filter((k) => (k === b ? t.checked : cur.on.includes(k))) : cur.on;
+      const reserveMonths = t.dataset.ui === 'bureau' ? cur.reserveMonths : Math.max(0, Math.min(MAX_BUREAU_RESERVE, Math.round(Number(t.value))));
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_bureaus') };
+      x = enqueue(x, { type: 'set_bureaus', on, reserveMonths });
       break;
     }
     case 'autoCrews': {

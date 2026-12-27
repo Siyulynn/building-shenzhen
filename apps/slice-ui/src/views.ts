@@ -15,8 +15,10 @@ import {
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, type SettlingCell, groundAt, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
   areaGrid, parkCells, holderOf, hostedCells, previewWorks, applyWorksAction, type RoadClass,
+  DEFAULT_BUREAU_RESERVE,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
+import { worstService } from './services-view.js';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
 import { groundLabel, landNow } from './land-now.js';
@@ -820,6 +822,10 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
       return cat(S.T.autoRepayTitle, a.enabled
         ? { zh: `${S.T.policyOn.zh} · ${m}${S.BADGE.months!.zh}`, en: `${S.T.policyOn.en} · ${m} ${S.BADGE.months!.en}` }
         : S.T.policyOff, ': ');
+    }
+    case 'set_bureaus': {
+      const m = a.reserveMonths ?? s.policy.bureaus?.reserveMonths ?? DEFAULT_BUREAU_RESERVE;
+      return cat(S.T.bureausTitle, a.on.length ? joinL([...a.on.map((b) => S.BUREAU[b]!), { zh: `${m}${S.BADGE.months!.zh}`, en: `${m} ${S.BADGE.months!.en}` }], ' · ') : S.T.policyOff, ': ');
     }
     case 'set_auto_crews': return cat(S.T.autoCrewsTitle, a.enabled ? S.T.policyOn : S.T.policyOff, ': ');
     case 'create_zone': {
@@ -1706,9 +1712,9 @@ export function targetsMet(s: GameState, slice: Slice): { met: number; of: numbe
 
 /** One clickable warning: what is wrong, its figures, and the drawer (with an optional overlay) that explains it. */
 export interface Bottleneck {
-  id: 'power' | 'stalled' | 'housing' | 'fiscal' | 'review' | 'idle';
+  id: 'power' | 'stalled' | 'housing' | 'services' | 'fiscal' | 'review' | 'idle';
   rank: number; label: L; value: L; detail: L;
-  drawer: DrawerId; overlay?: OverlayLayer;
+  drawer: DrawerId; overlay?: OverlayLayer; area?: number;
 }
 const grantPerMonth = (s: GameState): number => {
   const recent = s.fiscal.ledger.filter((e) => e.type === 'grant' && e.date > s.date - 3);
@@ -1778,6 +1784,12 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
     out.push({ id: 'housing', rank: 3, label: S.T.bnHousing,
       value: joinL([cat(S.T.turnedAway, raw(num(turned)), ' '), cat(S.T.vacancies, raw(num(vacancies)), ' ')], ' · '),
       detail: S.T.bnHousingHint, drawer: 'population' });
+  }
+  // bureaus.md §4: the district where the most go without a school, a clinic or a police station
+  const poor = worstService(s, slice);
+  if (poor) {
+    out.push({ id: 'services', rank: 3.5, label: S.T.bnServices, value: cat(areaName(s, poor.area), raw(num(poor.short)), ' '),
+      detail: joinL([cat(raw(num(poor.short)), S.BUREAU_SHORT[poor.bureau]!, ' ', ' '), S.T.bnServicesHint], ' · '), drawer: 'population', area: poor.area });
   }
   // 4. fiscal and political risk: commitments, the grant-free balance, illegal floors and scrutiny
   const issues: { label: L; value: string }[] = [];

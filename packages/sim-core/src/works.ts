@@ -6,7 +6,7 @@
 import { holderOf } from './neighbours.js';
 import type { FillKind } from './fill.js';
 import { addServicedLand } from './fiscal.js';
-import type { Intensity } from './enums.js';
+import type { Bureau, Intensity } from './enums.js';
 import { setLandTier } from './floor.js';
 import { allocateUtility, apartOf, roadNetwork, zoneFrontage, type Frontage, type RoadNetwork } from './network.js';
 import type { Priority } from './fiscal.js';
@@ -78,6 +78,7 @@ export interface WorksOrder {
   cofinanced?: true;                       // R9 (§5.8): an investor pays: rate 0, no forex, no maintenance
   pace?: Exclude<WorksPace, 'normal'>;     // R9 (§5.6): absent = normal
   paceBase?: { units: number; spent: number };   // R9: units done and spent when the pace last changed; later units at its rate
+  bureau?: Bureau;                         // bureaus.md: ordered by a city bureau; absent = by the player, a card or an investor
   crew?: number;                           // R11.2/R13 B2 (§5.6): a flat monthly cap; absent = the per-cell/per-front default
 }
 /** R9 (§5.6): a works order's pace, the money-for-time lever. */

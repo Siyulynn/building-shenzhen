@@ -90,3 +90,10 @@ export const NEEDS = ['work', 'housing', 'school', 'health', 'leisure', 'culture
 export type NeedKind = (typeof NEEDS)[number];
 export const SERVICE_NEEDS = ['school', 'health', 'leisure', 'culture', 'safety'] as const;
 export type ServiceNeed = (typeof SERVICE_NEEDS)[number];
+
+/** bureaus.md: the city bureaus that may order everyday public buildings by themselves, and how many months of bills they leave. */
+export const BUREAUS = ['education', 'health', 'police'] as const;
+export type Bureau = (typeof BUREAUS)[number];
+export interface BureauPolicy { on: Bureau[]; reserveMonths: number }
+export const MAX_BUREAU_RESERVE = 24;
+export const DEFAULT_BUREAU_RESERVE = 3;

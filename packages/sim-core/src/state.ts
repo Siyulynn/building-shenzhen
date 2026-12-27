@@ -16,6 +16,7 @@ import type { PowerState } from './power.js';
 import type { Modifier } from './modifiers.js';
 import { cloneTraffic, type TrafficState } from './traffic-state.js';
 import { cloneBuses, type BusState } from './buses.js';
+import type { Bureau, BureauPolicy } from './enums.js';
 import { cloneOrder, type CellWork, type WorksPace, type PlacedStructure, type StructureKind, type WorksOrder } from './works.js';
 
 export interface LocalizedString { zh: string; en: string }
@@ -124,6 +125,7 @@ export interface PolicyLevers {
   importQuota?: ImportQuota;              // R10d (§5.13): absent = balanced, so older saves need no migration
   autoPower?: AutoPowerPolicy;            // Track 3: standing policy to auto-buy imported power up to budget share
   autoRepay?: AutoRepayPolicy;            // Track 3: standing policy to auto-repay loans above reserve buffer
+  bureaus?: BureauPolicy;                 // bureaus.md: which bureaus order their own everyday buildings, and the reserve they leave
   autoCrews?: boolean;                    // Track 3: standing policy to assign idle pool crews to active works
 }
 
@@ -214,6 +216,7 @@ export type PlayerAction =
   | { type: 'set_auto_power'; enabled: boolean; maxBudgetShare?: number }
   | { type: 'set_auto_repay'; enabled: boolean; reserveMonths?: number }
   | { type: 'set_auto_crews'; enabled: boolean }
+  | { type: 'set_bureaus'; on: Bureau[]; reserveMonths?: number }
   | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
   | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
   // zoning-and-redevelopment §4.3: a new plan for a block, or for the part named in `runs`; `convert` pays its factories to move
@@ -622,6 +625,7 @@ export function cloneState(s: GameState): GameState {
     policy: {
       ...s.policy,
       ...(s.policy.autoPower ? { autoPower: { ...s.policy.autoPower } } : {}),
+      ...(s.policy.bureaus ? { bureaus: { on: [...s.policy.bureaus.on], reserveMonths: s.policy.bureaus.reserveMonths } } : {}),
       ...(s.policy.autoRepay ? { autoRepay: { ...s.policy.autoRepay } } : {}),
     },
     zones: s.zones.map((z) => ({ ...z, runs: z.runs.map((r) => [...r] as CellRuns[number]), name: { ...z.name } })),

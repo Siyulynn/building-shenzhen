@@ -334,6 +334,13 @@ works:                                   # R2 municipal works orders (buildings-
     police_station: { units: 200, yuan: 400000, capacity: 50000, staff: 40, service_per_place_month: 0.04, hosted: true }
 
 
+# bureaus.md: how the education, health and police bureaus order by themselves. Design choices, not history
+bureaus:
+  cover: 0.9                             # a district below this share of what it asks for gets another building
+  wanted: 0.4                            # and only where a new one would fill this share of its places
+  income_share: 0.12                     # what all bureaus together may order in twelve months, of the last year's income
+  at_once: 3                             # under way at once, each bureau, the player's own included
+
 # R8d (phase1-slice §5.12): freight through the gateways (content/slice/gateways.yaml). Placeholders (design_note): no
 # number here is a historical volume. Exports are tonnes per yuan of a firm's exports; inputs come from Hong Kong at
 # input_ratio of the export tonnes; materials come from the mainland by rail, per crew unit at work.

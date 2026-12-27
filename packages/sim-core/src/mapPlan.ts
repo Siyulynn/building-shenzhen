@@ -23,7 +23,7 @@ import { landQuote, lotRuns, suggestLot } from './land-sale.js';
 import { bridgeAt } from './fill.js';
 import { coverFactors, landCoverAt } from './landcover.js';
 import { railwayCells } from './sites.js';
-import { catchment, facilityGain, needOf, travelDistances, type Catchment } from './needs.js';
+import { catchment, facilityGain, needOf, travelDistances, type Catchment, type Host } from './needs.js';
 import { reachAt, sameService, serviceWays, type ByArea, type ServiceWays } from './service-reach.js';
 import { openingProtectedCells } from './landmarks.js';
 import { importedKw, powerImportMaxKw, powerPool } from './power.js';
@@ -384,27 +384,30 @@ const SCHOOL_WANTED = 0.4;
 /** Homes within this many cells count towards a site. */
 const HOMES_NEAR = 4;
 /** What a plan knows of who goes without. What it has ordered, in `sites` and on earlier turns, counts as standing. */
-interface Shortfall { ways: ServiceWays | undefined; far(need: ServiceNeed): Map<number, ByArea>; short(facility: FacilityType): Catchment['short']; sites: { facility: string; cell: number }[] }
-function shortfall(s: GameState, tick: TickContent, p: SliceParams): Shortfall {
-  const ways = serviceWays(s, p, tick.network), far = new Map<string, Map<number, ByArea>>(), short = new Map<string, Catchment['short']>();
+export interface Shortfall { ways: ServiceWays | undefined; far(need: ServiceNeed): Map<number, ByArea>; cover(facility: FacilityType): Catchment; coming(facility: FacilityType): Host[]; short(facility: FacilityType): Catchment['short']; sites: { facility: string; cell: number }[] }
+export function shortfall(s: GameState, tick: TickContent, p: SliceParams): Shortfall {
+  const ways = serviceWays(s, p, tick.network), far = new Map<string, Map<number, ByArea>>(), covers = new Map<string, Catchment>();
   const sites = s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement?.facility ? [{ facility: o.placement.facility, cell: o.placement.cell }] : []));
   const farFor = (need: ServiceNeed) => {
     const trip = need === 'school' ? 'school' : 'leisure';
     if (!far.has(trip)) far.set(trip, travelDistances(s, p, tick.network, trip));
     return far.get(trip)!;
   };
-  return { ways, far: farFor, sites, short: (facility) => {
-    const need = needOf(facility), coming = sites.filter((x) => sameService(x.facility, facility)), key = `${need}:${coming.length}`;
-    if (!short.has(key)) short.set(key, catchment(s, p, need, farFor(need), ways, coming.map((x) => ({ area: ways!.areaOf(x.cell)!, n: p.works!.facilities[x.facility]!.capacity, cell: x.cell, type: x.facility as FacilityType }))).short);
-    return short.get(key)!;
-  } };
+  const coming = (facility: FacilityType): Host[] => sites.filter((x) => ways && sameService(x.facility as FacilityType, facility))
+    .map((x) => ({ area: ways!.areaOf(x.cell)!, n: p.works!.facilities[x.facility]!.capacity, cell: x.cell, type: x.facility as FacilityType }));
+  const cover = (facility: FacilityType): Catchment => {
+    const need = needOf(facility), more = coming(facility), key = `${need}:${more.length}`;
+    if (!covers.has(key)) covers.set(key, catchment(s, p, need, farFor(need), ways, more));
+    return covers.get(key)!;
+  };
+  return { ways, far: farFor, sites, coming, cover, short: (facility) => cover(facility).short };
 }
 /**
  * needs-and-mood §7: where a plan puts a public building. One with a reach goes where the most people who go without
  * would come, far from the next one that serves them. Any other goes away from the others of its type first, then away
  * from any other, then among the most homes (housing zones and the villages' ground). Never a row of the same thing.
  */
-function publicSite(s: GameState, tick: TickContent, p: SliceParams, gaps: Shortfall, facility: string, zoneCells: ReadonlySet<number>, used: ReadonlySet<number>,
+export function publicSite(s: GameState, tick: TickContent, p: SliceParams, gaps: Shortfall, facility: string, zoneCells: ReadonlySet<number>, used: ReadonlySet<number>,
   least = ANY_TYPE_APART): [number, number] | undefined {
   const w = s.grid.width;
   const steps = (a: number, b: number) => Math.abs((a % w) - (b % w)) + Math.abs(Math.floor(a / w) - Math.floor(b / w));

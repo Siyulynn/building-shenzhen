@@ -58,6 +58,7 @@ export * from './service-reach.js';
 export * from './traffic.js';
 export * from './buses.js';
 export * from './mapPlan.js';
+export * from './bureaus.js';
 export * from './designPlan.js';
 export * from './pilot/contract.js';
 export * from './pilot/session.js';

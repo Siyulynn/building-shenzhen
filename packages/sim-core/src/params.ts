@@ -22,6 +22,8 @@ export interface SliceParams {
   households?: HouseholdParams;
   /** needs-and-mood.md §5, §6. Absent = no group is judged. */
   needs?: NeedsParams;
+  /** bureaus.md: a bureau builds while a district's cover is under `cover`, where a new building fills `wanted` of its places, at most `at_once` under way, and all bureaus together for `income_share` of the last year's income. */
+  bureaus?: { cover: number; wanted: number; at_once: number; income_share: number };
   living?: LivingParams;
   /** needs-and-mood §17: what people's lives change in the city; needs `living` and `needs`. Absent = shown only. */
   feedback?: FeedbackParams;
@@ -665,6 +667,12 @@ export function validateParams(raw: unknown): SliceParams {
       }
     }
     for (const k of fam.pull_sectors) if (!(SECTORS as readonly string[]).includes(k)) throw new Error(`params: households.families.pull_sectors names ${k}`);
+  }
+  if (p.bureaus) {
+    const B = p.bureaus;
+    if (!(B.cover > 0 && B.cover <= 1 && B.wanted > 0 && B.wanted <= 1 && Number.isInteger(B.at_once) && B.at_once >= 1 && B.income_share > 0 && B.income_share <= 1)) {
+      throw new Error('params: bureaus needs cover, wanted and income_share in (0, 1] and a whole at_once >= 1');
+    }
   }
   const N = p.needs;
   if (N) {

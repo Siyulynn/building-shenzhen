@@ -9,12 +9,14 @@ import {
   landMarket, suggestLot, statePosts, type GameState, type LandMarket,
   type Intensity, type Slice, type StartSite,
   holderOf,
+  BUREAU_BUILDS, MAX_BUREAU_RESERVE,
 } from '@sz/sim-core';
 import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './charts.js';
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import { renderComparison } from './comparison.js';
 import { FACILITY_MARK } from './facility-marks.js';
+import { bureauBudget, bureauOrders, effectiveBureaus, serviceRows } from './services-view.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type GesturePreview, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
@@ -442,7 +444,7 @@ export function renderUnlocks(v: View): string {
 /** R13 B1: the persistent, prioritized city bottleneck strip. At most four pills, each opening its drawer (and overlay). */
 export function renderBottlenecks(v: View): string {
   const t = tx(v.lang), list = bottlenecks(v.x.state, v.slice);
-  const pills = list.map((b) => `<button class="bn ${b.id}" data-act="bottleneck" data-drawer="${b.drawer}"
+  const pills = list.map((b) => `<button class="bn ${b.id}" data-act="bottleneck" data-drawer="${b.drawer}"${b.area !== undefined ? ` data-area="${b.area}"` : ''}
       ${b.overlay ? `data-overlay="${b.overlay}"` : ''} title="${esc(t(b.detail))}" aria-label="${esc(`${t(b.label)}: ${t(b.value)}`)}">
       <b>${t(b.label)}</b><span>${t(b.value)}</span><small>${t(b.detail)}</small></button>`).join('');
   return `<div class="bottlenecks" role="group" aria-label="${esc(t(S.T.cityBottlenecks))}">
@@ -1177,6 +1179,8 @@ export function renderBriefing(v: View): string {
     return `<div${q.status === 'sold' ? '' : ' class="down"'}>${at}${q.status === 'sold' ? `<b>${yuan(q.yuan)}</b> ${t(S.SALE_MODE[q.mode]!)}${q.mode === 'auction' ? `${zh ? '，' : ', '}${num(q.bidders ?? 0)}${zh ? '' : ' '}${t(S.SALE.bidders)}` : ''}${zh ? '，' : ', '}${t(S.SALE.to)}${zh ? '是' : ' '}${t(S.BUYER[q.buyer!]!)}${zh ? '。' : '.'}` : t(S.SALE.nobody)}</div>`;
   }).join('');
   const sold = sales ? `<h3>${t(S.SALE.results)}</h3>${sales}` : '';
+  const byBureaus = bureauOrders(s, x.lastTurnStart).map((o) => `<div>${t(S.BUREAU[o.bureau]!)}${colon(v.lang)}${t(areaName(s, o.area))} · ${t(S.FACILITY[BUREAU_BUILDS[o.bureau]]!)} ×${num(o.count)} · ${yuan(o.yuan)}</div>`).join('');
+  const bureaus = byBureaus ? `<h3>${t(S.T.bureausOrdered)}</h3>${byBureaus}` : '';
   const beat = slice.tick.events.find((e) => e.id === 'event.first_processing_contract');
   const due = beat && 'prologueTurn' in beat.trigger && s.turn === beat.trigger.prologueTurn
     && !s.events.fired.some((f) => f.id === beat.id);
@@ -1196,7 +1200,7 @@ export function renderBriefing(v: View): string {
   }).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body">${warning}${failed}${reviewPace}${chapterPage(v)}${sold}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <div class="modal-body">${warning}${failed}${reviewPace}${chapterPage(v)}${sold}${bureaus}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${countUnit(held.cells, S.T.cellsHeld, v.lang)}`)}</div>`
@@ -1482,6 +1486,26 @@ function effectsBlock(v: View): string {
     ${tr(S.T.moodLoss, `${lost > 0 ? '−' : ''}${pct(lost)}`)}</table><div class="muted">${t(S.T.effectsHint)}</div>`;
 }
 
+/** bureaus.md §4: what the district goes without, a button that finds a place and orders one, and the bureaus' switches. */
+function servicesBlock(v: View): string {
+  const t = tx(v.lang), { x } = v, area = v.ui.area!, p = v.slice.params, rows = serviceRows(x, area), W = cityWorks(x.state, v.slice);
+  if (!rows.length || !W || !p.bureaus) return '';
+  const lock = gateLock(x.state, v.slice, 'structure.facility'), zh = v.lang === 'zh', gap = zh ? '' : ' ';
+  const body = rows.map((r) => `<tr><td>${t(S.FACILITY[r.facility]!)}</td><td class="n">${r.short >= 1 ? `<span class="${r.worthOne ? 'down' : 'muted'}">${num(r.short)}${gap}${t(S.BUREAU_SHORT[r.bureau]!)}</span>` : t(S.T.servicesFine)}${
+    r.coming ? ` · ${num(r.coming)}${gap}${t(S.T.servicesComing)}` : ''}${r.short >= 1 && !r.worthOne ? ` · ${t(S.T.servicesNear)}` : ''}</td></tr>`).join('');
+  const buttons = lock ? `<div class="muted">${t(lock)}</div>` : rows.filter((r) => r.worthOne).map((r) =>
+    `<button data-act="buildHere" data-bureau="${r.bureau}" data-area="${area}" ${off(v)}>${t(S.T.buildHere)}${gap}${zh ? t(S.FACILITY[r.facility]!) : t(S.FACILITY[r.facility]!).toLowerCase()} · ${yuan(W.facilities[r.facility]!.yuan)}</button>`).join('');
+  const b = effectiveBureaus(x);
+  return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${buttons ? `<div class="opts">${buttons}</div>` : ''}
+    <div class="auto-box"><div class="auto-head"><b>${t(S.T.bureausTitle)}</b></div>
+      ${rows.map((r) => `<label class="auto-toggle"><input type="checkbox" data-ui="bureau" data-bureau="${r.bureau}" ${b.on.includes(r.bureau) ? 'checked' : ''} ${off(v)}> ${t(S.BUREAU[r.bureau]!)}${zh ? '：' : ': '}${t(S.FACILITY[r.facility]!)}</label>`).join('')}
+      <div class="slider-row"><span>${t(S.T.bureausReserve)}</span>
+        <input type="range" data-ui="bureauReserve" min="0" max="${MAX_BUREAU_RESERVE}" step="1" value="${b.reserveMonths}" ${off(v)}>
+        <span class="slider-val" data-live="bureauReserve">${num(b.reserveMonths)}</span></div>
+      <div>${t(S.T.bureausKept)}${colon(v.lang)}<b>${yuan(b.reserveMonths * (x.state.history.obligationsDue.at(-1) ?? 0))}</b> · ${t(S.T.bureausNow)}${colon(v.lang)}<b>${yuan(bureauBudget(x))}</b></div>
+      <div class="hint">${t(S.T.bureausHint).replace('{share}', `${Math.round(p.bureaus.income_share * 100)}%`)}</div></div>`;
+}
+
 function drawerPopulation(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state;
   const a = areaView(s, v.ui.area);
@@ -1512,7 +1536,7 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
       ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>`;
   const commuteHtml = commuteBlock(v);
-  return `${pickArea}${popChart}
+  return `${pickArea}${servicesBlock(v)}${popChart}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
     ${living ? `<h2>${t(S.T.livingTitle)}</h2>${living.length ? `<table class="multi"><tr><td></td><td class="n">${t(S.T.livingNow)}</td><td class="n">${t(S.T.livingExpects)}</td></tr>${living.map((m) =>
