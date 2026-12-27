@@ -69,7 +69,8 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                       toggleCheck=args.toggle_check,
                                       **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
-            config['daylight'] = data.pop('daylight')
+            # Kept out of config so two light treatments can be compared.
+            report['daylight'] = data.pop('daylight')
             if errors:
                 raise RuntimeError(errors)
             path = out / (name + '.png')
