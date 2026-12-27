@@ -1,6 +1,7 @@
 # The annual reviews (docs/design/systems/phase1-slice.md §5.8; leadership §3, §4.3). The k-th entry is the k-th
 # December review of the run: no year is read. Each indicator scores clamp((value − floor) ÷ (target − floor), 0, 1);
 # when floor > target, lower is better. Every floor, target and weight is a placeholder design guess (design_note).
+# services_met (needs-and-mood.md §19): how much of what the city's families expect of schools and clinics they get.
 # Indicators: exports_usd and forex_earned_usd (the last 12 months), foreign_firm_jobs (posted now by firms of
 # foreign or Hong Kong origin), projects_completed (R13 B4: finished projects count one; an unfinished live project or
 # works order counts the share of its budget paid in the last 12 months), order_check (the visible illegal-floor share).
@@ -69,6 +70,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.12 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 1, floor: 0.2, target: 0.7 }
   claims: []
 
 - id: review.7
@@ -80,6 +82,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 1, floor: 0.2, target: 0.7 }
   claims: []
 
 - id: review.8
@@ -91,6 +94,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 2, floor: 0.6, target: 0.95 }
   claims: []
 
 - id: review.9
@@ -102,6 +106,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 2, floor: 0.6, target: 0.95 }
   claims: []
 
 # chapters.md §10: the third chapter's reviews, 1988 to 1991, score coverage in place of forex earned. The thresholds are design guesses.
@@ -115,6 +120,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 2, floor: 0.6, target: 0.95 }
   claims: []
 
 - id: review.11
@@ -126,6 +132,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 2, floor: 0.6, target: 0.95 }
   claims: []
 
 - id: review.12
@@ -137,6 +144,7 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 2, floor: 0.6, target: 0.95 }
   claims: []
 
 - id: review.13
@@ -148,4 +156,5 @@
     - { indicator: projects_completed, weight: 1, floor: 0, target: 4 }
     - { indicator: order_check, weight: 1.5, floor: 0.5, target: 0.15 }
     - { indicator: city_mood, weight: 1, floor: 0.4, target: 0.7 }
+    - { indicator: services_met, weight: 2, floor: 0.6, target: 0.95 }
   claims: []

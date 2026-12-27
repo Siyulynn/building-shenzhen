@@ -5,7 +5,7 @@
 import { FAMILY_KINDS, FLAT_KINDS, SECTORS, type FlatKind, type PopKind } from './enums.js';
 import type { SliceParams } from './params.js';
 import { reachClasses } from './reach.js';
-import { unhappiness, unhappinessOf } from './feedback.js';
+import { servicesShort, servicesShortOf, unhappiness, unhappinessOf } from './feedback.js';
 import { countLeft } from './rehousing.js';
 import { largestRemainder, stochRound } from './round.js';
 import type { StartNetwork } from './sites.js';
@@ -120,6 +120,13 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
       countLeft(s, g.area, 'leftUnhappy', off, p);
       flow(g, 0, off, 'unhappy');
     }
+    // and some of those whose schools and clinics fall short of what they expect (§19)
+    const lacking = p.feedback?.services ? servicesShort(g, p) : 0;
+    if (lacking > 0) {
+      const off = leave(s, g, stochRound(g.size * p.feedback!.services!.family_exit * lacking, ctx.rng), p);
+      countLeft(s, g.area, 'leftServices', off, p);
+      flow(g, 0, off, 'services');
+    }
     const force = labourForce(g, p), idle = Math.max(0, force - SECTORS.reduce((n, sec) => n + g.employed[sec], 0));
     if (idle === 0) continue;
     const gone = leave(s, g, stochRound((g.size * F.unemployment_push * idle) / force, ctx.rng), p);
@@ -161,7 +168,7 @@ function families(ctx: TickContext, p: SliceParams, network?: StartNetwork): voi
       if (n > 0) s.housing.find((m) => m.area === members[i])!.waiting = n;
     });
     // §17: word gets round when families here are unhappy
-    const welcome = p.feedback ? Math.max(0, 1 - p.feedback.mood.family_arrival * unhappinessOf(s, p, FLAT_KINDS, members)) : 1;
+    const welcome = p.feedback ? Math.max(0, 1 - p.feedback.mood.family_arrival * unhappinessOf(s, p, FLAT_KINDS, members) - (p.feedback.services?.family_arrival ?? 0) * servicesShortOf(s, p, members)) : 1;
     const coming = Math.min(room, stochRound(total * F.arrival_response * welcome, ctx.rng));
     const byKind = largestRemainder(coming, FLAT_KINDS.map((k) => wanted[k]));
     FLAT_KINDS.forEach((kind, ki) => {

@@ -3,6 +3,7 @@
  * fiscal §6.8, §6.9). The climate runs in tick step 12 (stability), the fall and the review in step 14 (reviews).
  * Both run only with the events content; the review needs content/slice/targets.yaml too.
  */
+import { servicesMet } from '../feedback.js';
 import { isForeignOwnership } from '../enums.js';
 import { quotaParams, type SliceParams } from '../params.js';
 import { liveProject } from '../fiscal.js';
@@ -12,7 +13,7 @@ import { FAILURE_CARD, RECALL_CARD } from '../events.js';
 import { illegalShare, shedScrutiny, villageM2 } from './common.js';
 import { modifierFactor } from '../modifiers.js';
 
-export const REVIEW_INDICATORS = ['exports_usd', 'forex_earned_usd', 'foreign_firm_jobs', 'projects_completed', 'order_check', 'city_mood', 'recurring_coverage'] as const;
+export const REVIEW_INDICATORS = ['exports_usd', 'forex_earned_usd', 'foreign_firm_jobs', 'projects_completed', 'order_check', 'city_mood', 'recurring_coverage', 'services_met'] as const;
 export type ReviewIndicator = (typeof REVIEW_INDICATORS)[number];
 export const REVIEW_CARD = 'review.annual';
 
@@ -103,6 +104,7 @@ export function indicatorValue(s: GameState, p: SliceParams, k: ReviewIndicator)
     for (const g of s.pops) { n += g.present; sum += g.present * g.mood; }
     return n > 0 ? sum / n : 0.5;
   }
+  if (k === 'services_met') return servicesMet(s, p);
   return visibleIllegalShare(s, p);
 }
 

@@ -173,6 +173,8 @@ export interface FeedbackParams {
   spending: { opening_share: number; local_share: number };
   migration: { weight: number; half_gain: number };
   mood: { neutral: number; family_arrival: number; family_exit: number; quit: number; output_loss: number };
+  /** needs-and-mood.md §19: the school and clinic scores families expect, from `from` at living level `from_level` up to `to`; the weight of schools in it; and the share who leave, or don't come, when all of it is missing. */
+  services?: { expect: { from_level: number; to_level: number; from: number; to: number }; school: number; family_exit: number; family_arrival: number };
 }
 /** One dated year of building prices, as a multiple of the year before. */
 export interface BuildYear { from: YM; building: number }
@@ -749,6 +751,10 @@ export function validateParams(raw: unknown): SliceParams {
     if (!(FB.migration.weight >= 0 && FB.migration.half_gain > 0)) throw new Error('params: feedback.migration needs weight >= 0 and half_gain > 0');
     if (!(md.neutral > 0 && md.neutral <= 1) || ![md.family_arrival, md.family_exit, md.output_loss].every((x) => x >= 0 && x <= 1) || !(md.quit >= 0)) {
       throw new Error('params: feedback.mood needs neutral in (0, 1], shares in [0, 1] and quit >= 0');
+    }
+    const V = FB.services;
+    if (V && !(V.expect.to_level > V.expect.from_level && [V.expect.from, V.expect.to, V.school, V.family_exit].every((x) => x >= 0 && x <= 1) && V.family_arrival >= 0)) {
+      throw new Error('params: feedback.services needs to_level above from_level, shares in [0, 1] and family_arrival >= 0');
     }
   }
   const LV = p.living;

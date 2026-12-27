@@ -110,6 +110,11 @@ feedback:                                # needs-and-mood.md §17: what people's
     family_exit: 0.05                    # share of such families who leave in a month
     quit: 3                              # such workers quit this many more times as often
     output_loss: 0.4                     # and this share of a factory's output is lost
+  services:                              # needs-and-mood.md §19: families expect better schools and clinics as they get richer. Guesses, fitted to the scripted run
+    expect: { from_level: 8, to_level: 11.5, from: 0.25, to: 0.85 }   # the need score they expect at two living levels
+    school: 0.65                         # how much of it is about schools; the rest is clinics
+    family_exit: 0.05                    # share of families who leave in a month when all of it is missing
+    family_arrival: 1.5                  # how fast it puts off newcomers: all of them once two thirds is missing
 
 migration:
   inland_wage: 45                        # the reference wage migrants compare with

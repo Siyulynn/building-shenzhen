@@ -332,3 +332,25 @@ A block for families can come with its own school and clinic, so the player zone
 **What the record says.** The city's December 1990 government report asks for schools, nurseries and shops to be completed together with housing ([gazette](https://www.sz.gov.cn/zfgb/1900/gb12/content/post_10034189.html)). The 1994 rules for residential areas make developers pay 2% of an estate's construction cost into a public facilities fund ([gazette](https://www.sz.gov.cn/zfgb/1994/gb56/content/post_10060172.html)); that fund is not for schools in particular. Neither says who paid for an estate's school in the 1980s, so builders paying for it is a design choice.
 
 **State.** `Zone.services` holds the switch, the fund in yuan and the plots; an order it pays for has `estate`, the price. Both are optional, so older saves load unchanged.
+
+## 19. When schools and clinics fall short
+
+Before this, a city that cut 30% of its staff for the whole run lost school places and almost nothing else: mood mixes school and health with work and housing, so it moved from 0.57 to 0.55. Parameters are in `feedback.services`; all are guesses, fitted so that the scripted run keeps its size.
+
+1. **What families expect** grows with their living level (§14): a need score of 0.25 for schools and clinics up to level 8, rising to 0.85 at level 11.5. Poor families of the early years put up with crowded schools; richer ones do not. Only families in flats judge by it. Migrants bring no children, and villagers stay where they are.
+2. **What falls short** is expected score less real score, 65% for schools and 35% for clinics.
+3. **What follows.** Up to 5% of families leave in a month when all of it is missing, and fewer waiting families come (`family_arrival`). This is on top of low mood (§17).
+4. **The reviews** from the sixth on have a `services_met` line: the share of the expectation that is met, across the city's families. It weighs 1 in the first two of them, on a mild scale, and 2 after that, out of about 9.
+
+**What it does** (seed 1, end of 1991; "together" means bureaus on and family blocks bringing their own schools):
+
+| | Families | Families who left over it | Expectation met | Last review |
+|---|---:|---:|---:|---:|
+| Historical script, usual staff | 195,000 | 73,000 | 90% | 0.86 |
+| Historical script, 70% staff | 182,000 | 152,000 | 76% | 0.76 |
+| Together, usual staff | 188,000 | 16,000 | 95% | 0.90 |
+| Together, 70% staff | 183,000 | 58,000 | 82% | 0.83 |
+
+A city that builds no school or clinic at all is recalled in 1986, as it was before.
+
+**What it does not do.** The city's total size hardly changes, because jobs draw migrants whatever the schools are like, and flats that empty fill again. Money left over by a cut stays in the treasury. We tried making state organisations stay away too: it cost the historical run a tenth of its families and told the two cities apart no better.
