@@ -1019,13 +1019,14 @@ type DeficitOption = 'borrow_short' | 'use_land_money' | 'austerity';
 - **The preview:** gains cash, retained tax and new obligations, and stays pure.
 - **Determinism:** save, load and continue, and replay, with projects, contracts, loans and the deficit card. Input not changed.
 
-**Standing orders** (2026-12-26). Three optional fields of `PolicyLevers` let the city repeat a chore each month. All are off until the player turns them on, and an older save has none of them.
+**Standing orders** (2026-12-26). Four optional fields of `PolicyLevers` let the city repeat a chore each month. All are off until the player turns them on, and an older save has none of them.
 
 | Order | Field | What it does each month |
 |---|---|---|
 | `set_auto_power` | `autoPower { enabled, maxBudgetShare }` | After the month's bills, buys imported power for the shortfall, counting power on order. Steps of 500 kW, or 100 kW when the budget allows less. Stops at the line's limit, or when the power bill reaches its share (0.01 to 0.80) of average revenue. Behind the `power.buy` gate |
 | `set_auto_repay` | `autoRepay { enabled, reserveMonths }` | Repays the dearest loans from project money above that many months (1 to 36) of bills due |
 | `set_auto_crews` | `autoCrews` | After every job has had its normal share, gives idle crews to works orders, up to three more times their cap. A power station gets none: it keeps its own schedule |
+| `set_bureaus` | `bureaus { on, reserveMonths }` | Once a quarter, the bureaus switched on order schools, clinics and police stations where they are most missed ([bureaus](bureaus.md)) |
 
 The drawers quote what the month end will do, so a purchase already queued this turn counts. "Boost all" skips orders that are paused, have no road, or keep their own schedule.
 

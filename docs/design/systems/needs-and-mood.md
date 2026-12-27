@@ -151,6 +151,8 @@ Lizhi Park, when set aside, feeds leisure. **Merchants already meet much of the 
 
 **The university** (step 9) is an optional decision. It costs millions to build and a heavy monthly bill. It draws skilled people as soon as it opens, and after four years its graduates join `skilled`. More of them stay in a city with good jobs and high skilled mood. It never opens by date in code: a card with cited claims offers it.
 
+Schools, clinics and police stations can also be ordered by the city's bureaus, or with one click in a district that lacks them: [bureaus](bureaus.md).
+
 ## 8. What the player sees
 
 - **Population panel:** adults, pupils and small children (step 1); one mood word and the worst need (step 3).

@@ -131,6 +131,10 @@ export const GDP_SECTOR: Readonly<Record<string, L>> = {
 export const MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = {
   low: l('低落', 'low'), mid: l('一般', 'fair'), high: l('稳定', 'steady'),
 };
+/** bureaus.md: the three bureaus that may build by themselves, and what each builds. */
+export const BUREAU: Readonly<Record<string, L>> = { education: l('教育局', 'Education Bureau'), health: l('卫生局', 'Health Bureau'), police: l('公安局', 'Public Security Bureau') };
+export const BUREAU_SHORT: Readonly<Record<string, L>> = { education: l('名学生没有学位', 'pupils without a place'), health: l('人看不上病', 'people without a clinic'),
+  police: l('人没有派出所照看', 'people no police station covers') };
 /** needs-and-mood §6, §8: a group's mood in one word, and the needs. */
 export const PEOPLE_MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = { low: l('不满', 'Unhappy'), mid: l('凑合', 'Getting by'), high: l('满意', 'Content') };
 /** needs-and-mood §14: what the living scale's bands are called, by the level each starts at. */
@@ -1134,6 +1138,17 @@ export const T = {
   autoCrewsToggle: l('空闲施工队自动投入在建工单', 'Auto-assign idle pool crews to active works'),
   autoCrewsHint: l('优先保障正常施工与民间建设，再将富余施工力量自动分配给在建工单（最高 4 倍）。',
     'Normal works and private builds take their share first; any leftover pool crews boost active works orders (up to 4×).'),
+  servicesTitle: l('学校、诊所与派出所', 'Schools, clinics and police'),
+  servicesFine: l('够用', 'Enough'), servicesComing: l('在建', 'on the way'), servicesNear: l('缺口还不够再建一座', 'too few to fill another'),
+  buildHere: l('在这里建一座', 'Build one here:'),
+  autoSited: l('已选址并排队', 'Placed and queued'), noSite: l('本片区没有空地或合适的街坊可建', 'No free place for it in this district: add a road or clear some land'),
+  bureausTitle: l('各局自动建设', 'Bureaus that build for you'),
+  bureausReserve: l('保留几个月的经常性支出', 'Money to leave alone (months of bills)'),
+  bureausKept: l('留着不动', 'Left alone'), bureausNow: l('各局现在可用', 'Bureaus may order for'),
+  bureausHint: l('打开后，每季度第一个月，各局在最缺的地方自动建学校、诊所或派出所，价钱和工资跟你自己建一样。各局一年合计最多用去上年收入的 {share}，从不借钱。医院、公园和文化设施仍由你决定。',
+    'Once switched on, each builds schools, clinics or police stations where the most people go without, in the first month of every quarter, at the same price and pay as your own. Together they order for at most {share} of a year’s income and never borrow. Hospitals, parks and culture stay yours to decide.'),
+  bureausOrdered: l('各局开工', 'Started by the bureaus'),
+  bnServices: l('公共服务不足', 'Services short'), bnServicesHint: l('打开人口面板，一键选址建设', 'Open the Population drawer to build one in a click'),
   boostAllCrews: l('一键拉满在建人力', 'Boost all active orders'),
   boostAllQueued: l('已为在建工单排队调增人力', 'Queued max crews for active orders'),
   busMatchDemand: l('按客流配车', 'Match demand'),

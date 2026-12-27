@@ -233,13 +233,14 @@ export function catchment(s: GameState, p: SliceParams, need: ServiceNeed, dista
  * where it would stand; without one, or for a type with no reach, anywhere in the area is the same.
  */
 export function facilityGain(s: GameState, p: SliceParams, facility: string, area: number, network?: StartNetwork, cell?: number,
-  far?: ReadonlyMap<number, ByArea>, ways = cell === undefined ? undefined : serviceWays(s, p, network)): { need: ServiceNeed; people: number } | undefined {
+  far?: ReadonlyMap<number, ByArea>, ways = cell === undefined ? undefined : serviceWays(s, p, network),
+  coming: readonly Host[] = []): { need: ServiceNeed; people: number } | undefined {
   const type = facility as FacilityType, stock = FACILITY_STOCK[type], spec = p.works?.facilities[facility];
   if (!p.needs || !s.needs || !stock || !spec || !playableIds(s).includes(area)) return undefined;
   const need = needOf(type), distances = far ?? travelDistances(s, p, network, TRIP_FOR(need));
   const served = (extra: readonly Host[] = []) => [...catchment(s, p, need, distances, ways, extra).served].reduce((n, [a, v]) => n + v / pressureOn(s, p, need, a), 0);
   const extra: Host = { area, n: spec.capacity, ...(cell !== undefined && p.needs.reach?.[type] ? { cell, type } : {}) };
-  return { need, people: Math.max(0, Math.round((served([extra]) - served()) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
+  return { need, people: Math.max(0, Math.round((served([...coming, extra]) - served(coming)) / (need === 'school' ? 1 : p.needs.per_person[need]))) };
 }
 
 /** Work (§5): the employed share, times the wage against what the kind expects that month. */
