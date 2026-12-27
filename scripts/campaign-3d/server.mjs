@@ -31,7 +31,7 @@ const server = await createServer({
       code = inject(code, 'const land = new T.Group().add(terrain(scene, slice, city));',
         `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city));`);
       code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };',
-        `rebuild.model = true;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };`);
+        `rebuild.model = true;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls) };`);
       code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
         `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',

@@ -120,7 +120,7 @@ Match the horizon's inner edge to the board's 25 m vertices before transitioning
 
 ## 5. Make districts recognisable
 
-**Dongmen has a separate simulation proposal.** [Autonomous commercial redevelopment](dongmen-redevelopment.md) defines the site audit, reuse of private shop demand and construction, village boundaries and [implementation order](dongmen-redevelopment.md#implementation-plan). First measure where an extension is possible. Existing renderer-only work must still preserve the simulation and saves. Test enabled economic changes separately against matched disabled runs. Daylight and water remain independent.
+**Dongmen autonomous redevelopment is deferred.** [Autonomous commercial redevelopment](dongmen-redevelopment.md) is parked until after Parts 3 and 5 (for Chapter 4 / Part 6). Parts 3, 5, 7A and 7B remain strictly renderer-only and preserve the simulation, saves, RNG and drift rows unchanged.
 
 The [architecture specification and rollout](campaign-architecture.md) own area, period, continuity and kit selection. Part 3 owns the location and usable extent of each approach, opening, canopy and yard. Its provisional materials and details are comparison samples. All new local styling belongs here. Part 4 landed on main in `2590b59`. Use its shared ground painter and distant building batches when integrating these changes.
 

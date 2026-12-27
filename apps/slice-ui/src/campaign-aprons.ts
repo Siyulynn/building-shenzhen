@@ -204,6 +204,32 @@ export function courtBenches([x, z]: Pair, reserved: Shape[], clear: (shape: Pai
 }
 
 type YardDetail = { centre: Pair; kind: 'wall' | 'stack' };
+export type ShadeTree = { centre: Pair; radius: number };
+
+/** Flanking shade trees beside a cleared commercial forecourt or block apron.
+ * Keep trunks off the paving, road verges, walls and steep slopes. */
+export function forecourtTrees(
+  origin: Pair,
+  yaw: number,
+  halfWidth: number,
+  depth: number,
+  reserved: Shape[],
+  clear: (shape: Pair[]) => boolean,
+  height: Height = surface,
+): ShadeTree[] {
+  if (depth < 2.5) return [];
+  const out: ShadeTree[] = [];
+  const forward = Math.min(depth - 1.2, Math.max(1.8, depth * .55));
+  for (const sign of [-1, 1]) {
+    const centre = turn([sign * (halfWidth + 2.4), forward], yaw, origin);
+    const box = corners([-2.1, -2.1, 2.1, 2.1], yaw, centre);
+    if (!clear(box) || reserved.some(path => overlap(path, box))) continue;
+    const levels = [...box, centre].map(([u, v]) => height(u, v));
+    if (Math.max(...levels) - Math.min(...levels) > .45) continue;
+    out.push({ centre, radius: 2.3 + .9 * noise(Math.round(centre[0]), Math.round(centre[1])) });
+  }
+  return out;
+}
 
 /** Rear boundary and one pair of stored loads in a gap between shed rows.
  * Keep a half metre clear around each piece. Never move loads onto a drive. */
@@ -235,7 +261,15 @@ export function industrialDetails([x, z]: Pair, reserved: Shape[], clear: (shape
   return details;
 }
 
-type Layout = { doors: Set<LivePlot>; paving: Pair[][]; gates: Pair[]; shelters: Pair[]; benches: Pair[]; yardDetails: YardDetail[] };
+type Layout = {
+  doors: Set<LivePlot>;
+  paving: Pair[][];
+  gates: Pair[];
+  shelters: Pair[];
+  benches: Pair[];
+  yardDetails: YardDetail[];
+  shadeTrees: ShadeTree[];
+};
 const cache = new WeakMap<LiveCity, { state: Scene['state']; slice: Slice; layout: Layout }>();
 
 /** Share the exact same door and paving decisions between model and terrain. */
@@ -252,7 +286,8 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   const entries = city.plots.filter(complete);
   const doors = new Set<LivePlot>(), paving: Pair[][] = [];
   const gates: Pair[] = [], shelters: Pair[] = [], benches: Pair[] = [];
-  const yardDetails: YardDetail[] = [];
+  const yardDetails: YardDetail[] = [], shadeTrees: ShadeTree[] = [];
+  const commercialFronts: { origin: Pair; yaw: number; half: number; depth: number; cell: number; ownLot?: Shape }[] = [];
   const compounds: { centre: Pair; clear: (shape: Pair[]) => boolean; industrial: boolean; full: boolean }[] = [];
   const { state } = scene, { width, height } = state.grid, cover = landNow(state, slice);
   // Only visible sites emit geometry. Clearance uses the surrounding fabric
@@ -261,7 +296,9 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   const { places } = placeDirectory(state, slice);
   const landmarks = places.filter(p => hasForecourt(p) && live.has(p.cell));
   const schools = state.structures.filter(s => s.kind === 'facility' && s.facility === 'school' && live.has(s.cell));
-  if (!entries.length && !landmarks.length && !schools.length) return { doors, paving, gates, shelters, benches, yardDetails };
+  if (!entries.length && !landmarks.length && !schools.length) {
+    return { doors, paving, gates, shelters, benches, yardDetails, shadeTrees };
+  }
   const structures = new Set(scene.structures.map(s => s.cell));
   const blocked = new Set([...railwayCells(slice.startNetwork), ...scene.bridges,
     ...scene.building.map(b => b.cell), ...scene.structures.filter(s => !s.built).map(s => s.cell),
@@ -333,7 +370,13 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   }
   for (const place of landmarks) {
     const nearby = neighbours.flatMap(n => blocked.has(place.cell + n) || structures.has(place.cell + n) ? [] : streets.get(place.cell + n) ?? []);
-    paving.push(...forecourt(place, nearby, shape => clearance(shape, place.outline)));
+    const paths = forecourt(place, nearby, shape => clearance(shape, place.outline));
+    paving.push(...paths);
+    if (paths.length) {
+      const pad = paths[0]!, half = Math.hypot(pad[1]![0] - pad[0]![0], pad[1]![1] - pad[0]![1]) / 2;
+      const depth = Math.hypot(pad[2]![0] - pad[1]![0], pad[2]![1] - pad[1]![1]);
+      commercialFronts.push({ origin: place.target, yaw: place.yaw, half, depth, cell: place.cell, ownLot: place.outline });
+    }
   }
   const groups = new Map<number, LivePlot[]>();
   for (const p of entries) if (p.court || p.sheds) {
@@ -359,7 +402,15 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     }
     if (doors.has(p)) continue;
     const paths = doorstep(p, internal ? [] : nearby, clear);
-    if (paths.length) doors.add(p);
+    if (paths.length) {
+      doors.add(p);
+      if (p.builtUse === 'commercial' && p.form) {
+        const pad = paths[0]!, { axis, front } = facade(p);
+        const half = Math.hypot(pad[1]![0] - pad[0]![0], pad[1]![1] - pad[0]![1]) / 2;
+        const depth = Math.hypot(pad[2]![0] - pad[1]![0], pad[2]![1] - pad[1]![1]);
+        commercialFronts.push({ origin: turn([axis, front], -p.yaw, p.centre), yaw: -p.yaw, half, depth, cell: p.cell, ownLot: lot.get(p) });
+      }
+    }
     paving.push(...paths);
   }
   // A later approach may share the drive. Never put a gatepost in its way.
@@ -368,6 +419,19 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     return !paving.some(path => within(path, x + offset, z, 1) && overlap(path, post));
   }));
   const reserved = [...paving, ...free.map(g => corners([-4, -1, 4, 1], 0, g))];
+  for (const { origin, yaw, half, depth, cell } of commercialFronts) {
+    const nearbyStreets = neighbours.flatMap(n => streets.get(cell + n) ?? []);
+    const nearbyReserved = [
+      ...reserved.filter(path => within(path, origin[0], origin[1], half + depth + 8)),
+      ...nearbyStreets.filter(road => within(road, origin[0], origin[1], half + depth + 8)),
+    ];
+    for (const tree of forecourtTrees(origin, yaw, half, depth, nearbyReserved, shape => clearance(shape))) {
+      const cells = touched(corners([-2.1, -2.1, 2.1, 2.1], yaw, tree.centre), width, height);
+      if (!cells.every(c => live.has(c))) continue;
+      shadeTrees.push(tree);
+      reserved.push(corners([-2.1, -2.1, 2.1, 2.1], yaw, tree.centre));
+    }
+  }
   for (const { centre, clear, industrial, full } of compounds) {
     const nearby = reserved.filter(path => within(path, centre[0], centre[1], industrial ? 50 : 18));
     if (industrial) yardDetails.push(...industrialDetails(centre, nearby, clear));
@@ -380,5 +444,5 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
       if (full) benches.push(...courtBenches(centre, nearby, clear));
     }
   }
-  return { doors, paving, gates: free, shelters, benches, yardDetails };
+  return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees };
 }

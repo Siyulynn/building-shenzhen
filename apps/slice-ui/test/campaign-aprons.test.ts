@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Pair } from '@sz/spatial';
-import { bicycleShelter, courtBenches, doorstep, forecourt, industrialDetails, schoolApproach, sharedPaving } from '../src/campaign-aprons.js';
+import { bicycleShelter, courtBenches, doorstep, forecourt, forecourtTrees, industrialDetails, schoolApproach, sharedPaving } from '../src/campaign-aprons.js';
 import { corners } from '../src/landmark-sites.js';
 import type { LivePlot } from '../src/live-city.js';
 import { fabricLayout } from '../src/pilot/fabric.js';
@@ -196,5 +196,23 @@ describe('commercial aprons and industrial yards', () => {
   it('skips incomplete shells and other uses', () => {
     expect(doorstep({ ...shop, stage: 'frame' }, [street], clear)).toEqual([]);
     expect(doorstep({ ...shop, builtUse: 'residential' }, [street], clear)).toEqual([]);
+  });
+
+  it('places flanking shade trees beside commercial forecourts while respecting clearance and slope', () => {
+    const flat = () => 0;
+    const pad = corners([-8, 0, 8, 5], 0, [0, 0]);
+    const trees = forecourtTrees([0, 0], 0, 8, 5, [pad], clear, flat);
+    expect(trees).toHaveLength(2);
+    expect(trees[0]!.centre[0]).toBeCloseTo(-10.4);
+    expect(trees[1]!.centre[0]).toBeCloseTo(10.4);
+    for (const t of trees) {
+      expect(overlap(corners([-2.1, -2.1, 2.1, 2.1], 0, t.centre), pad)).toBe(false);
+    }
+    const blockedLeft = corners([-12, 0, -8, 6], 0, [0, 0]);
+    const oneSide = forecourtTrees([0, 0], 0, 8, 5, [pad, blockedLeft], clear, flat);
+    expect(oneSide).toHaveLength(1);
+    expect(oneSide[0]!.centre[0]).toBeCloseTo(10.4);
+    expect(forecourtTrees([0, 0], 0, 8, 2, [pad], clear, flat)).toEqual([]);
+    expect(forecourtTrees([0, 0], 0, 8, 5, [pad], clear, x => .2 * x)).toEqual([]);
   });
 });

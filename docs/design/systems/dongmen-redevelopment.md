@@ -1,6 +1,6 @@
 # Dongmen · autonomous commercial redevelopment
 
-**Part 5 proposal · design and implementation plan, no gameplay change yet.** The [architecture pilot](campaign-architecture.md) already distinguishes two kinds of shopfront. This document owns the proposed site data, incremental shop floor and decisions that can change an old market building. [Construction](buildings-and-construction.md#133-organic-growth-r3), [zoning and rights](zoning-and-redevelopment.md) and [village choice](village-choice.md) still govern their respective systems.
+**Deferred proposal (parked 2026-12-26 for post-Part 5 / Chapter 4; no gameplay or save changes in Parts 3/5).** The [architecture pilot](campaign-architecture.md) already distinguishes two kinds of shopfront on surviving shells. This document owns the proposed site data, incremental shop floor and decisions that could later change an old market building. [Construction](buildings-and-construction.md#133-organic-growth-r3), [zoning and rights](zoning-and-redevelopment.md) and [village choice](village-choice.md) still govern their respective systems.
 
 [Reuse existing mechanics](#what-exists-and-what-to-reuse) · [Monthly decision](#monthly-decision-and-accounting) · [Village boundaries](#interaction-with-urban-villages) · [Player guidance](#presentation-and-guidance) · [Implementation plan](#implementation-plan)
 

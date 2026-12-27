@@ -7,7 +7,7 @@ let live;
 
 export const inventory = cases.map(({scene, ...info}) => info);
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false, simpleWalls = false}) {
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
   const canvas = document.createElement('canvas');
@@ -16,6 +16,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.samples = [];
   window.omitGround = omit;
   window.hideShopSigns = hideShopSigns;
+  window.simpleWalls = simpleWalls;
   let failed = false;
   live = createLiveView(canvas, slice, {}, focus, () => { failed = true; });
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
