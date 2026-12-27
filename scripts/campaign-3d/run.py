@@ -34,6 +34,8 @@ def misses(name, first, warm, median):
     if name in LIMITS or name.startswith('headroom-'):
         if max(f['triangles'] for f in warm) > 250000:
             limits.append('warm triangles')
+    if max(f['horizon'] for f in [first, *warm]) > 15000:
+        limits.append('horizon triangles')
     return limits
 
 

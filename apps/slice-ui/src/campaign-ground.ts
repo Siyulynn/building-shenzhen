@@ -461,18 +461,11 @@ function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: 
   ctx.restore();
 }
 
-export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
-  const centre = (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
-  const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
-  const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
-  const canvas = document.createElement('canvas');
-  canvas.width = w * .8;
-  canvas.height = h * .8;
-  // One CPU bake, then a single upload. Avoid thousands of GPU path draws and a
-  // cross-context copy when both Canvas and WebGL run through software rasterizers.
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.scale(.8, .8);
-  ctx.translate(-left, -top);
+const centreOf = (sc: Scene) => (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
+
+/** Everything painted on the land. The board and the scenery beyond it share this, so their fields and yards meet. */
+export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
+  const centre = centreOf(sc);
   paddies(ctx, left, top, w, h, slice);
   wash(ctx, sc, slice, city, left, top, w, h);
   settled(ctx, sc, slice, city, centre, false);
@@ -489,6 +482,21 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   doorsteps(ctx, city);
   outside(ctx, slice, city, centre);
   paintRivers(ctx, left, top, w, h, noise);
+}
+
+export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
+  const centre = centreOf(sc);
+  const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
+  const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
+  const canvas = document.createElement('canvas');
+  canvas.width = w * .8;
+  canvas.height = h * .8;
+  // One CPU bake, then a single upload. Avoid thousands of GPU path draws and a
+  // cross-context copy when both Canvas and WebGL run through software rasterizers.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.scale(.8, .8);
+  ctx.translate(-left, -top);
+  ground(ctx, sc, slice, city, left, top, w, h);
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
   const tile = document.createElement('canvas');

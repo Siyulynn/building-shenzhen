@@ -33,8 +33,8 @@ const ink = '#273f43', chalk = '#fff6d6';
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]] as const;
 
 // Same R16 site plan, palette and construction stage, without fine trim or tile runs.
-const walls = ['#d5c3a2', '#b98970', '#c5b9a4', '#d8cbad', '#bca58a', '#c0baa6'];
-const tiles = ['#646968', '#775e55', '#556266', '#966450', '#706e61', '#738487'];
+export const walls = ['#d5c3a2', '#b98970', '#c5b9a4', '#d8cbad', '#bca58a', '#c0baa6'];
+export const tiles = ['#646968', '#775e55', '#556266', '#966450', '#706e61', '#738487'];
 // One flat-shaded batch for pitched roofs and paired lights on all elevations.
 // Single-sided quads avoid paying for six faces per window in the distance.
 class Facades {
@@ -184,9 +184,9 @@ function streetDoor(faces: Facades, openings: Facades, p: LivePlot, level: numbe
   panel(faces, color, half + .26, height - .25, shop ? 1.8 : 1.2, height, 0);
 }
 
-const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#78908c'];
-const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
-const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
+export const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#78908c'];
+export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
+export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
 function tall(kit: Kit, faces: Facades, p: LivePlot, level: number) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
@@ -747,6 +747,16 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
     }
     if (zoning && cover && !isFormable(cover, cell)) {
       for (const side of [-1, 1]) pen.line('#8e3029', [x - 23, z + side * 23], [x + 23, z - side * 23], 4, .7);
+    }
+  }
+  // The board's own edge, while a tool is out: nothing can be placed past it.
+  if (draw || zoning) for (const cell of cells) {
+    const col = cell % W, row = Math.floor(cell / W), [x, z] = centre(sc, cell);
+    for (const [dx, dz] of directions) {
+      if (col + dx < 0 || row + dz < 0 || col + dx >= W || row + dz >= H || cells.has(cell + dx + dz * W) || behindRidge(x, z)) continue;
+      const side = (t: number): Pair => [x + 50 * dx - t * dz, z + 50 * dz + t * dx];
+      pen.line(ink, side(-50), side(50), 9, .7);
+      pen.line(chalk, side(-36), side(36), 4.5, .95);
     }
   }
   // semi-independent-zones.md §7: somebody else's land is striped on the ground, and its dashed edge shows through roofs

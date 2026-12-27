@@ -124,7 +124,7 @@ export class Trees {
   private palms: Tree[] = [];
   private built = new Map<number, Yard[]>();
   private readonly paved: ReturnType<typeof pavingExclusion>;
-  constructor(private lod: CampaignLod, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = [], paving: readonly Pair[][] = []) {
+  constructor(private lod: Pick<CampaignLod, 'band' | 'includes'>, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = [], paving: readonly Pair[][] = []) {
     this.paved = pavingExclusion(paving);
     for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
   }
@@ -208,6 +208,9 @@ export class Trees {
       }
     }
   }
+
+  /** Where each one stands, for scenery that draws its own simpler crowns. */
+  get standing(): readonly Readonly<Tree>[] { return [...this.broad, ...this.tall, ...this.palms]; }
 
   finish() {
     const group = new T.Group(), transform = new T.Object3D(), tint = new T.Color();

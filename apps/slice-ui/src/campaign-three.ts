@@ -85,6 +85,11 @@ export class CampaignCamera {
     return hit && Math.abs(hit.x - window[0]) <= LIVE_RADIUS && Math.abs(hit.y - window[1]) <= LIVE_RADIUS
       ? hit : null;
   }
+  /** On the map, but on the scenery past the board. */
+  beyond(point: XY, grid: GridSize, window: XY) {
+    const p = this.world(point);
+    return !!p && !!pickWorld([p.x, p.z], grid, metre) && !this.pick(point, grid, window);
+  }
   // Slide at the grabbed point's own height. The camera's height changes as it moves, so settle in a few steps.
   private anchor(before: Point | null, point: XY, grid: GridSize) {
     if (!before) return;
@@ -138,6 +143,8 @@ export function boardCoversViewport(camera: T.OrthographicCamera, boardCentre: X
       const t = (y - _corner.y) / _dir.y;
       const [px, pz] = worldToPlan([_corner.x + _dir.x * t, _corner.z + _dir.z * t], metre);
       if (Math.abs(px - bx) > limit || Math.abs(pz - bz) > limit) return false;
+      // The board stops at the map's edge.
+      if (px < 0 || pz < 0 || px > SHENZHEN.width || pz > SHENZHEN.height) return false;
     }
   }
   return true;
@@ -159,7 +166,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
   world.background = new T.Color('#c0cfca');
   const horizon = new Horizon(slice);
-  world.add(horizon.mesh);
+  world.add(horizon.group);
   const haze = new T.Fog('#c7d9de');
   world.fog = haze;
   const sun = new T.DirectionalLight('#ffe3b6', 3.9);
@@ -234,7 +241,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
           visible: !footprint.length || !boardCoversViewport(c, board.centre, horizon.yRange),
         };
       }
-      horizon.mesh.visible = horizonCache.visible;
+      horizon.group.visible = horizonCache.visible;
+      if (horizonCache.visible) horizon.look(scene, board.centre, c.right, c.top);
       const lod = view.lod;
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) release(visible.model);
@@ -298,6 +306,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     const hit = view.pick(point(e), scene.state.grid, board.centre);
     return hit && { x: hit.x, y: hit.y, area: areaAt(scene.state, hit.index) };
   }
+  const awayAt = (e: MouseEvent) => !!scene && !!board && view.beyond(point(e), scene.state.grid, board.centre);
   function releasePointer() {
     const old = pointer;
     pointer = null;
@@ -330,7 +339,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     if (!enabled() || pointer || !scene) return;
     const start = point(e), from = draw && !e.button ? cellAt(e) : null;
     canvas.setPointerCapture(e.pointerId);
-    const picking = draw && points.begin(e, from);
+    // Past the board there is nothing to place, so a press there moves the camera, whatever the tool.
+    const away = draw && !e.button && !from && awayAt(e);
+    if (away) handlers.hover(null, { x: e.clientX, y: e.clientY }, true);
+    const picking = draw && !away && points.begin(e, from);
     pointer = { id: e.pointerId, time: e.timeStamp, button: e.button, start, prev: start, from, last: from, picking };
     if (picking) return;
     if (from) handlers.drag(from, from, false);
@@ -346,7 +358,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       request();
     }
     const cell = cellAt(e);
-    handlers.hover(cell, { x: e.clientX, y: e.clientY });
+    handlers.hover(cell, { x: e.clientX, y: e.clientY }, draw && !cell && awayAt(e));
     if (pointer?.from && !pointer.picking && cell && (cell.x !== pointer.last?.x || cell.y !== pointer.last?.y)) {
       pointer.last = cell;
       handlers.drag(pointer.from, cell, false);
@@ -358,7 +370,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     releasePointer();
     if (picking) return points.finish(e, cell);
     if (cell && from) handlers.drag(from, cell, true);
-    else if (cell && !button && Math.hypot(point(e)[0] - start[0], point(e)[1] - start[1]) < 4) handlers.click(cell);
+    else if (cell && !button && !(draw && !from) && Math.hypot(point(e)[0] - start[0], point(e)[1] - start[1]) < 4) handlers.click(cell);
   }, options);
   canvas.addEventListener('pointercancel', interrupted, options);
   canvas.addEventListener('lostpointercapture', e => {

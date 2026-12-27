@@ -41,6 +41,7 @@ const server = await createServer({
         const {calls, triangles} = renderer.info.render;
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
         window.samples.push({ms, calls, triangles, centre, scale:lod.scale, rebuild,
+          horizon: horizon.group.visible ? horizon.triangles : 0, memory: {...renderer.info.memory},
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);
     },

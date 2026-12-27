@@ -8,7 +8,9 @@ import { openBox } from './pilot/station-kit.js';
 const walls = ['#d9c8a8', '#c9b390', '#e0d3b8', '#b98d70', '#cfc0a2', '#c2a582', '#d4c5a6'];
 const render = ['#e0d8c8', '#d8cbbb', '#cdd2cc', '#e4d8c0', '#c9bfb2', '#dbd1c6', '#d3cdbf'];
 const tiles = ['#77736c', '#857a6e', '#6b6965', '#94715d', '#7d7873', '#8a6a59', '#716f69'];
-const storey = 3.1;
+export const storey = 3.1;
+/** The same colours for the simpler houses beyond the board. */
+export const houses = { walls, render, tiles };
 const canvas = ['#b85a43', '#cb9c50', '#5e9387', '#d8c59b', '#994b3f', '#779396', '#c48859'];
 
 function shape(points: number[]) {
@@ -52,11 +54,11 @@ class Batch {
   }
 }
 
-export function houseModel(houses: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>) {
+export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>) {
   const group = new T.Group(), walling = new Batch(wallsOnly), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
   const far = lod.band === 'far';
-  for (const p of houses) {
+  for (const p of standing) {
     const [x, z] = p.centre;
     if (!lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2)) continue;
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw), w = p.width, d = p.depth, h = p.floors * storey;

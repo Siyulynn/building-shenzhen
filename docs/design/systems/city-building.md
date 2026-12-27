@@ -789,7 +789,8 @@ Wutong keeps roughly its true height. This is the pick/ink/drape design R19 aske
   downhill side. Trees and small props stand on the ground beneath them.
 - **Ink.** Marks are split at the lattice. Marks (selection, works, routes) ignore depth so roofs never cover them; the area wash lies on the ground behind buildings; overlay, grid and zoning
   hatches are skipped on cells behind a ridge. Selection, previews, queues and progress always show.
-- **Horizon.** One coarse mesh reaches 3.6 km around the centre, with no picks, houses, ink or river.
+- **Horizon.** Scenery reaches 3.6 km around the centre, with no picks, people or ink. Since step 4 of the
+  [3D plan](campaign-3d.md#4-continue-scenery-beyond-the-board) it carries the fields, rivers, roads, buildings and trees on past the board.
 - **No sim meaning.** Drawn slope is not the cost rule: cost and formability still come from land cover.
 
 The opening area is close to flat, so hills mostly change the north and east. SwiftShader, opening state,

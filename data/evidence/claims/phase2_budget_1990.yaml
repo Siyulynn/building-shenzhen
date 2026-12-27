@@ -1,0 +1,35 @@
+# What the city's 1990 budget counted. Read for the measure target.budget.spending_over_revenue
+# (docs/design/systems/drift-report.md).
+
+- id: phase2.fiscal.city.revenue_lines.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 revenue, items （一） to （七）"
+  quote: "（六）其它收入完成14,000万元，为年度预算12,000万元的116.7%。"
+  summary: "The report names seven kinds of 1990 revenue: industrial and commercial taxes, farm taxes, enterprise income, the energy and transport fund, pollution fees, other revenue, and the budget adjustment fund. None is named as land sales."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The page never mentions land. Land sales could still sit inside other revenue, 140 million yuan."
+
+- id: phase2.fiscal.city.spending_lines.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, items （一） to （十四）"
+  quote: "（一）基本建设支出68,000万元，为年度预算45,000万元的151.1%，增加支出2.3亿元。"
+  summary: "The report names fourteen kinds of 1990 spending, led by capital construction at 680 million yuan of an expected 1,715 million. None is named as buying electricity."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The fourteen lines add up to 1,708 million yuan. Read through a web tool, not from a page image."
+
+- id: phase2.fiscal.city.loan_repayment_in_spending.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, item （十四）"
+  quote: "（十四）其它支出包括归还贷款本息、拨付办案经费及临时开支等32,484万元，为年度预算31,796万元的102.2%，增支688万元。"
+  summary: "Loan principal and interest were paid from the budget, inside other spending of 325 million yuan."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The repayments' own amount in 1990 is not given."

@@ -84,6 +84,13 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     if (JSON.stringify(back.pick) !== JSON.stringify(first.pick) ||
         String(back.centre) !== String(focus) || Math.abs(back.scale-scale) > 1e-6)
       throw Error(name + ' return drift');
+    // A second trip over the same ground must not leave anything behind.
+    const trip = async () => {
+      for (const at of [[focus[0]+14, focus[1]], [focus[0], focus[1]+14], [focus[0]-14, focus[1]], [focus[0], focus[1]-14], focus]) await draw(() => live.jump(at));
+      return window.samples.at(-1).memory;
+    };
+    const once = await trip(), twice = await trip();
+    if (JSON.stringify(once) !== JSON.stringify(twice)) throw Error(`${name} resources grew: ${JSON.stringify([once, twice])}`);
   }
   return {renderer, first, warm, ...(toggle ? {toggle} : {})};
 }

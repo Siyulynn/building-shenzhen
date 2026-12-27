@@ -266,11 +266,13 @@ function frontages(cell: number, xy: XY, key: string, use: Use, arms: Pair[][], 
   return found;
 }
 
-export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity {
+/** The city on the board round `focus`, or on `only` those squares when the scenery beyond the board asks for its own (campaign-horizon.ts). */
+export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: readonly number[]): LiveCity {
   const { state } = scene, { grid } = state, { buildable } = slice.tick, landcover = landNow(state, slice);
   const city: LiveCity = { cells: [], plots: [], houses: [], entrances: [], landmarks: [] };
   const radius = LIVE_RADIUS + 1, visible = new Set<number>();
-  for (let y = Math.max(0, focus[1] - radius); y <= Math.min(grid.height - 1, focus[1] + radius); y++) {
+  if (only) city.cells.push(...only);
+  else for (let y = Math.max(0, focus[1] - radius); y <= Math.min(grid.height - 1, focus[1] + radius); y++) {
     for (let x = Math.max(0, focus[0] - radius); x <= Math.min(grid.width - 1, focus[0] + radius); x++) {
       const cell = cellIndex(x, y, grid);
       city.cells.push(cell);
@@ -413,6 +415,10 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY): LiveCity 
     const walls = corners([-h.width / 2, -h.depth / 2, h.width / 2, h.depth / 2], -h.yaw, h.centre);
     return !plots.some(p => overlap(walls, p));
   });
+  if (only) {
+    city.entrances = entrances(scene, slice, city);
+    return city;
+  }
   // Share plot identities with the clearance index. Entrance selection still uses
   // the original board and its own three-cell inset, never the extra neighbours.
   city.halo = { cells: city.cells, plots: city.plots, houses: city.houses };

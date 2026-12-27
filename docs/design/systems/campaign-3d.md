@@ -95,6 +95,17 @@ At 0.8 px/m each terrain texel spans 1.25 m. Bake wear and broad surfaces at lea
 
 ## 4. Continue scenery beyond the board
 
+**Built, 2026-12-26.** What stands, and where it differs from the plan below:
+
+- `campaign-horizon.ts` holds the ground. The board's own painter (`ground()` in `campaign-ground.ts`) paints it at 0.25 px/m in 800 m tiles, as they come into the picture. A treatment added to that painter reaches the distance with no further work. Roads and shadows are paint there, so they take no draw call. The railway already drew itself past the board.
+- `campaign-distance.ts` holds the buildings and trees. `deriveLiveCity` gives the same plots for squares off the board, so a building keeps its place, height and stage when the board reaches it. Each is a box with the three faces the fixed camera sees. Building sites show two end walls. Trees are flat crowns.
+- Two draw calls and at most 15,000 triangles, ground included. When a wide screen runs out, the nearest squares keep every building, farther ones get two blocks each, and trees come last. Their crowns and shadows are painted on the ground as well.
+- Ground beside the board shares its 25 m points. Squares along the railway and over the sharpest ridges use the 25 m lattice too, and four level squares join into one. A skirt hangs from the board's edge.
+- What is drawn depends on the city, the centre square and the picture's size to the next 100 m. A pan and a jump to the same place match exactly.
+- While a build tool is out, a dashed line marks the board's edge. A press past it moves the camera, and the hint stands beside the pointer.
+- The board stops at the map's own edge. Scenery now fills the strip beyond, which used to be empty.
+- Planning colours still end at the board. No people or vehicles move past it, and park and compound trees draw as before.
+
 **Player outcome.** At the widest zoom a river, rail line or developed street continues into the distance. Panning does not reveal a moving rectangular cut in the landscape.
 
 **Implementation.** Keep the 25 × 25 live board, orthographic camera, pick limits, minimap footprint and 25 m terrain lattice. Extend `campaign-horizon.ts` with a coarse, non-interactive band inside its existing reach. Start with continuous water, road and rail traces. Then add grouped roof masses for existing development and simplified tree belts where the budget permits. Draw no queued development in the distance. Use the same campaign cover, world coordinates, river traces, transport joins and surface samples at both sides of the seam. Unknown land stays subdued.
