@@ -5,6 +5,7 @@ import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
 import { storey } from './campaign-houses.js';
 import { schoolBlocks } from './campaign-model.js';
+import type { Glow } from './campaign-night.js';
 import { SITE } from './campaign-rooftops.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
@@ -121,14 +122,17 @@ export class Standing {
   private positions: number[] = [];
   private normals: number[] = [];
   private colors: number[] = [];
+  private glow: number[] = [];
+  constructor(private lit: Glow = () => 0) {}
   get triangles() { return this.positions.length / 9; }
 
-  private quad(color: string, light: number, [nx, ny, nz]: readonly [number, number, number], ...p: readonly (readonly [number, number, number])[]) {
+  private quad(glow: number, color: string, light: number, [nx, ny, nz]: readonly [number, number, number], ...p: readonly (readonly [number, number, number])[]) {
     _tint.set(color).multiplyScalar(light);
     for (const i of [0, 1, 2, 0, 2, 3]) {
       this.positions.push(...p[i]!);
       this.normals.push(nx, ny, nz);
       this.colors.push(_tint.r, _tint.g, _tint.b);
+      this.glow.push(glow);
     }
   }
 
@@ -139,13 +143,14 @@ export class Standing {
     const level = (surface(m.x, m.z) + Math.max(...ground)) / 2, top = level + m.from + m.h;
     const low = m.from ? level + m.from : Math.min(...ground) - .3;
     const up = corners.map(([x, z]) => [x, top, z] as const);
-    this.quad(m.roof, 1, [0, 1, 0], up[3]!, up[2]!, up[1]!, up[0]!);
+    this.quad(0, m.roof, 1, [0, 1, 0], up[3]!, up[2]!, up[1]!, up[0]!);
     if (m.pad) return;
+    const glow = m.frame ? 0 : this.lit(m.x, m.z);
     for (let i = 0; i < 4; i++) {
       const p = corners[i]!, q = corners[(i + 1) % 4]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l;
       if (nx * eye[0] + nz * eye[2] <= 0) continue;
-      this.quad(m.wall, 1, [nx, 0, nz], [q[0], low, q[1]], [p[0], low, p[1]], [p[0], top, p[1]], [q[0], top, q[1]]);
+      this.quad(glow, m.wall, 1, [nx, 0, nz], [q[0], low, q[1]], [p[0], low, p[1]], [p[0], top, p[1]], [q[0], top, q[1]]);
     }
   }
 
@@ -153,7 +158,7 @@ export class Standing {
   crown({ x, z, radius }: Crown) {
     const y = surface(x, z), r = radius * .95, light = .75 + .5 * noise(Math.round(z), Math.round(x)), [u, v] = right;
     const p = [[0, .4 * r], [r, 1.5 * r], [0, 2.7 * r], [-r, 1.5 * r]].map(([a, h]) => [x + u * a!, y + h!, z + v * a!] as const);
-    this.quad('#46652f', light, [0, 1, 0], ...p);
+    this.quad(0, '#46652f', light, [0, 1, 0], ...p);
   }
 
   finish(into: T.Mesh) {
@@ -162,6 +167,7 @@ export class Standing {
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
+    g.setAttribute('aGlow', new T.Float32BufferAttribute(this.glow, 1));
     into.visible = !!this.positions.length;
   }
 }
@@ -170,8 +176,8 @@ export class Standing {
  * Buildings on each square from the nearest out: every one while they fit in `budget` triangles, then two blocks a
  * square, then none. Trees take what is left, again from the nearest out.
  */
-export function stand(cells: readonly number[], masses: ReadonlyMap<number, readonly Mass[]>, crowns: ReadonlyMap<number, readonly Crown[]>, named: readonly Mass[], budget: number): Standing {
-  const out = new Standing(), cost = (list: readonly Mass[]) => list.reduce((n, m) => n + (m.pad ? 2 : BOX), 0);
+export function stand(cells: readonly number[], masses: ReadonlyMap<number, readonly Mass[]>, crowns: ReadonlyMap<number, readonly Crown[]>, named: readonly Mass[], budget: number, lit?: Glow): Standing {
+  const out = new Standing(lit), cost = (list: readonly Mass[]) => list.reduce((n, m) => n + (m.pad ? 2 : BOX), 0);
   let left = budget;
   for (const m of named) if (left >= BOX) { out.box(m); left -= BOX; }
   const built = cells.filter(c => masses.get(c)?.length), small = new Map(built.map(c => [c, grouped(masses.get(c)!)]));

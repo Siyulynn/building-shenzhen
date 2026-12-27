@@ -32,20 +32,24 @@ class Batch {
   private pose = new T.Object3D();
   private matrices: T.Matrix4[] = [];
   private colors: string[] = [];
+  private glow: number[] = [];
 
   add(base: T.Matrix4, color: string, x: number, y: number, z: number,
-    w: number, h: number, d: number, pitch = 0, yaw = 0) {
+    w: number, h: number, d: number, pitch = 0, yaw = 0, glow = 0) {
     this.pose.position.set(x, y, z);
     this.pose.rotation.set(pitch, yaw, 0, 'YXZ');
     this.pose.scale.set(w, h, d);
     this.pose.updateMatrix();
     this.matrices.push(this.pose.matrix.clone().premultiply(base));
     this.colors.push(color);
+    this.glow.push(glow);
   }
 
   draw(group: T.Group, geometry: () => T.BufferGeometry, material: T.Material) {
     if (!this.matrices.length) return;
-    const mesh = new T.InstancedMesh(geometry(), material, this.matrices.length);
+    const shape = geometry();
+    shape.setAttribute('aGlow', new T.InstancedBufferAttribute(new Float32Array(this.glow), 1));
+    const mesh = new T.InstancedMesh(shape, material, this.matrices.length);
     const tint = new T.Color();
     this.matrices.forEach((matrix, i) => {
       mesh.setMatrixAt(i, matrix);
@@ -59,12 +63,16 @@ class Batch {
 export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
   plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
   styleOf?: (p: P) => ResolvedArchitecture | undefined, marked: (p: P) => boolean = () => false,
+  lit: (x: number, z: number) => number = () => 0,
 ): T.Group {
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
   for (const p of plots) {
     const { width: W, depth: D, height: h, roof, stage } = p;
     const base = new T.Matrix4().makeRotationY(-p.yaw).setPosition(p.centre[0], level(p), p.centre[1]);
-    const box = boxes.add.bind(boxes, base);
+    const brightness = lit(...p.centre);
+    // Glass and open shopfronts light up in the evening view. Nothing else does.
+    const box = (color: string, x: number, y: number, z: number, w: number, h: number, d: number, pitch = 0, yaw = 0) =>
+      boxes.add(base, color, x, y, z, w, h, d, pitch, yaw, color === glass || color === recess || color === '#536563' ? brightness : 0);
     const drum = drums.add.bind(drums, base);
     const layout = fabricLayout(p.id);
     const { key, side } = layout;

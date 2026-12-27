@@ -1,6 +1,6 @@
 # Campaign 3D · Phase B roadmap
 
-**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1 and B2 are built. Next is B4A. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. [Part 3.5](campaign-internal-roads-plan.md) and rain wait, and either can be dropped. Merging into main is a separate release decision.
+**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1, B2 and B4A are built. What is left below is optional. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. [Part 3.5](campaign-internal-roads-plan.md) and rain wait, and either can be dropped. Merging into main is a separate release decision.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -11,7 +11,7 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | A.1 (built) | Continuous road ends, junction walkers, railway crossing, benchmark checks | Inspect actual geometry and verify hardware and software separately. |
 | B1 (built) | Old-town and village facelift, roof definition, varied rooftops, works stages | Keep restrained colours, existing silhouettes and clearances. No date branching, no sim changes. |
 | B2 (built) | Trees, street lamps and civic detail | Share lamp coordinates with B4A. |
-| B4A | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
+| B4A (built) | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
 | Later, optional: 3.5A, 3.5B | Link loading lanes inside industrial zones, then court walks and commercial service access | Count the real pairs first (plan step 0). Too few, and the part is dropped. |
 | Later, optional: B3A | Surface classification, overcast and rain | Verify idle behaviour, material masks and Planning contrast. |
 | Later, optional: B3B / B4B | Weather motion, water glints, landmark lighting and headlights | Benchmark each effect independently before combining. |
@@ -69,6 +69,13 @@ Pilot one camera-relative `LineSegments` rain batch. Keep streak count adjustabl
 - Give `WallBatch` stable per-bay and per-floor emission gated by its glass role. Test the seed and bay rhythm through zoom. Supply compatible treatment for detailed buildings, old houses, landmarks and distant masses. Darken distant aggregate glazing smoothly to avoid whole districts switching on at a detail threshold.
 - Cache `powerView().areas[].share` on state change. Use it to modulate illustrative area-wide intensity. Never infer vacancy, disconnection, exact outage or household service from a single window. Compare controlled low and high shares. Include an area with no recorded demand.
 - Pilot a 256 × 256 top-down light texture anchored in world space. Stamp only existing B2 lamp anchors, clip spill at obstructions and test both tile edges. Measure resolution, upload frequency and memory before committing to the size. Verify a stationary toggle does not rebuild buildings or rebake terrain. Record any required shadow refresh separately.
+
+**Built, 2026-12-27** (`campaign-night.ts`, and the `evening` preset in `campaign-daylight.ts`). All of it is illustrative.
+
+- **The switch.** Settings has View: Day or Evening, remembered in the browser and starting on Day. Day keeps its own shaders, so it draws as before. Evening gives the same materials a second shader. The switch compiles those once and rebuilds no building, ground or shadow.
+- **Windows.** About half the panes are lit, always the same ones. Their brightness is a quarter plus three quarters of the area's recorded power share, or nothing where an area has no supply at all. An area with no recorded demand has a full share. Land outside the playable areas has no record and gets a fixed 0.7. Panes melt into patches and then into an average as they shrink, on the board and beyond it.
+- **Lamp light.** One 512 × 512 map, seen from above, is anchored in world metres to the lamps in the picture. It holds brightness and ground height, so light reaches the road, the ground and the foot of a wall but not a roof. A building stops it. 256 was too coarse at the widest zoom, about 10 m a pixel against 5 m. It takes 1 MB and is uploaded only when the model is rebuilt.
+- **Left out.** Lamps beyond the detailed board, vehicle headlights, and light on people, vehicles and trains.
 
 ## B3B and B4B · Optional effects
 

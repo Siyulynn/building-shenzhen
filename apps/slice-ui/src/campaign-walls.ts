@@ -20,6 +20,8 @@ export interface WallStyleSpec {
   readonly podiumBandM: number;
   readonly stairBay: number;
   readonly seed: number;
+  /** How brightly its windows are lit in the evening view, 0 to 1. */
+  readonly glow?: number;
 }
 
 const BAND_CODE: Readonly<Record<BandMode, number>> = {
@@ -174,6 +176,7 @@ export class WallBatch {
   private glassColors: number[] = [];
   private trimColors: number[] = [];
   private indices: number[] = [];
+  private glow: number[] = [];
   private wallTint = new T.Color();
   private glassTint = new T.Color();
   private trimTint = new T.Color();
@@ -234,6 +237,7 @@ export class WallBatch {
         this.style.push(spec.podiumBandM, spec.stairBay, bandCode, spec.seed);
         this.glassColors.push(glass.r, glass.g, glass.b);
         this.trimColors.push(trim.r, trim.g, trim.b);
+        this.glow.push(spec.glow ?? 0);
       }
       this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -250,6 +254,7 @@ export class WallBatch {
     geometry.setAttribute('aStyle', new T.Float32BufferAttribute(this.style, 4));
     geometry.setAttribute('aGlassCol', new T.Float32BufferAttribute(this.glassColors, 3));
     geometry.setAttribute('aTrimCol', new T.Float32BufferAttribute(this.trimColors, 3));
+    geometry.setAttribute('aGlow', new T.Float32BufferAttribute(this.glow, 1));
     geometry.setIndex(this.indices);
     const mesh = new T.Mesh(geometry, createWallMaterial(useShader));
     mesh.castShadow = true;

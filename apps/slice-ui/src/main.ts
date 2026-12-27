@@ -21,6 +21,7 @@ import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
 import { resolveCityPresentation, type CityPresentation, type ResolvedPresentation } from './campaign-presentation.js';
+import { daylightFor, readStoredTime, storeTime, type TimeOfDay } from './campaign-daylight.js';
 import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { viewBar } from './view-bar.js';
 import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
@@ -110,6 +111,7 @@ let gameMenu = false;
 let menuNote: MenuNote | undefined;
 let settings = false;                              // over the title screen or the Game menu
 let look: ThemePreference = readStoredTheme();
+let time: TimeOfDay = readStoredTime();
 // main-menu-and-themes.md §3: the chapter picked on the desk, and each chapter's opening city for the map behind it.
 // These cities are only looked at; starting or continuing loads its own session.
 let picked: MenuChapter = MENU_CHAPTERS.find((c) => c.id === DEFAULT_CHAPTER)!;
@@ -348,7 +350,7 @@ async function switchView(): Promise<void> {
     try {
       const { createLiveView } = await import('./campaign-three.js');
       if (token !== generation) return;
-      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle);
+      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle, daylightFor(time));
       if (token !== generation) { view.dispose(); return; }
       city = view;
       opening = false; unavailable = false;
@@ -488,7 +490,7 @@ function fitSidePanels(): void {
 }
 window.addEventListener('resize', fitSidePanels);
 
-const prefs = (): MenuPrefs => ({ theme: look, guidance: ui.guidanceMode, banner: ui.banner });
+const prefs = (): MenuPrefs => ({ theme: look, guidance: ui.guidanceMode, banner: ui.banner, time });
 
 /** The city behind the desk: the picked chapter's opening save, or a new game's town. */
 const backdropKey = (c: MenuChapter) => (c.menu.entry.kind === 'checkpoint' ? c.menu.entry.checkpoint : c.menu.backdrop ?? 'new');
@@ -979,6 +981,7 @@ document.addEventListener('click', (e) => {
     case 'settings': settings = true; break;
     case 'settingsClose': settings = false; break;
     case 'theme': if (isThemePreference(d.mode)) { look = d.mode; storeTheme(look); } break;
+    case 'timeOfDay': time = d.mode === 'evening' ? 'evening' : 'day'; storeTime(time); city?.setDaylight(daylightFor(time)); break;
     case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
     case 'menuDelete': deleteSlot(d.slot as SlotId); menuNote = undefined; break;
     case 'menuSave':

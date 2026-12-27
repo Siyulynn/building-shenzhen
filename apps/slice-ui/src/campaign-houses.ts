@@ -4,6 +4,7 @@ import type { CampaignLod } from './campaign-lod.js';
 import type { OldHouse } from './old-town.js';
 import { resolveHouseArchitecture } from './campaign-architecture.js';
 import { dongmenStyle } from './dongmen-style.js';
+import type { Glow } from './campaign-night.js';
 import { openBox } from './pilot/station-kit.js';
 
 export const storey = 3.1;
@@ -29,19 +30,21 @@ const openings = () => shape([-.25, .25].flatMap(x => {
 }));
 
 class Batch {
-  private rows: { m: T.Matrix4; c: T.Color }[] = [];
+  private rows: { m: T.Matrix4; c: T.Color; g: number }[] = [];
   private pose = new T.Object3D();
   constructor(private geometry: () => T.BufferGeometry, private shadow = true) {}
-  add(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, pitch = 0) {
+  add(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw: number, pitch = 0, g = 0) {
     this.pose.position.set(x, y, z);
     this.pose.rotation.set(pitch, -yaw, 0, 'YXZ');
     this.pose.scale.set(w, h, d);
     this.pose.updateMatrix();
-    this.rows.push({ m: this.pose.matrix.clone(), c: new T.Color(color) });
+    this.rows.push({ m: this.pose.matrix.clone(), c: new T.Color(color), g });
   }
   finish(group: T.Group, material: T.Material) {
     if (!this.rows.length) return;
-    const mesh = new T.InstancedMesh(this.geometry(), material, this.rows.length);
+    const geometry = this.geometry();
+    geometry.setAttribute('aGlow', new T.InstancedBufferAttribute(new Float32Array(this.rows.map(r => r.g)), 1));
+    const mesh = new T.InstancedMesh(geometry, material, this.rows.length);
     this.rows.forEach(({ m, c }, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c); });
     mesh.castShadow = this.shadow;
     mesh.receiveShadow = true;
@@ -50,7 +53,7 @@ class Batch {
 }
 
 export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>,
-  areaOf: (cell: number) => number | undefined) {
+  areaOf: (cell: number) => number | undefined, lit: Glow = () => 0) {
   const group = new T.Group(), walling = new Batch(wallsOnly), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
   const far = lod.band === 'far';
@@ -62,7 +65,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
     const corners = [-.5, .5].flatMap(u => [-.5, .5].map(v => surface(x + c * w * u - s * d * v, z + s * w * u + c * d * v)));
     const floor = (surface(x, z) + Math.max(...corners)) / 2 + .2, low = Math.min(...corners) - .2;
     const { wall, roof, glazing, trim: fascia, accent, seed } = resolveHouseArchitecture(p, areaOf(p.cell));
-    const rise = Math.min(2.8, d * .27);
+    const rise = Math.min(2.8, d * .27), glow = lit(x, z);
     const parapet = p.market && p.refit === 'parapet' && !p.flat;
     walling.add(wall, x, low, z, w, floor + h - low, d, p.yaw);
     if (p.flat) {
@@ -120,7 +123,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
           dark.add(p.refit ? '#dfe5e3' : main ? '#ead9b9' : fascia, x - s * frame, y - .14, z + c * frame,
             w * shop.span * 1.12, height + .28, 1, turn);
         }
-        dark.add(p.refit || main ? glazing : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn);
+        dark.add(p.refit || main ? glazing : '#423b32', x - s * out, y, z + c * out, w * shop.span, height, 1, turn, 0, glow);
         continue;
       }
       const door = i === 0 && front, bays = p.market ? 1 : Math.max(1, Math.round(w / 11)), bay = w / bays;
@@ -128,7 +131,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
       for (let k = 0; k < bays; k++) {
         const u = (k + .5) * bay - w / 2;
         dark.add(shutter ? '#697276' : door ? '#3b2c23' : glazing, x + c * u - s * out, floor + i * storey + (door ? .1 : 1), z + s * u + c * out,
-          door && p.market ? w * 1.55 : shutter ? bay * 1.25 : bay, door ? 2.3 : 1.25, 1, turn);
+          door && p.market ? w * 1.55 : shutter ? bay * 1.25 : bay, door ? 2.3 : 1.25, 1, turn, 0, door && !p.market ? 0 : glow);
       }
     }
     if (projection && shop) {
@@ -137,7 +140,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
       const arcade = p.arcade && p.floors > 1;
       const back = d / 2, drop = projection * shop.slope, lip = back + projection - .06;
       const top = floor + 2.85, span = projection - .06, mid = back + span / 2;
-      trim.add(p.refit ? '#2a3d47' : key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw);
+      trim.add(p.refit ? '#2a3d47' : key & 8 ? '#37413d' : '#46362d', x - s * (back + .05), floor, z + c * (back + .05), w * .88, 2.4, .1, p.yaw, 0, glow);
       trim.add(arcade ? wall : accent, x - s * mid, top - drop / 2, z + c * mid, w * .96, arcade ? .32 : .09,
         Math.hypot(span, drop), p.yaw, Math.atan2(drop, span));
       if (lod.band === 'near') {

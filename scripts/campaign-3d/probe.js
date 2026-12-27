@@ -86,7 +86,21 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     };
     const toOther = await flip(other);
     const back = await flip(presentation);
-    toggle = { toOther, back };
+    // The Day / Evening switch changes materials and lights only.
+    const light = async (id) => {
+      const before = window.samples.length;
+      live.setDaylight(id);
+      await frame();
+      const sample = window.samples.at(-1);
+      if (failed || window.samples.length !== before + 1) throw Error(`${name} light change paint failed (${id})`);
+      if (sample.rebuild?.terrain || sample.rebuild?.model || sample.rebuild?.shadows) throw Error(`${name} light change rebuilt the city (${id}): ${JSON.stringify(sample.rebuild)}`);
+      return sample;
+    };
+    const toLight = await light(daylight === 'evening' ? DEFAULT_DAYLIGHT : 'evening'), lightBack = await light(daylight);
+    const again = await light(daylight === 'evening' ? DEFAULT_DAYLIGHT : 'evening'), againBack = await light(daylight);
+    if (JSON.stringify(again.memory) !== JSON.stringify(toLight.memory) || JSON.stringify(againBack.memory) !== JSON.stringify(lightBack.memory))
+      throw Error(`${name} light change left something behind: ${JSON.stringify([toLight.memory, again.memory, lightBack.memory, againBack.memory])}`);
+    toggle = { toOther, back, toLight, lightBack };
   }
   if (roundtrip) {
     await draw(() => live.jump([focus[0]+5, focus[1]-4]));

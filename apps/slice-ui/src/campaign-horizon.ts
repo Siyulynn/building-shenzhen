@@ -7,6 +7,7 @@ import { ground, waterways } from './campaign-ground.js';
 import { crownsOf, landmarkMasses, massesOf, stand, type Crown, type Mass } from './campaign-distance.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { deriveLiveCity, LIVE_RADIUS, type LiveCity } from './live-city.js';
+import { powerGlow } from './campaign-night.js';
 import { atMetre, railLine, railWorld } from './railway.js';
 import { sampleLine } from './road-geometry.js';
 import { eye, LATTICE, lookAt, seaOrLake, steepness, surface } from './campaign-relief.js';
@@ -157,6 +158,8 @@ export class Horizon {
   private key = '';
 
   constructor(private slice: Slice) {
+    // One plain wall stands for many windows out here. The evening shader marks them out.
+    this.city.material.defines = { ...this.city.material.defines, SZ_PLAIN_WALLS: '' };
     for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
   }
 
@@ -193,7 +196,7 @@ export class Horizon {
     const inside = cells.filter(([x, z]) => x >= 0 && z >= 0 && x < W && z < H).map(([x, z]) => z * W + x), seen = new Set(inside);
     // One that reaches into the board is drawn there, whole.
     const named = [...this.named.values()].filter(l => !l.cells.some(near) && l.cells.some(c => seen.has(c))).flatMap(landmarkMasses);
-    stand(inside, this.masses, this.crowns, named, HORIZON_BUDGET - used).finish(this.city);
+    stand(inside, this.masses, this.crowns, named, HORIZON_BUDGET - used, powerGlow(scene.state, this.slice)).finish(this.city);
   }
 
   /** Paint the tiles that have come into the picture, and work out what stands on them. */

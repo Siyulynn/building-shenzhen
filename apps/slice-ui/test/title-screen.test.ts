@@ -18,7 +18,7 @@ import { readSlot, sessionFromSave, sessionToSave, SLOTS, writeSlot, type SlotIn
 const slice = loadSlice(), opening = newSession(slice, 1);
 const at1984 = sessionFromSave(slice, readBundled('data/saves/shenzhen-1984-01-checkpoint.json'));
 const at1988 = sessionFromSave(slice, await readLater('data/saves/shenzhen-1988-01-checkpoint.json'));
-const prefs: MenuPrefs = { theme: 'auto', guidance: 'full', banner: true };
+const prefs: MenuPrefs = { theme: 'auto', guidance: 'full', banner: true, time: 'day' };
 const chapter = (year: string) => MENU_CHAPTERS.find((c) => c.menu.year === year)!;
 const desk = (lang: Lang, o: Partial<TitleView> = {}) => renderMainMenu({ lang, slice, chapter: chapter('1979'), look: 'founding', prefs, city: opening, ...o });
 const slot: SlotInfo = { slot: 'auto', savedAt: '2026-01-01', date: opening.state.date, turn: 0, contentMatches: true };
