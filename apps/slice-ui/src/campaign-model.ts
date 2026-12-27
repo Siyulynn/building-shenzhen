@@ -445,6 +445,8 @@ function entrance(kit: Kit, trees: Trees, e: Entrance, city: LiveCity) {
 /** Named buildings (docs/design/landmarks.md). They join the ordinary batch, so they add no draw of their own. */
 function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
   for (const l of sites) {
+    // The railway batch seats the truss and its rails on the same grade as the trains.
+    if (l.kit === 'luohu-rail-bridge') continue;
     const [x, z] = l.centre, bridge = l.kit.startsWith('luohu-');
     if (!lod.includes(l.centre, bridge ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67)) continue;
     if (l.size) {
