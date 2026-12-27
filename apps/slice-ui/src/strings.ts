@@ -1382,6 +1382,12 @@ export const MENU = {
   badFile: l('无法读取此文件', 'Could not read this file'),
   leaveWarning: l('未保存的进度将丢失。', 'Unsaved progress will be lost.'),
   autosaveNote: l('每个回合开始时自动存档。', 'The game autosaves at the start of each turn.'),
+  browserOnly: l('存档只保存在这台设备的这个浏览器里，清除浏览器数据就会丢失。导出文件可留作备份，也可在另一台设备上读取。',
+    'Saves stay in this browser on this device, and clearing its data deletes them. Export a file to keep a copy or to play on another device.'),
+  noCopy: l('这局游戏还没有导出过文件', 'No file copy of this game yet'), lastCopy: l('上次导出文件：', 'Last file copy: '),
+  savedHere: l('已保存在此浏览器；要留备份，请再导出到文件', 'Saved in this browser; export to a file as well to keep a copy'),
+  copySaved: l('已导出文件，可用“从文件读取”载入', 'File exported; open it again with Load from file'),
+  copyTitle: l('留一份存档文件', 'Keep a copy of your game'), copyLater: l('以后再说', 'Later'),
 };
 /** The five looks (main-menu-and-themes.md §6). The years are labels only: the look follows the chapter. */
 export const THEMES: Readonly<Record<ThemeId, { name: L; years: L }>> = {

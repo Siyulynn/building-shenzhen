@@ -27,7 +27,7 @@ import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-v
 import { saleOffer } from './sell-land.js';
 import { densityChoices, densityQuote, groundOffers, queuedFor, sameUse, useChoices, useQuote, worksOn } from './change-block.js';
 import { ADVISORS, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
-import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
+import { fileCopyDue, newFileCopy, type FileCopy, readStoredGuidanceMode, type GuidanceMode } from './saves.js';
 import type { CityPresentation } from './campaign-presentation.js';
 import {
   DRAWERS, FILL_COVER_COLOR, LAND_COVER_COLOR, powerImportSqueeze, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
@@ -69,6 +69,7 @@ export interface UiState {
   saleHelp?: boolean;                          // the same for selling land
   blockHelp?: boolean;                         // the lesson on reading a block, asked for again
   seenUnlocks: readonly string[];              // R13 C1: low-guidance unlock badges already dismissed
+  fileCopy: FileCopy;                          // this run's last exported file and when to ask for the next
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
@@ -83,7 +84,7 @@ export interface UiState {
 }
 export const initialUi = (slice: Slice): UiState => ({
   subject: 'city', layer: 'land_use', cityView: 'city', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
-  tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
+  tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [], fileCopy: newFileCopy(0),
   places: NO_FILTERS, scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
@@ -441,6 +442,14 @@ export function renderUnlocks(v: View): string {
   return `<div class="unlocks" role="group" aria-label="${esc(t(S.T.unlockNew))}">${rows}</div>`;
 }
 
+/** Browser saves can vanish, so once in a while the game asks the player to keep a file. */
+export function renderCopyReminder(v: View): string {
+  if (!fileCopyDue(v.ui.fileCopy, v.x)) return '';
+  const t = tx(v.lang);
+  return `<div class="copy-reminder" role="status"><b>${t(S.MENU.copyTitle)}</b><p>${t(S.MENU.browserOnly)}</p>
+    <button data-act="copyExport">${t(S.MENU.exportFile)}</button> <button data-act="copyLater">${t(S.MENU.copyLater)}</button></div>`;
+}
+
 /** R13 B1: the persistent, prioritized city bottleneck strip. At most four pills, each opening its drawer (and overlay). */
 export function renderBottlenecks(v: View): string {
   const t = tx(v.lang), list = bottlenecks(v.x.state, v.slice);
@@ -481,7 +490,7 @@ export function renderStack(v: View): string {
   const toast = v.ui.toast ? `<div class="toast" role="status">${t(v.ui.toast)}</div>` : '';
   const trust = trustView(s, slice), holds = bottlenecks(s, slice);
   const problem = holds[0];
-  return `<div class="updates">${toast}${error}${over}${renderUnlocks(v)}${queue}</div>
+  return `<div class="updates">${toast}${error}${over}${renderCopyReminder(v)}${renderUnlocks(v)}${queue}</div>
     <div id="indicators">${renderReadinessStrip(v)}
     <details class="problems"><summary>${problem ? t(problem.label) : t(S.T.cityBottlenecks)} · ${holds.length}</summary>${renderBottlenecks(v)}</details>
     <button class="standing${trust.last ? ' danger' : ''}" data-act="drawer" data-drawer="politics" title="${t(trust.last ? S.T.lastWarning : S.T.trustRule)}">${trust.last ? '⚠ ' : ''}${v.lang === 'zh' ? '信任' : 'Trust'} ${trust.trust}</button></div>

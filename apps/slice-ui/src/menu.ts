@@ -8,7 +8,7 @@ import { MENU_CHAPTERS, THEME_IDS, type MenuChapter, type ThemeId, type ThemePre
 import type { Session } from './controller.js';
 import { HTML_LANG, LANG_NAME, LANGS, pick, type Lang } from './lang.js';
 import { compactMoney, esc } from './render.js';
-import { canSave, SLOTS, type GuidanceMode, type SlotId, type SlotInfo } from './saves.js';
+import { canSave, SLOTS, type FileCopy, type GuidanceMode, type SlotId, type SlotInfo } from './saves.js';
 import { MENU, T, THEMES, type L } from './strings.js';
 import { chipsView, commitments, yuan } from './views.js';
 
@@ -121,7 +121,7 @@ export function renderMainMenu(v: TitleView): string {
 /** Load, over the title screen: the slots and a file, nothing else. */
 export const renderLoad = (lang: Lang, slots: readonly SlotInfo[], n?: MenuNote): string =>
   `${modalHead(lang, MENU.loadTitle, 'menuLoadClose')}${slotRows(lang, slots, false, false)}
-    <div class="muted">${tx(lang)(MENU.autosaveNote)}</div>${fileRow(lang, false, false)}${note(lang, n)}`;
+    <div class="muted">${tx(lang)(MENU.autosaveNote)} ${tx(lang)(MENU.browserOnly)}</div>${fileRow(lang, false, false)}${note(lang, n)}`;
 
 /** Settings, over the title screen or the Game menu. */
 export function renderSettings(lang: Lang, p: MenuPrefs): string {
@@ -145,12 +145,14 @@ export function renderSettings(lang: Lang, p: MenuPrefs): string {
 }
 
 /** The in-game Game menu: save to a slot or a file, load, Settings, or leave for the title screen. */
-export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[], n?: MenuNote): string {
+export function renderGameMenu(lang: Lang, x: Session, slots: readonly SlotInfo[], n?: MenuNote, copy?: FileCopy): string {
   const t = tx(lang), ok = canSave(x);
+  const last = copy?.last === undefined ? t(MENU.noCopy) : `${t(MENU.lastCopy)}${turnName(lang, copy.last + 1)}`;
   return `${modalHead(lang, MENU.game, 'gameMenuClose')}
     ${ok ? '' : `<div class="muted">${t(MENU.saveOnlyAtTurnStart)}</div>`}
     ${slotRows(lang, slots, true, ok)}${fileRow(lang, true, ok)}
-    <div class="muted">${t(MENU.autosaveNote)}</div>${note(lang, n)}
+    <div><b>${last}</b></div>
+    <div class="muted">${t(MENU.autosaveNote)} ${t(MENU.browserOnly)}</div>${note(lang, n)}
     <div class="menu-foot"><button class="go" data-act="gameMenuClose">${t(MENU.resume)}</button>
     <button data-act="settings">${t(MENU.settings)}</button>
     <button data-act="menuHome" title="${t(MENU.leaveWarning)}">${t(MENU.mainMenu)}</button></div>`;
