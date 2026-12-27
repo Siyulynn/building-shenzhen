@@ -1,6 +1,6 @@
 /** bureaus.md §4: who goes without a school, clinic or police station, what the bureaus will do about it, and "build one here". */
 import {
-  BUREAUS, BUREAU_BUILDS, DEFAULT_BUREAU_RESERVE, applyTurnAction, autoSite, bureauMoney, cloneState, districtCover, liveOrder,
+  BUREAUS, BUREAU_BUILDS, DEFAULT_BUREAU_RESERVE, applyTurnAction, autoSite, buildPrices, bureauMoney, cloneState, districtCover, liveOrder,
   type Bureau, type BureauPolicy, type GameState, type PlayerAction, type Slice, type SliceParams,
 } from '@sz/sim-core';
 import type { Session } from './controller.js';
@@ -55,8 +55,26 @@ export function worstService(s: GameState, slice: Slice): { area: number; bureau
   return worst;
 }
 
-/** The order "build one here" would queue, or undefined where the district has no free place. */
-export const siteFor = (x: Session, bureau: Bureau, area: number) => autoSite(withQueue(x), x.slice.tick, x.slice.params, BUREAU_BUILDS[bureau], area);
+const sites = new WeakMap<GameState, Map<string, ReturnType<typeof autoSite>>>();
+/** The order "build one here" would queue, or undefined where the district has no place. Looked up once a queue: every redraw asks. */
+export function siteFor(x: Session, bureau: Bureau, area: number): ReturnType<typeof autoSite> {
+  const s = withQueue(x), key = `${bureau}:${area}`;
+  let known = sites.get(s);
+  if (!known) sites.set(s, known = new Map());
+  if (!known.has(key)) known.set(key, autoSite(s, x.slice.tick, x.slice.params, BUREAU_BUILDS[bureau], area));
+  return known.get(key);
+}
+
+export interface Growth { facility: string; capacity: number; step: number; yuan: number; full: boolean; underWay: boolean; order: PlayerAction }
+/** A building on this square that can be enlarged where it stands (needs-and-mood §7), as the queue leaves it. */
+export function growthAt(x: Session, cell: number): Growth | undefined {
+  const s = withQueue(x), W = x.slice.params.works, q = s.structures.find((y) => y.cell === cell), f = q?.facility ? W?.facilities[q.facility] : undefined;
+  if (!W || !q || !f?.grow) return undefined;
+  const w = s.grid.width, xy = (c: number): [number, number] => [c % w, Math.floor(c / w)];
+  return { facility: q.facility!, capacity: q.capacity, step: f.capacity, yuan: f.yuan * f.grow.cost * buildPrices(s, W), full: q.capacity + f.capacity > f.grow.to * f.capacity,
+    underWay: s.worksOrders.some((o) => liveOrder(o) && o.placement?.cell === cell),
+    order: { type: 'place_structure', kind: 'facility', facility: q.facility!, cell: xy(cell), attach: xy(q.attach) } };
+}
 
 /** The bureaus as this turn's queue leaves them. */
 export function effectiveBureaus(x: Session): BureauPolicy {
@@ -68,13 +86,13 @@ export function effectiveBureaus(x: Session): BureauPolicy {
 export const bureauBudget = (x: Session): number => bureauMoney(withQueue(x), x.slice.params, effectiveBureaus(x).reserveMonths);
 
 /** What the bureaus ordered in the quarter that just ended, by bureau and district. */
-export function bureauOrders(now: GameState, before: GameState | undefined): { bureau: Bureau; area: number; count: number; yuan: number }[] {
+export function bureauOrders(now: GameState, before: GameState | undefined): { bureau: Bureau; area: number; grows: boolean; count: number; yuan: number }[] {
   if (!before) return [];
-  const rows = new Map<string, { bureau: Bureau; area: number; count: number; yuan: number }>();
+  const rows = new Map<string, { bureau: Bureau; area: number; grows: boolean; count: number; yuan: number }>();
   for (const o of now.worksOrders) if (o.bureau && o.id >= before.nextOrderId && o.placement) {
-    const area = now.areas.find((a) => a.access === 'playable' && a.cells.includes(o.placement!.cell))?.id ?? 0, key = `${o.bureau}:${area}`;
-    const r = rows.get(key) ?? { bureau: o.bureau, area, count: 0, yuan: 0 };
+    const area = now.areas.find((a) => a.access === 'playable' && a.cells.includes(o.placement!.cell))?.id ?? 0, grows = !!o.placement.grows, key = `${o.bureau}:${area}:${grows}`;
+    const r = rows.get(key) ?? { bureau: o.bureau, area, grows, count: 0, yuan: 0 };
     rows.set(key, { ...r, count: r.count + 1, yuan: r.yuan + o.budget });
   }
-  return [...rows.values()].sort((a, b) => BUREAUS.indexOf(a.bureau) - BUREAUS.indexOf(b.bureau) || a.area - b.area);
+  return [...rows.values()].sort((a, b) => BUREAUS.indexOf(a.bureau) - BUREAUS.indexOf(b.bureau) || a.area - b.area || Number(a.grows) - Number(b.grows));
 }

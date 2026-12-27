@@ -364,8 +364,11 @@ function clinicSigns(kit: Kit, sc: Scene, plots: readonly LivePlot[], levels: Re
 
 /** Metres of the plain block that stands for each other facility. */
 const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital: 26, library: 14, cultural_centre: 20, police_station: 11 };
+/** A school's blocks at each size: middle, length, depth, storeys. Enlarged once it gains a wing across the yard; twice, more floors. */
+export const schoolBlocks = (size = 1): readonly (readonly [number, number, number, number, number])[] => [
+  [-4, -26, 62, 11, size > 2 ? 5 : 4], [32, 2, 11, 36, size > 2 ? 5 : 3], ...(size > 1 ? [[-36, 2, 8, 36, size > 2 ? 5 : 3] as const] : [])];
 /** A generic school. It rises with the works and faces the road it is attached to. */
-function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
+function school(kit: Kit, x: number, z: number, front: Pair, progress: number, grown = 1) {
   const { at, size } = facing(x, z, front);
   const box = (color: string, u: number, y: number, v: number, w: number, h: number, d: number) => {
     const [bx, bz] = at(u, v), [bw, bd] = size(w, d);
@@ -376,15 +379,15 @@ function school(kit: Kit, x: number, z: number, front: Pair, progress: number) {
   kit.sit(level + rise);
   kit.box('#928977', x, -(drop + rise) / 2, z, 82, drop + rise, 74);
   box('#c2ac84', 0, .25, 0, 82, .5, 74);
-  // Blocks: middle, length, depth, storeys. Open corridors face the yard.
-  for (const [u, v, w, d, storeys] of [[-4, -26, 62, 11, 4], [32, 2, 11, 36, 3]] as const) {
-    const h = Math.max(1, storeys * 3.5 * progress), floors = Math.max(1, Math.round(h / 3.5)), side = w < d;
+  // Open corridors face the yard.
+  for (const [u, v, w, d, storeys] of schoolBlocks(grown)) {
+    const h = Math.max(1, storeys * 3.5 * progress), floors = Math.max(1, Math.round(h / 3.5)), side = w < d, yard = u < 0 ? 1 : -1;
     box('#e2d3ae', u, h / 2, v, w, h, d);
     if (progress < 1) continue;
     box('#a89f8c', u, h + .3, v, w + 1, .6, d + 1);
     for (let i = 0; i < floors; i++) {
       const y = i * 3.5;
-      if (side) { box('#56635f', u - w / 2, y + 2, v, .5, 1.9, d - 3); box('#f0e6cc', u - w / 2 - .5, y + .7, v, .6, 1.1, d); }
+      if (side) { box('#56635f', u + yard * w / 2, y + 2, v, .5, 1.9, d - 3); box('#f0e6cc', u + yard * (w / 2 + .5), y + .7, v, .6, 1.1, d); }
       else { box('#56635f', u, y + 2, v + d / 2, w - 3, 1.9, .5); box('#f0e6cc', u, y + .7, v + d / 2 + .5, w, 1.1, .6); }
       box('#5d706f', u, y + 2, side ? v : v - d / 2, side ? w + .3 : w - 6, 1.4, side ? d - 6 : .4);
     }
@@ -566,7 +569,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     if (s.kind === 'facility' && (order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility) === 'school') {
       const attach = order?.placement?.attach ?? sc.state.structures.find(q => q.cell === s.cell)?.attach;
       const [ax, az] = attach === undefined || attach === s.cell ? [x, z + size] : centre(sc, attach);
-      school(kit, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress);
+      school(kit, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress, s.size);
       continue;
     }
     const type = s.kind === 'facility' ? order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility : undefined;
@@ -586,7 +589,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     }
     plinth(kit, x, z, 68, 58, 0);
     kit.box('#a68d70', x, .25, z, 68, .5, 58);
-    const facility = s.kind === 'facility', h = 1 + progress * (facility ? FACILITY_HEIGHT[type ?? ''] ?? 14 : 8);
+    const facility = s.kind === 'facility', h = 1 + progress * (facility ? (FACILITY_HEIGHT[type ?? ''] ?? 14) + 4 * ((s.size ?? 1) - 1) : 8);
     const health = type === 'clinic' || type === 'hospital';
     const accent = health ? '#a89f8c' : type === 'police_station' ? '#2c4f8c' : facility ? '#996395' : s.kind === 'water_source' ? '#4799ad' : '#e7b842';
     for (const side of [-1, 1]) {

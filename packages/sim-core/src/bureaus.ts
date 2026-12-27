@@ -7,13 +7,13 @@ import { BUREAUS, DEFAULT_BUREAU_RESERVE, type Bureau } from './enums.js';
 import type { SliceParams } from './params.js';
 import type { GameState, PlayerAction } from './state.js';
 import type { TickContent } from './ticks.js';
-import type { ByArea } from './service-reach.js';
+import { reachAt, type ByArea } from './service-reach.js';
 import { buildPrices, moneyForProjects } from './fiscal.js';
-import { facilityGain } from './needs.js';
+import { facilityGain, needOf } from './needs.js';
 import { gateAllows, publicSite, shortfall, type Shortfall } from './mapPlan.js';
 import { applyWorksAction, pricedWorks, type WorksContent } from './orders.js';
 import { SimValidationError } from './validation.js';
-import { liveOrder } from './works.js';
+import { canGrow, liveOrder } from './works.js';
 
 /** What each bureau may order. Hospitals, parks and culture stay the player's own decisions. */
 export const BUREAU_BUILDS = { education: 'school', health: 'clinic', police: 'police_station' } as const satisfies Record<Bureau, string>;
@@ -54,10 +54,29 @@ function siteIn(s: GameState, tick: TickContent, p: SliceParams, gaps: Shortfall
 const place = (s: GameState, facility: BureauFacility, site: readonly [number, number]): PlayerAction & { type: 'place_structure' } =>
   ({ type: 'place_structure', kind: 'facility', facility, cell: at(s, site[0]), attach: at(s, site[1]) });
 
-/** "Build one here": the order for the best free place in a district, or undefined when it has none. */
+/** Buildings looked at closely when choosing which to enlarge: those most of the people who go without could reach. */
+const LOOKED_AT = 3;
+const gainAt = (s: GameState, tick: TickContent, p: SliceParams, gaps: Shortfall, facility: BureauFacility, area: number, cell: number) =>
+  facilityGain(s, p, facility, area, tick.network, cell, gaps.far(needOf(facility)), gaps.ways, gaps.coming(facility))?.people ?? 0;
+/** What one building, or one enlargement, has room for, in people. */
+const roomFor = (p: SliceParams, facility: BureauFacility) => p.works!.facilities[facility]!.capacity / (facility === 'clinic' ? p.needs!.per_person.health : 1);
+/** The building in a district whose enlargement would take in the most people, if it fills enough of the new room (needs-and-mood §7). */
+function growIn(s: GameState, tick: TickContent, p: SliceParams, gaps: Shortfall, facility: BureauFacility, area: number): [number, number] | undefined {
+  const R = p.needs!.reach?.[facility], ways = gaps.ways, cells = s.areas.find((a) => a.id === area && a.access === 'playable')?.cells;
+  if (!p.works!.facilities[facility]!.grow || !R || !ways || !cells) return undefined;
+  const own = new Set(cells), short = gaps.short(facility);
+  const near = s.structures.filter((x) => x.facility === facility && own.has(x.cell) && canGrow(s, p.works!, x))
+    .map((x) => ({ x, who: short.reduce((n, h) => n + h.n * reachAt(R, ways.km(h.at, x.cell)), 0) }))
+    .sort((a, b) => b.who - a.who || a.x.cell - b.x.cell).slice(0, LOOKED_AT)
+    .map(({ x }) => ({ x, gain: gainAt(s, tick, p, gaps, facility, area, x.cell) }));
+  const best = near.reduce<(typeof near)[number] | undefined>((m, q) => (!m || q.gain > m.gain ? q : m), undefined);
+  return best && best.gain >= (p.bureaus?.wanted ?? 0) * roomFor(p, facility) ? [best.x.cell, best.x.attach] : undefined;
+}
+
+/** "Build one here": the order that helps a district most, a bigger school or clinic before a new one. Undefined when it has no place for either. */
 export function autoSite(s: GameState, tick: TickContent, p: SliceParams, facility: BureauFacility, area: number): (PlayerAction & { type: 'place_structure' }) | undefined {
   if (!p.works || !p.needs || !s.needs) return undefined;
-  const site = siteIn(s, tick, p, shortfall(s, tick, p), facility, area);
+  const gaps = shortfall(s, tick, p), site = growIn(s, tick, p, gaps, facility, area) ?? siteIn(s, tick, p, gaps, facility, area);
   return site && place(s, facility, site);
 }
 
@@ -76,10 +95,11 @@ export function runBureaus(s: GameState, tick: TickContent, p: SliceParams, wc: 
   }
   function orderOne(b: Bureau, gaps: Shortfall): boolean {
     const facility = BUREAU_BUILDS[b], sp = W.facilities[facility];
-    if (!sp || sp.yuan > bureauMoney(s, p) || (sp.forex_usd ?? 0) > s.fiscal.balances.forex) return false;
+    if (!sp || (sp.forex_usd ?? 0) > s.fiscal.balances.forex) return false;
+    const money = bureauMoney(s, p);
+    if (sp.yuan * Math.min(1, sp.grow?.cost ?? 1) > money) return false;
     if (s.worksOrders.filter((o) => liveOrder(o) && o.placement?.facility === facility).length >= B!.at_once) return false;
-    const far = gaps.far(b === 'education' ? 'school' : 'health');
-    const capacity = b === 'health' ? sp.capacity / p.needs!.per_person.health : sp.capacity;
+    const far = gaps.far(needOf(facility));
     const poor = coverOf(gaps, facility).filter((r) => r.asked > 0 && r.served < B!.cover * r.asked).sort((x, y) => y.short - x.short || x.area - y.area);
     // a full district's people go to the nearest one with a plot, if enough of them would
     const tried = new Set<number>();
@@ -90,11 +110,11 @@ export function runBureaus(s: GameState, tick: TickContent, p: SliceParams, wc: 
     for (const area of next()) {
       if (tried.has(area)) continue;
       tried.add(area);
-      const site = siteIn(s, tick, p, gaps, facility, area);
-      if (!site) continue;
-      const gain = facilityGain(s, p, facility, area, tick.network!, site[0], far, gaps.ways, gaps.coming(facility))?.people ?? 0;
+      // a school or clinic that stands there gets bigger first
+      const grown = growIn(s, tick, p, gaps, facility, area), site = grown ?? siteIn(s, tick, p, gaps, facility, area);
+      if (!site || (!grown && (sp.yuan > money || gainAt(s, tick, p, gaps, facility, area, site[0]) < B!.wanted * roomFor(p, facility)))) continue;
       const a = place(s, facility, site);
-      if (gain < B!.wanted * capacity || !gateAllows(s, tick, a)) continue;
+      if (!gateAllows(s, tick, a)) continue;
       try { applyWorksAction(s, wc, a); } catch (e) { if (e instanceof SimValidationError) continue; throw e; }
       s.worksOrders.at(-1)!.bureau = b;
       return true;

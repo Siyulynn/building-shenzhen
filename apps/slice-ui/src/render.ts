@@ -16,7 +16,7 @@ import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import { renderComparison } from './comparison.js';
 import { FACILITY_MARK } from './facility-marks.js';
-import { bureauBudget, bureauOrders, effectiveBureaus, serviceRows } from './services-view.js';
+import { bureauBudget, bureauOrders, effectiveBureaus, growthAt, serviceRows, siteFor } from './services-view.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type GesturePreview, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
@@ -831,7 +831,7 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
     ${p.structure && p.placements?.[0] && !p.placements[0].effective && p.placements[0].source === 'missing' ? `<div class="down">${t(S.T.unconnectedWarn)}</div>` : ''}
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
-    ${p.structure?.hosted ? `<div>${t(S.T.hostedHere)}</div>` : ''}${p.structure?.reach ? `<div class="muted">${t(S.T.reachHint)}</div>` : ''}
+    ${p.structure?.grows ? `<div>${t(S.T.enlargeHint)}</div>` : p.structure?.hosted ? `<div>${t(S.T.hostedHere)}</div>` : ''}${p.structure?.reach ? `<div class="muted">${t(S.T.reachHint)}</div>` : ''}
     ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}${fillNote(p, v.lang)}`;
 }
 
@@ -920,11 +920,21 @@ export function renderInspector(v: View): string {
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
   const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x),
-    places = renderNamedPlaces(v, c.y * x.state.grid.width + c.x);
+    places = growthBox(v, c.y * x.state.grid.width + c.x) + renderNamedPlaces(v, c.y * x.state.grid.width + c.x);
   const neighbour = neighbourView(x.state, slice, c.y * x.state.grid.width + c.x);
   if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
   return block ? `${close}${renderBlock(v, block)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
     : `${close}<h3>${title}</h3>${onPlan}${places}${cell}`;
+}
+
+/** needs-and-mood §7: a school or clinic on this square, its size, and the button that makes it bigger. */
+function growthBox(v: View, cell: number): string {
+  const { x, slice } = v, t = tx(v.lang), g = growthAt(x, cell);
+  if (!g) return '';
+  const lock = gateLock(x.state, slice, 'structure.facility');
+  const act = g.full ? `<div class="muted">${t(S.T.fullSize)}</div>` : g.underWay ? `<div>${t(S.T.enlarging)}</div>` : lock ? `<div class="muted">${t(lock)}</div>`
+    : `<div class="opts"><button data-act="enlarge" data-cell="${cell}" ${off(v)}>${t(S.T.enlarge)} · +${t(facilityCapacity(g.facility, g.step))} · ${yuan(g.yuan)}</button></div><div class="muted">${t(S.T.enlargeHint)}</div>`;
+  return `<div class="growth"><b>${t(S.FACILITY[g.facility]!)}</b> · ${t(facilityCapacity(g.facility, g.capacity))}${act}</div>`;
 }
 
 /** semi-independent-zones.md §7: who runs it, what it has built, and what it needs from the city. */
@@ -1179,7 +1189,7 @@ export function renderBriefing(v: View): string {
     return `<div${q.status === 'sold' ? '' : ' class="down"'}>${at}${q.status === 'sold' ? `<b>${yuan(q.yuan)}</b> ${t(S.SALE_MODE[q.mode]!)}${q.mode === 'auction' ? `${zh ? '，' : ', '}${num(q.bidders ?? 0)}${zh ? '' : ' '}${t(S.SALE.bidders)}` : ''}${zh ? '，' : ', '}${t(S.SALE.to)}${zh ? '是' : ' '}${t(S.BUYER[q.buyer!]!)}${zh ? '。' : '.'}` : t(S.SALE.nobody)}</div>`;
   }).join('');
   const sold = sales ? `<h3>${t(S.SALE.results)}</h3>${sales}` : '';
-  const byBureaus = bureauOrders(s, x.lastTurnStart).map((o) => `<div>${t(S.BUREAU[o.bureau]!)}${colon(v.lang)}${t(areaName(s, o.area))} · ${t(S.FACILITY[BUREAU_BUILDS[o.bureau]]!)} ×${num(o.count)} · ${yuan(o.yuan)}</div>`).join('');
+  const byBureaus = bureauOrders(s, x.lastTurnStart).map((o) => `<div>${t(S.BUREAU[o.bureau]!)}${colon(v.lang)}${t(areaName(s, o.area))} · ${o.grows ? `${t(S.T.enlargement)}${v.lang === 'zh' ? '' : ' '}` : ''}${v.lang === 'zh' || !o.grows ? t(S.FACILITY[BUREAU_BUILDS[o.bureau]]!) : t(S.FACILITY[BUREAU_BUILDS[o.bureau]]!).toLowerCase()} ×${num(o.count)} · ${yuan(o.yuan)}</div>`).join('');
   const bureaus = byBureaus ? `<h3>${t(S.T.bureausOrdered)}</h3>${byBureaus}` : '';
   const beat = slice.tick.events.find((e) => e.id === 'event.first_processing_contract');
   const due = beat && 'prologueTurn' in beat.trigger && s.turn === beat.trigger.prologueTurn
@@ -1493,8 +1503,13 @@ function servicesBlock(v: View): string {
   const lock = gateLock(x.state, v.slice, 'structure.facility'), zh = v.lang === 'zh', gap = zh ? '' : ' ';
   const body = rows.map((r) => `<tr><td>${t(S.FACILITY[r.facility]!)}</td><td class="n">${r.short >= 1 ? `<span class="${r.worthOne ? 'down' : 'muted'}">${num(r.short)}${gap}${t(S.BUREAU_SHORT[r.bureau]!)}</span>` : t(S.T.servicesFine)}${
     r.coming ? ` · ${num(r.coming)}${gap}${t(S.T.servicesComing)}` : ''}${r.short >= 1 && !r.worthOne ? ` · ${t(S.T.servicesNear)}` : ''}</td></tr>`).join('');
-  const buttons = lock ? `<div class="muted">${t(lock)}</div>` : rows.filter((r) => r.worthOne).map((r) =>
-    `<button data-act="buildHere" data-bureau="${r.bureau}" data-area="${area}" ${off(v)}>${t(S.T.buildHere)}${gap}${zh ? t(S.FACILITY[r.facility]!) : t(S.FACILITY[r.facility]!).toLowerCase()} · ${yuan(W.facilities[r.facility]!.yuan)}</button>`).join('');
+  const button = (r: (typeof rows)[number]) => {
+    const site = siteFor(x, r.bureau, area), f = W.facilities[r.facility]!, name = zh ? t(S.FACILITY[r.facility]!) : t(S.FACILITY[r.facility]!).toLowerCase();
+    if (!site) return `<div class="muted">${t(S.FACILITY[r.facility]!)}${colon(v.lang)}${t(S.T.noSite)}</div>`;
+    const grows = growthAt(x, site.cell[1] * x.state.grid.width + site.cell[0]) !== undefined;
+    return `<button data-act="buildHere" data-bureau="${r.bureau}" data-area="${area}" ${off(v)}>${t(grows ? S.T.enlargeHere : S.T.buildHere)}${gap}${name} · ${yuan(f.yuan * (grows ? f.grow!.cost : 1))}</button>`;
+  };
+  const buttons = lock ? `<div class="muted">${t(lock)}</div>` : rows.filter((r) => r.worthOne).map(button).join('');
   const b = effectiveBureaus(x);
   return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${buttons ? `<div class="opts">${buttons}</div>` : ''}
     <div class="auto-box"><div class="auto-head"><b>${t(S.T.bureausTitle)}</b></div>

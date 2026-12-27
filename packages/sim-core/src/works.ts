@@ -165,7 +165,7 @@ export function advanceCellWorks(s: GameState, units: number, frontage: Readonly
   return units;
 }
 
-export interface StructurePlacement { kind: StructureKind; cell: number; attach: number; capacity: number; facility?: string }
+export interface StructurePlacement { kind: StructureKind; cell: number; attach: number; capacity: number; facility?: string; grows?: true }   // grows: adds `capacity` to the building that stands there (needs-and-mood §7)
 
 /** Record a placed source or facility. The attach cell's road is checked only when supply is derived. */
 /** placeStructure's checks alone: throws on a bad placement, changes nothing. */
@@ -210,6 +210,13 @@ export function hostedCells(s: GameState, W: WorksParams | undefined): Set<numbe
 export function ownPlots(s: GameState, W: WorksParams | undefined): Set<number> {
   const all = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))];
   return new Set(all.flatMap((x) => (x.kind === 'facility' && !W?.facilities[x.facility!]?.hosted ? [x.cell] : [])));
+}
+
+/** needs-and-mood §7: whether a building can still get bigger on its own plot, and isn't being enlarged already. */
+export function canGrow(s: GameState, W: WorksParams, x: Pick<PlacedStructure, 'cell' | 'capacity' | 'facility'>): boolean {
+  const sp = x.facility ? W.facilities[x.facility] : undefined;
+  return !!sp?.grow && x.capacity + sp.capacity <= sp.grow.to * sp.capacity
+    && !s.worksOrders.some((o) => liveOrder(o) && o.placement?.cell === x.cell);
 }
 
 export function placeStructure(s: GameState, p: StructurePlacement): PlacedStructure {

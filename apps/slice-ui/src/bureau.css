@@ -251,6 +251,7 @@ body:has(#stack .updates:not(:empty)) #tutorial:not(.dragged){bottom:calc(var(--
 #drawer .sbar-seg{height:100%;min-width:2px;display:block}
 #drawer .sbar-striped{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.35) 0 4px,transparent 4px 8px)}
 #drawer .gauge-mark{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--maroon);box-shadow:0 0 0 1px var(--paper);transform:translateX(-50%);pointer-events:none}
+#inspector .growth{margin:6px 0;padding:6px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
 #drawer .auto-box{margin:7px 0 9px;padding:7px 9px;border:1px solid var(--rule);border-left:3px solid var(--maroon);background:var(--paper-2)}
 #drawer .auto-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
 #drawer .auto-toggle{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;font-size:12px}
