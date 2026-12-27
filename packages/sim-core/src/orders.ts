@@ -19,7 +19,7 @@ import { railwayAxis, railwayCells, type StartNetwork } from './sites.js';
 import { cloneState, type GameState, type PlayerAction } from './state.js';
 import type { SimEvent, TickStep } from './step.js';
 import {
-  OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, checkPlacement, isPowerStation, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
+  OFFERED_STRUCTURES, WORKS_PACES, advanceCellWorks, canGrow, checkPlacement, isPowerStation, liveOrder, placeStructure, spatialViews, STRUCTURE_KINDS,
   type CellWork, type PathCell, type PlacedStructure, type SpatialViews, type StructureKind, type StructurePlacement, type WorksOrder, type WorksPace,
   ownPlots,
 } from './works.js';
@@ -571,25 +571,30 @@ function orderStructure(s: GameState, wc: WorksContent, a: PlayerAction & { type
   if (!OFFERED_STRUCTURES.includes(a.kind)) throw new Error(`a ${a.kind} is no longer built: power comes from substations and stations`);
   const cell = toCell(s, a.cell), attach = toCell(s, a.attach);
   const sp = structureParams(wc.works, a.kind, a.facility);
-  const placement: StructurePlacement = { kind: a.kind, cell, attach, capacity: sp.capacity,
-    ...(a.kind === 'facility' ? { facility: a.facility } : {}) };
-  checkPlacement(s, placement, wc.protectedCells);
-  if (roadSet(s, wc.network).has(cell) || queuedPath(s).has(cell)) {
+  // needs-and-mood §7: ordering a school on a school enlarges it, on the plot and road it already has
+  const old = a.kind === 'facility' && sp.grow ? s.structures.find((x) => x.cell === cell && x.facility === a.facility) : undefined;
+  if (old && !canGrow(s, wc.works, old)) {
+    throw new SimValidationError('structure_full_size', `the ${a.facility} on cell ${cell} is at its full size or being enlarged`, { cell });
+  }
+  const placement: StructurePlacement = { kind: a.kind, cell, attach: old?.attach ?? attach, capacity: sp.capacity,
+    ...(a.kind === 'facility' ? { facility: a.facility } : {}), ...(old ? { grows: true as const } : {}) };
+  if (!old) checkPlacement(s, placement, wc.protectedCells);
+  if (!old && (roadSet(s, wc.network).has(cell) || queuedPath(s).has(cell))) {
     throw new SimValidationError('cell_is_road', `cell ${cell} is a road`, { cell });
   }
-  if (railwayCells(wc.network).has(cell)) throw new SimValidationError('cell_is_railway', `cell ${cell} is railway track`, { cell });
-  if (footprints(s).has(cell)) throw new SimValidationError('cell_holds_structure', `cell ${cell} already holds a structure`, { cell });
+  if (!old && railwayCells(wc.network).has(cell)) throw new SimValidationError('cell_is_railway', `cell ${cell} is railway track`, { cell });
+  if (!old && footprints(s).has(cell)) throw new SimValidationError('cell_holds_structure', `cell ${cell} already holds a structure`, { cell });
   const fx = sp.forex_usd ?? 0;
   if (fx > s.fiscal.balances.forex) {
     throw new SimValidationError('structure_needs_forex', `the structure needs ${fx} USD of forex quota; ${s.fiscal.balances.forex} is left`,
       { need: fx, have: s.fiscal.balances.forex });
   }
-  const id = s.nextOrderId++;
+  const id = s.nextOrderId++, units = old ? Math.max(1, Math.round(sp.units * sp.grow!.cost)) : sp.units;
   if (fx > 0) post(s, 'import', 'forex', -fx, `works.${id}`);
   const o: WorksOrder = { id, kind: 'structure', priority, paused: false, committed: s.date, stage: 'queued',
-    unitsTotal: sp.units, unitsDone: 0, budget: 0, spent: 0, placement, ...atPrice(s, wc.works) };
+    unitsTotal: units, unitsDone: 0, budget: 0, spent: 0, placement, ...atPrice(s, wc.works) };
   withPace(o, wc.works, a.pace);
-  o.budget = costTo(o, wc.works, sp.units);
+  o.budget = costTo(o, wc.works, units);
   s.worksOrders.push(o);
   return o;
 }
@@ -844,8 +849,8 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
         }
         if (built.length) s.roads = [...s.roads, ...built].sort((a, b) => a - b);
       } else if (o.kind === 'structure' && o.unitsDone === o.unitsTotal) {
-        const x = placeStructure(s, o.placement!);
-        if (x.kind === 'facility') feedFacility(s, W, o, x);
+        const x = o.placement!.grows ? enlarge(s, o.placement!) : placeStructure(s, o.placement!);
+        if (x.kind === 'facility') feedFacility(s, W, o, { ...x, capacity: o.placement!.capacity });
         else if (isPowerStation(x.kind)) feedStation(s, W, o, x);
       }
       settle(s, o, W);
@@ -853,6 +858,15 @@ export function orderMonth(s: GameState, wc: WorksContent): OrderMonth {
       return crewUsed;
     },
   };
+}
+
+/** A finished enlargement: the same building, with that much more room. */
+function enlarge(s: GameState, p: StructurePlacement): PlacedStructure {
+  const old = s.structures.find((x) => x.cell === p.cell && x.facility === p.facility);
+  if (!old) throw new Error(`nothing to enlarge on cell ${p.cell}`);
+  const x = { ...old, capacity: old.capacity + p.capacity };
+  s.structures = s.structures.map((y) => (y === old ? x : y));
+  return x;
 }
 
 /**

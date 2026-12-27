@@ -37,7 +37,7 @@ import { densityQuote, groundOffers, useQuote } from './change-block.js';
 import { saleOffer } from './sell-land.js';
 import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
-import { effectiveBureaus, siteFor } from './services-view.js';
+import { effectiveBureaus, growthAt, siteFor } from './services-view.js';
 import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, STARTER_FROM, STARTER_TO, fillCells, saleLesson, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
 import { CITY_VIEW, PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
@@ -1145,6 +1145,11 @@ document.addEventListener('click', (e) => {
       ui.selected = { x: order.cell[0], y: order.cell[1] };
       ui.toast = T.autoSited;
       locate(order.cell);
+      break;
+    }
+    case 'enlarge': {
+      const g = growthAt(x, Number(d.cell));
+      if (g) x = enqueue(cleared(x), g.order);
       break;
     }
     case 'boostAllCrews': {

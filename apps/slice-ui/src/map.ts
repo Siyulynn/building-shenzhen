@@ -95,8 +95,9 @@ export interface Scene {
   villages: ReadonlyMap<number, number>;   // core zoom: village floor over footprint, by area
   buses: readonly BusInk[];                // the bus lines, on the rush-hour layer and under the bus tool
 }
+/** `size`: how many times its first size it has grown to, when more than one; `growing`: being enlarged. */
 /** A placed building, or one under way. `hosted`: inside a block that stands (needs-and-mood §7). */
-export interface Structure { cell: number; kind: string; built: boolean; facility?: string; hosted?: true }
+export interface Structure { cell: number; kind: string; built: boolean; facility?: string; hosted?: true; size?: number; growing?: true }
 /** The tool's building before the click. `reach`: how readily people along each road would come to it, 0 to 1. */
 export interface Ghost { cell: number; ok: boolean; attach?: readonly [number, number]; reach?: ReadonlyMap<number, number> }
 /** A bus line's road, or straight dashes between its stops until it has run a month. `draft`: still being drawn. */
@@ -503,8 +504,11 @@ export class SliceMap {
         ctx.lineWidth = Math.max(px, .05); ctx.strokeStyle = mark.color;
         ctx.fillStyle = !s.built || readable ? '#fffaf0' : mark.color;
         ctx.setLineDash(s.built ? [] : [3 * px, 2 * px]);
+        if (s.growing) ctx.setLineDash([3 * px, 2 * px]);
         ctx.fillRect(x - size / 2, y - size / 2, size, size); ctx.strokeRect(x - size / 2, y - size / 2, size, size);
         ctx.setLineDash([]);
+        // one more line under the plate for each time it has been enlarged
+        for (let k = 1; k < (s.size ?? 1); k++) { ctx.fillStyle = mark.color; ctx.fillRect(x - size / 2, y + size * (.5 + .13 * k), size, size * .08); }
         if (readable) {
           ctx.save();
           ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);

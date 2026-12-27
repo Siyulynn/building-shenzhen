@@ -55,7 +55,7 @@ export interface GesturePreview {
   /** R13 B3: a zone's pre-flight counts: cells zoned, formable, excluded by terrain, and with road access. */
   zone?: { total: number; formable: number; excluded: number; roadAccess: number };
   /** R13 B3: a structure's capacity, road attachment and build months before the click. */
-  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number; people?: number; monthly?: number; reach?: ServiceReach; hosted?: true };   // facilities: who gains, and the running cost
+  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number; people?: number; monthly?: number; reach?: ServiceReach; hosted?: true; grows?: true };   // facilities: who gains, and the running cost
 }
 export type Plan =
   | { kind: 'none' }
@@ -442,7 +442,9 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
             const R = x.slice.params.needs?.reach?.[o.facility as FacilityType];
             if (R) plan.preview.structure.reach = R;
             if (takenIn(x, o.facility, idx(s, g.to))) plan.preview.structure.hosted = true;
-            Object.assign(plan.preview.structure, { monthly: facilityMonthly(s, x.slice, o.facility), ...(gain ? { people: gain.people } : {}) });
+            const grows = s.structures.some((q) => q.cell === idx(s, g.to) && q.facility === o.facility);
+            if (grows) plan.preview.structure.grows = true;
+            Object.assign(plan.preview.structure, { monthly: facilityMonthly(s, x.slice, o.facility, grows), ...(gain ? { people: gain.people } : {}) });
           }
         }
       }

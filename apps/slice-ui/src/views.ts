@@ -866,7 +866,8 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     }
     case 'place_structure': {
       const kind = a.kind === 'facility' && a.facility ? S.FACILITY[a.facility] ?? raw(a.facility) : S.STRUCTURE[a.kind] ?? raw(a.kind);
-      return cat(kind, cat(areaName(s, playableAreaOf(s, a.cell[1] * s.grid.width + a.cell[0])), raw(` · ${a.cell[0]},${a.cell[1]}`), ''), ': ');
+      const grows = a.kind === 'facility' && s.structures.some((q) => q.facility === a.facility && q.cell === a.cell[1] * s.grid.width + a.cell[0]);
+      return cat(grows ? cat(S.T.enlargement, kind, '', ' ') : kind, cat(areaName(s, playableAreaOf(s, a.cell[1] * s.grid.width + a.cell[0])), raw(` · ${a.cell[0]},${a.cell[1]}`), ''), ': ');
     }
     case 'cancel_works': return cat(S.T.cancel, cat(orderName(s, a.order), raw(a.cells ? ` (${cellsOfRuns(a.cells, s.grid).length})` : ''), ''), ': ');
     case 'set_works_paused': return cat(a.paused ? S.T.pause : S.T.resume, orderName(s, a.order), ': ');
@@ -930,9 +931,9 @@ export function facilityCapacity(facility: string | undefined, capacity: number)
 /** chapters.md §4: the works params at this month's building prices. */
 export const cityWorks = (s: GameState, slice: Slice) => slice.params.works && pricedWorks(slice.params.works, buildPrices(s, slice.params.works));
 /** §8: what a facility costs a month once it opens: pay, service and upkeep. */
-export function facilityMonthly(s: GameState, slice: Slice, facility: string): number {
+export function facilityMonthly(s: GameState, slice: Slice, facility: string, grows = false): number {
   const W = cityWorks(s, slice), f = W?.facilities[facility];
-  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) * cityPrices(s) + (f.yuan * W.maint_rate_year) / 12) : 0;
+  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) * cityPrices(s) + (f.yuan * (grows ? f.grow!.cost : 1) * W.maint_rate_year) / 12) : 0;
 }
 
 export interface MoodRow { label: L; mood: number; word: L; worst?: L }
@@ -2040,7 +2041,7 @@ function orderWhere(s: GameState, slice: Slice, o: WorksOrder): L {
   }
   const pl = o.placement!;
   const kind = pl.kind === 'facility' && pl.facility ? S.FACILITY[pl.facility] ?? raw(pl.facility) : S.STRUCTURE[pl.kind]!;
-  return cat(kind, cat(areaName(s, playableAreaOf(s, pl.cell)), raw(` · ${xy(pl.cell)}`), '', ''), ': ');
+  return cat(pl.grows ? cat(S.T.enlargement, kind, '', ' ') : kind, cat(areaName(s, playableAreaOf(s, pl.cell)), raw(` · ${xy(pl.cell)}`), '', ''), ': ');
 }
 export function worksView(s: GameState, slice: Slice, queue: readonly PlayerAction[] = []): WorkRow[] {
   const W = s.grid.width, works = slice.params.works;

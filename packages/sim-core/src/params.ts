@@ -444,6 +444,7 @@ export interface StructureWorksParams {
   units: number; yuan: number; capacity: number; forex_usd?: number;
   build_months?: number; fuel_per_month?: number;     // power stations: fixed build schedule and any recurring fuel cost
   staff?: number; service_per_place_month?: number;   // facilities only (R4.5): as project.school's
+  grow?: { to: number; cost: number };                 // facilities only (needs-and-mood §7): it may reach `to` times its first size on its own plot, each step adding that size for `cost` of the price and work
   hosted?: boolean;                                   // facilities only (needs-and-mood §7): small enough for the ground floor of a block of homes or shops
 }
 /** The facility types a placed facility can be, and the area stock each feeds (b&c §13.2, R4.5). */
@@ -577,6 +578,8 @@ function validateWorksParams(w: WorksParams): void {
     if (!v || !whole(v.units, 1) || !whole(v.yuan, 0) || !whole(v.capacity, 0) || (v.forex_usd !== undefined && !whole(v.forex_usd, 0))) {
       throw new Error(`params: works.${k} needs whole units >= 1, yuan, capacity and any forex_usd >= 0`);
     }
+    const g = v.grow;
+    if (g && !(whole(g.to, 1) && g.cost > 0 && g.cost <= 1 && k.startsWith('facilities.'))) throw new Error(`params: works.${k}.grow needs a whole size to reach and a cost above 0 and at most 1`);
   }
   if (w.roads !== undefined) {
     for (const k of ROAD_CLASSES) {

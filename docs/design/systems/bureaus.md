@@ -18,8 +18,9 @@ In the first month of each quarter, while there is money and need:
 
 1. The service with the worst cover in the whole city goes first, so one bureau can't take the money of the others.
 2. It looks at the districts where the most people go without, counting what is already being built.
-3. It takes the best free place by a road there, with the search the scripts already use. If the district is full, it tries the nearest district from which enough of the same people would come.
-4. It orders one ordinary building: the same price, crews, pay and rules as the player's own.
+3. It first tries to enlarge a school or clinic that stands there ([needs-and-mood](needs-and-mood.md) §7): of the three that most of those people could reach, the one that would take in the most, if it fills enough of the new room.
+4. Otherwise it takes the best free place by a road there, with the search the scripts already use. If the district is full, it tries the nearest district from which enough of the same people would come.
+5. It orders one ordinary building or enlargement: the same price, crews, pay and rules as the player's own.
 
 A bureau never borrows and never cancels anything. It waits while the tool to place public buildings is still locked. The Briefing says what each started, where, and for how much.
 
@@ -34,11 +35,19 @@ A bureau never borrows and never cancels anything. It waits while the tool to pl
 
 `income_share` is there because the reserve alone was not enough. Every school adds pay for ever, and without a yearly limit bureaus building from 1984 bankrupted one test city.
 
-**Test.** The scripted historical city with its own schools, clinics and stations taken out and all three bureaus on, seeds 1 to 4, end of 1991: 543,000 to 586,000 people (564,000 to 584,000 with the script's own buildings), no mayor recalled, 76 to 83 buildings placed. Clinics and police cover more than the script's; schools less (0.64 to 0.75 of what is asked, against 1.00 on seed 1), so a player who wants every child in school still has to add some.
+**Test.** The scripted historical city with its own schools, clinics and stations taken out and all three bureaus on, seeds 1 to 4, end of 1991:
+
+| | People | Schools, clinics and stations standing |
+|---|---:|---:|
+| The script's own buildings | 564,000 to 584,000 | |
+| Bureaus, new buildings only | 543,000 to 586,000 | 76 to 83 |
+| Bureaus that enlarge first | 532,000 to 588,000 | 36 to 44 |
+
+No mayor was recalled. Clinics and police cover more than the script's; schools less (0.70 to 0.76 of what is asked, against 1.00 on seed 1), so a player who wants every child in school still has to add some.
 
 ## 4. "Build one here"
 
-The Population drawer lists, for the chosen district, how many pupils have no place, how many people have no clinic, and how many no police station covers beyond the basic police. Beside a gap big enough to fill 40% of a building is a button with the price. It uses the bureaus' search, puts the order in the queue and shows the place on the map; the queue can still drop it. A second click counts the first.
+The Population drawer lists, for the chosen district, how many pupils have no place, how many people have no clinic, and how many no police station covers beyond the basic police. Beside a gap big enough to fill 40% of a building is a button with the price, which says whether it enlarges one or builds one. It uses the bureaus' search, puts the order in the queue and shows the place on the map; the queue can still drop it. A second click counts the first.
 
 The alert strip names the worst district when under 60% of what it asks for is served, and opens that page.
 
@@ -48,6 +57,5 @@ The alert strip names the worst district when under 60% of what it asks for is s
 
 ## 6. Later
 
-- Schools and clinics that grow in place, so there are fewer of them. The yearbook has about 600 pupils a school in 1985, so they should start there.
 - Clinics run by work units and private doctors: waits for a source on who ran the city's 260 clinics of 1991.
 - Schools built together with a housing zone, and a slider for staff pay.

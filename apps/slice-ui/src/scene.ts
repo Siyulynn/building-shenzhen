@@ -162,12 +162,17 @@ export function sceneOf(x: Session, slice: Slice, ui: SceneInputs) {
   const building: { cell: number; bridge: boolean }[] = [];
   // needs-and-mood §7: a clinic inside a standing block leaves the block's homes and shops where they are
   const hosted = hostedCells(s, slice.params.works), inside = (cell: number, facility?: string) => (facility && hosted.has(cell) ? { hosted: true as const } : {});
-  const structures: Structure[] = s.structures.map((q) => ({ cell: q.cell, kind: q.kind, built: true, ...(q.facility ? { facility: q.facility } : {}), ...inside(q.cell, q.facility) }));
+  const growing = new Set(s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement?.grows ? [o.placement.cell] : [])));
+  const grown = (q: GameState['structures'][number]) => {
+    const f = q.facility ? slice.params.works?.facilities[q.facility] : undefined, size = f?.grow ? Math.round(q.capacity / f.capacity) : 1;
+    return { ...(size > 1 ? { size } : {}), ...(growing.has(q.cell) ? { growing: true as const } : {}) };
+  };
+  const structures: Structure[] = s.structures.map((q) => ({ cell: q.cell, kind: q.kind, built: true, ...(q.facility ? { facility: q.facility } : {}), ...inside(q.cell, q.facility), ...grown(q) }));
   const built = new Set(s.roads);
   for (const o of s.worksOrders) {
     if (!liveOrder(o)) continue;
     if (o.path) for (const p of o.path) if (!built.has(p.cell)) building.push({ cell: p.cell, bridge: p.bridge });
-    if (o.placement) structures.push({ cell: o.placement.cell, kind: o.placement.kind, built: false, ...(o.placement.facility ? { facility: o.placement.facility } : {}), ...inside(o.placement.cell, o.placement.facility) });
+    if (o.placement && !o.placement.grows) structures.push({ cell: o.placement.cell, kind: o.placement.kind, built: false, ...(o.placement.facility ? { facility: o.placement.facility } : {}), ...inside(o.placement.cell, o.placement.facility) });
   }
   const plan = ui.plan;
   const placements = plan?.kind === 'actions' ? plan.preview.placements ?? [] : [];

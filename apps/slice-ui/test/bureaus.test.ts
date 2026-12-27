@@ -55,7 +55,7 @@ describe('the Briefing', () => {
   it('says what each bureau started last quarter, and nothing about older orders', () => {
     const now = cloneState(x.state), old = now.worksOrders.at(-1)!;
     now.worksOrders.push({ ...old, id: now.nextOrderId++, bureau: 'education' as Bureau, budget: 600_000, placement: { ...old.placement!, facility: 'school', cell: now.areas.find((a) => a.id === 1)!.cells[0]! } } as typeof old);
-    expect(bureauOrders(now, x.state)).toEqual([{ bureau: 'education', area: 1, count: 1, yuan: 600_000 }]);
+    expect(bureauOrders(now, x.state)).toEqual([{ bureau: 'education', area: 1, grows: false, count: 1, yuan: 600_000 }]);
     expect(bureauOrders(now, now)).toEqual([]);
     const y = { ...x, state: now, lastTurnStart: x.state };
     expect(renderBriefing({ slice, x: y, lang: 'en', ui: initialUi(slice) })).toContain(S.T.bureausOrdered.en);

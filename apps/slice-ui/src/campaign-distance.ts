@@ -3,7 +3,7 @@ import { cellsOfRuns, type Slice } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { houses as houseColours, storey } from './campaign-houses.js';
-import { glass, paint, tiled, tiles, walls } from './campaign-model.js';
+import { glass, paint, schoolBlocks, tiled, tiles, walls } from './campaign-model.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
 import { civicPlaces } from './civic-scenery.js';
@@ -60,7 +60,7 @@ export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, M
     const x = s.cell % sc.state.grid.width * 100, z = Math.floor(s.cell / sc.state.grid.width) * 100;
     const box = (u: number, v: number, w: number, d: number, h: number, wall: string, roof = '#a89f8c'): Mass => ({ x: x + u, z: z + v, yaw: 0, w, d, from: 0, h, wall, roof });
     if (s.kind === 'power_station' || s.kind === 'gas_turbine') add(s.cell, box(-6, 4, 39, 22, 13, '#b66443', '#78918e'), box(17, -8, 4, 4, 34, '#b66443'), box(25, -8, 4, 4, 34, '#b66443'));
-    else if (s.facility === 'school') add(s.cell, box(-4, -26, 62, 11, 14, '#c6bc9d'), box(32, 2, 11, 36, 10.5, '#c6bc9d'));
+    else if (s.facility === 'school') add(s.cell, ...schoolBlocks(s.size).map(([u, v, w, d, storeys]) => box(u, v, w, d, storeys * 3.5, '#c6bc9d')));
     else add(s.cell, box(0, 0, 44, 24, 12, '#c9bfa9'));
   }
   return out;
