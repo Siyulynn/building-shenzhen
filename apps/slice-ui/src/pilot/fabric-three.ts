@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { InstanceWalls } from '../campaign-walls.js';
 import type { ResolvedArchitecture } from '../campaign-architecture.js';
 import { pouredFloors, ROOF_TONES, rooftop, SITE } from '../campaign-rooftops.js';
 import { fabricLayout, type FabricPlot } from './fabric.js';
@@ -43,6 +44,7 @@ class Batch {
     this.matrices.push(this.pose.matrix.clone().premultiply(base));
     this.colors.push(color);
     this.glow.push(glow);
+    return this.matrices.length - 1;
   }
 
   draw(group: T.Group, geometry: () => T.BufferGeometry, material: T.Material) {
@@ -57,14 +59,16 @@ class Batch {
     });
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);
+    return mesh;
   }
 }
 
 export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
   plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
   styleOf?: (p: P) => ResolvedArchitecture | undefined, marked: (p: P) => boolean = () => false,
-  lit: (x: number, z: number) => number = () => 0,
+  lit: (x: number, z: number) => number = () => 0, ambient?: InstanceWalls,
 ): T.Group {
+  const ids = ambient ? new Map<number, string>() : undefined;
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
   for (const p of plots) {
     const { width: W, depth: D, height: h, roof, stage } = p;
@@ -121,7 +125,8 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
       continue;
     }
 
-    box(wall, x, h / 2 + 0.12, z, w, h - 0.24, d);
+    const shell = box(wall, x, h / 2 + 0.12, z, w, h - 0.24, d);
+    ids?.set(shell, `p:${p.id}`);
     box('#796e60', x, 0.36, z, w + 0.08, 0.24, d + 0.08);
     const bayStep = arch?.bayM ?? 3;
     const bays = Math.max(2, Math.round(w / bayStep));
@@ -232,7 +237,8 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
       const length = D * layout.annex, az = front - length / 2 + 0.46;
       const ah = Math.min(3.6, h * 0.68);
       box('#a09580', court, 0.08, az, W * 0.25, 0.06, length + 0.48);
-      box(key & 256 ? wall : '#b49579', court, ah / 2, az, W * 0.205, ah, length);
+      const annex = box(key & 256 ? wall : '#b49579', court, ah / 2, az, W * 0.205, ah, length);
+      ids?.set(annex, `p:${p.id}`);
       box(recess, court, 1, az + length / 2, 1.08, 1.84, 0.12);
       infill.add(base, wall, court, ah, az, W * 0.205, 0.56, length);
       slope(court, ah + 0.28, az, W * 0.25, length + 0.44, 0.56 * (1 + 0.44 / length), '#77807b');
@@ -246,7 +252,8 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
 
   const group = new T.Group();
   const material = new T.MeshStandardMaterial({ roughness: 0.95 });
-  boxes.draw(group, () => new T.BoxGeometry(), material);
+  const mesh = boxes.draw(group, () => new T.BoxGeometry(), material);
+  if (mesh && ids) ambient?.register(mesh, ids, true);
   infill.draw(group, wedge, material);
   drums.draw(group, () => new T.CylinderGeometry(1, 1, 1, 10), material);
   return group;

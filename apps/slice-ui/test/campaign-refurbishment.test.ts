@@ -40,6 +40,19 @@ describe('Phase B1 dynamic Dongmen and autonomous village refurbishment', () => 
     expect(stagnantCity.houses.filter(h => h.market).some(h => h.refit !== undefined)).toBe(false);
   });
 
+  it('counts completed shop floor by cell in Area 1 and ignores even a large boom elsewhere', () => {
+    const { state } = loadCheckpoint('1992-01');
+    const shops = state.floor!.filter(r => !r.building && r.use === 'shop' && r.m2 > 0);
+    const local = shops.filter(r => playableAreaOf(state, r.cell) === 1);
+    const other = shops.find(r => playableAreaOf(state, r.cell) !== 1)!;
+    const remote = { ...other, m2: 2_000_000 };
+    expect(marketVitality({ ...state, floor: [remote] })).toBe(0);
+    expect(marketVitality({ ...state, floor: local })).toBe(marketVitality(state));
+    const shop = { ...local[0]!, m2: 237_500 };
+    expect(marketVitality({ ...state, floor: [shop, remote, { ...shop, building: true }] })).toBe(0.5);
+    expect(marketVitality({ ...state, floor: [{ ...remote, cell: shop.cell }] })).toBe(1);
+  });
+
   it('progresses monotonically by frontage priority (arcade > streetShop > interior) across 1984-1992 checkpoints', () => {
     const opening = sceneOf(newSession(slice, 1), slice, view);
     const checkpoints = ['1984-01', '1987-10', '1988-01', '1992-01'].map(d => ({ date: d, sc: loadCheckpoint(d) }));
@@ -52,7 +65,9 @@ describe('Phase B1 dynamic Dongmen and autonomous village refurbishment', () => 
     }
     // Most of the change belongs after 1987, close to the 1990 host building.
     const vitality = checkpoints.map(c => marketVitality(c.sc.state));
-    expect(vitality[0]!).toBeGreaterThan(0.05);
+    // The 1984 shops are all outside Area 1.
+    expect(vitality[0]).toBe(0);
+    expect(vitality[1]!).toBeGreaterThan(0.25);
     expect(vitality[1]!).toBeLessThan(vitality[3]! / 2);
     expect(vitality[3]!).toBeGreaterThan(0.85);
 

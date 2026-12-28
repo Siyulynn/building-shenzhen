@@ -1,11 +1,16 @@
 import * as T from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { VectorAmbientIndex } from '../src/campaign-ambient.js';
+import { houseModel } from '../src/campaign-houses.js';
+import { CampaignLod } from '../src/campaign-lod.js';
+import { fabricModel } from '../src/pilot/fabric-three.js';
 import {
   createWallMaterial,
   WALL_FRAGMENT_COLOR,
   WALL_FRAGMENT_PARS,
   WALL_VERTEX_BODY,
   WALL_VERTEX_PARS,
+  InstanceWalls,
   WallBatch,
   type WallStyleSpec,
 } from '../src/campaign-walls.js';
@@ -103,5 +108,64 @@ describe('Part 5 WallBatch and filtered wall shader', () => {
     shaded.onBeforeCompile(broken as never, {} as never);
     expect(broken.vertexShader).toBe('void main() {}');
     expect(broken.fragmentShader).toBe('void main() {}');
+  });
+});
+
+describe('directional ambient shade', () => {
+  it('keeps receivers across the retained pan margin and skips shadow-only casters', () => {
+    const lod = new CampaignLod(new T.OrthographicCamera(-100, 100, 100, -100), 3);
+    expect(lod.seesWallBase(144, 0, 0, 5, 11)).toBe(true);
+    expect(lod.includes([180, 0], 5)).toBe(true);
+    expect(lod.seesWallBase(180, 0, 0, 5, 11)).toBe(false);
+  });
+
+  it('keeps the open end of a shaft bright across a narrow alley and skips upper volumes', () => {
+    const batch = new WallBatch();
+    batch.box(0, 0, 0, 10, 12, 8, 0, sampleSpec, 'p:base');
+    batch.box(0, 12, 0, 6, 6, 6, 0, sampleSpec);
+    const mesh = batch.finish(new T.Group(), true, true)!;
+    batch.shade(mesh, new VectorAmbientIndex([
+      { id: 'p:other', centre: [0, 12], yaw: 0, width: 8, depth: 8, ground: 0, top: 12, height: 12 },
+    ]));
+    const ao = mesh.geometry.getAttribute('aAo');
+    expect(ao.getX(0)).toBeLessThan(.8);
+    expect(ao.getX(4)).toBe(1);
+    expect(ao.getX(16)).toBe(1);
+  });
+
+  it('shades only shell instances, preserving axes, source IDs and local height origins', () => {
+    const receivers = new InstanceWalls();
+    const camera = new T.OrthographicCamera(-100, 100, 100, -100);
+    const house = { id: 'h', cell: 0, centre: [0, 0] as const, plan: [0, 0] as const,
+      yaw: Math.PI / 2, width: 10, depth: 8, floors: 2, palette: 0, market: false, arcade: false };
+    const traced = (scale: number) => houseModel([house], new CampaignLod(camera, scale),
+      new Map(), () => undefined, undefined, receivers);
+    const near = traced(3), far = traced(1);
+    const detailed = fabricModel([{ id: 'd', centre: [50, 50], yaw: 0, width: 14, depth: 16, height: 7,
+      stage: 'extended', palette: 0, roof: 'gable' }], () => 10, undefined, undefined, undefined, undefined, receivers);
+    const index = new VectorAmbientIndex([]);
+    const query = vi.spyOn(index, 'wallOpenness').mockImplementation((_x, _y, _z, nx) => nx > .5 ? .4 : .9);
+    receivers.shade(new T.Group().add(near, far, detailed), index);
+    expect(query).toHaveBeenCalledTimes(6);
+    expect(query.mock.calls.map(c => c[5])).toEqual(['h:h', 'h:h', 'p:d', 'p:d', 'p:d', 'p:d']);
+    expect(query.mock.calls[2]![1]).toBeCloseTo(10.24);
+    expect(query.mock.calls[4]![1]).toBeCloseTo(10);
+    const mesh = (g: T.Group, i = 0) => g.children[i] as T.InstancedMesh;
+    const values = (g: T.Group, i = 0) => Array.from(mesh(g, i).geometry.getAttribute('aAo').array);
+    expect(values(near)).toEqual([Math.fround(.4), Math.fround(.9)]);
+    expect(values(near, 1).every(v => v === 1)).toBe(true);
+    expect(values(far)).toEqual([1, 1]);
+    expect(values(detailed).filter(v => v < 1)).toEqual([.9, .4, .9, .4].map(Math.fround));
+    const mat = (g: T.Group) => mesh(g).material as T.MeshStandardMaterial;
+    expect(mat(near)).toBe(mesh(near, 1).material);
+    expect(mat(near).customProgramCacheKey()).toBe(mat(detailed).customProgramCacheKey());
+    for (const g of [near, detailed]) {
+      const shader = { uniforms: {} as Record<string, T.IUniform>, vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader: '#include <common>\n#include <lights_fragment_end>' };
+      mat(g).onBeforeCompile(shader as never, {} as never);
+      expect(shader.uniforms.szAoOrigin?.value).toBe(g === near ? 0 : .5);
+      expect(shader.vertexShader).toContain('aAo.x : aAo.y');
+      expect(shader.fragmentShader).toContain('reflectedLight.indirectDiffuse *=');
+    }
   });
 });

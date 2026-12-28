@@ -85,7 +85,7 @@ describe('the Day and Evening switch', () => {
     expect(s.fragmentShader).toContain('szGlassNow = szGlassRole');
   });
 
-  it('puts the day materials back exactly', () => {
+  it('preserves Day shaders and binds the same lamp uniforms even if Day compiles second', () => {
     const night = new Night(), group = new T.Group(), wall = createWallMaterial(), plain = new T.MeshStandardMaterial();
     group.add(new T.Mesh(new T.BoxGeometry(), wall), new T.Mesh(new T.BoxGeometry(), plain));
     const before = [wall, plain].map(m => [m.onBeforeCompile, m.customProgramCacheKey(), m.version]);
@@ -97,9 +97,27 @@ describe('the Day and Evening switch', () => {
     expect(new Set([...keys, ...before.map(b => b[1])]).size).toBe(4);
     night.dress(group);
     expect([wall, plain].map(m => m.version)).toEqual([1, 1]);
+    const compile = () => [wall, plain].map(m => {
+      const s = shader();
+      m.onBeforeCompile(s as never, undefined as never);
+      return s;
+    });
+    const lit = compile();
     night.on = false;
     night.dress(group);
-    expect([wall, plain].map(m => [m.onBeforeCompile, m.customProgramCacheKey()])).toEqual(before.map(b => b.slice(0, 2)));
+    expect([wall, plain].map(m => m.customProgramCacheKey())).toEqual(before.map(b => b[1]));
+    compile().forEach((s, i) => {
+      expect(s.fragmentShader).not.toContain('szLamps');
+      for (const key of ['szLamps', 'szLampBox', 'szLampRise'] as const) {
+        const binding = Reflect.get(s.uniforms, key);
+        expect(binding).toBeDefined();
+        expect(binding).toBe(Reflect.get(lit[i]!.uniforms, key));
+      }
+    });
+    night.on = true;
+    night.dress(group);
+    expect([wall, plain].map(m => m.customProgramCacheKey())).toEqual(keys);
+    night.dispose();
   });
 
   it('starts on Day, is remembered, and survives blocked storage', () => {
@@ -108,17 +126,29 @@ describe('the Day and Evening switch', () => {
     expect(readStoredTime(storage)).toBe('day');
     storeTime('evening', storage);
     expect(readStoredTime(storage)).toBe('evening');
+    storeTime('overcast', storage);
+    expect(readStoredTime(storage)).toBe('overcast');
+    // Rain is not offered, so a value left by a later version falls back to Day.
+    for (const unknown of ['rain', 'golden-afternoon', '']) {
+      kept.set('sz.slice-ui.time-of-day', unknown);
+      expect(readStoredTime(storage)).toBe('day');
+    }
     const blocked = () => { throw new Error('blocked'); };
     expect(readStoredTime(blocked)).toBe('day');
     expect(() => storeTime('evening', blocked)).not.toThrow();
     expect(daylightFor('day')).toBe(DEFAULT_DAYLIGHT);
     expect(daylightPreset(daylightFor('evening')).night).toBe(true);
     expect(daylightPreset(DEFAULT_DAYLIGHT).night).toBeUndefined();
+    expect(daylightFor('overcast')).toBe('overcast');
   });
 
   it('is in Settings in both languages', () => {
     const prefs = { theme: 'auto', guidance: 'full', banner: true, time: 'evening' } as const;
     expect(renderSettings('en', prefs)).toMatch(/data-act="timeOfDay" data-mode="evening" class="sel" aria-pressed="true">Evening/);
     expect(renderSettings('zh', prefs)).toContain('傍晚');
+    const modes = (lang: 'en' | 'zh') => [...renderSettings(lang, { ...prefs, time: 'overcast' })
+      .matchAll(/data-act="timeOfDay" data-mode="(\w+)" class="(?:sel)?" aria-pressed="(\w+)">([^<]+)/g)].map(m => m.slice(1));
+    expect(modes('en')).toEqual([['day', 'false', 'Day'], ['evening', 'false', 'Evening'], ['overcast', 'true', 'Overcast']]);
+    expect(modes('zh').map(m => m[2])).toEqual(['白天', '傍晚', '阴天']);
   });
 });

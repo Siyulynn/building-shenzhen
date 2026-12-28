@@ -1,3 +1,4 @@
+import type { SurfaceConsumer } from './campaign-surface-view.js';
 import * as T from 'three';
 import type { Slice } from '@sz/sim-core';
 import { cellCentrePlan, pickWorld, planToWorld, worldToPlan, SHENZHEN, type GridSize } from '@sz/spatial';
@@ -8,7 +9,7 @@ import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
-import { landmarkClearance } from './campaign-solids.js';
+import { lampWalls, landmarkClearance } from './campaign-solids.js';
 import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
 import { noise, terrain } from './campaign-ground.js';
@@ -17,7 +18,9 @@ import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import type { Lamp } from './campaign-lamps.js';
-import { lampMap, Night, powerGlow } from './campaign-night.js';
+import { lampMap, Night, powerGlow, type Shade } from './campaign-night.js';
+import { bakeAmbientPatch, bakeSelectiveGround, collectOccluders, PatchAmbient, type AmbientMode, type Occluder } from './campaign-ambient.js';
+import { Rain } from './campaign-rain.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -166,13 +169,13 @@ function relief({ camera, focus }: CampaignCamera) {
 
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
   focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE,
-  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT): LiveView {
+  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT, ambientMode: AmbientMode = 'none', surfaces?: SurfaceConsumer): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
   let daylight = daylightPreset(daylightId);
   const background = world.background = new T.Color(daylight.background);
-  const horizon = new Horizon(slice);
+  const horizon = new Horizon(slice, surfaces);
   world.add(horizon.group);
   let fogState = initialFogPlanes(distance, daylight);
   const haze = new T.Fog(daylight.fog, fogState.near, fogState.far);
@@ -187,22 +190,27 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   world.add(sky, sun, sun.target);
   const night = new Night();
   night.on = !!daylight.night;
-  let lampsOf: T.Group | undefined;                     // the model whose lamps light the ground now
+  const patchAmbient = ambientMode === 'patch' || ambientMode === 'selective' ? new PatchAmbient() : undefined;
+  let lampsOf: number | undefined; // Keep only the model ID so Day can release an old Evening model.
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
-    land: T.Group } | undefined;
+    land: T.Group; ambientWalls?: string } | undefined;
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const trains = new Trains(), busy = () => crowd.busy || trains.busy;
-  world.add(crowd.group, trains.group);
-  night.dress(horizon.group);
+  const trains = new Trains(), rain = new Rain();
   let ink = new T.Group(), dirty = true, frame = 0, asked = true;
   let presentation: InkPresentation = { mode: 'city', showZones: false };
-  let horizonCache: { key: string; visible: boolean } | undefined;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
+  /** Rain falls in the City picture only, and stops while a tool is in hand, so it never covers a plan or a draft. */
+  const falling = () => presentation.mode === 'city' && !draw && !zoning ? daylight.streaks ?? 0 : 0;
+  const busy = () => crowd.busy || trains.busy || falling() > 0;
+  world.add(crowd.group, trains.group, rain.lines);
+  surfaces?.daylight?.(daylight);
+  night.dress(horizon.group);
+  let horizonCache: { key: string; visible: boolean } | undefined;
   const points = new PointInput(handlers);
   let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
   const enabled = () => active && !disposed && !failed;
@@ -214,6 +222,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     unavailable();
   }
   function paint(now: number) {
+    let lastAmbientBakeMs = 0;
+    let ambientGroundMs = 0;
     frame = 0;
     if (!enabled() || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
     const moves = busy() && !calm.matches && !clock.still;
@@ -232,10 +242,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (board) release(board.land);
         if (visible) release(visible.model);
         visible = undefined;
-        const land = new T.Group().add(terrain(scene, slice, city));
+        const land = new T.Group().add(terrain(scene, slice, city, surfaces));
         horizon.surround(centre);
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
-        night.dress(land);
+        if (!patchAmbient) night.dress(land);
         world.add(land);
         dirty = true;
       }
@@ -262,7 +272,31 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) release(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
-        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };
+        const ambientFocus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...board.centre), metre) : undefined;
+        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };
+        // A board replacement invalidates the field. On zoom, retain it unless
+        // the extra civic/landmark footprints actually changed with detail.
+        if (patchAmbient) {
+          const start = performance.now();
+          const walls = visible.model.userData.walls as Shade[];
+          const key = JSON.stringify(walls);
+          if (board.ambientWalls !== key) {
+            const worldAt = ambientFocus ?? planToWorld(cellCentrePlan(...board.centre), metre);
+            const cached = visible.model.userData.ambientOccluders as Occluder[] | undefined;
+            const baked = ambientMode === 'patch'
+              ? bakeAmbientPatch(board.city, worldAt, walls)
+              : bakeSelectiveGround(cached ?? collectOccluders(board.city, walls), worldAt);
+            patchAmbient.update(baked);
+            if (baked) patchAmbient.dress(board.land, true);
+            board.ambientWalls = key;
+          }
+          delete visible.model.userData.ambientOccluders;
+          ambientGroundMs = performance.now() - start;
+          night.dress(board.land);
+        }
+        if (ambientMode === 'patch') patchAmbient?.dress(visible.model, false);
+        lastAmbientBakeMs = ambientGroundMs + (visible.model.userData.ambientBakeMs ?? 0);
+        surfaces?.model(visible.model);
         night.dress(visible.model);
         world.add(visible.model);
         dirty = true;
@@ -279,12 +313,17 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
           landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
       }
-      if (night.on && lampsOf !== visible.model) {
-        lampsOf = visible.model;
-        night.lamps(lampMap(lampsOf.userData.lamps as Lamp[], surface, powerGlow(scene.state, slice), board.city.plots));
+      if (night.on && lampsOf !== visible.model.id) {
+        const { id, userData } = visible.model;
+        lampsOf = id;
+        const lamps = userData.lamps as Lamp[];
+        const walls = lamps.length ? lampWalls(board.city, userData.walls as Shade[]) : [];
+        night.lamps(lampMap(lamps, surface, powerGlow(scene.state, slice), walls));
       }
       crowd.step(clock.seconds, lod);
       trains.step(clock.seconds, lod);
+      // Streaks that can't move would only be scratches on the picture.
+      rain.step(clock.seconds, calm.matches || clock.still ? 0 : falling(), view.camera, lod.scale);
       if (dirty) {
         release(ink);
         ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);
@@ -439,6 +478,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       sky.intensity = next.hemiIntensity;
       sun.color.set(next.sun);
       sun.intensity = next.sunIntensity;
+      surfaces?.daylight?.(next);
       if (night.on !== !!next.night) {
         night.on = !!next.night;
         for (const g of [horizon.group, board?.land, visible?.model]) if (g) night.dress(g);
@@ -471,8 +511,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (visible) release(visible.model);
       crowd.dispose();
       trains.dispose();
+      rain.dispose();
+      surfaces?.dispose();
       horizon.dispose();
       night.dispose();
+      patchAmbient?.dispose();
       sun.shadow.dispose();
       renderer.dispose();
     },

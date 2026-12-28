@@ -5,6 +5,7 @@ import type { OldHouse } from './old-town.js';
 import { resolveHouseArchitecture } from './campaign-architecture.js';
 import { dongmenStyle } from './dongmen-style.js';
 import type { Glow } from './campaign-night.js';
+import type { InstanceWalls } from './campaign-walls.js';
 import { openBox } from './pilot/station-kit.js';
 
 export const storey = 3.1;
@@ -49,14 +50,16 @@ class Batch {
     mesh.castShadow = this.shadow;
     mesh.receiveShadow = true;
     group.add(mesh);
+    return mesh;
   }
 }
 
 export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, storefronts: ReadonlyMap<OldHouse, number>,
-  areaOf: (cell: number) => number | undefined, lit: Glow = () => 0) {
+  areaOf: (cell: number) => number | undefined, lit: Glow = () => 0, ambient?: InstanceWalls) {
   const group = new T.Group(), walling = new Batch(wallsOnly), roofing = new Batch(slopes), ends = new Batch(gables);
   const dark = new Batch(openings, false), trim = new Batch(body);
   const far = lod.band === 'far';
+  const ids = ambient && !far ? new Map<number, string>() : undefined;
   for (const p of standing) {
     const [x, z] = p.centre;
     if (!lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2)) continue;
@@ -68,6 +71,7 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
     const rise = Math.min(2.8, d * .27), glow = lit(x, z);
     const parapet = p.market && p.refit === 'parapet' && !p.flat;
     walling.add(wall, x, low, z, w, floor + h - low, d, p.yaw);
+    ids?.set(ids.size, `h:${p.id}`);
     if (p.flat) {
       // Keep the roof slab first in `trim` so resolved roof colour checks stay index 0.
       trim.add(roof, x, floor + h, z, w + .3, .5, d + .3, p.yaw);
@@ -162,6 +166,8 @@ export function houseModel(standing: readonly OldHouse[], lod: CampaignLod, stor
     }
   }
   const material = new T.MeshStandardMaterial({ roughness: .92 });
-  for (const b of [walling, roofing, ends, dark, trim]) b.finish(group, material);
+  const mesh = walling.finish(group, material);
+  if (mesh && ids) ambient?.register(mesh, ids, false);
+  for (const b of [roofing, ends, dark, trim]) b.finish(group, material);
   return group;
 }

@@ -963,26 +963,13 @@ These are the next simulation deliverables. The stages below cut across the long
 
 The [live campaign renderer](docs/design/systems/campaign-3d.md) can advance alongside the two playable slices. The simulation order and chapter gates above stay unchanged. The standalone atlas stays separate.
 
-**Campaign work in progress** (numbers stay stable for cross-references)
+**Campaign renderer delivery order.** Keep the original part numbers for cross-references. The [detailed roadmap](docs/design/systems/campaign-3d-phase-b.md) owns work order and integration checks.
 
-1. Capture fixed camera views and measure rendering cost against repeatable campaign saves.
-2. Give players a natural city view and show zoning and planning marks when they build.
-3. Connect buildings to streets with forecourts, paths, working yards and frontage details.
-4. Continue distant scenery beyond the active board and smooth transitions between levels of detail. Built on main in `2590b59`.
-5. Give [ordinary streets local and period character](docs/design/systems/campaign-architecture.md). Start with [Dongmen shop improvements and autonomous extensions](docs/design/systems/dongmen-redevelopment.md#implementation-plan). Audit sites and private demand before enabling economic changes. Compare procedural façades against simple materials.
-
-**Alongside 5** after joining the street and horizon work on one measured baseline
-
-- 7A. [Basic daylight and haze](docs/design/systems/campaign-daylight.md).
-- 7B. [Static water and banks](docs/design/systems/campaign-water.md).
-
-**Later, unscheduled**
-
-6. Show construction and neighbourhood transformation over time.
-7. Revisit seasonal variation and animated water after the static treatments pass.
-8. Light the city at night using area-level electricity supply.
-9. Let players rotate the camera to inspect streets behind buildings.
-10. Add animated weather and advanced effects where performance allows.
+- **Baseline on the 3D work branch.** Parts 1–5 cover capture, City and Planning, named places, frontages, distant scenery and the first [architectural families](docs/design/systems/campaign-architecture.md). [7A daylight](docs/design/systems/campaign-daylight.md), [7B water](docs/design/systems/campaign-water.md), B1 roofs and works, B2 planting and lamps, B4A Evening and the [3.5A industrial pilot](docs/design/systems/campaign-internal-roads.md) are built. The tour is available. Additional ambient shading stays off.
+- **Next milestone.** Establish [shared ground surfaces](docs/design/systems/campaign-ground-surfaces.md), then deliver [C1 neighbourhood ground](docs/design/systems/campaign-c1-neighbourhoods.md) and [C2 architecture at playing distance](docs/design/systems/campaign-c2-architecture.md). Start with Shangbu, planned housing and Luohu. Verify Dongmen and village controls.
+- **Parallel.** [B3A Overcast and Rain](docs/design/systems/campaign-b3a-weather.md) consumes the same surface decisions. Keep Day as default. B5A studies camera rotation and picking before any new viewing controls.
+- **Following.** C3 adds supported district silhouettes and compound forms. Later B4B tests commercial and landmark light and headlights. B3B tests moving clouds and water glints. Revisit camera rotation, then inspection angles, then registered landmark views following the audit.
+- **Chapter 4 / Part 6.** Revisit true building ages and [autonomous Dongmen redevelopment](docs/design/systems/dongmen-redevelopment.md) together. Existing shopfront refits are cosmetic. No current authorisation for a save migration, invented construction dates, changes to simulation demand or a new transport network.
 
 ### Longer project phases
 

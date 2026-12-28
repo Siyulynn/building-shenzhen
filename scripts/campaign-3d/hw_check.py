@@ -55,6 +55,12 @@ def main():
                     adapter, wall = measure(page, name, simple)
                     adapters.add(adapter)
                     shaded |= wall
+                # Separate from timings. Exercise both compile orders with real lamp pools.
+                for start in ['evening', 'golden-afternoon']:
+                    page.evaluate('opts => window.probe.measure(opts)',
+                                  dict(name='luohu-1988', hardware=True, simpleWalls=simple, repeat=1,
+                                       daylight=start, toggleCheck=True))
+                    print(f'Luohu light round trips from {start}: identical pixels', flush=True)
                 browser.close()
                 if errors:
                     raise RuntimeError(errors)

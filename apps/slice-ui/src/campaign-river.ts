@@ -1,3 +1,4 @@
+import { SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
 import { SHENZHEN, utmToWorld, type Pair } from '@sz/spatial';
 import rivers from './scenery-rivers.json';
 
@@ -63,7 +64,10 @@ export function river(noise: Noise) {
 }
 
 /** Bands from the outside in: colour, and metres beyond the water's edge. */
-const BANDS = [['#87904f', 9], ['#a9a56a', 4.5], ['#6b9b8d', 0], ['#4d8791', -5], ['#3d7888', -11]] as const;
+const BANDS = [
+  ['#87904f', 9, SurfaceRole.Vegetation], ['#a9a56a', 4.5, SurfaceRole.Earth],
+  ['#6b9b8d', 0, SurfaceRole.Water], ['#4d8791', -5, undefined], ['#3d7888', -11, undefined],
+] as const;
 const reachOf = (half: number, margin: number) => half + margin * Math.min(1, half / 15);
 
 export interface RiverMark { dark: boolean; line: Pair[] }
@@ -99,19 +103,25 @@ function strokes(lines: Bead[][], noise: Noise): RiverMark[] {
 export interface RiverMasks { open(x: number, z: number): boolean; deck(x: number, z: number): boolean }
 
 /** Bank, shallows and deep water, painted widest first so confluences join without a seam. */
-export function paintRivers(ctx: CanvasRenderingContext2D, left: number, top: number, w: number, h: number, noise: Noise, masks: RiverMasks) {
+export function paintRivers(ctx: CanvasRenderingContext2D | undefined, left: number, top: number, w: number, h: number, noise: Noise, masks: RiverMasks, writer?: SurfaceWriter) {
   const inside = (x: number, z: number) => x > left - 80 && x < left + w + 80 && z > top - 80 && z < top + h + 80;
   const { lines, marks } = river(noise);
   // Where the river runs out into recorded water, that water carries on alone: no bank is drawn across it.
   const near = lines.map(line => line.filter(({ x, z }) => inside(x, z) && !masks.open(x, z)));
-  ctx.save();
-  ctx.lineCap = ctx.lineJoin = 'round';
-  for (const [color, margin] of BANDS) {
-    ctx.strokeStyle = color;
+  if (ctx) {
+    ctx.save();
+    ctx.lineCap = ctx.lineJoin = 'round';
+  }
+  for (const [color, margin, role] of BANDS) {
+    if (ctx) ctx.strokeStyle = color;
+    else if (role === undefined) continue;
     for (const line of near) for (let i = 1; i < line.length; i++) {
       const a = line[i - 1]!, b = line[i]!, width = 2 * reachOf(b.half, margin);
       // Leaving and re-entering the board leaves a gap in the filtered trace.
       if (width < 1 || Math.hypot(b.x - a.x, b.z - a.z) > 60) continue;
+      // The deeper bands only tint the channel. Deck clearance applies to decorative strokes below.
+      if (writer && role !== undefined) writer.stroke(role, [[a.x, a.z], [b.x, b.z]], width, 'round');
+      if (!ctx) continue;
       ctx.lineWidth = width;
       ctx.beginPath();
       ctx.moveTo(a.x, a.z);
@@ -119,6 +129,7 @@ export function paintRivers(ctx: CanvasRenderingContext2D, left: number, top: nu
       ctx.stroke();
     }
   }
+  if (!ctx) return;
   for (const { dark, color, width } of STROKES) {
     ctx.beginPath();
     for (const m of marks) if (m.dark === dark && m.line.some(p => inside(...p))) {

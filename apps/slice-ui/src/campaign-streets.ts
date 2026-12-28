@@ -1,3 +1,4 @@
+import { SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
 import { apartOf, liveOrder, roadClasses, roadJoins, type Slice } from '@sz/sim-core';
 import { CLEARANCE, currentJoins, roadPieces, sampleLine, trackJoins, type RoadPiece } from './road-geometry.js';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -40,18 +41,21 @@ function streets(sc: Scene, slice: Slice) {
 
 // Paint the soft edge into the ground before the grain pass. At a shared boundary
 // both halves end at the same bank; at a junction leave room to turn or enter a gate.
-export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, cells: readonly number[], noise: Noise, scale = .8) {
+export function verges(ctx: CanvasRenderingContext2D | undefined, sc: Scene, slice: Slice, cells: readonly number[], noise: Noise, scale = .8, writer?: SurfaceWriter) {
   const { roads, network, rail, building, meets } = streets(sc, slice);
   const width = sc.state.grid.width, fine = scale >= .4;
   const soft = (cell: number) => network.has(cell) && !sc.bridges.has(cell) && !building.get(cell) && !rail.has(cell);
-  const strokes = new Map<string, { color: string; width: number; path: Path2D }>();
-  const bandPath = (color: string, span: number) => {
+  // Retain just this bake's world-space paths so overlapping bands follow canvas bucket order.
+  const strokes = new Map<string, { color: string; width: number; path?: Path2D; role: SurfaceRole; lines?: Pair[][] }>();
+  const bandPath = (color: string, span: number, role: SurfaceRole) => {
     const k = color + '|' + span;
     let entry = strokes.get(k);
-    if (!entry) strokes.set(k, entry = { color, width: span, path: new Path2D() });
-    return entry.path;
+    if (!entry) strokes.set(k, entry = {
+      color, width: span, role, path: ctx && new Path2D(), lines: writer && [],
+    });
+    return entry;
   };
-  const specksDark = fine ? new Path2D() : null, specksLight = fine ? new Path2D() : null;
+  const specksDark = ctx && fine ? new Path2D() : null, specksLight = ctx && fine ? new Path2D() : null;
   // Both sides of one centreline. Bands wander a little, but meet at the shared ends.
   function bank(points: Pair[], cell: number, seed: number, half: number, built: boolean, open: boolean) {
     const marks: { at: Pair; n: Pair; d: number }[] = [];
@@ -67,23 +71,28 @@ export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, c
     }
     for (const side of [-1, 1]) {
       const key = seed + side * 53;
-      function band(offset: number, span: number, color: string, start: number) {
-        const path = bandPath(color, span);
+      function band(offset: number, span: number, color: string, start: number, role: SurfaceRole) {
+        const { path, lines } = bandPath(color, span, role);
+        const line: Pair[] | undefined = lines && [];
         let started = false;
         for (const [i, { at, n, d }] of marks.entries()) {
           if (open && d < start) continue;
           const wander = i && i < marks.length - 1 ? 2.1 * (noise(cell + i, key) - .5) : 0;
           const o = side * (half + offset + wander);
           const px = at[0] + n[0] * o, pz = at[1] + n[1] * o;
-          if (!started) { path.moveTo(px, pz); started = true; } else path.lineTo(px, pz);
+          line?.push([px, pz]);
+          if (!started) { path?.moveTo(px, pz); started = true; } else path?.lineTo(px, pz);
         }
+        if (line && line.length > 1) lines?.push(line);
       }
-      band(3, 17, built ? '#85904291' : '#c28c4fa8', half);
-      band(0, 7, built ? '#bd995fda' : '#dfab68c9', half);
+      band(3, 17, built ? '#85904291' : '#c28c4fa8', half, built ? SurfaceRole.Vegetation : SurfaceRole.Earth);
+      band(0, 7, built ? '#bd995fda' : '#dfab68c9', half, SurfaceRole.Earth);
       if (!built || !fine) continue;
-      band(5, 5, '#756039b8', half + 7);
-      band(5, 2.8, noise(cell, key) > .45 ? '#476963' : '#535d40', half + 7);
-      band(7, 1.3, '#c0b566', half + 7);
+      const wet = noise(cell, key) > .45;
+      band(5, 5, '#756039b8', half + 7, SurfaceRole.Earth);
+      band(5, 2.8, wet ? '#476963' : '#535d40', half + 7, wet ? SurfaceRole.Water : SurfaceRole.Earth);
+      band(7, 1.3, '#c0b566', half + 7, SurfaceRole.Earth);
+      if (!ctx) continue;
       for (const [i, { at, n, d }] of marks.entries()) {
         if (open && d < half + 11) continue;
         const o = side * (half + 8 + 4 * noise(key, cell + i));
@@ -113,14 +122,19 @@ export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, c
       bank([[x, z], [x + 50 * dx, z + 50 * dz]], cell, n, 11, roads.has(cell), true);
     }
   }
-  ctx.save();
-  ctx.lineCap = 'butt';
-  ctx.lineJoin = 'round';
-  for (const { color, width: span, path } of strokes.values()) {
+  if (ctx) {
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+  }
+  for (const { color, width: span, path, lines, role } of strokes.values()) {
+    if (writer && lines) for (const line of lines) writer.stroke(role, line, span, 'butt');
+    if (!ctx || !path) continue;
     ctx.strokeStyle = color;
     ctx.lineWidth = span;
     ctx.stroke(path);
   }
+  if (!ctx) return;
   if (specksDark) { ctx.fillStyle = '#476233a8'; ctx.fill(specksDark); }
   if (specksLight) { ctx.fillStyle = '#d0b776a1'; ctx.fill(specksLight); }
   ctx.restore();
@@ -214,6 +228,7 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
   // The isolated cell's placeholder line would poke out of its circular cap.
   if (!bridge && !spans.length) return;
   const joined = spans.length === 2;
+  const finish = bridge || !dirt ? SurfaceRole.Road : SurfaceRole.Earth;
   for (const [k, line] of piece.lines.entries()) {
     const road = joined ? pavementOf(piece.kind) : spans[k] ?? pavementOf(piece.kind);
     let points = sampleLine(line).map(p => planToWorld(p, SHENZHEN.cell_m));
@@ -228,7 +243,7 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (length < 1e-6) continue;
       const dx = (b[0] - a[0]) / length, dz = (b[1] - a[1]) / length;
-      const stripe = (color: string, h: number, span: number, offset = 0, dash = 0, thickness = 0.07) => {
+      const stripe = (color: string, h: number, span: number, offset = 0, dash = 0, thickness = 0.07, role?: SurfaceRole) => {
         const overlap = line.length === 4 ? Math.max(1, span * .15) : 0;
         // Meet square junctions at their edge. At a round cap the full width
         // of the pavement and shoulder only meets the drum at its diameter.
@@ -238,10 +253,10 @@ function surface(kit: Kit, piece: RoadPiece, hidden: ((x: number, z: number) => 
         const u = centre ? -Math.min(length, slabOf(spans, piece.kind) / 2) : i > 1 || joined ? overlap : 0;
         const v = i + 1 < points.length || joined ? overlap : 0;
         kit.stripe(color, [a[0] - dz * offset - dx * u, a[1] + dx * offset - dz * u],
-          [b[0] - dz * offset + dx * v, b[1] + dx * offset + dz * v], h, span, dash, thickness);
+          [b[0] - dz * offset + dx * v, b[1] + dx * offset + dz * v], h, span, dash, thickness, role);
       };
-      stripe(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : y, road + 6, 0, 0, bridge ? .4 : .07);
-      stripe(pavement, y + .16, road);
+      stripe(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : y, road + 6, 0, 0, bridge ? .4 : .07, bridge ? SurfaceRole.Paving : SurfaceRole.Earth);
+      stripe(pavement, y + .16, road, 0, 0, .07, finish);
       if (piece.kind !== 'track') stripe(dirt ? '#ffce77' : '#fff6d6', y + .28, 1.6, 0, dirt ? 10 : 0);
       if (bridge) for (const side of [-1, 1]) stripe('#fff1cb', y + 1.3, 1.6, side * (road / 2 + 1));
       else if (joined) for (const side of [-1, 1]) {
@@ -326,6 +341,7 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
     const [x, z] = centre(sc, cell);
     const bridge = sc.bridges.has(cell) || building.get(cell);
     const built = roads.has(cell), y = bridge ? 2.6 : .37;
+    const finish = built && (bridge || !opening.has(cell)) ? SurfaceRole.Road : SurfaceRole.Earth;
     const pavement = !built ? '#d0954e' : opening.has(cell) ? '#97724e' : '#495354';
     const road = built ? pavementOf(kind(cell)) : 16, half = road / 2 + 3;
     const market = traced(cell);
@@ -335,14 +351,14 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       const deadEnd = built && !bridge && arms.length <= 1;
       if (deadEnd) {
         // Both caps sit 35 mm beneath their overlapping approach strips.
-        kit.drum('#a69780', x, y / 2, z, slab / 2 + 3.5, y);
-        kit.drum(pavement, x, y + .16 - .035, z, slab / 2, .07);
+        kit.drum('#a69780', x, y / 2, z, slab / 2 + 3.5, y, 1, SurfaceRole.Earth);
+        kit.drum(pavement, x, y + .16 - .035, z, slab / 2, .07, 1, finish);
       } else {
         // At a T/4-way junction where newly paved asphalt meets an opening macadam road,
         // use a worn tar-macadam transition colour rather than a harsh asphalt/dirt cliff.
         const mixedSurface = built && !bridge && opening.has(cell) && arms.some(n => roads.has(n) && !opening.has(n));
-        kit.lay(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, slab + 7, y, slab + 7);
-        kit.lay(mixedSurface ? '#686256' : pavement, x, y + .16, z, slab, .07, slab);
+        kit.lay(bridge ? '#dfd5bb' : '#a69780', x, y / 2, z, slab + 7, y, slab + 7, 0, bridge ? SurfaceRole.Paving : SurfaceRole.Earth);
+        kit.lay(mixedSurface ? '#686256' : pavement, x, y + .16, z, slab, .07, slab, 0, finish);
       }
     }
     for (const [dx, dz] of directions) {
@@ -352,19 +368,19 @@ export function transport(sc: Scene, slice: Slice, cells: Set<number>, kit: Kit,
       // Soften the seam wherever a newly paved asphalt cell joins an opening macadam cell.
       if (built && !bridge && !opening.has(cell) && roads.has(n) && opening.has(n) && meets(cell, n) && !sc.bridges.has(n)) {
         const span = Math.min(road, pavementOf(kind(n)));
-        kit.stripe('#686256', [x + 44 * dx, z + 44 * dz], [x + 50 * dx, z + 50 * dz], y + .19, span, 0, .06);
+        kit.stripe('#686256', [x + 44 * dx, z + 44 * dz], [x + 50 * dx, z + 50 * dz], y + .19, span, 0, .06, SurfaceRole.Earth);
       }
-      const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0, thickness = 0.07) =>
+      const strip = (color: string, height: number, span: number, offset = 0, dash = 0, start = 0, thickness = 0.07, role?: SurfaceRole) =>
         kit.stripe(color, [x + start * dx - offset * dz, z + start * dz + offset * dx],
-          [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash, thickness);
+          [x + 50 * dx - offset * dz, z + 50 * dz + offset * dx], height, span, dash, thickness, role);
       if (network.has(cell) && meets(cell, n) && (!held.has(n) || links.get(cell)?.includes(n))) {
         if (!built || !roads.has(n)) {
           // A live work order can extend a finished round end before it gains a
           // second built arm. Meet the diameter between cap and finished strip.
           const cap = built && !bridge && (links.get(cell)?.length ?? 0) <= 1;
           const joinY = cap ? y - .0175 : y;
-          strip(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : joinY, 22, 0, 0, cap ? 0 : 10, bridge ? .4 : .07);
-          strip(pavement, joinY + .16, 16, 0, 0, cap ? 0 : 8);
+          strip(bridge ? '#ded6bc' : '#aa9779', bridge ? y - .2 : joinY, 22, 0, 0, cap ? 0 : 10, bridge ? .4 : .07, bridge ? SurfaceRole.Paving : SurfaceRole.Earth);
+          strip(pavement, joinY + .16, 16, 0, 0, cap ? 0 : 8, .07, finish);
           strip(!built ? '#74401d' : opening.has(cell) ? '#ffce77' : '#fff6d6', y + .28, !built ? 7 : 1.6,
             0, !built ? 6 : opening.has(cell) ? 10 : 0, 10);
         }

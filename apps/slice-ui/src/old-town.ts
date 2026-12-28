@@ -1,4 +1,4 @@
-import { cellsOfRuns, landCoverAt, type GameState, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, landCoverAt, playableAreaOf, type GameState, type Slice } from '@sz/sim-core';
 import { planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import { riverClearance } from './campaign-river.js';
 import type { Scene } from './map.js';
@@ -192,18 +192,15 @@ export function clearedRoofs(slice: Slice): Set<number> {
 
 // Village plots carry about 1.6 floors when the game starts.
 const OPENING_FLOORS = 1.65, ALL_REBUILT = 5, MOST_FLOORS = 8;
-/** Shop floor at which the market's facelift is as far along as it gets. A drawing choice, not a recorded figure. */
-const FULL_REFIT_SHOP_M2 = 1_600_000;
+// Area 1 is a neighbourhood proxy. The surviving market anchors have no shop records of their own.
+// The drawing cap keeps the late checkpoint near 95% without letting distant shops refit Dongmen.
+const MARKET_AREA = 1, FULL_REFIT_SHOP_M2 = 475_000;
 
-/**
- * How far shopping has grown (0..1), from the city's completed shop floor. Offices don't count: a market street follows trade.
- * Reads completed physical floor only (`!building && m2 > 0`); never reads calendar dates,
- * planned zone uses, or village floor ratios.
- */
+/** Completed local shop floor only. Plans, offices and village rebuilding do not dress a market row. */
 export function marketVitality(s: GameState): number {
   let shopM2 = 0;
   for (const r of s.floor ?? []) {
-    if (!r.building && r.m2 > 0 && r.use === 'shop') shopM2 += r.m2;
+    if (!r.building && r.m2 > 0 && r.use === 'shop' && playableAreaOf(s, r.cell) === MARKET_AREA) shopM2 += r.m2;
   }
   return Math.min(1, shopM2 / FULL_REFIT_SHOP_M2);
 }

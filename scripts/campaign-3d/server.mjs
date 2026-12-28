@@ -18,7 +18,58 @@ const server = await createServer({
       });
     },
     transform(code, id) {
+      // False colours over every tagged receiver, in place of its finished colour. Untagged parts keep their own.
+      if (id.endsWith('/src/campaign-weather.ts')) {
+        return inject(code, "fragment = after(fragment, '#include <aomap_fragment>', SHEEN);", `
+          fragment = after(fragment, '#include <aomap_fragment>', SHEEN);
+          if (window.wetView) fragment = after(fragment, '#include <opaque_fragment>', \`
+            #ifdef SZ_WET_GRID
+              int szShown = int(texture2D(szRoles, vMapUv * szRoleUv.xy + szRoleUv.zw).r * 255.0 + 0.5);
+            #else
+              int szShown = vWetUp > 0.55 ? int(vWetRole + 0.5) : 0;
+            #endif
+            const vec3 SZ_SHOW[8] = vec3[8](vec3(.02), vec3(.06, .22, .72), vec3(.67, .11, .05), vec3(.81, .72, .4),
+              vec3(.31, .12, .03), vec3(.13, .45, .08), vec3(.05, .59, .61), vec3(.4, .19, .74));
+            gl_FragColor.rgb = \${window.wetView === 'roles' ? 'SZ_SHOW[szShown]' : 'vec3(1.0 - szWetNow.x, szWetNow.y * 2.0, 1.0 - szWetNow.w)'};\`);`);
+      }
+      if (id.endsWith('/src/campaign-horizon.ts')) {
+        return inject(code, 'prepareLoadingTiles(scene, this.slice, city);',
+          'if (!window.skipLoadingLinks) { const began = performance.now(); prepareLoadingTiles(scene, this.slice, city); window.joinMs += performance.now() - began; }');
+      }
+      // C1's own bypass. The layout still resolves its groups; only their ground is left out.
+      if (id.endsWith('/src/campaign-ground.ts')) {
+        return inject(code, 'own = treated(layout.groups);',
+          'own = treated(window.skipNeighbourhoods ? [] : layout.groups);')
+          .replace('paintNeighbourhoods(ctx, layout.groups, scale, writer);', 'if (!window.skipNeighbourhoods) $&');
+      }
+      if (id.endsWith('/src/campaign-aprons.ts')) {
+        return inject(code, 'const links = linksFor(scene, slice, city, lanes, clearLink);',
+          'const began = performance.now(); const links = window.skipLoadingLinks ? [] : linksFor(scene, slice, city, lanes, clearLink); window.joinMs += performance.now() - began;');
+      }
+      // Test-only records from emitted transforms. Collect on the second tour return,
+      // outside first-frame and warm timing. Do not derive heights from terrain here.
+      if (id.endsWith('/src/campaign-houses.ts')) {
+        const wall = code.match(/walling\.add\([^;]+;/)?.[0];
+        if (!wall) throw Error('Update house inspection probe');
+        return inject(code, wall, wall + `
+          window.footings?.houses.push({ id: p.id, matrix: walling.rows.at(-1).m.elements });`);
+      }
       if (id.endsWith('/src/campaign-model.ts')) {
+        const base = 'const { level, drop } = footing(x, z, w, d, yaw);';
+        code = inject(code, base, base + `
+          const before = window.footings && kit.parts.get('box')?.matrices.length;`);
+        code = inject(code, '  return level;', `
+          if (window.footings) {
+            const boxes = kit.parts.get('box')?.matrices;
+            window.footings.last = { x, z, w, d, yaw, seat: kit.seat,
+              support: boxes?.length > (before ?? 0) ? boxes.at(-1).elements : undefined };
+          }
+          return level;`);
+        code = inject(code, 'levels.set(p, level);', `levels.set(p, level);
+          window.footings?.plots.push({ id: p.id, ...window.footings.last, level });`);
+        code = inject(code, 'const plain = lod.band', `
+          if (window.footings && l.size) window.footings.landmarks.push({ id: l.id, ...window.footings.last });
+          const plain = lod.band`);
         // Suppress only the hosted sign geometry. Leave its host, reservation,
         // clearance checks and place directory untouched.
         return inject(code, 'for (const l of sites) {', `for (const l of sites) {
@@ -28,7 +79,7 @@ const server = await createServer({
       code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
         const started = performance.now();
         let last = started;
-        const phases = {};
+        const phases = {}; window.joinMs = 0;
         function mark(name) {
           const next = performance.now();
           phases[name] = next - last;
@@ -43,10 +94,15 @@ const server = await createServer({
         ['const lod = view.lod;', 'horizon'],
         ['world.add(visible.model);', 'modelAndLife'],
       ]) code = inject(code, anchor, anchor + ' mark("' + phase + '");');
-      code = inject(code, 'const land = new T.Group().add(terrain(scene, slice, city));',
-        `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city));`);
-      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };',
-        `rebuild.model = true;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls) };`);
+      code = inject(code, "const land = new T.Group().add(terrain(scene, slice, city, surfaces));",
+        `rebuild.terrain = true;
+        if (surfaces) surfaces.replay = (ground, tile) => {
+          horizon.replaySurfaces(scene, tile);
+          return ground(scene, slice, city);
+        };
+        const land = new T.Group().add(terrain(scene, slice, city, surfaces));`);
+      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };',
+        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, !!surfaces) };`);
       code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
         `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
@@ -61,12 +117,12 @@ const server = await createServer({
         mark('submit');
         gl.readPixels(640, 360, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         mark('readback');
-        const ms = last - started;
-        const {calls, triangles} = renderer.info.render;
+        const ms = last - started; phases.joins = window.joinMs;
+        const {calls, triangles, lines} = renderer.info.render;
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
         const programs = renderer.info.programs;
         const wallProgram = programs.some(p => p.cacheKey.includes('campaign-walls-'));
-        window.samples.push({ms, programs: programs.length, wallProgram, phases, calls, triangles, centre, scale:lod.scale, rebuild,
+        window.samples.push({ms, ambientBakeMs: lastAmbientBakeMs, ambientGroundMs, programs: programs.length, wallProgram, phases, calls, triangles, lines, centre, scale:lod.scale, rebuild,
           horizon: horizon.group.visible ? horizon.triangles : 0, memory: {...renderer.info.memory},
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);

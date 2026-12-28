@@ -2,6 +2,36 @@
 
 See the [first baseline and geometry experiments](baseline.md) for measured costs and unresolved limits.
 
+## Inspection tour and ambient shade
+
+See the [measured comparison and visual findings](ambient-comparison.md). Use a fresh output name for each run. The tour defaults to City and SwiftShader. On Windows, add `--hardware` to require Chrome on ANGLE D3D11. Keep the machine idle when recording timings.
+
+```powershell
+python scripts/campaign-3d/run.py tour-control --tour --strict
+python scripts/campaign-3d/run.py tour-selective --tour --hardware --ambient selective --strict
+python scripts/campaign-3d/run.py tour-evening --tour --hardware --ambient vector --daylight evening --only dongmen-arcades-1992 guanghua-1992
+```
+
+The [13 stops](inspect.js) cover five checkpoints. They include the industrial loading pair, a visible horizon at wide zoom and a hosted sign. Each stop checks its pick, seven cached repaints, four 8-cell jumps and a return, repeated twice. Every return must match the original RGB buffer and pick. Geometry and texture counts must match at corresponding hops on every pass. A shader may first compile partway through a sweep. If program counts differ, a third sweep must reproduce the second, including program counts. These are resource counts, not GPU byte measurements.
+
+The test server samples emitted wall transforms, plot seats and supporting boxes on the second return. The inspector checks terrain, doorways and hosted kit bounds. It excludes intentionally elevated bridges and non-building features. This is a structural check of known placements, not a screen-space collision detector.
+
+Read `tour.json` for individual frames, counts, issues and limits. A structural failure fails the run. The common first-frame envelope is 500,000 triangles, 64 calls and 3,500 ms. Sweep hops use the same geometry limits. Warm frames allow 250,000 triangles and 32 calls. All frames allow 15,000 horizon triangles. Only named timing fixtures have a warm time limit. Missing limits are recorded as null. Add `--strict` to fail on budget misses.
+
+The production default remains `none`. The opt-in `vector` treatment shades directional wall bases only. `selective` adds a 400 m ground field between distinct nearby shells, fading the effect between 6 and 12 m of separation. `patch` is the reference eight-direction horizon field on walls and ground. All apply to indirect diffuse light. The experiment changes no save or simulation data.
+
+```powershell
+foreach ($mode in 'none','vector','selective','patch') {
+  foreach ($light in 'golden-afternoon','evening') {
+    python scripts/campaign-3d/run.py "shade-$mode-$light" --hardware --presentation city --ambient $mode --daylight $light --fresh-state --only dongmen-arcades dongmen-arcades-1992 shared-courts village luohu-frontage water-park-lake
+  }
+}
+```
+
+In a frame sample, `ambientBakeMs` covers CPU work for the index, queries, attribute packing and any ground field. `ambientGroundMs` is the field portion including cache checks and texture preparation. For the reference patch this field also supplies wall shade. Both timers reset per paint. Ordinary geometry generation, shader compilation and GPU execution are outside this timer. Use the full repaint time for end-to-end comparisons. Use `--toggle-check` separately for repeated Day and Evening pixel checks.
+
+## Street and architecture checks
+
 For the Part 3 street pass, capture the five views below in both presentations. Compare the last two to earlier district shots. The three new close views need their own baseline.
 
 ```powershell
@@ -74,6 +104,14 @@ python scripts/campaign-3d/run.py canvas-software --cpu-canvas --presentation ci
 
 The forced backend changes antialiasing. Its configuration is recorded separately, so pixel comparisons across backends are rejected. Keep the default run for acceptance. See [cold-start investigation](baseline.md#cold-start-investigation).
 
+### Industrial loading lanes
+
+Run `node scripts/campaign-3d/internal-roads.mjs` to compare the independent full-window count with the live layout. Use `--fresh-state` for a new state identity per fixture, even when several views use the same save. Use `--skip-loading-links` in the capture runner to leave each original yard intact. Compare `loading-pair` against `loading-alone` and `factory-alone`. The runner exits 1 on any changed screenshot with `--compare`. Inspect the expected single strip in `loading-pair` and require both controls to stay identical. The probe's `phases.joins` measures CPU time inside terrain and horizon. Do not add it again when calculating total cost.
+
+### Courts and yards
+
+`node scripts/campaign-3d/neighbourhoods.mjs` counts the shared ground the live layout accepts at the five checkpoints, and any court with an opening outwards. `--skip-neighbourhoods` leaves the C1 ground out of a capture and keeps everything else. Compare `courts-ordinary` and `yards-ordinary` (2.1 px/m) with `shared-courts` and `loading-pair` (4.2 px/m). `guanghua-1992` and `village` must not change.
+
 ### Windows hardware shader check
 
 Run the following on Windows with Chrome. It uses separate headed sessions for WallBatch and simple walls, requires the same ANGLE D3D11 adapter in both and rejects known software backends. Keep this comparison separate from SwiftShader.
@@ -82,4 +120,33 @@ Run the following on Windows with Chrome. It uses separate headed sessions for W
 python -X utf8 scripts/campaign-3d/hw_check.py
 ```
 
+After timing, each session loads Luohu 1988 twice, starting once in Day and once in Evening. The same pixel check runs in SwiftShader with `--toggle-check`. Each light must produce a different picture and reproduce its own full WebGL buffer exactly on return. Keep reduced motion on and the camera fixed. This catches a lost lamp texture even when the program and texture counts stay constant.
+
 The shared probe checks a 1280 × 720 buffer, fixture focus, zoom, centre pick, one new sample per repaint, no unexpected warm rebuild, no idle redraw and no context loss. The checker reports the first paint and median of seven warm repaints. It rejects console and page errors, blank centre images, zero calls, triangles or programs, changing warm program counts, a missing WallBatch across the shaded set or a WallBatch program in simple mode. `programs` is the count from `renderer.info.programs`. `wallProgram` identifies the material cache key. The parallel compilation extension is reported as a capability. This is a rendering smoke test, not an individual shader compile timer or a forced failure-recovery test.
+
+## Surface diagnostics
+
+Run these from the repository root with fresh output names. Omit `--hardware` for SwiftShader.
+
+```sh
+python scripts/campaign-3d/run.py dry-parent --hardware --presentation city --fresh-state --only loading-pair crossing wide-1988
+python scripts/campaign-3d/run.py roles-parent --hardware --presentation city --fresh-state --only loading-pair crossing wide-1988 --surfaces --compare dry-parent
+python scripts/campaign-3d/run.py roles-tour --hardware --tour --strict --surfaces
+```
+
+The optional probe records board texel counts, Kit instance counts, resident horizon slot counts and their texels under `surfaces` per fixture. A capture also writes a palette PNG ending in `-roles.png`. Pixel indices are the [surface IDs](../../docs/design/systems/campaign-ground-surfaces.md), increasing z downwards at 4 m per pixel. Dark is unknown, blue water, cream paving, brown earth, green vegetation and turquoise flooded fields. Live roads and roofs appear in instance counts only. These maps exclude the rendered image comparison. The tour checks warm writes, slot addresses and the returned board bytes. With `--surfaces`, both paths also replay every resident slot and the board without colour and reject any differing texel or missing slot. `replayCheckMs` includes the comparisons and layout work. Counts, replay and exports run outside timed frames. No role texture is uploaded.
+
+## Weather checks
+
+`--daylight overcast` changes the light only. `--daylight rain` also gives the view its wet surfaces, still, because the runner asks for reduced motion. Add `--weather` to a dry light to prove that the idle consumer changes nothing.
+
+```sh
+python scripts/campaign-3d/run.py dry-with-weather --weather --visual-only --presentation city --fresh-state --compare dry-parent --only loading-pair crossing wide-1988
+python scripts/campaign-3d/run.py rain-switches --daylight rain --visual-only --toggle-check --presentation city --only luohu-1988 loading-pair
+python scripts/campaign-3d/run.py rain-roles --daylight rain --wet-view roles --visual-only --presentation city --only luohu-1988 crossing
+python scripts/campaign-3d/run.py rain-motion --motion 30 --only luohu-1988
+```
+
+With `--weather` or Rain, `--toggle-check` adds every change of light in both directions, twice, and fails on a changed pixel or on any growth after the first pass. `--wet-view roles` paints each tagged surface in the palette of the role maps above, so a swapped axis or a missing tag shows at once. `--wet-view response` shows darkening in red, sheen in green and smoothing in blue. `uploads` in the manifest counts the role bytes the renderer took.
+
+`--motion` is the only run without reduced motion. It splits the given seconds over a still and a panning camera, each with the streaks (City) and without them (Planning), then checks that a hidden and a disposed view stop drawing. `falling` and `without` time frames with and without streaks. Under SwiftShader the slow-computer stop ends the streaks after about 20 frames, so judge motion with `--hardware`.

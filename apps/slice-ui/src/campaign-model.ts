@@ -1,3 +1,4 @@
+import { SurfaceRole } from './campaign-surfaces.js';
 import type { Entrance } from './entrances.js';
 import * as T from 'three';
 import { cellsOfRuns, landCoverAt, parkCells, isFormable, liveOrder, playableAreaOf, type GameState, type Slice, type WorksOrder } from '@sz/sim-core';
@@ -13,22 +14,23 @@ import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
 import { spareLand } from './spare-land.js';
 import { civicPlaces, facing } from './civic-scenery.js';
-import { corners, type LandmarkSite } from './landmark-sites.js';
+import { corners, turn, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
 import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
-import { partGlow, powerGlow } from './campaign-night.js';
+import { partGlow, powerGlow, type Shade } from './campaign-night.js';
+import { AmbientBounds, collectOccluders, VectorAmbientIndex, type AmbientMode } from './campaign-ambient.js';
 import type { Lamp } from './campaign-lamps.js';
-import { WallBatch } from './campaign-walls.js';
+import { InstanceWalls, WallBatch } from './campaign-walls.js';
 import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { fabricModel } from './pilot/fabric-three.js';
-import { Kit, stationKit } from './pilot/station-kit.js';
+import { Kit, stacks, stationKit } from './pilot/station-kit.js';
 import { landNow } from './land-now.js';
 import { railModel, type RailScene } from './campaign-rail.js';
 
@@ -90,7 +92,8 @@ function roofPieces(kit: Kit, arch: ResolvedArchitecture, id: string, x: number,
 }
 
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
-  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number) {
+  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number,
+  useVectorAo: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -116,7 +119,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
       stairBay: arch.stairBay, seed: arch.seed, glow,
-    });
+    }, useVectorAo ? `p:${p.id}` : undefined);
   } else {
     kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);
   }
@@ -132,10 +135,10 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
     if (xyz.length === 12) target.indices.push(base, base + 2, base + 3);
   }
   if (terrace) {
-    if (far) kit.cap(tile, x, h + .04, z, w + .6, d + .6, -p.yaw);
+    if (far) kit.cap(tile, x, h + .04, z, w + .6, d + .6, -p.yaw, SurfaceRole.Roof);
     else {
-      kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
-      if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw);
+      kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw, SurfaceRole.Roof);
+      if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw, SurfaceRole.Roof);
     }
     roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked);
   } else {
@@ -249,7 +252,8 @@ export const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#7
 export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
-function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number) {
+function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number,
+  useVectorAo: boolean) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
   const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
     upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
@@ -259,11 +263,11 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
         bayM: arch.bayM, floorM: arch.floorM,
         winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
         bandMode, podiumBandM, stairBay, seed: arch.seed, glow,
-      });
+      }, from === 0 && useVectorAo ? `p:${p.id}` : undefined);
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
     }
-    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw);
+    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw, SurfaceRole.Roof);
     if (wallBatch) return;
     const tint = faces.tint.set(ink);
     // Along each face: its outward normal, its half length and its distance from the middle.
@@ -322,7 +326,7 @@ function windowLight(sc: Scene, slice: Slice, plots: LivePlot[], kit: Kit) {
 }
 
 // The park's orchard and the municipal compound (city-building.md, "Public places").
-function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees: Trees, occupied: Set<number>) {
+function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees: Trees, occupied: Set<number>, walls: Shade[]) {
   const places = civicPlaces(sc.state, slice, noise);
   for (const cells of [places.park, places.civic]) for (const cell of cells) occupied.add(cell);
   places.trees.forEach((t, i) => {
@@ -331,6 +335,7 @@ function publicPlaces(sc: Scene, slice: Slice, lod: CampaignLod, kit: Kit, trees
   });
   for (const b of places.boxes) {
     if (!lod.includes([b.x, b.z], Math.hypot(b.w, b.d) / 2 + b.to)) continue;
+    if (b.from === 0 && b.to >= 1.5 && b.part !== 'hedge') walls.push({ centre: [b.x, b.z], yaw: 0, width: b.w, depth: b.d });
     const long = b.w >= b.d, h = b.to - b.from;
     const small = b.part === 'wall' || b.part === 'hedge' || b.part === 'post' || b.part === 'canopy';
     if (small) kit.sit(null); else plinth(kit, b.x, b.z, b.w, b.d, 0);
@@ -443,7 +448,7 @@ const FACILITY_HEIGHT: Readonly<Record<string, number>> = { clinic: 8, hospital:
 export const schoolBlocks = (size = 1): readonly (readonly [number, number, number, number, number])[] => [
   [-4, -26, 62, 11, size > 2 ? 5 : 4], [32, 2, 11, 36, size > 2 ? 5 : 3], ...(size > 1 ? [[-36, 2, 8, 36, size > 2 ? 5 : 3] as const] : [])];
 /** A generic school. It rises with the works and faces the road it is attached to. */
-function school(kit: Kit, x: number, z: number, front: Pair, progress: number, grown = 1) {
+function school(kit: Kit, walls: Shade[], x: number, z: number, front: Pair, progress: number, grown = 1) {
   const { at, size } = facing(x, z, front);
   const box = (color: string, u: number, y: number, v: number, w: number, h: number, d: number) => {
     const [bx, bz] = at(u, v), [bw, bd] = size(w, d);
@@ -457,6 +462,8 @@ function school(kit: Kit, x: number, z: number, front: Pair, progress: number, g
   // Open corridors face the yard.
   for (const [u, v, w, d, storeys] of schoolBlocks(grown)) {
     const h = Math.max(1, storeys * 3.5 * progress), floors = Math.max(1, Math.round(h / 3.5)), side = w < d, yard = u < 0 ? 1 : -1;
+    const [width, depth] = size(w, d);
+    if (h > 1.5) walls.push({ centre: at(u, v), yaw: 0, width, depth });
     box('#e2d3ae', u, h / 2, v, w, h, d);
     if (progress < 1) continue;
     box('#a89f8c', u, h + .3, v, w + 1, .6, d + 1);
@@ -535,13 +542,17 @@ const stationNow = (city: LiveCity) => {
   return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
 };
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true) {
-  const model = new T.Group(), kit = new Kit(surface), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
+export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair, emitSurfaceRoles = false) {
+  const model = new T.Group(), kit = new Kit(surface, emitSurfaceRoles), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
   model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
+  const clearance = landmarkClearance(city.landmarks, placeDirectory(sc.state, slice));
+  // Keep only the handful of non-fabric footprints whose placement is known here.
+  const walls: Shade[] = [...clearance.walls];
+  model.userData.walls = walls;
   const trees = new Trees(lod, city.plots, city.entrances, [
-    ...landmarkClearance(city.landmarks, placeDirectory(sc.state, slice)).planting,
+    ...clearance.planting,
     ...layout.paving, ...layout.gates.map(g => corners([-4, -1, 4, 1], 0, g)),
     ...layout.shelters.map(p => corners([-4.5, -1.75, 4.5, 1.75], 0, p)), ...market.thresholds,
     ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
@@ -551,6 +562,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
     const [x, z] = centre, variation = noise(x, z);
     if (kind === 'wall') {
+      walls.push({ centre, yaw: 0, width: 12, depth: .4 });
       const h = 1.6 + variation * .45;
       kit.lay(variation < .5 ? '#af8b73' : '#b9aa90', x, h / 2 - .1, z, 12, h + .2, .4);
       if (lod.band === 'near') kit.lay('#766b5f', x, h + .06, z, 12, .14, .5);
@@ -610,7 +622,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   }
   const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale, lamps);
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
-  publicPlaces(sc, slice, lod, kit, trees, occupied);
+  publicPlaces(sc, slice, lod, kit, trees, occupied, walls);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   landmarks(kit, city.landmarks, lod);
@@ -641,13 +653,16 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
           for (const d of [32, 46, 60, 74]) trees.add(...at(d, 9), 3 + noise(s.cell, d));
         }
       }
+      const yaw = station.rotation.y;
+      if (progress > 0) walls.push({ centre: turn([-6, 7], yaw, [x, z]), yaw: -yaw, width: 38, depth: 18 });
+      for (const sx of stacks) walls.push({ centre: turn([sx, 10], yaw, [x, z]), yaw: -yaw, width: 7, depth: 12 });
       model.add(station);
       continue;
     }
     if (s.kind === 'facility' && (order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility) === 'school') {
       const attach = order?.placement?.attach ?? sc.state.structures.find(q => q.cell === s.cell)?.attach;
       const [ax, az] = attach === undefined || attach === s.cell ? [x, z + size] : centre(sc, attach);
-      school(kit, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress, s.size);
+      school(kit, walls, x, z, Math.abs(ax - x) > Math.abs(az - z) ? [Math.sign(ax - x), 0] : [0, Math.sign(az - z)], progress, s.size);
       continue;
     }
     const type = s.kind === 'facility' ? order?.placement?.facility ?? sc.state.structures.find(q => q.cell === s.cell)?.facility : undefined;
@@ -672,6 +687,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     const accent = health ? '#a89f8c' : type === 'police_station' ? '#2c4f8c' : facility ? '#918b83' : s.kind === 'water_source' ? '#69858a' : '#bba273';
     for (const side of [-1, 1]) {
       const bx = x + side * 16;
+      const tank = s.kind === 'water_source';
+      if (h > 1.5) walls.push({ centre: [bx, z], yaw: 0, width: tank ? 26 : 25, depth: tank ? 26 : 34 });
       if (s.kind === 'water_source') {
         kit.drum('#e1d0af', bx, h / 2, z, 13, h);
         kit.drum(accent, bx, h, z, 12, 1);
@@ -717,6 +734,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
+  const useVectorAo = lod.band !== 'far' && (ambientMode === 'vector' || ambientMode === 'selective');
+  const instances = useVectorAo ? new InstanceWalls() : undefined;
   const faces = new Facades(), openings = new Facades();
   const wallBatch = useWallShader ? new WallBatch() : undefined;
   const levels = new Map<LivePlot, number>();
@@ -729,18 +748,37 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     levels.set(p, level);
     styles.set(p, arch);
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre));
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre));
+    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo);
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo);
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
   kit.sit(null);
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
-  wallBatch?.finish(model, true);
+  const shafts = wallBatch?.finish(model, true, useVectorAo);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
-  return model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city)),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit));
+  const houses = houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit, instances);
+  model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances), trees.finish(), houses);
+  // Time the spatial index, queries and attribute packing together, outside ordinary geometry construction.
+  if (instances) {
+    const start = performance.now();
+    // Bound the rays by their emitted receivers. The ground mask can reach
+    // beyond the visible walls, so retain its whole snapped footprint too.
+    const bounds = ambientMode === 'selective' && !ambientFocus ? undefined : new AmbientBounds();
+    if (bounds) {
+      wallBatch?.includeReceivers(bounds);
+      instances.includeReceivers(bounds);
+      if (ambientMode === 'selective' && ambientFocus) bounds.includePatch(ambientFocus);
+    }
+    const index = new VectorAmbientIndex(collectOccluders(city, walls, bounds));
+    if (shafts) wallBatch?.shade(shafts, index);
+    instances.shade(model, index, lod);
+    model.userData.ambientBakeMs = performance.now() - start;
+    if (ambientMode === 'selective') model.userData.ambientOccluders = index.occluders;
+  }
+  return model;
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,
