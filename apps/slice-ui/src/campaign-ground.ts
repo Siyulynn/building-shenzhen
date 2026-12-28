@@ -5,6 +5,7 @@ import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/s
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { STREET } from './entrances.js';
 import { frontageLayout } from './campaign-aprons.js';
+import { paintNeighbourhoods, treated } from './campaign-neighbourhoods.js';
 import { marketFronts } from './campaign-market.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
@@ -373,7 +374,19 @@ function yards(ctx: Brush, plots: readonly LivePlot[], scale = .8) {
   ctx.restore();
 }
 
-function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
+/** Width of a village lane's packed middle, inside its faint outer trace. */
+const LANE = 6.5;
+/** The same bend as the painted lane, as straight pieces that stop short of the river's channel. */
+export function laneEarth([a, b, c]: readonly [Pair, Pair, Pair]): Pair[][] {
+  const mix = (p: Pair, q: Pair, t: number): Pair => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  const from = mix(a, b, .8), to = mix(b, c, .2), points = [a, from];
+  for (let i = 1; i <= 4; i++) points.push(mix(mix(from, b, i / 4), mix(b, to, i / 4), i / 4));
+  points.push(c);
+  return points.slice(1).map((q, i): Pair[] => [points[i]!, q])
+    .filter(ends => ends.every(([x, z]) => riverClearance(x, z) > LANE));
+}
+
+function alleys(ctx: Brush, plots: readonly LivePlot[], centre: (cell: number) => Pair, writer?: SurfaceWriter) {
   const drawn = new Set<number>();
   ctx.save();
   ctx.lineCap = ctx.lineJoin = 'round';
@@ -387,10 +400,11 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
       ctx.lineTo(b[0] * .8 + a[0] * .2, b[1] * .8 + a[1] * .2);
       ctx.quadraticCurveTo(...b, b[0] * .8 + c[0] * .2, b[1] * .8 + c[1] * .2);
       ctx.lineTo(...c);
+      if (writer) for (const piece of laneEarth([a, b, c])) writer.stroke(SurfaceRole.Earth, piece, LANE, 'round');
     }
   }
   stroke(ctx, '#bea6744a', 12);
-  stroke(ctx, '#b9a374a8', 6.5);
+  stroke(ctx, '#b9a374a8', LANE);
   stroke(ctx, '#e2cd9dd4', 3.4);
   ctx.restore();
 }
@@ -415,7 +429,7 @@ export function paintFrontage(ctx: Brush | undefined, polygons: Pair[][], writer
 }
 
 // Village entrances: a narrow street from the road's square end, and the forecourt it opens into.
-function doorsteps(ctx: Brush, city: LiveCity) {
+function doorsteps(ctx: Brush, city: LiveCity, writer?: SurfaceWriter) {
   ctx.save();
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
@@ -426,6 +440,9 @@ function doorsteps(ctx: Brush, city: LiveCity) {
   };
   for (const e of city.entrances) {
     const [edge, face] = e.gate ? ['#8b8578', '#c5bdab'] : ['#97825d', '#d3be94'];
+    const role = e.gate ? SurfaceRole.Paving : SurfaceRole.Earth;
+    writer?.stroke(role, e.path, STREET, 'butt');
+    writer?.polygon(role, e.court);
     trace(e.court, true);
     stroke(ctx, edge + '40', 9);
     stroke(ctx, edge, 1.6);
@@ -677,17 +694,19 @@ export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left
   paddies(ctx, left, top, w, h, slice, scale);
   wash(ctx, sc, slice, city, left, top, w, h);
   settled(ctx, sc, slice, city, centre, false);
-  yards(ctx, city.plots, scale);
-  alleys(ctx, city.plots, centre);
+  const layout = frontageLayout(sc, slice, city), own = treated(layout.groups);
+  yards(ctx, city.plots.filter(p => !own.has(p)), scale);
+  paintNeighbourhoods(ctx, layout.groups, scale, writer);
+  alleys(ctx, city.plots, centre, writer);
   verges(ctx, sc, slice, city.cells, noise, scale);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
-  paintFrontage(ctx, frontageLayout(sc, slice, city).paving, writer);
+  paintFrontage(ctx, layout.paving, writer);
   settled(ctx, sc, slice, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city, left, top, w, h);
   leftovers(ctx, sc, slice, city, centre, left, top, w, h);
-  doorsteps(ctx, city);
+  doorsteps(ctx, city, writer);
   outside(ctx, sc, slice, city, centre, left, top, w, h, scale);
   waterways(ctx, sc, slice, left, top, w, h);
 }

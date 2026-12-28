@@ -22,6 +22,12 @@ const server = await createServer({
         return inject(code, 'prepareLoadingTiles(scene, this.slice, city);',
           'if (!window.skipLoadingLinks) { const began = performance.now(); prepareLoadingTiles(scene, this.slice, city); window.joinMs += performance.now() - began; }');
       }
+      // C1's own bypass. The layout still resolves its groups; only their ground is left out.
+      if (id.endsWith('/src/campaign-ground.ts')) {
+        return inject(code, 'own = treated(layout.groups);',
+          'own = treated(window.skipNeighbourhoods ? [] : layout.groups);')
+          .replace('paintNeighbourhoods(ctx, layout.groups, scale, writer);', 'if (!window.skipNeighbourhoods) $&');
+      }
       if (id.endsWith('/src/campaign-aprons.ts')) {
         return inject(code, 'const links = linksFor(scene, slice, city, lanes, clearLink);',
           'const began = performance.now(); const links = window.skipLoadingLinks ? [] : linksFor(scene, slice, city, lanes, clearLink); window.joinMs += performance.now() - began;');
