@@ -67,7 +67,7 @@ Retain [whole-scene limits](campaign-3d.md#1-fixed-views-and-performance) and th
 
 - **Court.** A trodden edge up to 2 m wide, and grass out to 28 m from the middle or as far as the walls allow. A corner is planted only between two finished walks, so a court with a side missing stays bare there. The walks follow the real doors, which can sit about 6 m off a block's middle.
 - **Yard.** Grey packed ground in front of each accepted shed, up to 14 m deep, joined along the shared lane.
-- **Weather roles.** Margins, village lanes and unpaved village entrances write `Earth`, a court's grass writes `Vegetation`, gated village entrances write `Paving`. A walk 3.5 m wide can fall between the 4 m samples and then stays `Unknown`, so it will look dry in rain. It is not widened. [The fixture](../../../apps/slice-ui/test/neighbourhood-fixture.ts) has the expected samples.
+- **Weather roles.** Margins write `Earth` and a court's grass writes `Vegetation`, over whatever the ground pass wrote before. Paving follows as it did. A walk 3.5 m wide can fall between the 4 m samples and then stays `Unknown`, so it will look dry in rain. It is not widened. [The fixture](../../../apps/slice-ui/test/neighbourhood-fixture.ts) has the expected samples.
 
 Coverage by the live layout at seed 1, from [neighbourhoods.mjs](../../../scripts/campaign-3d/neighbourhoods.mjs). Areas are in hectares and count an overlap inside one group once. The yard counts match the [3.5A inventory](campaign-internal-roads-plan.md#0-inventory-and-control-views).
 
@@ -85,5 +85,5 @@ Every compound left out had only one finished building. None was blocked.
 
 - **Shop fronts.** Aprons that meet already share one fill and one edge, so a group would change nothing. Joining the rest would pave gaps nobody approved.
 - **Building sites.** The disturbed-earth tone was tried under frames and could not be seen, because frames already stand on a brown pad.
-- **Village ground.** No defect was found to fix. Only the weather roles were added.
+- **Village ground.** No defect was found to fix, so its lanes are untouched.
 - **Walks between courts.** 12, 30, 29 and 128 pairs of courts touch at the four later dates, but no court has an opening that faces outwards. Every walk ends at a door. By the gate above, no walk was built.

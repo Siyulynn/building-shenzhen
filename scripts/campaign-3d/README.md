@@ -134,4 +134,19 @@ python scripts/campaign-3d/run.py roles-parent --hardware --presentation city --
 python scripts/campaign-3d/run.py roles-tour --hardware --tour --strict --surfaces
 ```
 
-The optional probe records board texel counts, Kit instance counts, resident horizon slot counts and their texels under `surfaces` per fixture. A capture also writes a palette PNG ending in `-roles.png`. Pixel indices are the [surface IDs](../../docs/design/systems/campaign-ground-surfaces.md), increasing z downwards at 4 m per pixel. Dark is unknown, cream is paving. Live roads and roofs appear in instance counts only. These maps exclude the rendered image comparison. The tour checks warm writes, slot addresses and the returned board bytes. Counts and exports run outside timed frames. No role texture is uploaded.
+The optional probe records board texel counts, Kit instance counts, resident horizon slot counts and their texels under `surfaces` per fixture. A capture also writes a palette PNG ending in `-roles.png`. Pixel indices are the [surface IDs](../../docs/design/systems/campaign-ground-surfaces.md), increasing z downwards at 4 m per pixel. Dark is unknown, blue water, cream paving, brown earth, green vegetation and turquoise flooded fields. Live roads and roofs appear in instance counts only. These maps exclude the rendered image comparison. The tour checks warm writes, slot addresses and the returned board bytes. With `--surfaces`, both paths also replay every resident slot and the board without colour and reject any differing texel or missing slot. `replayCheckMs` includes the comparisons and layout work. Counts, replay and exports run outside timed frames. No role texture is uploaded.
+
+## Weather checks
+
+`--daylight overcast` changes the light only. `--daylight rain` also gives the view its wet surfaces, still, because the runner asks for reduced motion. Add `--weather` to a dry light to prove that the idle consumer changes nothing.
+
+```sh
+python scripts/campaign-3d/run.py dry-with-weather --weather --visual-only --presentation city --fresh-state --compare dry-parent --only loading-pair crossing wide-1988
+python scripts/campaign-3d/run.py rain-switches --daylight rain --visual-only --toggle-check --presentation city --only luohu-1988 loading-pair
+python scripts/campaign-3d/run.py rain-roles --daylight rain --wet-view roles --visual-only --presentation city --only luohu-1988 crossing
+python scripts/campaign-3d/run.py rain-motion --motion 30 --only luohu-1988
+```
+
+With `--weather` or Rain, `--toggle-check` adds every change of light in both directions, twice, and fails on a changed pixel or on any growth after the first pass. `--wet-view roles` paints each tagged surface in the palette of the role maps above, so a swapped axis or a missing tag shows at once. `--wet-view response` shows darkening in red, sheen in green and smoothing in blue. `uploads` in the manifest counts the role bytes the renderer took.
+
+`--motion` is the only run without reduced motion. It splits the given seconds over a still and a panning camera, each with the streaks (City) and without them (Planning), then checks that a hidden and a disposed view stop drawing. `falling` and `without` time frames with and without streaks. Under SwiftShader the slow-computer stop ends the streaks after about 20 frames, so judge motion with `--hardware`.

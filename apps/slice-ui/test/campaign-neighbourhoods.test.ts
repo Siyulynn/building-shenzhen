@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Pair } from '@sz/spatial';
 import { frontageLayout } from '../src/campaign-aprons.js';
-import { laneEarth, paintFrontage } from '../src/campaign-ground.js';
+import { paintFrontage } from '../src/campaign-ground.js';
 import { courtLawns, MARGIN, paintNeighbourhoods, shedFront, treated, wornEdges } from '../src/campaign-neighbourhoods.js';
 import { createSurfaceGrid, sampleSurface, surfaceWriter, SurfaceRole } from '../src/campaign-surfaces.js';
-import { riverClearance } from '../src/campaign-river.js';
 import { corners } from '../src/landmark-sites.js';
 import { deriveLiveCity, type LiveCity } from '../src/live-city.js';
 import { loadSlice, readLater } from '../src/load.js';
@@ -90,19 +89,6 @@ describe('roles handed to the weather work', () => {
     paintFrontage(undefined, [corners([-1.75, 10, 1.75, 40], 0, [0, 0])], writer);
     expect(sampleSurface(grid, 0, 20)).toBe(SurfaceRole.Paving);
     expect(sampleSurface(grid, 4, 20)).toBe(SurfaceRole.Unknown);
-  });
-  it('follows a village lane from end to end and never into the river', () => {
-    const lane: [Pair, Pair, Pair] = [[35000, 37000], [35050, 37010], [35100, 36990]];
-    const pieces = laneEarth(lane);
-    expect(pieces[0]![0]).toEqual(lane[0]);
-    expect(pieces.at(-1)![1]).toEqual(lane[2]);
-    pieces.slice(1).forEach((p, i) => expect(p[0]).toEqual(pieces[i]![1]));
-    let wet: Pair | undefined;
-    for (let x = 37000; x < 40000 && !wet; x += 20) for (let z = 37000; z < 41000 && !wet; z += 20)
-      if (riverClearance(x, z) < 0) wet = [x, z];
-    expect(wet).toBeDefined();
-    const [x, z] = wet!;
-    for (const ends of laneEarth([[x - 50, z], [x, z], [x + 50, z]])) for (const p of ends) expect(riverClearance(...p)).toBeGreaterThan(0);
   });
 });
 
