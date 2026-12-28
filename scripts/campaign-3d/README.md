@@ -1,5 +1,10 @@
 # Campaign 3D checks
 
+The [joint C1/C2/B3A reference](joint-baseline.md) records dry and wet results before [C3](../../docs/design/systems/campaign-c3-silhouettes-plan.md). Run `node scripts/campaign-3d/shangbu-inventory.mjs` from the repository root to count industrial candidates separately for camera windows and zoned Area 7.
+
+Use `--lazy-rain` from a dry preset without an injected consumer. It implies toggle checks. The PNG shows final Rain. The first and warm frame samples measure the dry start. Read `toggle.cycle` for the first Rain, dry return and repeat Rain. Each entry records the preset, frame ms, elapsed ms from the switch through readback, memory, programs and role uploads. Add `--roundtrip` to exercise previously dry horizon slots. Compare against a direct `--daylight rain` capture on the same backend.
+
+
 See the [first baseline and geometry experiments](baseline.md) for measured costs and unresolved limits.
 
 ## Inspection tour and ambient shade
