@@ -12,7 +12,7 @@ import { Crowd, StreetClock } from './campaign-crowd.js';
 import { lampWalls, landmarkClearance } from './campaign-solids.js';
 import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
-import { noise, terrain } from './campaign-ground.js';
+import { noise, replayGround, terrain } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
@@ -21,6 +21,7 @@ import type { Lamp } from './campaign-lamps.js';
 import { lampMap, Night, powerGlow, type Shade } from './campaign-night.js';
 import { bakeAmbientPatch, bakeSelectiveGround, collectOccluders, PatchAmbient, type AmbientMode, type Occluder } from './campaign-ambient.js';
 import { Rain } from './campaign-rain.js';
+import { Weather } from './campaign-weather.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -174,6 +175,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
   let daylight = daylightPreset(daylightId);
+  let ownedWeather: Weather | undefined;
+  if (!surfaces && (daylight.wetness ?? 0) > 0) surfaces = ownedWeather = new Weather();
   const background = world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice, surfaces);
   world.add(horizon.group);
@@ -478,6 +481,19 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       sky.intensity = next.hemiIntensity;
       sun.color.set(next.sun);
       sun.intensity = next.sunIntensity;
+      // Lazily arm the wet-surface consumer on the first Rain switch so dry sessions pay zero role cost.
+      if ((next.wetness ?? 0) > 0 && !surfaces) {
+        surfaces = ownedWeather = new Weather();
+        horizon.attachSurfaces(surfaces, scene);
+        if (board && scene) {
+          const mesh = board.land.children[0];
+          if (mesh instanceof T.Mesh) surfaces.board(replayGround(scene, slice, board.city), mesh);
+        }
+        if (visible) {
+          release(visible.model);
+          visible = undefined;
+        }
+      }
       surfaces?.daylight?.(next);
       if (night.on !== !!next.night) {
         night.on = !!next.night;
@@ -515,6 +531,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       surfaces?.dispose();
       horizon.dispose();
       night.dispose();
+      ownedWeather?.dispose();
       patchAmbient?.dispose();
       sun.shadow.dispose();
       renderer.dispose();

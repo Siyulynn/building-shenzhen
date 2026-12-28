@@ -127,7 +127,7 @@
 .m-rail{left:5px;top:21px;width:11px;bottom:5px;background:var(--paper-2);border:1px solid var(--maroon);border-radius:var(--radius)}
 .m-chips{left:20px;right:28px;bottom:5px;height:11px;background:var(--paper-2);border:1px solid var(--maroon);border-radius:var(--radius)}
 .m-seal{right:5px;bottom:5px;width:19px;height:19px;border-radius:50%;border:3px double var(--seal-ink)}
-.seg{display:flex} .seg button{flex:1;padding:7px 12px;box-shadow:none;font:600 12.5px/1.2 var(--type)} .seg button+button{border-left:0}
+.seg{display:flex;flex-wrap:wrap} .seg button{flex:1 1 auto;padding:7px 12px;box-shadow:none;font:600 12.5px/1.2 var(--type)} .seg button+button{border-left:0}
 
 /* a tall window has room for larger reading text; a short one drops the second lines so nothing needs scrolling */
 @media (min-height:860px){

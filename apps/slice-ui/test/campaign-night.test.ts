@@ -120,26 +120,29 @@ describe('the Day and Evening switch', () => {
     night.dispose();
   });
 
-  it('starts on Day, is remembered, and survives blocked storage', () => {
+  it('starts on Auto, is remembered, and survives blocked storage', () => {
     const kept = new Map<string, string>();
     const storage = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }) as unknown as Storage;
-    expect(readStoredTime(storage)).toBe('day');
+    expect(readStoredTime(storage)).toBe('auto');
     storeTime('evening', storage);
     expect(readStoredTime(storage)).toBe('evening');
     storeTime('overcast', storage);
     expect(readStoredTime(storage)).toBe('overcast');
-    // Rain is not offered, so a value left by a later version falls back to Day.
-    for (const unknown of ['rain', 'golden-afternoon', '']) {
+    storeTime('rain', storage);
+    expect(readStoredTime(storage)).toBe('rain');
+    for (const unknown of ['golden-afternoon', 'storm', '']) {
       kept.set('sz.slice-ui.time-of-day', unknown);
-      expect(readStoredTime(storage)).toBe('day');
+      expect(readStoredTime(storage)).toBe('auto');
     }
     const blocked = () => { throw new Error('blocked'); };
-    expect(readStoredTime(blocked)).toBe('day');
+    expect(readStoredTime(blocked)).toBe('auto');
     expect(() => storeTime('evening', blocked)).not.toThrow();
+    expect(daylightFor('auto')).toBe(DEFAULT_DAYLIGHT);
     expect(daylightFor('day')).toBe(DEFAULT_DAYLIGHT);
     expect(daylightPreset(daylightFor('evening')).night).toBe(true);
     expect(daylightPreset(DEFAULT_DAYLIGHT).night).toBeUndefined();
     expect(daylightFor('overcast')).toBe('overcast');
+    expect(daylightFor('rain')).toBe('rain');
   });
 
   it('is in Settings in both languages', () => {
@@ -148,7 +151,13 @@ describe('the Day and Evening switch', () => {
     expect(renderSettings('zh', prefs)).toContain('傍晚');
     const modes = (lang: 'en' | 'zh') => [...renderSettings(lang, { ...prefs, time: 'overcast' })
       .matchAll(/data-act="timeOfDay" data-mode="(\w+)" class="(?:sel)?" aria-pressed="(\w+)">([^<]+)/g)].map(m => m.slice(1));
-    expect(modes('en')).toEqual([['day', 'false', 'Day'], ['evening', 'false', 'Evening'], ['overcast', 'true', 'Overcast']]);
-    expect(modes('zh').map(m => m[2])).toEqual(['白天', '傍晚', '阴天']);
+    expect(modes('en')).toEqual([
+      ['auto', 'false', 'Auto'],
+      ['day', 'false', 'Day'],
+      ['overcast', 'true', 'Overcast'],
+      ['rain', 'false', 'Rain'],
+      ['evening', 'false', 'Evening'],
+    ]);
+    expect(modes('zh').map(m => m[2])).toEqual(['自动', '白天', '阴天', '雨天', '傍晚']);
   });
 });

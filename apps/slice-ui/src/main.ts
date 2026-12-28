@@ -351,7 +351,7 @@ async function switchView(): Promise<void> {
     try {
       const { createLiveView } = await import('./campaign-three.js');
       if (token !== generation) return;
-      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle, daylightFor(time));
+      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle, daylightFor(time, x.state));
       if (token !== generation) { view.dispose(); return; }
       city = view;
       opening = false; unavailable = false;
@@ -701,7 +701,10 @@ function render(): void {
   map.analytic = ui.layer !== 'land_use' && ui.layer !== 'plan_1984';
   const adapter = activeMap();
   fixedScene = editor ? scene : null;
-  if (inCity && city) city.setPresentation({ mode: presentation.mode, showZones: presentation.showZones });
+  if (inCity && city) {
+    city.setPresentation({ mode: presentation.mode, showZones: presentation.showZones });
+    city.setDaylight(daylightFor(time, x.state));
+  }
   adapter.setScene(scene);
   adapter.setPointMode(!!editor);
   adapter.setDrawMode(buildingNow);
@@ -993,7 +996,7 @@ document.addEventListener('click', (e) => {
     case 'settings': settings = true; break;
     case 'settingsClose': settings = false; break;
     case 'theme': if (isThemePreference(d.mode)) { look = d.mode; storeTheme(look); } break;
-    case 'timeOfDay': time = timeOfDay(d.mode); storeTime(time); city?.setDaylight(daylightFor(time)); break;
+    case 'timeOfDay': time = timeOfDay(d.mode); storeTime(time); city?.setDaylight(daylightFor(time, x.state)); break;
     case 'menuLoad': {
       const before = x;
       loadText(readSlot(d.slot as SlotId), d.slot ?? '');

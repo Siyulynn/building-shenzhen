@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
-import { daylightPreset, DAYLIGHT_PRESET_IDS } from '../src/campaign-daylight.js';
+import { autoDaylight, daylightFor, daylightPreset, DAYLIGHT_PRESET_IDS, DEFAULT_DAYLIGHT, hasActiveTyphoon, TYPHOON_EVENT_ID } from '../src/campaign-daylight.js';
 import { Night } from '../src/campaign-night.js';
 import { airBox, Rain, scatter, STREAKS } from '../src/campaign-rain.js';
 import { eye } from '../src/campaign-relief.js';
@@ -237,5 +237,36 @@ describe('falling rain', () => {
     expect(rain.lines.visible).toBe(true);
     expect([rain.lines.castShadow, rain.lines.material.depthWrite, rain.lines.material.depthTest]).toEqual([false, false, true]);
     rain.dispose();
+  });
+});
+
+describe('auto weather mode and typhoon hook', () => {
+  it('opens clear in Jan 1979, varies deterministically across turns, and hooks active typhoon events to Overcast', () => {
+    expect(autoDaylight(undefined)).toBe(DEFAULT_DAYLIGHT);
+    expect(autoDaylight({ date: 1979 * 12, pendingCards: [] })).toBe(DEFAULT_DAYLIGHT);
+    expect(hasActiveTyphoon({ date: 1982 * 12 + 6, pendingCards: [{ card: 'event.fire' }] })).toBe(false);
+    expect(hasActiveTyphoon({ date: 1982 * 12 + 6, pendingCards: [{ card: TYPHOON_EVENT_ID }] })).toBe(true);
+
+    // An active typhoon card always forces Auto to Overcast, even on a turn that would otherwise be sunny or rainy.
+    for (let d = 1979 * 12 + 1; d < 1983 * 12; d++) {
+      expect(autoDaylight({ date: d, pendingCards: [{ card: TYPHOON_EVENT_ID }] })).toBe('overcast');
+      expect(daylightFor('auto', { date: d, pendingCards: [{ card: TYPHOON_EVENT_ID }] })).toBe('overcast');
+    }
+    // Explicit user overrides always win over Auto, even during a typhoon.
+    const typhoon = { date: 1982 * 12 + 6, pendingCards: [{ card: TYPHOON_EVENT_ID }] };
+    expect(daylightFor('day', typhoon)).toBe(DEFAULT_DAYLIGHT);
+    expect(daylightFor('rain', typhoon)).toBe('rain');
+    expect(daylightFor('evening', typhoon)).toBe('evening');
+
+    // Over 120 turns without a typhoon, Auto deterministically visits clear, overcast and rain (mostly clear).
+    const seen = new Map<string, number>();
+    for (let d = 1979 * 12 + 1; d <= 1989 * 12; d++) {
+      const p = autoDaylight({ date: d, pendingCards: [] });
+      expect(autoDaylight({ date: d, pendingCards: [] })).toBe(p);
+      seen.set(p, (seen.get(p) ?? 0) + 1);
+    }
+    expect(seen.get(DEFAULT_DAYLIGHT) ?? 0).toBeGreaterThan(60);
+    expect(seen.get('overcast') ?? 0).toBeGreaterThan(10);
+    expect(seen.get('rain') ?? 0).toBeGreaterThan(5);
   });
 });

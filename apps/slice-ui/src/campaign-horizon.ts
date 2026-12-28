@@ -232,6 +232,13 @@ export class Horizon {
     this.bake(scene, this.painted, tile);
   }
 
+  /** Lazily attach a surface consumer on first Rain and replay resident tiles once. */
+  attachSurfaces(surfaces: SurfaceConsumer, scene?: Scene) {
+    this.surfaces = surfaces;
+    surfaces.horizon(this.land);
+    if (scene) this.replaySurfaces(scene, (grid, x, z) => surfaces.tile(grid, x, z));
+  }
+
   private bake(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
     const squares = new Set<number>();
     for (const [a, b] of wanted.values()) for (let z = Math.max(0, b * TILE); z < Math.min(H, (b + 1) * TILE); z++)

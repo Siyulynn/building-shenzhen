@@ -172,17 +172,52 @@ export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
 export const DEFAULT_DAYLIGHT: DaylightPresetId = 'golden-afternoon';
 
 /**
- * The player's choice in Settings, View, in the order shown (campaign-b3a-weather.md, "One choice in Settings"). It changes
- * the 3D picture only and never follows the calendar. Rain waits until a city opened dry can be made wet.
+ * The player's choice in Settings, View, in the order shown (campaign-b3a-weather.md, "One choice in Settings").
+ * It changes the 3D picture only and has no simulation effect. Auto varies gently by turn and hooks active
+ * typhoon events to Overcast.
  */
-export const TIMES_OF_DAY = ['day', 'evening', 'overcast'] as const;
+export const TIMES_OF_DAY = ['auto', 'day', 'overcast', 'rain', 'evening'] as const;
 export type TimeOfDay = typeof TIMES_OF_DAY[number];
-/** Anything unknown, such as a choice from a later version, is Day. */
-export const timeOfDay = (value: unknown): TimeOfDay => TIMES_OF_DAY.find(t => t === value) ?? 'day';
-export const daylightFor = (time: TimeOfDay): DaylightPresetId => (time === 'day' ? DEFAULT_DAYLIGHT : time);
+/** Anything unknown, such as a choice from a later version, falls back to Auto. */
+export const timeOfDay = (value: unknown): TimeOfDay => TIMES_OF_DAY.find(t => t === value) ?? 'auto';
+
+export const TYPHOON_EVENT_ID = 'event.typhoon';
+export interface WeatherStateContext {
+  readonly date: number;
+  readonly pendingCards?: readonly { readonly card: string }[];
+}
+
+/** True while a typhoon event card is active in the current turn state. */
+export function hasActiveTyphoon(state?: WeatherStateContext): boolean {
+  return !!state?.pendingCards?.some((c) => c.card === TYPHOON_EVENT_ID);
+}
+
+/**
+ * Deterministic renderer-only weather preset for Auto mode.
+ * Opening (January 1979) and missing state start clear; an active typhoon hooks to Overcast;
+ * subsequent turns vary gently across sunny, overcast and rain (slightly wetter in May–Sep).
+ */
+export function autoDaylight(state?: WeatherStateContext): DaylightPresetId {
+  if (!state) return DEFAULT_DAYLIGHT;
+  if (hasActiveTyphoon(state)) return 'overcast';
+  if (state.date <= 1979 * 12) return DEFAULT_DAYLIGHT;
+  let h = (state.date * 2654435761) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  const u = ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  const month = ((state.date % 12) + 12) % 12; // 0 = Jan, 4..8 = May..Sep
+  const summer = month >= 4 && month <= 8;
+  if (u < (summer ? 0.16 : 0.08)) return 'rain';
+  if (u < (summer ? 0.40 : 0.26)) return 'overcast';
+  return DEFAULT_DAYLIGHT;
+}
+
+export const daylightFor = (time: TimeOfDay, state?: WeatherStateContext): DaylightPresetId =>
+  time === 'auto' ? autoDaylight(state) : time === 'day' ? DEFAULT_DAYLIGHT : time;
+
 const TIME_KEY = 'sz.slice-ui.time-of-day';
 export function readStoredTime(storage: () => Storage = () => localStorage): TimeOfDay {
-  try { return timeOfDay(storage().getItem(TIME_KEY)); } catch { return 'day'; }
+  try { return timeOfDay(storage().getItem(TIME_KEY)); } catch { return 'auto'; }
 }
 export function storeTime(time: TimeOfDay, storage: () => Storage = () => localStorage): void {
   try { storage().setItem(TIME_KEY, time); } catch { /* storage blocked: the choice lasts this page only */ }
