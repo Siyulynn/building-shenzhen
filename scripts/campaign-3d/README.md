@@ -108,6 +108,10 @@ The forced backend changes antialiasing. Its configuration is recorded separatel
 
 Run `node scripts/campaign-3d/internal-roads.mjs` to compare the independent full-window count with the live layout. Use `--fresh-state` for a new state identity per fixture, even when several views use the same save. Use `--skip-loading-links` in the capture runner to leave each original yard intact. Compare `loading-pair` against `loading-alone` and `factory-alone`. The runner exits 1 on any changed screenshot with `--compare`. Inspect the expected single strip in `loading-pair` and require both controls to stay identical. The probe's `phases.joins` measures CPU time inside terrain and horizon. Do not add it again when calculating total cost.
 
+### Courts and yards
+
+`node scripts/campaign-3d/neighbourhoods.mjs` counts the shared ground the live layout accepts at the five checkpoints, and any court with an opening outwards. `--skip-neighbourhoods` leaves the C1 ground out of a capture and keeps everything else. Compare `courts-ordinary` and `yards-ordinary` (2.1 px/m) with `shared-courts` and `loading-pair` (4.2 px/m). `guanghua-1992` and `village` must not change.
+
 ### Windows hardware shader check
 
 Run the following on Windows with Chrome. It uses separate headed sessions for WallBatch and simple walls, requires the same ANGLE D3D11 adapter in both and rejects known software backends. Keep this comparison separate from SwiftShader.

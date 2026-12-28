@@ -22,7 +22,7 @@ function checkRenderer(renderer, canvas, hardware) {
 export const inventory = cases.map(({scene, ...info}) => info);
 export const tourStops = TOUR_STOPS;
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, wetView = null, ambient = 'none'}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, skipNeighbourhoods = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, wetView = null, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -37,6 +37,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.hideShopSigns = hideShopSigns;
   window.simpleWalls = simpleWalls;
   window.skipLoadingLinks = skipLoadingLinks;
+  window.skipNeighbourhoods = skipNeighbourhoods;
   window.wetView = wetView;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
@@ -194,6 +195,7 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   window.hideShopSigns = false;
   window.simpleWalls = false;
   window.skipLoadingLinks = false;
+  window.skipNeighbourhoods = false;
   window.wetView = null;
   let failed = false;
   const daylightValues = daylightPreset(daylight);

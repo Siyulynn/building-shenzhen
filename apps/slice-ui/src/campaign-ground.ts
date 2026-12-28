@@ -5,6 +5,7 @@ import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/s
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { STREET } from './entrances.js';
 import { frontageLayout } from './campaign-aprons.js';
+import { paintNeighbourhoods, treated } from './campaign-neighbourhoods.js';
 import { marketFronts } from './campaign-market.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
@@ -859,12 +860,14 @@ export function ground(ctx: Brush | undefined, sc: Scene, slice: Slice, city: Li
   paddies(ctx, left, top, w, h, slice, scale, writer);
   wash(ctx, sc, slice, city, left, top, w, h, writer);
   settled(ctx, sc, slice, city, centre, false, writer);
-  yards(ctx, city.plots, scale, writer);
+  const layout = frontageLayout(sc, slice, city), own = treated(layout.groups);
+  yards(ctx, city.plots.filter(p => !own.has(p)), scale, writer);
+  paintNeighbourhoods(ctx, layout.groups, scale, writer);
   alleys(ctx, city.plots, centre, writer);
   verges(ctx, sc, slice, city.cells, noise, scale, writer);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
-  paintFrontage(ctx, frontageLayout(sc, slice, city).paving, writer);
+  paintFrontage(ctx, layout.paving, writer);
   settled(ctx, sc, slice, city, centre, true, writer);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city, left, top, w, h, writer);
