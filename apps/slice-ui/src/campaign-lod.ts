@@ -39,6 +39,14 @@ export class CampaignLod {
     return u <= this.halfWidth + margin && v <= this.halfHeight + margin;
   }
 
+  // Ambient shade cannot cast a shadow. Only query wall bases which can enter
+  // the view during a retained pan, allowing for the full height of the taper.
+  seesWallBase(x: number, y: number, z: number, radius: number, taper: number) {
+    const m = this.m;
+    return Math.abs(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) <= this.halfWidth + pan + radius &&
+      Math.abs(m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) <= this.halfHeight + pan + radius + taper;
+  }
+
   // Keep the silhouette in the guard band. Bound the cost of fine trim on large displays.
   detailed(plots: LivePlot[]) {
     if (this.band !== 'near') return new Set<LivePlot>();

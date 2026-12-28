@@ -21,8 +21,9 @@ import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from '
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
 import { partGlow, powerGlow, type Shade } from './campaign-night.js';
+import { AmbientBounds, collectOccluders, VectorAmbientIndex, type AmbientMode } from './campaign-ambient.js';
 import type { Lamp } from './campaign-lamps.js';
-import { WallBatch } from './campaign-walls.js';
+import { InstanceWalls, WallBatch } from './campaign-walls.js';
 import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
@@ -90,7 +91,8 @@ function roofPieces(kit: Kit, arch: ResolvedArchitecture, id: string, x: number,
 }
 
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
-  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number) {
+  arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number,
+  useVectorAo: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -116,7 +118,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
       stairBay: arch.stairBay, seed: arch.seed, glow,
-    });
+    }, useVectorAo ? `p:${p.id}` : undefined);
   } else {
     kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);
   }
@@ -249,7 +251,8 @@ export const glass = ['#7c97a1', '#8ea5a7', '#6e8893', '#a3b0ae', '#87959f', '#7
 export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d2c1ab'];
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
-function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number) {
+function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number,
+  useVectorAo: boolean) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
   const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
     upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
@@ -259,7 +262,7 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
         bayM: arch.bayM, floorM: arch.floorM,
         winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
         bandMode, podiumBandM, stairBay, seed: arch.seed, glow,
-      });
+      }, from === 0 && useVectorAo ? `p:${p.id}` : undefined);
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
     }
@@ -538,7 +541,7 @@ const stationNow = (city: LiveCity) => {
   return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
 };
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true) {
+export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair) {
   const model = new T.Group(), kit = new Kit(surface), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
   model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
@@ -730,6 +733,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
+  const useVectorAo = lod.band !== 'far' && (ambientMode === 'vector' || ambientMode === 'selective');
+  const instances = useVectorAo ? new InstanceWalls() : undefined;
   const faces = new Facades(), openings = new Facades();
   const wallBatch = useWallShader ? new WallBatch() : undefined;
   const levels = new Map<LivePlot, number>();
@@ -742,18 +747,37 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     levels.set(p, level);
     styles.set(p, arch);
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre));
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre));
+    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo);
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo);
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
   kit.sit(null);
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
-  wallBatch?.finish(model, true);
+  const shafts = wallBatch?.finish(model, true, useVectorAo);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
-  return model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit), trees.finish(), houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit));
+  const houses = houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit, instances);
+  model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances), trees.finish(), houses);
+  // Time the spatial index, queries and attribute packing together, outside ordinary geometry construction.
+  if (instances) {
+    const start = performance.now();
+    // Bound the rays by their emitted receivers. The ground mask can reach
+    // beyond the visible walls, so retain its whole snapped footprint too.
+    const bounds = ambientMode === 'selective' && !ambientFocus ? undefined : new AmbientBounds();
+    if (bounds) {
+      wallBatch?.includeReceivers(bounds);
+      instances.includeReceivers(bounds);
+      if (ambientMode === 'selective' && ambientFocus) bounds.includePatch(ambientFocus);
+    }
+    const index = new VectorAmbientIndex(collectOccluders(city, walls, bounds));
+    if (shafts) wallBatch?.shade(shafts, index);
+    instances.shade(model, index, lod);
+    model.userData.ambientBakeMs = performance.now() - start;
+    if (ambientMode === 'selective') model.userData.ambientOccluders = index.occluders;
+  }
+  return model;
 }
 
 // A single ordered transparent batch. All marks are registered to the picked plane,

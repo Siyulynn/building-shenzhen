@@ -1,5 +1,8 @@
 # Bike NYC techniques for the campaign renderer
 
+The [inspection tour and ambient comparison](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade) are available in the development runner. Directional wall shading, selective ground shading and the bounded patch remain opt-in. The game defaults to no additional ambient shading.
+
+
 **Review only.** The reference is [Bike NYC](https://bikenyc.netlify.app/). Its deployed JavaScript is bundled and minified. The links below identify the files read for this review and can expire on redeployment. The implementation shows which techniques exist. It cannot tell us how many milliseconds each saves, guarantee uninterrupted frames or establish how a different host would behave.
 
 ## What to try first

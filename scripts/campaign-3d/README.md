@@ -2,6 +2,36 @@
 
 See the [first baseline and geometry experiments](baseline.md) for measured costs and unresolved limits.
 
+## Inspection tour and ambient shade
+
+See the [measured comparison and visual findings](ambient-comparison.md). Use a fresh output name for each run. The tour defaults to City and SwiftShader. On Windows, add `--hardware` to require Chrome on ANGLE D3D11. Keep the machine idle when recording timings.
+
+```powershell
+python scripts/campaign-3d/run.py tour-control --tour --strict
+python scripts/campaign-3d/run.py tour-selective --tour --hardware --ambient selective --strict
+python scripts/campaign-3d/run.py tour-evening --tour --hardware --ambient vector --daylight evening --only dongmen-arcades-1992 guanghua-1992
+```
+
+The [13 stops](inspect.js) cover five checkpoints. They include the industrial loading pair, a visible horizon at wide zoom and a hosted sign. Each stop checks its pick, seven cached repaints, four 8-cell jumps and a return, repeated twice. Every return must match the original RGB buffer and pick. Geometry and texture counts must match at corresponding hops on every pass. A shader may first compile partway through a sweep. If program counts differ, a third sweep must reproduce the second, including program counts. These are resource counts, not GPU byte measurements.
+
+The test server samples emitted wall transforms, plot seats and supporting boxes on the second return. The inspector checks terrain, doorways and hosted kit bounds. It excludes intentionally elevated bridges and non-building features. This is a structural check of known placements, not a screen-space collision detector.
+
+Read `tour.json` for individual frames, counts, issues and limits. A structural failure fails the run. The common first-frame envelope is 500,000 triangles, 64 calls and 3,500 ms. Sweep hops use the same geometry limits. Warm frames allow 250,000 triangles and 32 calls. All frames allow 15,000 horizon triangles. Only named timing fixtures have a warm time limit. Missing limits are recorded as null. Add `--strict` to fail on budget misses.
+
+The production default remains `none`. The opt-in `vector` treatment shades directional wall bases only. `selective` adds a 400 m ground field between distinct nearby shells, fading the effect between 6 and 12 m of separation. `patch` is the reference eight-direction horizon field on walls and ground. All apply to indirect diffuse light. The experiment changes no save or simulation data.
+
+```powershell
+foreach ($mode in 'none','vector','selective','patch') {
+  foreach ($light in 'golden-afternoon','evening') {
+    python scripts/campaign-3d/run.py "shade-$mode-$light" --hardware --presentation city --ambient $mode --daylight $light --fresh-state --only dongmen-arcades dongmen-arcades-1992 shared-courts village luohu-frontage water-park-lake
+  }
+}
+```
+
+In a frame sample, `ambientBakeMs` covers CPU work for the index, queries, attribute packing and any ground field. `ambientGroundMs` is the field portion including cache checks and texture preparation. For the reference patch this field also supplies wall shade. Both timers reset per paint. Ordinary geometry generation, shader compilation and GPU execution are outside this timer. Use the full repaint time for end-to-end comparisons. Use `--toggle-check` separately for repeated Day and Evening pixel checks.
+
+## Street and architecture checks
+
 For the Part 3 street pass, capture the five views below in both presentations. Compare the last two to earlier district shots. The three new close views need their own baseline.
 
 ```powershell

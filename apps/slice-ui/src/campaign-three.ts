@@ -18,6 +18,7 @@ import { eye as towards, flat, lookAt, strike, surface, type Height } from './ca
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import type { Lamp } from './campaign-lamps.js';
 import { lampMap, Night, powerGlow, type Shade } from './campaign-night.js';
+import { bakeAmbientPatch, bakeSelectiveGround, collectOccluders, PatchAmbient, type AmbientMode, type Occluder } from './campaign-ambient.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -166,7 +167,7 @@ function relief({ camera, focus }: CampaignCamera) {
 
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
   focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE,
-  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT): LiveView {
+  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT, ambientMode: AmbientMode = 'none'): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
@@ -187,11 +188,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   world.add(sky, sun, sun.target);
   const night = new Night();
   night.on = !!daylight.night;
+  const patchAmbient = ambientMode === 'patch' || ambientMode === 'selective' ? new PatchAmbient() : undefined;
   let lampsOf: number | undefined; // Keep only the model ID so Day can release an old Evening model.
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
-    land: T.Group } | undefined;
+    land: T.Group; ambientWalls?: string } | undefined;
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
@@ -214,6 +216,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     unavailable();
   }
   function paint(now: number) {
+    let lastAmbientBakeMs = 0;
+    let ambientGroundMs = 0;
     frame = 0;
     if (!enabled() || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
     const moves = busy() && !calm.matches && !clock.still;
@@ -235,7 +239,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         const land = new T.Group().add(terrain(scene, slice, city));
         horizon.surround(centre);
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
-        night.dress(land);
+        if (!patchAmbient) night.dress(land);
         world.add(land);
         dirty = true;
       }
@@ -262,7 +266,30 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) release(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
-        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };
+        const ambientFocus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...board.centre), metre) : undefined;
+        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus) };
+        // A board replacement invalidates the field. On zoom, retain it unless
+        // the extra civic/landmark footprints actually changed with detail.
+        if (patchAmbient) {
+          const start = performance.now();
+          const walls = visible.model.userData.walls as Shade[];
+          const key = JSON.stringify(walls);
+          if (board.ambientWalls !== key) {
+            const worldAt = ambientFocus ?? planToWorld(cellCentrePlan(...board.centre), metre);
+            const cached = visible.model.userData.ambientOccluders as Occluder[] | undefined;
+            const baked = ambientMode === 'patch'
+              ? bakeAmbientPatch(board.city, worldAt, walls)
+              : bakeSelectiveGround(cached ?? collectOccluders(board.city, walls), worldAt);
+            patchAmbient.update(baked);
+            if (baked) patchAmbient.dress(board.land, true);
+            board.ambientWalls = key;
+          }
+          delete visible.model.userData.ambientOccluders;
+          ambientGroundMs = performance.now() - start;
+          night.dress(board.land);
+        }
+        if (ambientMode === 'patch') patchAmbient?.dress(visible.model, false);
+        lastAmbientBakeMs = ambientGroundMs + (visible.model.userData.ambientBakeMs ?? 0);
         night.dress(visible.model);
         world.add(visible.model);
         dirty = true;
@@ -476,6 +503,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       trains.dispose();
       horizon.dispose();
       night.dispose();
+      patchAmbient?.dispose();
       sun.shadow.dispose();
       renderer.dispose();
     },

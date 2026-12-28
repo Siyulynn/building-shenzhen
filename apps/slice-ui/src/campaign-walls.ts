@@ -7,6 +7,9 @@
  */
 import * as T from 'three';
 import type { BandMode } from './campaign-architecture.js';
+import type { CampaignLod } from './campaign-lod.js';
+import { applyVectorAmbient, WALL_TAPER_M, type AmbientBounds, type VectorAmbientIndex } from './campaign-ambient.js';
+import { eye } from './campaign-relief.js';
 
 export interface WallStyleSpec {
   readonly wall: string;
@@ -143,9 +146,12 @@ export const WALL_FRAGMENT_COLOR = /* glsl */ `
 }
 `;
 
-export function createWallMaterial(useShader = true): T.MeshStandardMaterial {
+export function createWallMaterial(useShader = true, useVectorAmbient = false): T.MeshStandardMaterial {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02 });
-  if (!useShader) return mat;
+  if (!useShader) {
+    if (useVectorAmbient) applyVectorAmbient(mat, { wallCoord: false });
+    return mat;
+  }
   mat.customProgramCacheKey = () => 'campaign-walls-v1';
   mat.onBeforeCompile = (shader) => {
     const vert = shader.vertexShader
@@ -159,6 +165,7 @@ export function createWallMaterial(useShader = true): T.MeshStandardMaterial {
     shader.vertexShader = vert;
     shader.fragmentShader = frag;
   };
+  if (useVectorAmbient) applyVectorAmbient(mat, { wallCoord: true });
   return mat;
 }
 
@@ -177,6 +184,7 @@ export class WallBatch {
   private trimColors: number[] = [];
   private indices: number[] = [];
   private glow: number[] = [];
+  private receivers?: Map<number, string>;
   private wallTint = new T.Color();
   private glassTint = new T.Color();
   private trimTint = new T.Color();
@@ -199,6 +207,7 @@ export class WallBatch {
     depth: number,
     yaw: number,
     spec: WallStyleSpec,
+    receiverId?: string,
   ) {
     if (width <= 0 || height <= 0 || depth <= 0) return;
     const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -221,7 +230,7 @@ export class WallBatch {
       const x0 = cx + c * u0 - s * v0, z0 = cz + s * u0 + c * v0;
       const x1 = cx + c * u1 - s * v1, z1 = cz + s * u1 + c * v1;
       const nx = c * nlx - s * nlz, nz = s * nlx + c * nlz;
-
+      if (receiverId && nx * eye[0] + nz * eye[2] > 0) (this.receivers ??= new Map()).set(base, receiverId);
       const verts: readonly [number, number, number, number, number][] = [
         [x0, bottomY, z0, 0, 0],
         [x1, bottomY, z1, len, 0],
@@ -243,7 +252,26 @@ export class WallBatch {
     }
   }
 
-  finish(group: T.Group, useShader = true): T.Mesh | undefined {
+  includeReceivers(bounds: AmbientBounds) {
+    this.receivers?.forEach((_, base) => {
+      const k = base * 3, pos = this.positions;
+      bounds.include((pos[k]! + pos[k + 3]!) / 2, (pos[k + 2]! + pos[k + 5]!) / 2, 0);
+    });
+  }
+
+  /** Sample the middle of each visible elevation, matching the detailed instanced shell. */
+  shade(mesh: T.Mesh, index: VectorAmbientIndex) {
+    const ao = new Float32Array(this.positions.length / 3).fill(1);
+    this.receivers?.forEach((id, base) => {
+      const k = base * 3, pos = this.positions;
+      const x = (pos[k]! + pos[k + 3]!) / 2, z = (pos[k + 2]! + pos[k + 5]!) / 2;
+      const value = index.wallOpenness(x, pos[k + 1]!, z, this.normals[k]!, this.normals[k + 2]!, id);
+      ao.fill(value, base, base + 4);
+    });
+    mesh.geometry.setAttribute('aAo', new T.BufferAttribute(ao, 1));
+  }
+
+  finish(group: T.Group, useShader = true, useVectorAmbient = false): T.Mesh | undefined {
     if (!this.indices.length) return undefined;
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
@@ -256,10 +284,63 @@ export class WallBatch {
     geometry.setAttribute('aTrimCol', new T.Float32BufferAttribute(this.trimColors, 3));
     geometry.setAttribute('aGlow', new T.Float32BufferAttribute(this.glow, 1));
     geometry.setIndex(this.indices);
-    const mesh = new T.Mesh(geometry, createWallMaterial(useShader));
+    const mesh = new T.Mesh(geometry, createWallMaterial(useShader, useVectorAmbient));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
     return mesh;
+  }
+}
+
+
+/** Match the two camera-visible faces of each upright box. Unmarked instances
+ * (glass, roofs, trim and other kits) share the program with neutral values. */
+export class InstanceWalls {
+  private shells = new Map<T.InstancedMesh, { ids: Map<number, string>; centered: boolean }>();
+
+  register(mesh: T.InstancedMesh, ids: Map<number, string>, centered: boolean) {
+    this.shells.set(mesh, { ids, centered });
+  }
+
+  includeReceivers(bounds: AmbientBounds) {
+    for (const [mesh, shell] of this.shells) {
+      const m = mesh.instanceMatrix.array;
+      shell.ids.forEach((_, i) => {
+        const k = i * 16;
+        // The two sample points are half a local X or Z column from the centre.
+        const radius = Math.hypot(m[k]!, m[k + 2]!, m[k + 8]!, m[k + 10]!) / 2;
+        bounds.include(m[k + 12]!, m[k + 14]!, radius);
+      });
+    }
+  }
+
+  shade(model: T.Group, index: VectorAmbientIndex, lod?: CampaignLod) {
+    const dressed = new Set<T.MeshStandardMaterial>();
+    const matrix = new T.Matrix4();
+    model.traverse(mesh => {
+      if (!(mesh instanceof T.InstancedMesh) || !mesh.instanceColor || !(mesh.material instanceof T.MeshStandardMaterial)) return;
+      const shell = this.shells.get(mesh);
+      if (!dressed.has(mesh.material)) {
+        applyVectorAmbient(mesh.material, { instanced: true, centered: !!shell?.centered });
+        dressed.add(mesh.material);
+      }
+      const ao = new Float32Array(mesh.count * 2).fill(1);
+      shell?.ids.forEach((id, i) => {
+        mesh.getMatrixAt(i, matrix);
+        const m = matrix.elements;
+        const y = m[13] - (shell.centered ? m[5] / 2 : 0);
+        if (lod && !lod.seesWallBase(m[12], y, m[14], Math.hypot(m[0], m[2], m[8], m[10]) / 2, WALL_TAPER_M)) return;
+        // The box's Z and X columns already contain its oriented depth and width.
+        for (let face = 0; face < 2; face++) {
+          const col = face === 0 ? 8 : 0;
+          const dx = m[col]!, dz = m[col + 2]!;
+          const sign = dx * eye[0] + dz * eye[2] > 0 ? 1 : -1;
+          const inv = sign / Math.hypot(dx, dz);
+          ao[2 * i + face] = index.wallOpenness(m[12] + dx * sign / 2, y, m[14] + dz * sign / 2,
+            dx * inv, dz * inv, id);
+        }
+      });
+      mesh.geometry.setAttribute('aAo', new T.InstancedBufferAttribute(ao, 2));
+    });
   }
 }

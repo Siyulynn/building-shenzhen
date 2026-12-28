@@ -26,7 +26,30 @@ const server = await createServer({
         return inject(code, 'const links = linksFor(scene, slice, city, lanes, clearLink);',
           'const began = performance.now(); const links = window.skipLoadingLinks ? [] : linksFor(scene, slice, city, lanes, clearLink); window.joinMs += performance.now() - began;');
       }
+      // Test-only records from emitted transforms. Collect on the second tour return,
+      // outside first-frame and warm timing. Do not derive heights from terrain here.
+      if (id.endsWith('/src/campaign-houses.ts')) {
+        const wall = code.match(/walling\.add\([^;]+;/)?.[0];
+        if (!wall) throw Error('Update house inspection probe');
+        return inject(code, wall, wall + `
+          window.footings?.houses.push({ id: p.id, matrix: walling.rows.at(-1).m.elements });`);
+      }
       if (id.endsWith('/src/campaign-model.ts')) {
+        const base = 'const { level, drop } = footing(x, z, w, d, yaw);';
+        code = inject(code, base, base + `
+          const before = window.footings && kit.parts.get('box')?.matrices.length;`);
+        code = inject(code, '  return level;', `
+          if (window.footings) {
+            const boxes = kit.parts.get('box')?.matrices;
+            window.footings.last = { x, z, w, d, yaw, seat: kit.seat,
+              support: boxes?.length > (before ?? 0) ? boxes.at(-1).elements : undefined };
+          }
+          return level;`);
+        code = inject(code, 'levels.set(p, level);', `levels.set(p, level);
+          window.footings?.plots.push({ id: p.id, ...window.footings.last, level });`);
+        code = inject(code, 'const plain = lod.band', `
+          if (window.footings && l.size) window.footings.landmarks.push({ id: l.id, ...window.footings.last });
+          const plain = lod.band`);
         // Suppress only the hosted sign geometry. Leave its host, reservation,
         // clearance checks and place directory untouched.
         return inject(code, 'for (const l of sites) {', `for (const l of sites) {
@@ -51,10 +74,10 @@ const server = await createServer({
         ['const lod = view.lod;', 'horizon'],
         ['world.add(visible.model);', 'modelAndLife'],
       ]) code = inject(code, anchor, anchor + ' mark("' + phase + '");');
-      code = inject(code, 'const land = new T.Group().add(terrain(scene, slice, city));',
+      code = inject(code, "const land = new T.Group().add(terrain(scene, slice, city));",
         `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city));`);
-      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail) };',
-        `rebuild.model = true;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls) };`);
+      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus) };',
+        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus) };`);
       code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
         `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
@@ -74,7 +97,7 @@ const server = await createServer({
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
         const programs = renderer.info.programs;
         const wallProgram = programs.some(p => p.cacheKey.includes('campaign-walls-'));
-        window.samples.push({ms, programs: programs.length, wallProgram, phases, calls, triangles, centre, scale:lod.scale, rebuild,
+        window.samples.push({ms, ambientBakeMs: lastAmbientBakeMs, ambientGroundMs, programs: programs.length, wallProgram, phases, calls, triangles, centre, scale:lod.scale, rebuild,
           horizon: horizon.group.visible ? horizon.triangles : 0, memory: {...renderer.info.memory},
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);

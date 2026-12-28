@@ -2,14 +2,24 @@ import { createLiveView } from '/src/campaign-three.ts';
 import { daylightPreset, DEFAULT_DAYLIGHT, isDaylightPresetId } from '/src/campaign-daylight.ts';
 import { DEFAULT_CROWD_STYLE } from '/src/street-colours.ts';
 import { fixtures } from './fixtures.js';
+import { inspectStop, TOUR_STOPS } from './inspect.js';
 
 const {slice, cases} = await fixtures();
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
 let live;
 
-export const inventory = cases.map(({scene, ...info}) => info);
+function checkRenderer(renderer, canvas, hardware) {
+  const expected = hardware
+    ? /ANGLE.*(Direct3D11|D3D11)/i.test(renderer) && !/SwiftShader|WARP|Basic Render|software|llvmpipe/i.test(renderer)
+    : renderer.includes('SwiftShader');
+  if (!expected || canvas.width !== 1280 || canvas.height !== 720)
+    throw Error(`Unexpected renderer or dimensions: ${renderer}, ${canvas.width}x${canvas.height}, hardware=${hardware}, DPR=${devicePixelRatio}`);
+}
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT}) {
+export const inventory = cases.map(({scene, ...info}) => info);
+export const tourStops = TOUR_STOPS;
+
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -26,7 +36,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.skipLoadingLinks = skipLoadingLinks;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
-  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id);
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient);
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame(); // allow initial resize without rendering a scene
@@ -34,11 +44,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   const debug = gl?.getExtension('WEBGL_debug_renderer_info');
   if (!debug) throw Error('Cannot identify the WebGL backend');
   const renderer = gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
-  const expected = hardware
-    ? /ANGLE.*(Direct3D11|D3D11)/i.test(renderer) && !/SwiftShader|WARP|Basic Render|software|llvmpipe/i.test(renderer)
-    : renderer.includes('SwiftShader');
-  if (!expected || canvas.width !== 1280 || canvas.height !== 720)
-    throw Error(`Unexpected renderer or dimensions: ${renderer}, ${canvas.width}x${canvas.height}, hardware=${hardware}, DPR=${devicePixelRatio}`);
+  checkRenderer(renderer, canvas, hardware);
   let lost = false;
   canvas.addEventListener('webglcontextlost', () => { lost = true; });
   const draw = async (setup = () => {}) => {
@@ -140,4 +146,110 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   }
   if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context or renderer');
   return {renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
+}
+
+/**
+ * Repeatable city-inspection stop: verifies pick, 8-cell horizon-cut sweep & return pixels at fixed zoom,
+ * retained GPU resources across two sweeps, base corners vs terrain, doorway clearances, and hosted signs.
+ */
+export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, ambient = 'none', sweepCells = 8}) {
+  if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
+  live?.dispose();
+  const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
+  const canvas = document.createElement('canvas');
+  canvas.id = 'city';
+  if (hardware) canvas.style.cssText = 'width:1280px;height:720px';
+  document.querySelector('main').replaceChildren(canvas);
+  window.samples = [];
+  window.omitGround = false;
+  window.hideShopSigns = false;
+  window.simpleWalls = false;
+  window.skipLoadingLinks = false;
+  let failed = false;
+  const daylightValues = daylightPreset(daylight);
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient);
+  live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
+  await frame();
+  await frame();
+  const gl = canvas.getContext('webgl2');
+  const debug = gl?.getExtension('WEBGL_debug_renderer_info');
+  if (!debug) throw Error('Cannot identify the WebGL backend');
+  const renderer = gl.getParameter(debug.UNMASKED_RENDERER_WEBGL);
+  checkRenderer(renderer, canvas, hardware);
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', () => { lost = true; });
+  const draw = async (setup = () => {}) => {
+    const before = window.samples.length;
+    live.setScene(scene);
+    setup();
+    await frame();
+    if (failed || window.samples.length !== before + 1) throw Error(name + ' tour paint failed');
+    return window.samples.at(-1);
+  };
+  const readRgba = () => {
+    const bytes = new Uint8Array(canvas.width * canvas.height * 4);
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    return bytes;
+  };
+  const first = await draw(() => {
+    live.zoomBy(scale / 1.24);
+    live.jump(focus);
+  });
+  if (String(first.centre) !== String(focus) || Math.abs(first.scale - scale) > 1e-6) throw Error(name + ' initial camera drift');
+  const warm = [];
+  for (let i = 0; i < 7; i++) {
+    const sample = await draw();
+    if (sample.ambientBakeMs !== 0 || sample.ambientGroundMs !== 0) throw Error(name + ' warm ambient bake');
+    if (!sample.rebuild.ink || sample.rebuild.terrain || sample.rebuild.model || sample.rebuild.shadows)
+      throw Error(name + ' unexpected warm rebuild');
+    warm.push(sample);
+  }
+  const beforePixels = readRgba();
+  if (!beforePixels.some((v, i) => i % 4 < 3 && v !== beforePixels[i % 4])) throw Error(name + ' blank baseline');
+  const pickOk = first.pick?.x === expectedPick[0] && first.pick?.y === expectedPick[1];
+
+  const sweeps = [];
+  const emitted = { houses: [], plots: [], landmarks: [] };
+  let changedPixels = 0, maxPixelDiff = 0, returnPickOk = true;
+  // A previously unseen shader can compile late in the first sweep. If the
+  // per-hop program counts differ, require two identical warmed sweeps.
+  const programs = pass => pass.map(s => s.programs).join(',');
+  for (let pass = 0; pass < 3; pass++) {
+    if (pass === 2 && programs(sweeps[0]) === programs(sweeps[1])) break;
+    const samples = [];
+    for (const at of [[focus[0] + sweepCells, focus[1]], [focus[0], focus[1] + sweepCells],
+      [focus[0] - sweepCells, focus[1]], [focus[0], focus[1] - sweepCells], focus]) {
+      if (pass === 1 && at === focus) window.footings = emitted;
+      try {
+        const sample = await draw(() => live.jump(at));
+        if (String(sample.centre) !== String(at) || Math.abs(sample.scale - scale) > 1e-6)
+          throw Error(name + ' sweep camera drift at ' + at + ' got ' + sample.centre);
+        samples.push(sample);
+      } finally {
+        window.footings = undefined;
+      }
+    }
+    sweeps.push(samples);
+    const afterPixels = readRgba();
+    let changed = 0;
+    for (let i = 0; i < beforePixels.length; i += 4) {
+      const d = Math.max(Math.abs(beforePixels[i] - afterPixels[i]), Math.abs(beforePixels[i + 1] - afterPixels[i + 1]),
+        Math.abs(beforePixels[i + 2] - afterPixels[i + 2]));
+      if (d) changed++;
+      maxPixelDiff = Math.max(maxPixelDiff, d);
+    }
+    changedPixels = Math.max(changedPixels, changed);
+    returnPickOk &&= JSON.stringify(samples.at(-1).pick) === JSON.stringify(first.pick);
+  }
+
+  const memory = sweeps.map(pass => JSON.stringify(pass.map(s => s.memory)));
+  const programsStable = programs(sweeps.at(-2)) === programs(sweeps.at(-1));
+  const resourcesStable = memory.every(m => m === memory[0]) && programsStable;
+  const inspection = inspectStop(scene, slice, focus, scale, emitted, name);
+  if (name === 'wide-1988' && !first.horizon) inspection.issues.push({ kind: 'missing-horizon' });
+  if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context during tour');
+  return {
+    name, renderer, ambient, daylight, presentation, focus, scale, first, warm, sweeps, sweepCells,
+    pickOk, returnPickOk, changedPixels, maxPixelDiff, resourcesStable, programsStable, inspection,
+  };
 }
