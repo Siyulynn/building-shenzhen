@@ -1,3 +1,4 @@
+import { replayGround } from '/src/campaign-ground.ts';
 import { SURFACE_ROLES, SurfaceRole } from '/src/campaign-surfaces.ts';
 import { createLiveView } from '/src/campaign-three.ts';
 import { daylightPreset, DEFAULT_DAYLIGHT, isDaylightPresetId } from '/src/campaign-daylight.ts';
@@ -296,6 +297,25 @@ function surfaceProbe() {
         throw Error('Surface grid changed on return');
     },
     report(exportGrid) {
+      const verify = (expected, actual) => {
+        if (!expected || expected.left !== actual.left || expected.top !== actual.top ||
+            expected.width !== actual.width || expected.height !== actual.height)
+          throw Error('Wrong surface replay extent');
+        const i = expected.data.findIndex((id, i) => id !== actual.data[i]);
+        if (i >= 0) throw Error('Surface replay mismatch at ' +
+          [expected.left + i % expected.width * 4 + 2, expected.top + Math.floor(i / expected.width) * 4 + 2] +
+          ' expected ' + expected.data[i] + ' got ' + actual.data[i]);
+      };
+      const start = performance.now();
+      const seen = new Set();
+      const replay = this.replay(replayGround, (grid, x, z) => {
+        const key = x + ',' + z;
+        verify(slots.get(key), grid);
+        seen.add(key);
+      });
+      verify(board, replay);
+      if (seen.size !== slots.size) throw Error('Incomplete horizon replay');
+      const replayCheckMs = performance.now() - start;
       const land = counts(), horizon = counts(), instances = counts();
       count(board.data, land);
       for (const grid of slots.values()) count(grid.data, horizon);
@@ -309,7 +329,7 @@ function surfaceProbe() {
       let bytes = '';
       if (exportGrid) for (let i = 0; i < data.length; i += 8192)
         bytes += String.fromCharCode(...data.subarray(i, i + 8192));
-      return {surfaces: {left, top, width, height, land, instances, horizon, slots: slots.size, writes},
+      return {surfaces: {left, top, width, height, land, instances, horizon, slots: slots.size, writes, replayCheckMs},
         ...(exportGrid ? {roleData: btoa(bytes)} : {})};
     },
   };
