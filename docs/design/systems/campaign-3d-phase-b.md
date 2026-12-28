@@ -1,6 +1,8 @@
-# Campaign 3D · Phase B roadmap
+# Campaign 3D · Phase B and C roadmap
 
-**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1, B2 and B4A are built. What is left below is optional. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. The [Part 3.5 pilot](campaign-internal-roads-plan.md) now paints straight industrial joins. All further paths and rain wait. Merging into main is a separate release decision.
+**Current direction.** Make neighbourhoods legible from the normal playing camera. The next dry milestone pairs shared ground with recognisable buildings across zoom. Weather can develop in parallel from the same surface decisions. This plan covers the live game, independently of the standalone atlas and of merging the branch into main.
+
+**Comparison parent.** Use `ab902b0` on `fix/campaign-night-and-refits` or an integrated successor containing its [13-stop inspection tour](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade). Re-pin inputs and dry plates if the parent changes. The [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) stay disabled. Keep the development comparisons for a future inspection camera. Do not spend this milestone on another shading pass.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -13,11 +15,34 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | B2 (built) | Trees, street lamps and civic detail | Share lamp coordinates with B4A. |
 | B4A (built) | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
 | 3.5A (pilot) | Paint straight 5 m joins between aligned loading lanes | No bends, housing, shop access or road mechanics. Review the [measured coverage](campaign-internal-roads-plan.md) before expanding. |
-| Later, optional: B3A | Surface classification, overcast and rain | Verify idle behaviour, material masks and Planning contrast. |
-| Later, optional: B3B / B4B | Weather motion, water glints, landmark lighting and headlights | Benchmark each effect independently before combining. |
-| B5 | Camera and tooling studies | Separate approval and profiling for each feature. |
+| Shared first step | [Surface roles and handoff](campaign-ground-surfaces.md) | Publish one tested parent with the optional writer, dry geometry defaults, synthetic wet fixtures and shared hooks. |
+| C1 · next | [Neighbourhood ground](campaign-c1-neighbourhoods.md) · [plan](campaign-c1-neighbourhoods-plan.md) | Show courts, working yards and their entrances at ordinary zoom. Audit a short residential walk separately. |
+| C2 · next | [Architecture at playing distance](campaign-c2-architecture.md) · [plan](campaign-c2-architecture-plan.md) | Read ordinary districts across close, medium, far and horizon views without shimmer or more distant faces. |
+| B3A · parallel | [Overcast and Rain](campaign-b3a-weather.md) · [plan](campaign-b3a-weather-plan.md) | Start with palettes and a test grid. Bind the shared producer before accepting wet surfaces. Streaks are separable. |
+| B5A · parallel study | Audit four compass orientations | Record occlusion, missing faces, picking, return focus, water and horizon issues. No shipping camera controls yet. |
+| C3 · following | District silhouettes and compound forms | Compare supported variants against ordinary neighbours. Preserve footprint, floor area, heights and evidence boundaries. |
+| B4B / B3B · later | Commercial street and landmark lighting, headlights, moving clouds and water glints | Test individually with a static fallback and profile motion separately. |
+| Chapter 4 / Part 6 | Surviving ages and redevelopment | Establish ownership of dates and replacement stock before considering migrations or economic changes. |
+
+## Parallel delivery
+
+1. **Before the split.** Pin the unchanged Day and Evening controls, scene hashes, backend and known misses. One integrator lands the [common handoff](campaign-ground-surfaces.md#first-integration-commit-and-handoff). The three teams can inventory their fixtures immediately.
+2. **After the split.** C1 owns ground layout, C2 owns dry building cues and B3A owns weather response. The integrator owns shared runner, view and legacy producer edits. Freeze the writer API, horizon transforms and geometry tags together. B3A can use the synthetic role strip and existing yards while C1 works. C2 needs neither a mask nor a weather toggle.
+3. **First joint review.** Compare unchanged, C1 alone, C2 alone and both at the same framing. Use `shangbu-1987`, `shared-courts`, `luohu-1988` and `wide-1988`. Include a medium court companion. Verify its actual area before calling it Yuanling. Compare `dongmen-arcades`, `dongmen-arcades-1992` and `village` to guard against homogenisation. Hide zone colours during visual judgement, then repeat with Planning tools.
+4. **Wet integration.** Test B3A on the unmodified housing and industrial layouts, then on C1 + C2. Compare Day, Evening, Overcast and static Rain before introducing motion. If weather fails, keep the dry milestone releasable. If a dry cue is illegible at actual size or makes neighbouring families harder to distinguish, revert that cue. Record separate results for all three tracks.
 
 All work reads the existing campaign. Preserve simulation, saves, RNG, drift, picking, active drafts and inspector behaviour. Keep cached shadows and the static path's idle behaviour. Localize new controls in English and Simplified Chinese, leave place names bilingual, and keep existing user settings usable. Retain a development switch for comparing each new treatment with the last accepted baseline.
+
+### Shared file ownership
+
+| Owner | First deliverable | Coordination boundary |
+|---|---|---|
+| Integrator | Tested [surface interface and seam fixture](campaign-ground-surfaces.md#handoff-fixture) | Own common entry points in `campaign-ground.ts`, `campaign-horizon.ts`, `campaign-three.ts`, Kit/transport and the runner. Reserve hook order and merge these edits once. |
+| C1 | Inventory, then one court and one working yard | Own `campaign-aprons.ts` and a neighbourhood paint module. Supply semantic pieces to the integrator's ground and tile calls. |
+| C2 | One factory row and one commercial block | Own `campaign-walls.ts`, the architecture resolver and distant appearance. Coordinate existing housing and fabric batches with the geometry tags. |
+| B3A | Static Overcast and wet test strip | Own view-local weather state, wet material response and proposed Settings changes. Submit clock and material binding changes through the integrator. |
+
+The first merge should contain **no visual change**. Pin its revision and publish the role IDs, sample results and runner controls before distributing the parallel implementation branches. Each branch records the same parent and keeps its own comparison switch. No combined timing allowances. The horizon still has two draws and a 15,000-triangle ceiling. A clinic or police sign, a landmark entrance or a street crossing must remain readable in every combination.
 
 ## A.1 and the industrial pilot after B4A
 
@@ -45,7 +70,7 @@ Follow the [3.5 spec](campaign-internal-roads.md) and [implementation steps](cam
 
 Try softer crowns, warmer greens and a restrained mixture of fuller shade trees and palms. Improve silhouette before adding density. Keep simplified distant crowns. Place avenue trees only where junction sight lines, gates, overhead structures, walkways and loading access permit them. Clinics and police stations now stand inside ordinary blocks, marked by a sign on the wall and a cross or a blue board on the roof ([needs and mood](needs-and-mood.md)). No rooftop detail, tree or lamp may cover those marks. Vary the roofs of the older separate clinics without losing the cross.
 
-Derive lamp anchors in world metres from completed street geometry and the final clearance layout. Use stable IDs, one owner per shared boundary and the same anchors for visible poles and B4A light pools. Internal paths, if 3.5 is ever built, get no lamps of their own. Compare missed entrances, blocked turns, repetitive clinic symbols, close triangles and both opening wide zooms.
+Derive lamp anchors in world metres from completed street geometry and the final clearance layout. Use stable IDs, one owner per shared boundary and the same anchors for visible poles and B4A light pools. The straight industrial joins and proposed residential walks get no lamps of their own. Compare missed entrances, blocked turns, repetitive clinic symbols, close triangles and both opening wide zooms.
 
 **Built, 2026-12-27.** All of it is illustrative: no claim dates a street lamp or places an avenue tree.
 
@@ -55,15 +80,11 @@ Derive lamp anchors in world metres from completed street geometry and the final
 
 ## B3A · Surface identity and first weather
 
-Use [daylight](campaign-daylight.md) presets and [water](campaign-water.md) as the static reference. Preserve Golden Afternoon as the initial appearance. Prototype an overcast look and optional rain. Allow a shared set of per-view uniform values for night amount, rain, wetness, cloud cover, sun direction and horizon colour. Update values in place. Keep shader variants stable across presets, evaluate derivatives and implicit texture gradients outside divergent branches and test programs before and after toggles.
-
-Build an explicit low-resolution classification mask from the same surface operations as the paint. Distinguish water, road and paving, earth, and vegetation. Give roofs material roles directly. Include 3.5 corridors and match board and horizon coordinates. Measure added bake work, texture memory and uploads. Avoid classification by colour thresholds. Use a dry fallback if a mask is unavailable. Verify wet roads, matte farms and distinct graded earth.
-
-Pilot one camera-relative `LineSegments` rain batch. Keep streak count adjustable. Pause motion for reduced motion, hidden views and inactive effects. Provide a static look with zero redraws at rest. Verify contrast against all Planning layers and construction cues. Treat suggested frame costs as hypotheses until measured.
+Follow the [B3A spec](campaign-b3a-weather.md) and [ordered plan](campaign-b3a-weather-plan.md). The [ground surface contract](campaign-ground-surfaces.md) owns all IDs, sampling, geometry tags, coverage and cache rules. Keep the static dry route, test wet materials before moving rain, and expose only accepted choices in Settings.
 
 ## B4A · Readable night
 
-- **How the player turns it on.** One **View** / **景观** choice in Settings, **Day** / **白天** (the default, today's light) or **Evening** / **傍晚**. It is remembered like the other settings, changes only the 3D picture, and never follows the calendar. Overcast and rain join the same choice if B3A is built. Until B4A ships there is no setting.
+- **How the player turns it on.** One **View** / **景观** choice in Settings, **Day** / **白天** (the default, today's light) or **Evening** / **傍晚**. It is remembered like the other settings, changes only the 3D picture, and never follows the calendar. Overcast and rain join the same choice if B3A is built. Day and Evening are already available.
 - B4A owns its own night uniform and does not wait for B3A's surface mask.
 
 - Start with cool blue-hour hemisphere and directional light. Use zero dynamic point lights. Check zone boundaries, routes, review marks, water and tools in both presentations.
@@ -73,10 +94,14 @@ Pilot one camera-relative `LineSegments` rain batch. Keep streak count adjustabl
 
 **Built, 2026-12-27** (`campaign-night.ts`, and the `evening` preset in `campaign-daylight.ts`). All of it is illustrative.
 
-- **The switch.** Settings has View: Day or Evening, remembered in the browser and starting on Day. Day keeps its own shaders, so it draws as before. Evening gives the same materials a second shader. The switch compiles those once and rebuilds no building, ground or shadow. After the first Evening, both variants keep the same lamp uniform entries because Three.js may reuse a cached program with the last compiled variant’s bindings. Test both starting orders with full-frame pixel comparisons in Luohu.
+- **The switch.** Settings currently offers Day or Evening, remembered in the browser and starting on Day. Day keeps its own shaders, so it draws as before. Evening gives the same materials a second shader. The switch compiles those once and rebuilds no building, ground or shadow. After the first Evening, both variants keep the same lamp uniform entries because Three.js may reuse a cached program with the last compiled variant’s bindings. Test both starting orders with full-frame pixel comparisons in Luohu.
 - **Windows.** About half the panes are lit, always the same ones. Their brightness is a quarter plus three quarters of the area's recorded power share, or nothing where an area has no supply at all. An area with no recorded demand has a full share. Land outside the playable areas has no record and gets a fixed 0.7. Panes melt into patches and then into an average as they shrink, on the board and beyond it. Distant buildings opt into windows. Stacks, water tanks, park proxies and unfinished frames stay dark. A grouped block follows its largest member by volume. Only landmark boxes drawn as glass carry distant panes.
 - **Lamp light.** One 512 × 512 map, seen from above, is anchored in world metres to the lamps in the picture. It holds brightness and ground height, so light reaches the road, the ground and the foot of a wall but not a roof. Each texel checks the segment from the lamp head against oriented wall footprints, including narrow obstacles, traced houses, industrial annexes, landmark solids, civic buildings and station halls. Open yards and frames let light through. This is a plan-view approximation. The texture filter can soften a shadow over a texel. 256 was too coarse at the widest zoom, about 10 m a pixel against 5 m. It takes 1 MB and is uploaded only when the model is rebuilt.
 - **Left out.** Lamps beyond the detailed board, vehicle headlights, and light on people, vehicles and trains.
+
+## C3 · District silhouettes after the dry milestone
+
+Use the [architecture catalogue](campaign-architecture.md) to choose evidenced hosts. Compare connected residential wings, factory halls versus multi-storey workshops, podium-and-tower offices and genuine corner frontages. Start with silhouette differences that read at normal zoom. Keep the recorded building envelope and use, district exclusions, stair and gate access and neutral fallbacks. Autonomous villages retain existing growth rules. Revisit the [deferred Dongmen proposal](dongmen-redevelopment.md) with Chapter 4 and Part 6.
 
 ## B3B and B4B · Optional effects
 
@@ -84,7 +109,7 @@ Evaluate cloud shadows, masked water glints, a second daylight preset, landmark 
 
 ## B5 · Separate investigations
 
-- Scope 90° yaw as a separate milestone. Audit missing faces, distant massing, horizon coverage, directional water strokes, terrain occlusion, picks and exact return to the planning focus. Consider a low inspection angle afterwards.
+- **B5A now covers feasibility only.** Scope 90° yaw as a separate milestone. Audit missing faces, distant massing, horizon coverage, directional water strokes, terrain occlusion, picks and exact return to the planning focus. If viable, implement four fixed orientations separately, then evaluate a low inspection angle, then named views using the existing place register.
 - Add tapered or lofted landmark helpers and arbitrary camera scouting only for a named asset or investigation needing them.
 - Consider a quality governor only after sustained pan and animation measurements on actual devices. Exclude first paint and shader warmup from downgrade decisions. Preserve a repeatable fixed-quality path for comparison.
 

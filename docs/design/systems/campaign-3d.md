@@ -1,6 +1,6 @@
 # The playable city in 3D
 
-**Revised scope.** Parts 1–5 plus the static daylight and water portions of 7. See [delivery and review](#delivery-and-review) for parallel work. This is the plan for the live campaign in `apps/slice-ui`. The review images were experiments. The standalone atlas and modern stress viewer keep their own presentation.
+**Current milestone.** [C1 neighbourhood ground](campaign-c1-neighbourhoods.md) and [C2 architecture across zoom](campaign-c2-architecture.md) extend Parts 3 and 5. [B3A weather](campaign-b3a-weather.md) works in parallel through [one shared surface contract](campaign-ground-surfaces.md). See the [delivery sequence](campaign-3d-phase-b.md#delivery-sequence). This plan covers the live campaign in `apps/slice-ui`. The standalone atlas and modern stress viewer keep their own presentation.
 
 [City building](city-building.md) owns picking, tools, relief and the shared controller. Keep the simulation, save format, order queue and 2D rules unchanged. Keep existing evidence statuses intact. Scenery reads the same campaign state and never consumes simulation randomness.
 
@@ -95,7 +95,7 @@ At 0.8 px/m each terrain texel spans 1.25 m. Bake wear and broad surfaces at lea
 
 ## 3.5. Internal circulation
 
-**Straight industrial pilot built.** Follow the [internal roads spec](campaign-internal-roads.md) and [implementation plan](campaign-internal-roads-plan.md). The pilot paints straight continuations between serviced industrial yards in the same zone. Extend to compatible housing walks and verified commercial service entrances only after the industrial pilot passes. Keep circulation as ground paint, independent of the road graph, access, capacity and saved state.
+**Straight industrial pilot built.** Follow the [internal roads spec](campaign-internal-roads.md) and [implementation plan](campaign-internal-roads-plan.md). The pilot paints straight continuations between serviced industrial yards in the same zone. C1 can test housing walks after a coverage audit. Commercial service connections remain deferred. Keep circulation as ground paint, independent of the road graph, access, capacity and saved state.
 
 ## 4. Continue scenery beyond the board
 
@@ -148,13 +148,15 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 ## Parallel work and later features
 
-Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) with Part 5 on the streets branch. B1 (buildings), B2 (trees and lamps) and B4A (the evening view) are built, see [campaign-3d-phase-b.md](campaign-3d-phase-b.md). The [3.5A pilot](campaign-internal-roads-plan.md) is limited to industrial lanes. Further paths and rain are deferred. See also the [Bike NYC renderer review](campaign-3d-bike-nyc-review.md). The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
+Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md). B1, B2, B4A and the straight 3.5A pilot are built. The [Bike NYC review](campaign-3d-bike-nyc-review.md) led to the inspection tour and optional ambient comparisons. Leave extra ambient shading off.
+
+The [Phase B and C roadmap](campaign-3d-phase-b.md#parallel-delivery) owns current ordering and the parallel split. The original numbers below identify subjects. C1 and C2 are next, B3A starts alongside them and B5A is a feasibility audit. C3 follows. Chapter 4 owns the next decision on true redevelopment and ages.
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.
-8. **Night.** Place visible lamps and pools from the same anchors. Start with a local ground light texture and height fade. Compare coloured district spill and a blurred haze sample only after measuring the simpler version. Test overlapping lamps of unequal heights, board recentering and low-end devices before choosing texture formats. Keep period colours evidence-based. Area supply can modulate the illustration. A dark window cannot establish vacancy, an idle firm or a disconnected household.
+8. **Night.** B4A already shares lamp and pool anchors and uses a ground light texture with height fade. B4B considers commercial emphasis, landmark lighting and vehicle lights. Compare coloured district spill and a blurred haze sample only after measuring the simpler version. Test overlapping lamps of unequal heights, board recentering and low-end devices before choosing texture formats. Keep period colours evidence-based. Area supply can modulate the illustration. A dark window cannot establish vacancy, an idle firm or a disconnected household.
 9. **Camera.** Add repeatable angles to the runner when rotation works. Explore a low inspection angle separately after checking hidden façades, terrain occlusion, picking and return to the same planning focus.
-10. **Weather.** Use authored surface roles or a mask from the ground painter. Let wet paving and tile catch restrained highlights, darken soil and vegetation with little sheen, and distinguish flooded paddies from dry banks. Test in both presentations so changing overlay colours never changes reflectivity.
+10. **Weather.** B3A uses the shared surface grid and explicit geometry roles. Let wet paving and tile catch restrained highlights, darken soil and vegetation with little sheen, and distinguish flooded paddies from dry banks. Test in both presentations so changing overlay colours never changes reflectivity.
 
 **Asset choices.** Keep the existing kits. Add a profile loft or tapered rod only when a specific landmark needs it and existing shapes fall short. Check its silhouette, footprint and triangle budget at multiple zooms. Evaluate mesh cleanup for an individual cleared hero asset only if needed. Compare the original silhouette and shading before stripping attributes or quantising. No new general asset pipeline.
 
@@ -175,6 +177,6 @@ Keep small reviewable changes. For each step pair the visible change with its te
 3. Use development-only switches for existing/candidate architecture, light and water. Compare each alone with the baseline, then all three together. If a combined shot fails, test the three pairs. Record settings in the manifest. Compare simple and shaded walls under the same light. Keep Planning, City, selected tools, reduced motion and fallback in the checks.
 4. Hold the whole scene to §1 including cold and warm times. Keep the built horizon at two calls and ≤15,000 triangles. No separate allowances to add together. Recheck the combined revision after each merge. If it fails, revert the offending treatment to its fallback and keep the previous reference captures.
 
-Run `npm run check` and `npm run build:play` for implementation changes. Expect identical simulation results, save data, RNG and drift rows. Investigate differences before accepting a baseline. No weather controller, new clock, lighting cycle, rotating camera or new construction stages in this pass.
+Run `npm run check` and `npm run build:play` for implementation changes. Expect identical simulation results, save data, RNG and drift rows. Investigate differences before accepting a baseline. The original 5/7A/7B pass excluded weather, camera rotation and new construction stages. The [current parallel plan](campaign-3d-phase-b.md#parallel-delivery) now governs the next milestone.
 
 **Known issue to track.** Compare the Electronics Building at the same Shangbu focus across the 1984 and 1987 saves. The current [placement rule](../landmarks.md) can choose a different eligible cell as development changes. Record placement separately from rendering regressions. A persistent location needs its own ownership and save decision. Never pin it through camera history or a renderer cache.

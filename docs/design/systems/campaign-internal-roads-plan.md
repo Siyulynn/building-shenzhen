@@ -1,10 +1,10 @@
 # Part 3.5 · Internal circulation implementation plan
 
-**Step 0 complete. 3.5A built for straight industrial loading lanes only.** Follow the [circulation contract](campaign-internal-roads.md) and [Phase B dependencies](campaign-3d-phase-b.md). Deliver the smallest useful industrial connection before extending coverage. Keep one reviewable commit per step. No edits to sim-core, saves, road routing, fiscal rules or historical claims.
+**Step 0 complete. 3.5A built for straight industrial loading lanes only.** Follow the [circulation contract](campaign-internal-roads.md) and [Phase B dependencies](campaign-3d-phase-b.md). Keep the industrial scope fixed. See [C1](campaign-c1-neighbourhoods-plan.md) for the residential audit. Keep one reviewable commit per step. No edits to sim-core, saves, road routing, fiscal rules or historical claims.
 
 ## 0. Inventory and control views
 
-**Recommendation. Keep a small industrial pilot optional.** The straight link in Shangbu would join a real pair of yards to a visible street in three successive checkpoints. Citywide, only 2 of 258 serviced same-zone pairs in October 1987 and 3 of 499 in January 1992 gain a direct outlet through their neighbour. Try it only if it can reuse the frontage bake within the existing cost limits. These results do not justify a general network, bends, or looser clearances.
+**Original inventory recommendation, before 3.5A.** The straight link in Shangbu would join a real pair of yards to a visible street in three successive checkpoints. Citywide, only 2 of 258 serviced same-zone pairs in October 1987 and 3 of 499 in January 1992 gain a direct outlet through their neighbour. Try it only if it can reuse the frontage bake within the existing cost limits. These results do not justify a general network, bends, or looser clearances.
 
 | Seed 1 | Industrial cells | Shared yards | Existing drives | Adjacent pairs | Same zone, serviced | Both anchors, no works | Straight, clear | Of those, one outlet |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -42,7 +42,7 @@ All five [cameras](../../../scripts/campaign-3d/fixtures.js) rendered in City an
 
 **Pilot implementation.** [Part 3 paving](../../../apps/slice-ui/src/campaign-aprons.ts) exposes each accepted shed spine and preserves its optional driveway. [The resolver](../../../apps/slice-ui/src/campaign-internal-roads.ts) checks a single north–south continuation per boundary. It never fills empty cells or grants road access. Both enclosed yards and yards with a single outlet qualify. A pair with two street drives does not. Local layout work is reused where it covers both mouths and surrounding exclusions. A cut queries a bounded area for entrances, neighbouring walls and reservations, with no props or additional visible buildings. The state and slice cache stores both accepted and rejected boundary decisions. Each receiving canvas clips the complete strip. This uses the normal ground fill and reserves the strip before optional details, trees and street lamps. The independent full-window audit checks the bounded results at all five checkpoints.
 
-The steps below describe the broader design. One possible link per lane end makes arbitration unnecessary for this pilot. Future paths still require a separate decision.
+The steps below describe the broader design. One possible link per lane end makes arbitration unnecessary for this pilot. The [C1 plan](campaign-c1-neighbourhoods-plan.md) now governs the housing experiment. Other paths still require a separate decision.
 
 ### A1. Expose the ends of existing lanes
 
@@ -71,6 +71,8 @@ Add a pure renderer module `campaign-internal-roads.ts` with the [specified type
 Review matched images, link counts and timings together. Record the first pilot's measured coverage and cost in the renderer baseline. If it fails, disable the link pass and retain Part 3's local yards, approaches and controls. A disabled or empty pass must match the original. No migrations or cleanup of player state.
 
 ## 3.5B · Extensions after the pilot
+
+Only the housing investigation proceeds through the [C1 plan](campaign-c1-neighbourhoods-plan.md). The coverage and clearance checks precede any new walks. Keep commercial links and speculative tracks deferred.
 
 1. **Housing.** Start in `shared-courts` (355,373). Expose actual court mouths. Permit one bend with both legs and the elbow fully cleared. Try each bend deterministically. Preserve planting pockets, shared court, gates and shelters. Compare with a plain row in the same zone.
 2. **Commerce.** Audit `luohu-frontage` and `luohu-1988` for genuine service-side openings. A commercial front door is insufficient. Keep `guanghua-1992` and Dongmen as exclusion controls. If service-side openings cannot be identified, record the coverage gap and defer that family.
