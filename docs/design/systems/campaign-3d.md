@@ -95,7 +95,7 @@ At 0.8 px/m each terrain texel spans 1.25 m. Bake wear and broad surfaces at lea
 
 ## 3.5. Internal circulation
 
-**Planned after A.1.** Follow the [internal roads spec](campaign-internal-roads.md) and [implementation plan](campaign-internal-roads-plan.md). Start with straight continuations between serviced industrial yards in the same zone. Extend to compatible housing walks and verified commercial service entrances only after the industrial pilot passes. Keep circulation as ground paint, independent of the road graph, access, capacity and saved state.
+**Straight industrial pilot built.** Follow the [internal roads spec](campaign-internal-roads.md) and [implementation plan](campaign-internal-roads-plan.md). The pilot paints straight continuations between serviced industrial yards in the same zone. Extend to compatible housing walks and verified commercial service entrances only after the industrial pilot passes. Keep circulation as ground paint, independent of the road graph, access, capacity and saved state.
 
 ## 4. Continue scenery beyond the board
 
@@ -148,7 +148,7 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 ## Parallel work and later features
 
-Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) with Part 5 on the streets branch. B1 (buildings), B2 (trees and lamps) and B4A (the evening view) are built, see [campaign-3d-phase-b.md](campaign-3d-phase-b.md). [Part 3.5](campaign-internal-roads-plan.md) and rain are optional and come later. The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
+Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md) with Part 5 on the streets branch. B1 (buildings), B2 (trees and lamps) and B4A (the evening view) are built, see [campaign-3d-phase-b.md](campaign-3d-phase-b.md). The [3.5A pilot](campaign-internal-roads-plan.md) is limited to industrial lanes. Further paths and rain are deferred. See also the [Bike NYC renderer review](campaign-3d-bike-nyc-review.md). The rest stays on the [later roadmap](../../../PLAN.md#campaign-3d).
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.
