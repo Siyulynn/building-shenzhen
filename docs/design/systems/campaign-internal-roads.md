@@ -1,6 +1,6 @@
 # Part 3.5 · Internal circulation · 地块内部通行
 
-**Design approved for planning. Implementation pending.** **Optional, after night (user, 2026-12-27).** This extends [Part 3](campaign-3d.md#3-connect-buildings-to-streets) after A.1. See the [implementation plan](campaign-internal-roads-plan.md) and [Phase B order](campaign-3d-phase-b.md).
+**3.5A industrial pilot implemented.** Straight shared loading lanes only. All other circulation remains deferred. This extends [Part 3](campaign-3d.md#3-connect-buildings-to-streets) after A.1. See the [implementation plan](campaign-internal-roads-plan.md) and [Phase B order](campaign-3d-phase-b.md).
 
 ## Player promise
 
@@ -8,7 +8,7 @@ At neighbourhood zoom the player should be able to follow a loading lane from a 
 
 [Site formation](phase1-slice.md) already pays for internal streets and hookups. One 100 m cell can contain several buildings. The new marks illustrate circulation within that stock. They have no cost, selection target, capacity, traffic, access, utility, construction progress or saved identity. Keep the same underlying drawing in City and Planning. Public-road overlays, route tools and the two-dimensional planning map retain their existing meanings. No new control or tutorial step.
 
-**Scope.** 3.5A connects existing industrial compounds. 3.5B adds housing walks and commercial service access after the pilot is measured. Separate follow-up decisions cover graded tracks across empty serviced cells, moving vehicles and simulated internal trips. None are required to ship these two stages.
+**Scope.** 3.5A connects existing industrial compounds. 3.5B would add housing walks and commercial service access only after a separate decision. Separate follow-up decisions cover graded tracks across empty serviced cells, moving vehicles and simulated internal trips. None are required to ship these two stages.
 
 ## What counts as an anchor
 
@@ -24,7 +24,9 @@ Widths are visual design choices in world metres. They imply no surveyed width o
 
 ## Renderer contract
 
-Own the following read-only types in the slice renderer. Use the project's existing world-coordinate `Pair` and polygon convention. No addition to the simulation schema.
+The pilot uses a narrower representation in [campaign-internal-roads.ts](../../../apps/slice-ui/src/campaign-internal-roads.ts). A loading lane retains the actual shared rectangle and its optional drive. Its two ends face north and south. Each has at most one opposite neighbour, so no general graph, competition pass or bend search is needed. The shared 5 m width, paired cell IDs, path and paving are recorded on each accepted link.
+
+For later extensions, own the following read-only types in the slice renderer. Use the project's existing world-coordinate `Pair` and polygon convention. No addition to the simulation schema.
 
 ```ts
 type AccessKind = 'loading' | 'walk' | 'service';
