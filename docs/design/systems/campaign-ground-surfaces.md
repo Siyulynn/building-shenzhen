@@ -1,6 +1,22 @@
 # Campaign ground surfaces · shared renderer contract
 
-**Proposed implementation, first shared step.** This document owns the surface roles and their transfer to the renderer. [C1](campaign-c1-neighbourhoods.md) owns new occupied ground and path decisions. [B3A](campaign-b3a-weather.md) owns weather, texture upload and material response. [C2](campaign-c2-architecture.md) owns dry architectural appearance. All three can be tested independently on the [inspection baseline](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade) at `ab902b0`. Nothing here adds a simulated land cover, road, season, trip, charge or save field.
+**Shared foundation implemented, pilot coverage only.** This document owns the surface roles and their transfer to the renderer. [C1](campaign-c1-neighbourhoods.md) owns new occupied ground and path decisions. [B3A](campaign-b3a-weather.md) owns weather, texture upload and material response. [C2](campaign-c2-architecture.md) owns dry architectural appearance. All three can be tested independently on the [inspection baseline](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade) at `ab902b0`. Nothing here adds a simulated land cover, road, season, trip, charge or save field.
+
+## Parallel development baseline
+
+Start all three branches at the shared foundation on `fix/campaign-night-and-refits`. The earlier inspection revision above is the dry comparison point. No production view requests roles. No weather shader, texture upload or ambient change ships here.
+
+- **C1** should append accepted hard paths to the existing resolved paving once. [paintFrontage](../../../apps/slice-ui/src/campaign-ground.ts) emits the same polygons on the board and horizon, including shared industrial yards and 3.5A links. Pass an undefined context for paving-only replay. Use the existing optional `ground` writer for additional physical finishes in paint order.
+- **C2** can vary architecture independently. Preserve optional trailing Kit roles and leave unsupported parts at zero. The tagged samples include Luohu roof slabs. A tag describes an instance's upper finish. Side rejection remains the weather shader's responsibility.
+- **B3A** can implement [SurfaceConsumer](../../../apps/slice-ui/src/campaign-surface-view.ts) as the final argument to `createLiveView`. The board and model callbacks replace prior receivers. The horizon callback attaches once, then reset clears the atlas on state replacement and tile replaces a complete slot including zeroes. Release owned resources on dispose. Use [surfaceRoleStrip and paintSurfaceSeam](../../../apps/slice-ui/src/campaign-surfaces.ts) for all-role testing. Pre-enable the consumer in development until lazy first-Rain replay exists.
+- **Integration** still owns remaining legacy cover, water and override order, complete role-only replay, and enabling the consumer on demand. Distant road shoulders and carriageways use sampled colour paths. Live roads use geometry tags. The current maps deliberately contain extensive Unknown areas and cannot approve Rain. Use [the diagnostic runner](../../../scripts/campaign-3d/README.md#surface-diagnostics) to quantify coverage.
+
+### Foundation verification
+
+- Windows ANGLE D3D11 on AMD Radeon, 1280 × 720, City, fresh state, ambient off. Compared `8fcbcbc` with collection disabled and enabled for village, station, Dongmen arcades 1992, Luohu 1988, Shangbu 1987, loading pair, shared courts, wide 1988 and crossing. Zero changed RGB pixels. Picks, calls, triangles, programs and renderer memory counters matched on first draw and seven warm frames per case. Counters count resources, not bytes. The tagged attributes do cost extra bytes when enabled.
+- With collection enabled, first draws ranged from 452 to 1,810 ms and warm medians from 6.4 to 16.2 ms. These are single-run observations. The strict 13-stop hardware tour passed with zero return-pixel differences, matching board bytes on return, stable resource counts and no budget misses.
+- Evening City matched the six earlier ambient-off plates for village, both Dongmen arcades views (opening and 1992), shared courts, Luohu frontage and park lake. City and Planning surface counts agreed. SwiftShader smoke-tested both presentations and light switching at loading pair and crossing. Its overview cold timing gap remains open.
+- The loading pair produced 6,232 Paving texels in 625 × 625, plus 43 Road and two Roof instance tags. Wide 1988 initially filled 28 horizon slots including 13,000 Road texels. The deck test uses a controlled transport fixture. Neither the crossing screenshot nor an instance count establishes correct wet shading. Recheck UV orientation, side rejection, water order and the full coverage gates below during integration.
 
 ## What the player should see
 
@@ -8,7 +24,7 @@ A concrete court stays concrete across City and Planning, a loading lane can bec
 
 ## Vocabulary and ownership
 
-Use one exported enum in the proposed `apps/slice-ui/src/campaign-surfaces.ts`. Keep numeric IDs stable across the CPU test grid, GPU upload, geometry tags and shader constants. Generate the shader constants from this registry. Values are mutually exclusive at a point.
+Use one exported enum in `apps/slice-ui/src/campaign-surfaces.ts`. Keep numeric IDs stable across the CPU test grid, GPU upload, geometry tags and shader constants. Generate the shader constants from this registry. Values are mutually exclusive at a point.
 
 | ID | SurfaceRole | Source of the decision | Rain response |
 |---:|---|---|---|
@@ -25,7 +41,7 @@ A street's actual drawn finish determines its role. A macadam, dirt or mixed tra
 
 ## Producer interface
 
-Proposed TypeScript shape, with `Pair` in world metres from `@sz/spatial`. Keep existing colour operations, batching and clip decisions intact. Pass the optional writer at the end of the existing ground parameters. It belongs to the whole current bake or a single clipped tile. Never attach it to sim state.
+TypeScript contract, with `Pair` in world metres from `@sz/spatial`. Keep existing colour operations, batching and clip decisions intact. Pass the optional writer at the end of the existing ground parameters. It belongs to the whole current bake or a single clipped tile. Never attach it to sim state.
 
 ```ts
 enum SurfaceRole {

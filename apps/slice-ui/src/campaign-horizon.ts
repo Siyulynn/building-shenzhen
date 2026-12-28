@@ -1,3 +1,5 @@
+import type { SurfaceConsumer } from './campaign-surface-view.js';
+import { createSurfaceGrid, surfaceWriter, SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
 import * as T from 'three';
 import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -134,9 +136,19 @@ export function horizonGround(centre: XY, cells: readonly XY[], fine: ReadonlySe
 
 const TILE = 8, SLOTS = 11, SCALE = .25;              // squares a tile, tiles a side, pixels a metre
 const tilePixels = TILE * size * SCALE, sheet = SLOTS * TILE * size;
+export function paintDistantRoads(writer: SurfaceWriter, lines: readonly {
+  strokes: Pair[][] | undefined; wide: number; bridge: boolean; dirt: boolean;
+}[]) {
+  // The colour bake draws every shoulder before any carriageway.
+  for (const l of lines) for (const points of l.strokes ?? [])
+    writer.stroke(l.bridge ? SurfaceRole.Paving : SurfaceRole.Earth, points, l.wide + 6, 'round');
+  for (const l of lines) for (const points of l.strokes ?? [])
+    writer.stroke(l.dirt && !l.bridge ? SurfaceRole.Earth : SurfaceRole.Road, points, l.wide, 'round');
+}
+
 /** How far a shadow falls for each metre of height, from the sun in campaign-three.ts. */
 const shade: Pair = [2300 / 1640, 240 / 1640];
-const slotOf = (v: number) => ((v % SLOTS) + SLOTS) % SLOTS;
+export const slotOf = (v: number) => ((v % SLOTS) + SLOTS) % SLOTS;
 
 /**
  * Land, roads, roofs and trees beyond the detailed board: no pick, no people, no marks, and nothing that is only
@@ -158,9 +170,10 @@ export class Horizon {
   private state: Scene['state'] | undefined;
   private key = '';
 
-  constructor(private slice: Slice) {
+  constructor(private slice: Slice, private surfaces?: SurfaceConsumer) {
     // One plain wall stands for many windows out here. The evening shader marks them out.
     this.city.material.defines = { ...this.city.material.defines, SZ_PLAIN_WALLS: '' };
+    surfaces?.horizon(this.land);
     for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
   }
 
@@ -186,6 +199,7 @@ export class Horizon {
     const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100], key = `${centre},${span}`;
     if (this.state === scene.state && this.key === key) return;
     if (this.state !== scene.state) {
+      this.surfaces?.resetHorizon();
       this.painted.clear(); this.masses.clear(); this.crowns.clear(); this.named.clear();
       this.state = scene.state;
     }
@@ -254,7 +268,9 @@ export class Horizon {
       ctx.scale(SCALE, SCALE);
       ctx.translate(-left, -top);
       const blank = (c: number) => !!cover && !landCoverAt(cover, c), known = here.some(c => !blank(c));
-      if (known) ground(ctx, scene, slice, { ...city, cells: here, plots: plotsBy.get(name) ?? [], houses: housesBy.get(name) ?? [] }, left, top, w, w, SCALE);
+      const grid = this.surfaces && createSurfaceGrid(left, top, w, w);
+      const writer = grid && surfaceWriter(grid);
+      if (known) ground(ctx, scene, slice, { ...city, cells: here, plots: plotsBy.get(name) ?? [], houses: housesBy.get(name) ?? [] }, left, top, w, w, SCALE, writer);
       if (here.length < TILE * TILE || here.some(blank)) {
         // No record, or off the map: scrub and open water by the modern relief, in whole pixels so nothing shows between.
         const step = 20, layer = document.createElement('canvas');
@@ -284,13 +300,23 @@ export class Horizon {
       }
       const lines = (roadsBy.get(name) ?? []).map(p => {
         const path = new Path2D(), dirt = opening.has(p.cell);
-        for (const line of p.lines) sampleLine(line).forEach((q, i) => { const at = planToWorld(q, size); if (i) path.lineTo(...at); else path.moveTo(...at); });
-        return { path, dirt, wide: PAVEMENT[p.kind] ?? PAVEMENT.street!, bridge: scene.bridges.has(p.cell), track: p.kind === 'track' };
+        const strokes: Pair[][] | undefined = writer && [];
+        for (const line of p.lines) {
+          const points: Pair[] | undefined = strokes && [];
+          sampleLine(line).forEach((q, i) => {
+            const at = planToWorld(q, size);
+            points?.push(at);
+            if (i) path.lineTo(...at); else path.moveTo(...at);
+          });
+          if (points) strokes?.push(points);
+        }
+        return { path, strokes, dirt, wide: PAVEMENT[p.kind] ?? PAVEMENT.street!, bridge: scene.bridges.has(p.cell), track: p.kind === 'track' };
       });
       ctx.lineCap = ctx.lineJoin = 'round';
       const draw = (color: string, width: number, path: Path2D) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path); };
       for (const l of lines) draw(l.bridge ? '#ded6bc' : '#aa9779', l.wide + 6, l.path);
       for (const l of lines) draw(l.dirt ? '#97724e' : '#495354', l.wide, l.path);
+      if (writer) paintDistantRoads(writer, lines);
       ctx.lineCap = 'butt';
       for (const l of lines) if (!l.track) draw(l.dirt ? '#ffce77' : '#fff6d6', 1.6, l.path);
       // Shadows are part of the ground here: nothing beyond the board casts one. Batch by quantized width.
@@ -321,6 +347,7 @@ export class Horizon {
       ctx.fillStyle = '#4c6b33';
       ctx.fill(crowns);
       ctx.restore();
+      if (grid) this.surfaces?.tile(grid, slotOf(t[0]), slotOf(t[1]));
       this.painted.set(slot, name);
     }
     this.land.material.map!.needsUpdate = true;

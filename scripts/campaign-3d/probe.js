@@ -1,3 +1,4 @@
+import { SURFACE_ROLES, SurfaceRole } from '/src/campaign-surfaces.ts';
 import { createLiveView } from '/src/campaign-three.ts';
 import { daylightPreset, DEFAULT_DAYLIGHT, isDaylightPresetId } from '/src/campaign-daylight.ts';
 import { DEFAULT_CROWD_STYLE } from '/src/street-colours.ts';
@@ -19,7 +20,7 @@ function checkRenderer(renderer, canvas, hardware) {
 export const inventory = cases.map(({scene, ...info}) => info);
 export const tourStops = TOUR_STOPS;
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, ambient = 'none'}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -36,7 +37,8 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.skipLoadingLinks = skipLoadingLinks;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
-  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient);
+  const coverage = surfaces ? surfaceProbe() : undefined;
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient, coverage);
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame(); // allow initial resize without rendering a scene
@@ -59,12 +61,14 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     live.zoomBy(scale / 1.24);
     live.jump(focus); // zoom re-anchors against relief
   });
+  const initial = coverage?.snapshot();
   const warm = [];
   for (let i = 0; i < repeat; i++) {
     const sample = await draw();
     if (!sample.rebuild?.ink || sample.rebuild.terrain || sample.rebuild.model || sample.rebuild.shadows) {
       throw Error(`${name} unexpected warm rebuild: ${JSON.stringify(sample.rebuild)}`);
     }
+    coverage?.check(initial, true);
     warm.push(sample);
   }
   for (const f of [first, ...warm]) {
@@ -123,6 +127,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     const again = await light(daylight === 'evening' ? DEFAULT_DAYLIGHT : 'evening'), againBack = await light(daylight);
     if (JSON.stringify(again.memory) !== JSON.stringify(toLight.memory) || JSON.stringify(againBack.memory) !== JSON.stringify(lightBack.memory))
       throw Error(`${name} light change left something behind: ${JSON.stringify([toLight.memory, again.memory, lightBack.memory, againBack.memory])}`);
+    coverage?.check(initial, true);
     toggle = { toOther, back, toLight, lightBack };
   }
   if (roundtrip) {
@@ -145,14 +150,14 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     if (JSON.stringify(once) !== JSON.stringify(twice)) throw Error(`${name} resources grew: ${JSON.stringify([once, twice])}`);
   }
   if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context or renderer');
-  return {renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
+  return {...coverage?.report(true), renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
 }
 
 /**
  * Repeatable city-inspection stop: verifies pick, 8-cell horizon-cut sweep & return pixels at fixed zoom,
  * retained GPU resources across two sweeps, base corners vs terrain, doorway clearances, and hosted signs.
  */
-export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, ambient = 'none', sweepCells = 8}) {
+export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, ambient = 'none', sweepCells = 8}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -167,7 +172,8 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   window.skipLoadingLinks = false;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
-  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient);
+  const coverage = surfaces ? surfaceProbe() : undefined;
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient, coverage);
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame();
@@ -196,12 +202,14 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
     live.jump(focus);
   });
   if (String(first.centre) !== String(focus) || Math.abs(first.scale - scale) > 1e-6) throw Error(name + ' initial camera drift');
+  const initial = coverage?.snapshot();
   const warm = [];
   for (let i = 0; i < 7; i++) {
     const sample = await draw();
     if (sample.ambientBakeMs !== 0 || sample.ambientGroundMs !== 0) throw Error(name + ' warm ambient bake');
     if (!sample.rebuild.ink || sample.rebuild.terrain || sample.rebuild.model || sample.rebuild.shadows)
       throw Error(name + ' unexpected warm rebuild');
+    coverage?.check(initial, true);
     warm.push(sample);
   }
   const beforePixels = readRgba();
@@ -229,6 +237,7 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
         window.footings = undefined;
       }
     }
+    coverage?.check(initial, false);
     sweeps.push(samples);
     const afterPixels = readRgba();
     let changed = 0;
@@ -249,7 +258,59 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   if (name === 'wide-1988' && !first.horizon) inspection.issues.push({ kind: 'missing-horizon' });
   if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context during tour');
   return {
-    name, renderer, ambient, daylight, presentation, focus, scale, first, warm, sweeps, sweepCells,
+    ...coverage?.report(false), name, renderer, ambient, daylight, presentation, focus, scale, first, warm, sweeps, sweepCells,
     pickOk, returnPickOk, changedPixels, maxPixelDiff, resourcesStable, programsStable, inspection,
+  };
+}
+
+// Diagnostic consumer. Keep all summaries and byte comparisons outside timed frames.
+function surfaceProbe() {
+  let board, model, writes = 0;
+  const slots = new Map();
+  const counts = () => Object.fromEntries(SURFACE_ROLES.map(id => [SurfaceRole[id], 0]));
+  function count(values, totals) {
+    for (const id of values) {
+      if (SurfaceRole[id] === undefined) throw Error('Unknown surface byte ' + id);
+      totals[SurfaceRole[id]]++;
+    }
+  }
+  return {
+    board(grid) { board = grid; writes++; },
+    horizon() {},
+    model(group) { model = group; writes++; },
+    resetHorizon() { slots.clear(); writes++; },
+    tile(grid, x, z) {
+      const slot = m => ((m + 50) / 800 % 11 + 11) % 11;
+      if (grid.width !== 200 || grid.height !== 200 || slot(grid.left) !== x || slot(grid.top) !== z)
+        throw Error('Misplaced surface tile');
+      slots.set(x + ',' + z, grid);
+      writes++;
+    },
+    dispose() { slots.clear(); board = model = undefined; },
+    snapshot() { return {board, writes}; },
+    check(initial, warm) {
+      if (warm && writes !== initial.writes) throw Error('Warm surface rebuild');
+      const old = initial.board;
+      if (!warm && (old.left !== board.left || old.top !== board.top || old.width !== board.width ||
+          old.height !== board.height || old.data.some((id, i) => id !== board.data[i])))
+        throw Error('Surface grid changed on return');
+    },
+    report(exportGrid) {
+      const land = counts(), horizon = counts(), instances = counts();
+      count(board.data, land);
+      for (const grid of slots.values()) count(grid.data, horizon);
+      model.traverse(obj => {
+        const a = obj.geometry?.getAttribute('aSurfaceRole');
+        if (!a) return;
+        if (a.normalized || a.count !== obj.count) throw Error('Misaligned surface attribute');
+        count(a.array, instances);
+      });
+      const {left, top, width, height, data} = board;
+      let bytes = '';
+      if (exportGrid) for (let i = 0; i < data.length; i += 8192)
+        bytes += String.fromCharCode(...data.subarray(i, i + 8192));
+      return {surfaces: {left, top, width, height, land, instances, horizon, slots: slots.size, writes},
+        ...(exportGrid ? {roleData: btoa(bytes)} : {})};
+    },
   };
 }

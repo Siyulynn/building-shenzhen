@@ -1,3 +1,5 @@
+import type { SurfaceConsumer } from './campaign-surface-view.js';
+import { createSurfaceGrid, surfaceWriter, SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
 import * as T from 'three';
 import { cellsOfRuns, landCoverAt, type LandCoverClass, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -394,7 +396,9 @@ function alleys(ctx: Brush, plots: LivePlot[], centre: (cell: number) => Pair) {
 }
 
 // Paint edges first, then cover the seams where paths join a shared yard.
-function paving(ctx: Brush, polygons: Pair[][]) {
+export function paintFrontage(ctx: Brush | undefined, polygons: Pair[][], writer?: SurfaceWriter) {
+  if (writer) for (const polygon of polygons) writer.polygon(SurfaceRole.Paving, polygon);
+  if (!ctx) return;
   if (!polygons.length) return;
   ctx.save();
   ctx.beginPath();
@@ -668,7 +672,7 @@ function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: 
 const centreOf = (sc: Scene) => (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
 
 /** Everything painted on the land. The board and the scenery beyond it share this, so their fields and yards meet. */
-export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8) {
+export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8, writer?: SurfaceWriter) {
   const centre = centreOf(sc);
   paddies(ctx, left, top, w, h, slice, scale);
   wash(ctx, sc, slice, city, left, top, w, h);
@@ -678,7 +682,7 @@ export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left
   verges(ctx, sc, slice, city.cells, noise, scale);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
-  paving(ctx, frontageLayout(sc, slice, city).paving);
+  paintFrontage(ctx, frontageLayout(sc, slice, city).paving, writer);
   settled(ctx, sc, slice, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city, left, top, w, h);
@@ -694,7 +698,7 @@ export function waterways(ctx: Brush, sc: Scene, slice: Slice, left: number, top
   paintRivers(ctx, left, top, w, h, noise, { open: (x, z) => water(x, z) === 'water', deck: (x, z) => deck(x, z, 4) });
 }
 
-export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
+export function terrain(sc: Scene, slice: Slice, city: LiveCity, surfaces?: SurfaceConsumer) {
   const centre = centreOf(sc);
   const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
   const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
@@ -706,7 +710,8 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.scale(.8, .8);
   ctx.translate(-left, -top);
-  ground(ctx, sc, slice, city, left, top, w, h);
+  const grid = surfaces && createSurfaceGrid(left, top, w, h);
+  ground(ctx, sc, slice, city, left, top, w, h, .8, grid && surfaceWriter(grid));
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
   const tile = document.createElement('canvas');
@@ -735,5 +740,6 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
     points.setZ(i, surface(Math.round(points.getX(i) + plane.position.x), Math.round(plane.position.z - points.getY(i))));
   }
   plane.geometry.computeVertexNormals();
+  if (grid) surfaces?.board(grid, plane);
   return plane;
 }

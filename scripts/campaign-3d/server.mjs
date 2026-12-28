@@ -74,10 +74,10 @@ const server = await createServer({
         ['const lod = view.lod;', 'horizon'],
         ['world.add(visible.model);', 'modelAndLife'],
       ]) code = inject(code, anchor, anchor + ' mark("' + phase + '");');
-      code = inject(code, "const land = new T.Group().add(terrain(scene, slice, city));",
-        `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city));`);
-      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus) };',
-        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus) };`);
+      code = inject(code, "const land = new T.Group().add(terrain(scene, slice, city, surfaces));",
+        `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city, surfaces));`);
+      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };',
+        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, !!surfaces) };`);
       code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
         `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',

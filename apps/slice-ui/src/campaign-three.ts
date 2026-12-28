@@ -1,3 +1,4 @@
+import type { SurfaceConsumer } from './campaign-surface-view.js';
 import * as T from 'three';
 import type { Slice } from '@sz/sim-core';
 import { cellCentrePlan, pickWorld, planToWorld, worldToPlan, SHENZHEN, type GridSize } from '@sz/spatial';
@@ -167,13 +168,13 @@ function relief({ camera, focus }: CampaignCamera) {
 
 export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers: MapHandlers,
   focus: XY, unavailable: () => void, initialCrowdStyle: CrowdStyle = DEFAULT_CROWD_STYLE,
-  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT, ambientMode: AmbientMode = 'none'): LiveView {
+  daylightId: DaylightPresetId = DEFAULT_DAYLIGHT, ambientMode: AmbientMode = 'none', surfaces?: SurfaceConsumer): LiveView {
   // Construction errors propagate to the lazy opener. Subsequent failures use its recovery path.
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
   let daylight = daylightPreset(daylightId);
   const background = world.background = new T.Color(daylight.background);
-  const horizon = new Horizon(slice);
+  const horizon = new Horizon(slice, surfaces);
   world.add(horizon.group);
   let fogState = initialFogPlanes(distance, daylight);
   const haze = new T.Fog(daylight.fog, fogState.near, fogState.far);
@@ -236,7 +237,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (board) release(board.land);
         if (visible) release(visible.model);
         visible = undefined;
-        const land = new T.Group().add(terrain(scene, slice, city));
+        const land = new T.Group().add(terrain(scene, slice, city, surfaces));
         horizon.surround(centre);
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
         if (!patchAmbient) night.dress(land);
@@ -267,7 +268,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (visible) release(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
         const ambientFocus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...board.centre), metre) : undefined;
-        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus) };
+        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };
         // A board replacement invalidates the field. On zoom, retain it unless
         // the extra civic/landmark footprints actually changed with detail.
         if (patchAmbient) {
@@ -290,6 +291,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         }
         if (ambientMode === 'patch') patchAmbient?.dress(visible.model, false);
         lastAmbientBakeMs = ambientGroundMs + (visible.model.userData.ambientBakeMs ?? 0);
+        surfaces?.model(visible.model);
         night.dress(visible.model);
         world.add(visible.model);
         dirty = true;
@@ -501,6 +503,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (visible) release(visible.model);
       crowd.dispose();
       trains.dispose();
+      surfaces?.dispose();
       horizon.dispose();
       night.dispose();
       patchAmbient?.dispose();

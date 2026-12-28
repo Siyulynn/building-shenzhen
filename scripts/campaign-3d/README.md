@@ -119,3 +119,15 @@ python -X utf8 scripts/campaign-3d/hw_check.py
 After timing, each session loads Luohu 1988 twice, starting once in Day and once in Evening. The same pixel check runs in SwiftShader with `--toggle-check`. Each light must produce a different picture and reproduce its own full WebGL buffer exactly on return. Keep reduced motion on and the camera fixed. This catches a lost lamp texture even when the program and texture counts stay constant.
 
 The shared probe checks a 1280 × 720 buffer, fixture focus, zoom, centre pick, one new sample per repaint, no unexpected warm rebuild, no idle redraw and no context loss. The checker reports the first paint and median of seven warm repaints. It rejects console and page errors, blank centre images, zero calls, triangles or programs, changing warm program counts, a missing WallBatch across the shaded set or a WallBatch program in simple mode. `programs` is the count from `renderer.info.programs`. `wallProgram` identifies the material cache key. The parallel compilation extension is reported as a capability. This is a rendering smoke test, not an individual shader compile timer or a forced failure-recovery test.
+
+## Surface diagnostics
+
+Run these from the repository root with fresh output names. Omit `--hardware` for SwiftShader.
+
+```sh
+python scripts/campaign-3d/run.py dry-parent --hardware --presentation city --fresh-state --only loading-pair crossing wide-1988
+python scripts/campaign-3d/run.py roles-parent --hardware --presentation city --fresh-state --only loading-pair crossing wide-1988 --surfaces --compare dry-parent
+python scripts/campaign-3d/run.py roles-tour --hardware --tour --strict --surfaces
+```
+
+The optional probe records board texel counts, Kit instance counts, resident horizon slot counts and their texels under `surfaces` per fixture. A capture also writes a palette PNG ending in `-roles.png`. Pixel indices are the [surface IDs](../../docs/design/systems/campaign-ground-surfaces.md), increasing z downwards at 4 m per pixel. Dark is unknown, cream is paving. Live roads and roofs appear in instance counts only. These maps exclude the rendered image comparison. The tour checks warm writes, slot addresses and the returned board bytes. Counts and exports run outside timed frames. No role texture is uploaded.

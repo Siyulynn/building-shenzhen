@@ -1,3 +1,5 @@
+import { paintFrontage } from '../src/campaign-ground.js';
+import { createSurfaceGrid, sampleSurface, surfaceWriter, SurfaceRole } from '../src/campaign-surfaces.js';
 import { describe, expect, it } from 'vitest';
 import { runsOfCells, type Zone } from '@sz/sim-core';
 import { loadingLinks, type LoadingLane } from '../src/campaign-internal-roads.js';
@@ -32,6 +34,20 @@ describe('straight industrial loading lanes', () => {
     expect(links.map(l => l.cells)).toEqual([[a, b], [b, c]]);
     expect(links[0]!.paving).toEqual([corners([51, 144, 56, 175], 0, [0, 0])]);
     expect(loadingLinks(scene, lanes(lane(a), lane(b), lane(c)), clear, [...plots].reverse(), flat)).toEqual(links);
+  });
+
+  it('replays accepted paving and its loading join with identical coverage', () => {
+    const link = loadingLinks(scene, pair, clear, plots, flat)[0]!;
+    const polygons = [pair.get(a)!.shared, pair.get(b)!.shared, ...link.paving];
+    const live = createSurfaceGrid(50, 50, 100, 200), replay = createSurfaceGrid(50, 50, 100, 200);
+    const noop = () => {};
+    const ctx = { save: noop, restore: noop, beginPath: noop, moveTo: noop, lineTo: noop,
+      closePath: noop, stroke: noop, fill: noop } as unknown as CanvasRenderingContext2D;
+    paintFrontage(ctx, polygons, surfaceWriter(live));
+    paintFrontage(undefined, polygons, surfaceWriter(replay));
+    expect(replay.data).toEqual(live.data);
+    for (const z of [100, 152, 184]) expect(sampleSurface(live, 52, z)).toBe(SurfaceRole.Paving);
+    expect(sampleSurface(live, 60, 152)).toBe(SurfaceRole.Unknown);
   });
 
   it('never adds a redundant driveway, a bend, a diagonal, a stub or an oversize continuation', () => {

@@ -1,5 +1,6 @@
 """Capture and compare live campaign views. Run from the repository root."""
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -58,7 +59,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                             for p in inputs}
         report = dict(config=config, revision=git('rev-parse', 'HEAD'), roundtrip=args.roundtrip,
                       hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, freshState=args.fresh_state, simpleWalls=args.simple_walls,
-                      ambient=args.ambient, hardware=args.hardware,
+                      surfaces=args.surfaces, ambient=args.ambient, hardware=args.hardware,
                       changes=git('status', '--short', '--', 'apps/slice-ui', 'packages', 'scripts/campaign-3d'),
                       cases={})
         prior = json.loads((baseline / 'manifest.json').read_text()) if baseline else None
@@ -72,7 +73,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                       roundtrip=args.roundtrip, presentation=presentation,
                                       toggleCheck=args.toggle_check, hideShopSigns=args.hide_shop_signs,
                                       skipLoadingLinks=args.skip_loading_links, freshState=args.fresh_state, simpleWalls=args.simple_walls,
-                                      ambient=args.ambient, hardware=args.hardware,
+                                      surfaces=args.surfaces, ambient=args.ambient, hardware=args.hardware,
                                       **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
             # Kept out of config so two light treatments can be compared.
@@ -81,6 +82,11 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                 raise RuntimeError(errors)
             path = out / (name + '.png')
             page.screenshot(path=path)
+            if args.surfaces:
+                info = data['surfaces']
+                roles = Image.frombytes('P', (info['width'], info['height']), base64.b64decode(data.pop('roleData')))
+                roles.putpalette(bytes.fromhex('202028 4080dc d65c42 e8dca4 976132 66b250 42cace aa78df'))
+                roles.save(out / (name + '-roles.png'))
             image = Image.open(path).convert('RGB')
             if not any(hi-lo > 10 for lo, hi in image.crop((320, 180, 960, 540)).getextrema()):
                 raise ValueError('Blank render ' + name)
@@ -166,7 +172,7 @@ def run_tour(pw, url, args, out, pres):
         over_budget = []
         for name in selected:
             res = page.evaluate('opts => window.probe.tour(opts)',
-                                dict(name=name, presentation=pres, ambient=args.ambient, hardware=args.hardware,
+                                dict(name=name, presentation=pres, surfaces=args.surfaces, ambient=args.ambient, hardware=args.hardware,
                                      **({'daylight': args.daylight} if args.daylight else {})))
             if errors:
                 raise RuntimeError(errors)
@@ -222,6 +228,7 @@ if __name__ == '__main__':
     parser.add_argument('--visual-only', action='store_true')
     parser.add_argument('--presentation', choices=['city', 'planning', 'both'], help='Default City on tours, both otherwise')
     parser.add_argument('--daylight', type=label)
+    parser.add_argument('--surfaces', action='store_true', help='Collect pilot surface roles and export live role maps')
     parser.add_argument('--ambient', choices=['none', 'vector', 'selective', 'patch'], default='none', help='Local ambient shading prototype mode')
     parser.add_argument('--toggle-check', action='store_true')
     parser.add_argument('--hide-shop-signs', action='store_true', help='Omit the Guanghua shop sign kit for a host comparison')
@@ -233,7 +240,7 @@ if __name__ == '__main__':
     args.presentation = args.presentation or ('city' if args.tour else 'both')
     if args.tour and any([args.visual_only, args.compare, args.omit_ground, args.roundtrip, args.toggle_check,
                          args.hide_shop_signs, args.skip_loading_links, args.simple_walls, args.fresh_state]):
-        parser.error('Only --only, --presentation, --daylight, --ambient, --strict and backend options apply to --tour')
+        parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --strict and backend options apply to --tour')
     if args.strict and args.visual_only:
         parser.error('Strict budgets require warm repaints')
     out = OUTPUT / args.name

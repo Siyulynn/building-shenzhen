@@ -1,3 +1,4 @@
+import { SurfaceRole } from './campaign-surfaces.js';
 import type { Entrance } from './entrances.js';
 import * as T from 'three';
 import { cellsOfRuns, landCoverAt, parkCells, isFormable, liveOrder, playableAreaOf, type GameState, type Slice, type WorksOrder } from '@sz/sim-core';
@@ -134,10 +135,10 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
     if (xyz.length === 12) target.indices.push(base, base + 2, base + 3);
   }
   if (terrace) {
-    if (far) kit.cap(tile, x, h + .04, z, w + .6, d + .6, -p.yaw);
+    if (far) kit.cap(tile, x, h + .04, z, w + .6, d + .6, -p.yaw, SurfaceRole.Roof);
     else {
-      kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw);
-      if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw);
+      kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw, SurfaceRole.Roof);
+      if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw, SurfaceRole.Roof);
     }
     roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked);
   } else {
@@ -266,7 +267,7 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
     }
-    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw);
+    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw, SurfaceRole.Roof);
     if (wallBatch) return;
     const tint = faces.tint.set(ink);
     // Along each face: its outward normal, its half length and its distance from the middle.
@@ -541,8 +542,8 @@ const stationNow = (city: LiveCity) => {
   return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
 };
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair) {
-  const model = new T.Group(), kit = new Kit(surface), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
+export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair, emitSurfaceRoles = false) {
+  const model = new T.Group(), kit = new Kit(surface, emitSurfaceRoles), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
   model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
   const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);

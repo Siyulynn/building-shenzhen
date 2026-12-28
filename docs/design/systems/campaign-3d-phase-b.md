@@ -15,7 +15,7 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | B2 (built) | Trees, street lamps and civic detail | Share lamp coordinates with B4A. |
 | B4A (built) | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
 | 3.5A (pilot) | Paint straight 5 m joins between aligned loading lanes | No bends, housing, shop access or road mechanics. Review the [measured coverage](campaign-internal-roads-plan.md) before expanding. |
-| Shared first step | [Surface roles and handoff](campaign-ground-surfaces.md) | Publish one tested parent with the optional writer, dry geometry defaults, synthetic wet fixtures and shared hooks. |
+| Shared foundation (pilot built) | [Surface roles and handoff](campaign-ground-surfaces.md) | Branch from the [tested parent](campaign-ground-surfaces.md#parallel-development-baseline). Complete legacy coverage before shipping Rain. |
 | C1 · next | [Neighbourhood ground](campaign-c1-neighbourhoods.md) · [plan](campaign-c1-neighbourhoods-plan.md) | Show courts, working yards and their entrances at ordinary zoom. Audit a short residential walk separately. |
 | C2 · next | [Architecture at playing distance](campaign-c2-architecture.md) · [plan](campaign-c2-architecture-plan.md) | Read ordinary districts across close, medium, far and horizon views without shimmer or more distant faces. |
 | B3A · parallel | [Overcast and Rain](campaign-b3a-weather.md) · [plan](campaign-b3a-weather-plan.md) | Start with palettes and a test grid. Bind the shared producer before accepting wet surfaces. Streaks are separable. |
