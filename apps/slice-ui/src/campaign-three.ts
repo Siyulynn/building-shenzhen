@@ -20,6 +20,7 @@ import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type Day
 import type { Lamp } from './campaign-lamps.js';
 import { lampMap, Night, powerGlow, type Shade } from './campaign-night.js';
 import { bakeAmbientPatch, bakeSelectiveGround, collectOccluders, PatchAmbient, type AmbientMode, type Occluder } from './campaign-ambient.js';
+import { Rain } from './campaign-rain.js';
 import { Horizon } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
@@ -199,13 +200,17 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
-  const trains = new Trains(), busy = () => crowd.busy || trains.busy;
-  world.add(crowd.group, trains.group);
-  night.dress(horizon.group);
+  const trains = new Trains(), rain = new Rain();
   let ink = new T.Group(), dirty = true, frame = 0, asked = true;
   let presentation: InkPresentation = { mode: 'city', showZones: false };
-  let horizonCache: { key: string; visible: boolean } | undefined;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
+  /** Rain falls in the City picture only, and stops while a tool is in hand, so it never covers a plan or a draft. */
+  const falling = () => presentation.mode === 'city' && !draw && !zoning ? daylight.streaks ?? 0 : 0;
+  const busy = () => crowd.busy || trains.busy || falling() > 0;
+  world.add(crowd.group, trains.group, rain.lines);
+  surfaces?.daylight?.(daylight);
+  night.dress(horizon.group);
+  let horizonCache: { key: string; visible: boolean } | undefined;
   const points = new PointInput(handlers);
   let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
   const enabled = () => active && !disposed && !failed;
@@ -317,6 +322,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       crowd.step(clock.seconds, lod);
       trains.step(clock.seconds, lod);
+      // Streaks that can't move would only be scratches on the picture.
+      rain.step(clock.seconds, calm.matches || clock.still ? 0 : falling(), view.camera, lod.scale);
       if (dirty) {
         release(ink);
         ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);
@@ -471,6 +478,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       sky.intensity = next.hemiIntensity;
       sun.color.set(next.sun);
       sun.intensity = next.sunIntensity;
+      surfaces?.daylight?.(next);
       if (night.on !== !!next.night) {
         night.on = !!next.night;
         for (const g of [horizon.group, board?.land, visible?.model]) if (g) night.dress(g);
@@ -503,6 +511,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (visible) release(visible.model);
       crowd.dispose();
       trains.dispose();
+      rain.dispose();
       surfaces?.dispose();
       horizon.dispose();
       night.dispose();

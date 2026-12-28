@@ -1,4 +1,4 @@
-import { SurfaceRole } from './campaign-surfaces.js';
+import { SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
 import { apartOf, liveOrder, roadClasses, roadJoins, type Slice } from '@sz/sim-core';
 import { CLEARANCE, currentJoins, roadPieces, sampleLine, trackJoins, type RoadPiece } from './road-geometry.js';
 import { cellCentrePlan, cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -41,18 +41,21 @@ function streets(sc: Scene, slice: Slice) {
 
 // Paint the soft edge into the ground before the grain pass. At a shared boundary
 // both halves end at the same bank; at a junction leave room to turn or enter a gate.
-export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, cells: readonly number[], noise: Noise, scale = .8) {
+export function verges(ctx: CanvasRenderingContext2D | undefined, sc: Scene, slice: Slice, cells: readonly number[], noise: Noise, scale = .8, writer?: SurfaceWriter) {
   const { roads, network, rail, building, meets } = streets(sc, slice);
   const width = sc.state.grid.width, fine = scale >= .4;
   const soft = (cell: number) => network.has(cell) && !sc.bridges.has(cell) && !building.get(cell) && !rail.has(cell);
-  const strokes = new Map<string, { color: string; width: number; path: Path2D }>();
-  const bandPath = (color: string, span: number) => {
+  // Retain just this bake's world-space paths so overlapping bands follow canvas bucket order.
+  const strokes = new Map<string, { color: string; width: number; path?: Path2D; role: SurfaceRole; lines?: Pair[][] }>();
+  const bandPath = (color: string, span: number, role: SurfaceRole) => {
     const k = color + '|' + span;
     let entry = strokes.get(k);
-    if (!entry) strokes.set(k, entry = { color, width: span, path: new Path2D() });
-    return entry.path;
+    if (!entry) strokes.set(k, entry = {
+      color, width: span, role, path: ctx && new Path2D(), lines: writer && [],
+    });
+    return entry;
   };
-  const specksDark = fine ? new Path2D() : null, specksLight = fine ? new Path2D() : null;
+  const specksDark = ctx && fine ? new Path2D() : null, specksLight = ctx && fine ? new Path2D() : null;
   // Both sides of one centreline. Bands wander a little, but meet at the shared ends.
   function bank(points: Pair[], cell: number, seed: number, half: number, built: boolean, open: boolean) {
     const marks: { at: Pair; n: Pair; d: number }[] = [];
@@ -68,23 +71,28 @@ export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, c
     }
     for (const side of [-1, 1]) {
       const key = seed + side * 53;
-      function band(offset: number, span: number, color: string, start: number) {
-        const path = bandPath(color, span);
+      function band(offset: number, span: number, color: string, start: number, role: SurfaceRole) {
+        const { path, lines } = bandPath(color, span, role);
+        const line: Pair[] | undefined = lines && [];
         let started = false;
         for (const [i, { at, n, d }] of marks.entries()) {
           if (open && d < start) continue;
           const wander = i && i < marks.length - 1 ? 2.1 * (noise(cell + i, key) - .5) : 0;
           const o = side * (half + offset + wander);
           const px = at[0] + n[0] * o, pz = at[1] + n[1] * o;
-          if (!started) { path.moveTo(px, pz); started = true; } else path.lineTo(px, pz);
+          line?.push([px, pz]);
+          if (!started) { path?.moveTo(px, pz); started = true; } else path?.lineTo(px, pz);
         }
+        if (line && line.length > 1) lines?.push(line);
       }
-      band(3, 17, built ? '#85904291' : '#c28c4fa8', half);
-      band(0, 7, built ? '#bd995fda' : '#dfab68c9', half);
+      band(3, 17, built ? '#85904291' : '#c28c4fa8', half, built ? SurfaceRole.Vegetation : SurfaceRole.Earth);
+      band(0, 7, built ? '#bd995fda' : '#dfab68c9', half, SurfaceRole.Earth);
       if (!built || !fine) continue;
-      band(5, 5, '#756039b8', half + 7);
-      band(5, 2.8, noise(cell, key) > .45 ? '#476963' : '#535d40', half + 7);
-      band(7, 1.3, '#c0b566', half + 7);
+      const wet = noise(cell, key) > .45;
+      band(5, 5, '#756039b8', half + 7, SurfaceRole.Earth);
+      band(5, 2.8, wet ? '#476963' : '#535d40', half + 7, wet ? SurfaceRole.Water : SurfaceRole.Earth);
+      band(7, 1.3, '#c0b566', half + 7, SurfaceRole.Earth);
+      if (!ctx) continue;
       for (const [i, { at, n, d }] of marks.entries()) {
         if (open && d < half + 11) continue;
         const o = side * (half + 8 + 4 * noise(key, cell + i));
@@ -114,14 +122,19 @@ export function verges(ctx: CanvasRenderingContext2D, sc: Scene, slice: Slice, c
       bank([[x, z], [x + 50 * dx, z + 50 * dz]], cell, n, 11, roads.has(cell), true);
     }
   }
-  ctx.save();
-  ctx.lineCap = 'butt';
-  ctx.lineJoin = 'round';
-  for (const { color, width: span, path } of strokes.values()) {
+  if (ctx) {
+    ctx.save();
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'round';
+  }
+  for (const { color, width: span, path, lines, role } of strokes.values()) {
+    if (writer && lines) for (const line of lines) writer.stroke(role, line, span, 'butt');
+    if (!ctx || !path) continue;
     ctx.strokeStyle = color;
     ctx.lineWidth = span;
     ctx.stroke(path);
   }
+  if (!ctx) return;
   if (specksDark) { ctx.fillStyle = '#476233a8'; ctx.fill(specksDark); }
   if (specksLight) { ctx.fillStyle = '#d0b776a1'; ctx.fill(specksLight); }
   ctx.restore();

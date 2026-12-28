@@ -3,7 +3,7 @@
  * Pure palette and fog-plane helpers: no Three.js side effects, no calendar or clock input.
  */
 
-export type DaylightPresetId = 'reference' | 'clear-fill' | 'clear-depth' | 'golden-harbour' | 'golden-afternoon' | 'coastal-morning' | 'evening';
+export type DaylightPresetId = 'reference' | 'clear-fill' | 'clear-depth' | 'golden-harbour' | 'golden-afternoon' | 'coastal-morning' | 'evening' | 'overcast' | 'rain';
 
 export interface DaylightPreset {
   readonly id: DaylightPresetId;
@@ -18,6 +18,10 @@ export interface DaylightPreset {
   readonly fogFarScale: number;
   /** Lit windows and street lamps (campaign-night.ts). */
   readonly night?: true;
+  /** How wet the ground, decks and roofs look, 0 to 1 (campaign-weather.ts). Absent means dry. */
+  readonly wetness?: number;
+  /** How strongly falling rain shows, 0 to 1 (campaign-rain.ts). It never decides whether surfaces are wet. */
+  readonly streaks?: number;
 }
 
 export interface FogPlanes {
@@ -122,6 +126,34 @@ export const DAYLIGHT_PRESETS: Readonly<Record<DaylightPresetId, DaylightPreset>
     fogFarScale: 4.5,
     night: true,
   },
+  // Step B3A: a dry, even grey sky. The sun keeps its direction, so the shadows drawn for the day still fit, only fainter.
+  overcast: {
+    id: 'overcast',
+    background: '#bcc7cb',
+    fog: '#bcc7cb',
+    sky: '#e4ebef',
+    ground: '#a3a398',
+    hemiIntensity: 2.15,
+    sun: '#eef1f0',
+    sunIntensity: 1.05,
+    fogNearScale: 0.10,
+    fogFarScale: 3.6,
+  },
+  // Step B3A: the same sky, a little darker, with closer haze.
+  rain: {
+    id: 'rain',
+    background: '#9fadb4',
+    fog: '#9fadb4',
+    sky: '#d9e3ea',
+    ground: '#969a93',
+    hemiIntensity: 1.9,
+    sun: '#e6ecef',
+    sunIntensity: 0.7,
+    fogNearScale: 0.12,
+    fogFarScale: 2.9,
+    wetness: 1,
+    streaks: 1,
+  },
 };
 
 export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
@@ -132,6 +164,8 @@ export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
   'golden-afternoon',
   'coastal-morning',
   'evening',
+  'overcast',
+  'rain',
 ];
 
 /** Single steady production daylight preset for Part 7A. The others are for runner checks. */

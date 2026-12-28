@@ -2,6 +2,32 @@
 
 **Design for parallel development.** See the [implementation plan](campaign-b3a-weather-plan.md) and [shared ground surfaces](campaign-ground-surfaces.md). This extends [daylight](campaign-daylight.md), [water](campaign-water.md) and [Evening](campaign-3d-phase-b.md#b4a--readable-night). The game still ships Day and Evening. Overcast and Rain start as comparison presets.
 
+## Built
+
+The [plan's](campaign-b3a-weather-plan.md) steps 1, 2 and 4 are built, and step 3 on the complete legacy producer (`0d6bcc6`), without C1 or C2. **Neither preset is in Settings.** The capture runner shows them with `--daylight overcast` and `--daylight rain` ([runner notes](../../../scripts/campaign-3d/README.md#weather-checks)).
+
+- **Light.** Both palettes are in `campaign-daylight.ts`. A preset may carry `wetness` and `streaks`, and only Rain does. Overcast needs nothing else: no role, texture or extra shader.
+- **Wet surfaces.** `Weather` in `campaign-weather.ts` is a `SurfaceConsumer` with one table of looks, one row per role. The live view tells it the light through the optional `daylight` call. While dry it changes no material and uploads nothing. The first Rain adds a second version of the tagged materials and sends the board grid and the horizon sheet once. Later switches reuse both. Unknown and Water stay as they are, and paint, rails, walls and glass have no role, so they stay dry.
+- **Edges.** Each role is read exactly and only the looks are blended. The sheen falls to zero at the edge of its own surface, so a wet lane puts no shine on the soil or water beside it.
+- **Streaks.** `campaign-rain.ts` draws 900 short lines in one extra call, on the street clock. They show in City only and stop while a tool is in hand, with reduced motion, and when the clock gives up on a slow computer. The wet look stays.
+- **Evening.** The Evening hook used to fix the shader key it found first. It now asks each time, so the two hooks can be put on in either order.
+
+- **Soil and grass** darken by nearly the same amount (0.78 and 0.85). Their roles change along straight 100 m cell edges where the painted colours fade into each other, so a stronger difference drew a checkerboard over open land.
+
+**What Rain still needs.** The view must be created with the consumer. A city opened without it gets the Rain light and streaks but no wet surfaces, so switching to Rain from Settings has to wait for the [replay calls](campaign-ground-surfaces.md#legacy-producer-and-first-rain) to be wired in. Schools, stations, landmarks, old houses and near factory roofs carry no role and stay dry.
+
+**Checked** with SwiftShader at 1280 × 720. Seven views match the foundation `3848bee` pixel for pixel in Day, with the consumer absent and with it present and dry, and in Evening with it present and dry. Seven views went Day → Overcast → Rain → Evening → Day and back, twice, with every light returning exactly and no growth in programs, textures or uploads. The 13-stop tour was run in Rain for `luohu-1988` and `wide-1988` only, before the complete producer was merged. Median repaint over four runs of `overview` and `wide-1988`, one of `luohu-1988`:
+
+| View | Day | Rain, still |
+|---|---:|---:|
+| `overview` | 232–292 ms | 295–374 ms |
+| `luohu-1988` | 252 ms | 301 ms |
+| `wide-1988` | 331–363 ms | 391–526 ms |
+
+One of the four `overview` runs in Rain missed its 350 ms limit, so Rain needs a hardware measurement before it ships. The first Rain sends 5.2 MB of roles. While it rains, a pan that uncovers new land sends the whole 4.8 MB horizon sheet again, because this version of Three.js has no partial upload for it.
+
+**Not checked:** a real graphics card, so there is no frame rate for the moving streaks (software drawing is slow enough that the clock stops them after about 20 frames), and Rain together with C1 or C2.
+
 ## Experience
 
 The same district should feel different before the first streak moves. Overcast leaves the city dry under softer light, with a cooler sky and less contrast between sunlit and shaded walls. Rain adds humid distance, visibly wet paved streets and darkened soil. Keep roof lines, signs, the riverbank and active construction readable. Preserve the distinctions C1 and C2 create at playing distance. Compare both new settings with the ordinary view at actual size.
