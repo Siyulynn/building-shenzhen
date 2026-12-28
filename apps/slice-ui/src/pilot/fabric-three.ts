@@ -66,7 +66,7 @@ class Batch {
 export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
   plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
   styleOf?: (p: P) => ResolvedArchitecture | undefined, marked: (p: P) => boolean = () => false,
-  lit: (x: number, z: number) => number = () => 0, ambient?: InstanceWalls,
+  lit: (x: number, z: number) => number = () => 0, ambient?: InstanceWalls, crowned?: ReadonlySet<P>,
 ): T.Group {
   const ids = ambient ? new Map<number, string>() : undefined;
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
@@ -195,8 +195,10 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         slope(x, h + rise - drop / 2, z + sign * run / 2, w + 0.72, run, sign * drop, tile);
       }
       if (sheetRoof) {
-        box(recess, x, h + rise, z, w * 0.81, 1.12, 1.34);
-        box('#acb3a7', x, h + rise + 0.61, z, w * 0.86, 0.19, 1.75);
+        if (!crowned?.has(p)) {
+          box(recess, x, h + rise, z, w * 0.81, 1.12, 1.34);
+          box('#acb3a7', x, h + rise + 0.61, z, w * 0.86, 0.19, 1.75);
+        }
       } else {
         box('#504f49', x, h + rise + 0.11, z, w + 0.86, 0.24, 0.34);
       }

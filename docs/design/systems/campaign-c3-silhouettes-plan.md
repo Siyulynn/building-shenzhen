@@ -2,11 +2,11 @@
 
 [Specification](campaign-c3-silhouettes.md) · [Joint baseline](../../../scripts/campaign-3d/joint-baseline.md) · [Part 5 catalogue](campaign-architecture.md) · [Capture tools](../../../scripts/campaign-3d/README.md)
 
-**State.** Step 0 inventory complete against `d214f57`. The following steps are proposed. No C3 geometry is enabled. Build the industrial pilot in independently reversible commits. Freeze the reference camera, accepted ground and wall treatments before judging the roof.
+**State.** Steps 0–2 delivered the [muted production roof](../../../scripts/campaign-3d/shangbu-pilot.md) with a one-box far approximation. The common Kit draws the replacement once after seating the plot. Both original paths suppress their monitor on admitted shells. The step 3 lintel trial failed the visibility gate. Keep the existing doors. Defer split monitors pending a separate case for independent halls. Build the industrial pilot in independently reversible commits. Freeze the reference camera, accepted ground and wall treatments before judging the roof.
 
 ## 0. Choose real hosts and controls
 
-Run `node scripts/campaign-3d/shangbu-inventory.mjs` at the repository root. Keep the zoned Area 7 count separate from the camera calculation. The latter mirrors the guard band in [cityModel](../../../apps/slice-ui/src/campaign-model.ts). Check it whenever culling changes. The 1988, 1992 and far Shangbu cameras are inventory views based on existing scenes. Add those names to the capture runner only in a paired control/candidate run with identical fixture hashes.
+Run `node scripts/campaign-3d/shangbu-inventory.mjs` at the repository root. Keep the zoned Area 7 count separate from the camera calculation. The latter mirrors the guard band in [cityModel](../../../apps/slice-ui/src/campaign-model.ts). Check it whenever culling changes. The 1988, 1992 and far Shangbu cameras and six yard zooms now have matched capture fixtures. Compare paired runs with identical fixture hashes.
 
 | Camera | What the inventory shows | Test purpose |
 |---|---|---|

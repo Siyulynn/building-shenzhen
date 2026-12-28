@@ -14,18 +14,13 @@ try {
 
   const { fabricLayout } = await server.ssrLoadModule('/src/pilot/fabric.ts');
   const { playableAreaOf, cellsOfRuns } = await server.ssrLoadModule('@sz/sim-core');
-  const { resolvePlotArchitecture } = await server.ssrLoadModule('/src/campaign-architecture.ts');
+  const { hallCrown } = await server.ssrLoadModule('/src/campaign-industrial-form.ts');
+  const { resolvePlotArchitecture, mixedDoors } = await server.ssrLoadModule('/src/campaign-architecture.ts');
   const { CampaignCamera } = await server.ssrLoadModule('/src/campaign-three.ts');
   const { surface, lookAt } = await server.ssrLoadModule('/src/campaign-relief.ts');
-  // Use real saves at the same camera even where no named capture exists.
-  const matching = cases.find(f => f.name === 'shangbu-1987');
-  for (const [name, original] of [['shangbu-1988', 'luohu-1988'], ['shangbu-1992', 'guanghua-1992']]) {
-    cases.push({ ...matching, name, scene: cases.find(f => f.name === original).scene });
-  }
-  cases.push({ ...matching, name: 'shangbu-far', scale: 1.24 });
   const rows = [];
   for (const name of ['shangbu-1984', 'shangbu-1987', 'shangbu-1988', 'shangbu-1992', 'shangbu-far', 'yards-ordinary', 'loading-pair',
-      'loading-alone', 'courts-ordinary', 'luohu-1988', 'wide-1988', 'guanghua-1992']) {
+      'loading-alone', 'courts-ordinary', 'luohu-1988', 'wide-1988', 'guanghua-1992', ...cases.filter(f => f.name.startsWith('hall-')).map(f => f.name)]) {
     const { scene, focus, scale } = cases.find(f => f.name === name);
     const city = deriveLiveCity(scene, slice, focus), layout = frontageLayout(scene, slice, city);
     const camera = new CampaignCamera(focus, surface, lookAt);
@@ -35,10 +30,21 @@ try {
     const lod = camera.lod;
     const groups = new Set(layout.groups.filter(g => g.kind === 'yard').flatMap(g => g.plots));
     const hosts = new Set(scene.structures.filter(s => s.hosted && s.built).map(s => s.cell));
-    const row = { name, scale, shed: 0, monitor: 0, block: 0, yardShed: 0, yardBlock: 0, mixed: 0, outside: 0, longRow: 0, example: null };
-    for (const p of city.plots) {
-      if (!lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0))) continue;
-      const a = resolvePlotArchitecture(p, playableAreaOf(scene.state, p.cell));
+    const shopDoors = mixedDoors(layout.doors);
+    const excluded = new Set([...city.landmarks.flatMap(l => l.cells), ...scene.structures.map(s => s.cell),
+      ...scene.building.map(b => b.cell), ...scene.planned]);
+    const visible = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
+    const near = lod.detailed(visible.filter(p => !p.form));
+    const row = { name, scale, admitted: [], detailed: 0, blocked: 0, shed: 0, monitor: 0, block: 0, yardShed: 0, yardBlock: 0, mixed: 0, outside: 0, longRow: 0, example: null };
+    for (const p of visible) {
+      const a = resolvePlotArchitecture(p, playableAreaOf(scene.state, p.cell), shopDoors.has(p));
+      if (hallCrown(p, a, false)) {
+        if (excluded.has(p.cell) || shopDoors.has(p)) row.blocked++;
+        else {
+          row.admitted.push(p.id);
+          if (near.has(p)) row.detailed++;
+        }
+      }
       if (!['industrial_shed', 'industrial_block'].includes(a.familyId)) continue;
       if (a.profileId !== 'shangbu-industrial') { row.outside++; continue; }
       if (hosts.has(p.cell) || p.tower) continue;

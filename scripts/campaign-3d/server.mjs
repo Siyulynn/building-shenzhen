@@ -55,6 +55,9 @@ const server = await createServer({
           window.footings?.houses.push({ id: p.id, matrix: walling.rows.at(-1).m.elements });`);
       }
       if (id.endsWith('/src/campaign-model.ts')) {
+        code = inject(code, 'const hallCrowns = true;', "const hallCrowns = window.hallCrowns !== 'original';");
+        code = inject(code, "kit.box('#818883', x, top - thickness",
+          "kit.box(window.hallCrowns === 'pale' ? '#acb3a7' : '#818883', x, top - thickness");
         const base = 'const { level, drop } = footing(x, z, w, d, yaw);';
         code = inject(code, base, base + `
           const before = window.footings && kit.parts.get('box')?.matrices.length;`);

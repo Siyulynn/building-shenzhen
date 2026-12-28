@@ -74,6 +74,12 @@ export async function fixtures() {
   add('luohu-1988', late, [387, 381], 1.24);
   add('shangbu-1984', early, [355, 378], 2.1);
   add('shangbu-1987', autumn, [355, 378], 2.1);
+  add('shangbu-1988', late, [355, 378], 2.1);
+  add('shangbu-1992', guanghua, [355, 378], 2.1);
+  add('shangbu-far', autumn, [355, 378], 1.24);
+  // C3A keeps one loading yard in view through both detail transitions.
+  for (const step of [149, 150, 151, 274, 275, 276])
+    add('hall-' + step, autumn, [351, 379], step / 100);
   // Part 3: the detailed kit must meet the same walks as the distant buildings.
   add('loading-lanes', autumn, [353, 379], 4.2);
   // Part 3.5 inventory. An aligned pair, a lone shared lane and an isolated industrial cell.

@@ -1,6 +1,6 @@
 # C3 · District silhouettes and compounds
 
-**Proposed renderer specification.** Start with 上步 Shangbu industrial architecture. [Implementation plan](campaign-c3-silhouettes-plan.md) · [Joint control](../../../scripts/campaign-3d/joint-baseline.md) · [Architecture catalogue](campaign-architecture.md) · [Ground contract](campaign-ground-surfaces.md)
+**Renderer specification.** The [continuous hall pilot](../../../scripts/campaign-3d/shangbu-pilot.md) uses the muted sheet in production. The runner retains the original and pale controls. Start with 上步 Shangbu industrial architecture. [Implementation plan](campaign-c3-silhouettes-plan.md) · [Joint control](../../../scripts/campaign-3d/joint-baseline.md) · [Architecture catalogue](campaign-architecture.md) · [Ground contract](campaign-ground-surfaces.md)
 
 ## What should change at the playing camera
 
@@ -30,7 +30,7 @@ No mixed-frontage host was observed in that Area 7 scan. The absence of blocks i
 
 1. Read the finished plot and `resolvePlotArchitecture` result. Require `shangbu-industrial`, `industrial_shed`, industrial built use, settled or extended stage, no tall form, and an existing monitor roof. Exclude protected or hosted landmark cells, traced settlements, pending works, commercial refits and mixed frontages. Ordinary terrace roofs, frames, grouped distant masses and every other profile retain their current treatment.
 2. Use the shell after `fabricLayout`, in its **local** axes. A hall qualifies for a long monitor only if width is at least twice depth and the raised strip fits inside the existing roof. A planned row uses the same profile across qualifying members of a cell. Use `p.sheds` for that existing layout and check family separately. A block can also have the sheds flag. Never derive a shape from the current list of visible neighbours.
-3. **First comparison.** Keep the short-hall control. Give eligible long planned halls a lower, broader central raised strip, inset from both gables. Try a continuous cap spanning 70% of local roof length and at most 16% of depth. Preserve the existing ridge top as the maximum. Lower the glazing band within that limit. Keep opaque gable ends and separate the cap from the dark recess. The roof planes must meet the raised section without gaps, z-fighting or an extra storey. These proportions are trial art parameters. Compare against the existing narrow monitor at identical framing.
+3. **First comparison.** Keep the short-hall control. Give eligible long planned halls a broader central raised strip, inset from both gables. Try a continuous cap spanning 70% of local roof length and at most 16% of depth. Use the lower of the two existing cap heights, 0.705 m above the ridge. Place a non-emissive recess under the cap with a 0.12 m lip. Require total cap depth over 1.75 m to improve on the existing detailed sheet. Keep opaque gable ends and separate the cap from the dark recess. The roof planes must meet the raised section without gaps, z-fighting or an extra storey. These proportions are trial art parameters. Compare against the existing narrow monitor at identical framing.
 4. **Second comparison only if needed.** On long freestanding monitor halls, try two shorter raised runs with a central break sharing the first comparison's combined length. Keep the original roof under the break. A cell's treatment stays stable as neighbouring work finishes. Drop the second form if it only reads as rooftop clutter or requires more than the measured headroom. Do not scatter decorative vents.
 5. **Working side.** If C1 already accepted a yard and door for this plot, an inset shutter surround or lintel may replace existing door trim within the same opening. Align to the existing facade transform. Preserve gate and truck clearances, door centre and width, apron, loading link and ditch. Suppress the cue without an approved door or with conflicting detail. Never select the roof by whether a door happened to clear at the board edge. No extra yard ground or new connection. Test this separately from the roof.
 6. **Deferred.** For a real `industrial_block`, later test an opaque end stair bay recessed within the existing shaft. Honor recorded floors, terrace and existing vertical circulation. No attached stair tower outside the plot. Never make two independent workshops look like a bridge crossing an open loading lane.
@@ -45,6 +45,7 @@ interface HallCrown {
   readonly runs: readonly (readonly [number, number])[]  // local x intervals
   readonly halfDepth: number
   readonly top: number                                  // above existing eave
+  readonly capThickness: number                        // 0.18 m in the first comparison
   readonly recessHeight: number
 }
 ```
@@ -53,7 +54,7 @@ A pure resolver takes the existing plot, resolved architecture, protected-host d
 
 | Path | Obligation |
 |---|---|
-| Near detailed fabric | [fabric-three.ts](../../../apps/slice-ui/src/pilot/fabric-three.ts) consumes optional campaign geometry. Keep the standalone pilot's default unchanged. Respect the existing 96-plot limit. |
+| Near detailed fabric | [fabric-three.ts](../../../apps/slice-ui/src/pilot/fabric-three.ts) skips the original strip for plots where the common Kit emits the crown. Keep the standalone pilot's default unchanged. Respect the existing 96-plot limit. |
 | Middle and near overflow | [silhouette()](../../../apps/slice-ui/src/campaign-model.ts) uses the same ridge positions, end setbacks and top, including when a near plot loses a detail slot. Reuse existing batches and replace superseded cap pieces. |
 | Far live | Simplify each resolved roof into existing faces. Suppress seams and trim first. Keep dominant projection and the C2 long-wall rhythm. |
 | Horizon | Keep [mass grouping](../../../apps/slice-ui/src/campaign-distance.ts), existing half-rise proxy, solid end eligibility, roof tone and triangle ceiling. No new horizon geometry. |
