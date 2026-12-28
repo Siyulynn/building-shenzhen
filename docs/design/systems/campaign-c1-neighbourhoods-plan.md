@@ -2,7 +2,7 @@
 
 [Specification](campaign-c1-neighbourhoods.md) · [Shared surface contract](campaign-ground-surfaces.md) · [3.5A baseline](../../../scripts/campaign-3d/baseline.md#35a--straight-industrial-loading-lanes)
 
-**Status.** Planned. Start from the common renderer baseline containing the inspection tour and disabled ambient experiments (`ab902b0` or its integrated successor). The first slice is a housing court and an industrial yard. Each step below should be independently reviewable.
+**Status.** Steps 0 to 2 are built for courts and yards. Steps 3 and 4 were checked and stopped at their own conditions ([results](campaign-c1-neighbourhoods.md#built)). The original plan started from the common renderer baseline containing the inspection tour and disabled ambient experiments (`ab902b0` or its integrated successor). The first slice is a housing court and an industrial yard. Each step below should be independently reviewable.
 
 ## 0. Measure the opportunity before changing colour
 

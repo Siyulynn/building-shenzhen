@@ -81,6 +81,9 @@ export async function fixtures() {
   add('loading-alone', autumn, [253, 374], 4.2);
   add('factory-alone', guanghua, [382, 348], 4.2);
   add('shared-courts', autumn, [355, 373], 4.2);
+  // C1: the same courts and yards at ordinary zoom, where doors have faded.
+  add('courts-ordinary', autumn, [355, 373], 2.1);
+  add('yards-ordinary', autumn, [351, 379], 2.1);
   add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
   add('hills', opening, [440, 335], .83);

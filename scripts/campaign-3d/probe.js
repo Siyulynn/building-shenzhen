@@ -1,6 +1,8 @@
+import { replayGround } from '/src/campaign-ground.ts';
 import { SURFACE_ROLES, SurfaceRole } from '/src/campaign-surfaces.ts';
 import { createLiveView } from '/src/campaign-three.ts';
 import { daylightPreset, DEFAULT_DAYLIGHT, isDaylightPresetId } from '/src/campaign-daylight.ts';
+import { Weather } from '/src/campaign-weather.ts';
 import { DEFAULT_CROWD_STYLE } from '/src/street-colours.ts';
 import { fixtures } from './fixtures.js';
 import { inspectStop, TOUR_STOPS } from './inspect.js';
@@ -20,7 +22,7 @@ function checkRenderer(renderer, canvas, hardware) {
 export const inventory = cases.map(({scene, ...info}) => info);
 export const tourStops = TOUR_STOPS;
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, c2Control = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, ambient = 'none'}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, skipNeighbourhoods = false, simpleWalls = false, c2Control = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, wetView = null, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -36,10 +38,13 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.simpleWalls = simpleWalls;
   window.c2Control = c2Control;
   window.skipLoadingLinks = skipLoadingLinks;
+  window.skipNeighbourhoods = skipNeighbourhoods;
+  window.wetView = wetView;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
   const coverage = surfaces ? surfaceProbe() : undefined;
-  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient, coverage);
+  const wetness = weather ? new Weather() : undefined;
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient, both(coverage, wetness));
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame(); // allow initial resize without rendering a scene
@@ -128,8 +133,28 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     const again = await light(daylight === 'evening' ? DEFAULT_DAYLIGHT : 'evening'), againBack = await light(daylight);
     if (JSON.stringify(again.memory) !== JSON.stringify(toLight.memory) || JSON.stringify(againBack.memory) !== JSON.stringify(lightBack.memory))
       throw Error(`${name} light change left something behind: ${JSON.stringify([toLight.memory, again.memory, lightBack.memory, againBack.memory])}`);
+    // Every weather change in both directions, then the same again. Each light must come back pixel for pixel.
+    let cycle;
+    if (weather) {
+      const around = [DEFAULT_DAYLIGHT, 'overcast', 'rain', 'evening', DEFAULT_DAYLIGHT, 'evening', 'rain', 'overcast', DEFAULT_DAYLIGHT];
+      cycle = [];
+      const held = new Map();
+      let worn = daylight;
+      for (const id of [...around, ...around, daylight]) {
+        if (id === worn) continue; // no change, so no paint
+        worn = id;
+        const { ms, programs, memory, calls, triangles } = await light(id), uploads = { ...wetness.uploads };
+        // The first pass may still compile or upload. After it, nothing may grow.
+        const now = JSON.stringify([programs, memory, uploads]);
+        if (cycle.length >= around.length) {
+          if (held.size && now !== held.get('all')) throw Error(`${name} weather left something behind: ${now} after ${held.get('all')}`);
+          held.set('all', now);
+        }
+        cycle.push({ id, ms, programs, calls, triangles, memory, uploads });
+      }
+    }
     coverage?.check(initial, true);
-    toggle = { toOther, back, toLight, lightBack };
+    toggle = { toOther, back, toLight, lightBack, ...(cycle ? { cycle } : {}) };
   }
   if (roundtrip) {
     await draw(() => live.jump([focus[0]+5, focus[1]-4]));
@@ -151,14 +176,14 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     if (JSON.stringify(once) !== JSON.stringify(twice)) throw Error(`${name} resources grew: ${JSON.stringify([once, twice])}`);
   }
   if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context or renderer');
-  return {...coverage?.report(true), renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
+  return {...coverage?.report(true), ...(wetness ? { uploads: { ...wetness.uploads } } : {}), renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
 }
 
 /**
  * Repeatable city-inspection stop: verifies pick, 8-cell horizon-cut sweep & return pixels at fixed zoom,
  * retained GPU resources across two sweeps, base corners vs terrain, doorway clearances, and hosted signs.
  */
-export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, ambient = 'none', sweepCells = 8}) {
+export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, weather = false, ambient = 'none', sweepCells = 8}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -171,10 +196,13 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   window.hideShopSigns = false;
   window.simpleWalls = false;
   window.skipLoadingLinks = false;
+  window.skipNeighbourhoods = false;
+  window.wetView = null;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
   const coverage = surfaces ? surfaceProbe() : undefined;
-  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient, coverage);
+  const wetness = weather ? new Weather() : undefined;
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id, ambient, both(coverage, wetness));
   live.setPresentation({ mode: presentation, showZones: presentation === 'planning' });
   await frame();
   await frame();
@@ -259,9 +287,82 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   if (name === 'wide-1988' && !first.horizon) inspection.issues.push({ kind: 'missing-horizon' });
   if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context during tour');
   return {
-    ...coverage?.report(false), name, renderer, ambient, daylight, presentation, focus, scale, first, warm, sweeps, sweepCells,
+    ...coverage?.report(false), ...(wetness ? { uploads: { ...wetness.uploads } } : {}), name, renderer, ambient, daylight, presentation, focus, scale, first, warm, sweeps, sweepCells,
     pickOk, returnPickOk, changedPixels, maxPixelDiff, resourcesStable, programsStable, inspection,
   };
+}
+
+/** Pass every receiver to each consumer in use. */
+function both(...consumers) {
+  const list = consumers.filter(Boolean);
+  if (list.length < 2) return list[0];
+  const all = Object.fromEntries(['board', 'horizon', 'resetHorizon', 'tile', 'model', 'daylight', 'dispose']
+    .map(k => [k, (...args) => { for (const c of list) c[k]?.(...args); }]));
+  // The server hands the view's replay to whatever consumer it was given.
+  return Object.defineProperty(all, 'replay', { set(replay) { for (const c of list) c.replay = replay; } });
+}
+
+/**
+ * Falling rain on a real clock, apart from every still check: the page must not ask for reduced motion. The same camera
+ * is timed with the rain's streaks and without them, first still and then panning.
+ */
+export async function motion({name, seconds = 30, daylight = 'rain', hardware = false}) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) throw Error('Motion needs a page without reduced motion');
+  live?.dispose();
+  const {scene, focus, scale} = cases.find(c => c.name === name);
+  const canvas = document.createElement('canvas');
+  canvas.id = 'city';
+  if (hardware) canvas.style.cssText = 'width:1280px;height:720px';
+  document.querySelector('main').replaceChildren(canvas);
+  Object.assign(window, { samples: [], omitGround: false, hideShopSigns: false, simpleWalls: false, skipLoadingLinks: false, wetView: null });
+  let failed = false;
+  live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylight, 'none', new Weather());
+  live.setScene(scene);
+  live.zoomBy(scale / 1.24);
+  live.jump(focus);
+  await frame(); await frame(); await frame();
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const spread = list => {
+    const s = [...list].sort((a, b) => a - b), at = q => s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : null;
+    return { frames: s.length, median: at(.5), p95: at(.95), most: at(1), stalls: s.filter(v => v > 200).length };
+  };
+  const run = async (pan) => {
+    const from = window.samples.length, times = [], end = performance.now() + seconds * 1000 / 4;
+    let last = performance.now(), seen = from, step = 0;
+    while (performance.now() < end) {
+      if (pan) live.jump([focus[0] + 1.5 * Math.sin(step++ / 40), focus[1]]);
+      await frame();
+      if (window.samples.length > seen) { const now = performance.now(); times.push(now - last); last = now; seen = window.samples.length; }
+    }
+    const drawn = window.samples.slice(from + 1);
+    // A slow computer drops the streaks partway through, so frames with and without them are timed apart.
+    const part = list => ({ ms: spread(list.map(s => s.ms)), calls: Math.max(0, ...list.map(s => s.calls)), lines: list.at(-1)?.lines ?? 0 });
+    return { gaps: spread(times), falling: part(drawn.filter(s => s.lines)), without: part(drawn.filter(s => !s.lines)), shadows: drawn.filter(s => s.rebuild.shadows).length };
+  };
+  const report = {};
+  // Planning hides the streaks and keeps the wet city, so it is the control for the same camera.
+  for (const [key, mode, pan] of [['still-rain', 'city', false], ['still-none', 'planning', false], ['pan-rain', 'city', true], ['pan-none', 'planning', true]]) {
+    live.setPresentation({ mode, showZones: false });
+    live.jump(focus);
+    await frame();
+    report[key] = await run(pan);
+  }
+  // A view that is put away must fall silent, and come back.
+  live.setPresentation({ mode: 'city', showZones: false });
+  live.setActive(false);
+  await wait(100);
+  const away = window.samples.length;
+  await wait(400);
+  if (window.samples.length !== away) throw Error('Rain kept drawing a hidden view');
+  live.setActive(true);
+  await wait(400);
+  if (window.samples.length === away || failed) throw Error('Rain did not come back');
+  live.dispose();
+  live = undefined;
+  const gone = window.samples.length;
+  await wait(300);
+  if (window.samples.length !== gone) throw Error('Rain outlived its view');
+  return report;
 }
 
 // Diagnostic consumer. Keep all summaries and byte comparisons outside timed frames.
@@ -297,6 +398,25 @@ function surfaceProbe() {
         throw Error('Surface grid changed on return');
     },
     report(exportGrid) {
+      const verify = (expected, actual) => {
+        if (!expected || expected.left !== actual.left || expected.top !== actual.top ||
+            expected.width !== actual.width || expected.height !== actual.height)
+          throw Error('Wrong surface replay extent');
+        const i = expected.data.findIndex((id, i) => id !== actual.data[i]);
+        if (i >= 0) throw Error('Surface replay mismatch at ' +
+          [expected.left + i % expected.width * 4 + 2, expected.top + Math.floor(i / expected.width) * 4 + 2] +
+          ' expected ' + expected.data[i] + ' got ' + actual.data[i]);
+      };
+      const start = performance.now();
+      const seen = new Set();
+      const replay = this.replay(replayGround, (grid, x, z) => {
+        const key = x + ',' + z;
+        verify(slots.get(key), grid);
+        seen.add(key);
+      });
+      verify(board, replay);
+      if (seen.size !== slots.size) throw Error('Incomplete horizon replay');
+      const replayCheckMs = performance.now() - start;
       const land = counts(), horizon = counts(), instances = counts();
       count(board.data, land);
       for (const grid of slots.values()) count(grid.data, horizon);
@@ -310,7 +430,7 @@ function surfaceProbe() {
       let bytes = '';
       if (exportGrid) for (let i = 0; i < data.length; i += 8192)
         bytes += String.fromCharCode(...data.subarray(i, i + 8192));
-      return {surfaces: {left, top, width, height, land, instances, horizon, slots: slots.size, writes},
+      return {surfaces: {left, top, width, height, land, instances, horizon, slots: slots.size, writes, replayCheckMs},
         ...(exportGrid ? {roleData: btoa(bytes)} : {})};
     },
   };

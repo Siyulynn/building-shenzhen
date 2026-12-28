@@ -7,6 +7,7 @@ import { deadEnds, onEntrance } from './entrances.js';
 import { landNow } from './land-now.js';
 import { corners, turn } from './landmark-sites.js';
 import { loadingLinks, type LoadingLane, type InternalLink } from './campaign-internal-roads.js';
+import { courtLawns, shedFront, wornEdges, type GroundGroup } from './campaign-neighbourhoods.js';
 import { deriveLiveCity, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { fabricLayout } from './pilot/fabric.js';
@@ -273,6 +274,8 @@ type Layout = {
   benches: Pair[];
   yardDetails: YardDetail[];
   shadeTrees: ShadeTree[];
+  /** Courts and loading yards that several buildings share, for the ground painter. */
+  groups: GroundGroup[];
 };
 const cache = new WeakMap<LiveCity, { state: Scene['state']; slice: Slice; layout: Layout }>();
 
@@ -396,6 +399,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity, contextOnly = 
   const gates: Pair[] = [], shelters: Pair[] = [], benches: Pair[] = [];
   const yardDetails: YardDetail[] = [], shadeTrees: ShadeTree[] = [];
   const commercialFronts: { origin: Pair; yaw: number; half: number; depth: number; cell: number; ownLot?: Shape }[] = [];
+  const shared: GroundGroup[] = [];
   const compounds: { centre: Pair; clear: (shape: Pair[]) => boolean; industrial: boolean; full: boolean }[] = [];
   const { state } = scene, { width, height } = state.grid, cover = landNow(state, slice);
   // Only visible sites emit geometry. Clearance uses the surrounding fabric
@@ -405,7 +409,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity, contextOnly = 
   const landmarks = places.filter(p => hasForecourt(p) && live.has(p.cell));
   const schools = state.structures.filter(s => s.kind === 'facility' && s.facility === 'school' && live.has(s.cell));
   if (!entries.length && !landmarks.length && !schools.length) {
-    return { doors, paving, gates, shelters, benches, yardDetails, shadeTrees, links: [] };
+    return { doors, paving, gates, shelters, benches, yardDetails, shadeTrees, links: [], groups: [] };
   }
   const structures = new Set(scene.structures.filter(s => !s.hosted).map(s => s.cell));
   const blocked = new Set([...railwayCells(slice.startNetwork), ...scene.bridges,
@@ -504,6 +508,20 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity, contextOnly = 
       const centre: Pair = [(p.cell % width) * SHENZHEN.cell_m, Math.floor(p.cell / width) * SHENZHEN.cell_m];
       const paths = sharedPaving(group, centre, clear, nearby, shape => clearance(shape));
       if (paths.lane) lanes.set(p.cell, paths.lane);
+      if (paths.doors.size && !contextOnly) {
+        // A drive runs out over the verge, where the street's own ground takes over.
+        const inside = paths.paving.filter(piece => piece !== paths.lane?.drive);
+        const plots = [...paths.doors], margins = inside.flatMap(piece => wornEdges(piece, clear));
+        const fronts = plots.map(facade);
+        if (p.sheds) plots.forEach(({ centre: [x, z] }, i) => {
+          const { axis, front, width } = fronts[i]!;
+          const lane = paths.lane!.shared, left = x + axis - width / 2, right = x + axis + width / 2;
+          margins.push(...shedFront(Math.min(left, lane[0]![0]), Math.max(right, lane[1]![0]), z + front, clear));
+        });
+        shared.push({ id: `${p.sheds ? 'yard' : 'court'}:${p.cell}`, cell: p.cell, kind: p.sheds ? 'yard' : 'court',
+          plots, paving: paths.paving, margins, planted: p.sheds ? [] : courtLawns(centre,
+            plots.map((q, i) => turn([fronts[i]!.axis, fronts[i]!.front], -q.yaw, q.centre)), clear) });
+      }
       if (paths.doors.size) compounds.push({ centre, clear, industrial: !!p.sheds, full: paths.doors.size === 4 });
       paving.push(...paths.paving);
       gates.push(...paths.gates.filter(g => touched(corners([-4, -1, 4, 1], 0, g), width, height).every(c => live.has(c))));
@@ -532,7 +550,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity, contextOnly = 
     && !touched(shape, width, height).some(c => neighbours.some(n => streets.get(c + n)?.some(r => overlap(shape, r))))
     && !reserved.some(r => overlap(shape, r));
   if (contextOnly) return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees,
-    links: loadingLinks(scene, lanes, clearLink, city.plots) };
+    links: loadingLinks(scene, lanes, clearLink, city.plots), groups: [] };
   const links = linksFor(scene, slice, city, lanes, clearLink);
   for (const link of links) {
     paving.push(...link.paving);
@@ -563,5 +581,5 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity, contextOnly = 
       if (full) benches.push(...courtBenches(centre, nearby, clear));
     }
   }
-  return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees, links };
+  return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees, links, groups: shared };
 }

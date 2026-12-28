@@ -20,7 +20,12 @@ export interface SurfaceGrid {
   readonly data: Uint8Array
 }
 
+type SurfaceMask = (x: number, z: number) => boolean
+
 export interface SurfaceWriter {
+  /** Optional for simple command recorders. Full ground bakes require a grid-backed writer. */
+  clip?(allows: SurfaceMask): SurfaceWriter
+  rect?(role: SurfaceRole, x: number, z: number, w: number, h: number): void
   polygon(role: SurfaceRole, ring: readonly Pair[]): void
   stroke(role: SurfaceRole, points: readonly Pair[], widthM: number, cap: 'round' | 'butt'): void
   run(role: SurfaceRole, row: number, begin: number, end: number): void
@@ -44,7 +49,18 @@ export function sampleSurface(grid: SurfaceGrid, x: number, z: number): SurfaceR
   return id !== undefined && SurfaceRole[id] !== undefined ? id : SurfaceRole.Unknown
 }
 
-export function surfaceWriter(grid: SurfaceGrid): SurfaceWriter {
+export function fillSurface(writer: SurfaceWriter, role: SurfaceRole, x: number, z: number, w: number, h: number) {
+  if (!(w > 0 && h > 0)) return
+  if (writer.rect) return writer.rect(role, x, z, w, h)
+  writer.polygon(role, [[x, z], [x + w, z], [x + w, z + h], [x, z + h]])
+}
+
+export function clipSurfaceWriter(writer: SurfaceWriter, allows: SurfaceMask): SurfaceWriter {
+  if (!writer.clip) throw new Error('Ground clips require a grid-backed surface writer')
+  return writer.clip(allows)
+}
+
+export function surfaceWriter(grid: SurfaceGrid, mask?: SurfaceMask): SurfaceWriter {
   const { left, top, width, height, data } = grid
   // First centre at or beyond a boundary. Using this at both ends gives [min, max).
   const column = (x: number) => Math.ceil((x - left) / step - 0.5)
@@ -53,7 +69,20 @@ export function surfaceWriter(grid: SurfaceGrid): SurfaceWriter {
   function run(role: SurfaceRole, row: number, begin: number, end: number): void {
     if (row < 0 || row >= height || !Number.isInteger(row)) return
     const start = Math.max(0, begin), stop = Math.min(width, end)
-    if (start < stop) data.fill(role, row * width + start, row * width + stop)
+    if (!mask) {
+      if (start < stop) data.fill(role, row * width + start, row * width + stop)
+      return
+    }
+    const z = centreZ(row)
+    for (let col = start; col < stop; col++) {
+      if (mask(left + (col + 0.5) * step, z)) data[row * width + col] = role
+    }
+  }
+
+  // Avoid allocating a polygon for each small wash, bank or spare-land sample.
+  function rect(role: SurfaceRole, x: number, z: number, w: number, h: number) {
+    const begin = column(x), end = column(x + w), stop = Math.min(height, line(z + h))
+    for (let row = Math.max(0, line(z)); row < stop; row++) run(role, row, begin, end)
   }
 
   const crossings: number[] = []
@@ -112,7 +141,10 @@ export function surfaceWriter(grid: SurfaceGrid): SurfaceWriter {
     }
     if (started && cap === 'round') disk(role, a, r)
   }
-  return { run, polygon, stroke }
+  function clip(allows: SurfaceMask) {
+    return surfaceWriter(grid, mask ? (x, z) => mask(x, z) && allows(x, z) : allows)
+  }
+  return { run, polygon, stroke, clip, rect }
 }
 
 // Synthetic inputs for testing consumers before full producer coverage.

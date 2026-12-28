@@ -223,7 +223,10 @@ export class Night {
       const mode = this.modes.get(m);
       if ((mode?.evening ?? false) === this.on) return;
       if (!mode) {
-        const hook = m.onBeforeCompile as Hook, before = m.customProgramCacheKey();
+        // An earlier hook may change its own key later (campaign-weather.ts), so ask it each time. Three's default key
+        // is the hook's source text, which wrapping would change: read that once.
+        const hook = m.onBeforeCompile as Hook, plain = m.customProgramCacheKey();
+        const before = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : () => plain;
         const windows = 'SZ_PLAIN_WALLS' in (m.defines ?? {}) || !!o.geometry.getAttribute('aGlow');
         const state = { evening: true };
         this.modes.set(m, state);
@@ -234,7 +237,7 @@ export class Night {
           if (state.evening) evening(shader, windows);
           Object.assign(shader.uniforms, this.uniforms);
         }) as Hook;
-        m.customProgramCacheKey = () => state.evening ? `${before}|evening-${windows ? 'panes' : 'pools'}-v1` : before;
+        m.customProgramCacheKey = () => state.evening ? `${before()}|evening-${windows ? 'panes' : 'pools'}-v1` : before();
       } else mode.evening = this.on;
       m.needsUpdate = true;
     });

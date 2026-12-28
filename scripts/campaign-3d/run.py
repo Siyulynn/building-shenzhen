@@ -58,8 +58,8 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
         config['inputs'] = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in inputs}
         report = dict(config=config, revision=git('rev-parse', 'HEAD'), roundtrip=args.roundtrip,
-                      hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control,
-                      surfaces=args.surfaces, ambient=args.ambient, hardware=args.hardware,
+                      hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control,
+                      surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
                       changes=git('status', '--short', '--', 'apps/slice-ui', 'packages', 'scripts/campaign-3d'),
                       cases={})
         prior = json.loads((baseline / 'manifest.json').read_text()) if baseline else None
@@ -72,8 +72,9 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                  dict(name=name, omit=args.omit_ground, repeat=0 if args.visual_only else 7,
                                       roundtrip=args.roundtrip, presentation=presentation,
                                       toggleCheck=args.toggle_check, hideShopSigns=args.hide_shop_signs,
-                                      skipLoadingLinks=args.skip_loading_links, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control,
-                                      surfaces=args.surfaces, ambient=args.ambient, hardware=args.hardware,
+                                      skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control,
+                                      surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
+                                      wetView=args.wet_view,
                                       **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
             # Kept out of config so two light treatments can be compared.
@@ -153,6 +154,28 @@ def capture(pw, url, args, out):
         raise SystemExit(1)
 
 
+def run_motion(pw, url, args, out):
+    browser = launch(pw, args)
+    page = browser.new_page(viewport={'width': 1280, 'height': 720}, device_scale_factor=1, reduced_motion='no-preference')
+    errors = []
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda msg: errors.append((msg.text, msg.location)) if msg.type == 'error' else None)
+    try:
+        page.goto(url + '/probe.html')
+        module = '/@fs/' + Path(__file__).with_name('probe.js').resolve().as_posix()
+        page.evaluate('async path => { window.probe = await import(path); }', module)
+        results = {}
+        for name in args.only or ['luohu-1988']:
+            results[name] = page.evaluate('opts => window.probe.motion(opts)', dict(name=name, seconds=args.motion, hardware=args.hardware))
+            if errors:
+                raise RuntimeError(errors)
+            for key, r in results[name].items():
+                print(f'[motion] {name} {key}', json.dumps(r), flush=True)
+        (out / 'motion.json').write_text(json.dumps(dict(browser=browser.version, views=results), indent=2))
+    finally:
+        browser.close()
+
+
 def run_tour(pw, url, args, out, pres):
     browser = launch(pw, args)
     page = browser.new_page(viewport={'width': 1280, 'height': 720},
@@ -172,7 +195,7 @@ def run_tour(pw, url, args, out, pres):
         over_budget = []
         for name in selected:
             res = page.evaluate('opts => window.probe.tour(opts)',
-                                dict(name=name, presentation=pres, surfaces=args.surfaces, ambient=args.ambient, hardware=args.hardware,
+                                dict(name=name, presentation=pres, surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
                                      **({'daylight': args.daylight} if args.daylight else {})))
             if errors:
                 raise RuntimeError(errors)
@@ -229,19 +252,26 @@ if __name__ == '__main__':
     parser.add_argument('--presentation', choices=['city', 'planning', 'both'], help='Default City on tours, both otherwise')
     parser.add_argument('--daylight', type=label)
     parser.add_argument('--surfaces', action='store_true', help='Collect pilot surface roles and export live role maps')
+    parser.add_argument('--weather', action='store_true', help='Use the wet-surface consumer. Always on with --daylight rain')
+    parser.add_argument('--wet-view', choices=['roles', 'response'], help='Show the surface roles, or the wet response, as false colours')
+    parser.add_argument('--motion', type=float, metavar='SECONDS', help='Time falling rain for this long in each view, with and without its streaks')
     parser.add_argument('--ambient', choices=['none', 'vector', 'selective', 'patch'], default='none', help='Local ambient shading prototype mode')
     parser.add_argument('--toggle-check', action='store_true')
     parser.add_argument('--hide-shop-signs', action='store_true', help='Omit the Guanghua shop sign kit for a host comparison')
     parser.add_argument('--fresh-state', action='store_true', help='Use a fresh state identity per fixture for cold renderer caches')
     parser.add_argument('--skip-loading-links', action='store_true', help='Leave the Part 3 yards in place without the industrial joins')
+    parser.add_argument('--skip-neighbourhoods', action='store_true', help='Leave out the C1 shared ground of courts and yards')
     parser.add_argument('--simple-walls', action='store_true', help='Disable the Part 5 WallBatch shader and fall back to simple walls')
     parser.add_argument('--c2-control', action='store_true', help='Use the pre-C2 isotropic WallBatch filter as the comparison control')
     parser.add_argument('--channel', default='chrome')
     args = parser.parse_args()
     args.presentation = args.presentation or ('city' if args.tour else 'both')
     if args.tour and any([args.visual_only, args.compare, args.omit_ground, args.roundtrip, args.toggle_check,
-                         args.hide_shop_signs, args.skip_loading_links, args.simple_walls, args.c2_control, args.fresh_state]):
+                         args.hide_shop_signs, args.skip_loading_links, args.skip_neighbourhoods, args.simple_walls, args.c2_control, args.fresh_state]):
         parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --strict and backend options apply to --tour')
+    args.weather = args.weather or args.daylight == 'rain'
+    if args.wet_view and not args.weather:
+        parser.error('--wet-view needs --daylight rain')
     if args.strict and args.visual_only:
         parser.error('Strict budgets require warm repaints')
     out = OUTPUT / args.name
@@ -253,7 +283,9 @@ if __name__ == '__main__':
         if not address.startswith('http://127.0.0.1:'):
             raise RuntimeError('Vite startup failed: ' + address)
         with sync_playwright() as pw:
-            if args.tour:
+            if args.motion:
+                run_motion(pw, address, args, out)
+            elif args.tour:
                 failed = False
                 for pres in ['city', 'planning'] if args.presentation == 'both' else [args.presentation]:
                     folder = out / pres if args.presentation == 'both' else out
