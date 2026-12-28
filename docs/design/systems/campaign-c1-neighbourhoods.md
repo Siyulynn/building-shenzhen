@@ -76,7 +76,7 @@ Coverage by the live layout at seed 1, from [neighbourhoods.mjs](../../../script
 | Jan 1979 | 0 / 0 | 0 | 0 / 0 | 0 |
 | Jan 1984 | 13 / 13 | 2.2 | 17 / 18 | 4.8 |
 | Oct 1987 | 35 / 35 | 6.6 | 49 / 56 | 14.1 |
-| Jan 1988 | 36 / 36 | 6.5 | 50 / 57 | 14.4 |
+| Jan 1988 | 36 / 36 | 6.4 | 50 / 57 | 14.4 |
 | Jan 1992 | 129 / 137 | 18.1 | 155 / 164 | 45.9 |
 
 Every compound left out had only one finished building. None was blocked.
