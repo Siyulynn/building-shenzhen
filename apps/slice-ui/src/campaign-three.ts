@@ -175,8 +175,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
   const world = new T.Scene(), view = new CampaignCamera(focus, surface, lookAt);
   let daylight = daylightPreset(daylightId);
-  let ownedWeather: Weather | undefined;
-  if (!surfaces && (daylight.wetness ?? 0) > 0) surfaces = ownedWeather = new Weather();
+  if (!surfaces && (daylight.wetness ?? 0) > 0) surfaces = new Weather();
   const background = world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice, surfaces);
   world.add(horizon.group);
@@ -239,6 +238,13 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       // Slide the existing board continuously under a pan. Refill at the margin and settle
       // on the exact cell at release, rather than re-instancing every roof on every move.
       const margin = pointer && !pointer.from ? 2 : 0;
+      // Auto may change the light just before setScene replaces the board. Resolve the
+      // current generation here, once, instead of replaying the outgoing scene in Settings.
+      const firstRain = !surfaces && (daylight.wetness ?? 0) > 0;
+      if (firstRain) {
+        surfaces = new Weather();
+        horizon.attachSurfaces(surfaces);
+      }
       if (!board || board.state !== scene.state || Math.abs(board.centre[0] - centre[0]) > margin ||
         Math.abs(board.centre[1] - centre[1]) > margin) {
         const city = deriveLiveCity(scene, slice, centre);
@@ -251,7 +257,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (!patchAmbient) night.dress(land);
         world.add(land);
         dirty = true;
+      } else if (firstRain && surfaces) {
+        const land = board.land.children[0];
+        if (land instanceof T.Mesh) surfaces.board(replayGround(scene, slice, board.city), land);
+        if (visible) surfaces.model(visible.model);
       }
+      if (firstRain) surfaces?.daylight?.(daylight);
       // Orthographic depth from the centre to the far edge on the picked plane.
       const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
       fogState = fogPlanes(distance, span, daylight, fogState);
@@ -276,7 +287,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (visible) release(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
         const ambientFocus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...board.centre), metre) : undefined;
-        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };
+        // Retain one byte per Kit instance so a light switch never replaces a shadow caster.
+        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };
         // A board replacement invalidates the field. On zoom, retain it unless
         // the extra civic/landmark footprints actually changed with detail.
         if (patchAmbient) {
@@ -481,19 +493,6 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       sky.intensity = next.hemiIntensity;
       sun.color.set(next.sun);
       sun.intensity = next.sunIntensity;
-      // Lazily arm the wet-surface consumer on the first Rain switch so dry sessions pay zero role cost.
-      if ((next.wetness ?? 0) > 0 && !surfaces) {
-        surfaces = ownedWeather = new Weather();
-        horizon.attachSurfaces(surfaces, scene);
-        if (board && scene) {
-          const mesh = board.land.children[0];
-          if (mesh instanceof T.Mesh) surfaces.board(replayGround(scene, slice, board.city), mesh);
-        }
-        if (visible) {
-          release(visible.model);
-          visible = undefined;
-        }
-      }
       surfaces?.daylight?.(next);
       if (night.on !== !!next.night) {
         night.on = !!next.night;
@@ -531,7 +530,6 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       surfaces?.dispose();
       horizon.dispose();
       night.dispose();
-      ownedWeather?.dispose();
       patchAmbient?.dispose();
       sun.shadow.dispose();
       renderer.dispose();

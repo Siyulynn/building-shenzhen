@@ -59,7 +59,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                             for p in inputs}
         report = dict(config=config, revision=git('rev-parse', 'HEAD'), roundtrip=args.roundtrip,
                       hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control,
-                      surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
+                      surfaces=args.surfaces, weather=args.weather, lazyRain=args.lazy_rain, ambient=args.ambient, hardware=args.hardware,
                       changes=git('status', '--short', '--', 'apps/slice-ui', 'packages', 'scripts/campaign-3d'),
                       cases={})
         prior = json.loads((baseline / 'manifest.json').read_text()) if baseline else None
@@ -73,7 +73,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                       roundtrip=args.roundtrip, presentation=presentation,
                                       toggleCheck=args.toggle_check, hideShopSigns=args.hide_shop_signs,
                                       skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control,
-                                      surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
+                                      surfaces=args.surfaces, weather=args.weather, lazyRain=args.lazy_rain, ambient=args.ambient, hardware=args.hardware,
                                       wetView=args.wet_view,
                                       **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
@@ -252,6 +252,7 @@ if __name__ == '__main__':
     parser.add_argument('--presentation', choices=['city', 'planning', 'both'], help='Default City on tours, both otherwise')
     parser.add_argument('--daylight', type=label)
     parser.add_argument('--surfaces', action='store_true', help='Collect pilot surface roles and export live role maps')
+    parser.add_argument('--lazy-rain', action='store_true', help='Start dry without a consumer, check first Rain and repeat, capture Rain')
     parser.add_argument('--weather', action='store_true', help='Use the wet-surface consumer. Always on with --daylight rain')
     parser.add_argument('--wet-view', choices=['roles', 'response'], help='Show the surface roles, or the wet response, as false colours')
     parser.add_argument('--motion', type=float, metavar='SECONDS', help='Time falling rain for this long in each view, with and without its streaks')
@@ -266,6 +267,10 @@ if __name__ == '__main__':
     parser.add_argument('--channel', default='chrome')
     args = parser.parse_args()
     args.presentation = args.presentation or ('city' if args.tour else 'both')
+    if args.lazy_rain:
+        if args.tour or args.weather or args.surfaces or args.motion or args.daylight == 'rain' or args.wet_view:
+            parser.error('--lazy-rain needs a dry start without an injected consumer')
+        args.toggle_check = True
     if args.tour and any([args.visual_only, args.compare, args.omit_ground, args.roundtrip, args.toggle_check,
                          args.hide_shop_signs, args.skip_loading_links, args.skip_neighbourhoods, args.simple_walls, args.c2_control, args.fresh_state]):
         parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --strict and backend options apply to --tour')

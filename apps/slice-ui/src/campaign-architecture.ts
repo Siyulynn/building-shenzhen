@@ -190,6 +190,15 @@ export function linearHexMix(a: string, b: string, t: number): string {
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
 }
 
+export function hasIndustrialGables(arch: ResolvedArchitecture, p: LivePlot): boolean {
+  return arch.familyId === 'industrial_shed' && p.roof !== 'terrace';
+}
+
+/** Local ±X walls span the shell's depth. Keep their eligibility identical across the board edge. */
+export function solidEndWall(depth: number, bayM: number, podiumBandM: number, gable = false): boolean {
+  return gable || (depth < bayM * 1.15 && podiumBandM <= 0);
+}
+
 /** Shared glazing diffuse blend factor between WallBatch GPU shading and CPU distant averages. */
 export const WALL_GLASS_MIX = 0.88;
 /** Ribbon horizontal open glazing span in WallBatch (`[0.065, 0.935]`). */

@@ -14,7 +14,7 @@ import {
   WALL_GLASS_MIX,
   wallMeanGlassFraction,
 } from '../src/campaign-architecture.js';
-import { massesOf } from '../src/campaign-distance.js';
+import { BOX, grouped, massesOf, Standing } from '../src/campaign-distance.js';
 import { evening } from '../src/campaign-night.js';
 import {
   createWallMaterial,
@@ -166,6 +166,42 @@ describe('C2 anisotropic wall filter and solid end walls', () => {
       evening(s, true);
       expect(s.fragmentShader).toContain('szGlassNow = szGlassRole;');
       expect(s.fragmentShader).toContain('szPaneNow = szCell;');
+    }
+  });
+
+  it('keeps gables and narrow ends opaque in the existing six horizon triangles, including grouped sheds', () => {
+    const text = readFileSync(join(__dirname, '../../../data/saves/shenzhen-1988-01-checkpoint.json'), 'utf8');
+    const scene = sceneOf(sessionFromSave(slice, text).session, slice, view);
+    const cell = 375 * scene.state.grid.width + 349;
+    const city = deriveLiveCity(scene, slice, [0, 0], [cell]);
+    const shed: LivePlot = { id: 'shed', cell, centre: [34900, 37500], width: 36, depth: 18, yaw: Math.PI / 2,
+      height: 10, roof: 'monitor', stage: 'settled', palette: 0, builtUse: 'industrial', sheds: true };
+    const arch = resolvePlotArchitecture(shed, playableAreaOf(scene.state, cell));
+    const mass = (plot: LivePlot) => massesOf(scene, slice, { ...city, plots: [plot], houses: [] }).get(cell)![0]!;
+    const pitched = mass(shed), flat = mass({ ...shed, roof: 'terrace' });
+    expect(flat.solidEnd).toBeUndefined();
+    expect(mass({ ...shed, roof: 'terrace', depth: 7 }).solidEnd).toBe(arch.wall);
+    const small = { ...flat, w: 5, h: 3, z: pitched.z };
+    const together = grouped([small, pitched, small]);
+    expect(together).toHaveLength(1);
+    for (const m of [pitched, together[0]!]) {
+      expect(m.solidEnd).toBe(arch.wall);
+      const batch = new Standing(() => 1);
+      batch.box(m);
+      expect(batch.triangles).toBe(BOX);
+      const mesh = new T.Mesh();
+      batch.finish(mesh);
+      const normal = mesh.geometry.getAttribute('normal'), color = mesh.geometry.getAttribute('color');
+      const glow = mesh.geometry.getAttribute('aGlow');
+      let ends = 0;
+      for (let i = 0; i < normal.count; i++) {
+        if (normal.getY(i)) continue;
+        const end = Math.abs(normal.getX(i) * Math.cos(m.yaw) + normal.getZ(i) * Math.sin(m.yaw)) > .99;
+        if (end) ends++;
+        expect(new T.Color().fromBufferAttribute(color, i).getHexString()).toBe((end ? arch.wall : arch.farWall).slice(1));
+        expect(glow.getX(i)).toBe(end ? 0 : 1);
+      }
+      expect(ends).toBe(6);
     }
   });
 

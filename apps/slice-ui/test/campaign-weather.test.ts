@@ -132,6 +132,24 @@ describe('the wet view', () => {
     expect(material(model.children[0]!).version).toBe(0);
   });
 
+  it('defers the horizon sheet and keeps the same dry model on first rain', () => {
+    const weather = new Weather(), land = ground(), model = kit(), mesh = model.children[0]!;
+    const original = material(mesh);
+    weather.horizon(land);
+    weather.model(model);
+    weather.daylight(rain);
+    expect(compile(material(land)).uniforms.szRoles!.value).toBeNull();
+    expect(material(mesh)).toBe(original);
+    expect(original.customProgramCacheKey()).toContain('wet-parts');
+    weather.tile(createSurfaceGrid(-50, -50, 800, 800), 0, 0);
+    const sheet = compile(material(land)).uniforms.szRoles!.value;
+    expect(sheet).toBeInstanceOf(T.DataTexture);
+    weather.daylight(day);
+    weather.daylight(rain);
+    expect(compile(material(land)).uniforms.szRoles!.value).toBe(sheet);
+    weather.dispose();
+  });
+
   it('reads the board upside down and the horizon the right way up', () => {
     const { weather, board, scenery, grid } = view(rain);
     const look = (o: T.Object3D, u: number, v: number) => {

@@ -18,7 +18,7 @@ import { corners, turn, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
-import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
+import { hasIndustrialGables, mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
 import { partGlow, powerGlow, type Shade } from './campaign-night.js';
@@ -119,7 +119,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
       stairBay: arch.stairBay, seed: arch.seed,
-      solidEnds: arch.familyId === 'industrial_shed' && p.roof !== 'terrace',
+      solidEnds: hasIndustrialGables(arch, p),
       glow,
     }, useVectorAo ? `p:${p.id}` : undefined);
   } else {

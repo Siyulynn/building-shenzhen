@@ -74,10 +74,12 @@ const server = await createServer({
         // clearance checks and place directory untouched.
         code = inject(code, 'const shafts = wallBatch?.finish(model, true, useVectorAo);',
           'const shafts = wallBatch?.finish(model, true, useVectorAo, !!window.c2Control);');
-        code = inject(code, "solidEnds: arch.familyId === 'industrial_shed' && p.roof !== 'terrace',",
-          "solidEnds: !window.c2Control && arch.familyId === 'industrial_shed' && p.roof !== 'terrace',");
         return inject(code, 'for (const l of sites) {', `for (const l of sites) {
           if (window.hideShopSigns && l.kit === 'guanghua-shop-signs') continue;`);
+      }
+      if (id.endsWith('/src/campaign-architecture.ts')) {
+        return inject(code, "return arch.familyId === 'industrial_shed' && p.roof !== 'terrace';",
+          "return !window.c2Control && arch.familyId === 'industrial_shed' && p.roof !== 'terrace';");
       }
       if (!id.endsWith('/src/campaign-three.ts')) return;
       code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
@@ -105,8 +107,8 @@ const server = await createServer({
           return ground(scene, slice, city);
         };
         const land = new T.Group().add(terrain(scene, slice, city, surfaces));`);
-      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };',
-        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, !!surfaces) };`);
+      code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };',
+        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, true) };`);
       code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
         `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
@@ -126,7 +128,7 @@ const server = await createServer({
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
         const programs = renderer.info.programs;
         const wallProgram = programs.some(p => p.cacheKey.includes('campaign-walls-'));
-        window.samples.push({ms, ambientBakeMs: lastAmbientBakeMs, ambientGroundMs, programs: programs.length, wallProgram, phases, calls, triangles, lines, centre, scale:lod.scale, rebuild,
+        window.samples.push({ms, ...(surfaces instanceof Weather ? {roleUploads: {...surfaces.uploads}} : {}), ambientBakeMs: lastAmbientBakeMs, ambientGroundMs, programs: programs.length, wallProgram, phases, calls, triangles, lines, centre, scale:lod.scale, rebuild,
           horizon: horizon.group.visible ? horizon.triangles : 0, memory: {...renderer.info.memory},
           pick:view.pick([640,360],scene.state.grid,board.centre)});
       `);

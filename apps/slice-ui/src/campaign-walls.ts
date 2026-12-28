@@ -6,7 +6,7 @@
  * directional sun, cached shadows, fog and tone mapping intact on both shaded and simple paths.
  */
 import * as T from 'three';
-import type { BandMode } from './campaign-architecture.js';
+import { solidEndWall, type BandMode } from './campaign-architecture.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { applyVectorAmbient, WALL_TAPER_M, type AmbientBounds, type VectorAmbientIndex } from './campaign-ambient.js';
 import { eye } from './campaign-relief.js';
@@ -381,7 +381,7 @@ export class WallBatch {
     for (let f = 0; f < faces.length; f++) {
       const [u0, v0, u1, v1, nlx, nlz, len] = faces[f]!;
       const endFace = f === 1 || f === 3;
-      const solidFace = endFace && (spec.solidEnds || (len < spec.bayM * 1.15 && spec.podiumBandM <= 0));
+      const solidFace = endFace && solidEndWall(len, spec.bayM, spec.podiumBandM, spec.solidEnds);
       const base = this.positions.length / 3;
       const x0 = cx + c * u0 - s * v0, z0 = cz + s * u0 + c * v0;
       const x1 = cx + c * u1 - s * v1, z1 = cz + s * u1 + c * v1;

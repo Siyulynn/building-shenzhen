@@ -163,6 +163,9 @@ export class Horizon {
   private canvas: HTMLCanvasElement | undefined;
   private land = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial());
   private city = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
+  // Only slots painted before the first Rain can lack role bytes.
+  private missing?: Set<string>;
+  private firstWetLook = false;
   private painted = new Map<string, XY>();
   private masses = new Map<number, Mass[]>();
   private crowns = new Map<number, Crown[]>();
@@ -197,8 +200,14 @@ export class Horizon {
    */
   look(scene: Scene, centre: XY, halfWidth: number, halfHeight: number) {
     const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100], key = `${centre},${span}`;
-    if (this.state === scene.state && this.key === key) return;
+    const firstWetLook = this.firstWetLook;
+    this.firstWetLook = false;
+    if (this.state === scene.state && this.key === key) {
+      if (firstWetLook) this.fill(scene, beyond(centre, span));
+      return;
+    }
     if (this.state !== scene.state) {
+      this.missing = undefined;
       this.surfaces?.resetHorizon();
       this.painted.clear(); this.masses.clear(); this.crowns.clear(); this.named.clear();
       this.state = scene.state;
@@ -216,14 +225,23 @@ export class Horizon {
 
   /** Paint the tiles that have come into the picture, and work out what stands on them. */
   private fill(scene: Scene, cells: readonly XY[]) {
-    const wanted = new Map<string, XY>();
+    const wanted = new Map<string, XY>(), replay = this.missing && new Map<string, XY>();
     for (const [x, z] of cells) {
       const t: XY = [Math.floor(x / TILE), Math.floor(z / TILE)], slot = `${slotOf(t[0])},${slotOf(t[1])}`;
       const old = this.painted.get(slot);
       if (!old || old[0] !== t[0] || old[1] !== t[1]) wanted.set(slot, t);
+      else if (this.missing?.has(slot)) replay?.set(slot, t);
     }
-    if (!wanted.size) return;
-    this.bake(scene, wanted);
+    if (wanted.size) this.bake(scene, wanted);
+    if (replay?.size && this.surfaces) {
+      const consumer = this.surfaces;
+      this.bake(scene, replay, (grid, x, z) => consumer.tile(grid, x, z));
+    }
+    if (this.missing) {
+      for (const slot of wanted.keys()) this.missing.delete(slot);
+      if (replay) for (const slot of replay.keys()) this.missing.delete(slot);
+      if (!this.missing.size) this.missing = undefined;
+    }
   }
 
   /** Rebuild resident roles without touching colour, caches, meshes or GPU resources. */
@@ -232,11 +250,14 @@ export class Horizon {
     this.bake(scene, this.painted, tile);
   }
 
-  /** Lazily attach a surface consumer on first Rain and replay resident tiles once. */
-  attachSurfaces(surfaces: SurfaceConsumer, scene?: Scene) {
+  /** The next visible look replays just the required slots. Hidden slots wait for a pan. */
+  attachSurfaces(surfaces: SurfaceConsumer) {
     this.surfaces = surfaces;
     surfaces.horizon(this.land);
-    if (scene) this.replaySurfaces(scene, (grid, x, z) => surfaces.tile(grid, x, z));
+    if (this.painted.size) {
+      this.missing = new Set(this.painted.keys());
+      this.firstWetLook = true;
+    }
   }
 
   private bake(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {

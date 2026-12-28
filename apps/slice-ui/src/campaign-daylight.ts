@@ -1,6 +1,6 @@
 /**
  * Part 7A · Basic daylight and atmosphere (docs/design/systems/campaign-daylight.md).
- * Pure palette and fog-plane helpers: no Three.js side effects, no calendar or clock input.
+ * Only explicit Auto reads the campaign month and pending cards. No wall clock or simulation RNG.
  */
 
 export type DaylightPresetId = 'reference' | 'clear-fill' | 'clear-depth' | 'golden-harbour' | 'golden-afternoon' | 'coastal-morning' | 'evening' | 'overcast' | 'rain';
@@ -168,7 +168,7 @@ export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
   'rain',
 ];
 
-/** Single steady production daylight preset for Part 7A. The others are for runner checks. */
+/** Steady light used by Day, the default choice in Settings. */
 export const DEFAULT_DAYLIGHT: DaylightPresetId = 'golden-afternoon';
 
 /**
@@ -178,8 +178,9 @@ export const DEFAULT_DAYLIGHT: DaylightPresetId = 'golden-afternoon';
  */
 export const TIMES_OF_DAY = ['auto', 'day', 'overcast', 'rain', 'evening'] as const;
 export type TimeOfDay = typeof TIMES_OF_DAY[number];
-/** Anything unknown, such as a choice from a later version, falls back to Auto. */
-export const timeOfDay = (value: unknown): TimeOfDay => TIMES_OF_DAY.find(t => t === value) ?? 'auto';
+const DEFAULT_TIME: TimeOfDay = 'day';
+/** Auto must be explicitly selected. Missing and unsupported choices keep steady daylight. */
+export const timeOfDay = (value: unknown): TimeOfDay => TIMES_OF_DAY.find(t => t === value) ?? DEFAULT_TIME;
 
 export const TYPHOON_EVENT_ID = 'event.typhoon';
 export interface WeatherStateContext {
@@ -217,7 +218,7 @@ export const daylightFor = (time: TimeOfDay, state?: WeatherStateContext): Dayli
 
 const TIME_KEY = 'sz.slice-ui.time-of-day';
 export function readStoredTime(storage: () => Storage = () => localStorage): TimeOfDay {
-  try { return timeOfDay(storage().getItem(TIME_KEY)); } catch { return 'auto'; }
+  try { return timeOfDay(storage().getItem(TIME_KEY)); } catch { return DEFAULT_TIME; }
 }
 export function storeTime(time: TimeOfDay, storage: () => Storage = () => localStorage): void {
   try { storage().setItem(TIME_KEY, time); } catch { /* storage blocked: the choice lasts this page only */ }

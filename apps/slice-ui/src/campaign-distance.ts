@@ -2,7 +2,7 @@ import * as T from 'three';
 import { cellsOfRuns, playableAreaOf, type Slice } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
-import { farWallColor, resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
+import { farWallColor, hasIndustrialGables, resolveHouseArchitecture, resolvePlotArchitecture, solidEndWall } from './campaign-architecture.js';
 import { storey } from './campaign-houses.js';
 import { schoolBlocks } from './campaign-model.js';
 import { isGlass, type Glow } from './campaign-night.js';
@@ -20,7 +20,10 @@ import { noise } from './town-ground.js';
 // and trees at the same places, with less on them. Nothing here casts a shadow, answers a click or moves.
 
 /** One upright box: middle, turn, footprint and height. `pad` is only the ground a building will stand on, `frame` an unfinished building, never merged with finished ones. */
-export interface Mass { x: number; z: number; yaw: number; w: number; d: number; from: number; h: number; wall: string; roof: string; pad?: true; frame?: true; windows?: boolean }
+export interface Mass { x: number; z: number; yaw: number; w: number; d: number; from: number; h: number; wall: string; roof: string; pad?: true; frame?: true; windows?: boolean;
+  /** Unblended, unlit finish of both local ±X walls where the live shell has no openings. */
+  solidEnd?: string;
+}
 export interface Crown { x: number; z: number; radius: number }
 
 /** Triangles for a box seen from the fixed camera: its top and the two sides that face it. */
@@ -30,17 +33,20 @@ const CROWN = 2;
 function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   const [px, pz] = p.centre, yaw = p.yaw;
   const arch = resolvePlotArchitecture(p, areaId);
+  const end = (depth: number, wall: string, podium = 0, gable = false) =>
+    solidEndWall(depth, arch.bayM, podium, gable) ? wall : undefined;
   if (p.form) {
     const body = { x: px, z: pz, yaw, from: 0, windows: true, roof: arch.farRoof };
     // From here the window bands and the wall between them read as one linear-light tone.
-    if (p.form === 'rental') return [{ ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall }];
-    const base: Mass = { ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall };
-    if (!p.tower) return [base];
+    const rental = p.form === 'rental';
+    const base: Mass = { ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall,
+      solidEnd: rental ? end(p.depth, arch.wall) : end(p.depth, arch.podiumWall, arch.podiumBandM) };
+    if (rental || !p.tower) return [base];
     const office = p.palette % 2 === 0, { width, depth, height } = p.tower;
     const towerBaseWall = office ? arch.towerWall : arch.wall;
     const towerBand = office ? 'curtain' : arch.bandMode;
     return [base, { ...body, from: p.height, w: width, d: depth, h: height - p.height,
-      wall: farWallColor(towerBaseWall, arch.towerGlazing, towerBand, arch.winWidthRatio, arch.winHeightRatio) }];
+      solidEnd: end(depth, towerBaseWall), wall: farWallColor(towerBaseWall, arch.towerGlazing, towerBand, arch.winWidthRatio, arch.winHeightRatio) }];
   }
   const layout = fabricLayout(p.id), c = Math.cos(yaw), s = Math.sin(yaw), u = p.width * layout.x, v = p.depth * layout.z;
   const at = { x: px + c * u - s * v, z: pz + s * u + c * v, yaw, from: 0, w: p.width * layout.w, d: p.depth * layout.d };
@@ -48,7 +54,8 @@ function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   if (p.stage === 'frame') return [{ ...at, h: p.height * .84, wall: SITE.column, roof: SITE.slab, frame: true }];
   const flat = p.roof === 'terrace';
   // A pitched roof stands as a flat one at half its rise.
-  return [{ ...at, windows: true, h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
+  return [{ ...at, windows: true, solidEnd: end(at.d, arch.wall, arch.podiumBandM, hasIndustrialGables(arch, p)),
+    h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
 }
 
 /** The buildings on each square, kept by square so a city's distant part can be drawn from its nearest squares out. */
@@ -98,7 +105,7 @@ function blocks(solid: readonly Mass[]): readonly Mass[] {
     const from = Math.min(...xs), to = Math.max(...xs), w = Math.max(18, (to - from) * .9 + 8);
     const big = half.reduce((a, b) => b.w * b.d * b.h > a.w * a.d * a.h ? b : a);
     return [{ x: (from + to) / 2, z: half.reduce((n, m) => n + m.z, 0) / half.length, yaw: 0, w, d: Math.min(40, area / w), from: 0,
-      h: half.reduce((n, m) => n + m.w * m.d * (m.from + m.h), 0) / area, wall: big.wall, roof: big.roof, windows: !!big.windows, ...(big.frame ? { frame: true as const } : {}) }];
+      h: half.reduce((n, m) => n + m.w * m.d * (m.from + m.h), 0) / area, wall: big.wall, solidEnd: big.solidEnd, roof: big.roof, windows: !!big.windows, ...(big.frame ? { frame: true as const } : {}) }];
   });
 }
 
@@ -152,7 +159,8 @@ export class Standing {
       const p = corners[i]!, q = corners[(i + 1) % 4]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       const nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l;
       if (nx * eye[0] + nz * eye[2] <= 0) continue;
-      this.quad(glow, m.wall, 1, [nx, 0, nz], [q[0], low, q[1]], [p[0], low, p[1]], [p[0], top, p[1]], [q[0], top, q[1]]);
+      const end = i % 2 ? m.solidEnd : undefined;
+      this.quad(end ? 0 : glow, end ?? m.wall, 1, [nx, 0, nz], [q[0], low, q[1]], [p[0], low, p[1]], [p[0], top, p[1]], [q[0], top, q[1]]);
     }
   }
 

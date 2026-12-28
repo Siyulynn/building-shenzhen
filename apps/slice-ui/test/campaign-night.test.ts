@@ -120,22 +120,20 @@ describe('the Day and Evening switch', () => {
     night.dispose();
   });
 
-  it('starts on Auto, is remembered, and survives blocked storage', () => {
+  it('defaults to Day, remembers explicit Auto and keeps malformed or blocked storage dry', () => {
     const kept = new Map<string, string>();
     const storage = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }) as unknown as Storage;
-    expect(readStoredTime(storage)).toBe('auto');
-    storeTime('evening', storage);
-    expect(readStoredTime(storage)).toBe('evening');
-    storeTime('overcast', storage);
-    expect(readStoredTime(storage)).toBe('overcast');
-    storeTime('rain', storage);
-    expect(readStoredTime(storage)).toBe('rain');
+    expect(readStoredTime(storage)).toBe('day');
+    for (const choice of ['evening', 'overcast', 'rain', 'auto', 'day'] as const) {
+      storeTime(choice, storage);
+      expect(readStoredTime(storage)).toBe(choice);
+    }
     for (const unknown of ['golden-afternoon', 'storm', '']) {
       kept.set('sz.slice-ui.time-of-day', unknown);
-      expect(readStoredTime(storage)).toBe('auto');
+      expect(readStoredTime(storage)).toBe('day');
     }
     const blocked = () => { throw new Error('blocked'); };
-    expect(readStoredTime(blocked)).toBe('auto');
+    expect(readStoredTime(blocked)).toBe('day');
     expect(() => storeTime('evening', blocked)).not.toThrow();
     expect(daylightFor('auto')).toBe(DEFAULT_DAYLIGHT);
     expect(daylightFor('day')).toBe(DEFAULT_DAYLIGHT);
