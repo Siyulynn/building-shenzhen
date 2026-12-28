@@ -52,6 +52,10 @@ const server = await createServer({
           const plain = lod.band`);
         // Suppress only the hosted sign geometry. Leave its host, reservation,
         // clearance checks and place directory untouched.
+        code = inject(code, 'const shafts = wallBatch?.finish(model, true, useVectorAo);',
+          'const shafts = wallBatch?.finish(model, true, useVectorAo, !!window.c2Control);');
+        code = inject(code, "solidEnds: arch.familyId === 'industrial_shed' && p.roof !== 'terrace',",
+          "solidEnds: !window.c2Control && arch.familyId === 'industrial_shed' && p.roof !== 'terrace',");
         return inject(code, 'for (const l of sites) {', `for (const l of sites) {
           if (window.hideShopSigns && l.kit === 'guanghua-shop-signs') continue;`);
       }

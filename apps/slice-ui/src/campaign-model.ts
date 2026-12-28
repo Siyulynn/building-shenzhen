@@ -118,7 +118,9 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       bayM: arch.bayM, floorM: arch.floorM,
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
-      stairBay: arch.stairBay, seed: arch.seed, glow,
+      stairBay: arch.stairBay, seed: arch.seed,
+      solidEnds: arch.familyId === 'industrial_shed' && p.roof !== 'terrace',
+      glow,
     }, useVectorAo ? `p:${p.id}` : undefined);
   } else {
     kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);

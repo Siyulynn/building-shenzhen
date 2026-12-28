@@ -2,7 +2,7 @@ import * as T from 'three';
 import { cellsOfRuns, playableAreaOf, type Slice } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
-import { resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
+import { farWallColor, resolveHouseArchitecture, resolvePlotArchitecture } from './campaign-architecture.js';
 import { storey } from './campaign-houses.js';
 import { schoolBlocks } from './campaign-model.js';
 import { isGlass, type Glow } from './campaign-night.js';
@@ -27,20 +27,20 @@ export interface Crown { x: number; z: number; radius: number }
 export const BOX = 6;
 const CROWN = 2;
 
-const mix = (a: string, b: string, t: number) => '#' + new T.Color(a).lerp(new T.Color(b), t).getHexString();
-
 function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
   const [px, pz] = p.centre, yaw = p.yaw;
   const arch = resolvePlotArchitecture(p, areaId);
   if (p.form) {
     const body = { x: px, z: pz, yaw, from: 0, windows: true, roof: arch.farRoof };
-    // From here the window bands and the wall between them read as one tone.
+    // From here the window bands and the wall between them read as one linear-light tone.
     if (p.form === 'rental') return [{ ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall }];
     const base: Mass = { ...body, w: p.width, d: p.depth, h: p.height, wall: arch.farWall };
     if (!p.tower) return [base];
     const office = p.palette % 2 === 0, { width, depth, height } = p.tower;
+    const towerBaseWall = office ? arch.towerWall : arch.wall;
+    const towerBand = office ? 'curtain' : arch.bandMode;
     return [base, { ...body, from: p.height, w: width, d: depth, h: height - p.height,
-      wall: mix(arch.towerWall, arch.towerGlazing, office ? .55 : .44) }];
+      wall: farWallColor(towerBaseWall, arch.towerGlazing, towerBand, arch.winWidthRatio, arch.winHeightRatio) }];
   }
   const layout = fabricLayout(p.id), c = Math.cos(yaw), s = Math.sin(yaw), u = p.width * layout.x, v = p.depth * layout.z;
   const at = { x: px + c * u - s * v, z: pz + s * u + c * v, yaw, from: 0, w: p.width * layout.w, d: p.depth * layout.d };

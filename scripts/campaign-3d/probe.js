@@ -20,7 +20,7 @@ function checkRenderer(renderer, canvas, hardware) {
 export const inventory = cases.map(({scene, ...info}) => info);
 export const tourStops = TOUR_STOPS;
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, ambient = 'none'}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, c2Control = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -34,6 +34,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.omitGround = omit;
   window.hideShopSigns = hideShopSigns;
   window.simpleWalls = simpleWalls;
+  window.c2Control = c2Control;
   window.skipLoadingLinks = skipLoadingLinks;
   let failed = false;
   const daylightValues = daylightPreset(daylight);

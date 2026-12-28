@@ -142,7 +142,7 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         const span = Math.min(ribbon ? bayStep * 0.78 : 1.65, w / bays * (ribbon ? 0.78 : 0.58));
         const stairCol = !!(arch?.stairBay && j % arch.stairBay === 0);
         const wy = stairCol && level < floors - 1 ? y + storey * 0.42 : y;
-        box(glass, bx, y, z - d / 2, span, 1.13, 0.09);
+        box(glass, bx, wy, z - d / 2, stairCol ? span * 0.72 : span, stairCol ? 1.55 : 1.13, 0.09);
         if (!level && (shop || workshop)) continue;
         if (!level && !j) {
           // Clear walks meet the middle of the wall, including between two bays.

@@ -168,10 +168,64 @@ function pickVariant(key: string, candidates: readonly { id: string; weight: num
   return bestId;
 }
 
-function hexMix(a: string, b: string, t: number): string {
+function srgbToLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+}
+
+function linearToSrgb(c: number): number {
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+}
+
+/** Blend two sRGB hex colours in linear light (matching Three.js Color / WallBatch GPU mixing). */
+export function linearHexMix(a: string, b: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  if (clamped <= 0) return a;
+  if (clamped >= 1) return b;
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
-  const ch = (shift: number) => Math.round(((pa >> shift) & 255) * (1 - t) + ((pb >> shift) & 255) * t);
+  const ch = (shift: number) => {
+    const la = srgbToLinear(((pa >> shift) & 255) / 255);
+    const lb = srgbToLinear(((pb >> shift) & 255) / 255);
+    return Math.round(Math.max(0, Math.min(1, linearToSrgb(la * (1 - clamped) + lb * clamped))) * 255);
+  };
   return '#' + ((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0');
+}
+
+/** Shared glazing diffuse blend factor between WallBatch GPU shading and CPU distant averages. */
+export const WALL_GLASS_MIX = 0.88;
+/** Ribbon horizontal open glazing span in WallBatch (`[0.065, 0.935]`). */
+export const RIBBON_OPEN_X = 0.87;
+/** Curtain-wall horizontal open glazing span between vertical structural fins (`[0.10, 0.90]`). */
+export const CURTAIN_OPEN_X = 0.80;
+/** Curtain-wall vertical open glazing span between narrow floor spandrels (`[0.12, 0.88]`). */
+export const CURTAIN_OPEN_Y = 0.76;
+
+/**
+ * Exact area-averaged glazing fraction of a large wall in WallBatch (`campaign-walls.ts`).
+ * Returns 0 for solid/unfinished shells (`winWidthRatio <= 0.01 || winHeightRatio <= 0.01`).
+ */
+export function wallMeanGlassFraction(bandMode: BandMode, winWidthRatio: number, winHeightRatio: number): number {
+  if (winWidthRatio <= 0.01 || winHeightRatio <= 0.01) return 0;
+  const wEff = Math.min(0.92, Math.max(0.10, winWidthRatio));
+  const hEff = Math.min(0.88, Math.max(0.10, winHeightRatio));
+  if (bandMode === 'curtain') return CURTAIN_OPEN_X * CURTAIN_OPEN_Y;
+  if (bandMode === 'ribbon') return RIBBON_OPEN_X * hEff;
+  return wEff * hEff;
+}
+
+/**
+ * Linear-light far wall colour matching WallBatch when all periodic bay/floor detail fades out.
+ * Shared by resolvePlotArchitecture (farWall) and campaign-distance.ts (towers & distant masses).
+ */
+export function farWallColor(
+  wall: string,
+  glazing: string,
+  bandMode: BandMode,
+  winWidthRatio: number,
+  winHeightRatio: number,
+): string {
+  const frac = wallMeanGlassFraction(bandMode, winWidthRatio, winHeightRatio);
+  const weight = Math.min(0.9, frac * WALL_GLASS_MIX);
+  return weight <= 0 ? wall : linearHexMix(wall, glazing, weight);
 }
 
 export const FAMILIES: readonly BuildingFamily[] = [
@@ -832,13 +886,12 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined,
   const wall = settlementRefit ? refitWallTone(v.wall, p.palette) : v.wall;
   const glazing = settlementRefit ? '#33474d' : v.glazing;
 
-  // Representative distant wall and roof tones match the detailed board's visual balance.
-  const farWall = p.form === 'rental'
-    ? hexMix(wall, glazing, 0.38)
-    : p.form
-      ? hexMix(v.podiumWall ?? wall, glazing, 0.42)
-      : wall;
-  const farRoof = p.roof === 'terrace' ? v.roof : hexMix(v.roof, '#5b6160', 0.12);
+  // Representative distant wall and roof tones match WallBatch's linear-light far mean across the board edge.
+  const baseWall = p.form && p.form !== 'rental' ? (v.podiumWall ?? wall) : wall;
+  const farWall = p.stage === 'yard' || p.stage === 'frame'
+    ? wall
+    : farWallColor(baseWall, glazing, v.bandMode, v.winWidthRatio, v.winHeightRatio);
+  const farRoof = p.roof === 'terrace' ? v.roof : linearHexMix(v.roof, '#5b6160', 0.12);
 
   return {
     familyId,

@@ -23,6 +23,8 @@ export interface WallStyleSpec {
   readonly podiumBandM: number;
   readonly stairBay: number;
   readonly seed: number;
+  /** Keep the two short local ±X end walls solid (e.g. pitched/monitor industrial workshop gables). */
+  readonly solidEnds?: boolean;
   /** How brightly its windows are lit in the evening view, 0 to 1. */
   readonly glow?: number;
 }
@@ -66,7 +68,8 @@ varying vec3 vGlassCol;
 varying vec3 vTrimCol;
 `;
 
-export const WALL_FRAGMENT_COLOR = /* glsl */ `
+/** Previous isotropic WallBatch filter retained for isolated C2 control comparison (`--c2-control`). */
+export const WALL_FRAGMENT_COLOR_LEGACY = /* glsl */ `
 {
   // Unconditional derivatives on continuous local coordinates (GLSL ES safe).
   vec2 szCell = vec2(vWall.x / max(vGrid.x, 0.5), vWall.y / max(vGrid.y, 0.5));
@@ -146,20 +149,170 @@ export const WALL_FRAGMENT_COLOR = /* glsl */ `
 }
 `;
 
-export function createWallMaterial(useShader = true, useVectorAmbient = false): T.MeshStandardMaterial {
+/**
+ * C2 multi-scale anisotropic wall filter (`docs/design/systems/campaign-c2-architecture.md`).
+ * Evaluates all screen-space derivatives unconditionally on continuous local coordinates before
+ * fract() or any fragment branch. Separates horizontal bays, vertical floor ribbons, broad
+ * stair-column groups and commercial podium breaks so each structural cue fades cleanly into
+ * its exact analytical linear mean before aliasing, while preserving Evening pane eligibility.
+ */
+export const WALL_FRAGMENT_COLOR = /* glsl */ `
+{
+  // Unconditional derivatives on continuous local coordinates (GLSL ES safe).
+  vec2 szCell = vec2(vWall.x / max(vGrid.x, 0.5), vWall.y / max(vGrid.y, 0.5));
+  vec2 szFw = fwidth(szCell);
+  float szMaxFw = max(szFw.x, szFw.y);
+  float szWallFwY = fwidth(vWall.y);
+  float szStairPeriod = max(vStyle.y, 1.0);
+  float szStairCoordX = (szCell.x + floor(vStyle.w * szStairPeriod)) / szStairPeriod;
+  float szStairFwX = fwidth(szStairCoordX);
+
+  float szHasOpenings = step(0.01, vGrid.z) * step(0.01, vGrid.w);
+  float szVisX = 1.0 - smoothstep(0.26, 0.68, szFw.x);
+  float szVisY = 1.0 - smoothstep(0.26, 0.68, szFw.y);
+  float szNear = 1.0 - smoothstep(0.28, 0.72, szMaxFw);
+  float szFine = 1.0 - smoothstep(0.14, 0.42, szMaxFw);
+  float szVisStair = 1.0 - smoothstep(0.22, 0.58, szStairFwX);
+  float szPodiumH = max(vStyle.x, 0.5);
+  float szVisPodium = 1.0 - smoothstep(0.26, 0.70, szWallFwY / szPodiumH);
+
+  vec2 szFrac = fract(szCell);
+  float szW = clamp(vGrid.z, 0.10, 0.92);
+  float szH = clamp(vGrid.w, 0.10, 0.88);
+  float szHalfW = szW * 0.5;
+  float szHalfH = szH * 0.5;
+  float szEdgeX = max(0.03, szFw.x * 0.75);
+  float szEdgeY = max(0.03, szFw.y * 0.75);
+
+  float szWinY = smoothstep(0.52 - szHalfH - szEdgeY, 0.52 - szHalfH + szEdgeY, szFrac.y)
+    * (1.0 - smoothstep(0.52 + szHalfH - szEdgeY, 0.52 + szHalfH + szEdgeY, szFrac.y));
+  float szWinX = smoothstep(0.5 - szHalfW - szEdgeX, 0.5 - szHalfW + szEdgeX, szFrac.x)
+    * (1.0 - smoothstep(0.5 + szHalfW - szEdgeX, 0.5 + szHalfW + szEdgeX, szFrac.x));
+
+  // Ribbon mode (Shangbu workshops / Luohu commercial bands): continuous glazing across [0.065, 0.935] (span 0.87).
+  float szRibEdgeX = max(0.025, szFw.x * 0.75);
+  float szRibX = smoothstep(0.065 - szRibEdgeX, 0.065 + szRibEdgeX, szFrac.x)
+    * (1.0 - smoothstep(0.935 - szRibEdgeX, 0.935 + szRibEdgeX, szFrac.x));
+  // Curtain mode (tall glazed shafts): crisp vertical structural fins across [0.10, 0.90] (span 0.80)
+  // and narrow floor spandrels across [0.12, 0.88] (height 0.76) so vertical emphasis survives at mid zoom.
+  float szCurtEdgeX = max(0.03, szFw.x * 0.75);
+  float szCurtX = smoothstep(0.10 - szCurtEdgeX, 0.10 + szCurtEdgeX, szFrac.x)
+    * (1.0 - smoothstep(0.90 - szCurtEdgeX, 0.90 + szCurtEdgeX, szFrac.x));
+  float szCurtEdgeY = max(0.025, szFw.y * 0.75);
+  float szCurtY = smoothstep(0.12 - szCurtEdgeY, 0.12 + szCurtEdgeY, szFrac.y)
+    * (1.0 - smoothstep(0.88 - szCurtEdgeY, 0.88 + szCurtEdgeY, szFrac.y));
+
+  float szBand = vStyle.z;
+  // Crisp individual-pane mask (close details + Evening pane eligibility).
+  float szGlass = szBand < 0.5 ? (szWinX * szWinY)
+    : (szBand < 1.5 ? (szRibX * szWinY) : (szCurtX * szCurtY));
+
+  // Anisotropic diffuse glazing: X bays and Y floor bands fade independently to their exact area means.
+  float szWinXFilt = mix(szW, szWinX, szVisX);
+  float szWinYFilt = mix(szH, szWinY, szVisY);
+  float szRibXFilt = mix(0.87, szRibX, szVisX);
+  float szCurtXFilt = mix(0.80, szCurtX, szVisX);
+  float szCurtYFilt = mix(0.76, szCurtY, szVisY);
+  float szDiffuseGlass = szBand < 0.5 ? (szWinXFilt * szWinYFilt)
+    : (szBand < 1.5 ? (szRibXFilt * szWinYFilt) : (szCurtXFilt * szCurtYFilt));
+
+  // Subtle sill below punched/ribbon windows and thin central mullion at close zoom.
+  float szSillY = smoothstep(0.52 - szHalfH - 0.11, 0.52 - szHalfH - 0.05, szFrac.y)
+    * (1.0 - smoothstep(0.52 - szHalfH - 0.02, 0.52 - szHalfH + 0.02, szFrac.y));
+  float szTrim = szSillY * (szBand < 0.5 ? szWinX : szRibX) * szFine;
+  float szMullion = (1.0 - smoothstep(0.015, 0.045, abs(szFrac.x - 0.5))) * szGlass * szFine;
+  szGlass *= (1.0 - 0.45 * szMullion);
+  szDiffuseGlass *= (1.0 - 0.45 * szMullion);
+  szTrim = max(szTrim, szMullion * 0.65);
+
+  float szWallMod = 1.0;
+
+  // Repeating vertical stair-landing bays (Yuanling planned housing courts).
+  // Filtered by the broad stair-group period (stairBay * bayM) so vertical stair divisions stay
+  // readable after individual apartment panes soften, with zero mean brightness shift at distance.
+  if (vStyle.y > 0.5) {
+    float szStairWidth = 1.0 / szStairPeriod;
+    float szStairEdge = max(0.02, szStairFwX * 0.75);
+    float szStairFrac = fract(szStairCoordX);
+    float szInStair = clamp(
+      smoothstep(-szStairEdge, szStairEdge, szStairFrac)
+        * (1.0 - smoothstep(szStairWidth - szStairEdge, szStairWidth + szStairEdge, szStairFrac))
+        + smoothstep(1.0 - szStairEdge, 1.0 + szStairEdge, szStairFrac),
+      0.0, 1.0
+    );
+    float szStairY = fract(szCell.y + 0.5);
+    float szStairWin = smoothstep(0.24 - szEdgeX, 0.24 + szEdgeX, szFrac.x)
+      * (1.0 - smoothstep(0.76 - szEdgeX, 0.76 + szEdgeX, szFrac.x))
+      * smoothstep(0.18 - szEdgeY, 0.18 + szEdgeY, szStairY)
+      * (1.0 - smoothstep(0.80 - szEdgeY, 0.80 + szEdgeY, szStairY));
+    float szStairFrame = smoothstep(0.12, 0.18, szFrac.x) * (1.0 - smoothstep(0.82, 0.88, szFrac.x));
+
+    float szRelief = (szInStair - szStairWidth) / max(1.0 - szStairWidth, 0.25);
+    szWallMod *= 1.0 - 0.14 * szRelief * szVisStair;
+
+    float szStairGlassFilt = mix(0.52 * 0.62, szStairWin, szVisX * szVisY);
+    szGlass = mix(szGlass, szStairWin, szInStair);
+    szDiffuseGlass = mix(szDiffuseGlass, mix(szDiffuseGlass, szStairGlassFilt, szVisStair), szInStair);
+    szTrim = mix(szTrim, max(szTrim, szStairFrame * 0.55), szInStair * szFine);
+  }
+
+  // Ground-floor commercial podium or Huaqiangbei shallow shopfront band.
+  // Visibility tracks podiumBandM height (szVisPodium) rather than small upper bays.
+  float szPodiumTrim = 0.0;
+  if (vStyle.x > 0.5) {
+    float szBandEdge = max(0.12, szWallFwY * 0.9);
+    float szInPodium = 1.0 - smoothstep(vStyle.x - szBandEdge, vStyle.x + szBandEdge, vWall.y);
+    float szFasciaEdge = max(0.08, szWallFwY * 0.75);
+    float szFascia = smoothstep(vStyle.x - 0.72 - szFasciaEdge, vStyle.x - 0.72 + szFasciaEdge, vWall.y)
+      * (1.0 - smoothstep(vStyle.x - 0.08 - szFasciaEdge, vStyle.x - 0.08 + szFasciaEdge, vWall.y));
+    float szShopEdgeX = max(0.03, szFw.x * 0.75);
+    float szShopX = smoothstep(0.08 - szShopEdgeX, 0.08 + szShopEdgeX, szFrac.x)
+      * (1.0 - smoothstep(0.92 - szShopEdgeX, 0.92 + szShopEdgeX, szFrac.x));
+    float szShopY = smoothstep(0.24 - szFasciaEdge, 0.24 + szFasciaEdge, vWall.y)
+      * (1.0 - smoothstep(vStyle.x - 0.82 - szFasciaEdge, vStyle.x - 0.82 + szFasciaEdge, vWall.y));
+    float szShopGlass = szShopX * szShopY;
+    float szShopGlassFilt = mix(0.84, szShopX, szVisX) * szShopY;
+    szGlass = mix(szGlass, szShopGlass, szInPodium);
+    szDiffuseGlass = mix(szDiffuseGlass, mix(szDiffuseGlass, szShopGlassFilt, szVisPodium), szInPodium);
+    szPodiumTrim = szFascia * szInPodium * szVisPodium;
+    float szUnderLip = smoothstep(vStyle.x - 1.05 - szFasciaEdge, vStyle.x - 0.92 + szFasciaEdge, vWall.y)
+      * (1.0 - smoothstep(vStyle.x - 0.72 - szFasciaEdge, vStyle.x - 0.68 + szFasciaEdge, vWall.y));
+    szWallMod *= 1.0 - 0.14 * szUnderLip * szVisPodium;
+  }
+
+  szDiffuseGlass *= szHasOpenings;
+  // Evening emission mask keeps the existing restrained pane fraction and fades ribbons smoothly
+  // without feeding softened daylight bands into continuous luminous stripes.
+  float szLegacyAvg = clamp(vGrid.z * vGrid.w * (szBand > 0.5 ? 1.12 : 0.9), 0.12, 0.68);
+  float szGlassRole = mix(szLegacyAvg * 0.72, szGlass, szNear) * szHasOpenings;
+  float szTrimRole = max(szTrim * szFine, szPodiumTrim) * szHasOpenings;
+
+  // Gentle plaster variation (fades out at distance) and restrained footing contact shade.
+  float szGrain = 0.98 + 0.04 * fract(sin(dot(floor(vWall * 0.5), vec2(12.9898, 78.233)) + vStyle.w * 43.1) * 43758.5453);
+  float szContact = 0.89 + 0.11 * smoothstep(0.0, 2.4, vWall.y);
+  vec3 szWallRole = diffuseColor.rgb * mix(1.0, szGrain, szFine) * szContact * szWallMod;
+
+  vec3 szOut = mix(szWallRole, vTrimCol, clamp(szTrimRole * 0.82, 0.0, 0.85));
+  szOut = mix(szOut, vGlassCol, clamp(szDiffuseGlass * 0.88, 0.0, 0.9));
+  diffuseColor.rgb = szOut;
+}
+`;
+
+export function createWallMaterial(useShader = true, useVectorAmbient = false, legacyFilter = false): T.MeshStandardMaterial {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02 });
   if (!useShader) {
     if (useVectorAmbient) applyVectorAmbient(mat, { wallCoord: false });
     return mat;
   }
-  mat.customProgramCacheKey = () => 'campaign-walls-v1';
+  const fragColor = legacyFilter ? WALL_FRAGMENT_COLOR_LEGACY : WALL_FRAGMENT_COLOR;
+  mat.customProgramCacheKey = () => legacyFilter ? 'campaign-walls-legacy-v1' : 'campaign-walls-v1';
   mat.onBeforeCompile = (shader) => {
     const vert = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${WALL_VERTEX_PARS}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WALL_VERTEX_BODY}`);
     const frag = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${WALL_FRAGMENT_PARS}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${WALL_FRAGMENT_COLOR}`);
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${fragColor}`);
     // Fail safe to standard vertex-coloured material if Three.js shader hooks ever drift.
     if (vert === shader.vertexShader || frag === shader.fragmentShader) return;
     shader.vertexShader = vert;
@@ -225,7 +378,10 @@ export class WallBatch {
       [-hw, -hd, -hw, hd, -1, 0, depth],
     ];
 
-    for (const [u0, v0, u1, v1, nlx, nlz, len] of faces) {
+    for (let f = 0; f < faces.length; f++) {
+      const [u0, v0, u1, v1, nlx, nlz, len] = faces[f]!;
+      const endFace = f === 1 || f === 3;
+      const solidFace = endFace && (spec.solidEnds || (len < spec.bayM * 1.15 && spec.podiumBandM <= 0));
       const base = this.positions.length / 3;
       const x0 = cx + c * u0 - s * v0, z0 = cz + s * u0 + c * v0;
       const x1 = cx + c * u1 - s * v1, z1 = cz + s * u1 + c * v1;
@@ -242,11 +398,11 @@ export class WallBatch {
         this.normals.push(nx, 0, nz);
         this.colors.push(wall.r, wall.g, wall.b);
         this.wallCoords.push(along, up);
-        this.grid.push(spec.bayM, spec.floorM, spec.winWidthRatio, spec.winHeightRatio);
-        this.style.push(spec.podiumBandM, spec.stairBay, bandCode, spec.seed);
+        this.grid.push(spec.bayM, spec.floorM, solidFace ? 0 : spec.winWidthRatio, solidFace ? 0 : spec.winHeightRatio);
+        this.style.push(solidFace ? 0 : spec.podiumBandM, solidFace ? 0 : spec.stairBay, bandCode, spec.seed);
         this.glassColors.push(glass.r, glass.g, glass.b);
         this.trimColors.push(trim.r, trim.g, trim.b);
-        this.glow.push(spec.glow ?? 0);
+        this.glow.push(solidFace ? 0 : (spec.glow ?? 0));
       }
       this.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -271,7 +427,7 @@ export class WallBatch {
     mesh.geometry.setAttribute('aAo', new T.BufferAttribute(ao, 1));
   }
 
-  finish(group: T.Group, useShader = true, useVectorAmbient = false): T.Mesh | undefined {
+  finish(group: T.Group, useShader = true, useVectorAmbient = false, legacyFilter = false): T.Mesh | undefined {
     if (!this.indices.length) return undefined;
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
@@ -284,7 +440,7 @@ export class WallBatch {
     geometry.setAttribute('aTrimCol', new T.Float32BufferAttribute(this.trimColors, 3));
     geometry.setAttribute('aGlow', new T.Float32BufferAttribute(this.glow, 1));
     geometry.setIndex(this.indices);
-    const mesh = new T.Mesh(geometry, createWallMaterial(useShader, useVectorAmbient));
+    const mesh = new T.Mesh(geometry, createWallMaterial(useShader, useVectorAmbient, legacyFilter));
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
