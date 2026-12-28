@@ -182,7 +182,7 @@ export function resolveTheme(pref: ThemePreference, chapterTheme: ThemeId): Them
 
 ### Settings modal (shared between Main Menu & Game Menu)
 - **Interface Theme**: full-width `Follow the Era (Default)` button (displaying the 5-era progression swatches) above a 5-column row of **miniature UI preview cards** (each rendering a tiny top bar, paper surface, rail/chips block, and circular seal icon—never raw color stripes).
-- **View**: `Day` / `Evening` (`白天` / `傍晚`) segmented toggle, for the light of the 3D picture only ([Phase B](campaign-3d-phase-b.md#b4a--readable-night)). [B3A](campaign-b3a-weather.md#one-choice-in-settings) proposes Overcast and Rain in this same control after visual and accessibility checks. Neither is available yet.
+- **View**: `Day` / `Evening` / `Overcast` (`白天` / `傍晚` / `阴天`) segmented toggle, for the light of the 3D picture only ([Phase B](campaign-3d-phase-b.md#b4a--readable-night)). [B3A](campaign-b3a-weather.md#one-choice-in-settings) will add Rain to this same control once it can be switched on over an open city.
 - **Historical Slogans**: `Show` / `Hide` segmented toggle.
 - **Advisor Guidance**: `Full guidance` / `Brief notes` segmented toggle.
 - **Language**: `简体中文` / `English` segmented toggle.
