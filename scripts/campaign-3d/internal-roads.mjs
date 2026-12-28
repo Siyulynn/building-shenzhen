@@ -16,11 +16,9 @@ const server = await createServer({
         code = code.replace(anchor, () => anchor + '\n' + extra);
       }
       // Expose the actual accepted shape and predicates, not a parallel approximation.
-      after('paving.push(shared);', 'if (!court) yards.set(rows[0].cell, {shared});');
-      after('paving.push(best);', 'yards.get(rows[0].cell).drive = best;');
       after('const reserved = [...paving, ...free.map(g => corners([-4, -1, 4, 1], 0, g))];',
-        'audit = { clearance, reservations: reserved.slice(), roads: [...streets.values()].flat() };');
-      return code + '\nexport const yards = new Map(); export let audit; export { cellsOfRuns, corners, overlap, touched, surface };';
+        'if (!contextOnly) audit = { yards: lanes, clearance, reservations: reserved.slice(), roads: [...streets.values()].flat() };');
+      return code + '\nexport let audit; export { cellsOfRuns, corners, overlap, touched, surface };';
     },
   }],
 });
@@ -32,7 +30,7 @@ try {
   for (const name of ['overview', 'station', 'loading-lanes', 'wide-1988', 'guanghua-1992']) {
     const { scene } = cases.find(f => f.name === name);
     const { state } = scene, grid = state.grid, { width, height } = grid;
-    const { yards, frontageLayout, cellsOfRuns, corners, overlap, touched, surface } = api;
+    const { frontageLayout, cellsOfRuns, corners, overlap, touched, surface } = api;
     const xy = c => [c % width, Math.floor(c / width)];
     const owners = new Map();
     for (const z of state.zones) for (const c of cellsOfRuns(z.runs, grid)) owners.set(c, owners.has(c) ? null : z);
@@ -45,8 +43,8 @@ try {
         for (let j = Math.max(y - 5, 0); j <= Math.min(y + 5, height - 1); j++) context.add(j * width + i);
     }
     const city = deriveLiveCity(scene, slice, [0, 0], [...context].sort((a, b) => a - b));
-    yards.clear();
-    frontageLayout(scene, slice, city);
+    const painted = frontageLayout(scene, slice, city).links;
+    const yards = api.audit?.yards ?? new Map();
     const industrial = new Set(city.plots.filter(p => p.builtUse === 'industrial' &&
       (p.stage === 'settled' || p.stage === 'extended')).map(p => p.cell));
     const busy = new Set([...city.plots.filter(p => p.stage === 'yard' || p.stage === 'frame'),
@@ -113,6 +111,9 @@ try {
       }
     }
     assert.equal(count.adjacent, links.length + Object.values(reasons).reduce((n, r) => n + r, 0));
+    // Compare the bounded renderer query with the independent full-window inventory.
+    assert.deepEqual(painted.map(l => l.cells), links.map(l =>
+      [l.from, l.to].map(([x, z]) => z * width + x)).sort((a, b) => a[0] - b[0]), date);
     // Optimistic upper bound if every clear link survives, even through a chain of yards.
     const reached = new Set(links.filter(l => l.drive).map(l => String(l.drive)));
     const initial = reached.size;

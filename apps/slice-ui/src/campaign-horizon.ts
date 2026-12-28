@@ -3,6 +3,7 @@ import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { XY } from './tools.js';
 import type { Scene } from './map.js';
+import { prepareLoadingTiles } from './campaign-aprons.js';
 import { ground, waterways } from './campaign-ground.js';
 import { crownsOf, landmarkMasses, massesOf, stand, type Crown, type Mass } from './campaign-distance.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
@@ -214,6 +215,7 @@ export class Horizon {
     for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
     for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
     for (const l of city.landmarks) this.named.set(l.id, l);
+    prepareLoadingTiles(scene, this.slice, city);
     this.paint(scene, city, wanted);
   }
 

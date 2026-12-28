@@ -3,10 +3,11 @@ import { planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { riverClearance } from './campaign-river.js';
 import { surface, type Height } from './campaign-relief.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
-import { onEntrance } from './entrances.js';
+import { deadEnds, onEntrance } from './entrances.js';
 import { landNow } from './land-now.js';
 import { corners, turn } from './landmark-sites.js';
-import type { LiveCity, LivePlot } from './live-city.js';
+import { loadingLinks, type LoadingLane, type InternalLink } from './campaign-internal-roads.js';
+import { deriveLiveCity, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { overlap, placeDirectory, touched, type Place } from './places.js';
@@ -69,7 +70,7 @@ export function doorstep(p: LivePlot, streets: Shape[], clear: (shape: Pair[]) =
 /** Planned courts face inwards. Shed rows face south, with a shared lane
  * along the side that leaves the most room beside the shifted row. */
 export function sharedPaving(plots: LivePlot[], centre: Pair, clear: (shape: Pair[]) => boolean,
-  streets: Shape[] = [], approachClear = clear): Pick<Layout, 'doors' | 'paving' | 'gates'> {
+  streets: Shape[] = [], approachClear = clear): Pick<Layout, 'doors' | 'paving' | 'gates'> & { lane?: LoadingLane } {
   const [x, z] = centre, doors = new Set<LivePlot>(), paving: Pair[][] = [];
   const gates: Pair[] = [];
   const rows = plots.filter(complete);
@@ -100,6 +101,7 @@ export function sharedPaving(plots: LivePlot[], centre: Pair, clear: (shape: Pai
     : corners([lane - 2.5, Math.min(...joins) - 2.5, lane + 2.5, Math.max(...joins) + 2.5], 0, [0, 0]);
   if (!clear(shared)) return { doors: new Set<LivePlot>(), paving: [], gates };
   paving.push(shared);
+  const loading: LoadingLane = { cell: rows[0]!.cell, shared };
   // Only the outward drive may leave this cell. Try the shorter clear
   // approach first, retaining just the loading yard if neither end reaches.
   if (!court && streets.length) {
@@ -115,6 +117,7 @@ export function sharedPaving(plots: LivePlot[], centre: Pair, clear: (shape: Pai
     }
     if (best) {
       paving.push(best);
+      loading.drive = best;
       // Keep the entrance off the verge and clear of the turning area.
       if (shortest >= 9) {
         const south = best[0]![1] > Math.min(...joins);
@@ -124,7 +127,7 @@ export function sharedPaving(plots: LivePlot[], centre: Pair, clear: (shape: Pai
       }
     }
   }
-  return { doors, paving, gates };
+  return court ? { doors, paving, gates } : { doors, paving, gates, lane: loading };
 }
 
 type LandmarkFront = Pick<Place, 'kind' | 'placement' | 'stage' | 'outline' | 'yaw' | 'target'>;
@@ -262,6 +265,7 @@ export function industrialDetails([x, z]: Pair, reserved: Shape[], clear: (shape
 }
 
 type Layout = {
+  links: InternalLink[];
   doors: Set<LivePlot>;
   paving: Pair[][];
   gates: Pair[];
@@ -281,8 +285,112 @@ export function frontageLayout(scene: Scene, slice: Slice, city: LiveCity) {
   return layout;
 }
 
-/** World metres only. Neither the approaches nor the yards confer road access. */
-function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
+// Compute on the live layout when both ends and their clearance context are present.
+// A cut at a board or tile edge instead needs one bounded neighbourhood for both ends.
+const connections = new WeakMap<Scene['state'], { slice: Slice; pairs: Map<number, InternalLink | null> }>();
+
+function pairCache(scene: Scene, slice: Slice) {
+  let index = connections.get(scene.state);
+  if (index?.slice !== slice) {
+    index = { slice, pairs: new Map() };
+    connections.set(scene.state, index);
+  }
+  return index.pairs;
+}
+
+// Prime all arriving tiles together instead of rebuilding their overlapping surroundings per tile.
+export function prepareLoadingTiles(scene: Scene, slice: Slice, city: LiveCity) {
+  const sheds = new Set<number>();
+  for (const p of city.plots) if (p.sheds && complete(p)) sheds.add(p.cell);
+  if (!sheds.size) return;
+  const { width, height } = scene.state.grid, visible = new Set(city.cells);
+  const pairs = pairCache(scene, slice), edge = new Set<number>();
+  for (const c of sheds) for (const a of [c - width, c]) {
+    if (pairs.has(a) || a < 0 || a + width >= height * width) continue;
+    const other = c === a ? a + width : a;
+    if (visible.has(other) && !sheds.has(other)) pairs.set(a, null);
+    else edge.add(a);
+  }
+  if (edge.size) resolveEdges(scene, slice, pairs, [...edge]);
+}
+
+function resolveEdges(scene: Scene, slice: Slice, pairs: Map<number, InternalLink | null>, edge: number[]) {
+  const { width, height } = scene.state.grid;
+  // Only adjacent lots can reach the strip (longest drive 85 m). Keep two
+  // further cells for their roads and walls. Only road ends can need an entrance.
+  const context = new Set<number>(), near = new Set<number>(), adjacent = new Set<number>();
+  const ends = deadEnds(scene, slice, scene.roads);
+  for (const a of edge) {
+    const x = a % width, z = Math.floor(a / width);
+    let inset = 3;
+    for (const c of ends.keys()) {
+      const dz = Math.floor(c / width) - z;
+      if (dz >= -2 && dz <= 3 && Math.abs(c % width - x) <= 2) { inset = 5; break; }
+    }
+    for (let j = Math.max(0, z - inset); j <= Math.min(height - 1, z + 1 + inset); j++) {
+      for (let i = Math.max(0, x - inset); i <= Math.min(width - 1, x + inset); i++) {
+        const c = j * width + i;
+        context.add(c);
+        // Include larger landmark forecourts and schools from the second ring.
+        if (Math.abs(i - x) <= 2 && j >= z - 2 && j <= z + 3) near.add(c);
+        if (Math.abs(i - x) <= 1 && j >= z - 1 && j <= z + 2) adjacent.add(c);
+      }
+    }
+  }
+  const sample = deriveLiveCity(scene, slice, [0, 0], [...context].sort((a, b) => a - b));
+  const resolved = deriveLayout(scene, slice, { ...sample, halo: sample, cells: [...near],
+    plots: sample.plots.filter(p => adjacent.has(p.cell)) }, true).links;
+  for (const a of edge) pairs.set(a, resolved.find(l => l.cells[0] === a) ?? null);
+}
+
+function linksFor(scene: Scene, slice: Slice, city: LiveCity, lanes: Map<number, LoadingLane>,
+  clear: (shape: Pair[]) => boolean): InternalLink[] {
+  if (!lanes.size) return [];
+  const { width, height } = scene.state.grid;
+  const known = new Set(city.cells);
+  const halo = city.halo && new Set(city.halo.cells);
+  const shedCells = city.halo && new Set(city.halo.plots.filter(p => p.sheds && complete(p)).map(p => p.cell));
+  const pairs = pairCache(scene, slice), requested = new Set<number>();
+  for (const c of lanes.keys()) for (const a of [c - width, c]) {
+    const b = a + width, mate = c === a ? b : a;
+    if (a < 0 || b >= width * height || (known.has(mate) && !lanes.has(mate))) continue;
+    if (halo?.has(mate) && !shedCells?.has(mate)) continue;
+    const north = lanes.get(a), south = lanes.get(b);
+    if (north && south && north.shared[2]![0] !== south.shared[1]![0]) continue;
+    requested.add(a);
+  }
+  // On the live board the halo already supplies walls and street shoulders. A lane on
+  // the far side of a shed is at least 94 m from the opposite neighbour, beyond even
+  // an 85 m landmark drive. Only a potential village entrance needs the larger inset.
+  let ends: Map<number, number> | undefined;
+  function covered(a: number) {
+    const lane = lanes.get(a);
+    if (!halo || !lane || !lanes.has(a + width)) return false;
+    const x = a % width, side = lane.shared[0]![0] < x * 100 ? -1 : 1;
+    if (x + side < 0 || x + side >= width) return false;
+    for (const c of [a - width, a, a + width, a + 2 * width])
+      if (!known.has(c) || !known.has(c + side)) return false;
+    ends ??= deadEnds(scene, slice, scene.roads);
+    for (const c of ends.keys()) {
+      const dz = Math.floor(c / width) - Math.floor(a / width);
+      if (dz >= -2 && dz <= 3 && Math.abs(c % width - x) <= 2
+        && ![3, -3, 3 * width, -3 * width].every(d => known.has(c + d))) return false;
+    }
+    return true;
+  }
+  const interior: number[] = [], edge: number[] = [];
+  for (const a of requested) if (!pairs.has(a)) (covered(a) ? interior : edge).push(a);
+  if (interior.length) {
+    const resolved = loadingLinks(scene, lanes, clear, city.plots);
+    for (const a of interior) pairs.set(a, resolved.find(l => l.cells[0] === a) ?? null);
+  }
+  if (edge.length) resolveEdges(scene, slice, pairs, edge);
+  return [...requested].sort((a, b) => a - b).flatMap(a => pairs.get(a) ?? []);
+}
+
+/** A context query stops before optional props and never requests more neighbours. */
+function deriveLayout(scene: Scene, slice: Slice, city: LiveCity, contextOnly = false): Layout {
+  const lanes = new Map<number, LoadingLane>();
   const entries = city.plots.filter(complete);
   const doors = new Set<LivePlot>(), paving: Pair[][] = [];
   const gates: Pair[] = [], shelters: Pair[] = [], benches: Pair[] = [];
@@ -297,7 +405,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
   const landmarks = places.filter(p => hasForecourt(p) && live.has(p.cell));
   const schools = state.structures.filter(s => s.kind === 'facility' && s.facility === 'school' && live.has(s.cell));
   if (!entries.length && !landmarks.length && !schools.length) {
-    return { doors, paving, gates, shelters, benches, yardDetails, shadeTrees };
+    return { doors, paving, gates, shelters, benches, yardDetails, shadeTrees, links: [] };
   }
   const structures = new Set(scene.structures.filter(s => !s.hosted).map(s => s.cell));
   const blocked = new Set([...railwayCells(slice.startNetwork), ...scene.bridges,
@@ -395,6 +503,7 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
       groups.delete(p.cell);
       const centre: Pair = [(p.cell % width) * SHENZHEN.cell_m, Math.floor(p.cell / width) * SHENZHEN.cell_m];
       const paths = sharedPaving(group, centre, clear, nearby, shape => clearance(shape));
+      if (paths.lane) lanes.set(p.cell, paths.lane);
       if (paths.doors.size) compounds.push({ centre, clear, industrial: !!p.sheds, full: paths.doors.size === 4 });
       paving.push(...paths.paving);
       gates.push(...paths.gates.filter(g => touched(corners([-4, -1, 4, 1], 0, g), width, height).every(c => live.has(c))));
@@ -419,6 +528,16 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
     return !paving.some(path => within(path, x + offset, z, 1) && overlap(path, post));
   }));
   const reserved = [...paving, ...free.map(g => corners([-4, -1, 4, 1], 0, g))];
+  const clearLink = (shape: Pair[]) => clearance(shape)
+    && !touched(shape, width, height).some(c => neighbours.some(n => streets.get(c + n)?.some(r => overlap(shape, r))))
+    && !reserved.some(r => overlap(shape, r));
+  if (contextOnly) return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees,
+    links: loadingLinks(scene, lanes, clearLink, city.plots) };
+  const links = linksFor(scene, slice, city, lanes, clearLink);
+  for (const link of links) {
+    paving.push(...link.paving);
+    reserved.push(...link.paving);
+  }
   for (const { origin, yaw, half, depth, cell } of commercialFronts) {
     const nearbyStreets = neighbours.flatMap(n => streets.get(cell + n) ?? []);
     const nearbyReserved = [
@@ -444,5 +563,5 @@ function deriveLayout(scene: Scene, slice: Slice, city: LiveCity): Layout {
       if (full) benches.push(...courtBenches(centre, nearby, clear));
     }
   }
-  return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees };
+  return { doors, paving, gates: free, shelters, benches, yardDetails, shadeTrees, links };
 }

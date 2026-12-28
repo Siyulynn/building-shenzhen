@@ -1,6 +1,6 @@
 # Campaign 3D · Phase B roadmap
 
-**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1, B2 and B4A are built. What is left below is optional. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. [Part 3.5](campaign-internal-roads-plan.md) and rain wait, and either can be dropped. Merging into main is a separate release decision.
+**Status, 2026-12-27.** Phase A brought Parts 7A and 7B into the streets branch, A.1 corrected geometry and measurement, and B1, B2 and B4A are built. What is left below is optional. The user chose this order on 2026-12-27: buildings, then trees and lamps, then night. The [Part 3.5 pilot](campaign-internal-roads-plan.md) now paints straight industrial joins. All further paths and rain wait. Merging into main is a separate release decision.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -12,14 +12,14 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | B1 (built) | Old-town and village facelift, roof definition, varied rooftops, works stages | Keep restrained colours, existing silhouettes and clearances. No date branching, no sim changes. |
 | B2 (built) | Trees, street lamps and civic detail | Share lamp coordinates with B4A. |
 | B4A (built) | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
-| Later, optional: 3.5A, 3.5B | Link loading lanes inside industrial zones, then court walks and commercial service access | Count the real pairs first (plan step 0). Too few, and the part is dropped. |
+| 3.5A (pilot) | Paint straight 5 m joins between aligned loading lanes | No bends, housing, shop access or road mechanics. Review the [measured coverage](campaign-internal-roads-plan.md) before expanding. |
 | Later, optional: B3A | Surface classification, overcast and rain | Verify idle behaviour, material masks and Planning contrast. |
 | Later, optional: B3B / B4B | Weather motion, water glints, landmark lighting and headlights | Benchmark each effect independently before combining. |
 | B5 | Camera and tooling studies | Separate approval and profiling for each feature. |
 
 All work reads the existing campaign. Preserve simulation, saves, RNG, drift, picking, active drafts and inspector behaviour. Keep cached shadows and the static path's idle behaviour. Localize new controls in English and Simplified Chinese, leave place names bilingual, and keep existing user settings usable. Retain a development switch for comparing each new treatment with the last accepted baseline.
 
-## A.1 and internal circulation (3.5 is optional, after B4A)
+## A.1 and the industrial pilot after B4A
 
 At a round end the carriageway and shoulder reach the diameter. Road markings stop short. At a junction the rendered slab and directional arm widths determine which pedestrian poses and shadows are hidden. Maintain free passage on the open side of a T. The Luohu railway kit owns the crossing rails, with its central truss and side approaches aligned to the train path. Preserve the separate footbridge. Test both sides of the viaduct opening.
 

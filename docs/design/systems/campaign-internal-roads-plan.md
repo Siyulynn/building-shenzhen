@@ -1,6 +1,6 @@
 # Part 3.5 · Internal circulation implementation plan
 
-**Step 0 complete. No paths added.** **Optional, after night (user, 2026-12-27).** Follow the [circulation contract](campaign-internal-roads.md) and [Phase B dependencies](campaign-3d-phase-b.md). Deliver the smallest useful industrial connection before extending coverage. Keep one reviewable commit per step. No edits to sim-core, saves, road routing, fiscal rules or historical claims.
+**Step 0 complete. 3.5A built for straight industrial loading lanes only.** Follow the [circulation contract](campaign-internal-roads.md) and [Phase B dependencies](campaign-3d-phase-b.md). Deliver the smallest useful industrial connection before extending coverage. Keep one reviewable commit per step. No edits to sim-core, saves, road routing, fiscal rules or historical claims.
 
 ## 0. Inventory and control views
 
@@ -39,6 +39,10 @@ python -X utf8 scripts/campaign-3d/run.py circulation-step0 --visual-only --only
 All five [cameras](../../../scripts/campaign-3d/fixtures.js) rendered in City and Planning on the post-A.1 correction worktree based on `5bae12d` with the concurrent lighting and refit edits. Chrome 159.0.8154.113, ANGLE Vulkan SwiftShader, golden-afternoon, 1280 × 720, DPR 1, seed 1, reduced motion. Both local manifests under `build/campaign-3d/circulation-step0/` record input hashes and dirty paths. SHA-256 of the compact, key-sorted JSON `config.inputs` is `1f8b5ea335f9554241b91f89138f14b415252d1bee2e67ef328fdabde77c42aa`. New fixtures change the runner hash. Recapture on the clean pilot base before paired cost and pixel comparisons. These are visual controls only.
 
 ## 3.5A · Industrial pilot
+
+**Pilot implementation.** [Part 3 paving](../../../apps/slice-ui/src/campaign-aprons.ts) exposes each accepted shed spine and preserves its optional driveway. [The resolver](../../../apps/slice-ui/src/campaign-internal-roads.ts) checks a single north–south continuation per boundary. It never fills empty cells or grants road access. Both enclosed yards and yards with a single outlet qualify. A pair with two street drives does not. Local layout work is reused where it covers both mouths and surrounding exclusions. A cut queries a bounded area for entrances, neighbouring walls and reservations, with no props or additional visible buildings. The state and slice cache stores both accepted and rejected boundary decisions. Each receiving canvas clips the complete strip. This uses the normal ground fill and reserves the strip before optional details, trees and street lamps. The independent full-window audit checks the bounded results at all five checkpoints.
+
+The steps below describe the broader design. One possible link per lane end makes arbitration unnecessary for this pilot. Future paths still require a separate decision.
 
 ### A1. Expose the ends of existing lanes
 
