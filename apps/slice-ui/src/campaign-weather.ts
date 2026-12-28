@@ -28,8 +28,8 @@ export const WET: Readonly<Record<SurfaceRole, WetLook>> = {
   [SurfaceRole.Water]: DRY,
   [SurfaceRole.Road]: { dim: .58, sheen: .13, broken: .75, rough: .55 },
   [SurfaceRole.Paving]: { dim: .7, sheen: .08, broken: .9, rough: .7 },
-  [SurfaceRole.Earth]: { dim: .7, sheen: 0, broken: 0, rough: 1 },
-  [SurfaceRole.Vegetation]: { dim: .9, sheen: 0, broken: 0, rough: 1 },
+  [SurfaceRole.Earth]: { dim: .78, sheen: 0, broken: 0, rough: 1 },
+  [SurfaceRole.Vegetation]: { dim: .85, sheen: 0, broken: 0, rough: 1 },
   [SurfaceRole.Flooded]: { dim: .92, sheen: .06, broken: .4, rough: .8 },
   [SurfaceRole.Roof]: { dim: .8, sheen: .06, broken: .5, rough: .75 },
 };

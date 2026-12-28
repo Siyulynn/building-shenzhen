@@ -130,7 +130,7 @@ python scripts/campaign-3d/run.py roles-parent --hardware --presentation city --
 python scripts/campaign-3d/run.py roles-tour --hardware --tour --strict --surfaces
 ```
 
-The optional probe records board texel counts, Kit instance counts, resident horizon slot counts and their texels under `surfaces` per fixture. A capture also writes a palette PNG ending in `-roles.png`. Pixel indices are the [surface IDs](../../docs/design/systems/campaign-ground-surfaces.md), increasing z downwards at 4 m per pixel. Dark is unknown, cream is paving. Live roads and roofs appear in instance counts only. These maps exclude the rendered image comparison. The tour checks warm writes, slot addresses and the returned board bytes. Counts and exports run outside timed frames. No role texture is uploaded.
+The optional probe records board texel counts, Kit instance counts, resident horizon slot counts and their texels under `surfaces` per fixture. A capture also writes a palette PNG ending in `-roles.png`. Pixel indices are the [surface IDs](../../docs/design/systems/campaign-ground-surfaces.md), increasing z downwards at 4 m per pixel. Dark is unknown, blue water, cream paving, brown earth, green vegetation and turquoise flooded fields. Live roads and roofs appear in instance counts only. These maps exclude the rendered image comparison. The tour checks warm writes, slot addresses and the returned board bytes. With `--surfaces`, both paths also replay every resident slot and the board without colour and reject any differing texel or missing slot. `replayCheckMs` includes the comparisons and layout work. Counts, replay and exports run outside timed frames. No role texture is uploaded.
 
 ## Weather checks
 

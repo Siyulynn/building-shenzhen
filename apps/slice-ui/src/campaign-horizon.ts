@@ -1,5 +1,5 @@
 import type { SurfaceConsumer } from './campaign-surface-view.js';
-import { createSurfaceGrid, surfaceWriter, SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
+import { fillSurface, createSurfaceGrid, surfaceWriter, SurfaceRole, type SurfaceWriter } from './campaign-surfaces.js';
 import * as T from 'three';
 import { landCoverAt, type Slice } from '@sz/sim-core';
 import { cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
@@ -163,7 +163,7 @@ export class Horizon {
   private canvas: HTMLCanvasElement | undefined;
   private land = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial());
   private city = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
-  private painted = new Map<string, string>();
+  private painted = new Map<string, XY>();
   private masses = new Map<number, Mass[]>();
   private crowns = new Map<number, Crown[]>();
   private named = new Map<string, LiveCity['landmarks'][number]>();
@@ -219,22 +219,35 @@ export class Horizon {
     const wanted = new Map<string, XY>();
     for (const [x, z] of cells) {
       const t: XY = [Math.floor(x / TILE), Math.floor(z / TILE)], slot = `${slotOf(t[0])},${slotOf(t[1])}`;
-      if (this.painted.get(slot) !== String(t)) wanted.set(slot, t);
+      const old = this.painted.get(slot);
+      if (!old || old[0] !== t[0] || old[1] !== t[1]) wanted.set(slot, t);
     }
     if (!wanted.size) return;
+    this.bake(scene, wanted);
+  }
+
+  /** Rebuild resident roles without touching colour, caches, meshes or GPU resources. */
+  replaySurfaces(scene: Scene, tile: SurfaceConsumer['tile']) {
+    if (scene.state !== this.state || !this.painted.size) return;
+    this.bake(scene, this.painted, tile);
+  }
+
+  private bake(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
     const squares = new Set<number>();
     for (const [a, b] of wanted.values()) for (let z = Math.max(0, b * TILE); z < Math.min(H, (b + 1) * TILE); z++)
       for (let x = Math.max(0, a * TILE); x < Math.min(W, (a + 1) * TILE); x++) squares.add(z * W + x);
     const city = deriveLiveCity(scene, this.slice, [0, 0], [...squares].sort((a, b) => a - b));
-    for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
-    for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
-    for (const l of city.landmarks) this.named.set(l.id, l);
+    if (!replay) {
+      for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
+      for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
+      for (const l of city.landmarks) this.named.set(l.id, l);
+    }
     prepareLoadingTiles(scene, this.slice, city);
-    this.paint(scene, city, wanted);
+    this.paint(scene, city, wanted, replay);
   }
 
-  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>) {
-    if (!this.canvas) {
+  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
+    if (!replay && !this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.width = this.canvas.height = SLOTS * tilePixels;
       const map = new T.CanvasTexture(this.canvas);
@@ -246,7 +259,7 @@ export class Horizon {
       this.land.material.map = map;
       this.land.material.needsUpdate = true;
     }
-    const ctx = this.canvas.getContext('2d', { willReadFrequently: true })!, { slice } = this, cover = slice.tick.landcover;
+    const ctx = replay ? undefined : this.canvas!.getContext('2d', { willReadFrequently: true })!, { slice } = this, cover = slice.tick.landcover;
     const opening = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)), roads = new Set([...opening, ...scene.roads]);
     const { pieces } = centrelines(scene, slice, roads, city.cells.filter(c => roads.has(c)));
     const tileOf = (c: number) => `${Math.floor(c % W / TILE)},${Math.floor(Math.floor(c / W) / TILE)}`;
@@ -260,26 +273,31 @@ export class Horizon {
     for (const [slot, t] of wanted) {
       const name = String(t), here = cellsBy.get(name) ?? [];
       const left = t[0] * TILE * size - 50, top = t[1] * TILE * size - 50, w = TILE * size;
-      ctx.save();
-      ctx.translate(slotOf(t[0]) * tilePixels, slotOf(t[1]) * tilePixels);
-      ctx.beginPath();
-      ctx.rect(0, 0, tilePixels, tilePixels);
-      ctx.clip();
-      ctx.scale(SCALE, SCALE);
-      ctx.translate(-left, -top);
+      if (ctx) {
+        ctx.save();
+        ctx.translate(slotOf(t[0]) * tilePixels, slotOf(t[1]) * tilePixels);
+        ctx.beginPath();
+        ctx.rect(0, 0, tilePixels, tilePixels);
+        ctx.clip();
+        ctx.scale(SCALE, SCALE);
+        ctx.translate(-left, -top);
+      }
       const blank = (c: number) => !!cover && !landCoverAt(cover, c), known = here.some(c => !blank(c));
-      const grid = this.surfaces && createSurfaceGrid(left, top, w, w);
+      const grid = (replay || this.surfaces) && createSurfaceGrid(left, top, w, w);
       const writer = grid && surfaceWriter(grid);
       if (known) ground(ctx, scene, slice, { ...city, cells: here, plots: plotsBy.get(name) ?? [], houses: housesBy.get(name) ?? [] }, left, top, w, w, SCALE, writer);
       if (here.length < TILE * TILE || here.some(blank)) {
         // No record, or off the map: scrub and open water by the modern relief, in whole pixels so nothing shows between.
-        const step = 20, layer = document.createElement('canvas');
-        layer.width = layer.height = Math.round(w / step);
-        const brush = layer.getContext('2d')!, img = brush.createImageData(layer.width, layer.height);
-        const px = img.data;
+        const step = 20, layer = ctx && document.createElement('canvas');
+        if (layer) layer.width = layer.height = Math.round(w / step);
+        const brush = layer?.getContext('2d'), img = brush?.createImageData(layer!.width, layer!.height);
         for (let v = 0; v < TILE; v++) for (let u = 0; u < TILE; u++) {
           const x = t[0] * TILE + u, z = t[1] * TILE + v;
           if (x >= 0 && z >= 0 && x < W && z < H && !blank(z * W + x)) continue;
+          if (writer) fillSurface(writer, seaOrLake(x, z) ? SurfaceRole.Water : SurfaceRole.Vegetation,
+            x * size - 50, z * size - 50, size, size);
+          if (!img || !layer) continue;
+          const px = img.data;
           for (let j = -50; j < 50; j += step) for (let i = -50; i < 50; i += step) {
             const ix = Math.floor((x * size + i - left) / step), iz = Math.floor((z * size + j - top) / step);
             if (ix < 0 || iz < 0 || ix >= layer.width || iz >= layer.height) continue;
@@ -291,34 +309,38 @@ export class Horizon {
             px[k + 3] = 255;
           }
         }
-        brush.putImageData(img, 0, 0);
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(layer, left, top, w, w);
-        ctx.restore();
-        waterways(ctx, scene, slice, left, top, w, w);
+        if (ctx && brush && img && layer) {
+          brush.putImageData(img, 0, 0);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(layer, left, top, w, w);
+          ctx.restore();
+        }
+        waterways(ctx, scene, slice, left, top, w, w, writer);
       }
       const lines = (roadsBy.get(name) ?? []).map(p => {
-        const path = new Path2D(), dirt = opening.has(p.cell);
+        const path = ctx && new Path2D(), dirt = opening.has(p.cell);
         const strokes: Pair[][] | undefined = writer && [];
         for (const line of p.lines) {
           const points: Pair[] | undefined = strokes && [];
           sampleLine(line).forEach((q, i) => {
             const at = planToWorld(q, size);
             points?.push(at);
-            if (i) path.lineTo(...at); else path.moveTo(...at);
+            if (i) path?.lineTo(...at); else path?.moveTo(...at);
           });
           if (points) strokes?.push(points);
         }
         return { path, strokes, dirt, wide: PAVEMENT[p.kind] ?? PAVEMENT.street!, bridge: scene.bridges.has(p.cell), track: p.kind === 'track' };
       });
+      if (writer) paintDistantRoads(writer, lines);
+      if (replay && grid) replay(grid, slotOf(t[0]), slotOf(t[1]));
+      if (!ctx) continue;
       ctx.lineCap = ctx.lineJoin = 'round';
       const draw = (color: string, width: number, path: Path2D) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke(path); };
-      for (const l of lines) draw(l.bridge ? '#ded6bc' : '#aa9779', l.wide + 6, l.path);
-      for (const l of lines) draw(l.dirt ? '#97724e' : '#495354', l.wide, l.path);
-      if (writer) paintDistantRoads(writer, lines);
+      for (const l of lines) draw(l.bridge ? '#ded6bc' : '#aa9779', l.wide + 6, l.path!);
+      for (const l of lines) draw(l.dirt ? '#97724e' : '#495354', l.wide, l.path!);
       ctx.lineCap = 'butt';
-      for (const l of lines) if (!l.track) draw(l.dirt ? '#ffce77' : '#fff6d6', 1.6, l.path);
+      for (const l of lines) if (!l.track) draw(l.dirt ? '#ffce77' : '#fff6d6', 1.6, l.path!);
       // Shadows are part of the ground here: nothing beyond the board casts one. Batch by quantized width.
       const shadows = new Map<number, Path2D>(), crowns = new Path2D();
       const shadowBucket = (wKey: number) => {
@@ -348,9 +370,9 @@ export class Horizon {
       ctx.fill(crowns);
       ctx.restore();
       if (grid) this.surfaces?.tile(grid, slotOf(t[0]), slotOf(t[1]));
-      this.painted.set(slot, name);
+      this.painted.set(slot, t);
     }
-    this.land.material.map!.needsUpdate = true;
+    if (ctx) this.land.material.map!.needsUpdate = true;
   }
 
   /** The ground mesh. Returns the triangles it takes. */

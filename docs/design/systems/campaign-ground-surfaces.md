@@ -1,17 +1,34 @@
 # Campaign ground surfaces · shared renderer contract
 
-**Shared foundation implemented, pilot coverage only.** This document owns the surface roles and their transfer to the renderer. [C1](campaign-c1-neighbourhoods.md) owns new occupied ground and path decisions. [B3A](campaign-b3a-weather.md) owns weather, texture upload and material response. [C2](campaign-c2-architecture.md) owns dry architectural appearance. All three can be tested independently on the [inspection baseline](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade) at `ab902b0`. Nothing here adds a simulated land cover, road, season, trip, charge or save field.
+**Legacy board and horizon producers implemented. Weather remains opt-in development work.** This document owns the surface roles and their transfer to the renderer. [C1](campaign-c1-neighbourhoods.md) owns new occupied ground and path decisions. [B3A](campaign-b3a-weather.md) owns weather, texture upload and material response. [C2](campaign-c2-architecture.md) owns dry architectural appearance. All three can be tested independently on the [inspection baseline](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade) at `ab902b0`. Nothing here adds a simulated land cover, road, season, trip, charge or save field.
 
 ## Parallel development baseline
 
-Start all three branches at the shared foundation on `fix/campaign-night-and-refits`. The earlier inspection revision above is the dry comparison point. No production view requests roles. No weather shader, texture upload or ambient change ships here.
+The three branches share foundation `3848bee` on `fix/campaign-night-and-refits`. The earlier inspection revision above is the dry comparison point. No production view requests roles. No weather shader, texture upload or ambient change ships here.
 
 - **C1** should append accepted hard paths to the existing resolved paving once. [paintFrontage](../../../apps/slice-ui/src/campaign-ground.ts) emits the same polygons on the board and horizon, including shared industrial yards and 3.5A links. Pass an undefined context for paving-only replay. Use the existing optional `ground` writer for additional physical finishes in paint order.
 - **C2** can vary architecture independently. Preserve optional trailing Kit roles and leave unsupported parts at zero. The tagged samples include Luohu roof slabs. A tag describes an instance's upper finish. Side rejection remains the weather shader's responsibility.
-- **B3A** can implement [SurfaceConsumer](../../../apps/slice-ui/src/campaign-surface-view.ts) as the final argument to `createLiveView`. The board and model callbacks replace prior receivers. The horizon callback attaches once, then reset clears the atlas on state replacement and tile replaces a complete slot including zeroes. Release owned resources on dispose. The optional `daylight` call gives a consumer the light in use, before the first receiver and on every change. Use [surfaceRoleStrip and paintSurfaceSeam](../../../apps/slice-ui/src/campaign-surfaces.ts) for all-role testing. Pre-enable the consumer in development until lazy first-Rain replay exists.
-- **Integration** still owns remaining legacy cover, water and override order, complete role-only replay, and enabling the consumer on demand. Distant road shoulders and carriageways use sampled colour paths. Live roads use geometry tags. The current maps deliberately contain extensive Unknown areas and cannot approve Rain. Use [the diagnostic runner](../../../scripts/campaign-3d/README.md#surface-diagnostics) to quantify coverage.
+- **B3A** can implement [SurfaceConsumer](../../../apps/slice-ui/src/campaign-surface-view.ts) as the final argument to `createLiveView`. The board and model callbacks replace prior receivers. The horizon callback attaches once, then reset clears the atlas on state replacement and tile replaces a complete slot including zeroes. Release owned resources on dispose. The optional `daylight` call gives a consumer the light in use, before the first receiver and on every change. Use [surfaceRoleStrip and paintSurfaceSeam](../../../apps/slice-ui/src/campaign-surfaces.ts) for all-role testing. Use the replay entry points below for a previously dry board.
+- **Integration** still owns enabling the consumer on demand and checking the combined C1 and B3A result. Distant road shoulders and carriageways use sampled colour paths. Live roads use geometry tags. Use [the diagnostic runner](../../../scripts/campaign-3d/README.md#surface-diagnostics) to quantify coverage.
 
-### Foundation verification
+### Legacy producer and first Rain
+
+Call `replayGround(scene, slice, board.city)` for a fresh board grid. Call `horizon.replaySurfaces(scene, (grid, x, z) => consumer.tile(grid, x, z))` once for a matching resident horizon. The latter skips a stale generation. The consumer must clear obsolete slots on state replacement. Both calls are synchronous and canvas-free. Neither creates geometry attributes on an already dry model. Arrange geometry tags when the model is built or rebuild it once on first use. Keep the existing writer on subsequent active bakes and cache valid results. Never replay on a weather animation frame.
+
+The producer applies these visual conventions.
+
+- Crop interiors follow the existing damp-field decision. Dry outlines and bunds overwrite the filled quads at the widths the painter uses at that scale. A lowland crop keeps its field ID until idle or surrounding city weight reaches half. Scrub and urban grass are Vegetation. Cleared fields, reclaimed ground, formation, transport yards, town and village soil are Earth.
+- Pond and open water use the same four neighbouring tones, ripple and warp as the wash at 4 m centres. A bank replaces the underlying finish where its paint opacity reaches half. Outer grass is Vegetation, exposed soil is Earth and inner shallows stay Water. Tidal flats remain matte. The traced river overlays these finishes in its original band order. A raised deck masks glints while the channel stays wet below it.
+- The middle yard ring represents compacted ground. Feathering, crop highlights, garden texture, court lines and shadows never select a material. Market and park clips apply at world texel centres. Gated entrances, civic slabs and hard courts are Paving. Trodden lanes and park walks are Earth. Ditches follow the existing wet or dry decision. Unrecorded sea and land follow relief, then waterways and distant roads take their usual precedence.
+- Future ground work must support an absent colour context. `fillSurface` accepts a world rectangle. `clipSurfaceWriter` intersects predicates on a grid-backed writer. A sampler may miss a feature narrower than 4 m. Do not widen a feature for wetness.
+
+### Legacy producer verification
+
+On the same Windows AMD D3D11 runner, the nine fresh Day views below matched the foundation with collection off and on. Six Evening views matched in both presentations, with identical ground ID maps between City and Planning. Picks, calls, triangle counts, GPU program and renderer memory counters matched on first and warm frames. The loading pair retained 6,232 hard paving texels. The wide Luohu board had 27,080 water and 2,838 hard paving texels. The 13-stop strict tour passed with zero Unknown ground samples on resident boards and tiles. This measures coverage. It cannot establish the accuracy of every material boundary.
+
+The runner compared every role byte against replay after the timed frames. At the wide 1988 stop, replay and comparison took 325 ms with 28 resident tiles on initial capture and 555 ms with 55 after sweeping. Board-only tour stops took 30–66 ms. These single samples include layout and verification overhead. Profile the actual first wet switch, cache results, and avoid blocking a frame for all previously visited slots. No upload or wet shading was timed. SwiftShader matched the earlier loading-pair and crossing controls in both presentations with switching enabled. The software overview timing gap is unchanged in scope.
+
+### Foundation verification (3848bee)
 
 - Windows ANGLE D3D11 on AMD Radeon, 1280 × 720, City, fresh state, ambient off. Compared `8fcbcbc` with collection disabled and enabled for village, station, Dongmen arcades 1992, Luohu 1988, Shangbu 1987, loading pair, shared courts, wide 1988 and crossing. Zero changed RGB pixels. Picks, calls, triangles, programs and renderer memory counters matched on first draw and seven warm frames per case. Counters count resources, not bytes. The tagged attributes do cost extra bytes when enabled.
 - With collection enabled, first draws ranged from 452 to 1,810 ms and warm medians from 6.4 to 16.2 ms. These are single-run observations. The strict 13-stop hardware tour passed with zero return-pixel differences, matching board bytes on return, stable resource counts and no budget misses.
@@ -57,6 +74,8 @@ interface SurfaceGrid {
   readonly data: Uint8Array    // row-major, increasing world z
 }
 interface SurfaceWriter {
+  clip?(allows: (x: number, z: number) => boolean): SurfaceWriter
+  rect?(role: SurfaceRole, x: number, z: number, w: number, h: number): void
   polygon(role: SurfaceRole, ring: readonly Pair[]): void
   stroke(role: SurfaceRole, points: readonly Pair[], widthM: number,
          cap: 'round' | 'butt'): void

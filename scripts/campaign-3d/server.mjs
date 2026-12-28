@@ -89,7 +89,12 @@ const server = await createServer({
         ['world.add(visible.model);', 'modelAndLife'],
       ]) code = inject(code, anchor, anchor + ' mark("' + phase + '");');
       code = inject(code, "const land = new T.Group().add(terrain(scene, slice, city, surfaces));",
-        `rebuild.terrain = true;\n        const land = new T.Group().add(terrain(scene, slice, city, surfaces));`);
+        `rebuild.terrain = true;
+        if (surfaces) surfaces.replay = (ground, tile) => {
+          horizon.replaySurfaces(scene, tile);
+          return ground(scene, slice, city);
+        };
+        const land = new T.Group().add(terrain(scene, slice, city, surfaces));`);
       code = inject(code, 'visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, !!surfaces) };',
         `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, !!surfaces) };`);
       code = inject(code, 'renderer.shadowMap.needsUpdate = true;',
