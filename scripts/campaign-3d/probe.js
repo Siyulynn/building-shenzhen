@@ -9,10 +9,11 @@ let live;
 
 export const inventory = cases.map(({scene, ...info}) => info);
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, hideShopSigns = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
-  const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
+  const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
+  const scene = freshState ? { ...original, state: { ...original.state } } : original;
   const canvas = document.createElement('canvas');
   canvas.id = 'city';
   // Headed Chrome can round 100vw up by one CSS pixel under Windows scaling.
@@ -22,6 +23,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.omitGround = omit;
   window.hideShopSigns = hideShopSigns;
   window.simpleWalls = simpleWalls;
+  window.skipLoadingLinks = skipLoadingLinks;
   let failed = false;
   const daylightValues = daylightPreset(daylight);
   live = createLiveView(canvas, slice, { hover() {}, click() {}, drag() {} }, focus, () => { failed = true; }, DEFAULT_CROWD_STYLE, daylightValues.id);

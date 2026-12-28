@@ -74,6 +74,10 @@ python scripts/campaign-3d/run.py canvas-software --cpu-canvas --presentation ci
 
 The forced backend changes antialiasing. Its configuration is recorded separately, so pixel comparisons across backends are rejected. Keep the default run for acceptance. See [cold-start investigation](baseline.md#cold-start-investigation).
 
+### Industrial loading lanes
+
+Run `node scripts/campaign-3d/internal-roads.mjs` to compare the independent full-window count with the live layout. Use `--fresh-state` for a new state identity per fixture, even when several views use the same save. Use `--skip-loading-links` in the capture runner to leave each original yard intact. Compare `loading-pair` against `loading-alone` and `factory-alone`. The runner exits 1 on any changed screenshot with `--compare`. Inspect the expected single strip in `loading-pair` and require both controls to stay identical. The probe's `phases.joins` measures CPU time inside terrain and horizon. Do not add it again when calculating total cost.
+
 ### Windows hardware shader check
 
 Run the following on Windows with Chrome. It uses separate headed sessions for WallBatch and simple walls, requires the same ANGLE D3D11 adapter in both and rejects known software backends. Keep this comparison separate from SwiftShader.

@@ -216,3 +216,22 @@ Linux host, Chromium with SwiftShader, City, 1280 × 720, seed 1. Before is `mai
 | Luohu 1988 | 285 | 294, 292 | 305, 311 | none |
 
 Evening passed its limits except one station run, 2 ms over. The first switch to Evening compiles its shaders and took 0.5 to 1.4 s here in software drawing. `--toggle-check` now also switches the light both ways, and fails if that rebuilds ground, buildings or shadows, or leaves a texture behind. Real graphics hardware was not checked for this step.
+
+## 3.5A · Straight industrial loading lanes
+
+Based on `e66803c`. Windows Chrome 159.0.8154.113, SwiftShader, 1280 × 720, DPR 1, seed 1, reduced motion, City. The [inventory](internal-roads.mjs) matched the full-window reference in 1979, 1984, October 1987, 1988 and 1992, with 0, 2, 12, 11 and 25 joins respectively. The 31 m link to the drive at (351,379) changed only the rectangle from (494,191) up to (582,263) in both City and Planning. `loading-alone`, `factory-alone`, `loading-lanes` and `shangbu-1987` matched the Step 0 pixels in both modes. The City capture after two camera trips matched a direct load.
+
+The first implementation queried a second neighbourhood for all yards. Loading-pair terrain plus horizon took 444 ms versus 363 ms without joins. The pilot reuses the local layout for covered mouths and batches arriving horizon tiles. Use `--fresh-state` to avoid reusing a state cache between cameras and `--skip-loading-links` for the controls. The probe ran three alternating pairs per fixture, disabled first, seven warm repaints per new view. Wide 1988 includes three more pairs starting enabled, to balance first-view cost. The figures are medians in ms, **off → on**. Opening controls without industrial candidates ran during tuning, before the final horizon optimization. Only the wide view needed the final batch change.
+
+| View | Terrain + horizon | Including city derivation | First paint | Warm |
+|---|---:|---:|---:|---:|
+| Loading pair | 374 → 350 | 421 → 400 | 2383 → 2288 | 291 → 288 |
+| Wide 1988 | 916 → 923 | 1001 → 1008 | 5769 → 5884 | 454 → 457 |
+| Station | 317 → 301 | 358 → 313 | 1674 → 1649 | 116 → 115 |
+| Opening overview | 672 → 737 | 777 → 855 | 4921 → 5316 | 341 → 333 |
+| Opening village | 282 → 284 | 342 → 340 | 2319 → 2228 | 194 → 175 |
+| Road | 300 → 267 | 329 → 297 | 1605 → 1511 | 112 → 118 |
+| Opening 0.50 | 806 → 709 | 923 → 798 | 5518 → 5283 | 398 → 397 |
+| Opening 0.48 | 741 → 762 | 831 → 841 | 5827 → 5917 | 419 → 415 |
+
+All paired picks, triangle counts, draw calls, geometry and texture counts matched, including warm repaints. The link pass itself took a median 6.3 ms at the industrial pair, 1.3 ms at the station and 39 ms at wide 1988. It runs within the existing bake. Whole-bake timings fluctuate more than the work being timed. Wide 1988 rose 7.2% in the initial three pairs and 0.8% over all six. The opening overview has no joins, yet varied by 9.7%, outside the 5% target, and still misses the existing 3.5 s cold limit. Do not infer a speedup from the lower enabled medians or a hardware result from this table.

@@ -57,7 +57,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
         config['inputs'] = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in inputs}
         report = dict(config=config, revision=git('rev-parse', 'HEAD'), roundtrip=args.roundtrip,
-                      hideShopSigns=args.hide_shop_signs, simpleWalls=args.simple_walls,
+                      hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, freshState=args.fresh_state, simpleWalls=args.simple_walls,
                       changes=git('status', '--short', '--', 'apps/slice-ui', 'packages', 'scripts/campaign-3d'),
                       cases={})
         prior = json.loads((baseline / 'manifest.json').read_text()) if baseline else None
@@ -70,7 +70,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                  dict(name=name, omit=args.omit_ground, repeat=0 if args.visual_only else 7,
                                       roundtrip=args.roundtrip, presentation=presentation,
                                       toggleCheck=args.toggle_check, hideShopSigns=args.hide_shop_signs,
-                                      simpleWalls=args.simple_walls,
+                                      skipLoadingLinks=args.skip_loading_links, freshState=args.fresh_state, simpleWalls=args.simple_walls,
                                       **({'daylight': args.daylight} if args.daylight else {})))
             config['renderer'] = data.pop('renderer')
             # Kept out of config so two light treatments can be compared.
@@ -154,6 +154,8 @@ if __name__ == '__main__':
     parser.add_argument('--daylight', type=label)
     parser.add_argument('--toggle-check', action='store_true')
     parser.add_argument('--hide-shop-signs', action='store_true', help='Omit the Guanghua shop sign kit for a host comparison')
+    parser.add_argument('--fresh-state', action='store_true', help='Use a fresh state identity per fixture for cold renderer caches')
+    parser.add_argument('--skip-loading-links', action='store_true', help='Leave the Part 3 yards in place without the industrial joins')
     parser.add_argument('--simple-walls', action='store_true', help='Disable the Part 5 WallBatch shader and fall back to simple walls')
     parser.add_argument('--channel', default='chrome')
     args = parser.parse_args()

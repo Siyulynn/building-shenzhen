@@ -18,6 +18,14 @@ const server = await createServer({
       });
     },
     transform(code, id) {
+      if (id.endsWith('/src/campaign-horizon.ts')) {
+        return inject(code, 'prepareLoadingTiles(scene, this.slice, city);',
+          'if (!window.skipLoadingLinks) { const began = performance.now(); prepareLoadingTiles(scene, this.slice, city); window.joinMs += performance.now() - began; }');
+      }
+      if (id.endsWith('/src/campaign-aprons.ts')) {
+        return inject(code, 'const links = linksFor(scene, slice, city, lanes, clearLink);',
+          'const began = performance.now(); const links = window.skipLoadingLinks ? [] : linksFor(scene, slice, city, lanes, clearLink); window.joinMs += performance.now() - began;');
+      }
       if (id.endsWith('/src/campaign-model.ts')) {
         // Suppress only the hosted sign geometry. Leave its host, reservation,
         // clearance checks and place directory untouched.
@@ -28,7 +36,7 @@ const server = await createServer({
       code = inject(code, 'function paint(now: number) {', `function paint(now: number) {
         const started = performance.now();
         let last = started;
-        const phases = {};
+        const phases = {}; window.joinMs = 0;
         function mark(name) {
           const next = performance.now();
           phases[name] = next - last;
@@ -61,7 +69,7 @@ const server = await createServer({
         mark('submit');
         gl.readPixels(640, 360, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
         mark('readback');
-        const ms = last - started;
+        const ms = last - started; phases.joins = window.joinMs;
         const {calls, triangles} = renderer.info.render;
         if (gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback failed');
         const programs = renderer.info.programs;
