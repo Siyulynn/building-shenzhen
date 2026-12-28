@@ -21,7 +21,7 @@ import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
 import { resolveCityPresentation, type CityPresentation, type ResolvedPresentation } from './campaign-presentation.js';
-import { daylightFor, readStoredTime, storeTime, type TimeOfDay } from './campaign-daylight.js';
+import { daylightFor, readStoredTime, storeTime, timeOfDay, type TimeOfDay } from './campaign-daylight.js';
 import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { viewBar } from './view-bar.js';
 import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
@@ -993,7 +993,7 @@ document.addEventListener('click', (e) => {
     case 'settings': settings = true; break;
     case 'settingsClose': settings = false; break;
     case 'theme': if (isThemePreference(d.mode)) { look = d.mode; storeTheme(look); } break;
-    case 'timeOfDay': time = d.mode === 'evening' ? 'evening' : 'day'; storeTime(time); city?.setDaylight(daylightFor(time)); break;
+    case 'timeOfDay': time = timeOfDay(d.mode); storeTime(time); city?.setDaylight(daylightFor(time)); break;
     case 'menuLoad': {
       const before = x;
       loadText(readSlot(d.slot as SlotId), d.slot ?? '');

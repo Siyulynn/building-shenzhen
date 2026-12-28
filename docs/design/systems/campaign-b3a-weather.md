@@ -1,10 +1,10 @@
 # B3A · Overcast and rain
 
-**Design for parallel development.** See the [implementation plan](campaign-b3a-weather-plan.md) and [shared ground surfaces](campaign-ground-surfaces.md). This extends [daylight](campaign-daylight.md), [water](campaign-water.md) and [Evening](campaign-3d-phase-b.md#b4a--readable-night). The game still ships Day and Evening. Overcast and Rain start as comparison presets.
+**Design for parallel development.** See the [implementation plan](campaign-b3a-weather-plan.md) and [shared ground surfaces](campaign-ground-surfaces.md). This extends [daylight](campaign-daylight.md), [water](campaign-water.md) and [Evening](campaign-3d-phase-b.md#b4a--readable-night). The game ships Day, Evening and Overcast. Rain is still a comparison preset.
 
 ## Built
 
-The [plan's](campaign-b3a-weather-plan.md) steps 1, 2 and 4 are built, and step 3 on the complete legacy producer (`0d6bcc6`), without C1 or C2. **Neither preset is in Settings.** The capture runner shows them with `--daylight overcast` and `--daylight rain` ([runner notes](../../../scripts/campaign-3d/README.md#weather-checks)).
+The [plan's](campaign-b3a-weather-plan.md) steps 1, 2 and 4 are built, and step 3 on the complete legacy producer (`0d6bcc6`), without C1 or C2. **Overcast is in Settings** (approved 2026-12-28), under View beside Day and Evening. **Rain is not.** The capture runner shows either with `--daylight overcast` and `--daylight rain` ([runner notes](../../../scripts/campaign-3d/README.md#weather-checks)).
 
 - **Light.** Both palettes are in `campaign-daylight.ts`. A preset may carry `wetness` and `streaks`, and only Rain does. Overcast needs nothing else: no role, texture or extra shader.
 - **Wet surfaces.** `Weather` in `campaign-weather.ts` is a `SurfaceConsumer` with one table of looks, one row per role. The live view tells it the light through the optional `daylight` call. While dry it changes no material and uploads nothing. The first Rain adds a second version of the tagged materials and sends the board grid and the horizon sheet once. Later switches reuse both. Unknown and Water stay as they are, and paint, rails, walls and glass have no role, so they stay dry.

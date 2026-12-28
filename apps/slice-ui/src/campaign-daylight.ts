@@ -171,12 +171,18 @@ export const DAYLIGHT_PRESET_IDS: readonly DaylightPresetId[] = [
 /** Single steady production daylight preset for Part 7A. The others are for runner checks. */
 export const DEFAULT_DAYLIGHT: DaylightPresetId = 'golden-afternoon';
 
-/** The player's choice in Settings, View (campaign-3d-phase-b.md, B4A). It changes the 3D picture only and never follows the calendar. */
-export type TimeOfDay = 'day' | 'evening';
-export const daylightFor = (time: TimeOfDay): DaylightPresetId => (time === 'evening' ? 'evening' : DEFAULT_DAYLIGHT);
+/**
+ * The player's choice in Settings, View, in the order shown (campaign-b3a-weather.md, "One choice in Settings"). It changes
+ * the 3D picture only and never follows the calendar. Rain waits until a city opened dry can be made wet.
+ */
+export const TIMES_OF_DAY = ['day', 'evening', 'overcast'] as const;
+export type TimeOfDay = typeof TIMES_OF_DAY[number];
+/** Anything unknown, such as a choice from a later version, is Day. */
+export const timeOfDay = (value: unknown): TimeOfDay => TIMES_OF_DAY.find(t => t === value) ?? 'day';
+export const daylightFor = (time: TimeOfDay): DaylightPresetId => (time === 'day' ? DEFAULT_DAYLIGHT : time);
 const TIME_KEY = 'sz.slice-ui.time-of-day';
 export function readStoredTime(storage: () => Storage = () => localStorage): TimeOfDay {
-  try { return storage().getItem(TIME_KEY) === 'evening' ? 'evening' : 'day'; } catch { return 'day'; }
+  try { return timeOfDay(storage().getItem(TIME_KEY)); } catch { return 'day'; }
 }
 export function storeTime(time: TimeOfDay, storage: () => Storage = () => localStorage): void {
   try { storage().setItem(TIME_KEY, time); } catch { /* storage blocked: the choice lasts this page only */ }
