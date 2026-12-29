@@ -12,6 +12,7 @@ import { Crowd, StreetClock } from './campaign-crowd.js';
 import { lampWalls, landmarkClearance } from './campaign-solids.js';
 import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
+import { previewBuildings } from './campaign-distance.js';
 import { TerrainBaker } from './campaign-terrain-baker.js';
 import { boardMesh, noise, replayGround, terrain, terrainSteps } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
@@ -203,7 +204,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const background = world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice, surfaces);
   const backdrop = new NavigationBackdrop(slice);
-  world.add(backdrop.mesh, horizon.group);
+  const preview = new T.Mesh(new T.BufferGeometry(), horizon.wallMaterial);
+  preview.visible = false;
+  preview.receiveShadow = true;
+  world.add(backdrop.mesh, horizon.group, preview);
   let fogState = initialFogPlanes(distance, daylight);
   const haze = new T.Fog(daylight.fog, fogState.near, fogState.far);
   world.fog = haze;
@@ -243,61 +247,134 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const enabled = () => active && !disposed && !failed;
   const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
   let quietTimer = 0, lastInset = -Infinity;
+  // Prepare the uncropped part of this board after the stationary frame. Nothing
+  // is submitted at rest. Replacing the detailed LOD invalidates its complement.
+  let previewFrame = 0;
+  function queuePreview(sc: Scene, city: ReturnType<typeof deriveLiveCity>, lod: CampaignLod) {
+    cancelAnimationFrame(previewFrame);
+    preview.geometry.dispose();
+    preview.geometry = new T.BufferGeometry();
+    const steps = previewBuildings(sc, city, lod, powerGlow(sc.state, slice));
+    function advance() {
+      previewFrame = 0;
+      if (!enabled() || scene?.state !== sc.state || visible?.lod !== lod) return;
+      const deadline = performance.now() + 3;
+      do {
+        const step = steps.next();
+        if (step.done) {
+          preview.geometry = step.value;
+          if (pointer?.pan?.moved || quietTimer || settling) request();
+          return;
+        }
+      } while (performance.now() < deadline);
+      previewFrame = requestAnimationFrame(advance);
+    }
+    previewFrame = requestAnimationFrame(advance);
+  }
   const baker = new TerrainBaker(slice, request);
-  const warm = window.setTimeout(() => { if (enabled()) baker.warm(); }, 600);
-  // Unpublished CPU batches have no GPU allocations. Dropping the iterator cancels
-  // them, including a wet board whose role texture must stay paired with its land.
+  baker.load();
+  const warm = window.setTimeout(() => { if (enabled() && scene) baker.warm(scene); }, 600);
+  function fitShadow(light: T.DirectionalLight) {
+    // Fit the cached map to this batch, including retained pan and caster margins.
+    // Near a yard this keeps contact shadows sharp without a larger depth texture.
+    const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64 + relief(view);
+    light.target.position.copy(view.camera.position).sub(eye);
+    light.position.set(-2300, 1640, -240).add(light.target.position);
+    Object.assign(light.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 5600 });
+    light.shadow.camera.updateProjectionMatrix();
+    light.shadow.normalBias = .48 * (2 * r / light.shadow.mapSize.x);
+  }
+
+  // Render the new model's shadow into a separate map while terrain is in flight.
+  // The 1 px target is private. Its cheap colour pass uses an override material,
+  // while the shadow pass still uses the actual casters at full resolution.
+  const shadowScene = new T.Scene(), shadowSun = new T.DirectionalLight();
+  const shadowTarget = new T.WebGLRenderTarget(1, 1);
+  const hidden = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  shadowScene.overrideMaterial = hidden;
+  shadowSun.castShadow = true;
+  shadowScene.add(shadowSun, shadowSun.target);
+  let stagedModel: T.Group | undefined;
+  function prepareShadow(model: T.Group) {
+    stagedModel = model;
+    shadowScene.add(model);
+    shadowSun.shadow = sun.shadow.clone();
+    fitShadow(shadowSun);
+    renderer.setRenderTarget(shadowTarget);
+    renderer.shadowMap.needsUpdate = true;
+    try { renderer.render(shadowScene, view.camera); }
+    finally {
+      renderer.setRenderTarget(null);
+      shadowScene.remove(model);
+    }
+    return shadowSun.shadow;
+  }
+
+  // Publish colour, shadow and wet roles only when they describe the same board.
   function* prepare(sc: Scene, centre: XY, current: NonNullable<typeof board>,
     old: NonNullable<typeof visible>, rail: RailScene) {
     const target = view.lod;
     const shift = current.centre[0] !== centre[0] || current.centre[1] !== centre[1];
-    const baked = shift ? yield* baker.bake(sc, centre, !!surfaces) : undefined;
-    const city = baked?.city ?? (shift ? deriveLiveCity(sc, slice, centre) : current.city);
-    let land: T.Group | undefined, publish: (() => void) | undefined;
-    if (baked) {
-      const canvas = document.createElement('canvas');
-      canvas.width = baked.pixels.width;
-      canvas.height = baked.pixels.height;
-      canvas.getContext('2d', { willReadFrequently: true })!.putImageData(baked.pixels, 0, 0);
-      const plane = boardMesh(sc, city, canvas);
-      land = new T.Group().add(plane);
-      const grid = baked.grid;
-      if (grid) publish = () => surfaces?.board(grid, plane);
-      yield;
-    } else if (shift) {
-      yield;
-      const consumer = surfaces;
-      const plane = yield* terrainSteps(sc, slice, city, consumer && {
-        board(grid, mesh) { publish = () => consumer.board(grid, mesh); },
-      });
-      land = new T.Group().add(plane);
-      yield;
-    }
+    const early = shift ? yield* baker.bake(sc, centre, !!surfaces) : undefined;
+    const city = early?.city ?? (shift ? deriveLiveCity(sc, slice, centre) : current.city);
+    // Fit relief while the worker paints. Creating land before walls also
+    // preserves the normal opaque material order at shared ground edges.
+    let publish: (() => void) | undefined;
+    const consumer = surfaces;
+    const local = () => terrainSteps(sc, slice, city, consumer && {
+      board(grid, mesh) { publish = () => consumer.board(grid, mesh); },
+    });
+    const canvas = early && document.createElement('canvas');
+    if (shift && !canvas) yield;
+    let plane = canvas ? boardMesh(sc, city, canvas) : shift ? yield* local() : undefined;
+    if (plane) yield;
     const focus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...centre), metre) : undefined;
     const model = shift || !old.lod.retains(target)
-      ? yield* cityModelSteps(sc, slice, city, target, rail, true, ambientMode, focus, true, baked?.layout)
+      ? yield* cityModelSteps(sc, slice, city, target, rail, true, ambientMode, focus, true, early?.layout)
       : undefined;
     if (model) yield;
+    const shadow = model && prepareShadow(model);
+    if (shadow) yield;
     if (!boardCoversViewport(view.camera, centre, horizon.yRange)) {
       yield* horizon.prime(sc, centre, view.camera.right, view.camera.top, renderer);
       yield;
     }
+    const baked = early ? yield* baker.pixels() : undefined;
+    if (baked && canvas && plane) {
+      canvas.width = baked.pixels.width;
+      canvas.height = baked.pixels.height;
+      canvas.getContext('2d', { willReadFrequently: true })!.putImageData(baked.pixels, 0, 0);
+      const grid = baked.grid, ground = plane;
+      if (grid) publish = () => consumer?.board(grid, ground);
+      yield;
+    } else if (early) {
+      // The worker stopped between messages. Preserve the layout already
+      // used by the new model and rebuild only its missing colour and roles.
+      plane = yield* local();
+      yield;
+    }
+    const land = plane && new T.Group().add(plane);
     // The texture upload can flush a large colour canvas. Keep it off the
     // shadow frame and release it explicitly if a new drag cancels the swap.
-    const surface = land?.children[0];
-    if (surface instanceof T.Mesh && surface.material.map) {
-      stagedTexture = surface.material.map;
-      renderer.initTexture(surface.material.map);
+    if (plane?.material.map) {
+      stagedTexture = plane.material.map;
+      renderer.initTexture(stagedTexture);
       yield;
     }
     stagedTexture = undefined;
-    return { city, land, publish, model };
+    stagedModel = undefined;
+    return { city, land, publish, model, shadow };
   }
   let stagedTexture: T.Texture | undefined;
   let settling = false, draft: ReturnType<typeof prepare> | undefined;
   function clearQuiet() {
     settling = false;
     draft = undefined;
+    if (stagedModel) {
+      release(stagedModel);
+      shadowSun.shadow.dispose();
+      stagedModel = undefined;
+    }
     stagedTexture?.dispose();
     stagedTexture = undefined;
     baker.cancel();
@@ -334,19 +411,27 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       haze.near = fogState.near;
       haze.far = fogState.far;
       const navigating = pointer?.pan?.moved || quietTimer !== 0;
-      if (navigating && board?.state === scene.state && visible && !dirty) {
+      const ready = !!preview.geometry.getAttribute('position')?.count;
+      // A quick flick can finish before the additional buildings are ready.
+      const catchUp = settling && ready && !preview.visible;
+      if ((navigating || catchUp) && board?.state === scene.state && visible && !dirty) {
         clock.suspend();
+        preview.visible = ready;
         // Keep the last complete board, detail batches, shadows and matching horizon cut.
         // Newly exposed ground uses coarse relief until the final camera is known.
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
         if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
         renderer.render(world, view.camera);
+        if (catchUp) request();
         if (now - lastInset >= 90) {
           inset.paint(scene, centre, view.footprint());
           lastInset = now;
         }
         return;
       }
+      // A press may become a reversal on its next event. Do not start
+      // another terrain tile or a GPU upload between the press and move.
+      if (settling && pointer?.pan && !dirty) return;
       let prepared;
       if (settling && !dirty && board?.state === scene.state && visible && life?.state === scene.state) {
         const deadline = performance.now() + 7;
@@ -360,6 +445,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (!prepared) { request(); return; }
       }
       if (settling) clearQuiet();
+      preview.visible = false;
       backdrop.mesh.visible = false;
       if (moves) clock.step(now);
       // Retain shader programs until the replacement has drawn once.
@@ -440,16 +526,17 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         surfaces?.model(visible.model);
         night.dress(visible.model);
         world.add(visible.model);
+        queuePreview(scene, board.city, lod);
         dirty = true;
-        // Fit the cached map to this batch, including retained pan and caster margins.
-        // Near a yard this keeps contact shadows sharp without a larger depth texture.
-        const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64 + relief(view);
-        sun.target.position.copy(view.camera.position).sub(eye);
-        sun.position.set(-2300, 1640, -240).add(sun.target.position);
-        Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 5600 });
-        sun.shadow.camera.updateProjectionMatrix();
-        sun.shadow.normalBias = .48 * (2 * r / sun.shadow.mapSize.x);
-        renderer.shadowMap.needsUpdate = true;
+        if (prepared?.shadow) {
+          sun.shadow.dispose();
+          sun.shadow = prepared.shadow;
+          sun.target.position.copy(shadowSun.target.position);
+          sun.position.copy(shadowSun.position);
+        } else {
+          fitShadow(sun);
+          renderer.shadowMap.needsUpdate = true;
+        }
         crowd.look(life.of, scene.bridges, board.cells, lod,
           landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
@@ -653,7 +740,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setActive(on) {
       active = on;
       inset.setActive(on);
-      if (on) resize();
+      if (on) {
+        if (scene && board && visible && !previewFrame && !preview.geometry.hasAttribute('position'))
+          queuePreview(scene, board.city, visible.lod);
+        resize();
+      }
       else {
         clearQuiet();
         cancelDrag();
@@ -683,10 +774,14 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       rain.dispose();
       surfaces?.dispose();
       horizon.dispose();
+      cancelAnimationFrame(previewFrame);
+      preview.geometry.dispose();
       backdrop.dispose();
       night.dispose();
       patchAmbient?.dispose();
       sun.shadow.dispose();
+      shadowTarget.dispose();
+      hidden.dispose();
       renderer.dispose();
     },
   };
