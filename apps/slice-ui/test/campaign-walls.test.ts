@@ -65,6 +65,32 @@ describe('Part 5 WallBatch and filtered wall shader', () => {
     expect(Math.max(...ups)).toBe(12);
   });
 
+  it('matches detailed courtyard bay order on both long faces without changing the ends or light seed', () => {
+    const width = 40.3, depth = 10.98, bayM = 2.9;
+    for (const stairSide of [-1, 1]) {
+      const batch = new WallBatch();
+      batch.box(0, 0, 0, width, 15, depth, Math.PI / 2, { ...sampleSpec,
+        bandMode: 'punched', bayM, stairBay: 3, stairSide, podiumBandM: 0, seed: .88 });
+      const geo = batch.finish(new T.Group(), true)!.geometry;
+      const wall = geo.getAttribute('aWall'), style = geo.getAttribute('aStyle'), grid = geo.getAttribute('aGrid');
+      for (const i of [0, 8]) {
+        const pitch = width / Math.round(width / bayM);
+        expect(grid.getX(i)).toBeCloseTo(pitch);
+        expect(style.getZ(i)).toBe(3);
+        expect(style.getW(i)).toBeCloseTo(.88);
+        const forward = (i === 0) === (stairSide === 1);
+        expect(wall.getX(i)).toBeCloseTo(forward ? 0 : width);
+        expect(wall.getX(i + 1)).toBeCloseTo(forward ? width : 0);
+      }
+      for (const i of [4, 12]) {
+        expect(style.getZ(i)).toBe(0);
+        expect(grid.getX(i)).toBeCloseTo(bayM);
+        expect(wall.getX(i)).toBe(0);
+        expect(wall.getX(i + 1)).toBeCloseTo(depth);
+      }
+    }
+  });
+
   it('returns undefined when empty and skips degenerate boxes', () => {
     const batch = new WallBatch();
     batch.box(0, 0, 0, 0, 10, 10, 0, sampleSpec);

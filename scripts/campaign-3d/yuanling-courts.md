@@ -2,7 +2,9 @@
 
 [Design](../../docs/design/systems/campaign-c3-silhouettes.md) · [Implementation plan](../../docs/design/systems/campaign-c3-silhouettes-plan.md) · [Inventory script](court-inventory.mjs)
 
-**Recommendation.** Keep the current housing in production. The stair enclosures have little effect on the view across a court. The stronger vertical stair bays are easier to distinguish in the five-storey cream example at 2.1 px/m. Develop that treatment at close range before considering a change to the game. No inter-court link is supported by the current paths.
+**Production decision.** Keep the original rooftop furniture and shade the vertical stair bays on eligible 4–7 storey fabric. Both long faces now follow the detailed window order and whole-bay spacing. The shader applies filtered contrast while the detailed and simple paths use non-shadow-casting strips behind existing glass. The painted walls retain their lighting seed. The fitted spacing and direction can change which individual windows appear lit compared with the old shader. The short faces retain their previous layout. No inter-court paths were added.
+
+Across 18 Day views on AMD D3D11 the production change preserved ground role images, picks, draw and shader counts, horizon triangles and GPU object counts. The ordinary cream and sage examples added no triangles. At 4.2 they added 72 and 112 warm triangles respectively. The 2.75 boundary example added 184. Turning the treatment off reproduced all four retested original views exactly. Village, Luohu 1988 and the isolated loading lane remained pixel-identical.
 
 ## What the renderer has
 
@@ -29,10 +31,10 @@ The [two sourced claims](../../data/evidence/claims/phase2_1984_1992_3d_and_narr
 - **[370,366]** gains a fourth building between January 1988 and January 1992. Both camera positions are identical. Compare each date against its own control. The entrance network and stage of neighbouring construction differ across dates.
 - **[355,373]** centres on a two-storey group. The wider camera includes eligible neighbours. **[355,372]** has six floors and is protected by the clinic from October 1987. The early fixture precedes that exclusion. A whole-screen negative control needs a camera clear of all eligible neighbours.
 
-## Two isolated trials
+## Initial trials before promotion
 
 1. `--court-trial` changes stair heads from 3.2 × 3.6 × 2.4 m to 4.8 × 3.8 × 2.05 m using the existing trim colour. A deeper 4.2 m piece would break the 1 m edge clearance on a 10.98 m deep roof once the detailed cap's lip is included. Preserve empty roofs, tanks, centre lines, piece count, door decisions, original detail thresholds and the two-storey controls.
-2. `--court-bays` isolates the existing vertical stair windows on the two long faces with stronger filtered shadow. The capture server uses a negative podium value only for this diagnostic on buildings with no podium. It leaves roofs, end walls and window openings alone. This is a middle-distance material study, restricted to four cameras. It does not implement the close-up material, so it must stay out of production.
+2. `--court-bays` isolates the existing vertical stair windows on the two long faces with stronger filtered shadow. The original capture server used a negative podium value only for this diagnostic on buildings with no podium. It leaves roofs, end walls and window openings alone. This is a middle-distance material study, restricted to four cameras. The production implementation above supersedes that diagnostic and removes its shader marker.
 
 | Day image at 2.1 px/m | Roof trial pixels changed | Stair bay pixels changed |
 |---|---:|---:|
@@ -41,7 +43,7 @@ The [two sourced claims](../../data/evidence/claims/phase2_1984_1992_3d_and_narr
 | Partial | 2,668 | 5,504 |
 | Complete | 6,402 | 10,166 |
 
-Each capture has 921,600 pixels. Counts include shadows and neighbouring buildings. They indicate the extent of a change, not its quality. The small difference in the sage court is especially hard to see without toggling. The repeated dark bands are clearer on cream, although they risk making the front too regular. Keep the existing muted palette.
+Each capture has 921,600 pixels. Counts include shadows and neighbouring buildings. They indicate the extent of a change, not its quality. The original small difference in the sage court was especially hard to see without toggling. The repeated dark bands are clearer on cream, although they risk making the front too regular. Keep the existing muted palette.
 
 Windows Chrome on AMD Radeon D3D11, 1280 × 720 DPR 1, reduced motion. The 18 paired Day views of the roof trial preserved every ground-role image, pick, triangle count, draw count, shader count, memory count and horizon count checked. Village, Luohu 1988 and the isolated loading lane were pixel-identical. The four Day bay comparisons had the same resource and ground results. Both studies were also captured in fixed Evening and Rain. The roof trial covered both sides of 1.50 and 2.75 px/m. The isolated shader study has no close-up path.
 
@@ -53,8 +55,8 @@ Use fresh names on repeat. The [runner](README.md) exits 1 when a comparison det
 
 ```sh
 node scripts/campaign-3d/court-inventory.mjs
-python scripts/campaign-3d/run.py courts-control --hardware --presentation city --fresh-state --surfaces --only courts-ordinary shared-courts court-clinic court-sage court-sage-close court-cream court-cream-close court-partial court-complete court-149 court-150 court-151 court-274 court-275 court-276 luohu-1988 village loading-alone
-python scripts/campaign-3d/run.py courts-roof --hardware --presentation city --fresh-state --surfaces --court-trial --compare courts-control --only courts-ordinary shared-courts court-clinic court-sage court-sage-close court-cream court-cream-close court-partial court-complete court-149 court-150 court-151 court-274 court-275 court-276 luohu-1988 village loading-alone
-python scripts/campaign-3d/run.py courts-bays --hardware --presentation city --fresh-state --surfaces --court-bays --compare courts-control --only court-sage court-cream court-partial court-complete
-python scripts/campaign-3d/run.py courts-tour --hardware --tour --strict --surfaces --daylight rain --court-trial
+python scripts/campaign-3d/run.py courts-control --no-court-bays --hardware --presentation city --fresh-state --surfaces --only courts-ordinary shared-courts court-clinic court-sage court-sage-close court-cream court-cream-close court-partial court-complete court-149 court-150 court-151 court-274 court-275 court-276 luohu-1988 village loading-alone
+python scripts/campaign-3d/run.py courts-roof --no-court-bays --hardware --presentation city --fresh-state --surfaces --court-trial --compare courts-control --only courts-ordinary shared-courts court-clinic court-sage court-sage-close court-cream court-cream-close court-partial court-complete court-149 court-150 court-151 court-274 court-275 court-276 luohu-1988 village loading-alone
+python scripts/campaign-3d/run.py courts-bays --hardware --presentation city --fresh-state --surfaces --court-bays --compare courts-control --only court-sage court-cream court-partial court-complete court-cream-close court-sage-close court-274 court-275 court-276
+python scripts/campaign-3d/run.py courts-tour --hardware --tour --strict --surfaces --daylight rain
 ```

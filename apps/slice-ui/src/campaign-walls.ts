@@ -22,6 +22,8 @@ export interface WallStyleSpec {
   readonly bandMode: BandMode;
   readonly podiumBandM: number;
   readonly stairBay: number;
+  /** Physical court bay order on both long faces, matching fabricLayout.side. */
+  readonly stairSide?: number;
   readonly seed: number;
   /** Keep the two short local ±X end walls solid (e.g. pitched/monitor industrial workshop gables). */
   readonly solidEnds?: boolean;
@@ -97,7 +99,7 @@ export const WALL_FRAGMENT_COLOR_LEGACY = /* glsl */ `
   // Curtain mode (tall glazed shafts): broad vertical mullions with crisp floor spandrels.
   float szCurtY = smoothstep(0.14, 0.22, szFrac.y) * (1.0 - smoothstep(0.84, 0.92, szFrac.y));
 
-  float szBand = vStyle.z;
+  float szBand = vStyle.z > 2.5 ? 0.0 : vStyle.z;
   float szGlass = szBand < 0.5 ? (szWinX * szWinY)
     : (szBand < 1.5 ? (szRibX * szWinY) : (szRibX * szCurtY));
 
@@ -111,7 +113,7 @@ export const WALL_FRAGMENT_COLOR_LEGACY = /* glsl */ `
 
   // Repeating vertical stair-landing bays (Yuanling planned housing courts/rows).
   if (vStyle.y > 0.5) {
-    float szStairCol = 1.0 - step(0.5, mod(szBayIdx + floor(vStyle.w * vStyle.y), vStyle.y));
+    float szStairCol = 1.0 - step(0.5, mod(szBayIdx + (vStyle.z > 2.5 ? 0.0 : floor(vStyle.w * vStyle.y)), vStyle.y));
     float szStairY = fract(szCell.y + 0.5);
     float szStairWin = smoothstep(0.24, 0.32, szFrac.x) * (1.0 - smoothstep(0.68, 0.76, szFrac.x))
       * smoothstep(0.18, 0.26, szStairY) * (1.0 - smoothstep(0.76, 0.84, szStairY));
@@ -164,7 +166,7 @@ export const WALL_FRAGMENT_COLOR = /* glsl */ `
   float szMaxFw = max(szFw.x, szFw.y);
   float szWallFwY = fwidth(vWall.y);
   float szStairPeriod = max(vStyle.y, 1.0);
-  float szStairCoordX = (szCell.x + floor(vStyle.w * szStairPeriod)) / szStairPeriod;
+  float szStairCoordX = (szCell.x + (vStyle.z > 2.5 ? 0.0 : floor(vStyle.w * szStairPeriod))) / szStairPeriod;
   float szStairFwX = fwidth(szStairCoordX);
 
   float szHasOpenings = step(0.01, vGrid.z) * step(0.01, vGrid.w);
@@ -202,7 +204,7 @@ export const WALL_FRAGMENT_COLOR = /* glsl */ `
   float szCurtY = smoothstep(0.12 - szCurtEdgeY, 0.12 + szCurtEdgeY, szFrac.y)
     * (1.0 - smoothstep(0.88 - szCurtEdgeY, 0.88 + szCurtEdgeY, szFrac.y));
 
-  float szBand = vStyle.z;
+  float szBand = vStyle.z > 2.5 ? 0.0 : vStyle.z;
   // Crisp individual-pane mask (close details + Evening pane eligibility).
   float szGlass = szBand < 0.5 ? (szWinX * szWinY)
     : (szBand < 1.5 ? (szRibX * szWinY) : (szCurtX * szCurtY));
@@ -249,6 +251,11 @@ export const WALL_FRAGMENT_COLOR = /* glsl */ `
 
     float szRelief = (szInStair - szStairWidth) / max(1.0 - szStairWidth, 0.25);
     szWallMod *= 1.0 - 0.14 * szRelief * szVisStair;
+    // Code 3 is punched housing with the same unseeded stair columns as the close model.
+    if (vStyle.z > 2.5) {
+      float band = smoothstep(0.06, 0.20, szFrac.x) * (1.0 - smoothstep(0.80, 0.94, szFrac.x));
+      szWallMod *= 1.0 - 0.42 * szInStair * mix(0.75, band, szVisX) * szVisStair;
+    }
 
     float szStairGlassFilt = mix(0.52 * 0.62, szStairWin, szVisX * szVisY);
     szGlass = mix(szGlass, szStairWin, szInStair);
@@ -381,6 +388,11 @@ export class WallBatch {
     for (let f = 0; f < faces.length; f++) {
       const [u0, v0, u1, v1, nlx, nlz, len] = faces[f]!;
       const endFace = f === 1 || f === 3;
+      // +Z runs from -X to +X, whereas the opposite face winds in reverse.
+      const court = !endFace && spec.bandMode === 'punched' && spec.stairBay > 0
+        && (spec.stairSide === 1 || spec.stairSide === -1);
+      const reverse = court && (f === 0 ? spec.stairSide === -1 : spec.stairSide === 1);
+      const pitch = court ? width / Math.max(2, Math.round(width / spec.bayM)) : spec.bayM;
       const solidFace = endFace && solidEndWall(len, spec.bayM, spec.podiumBandM, spec.solidEnds);
       const base = this.positions.length / 3;
       const x0 = cx + c * u0 - s * v0, z0 = cz + s * u0 + c * v0;
@@ -397,9 +409,9 @@ export class WallBatch {
         this.positions.push(vx, vy, vz);
         this.normals.push(nx, 0, nz);
         this.colors.push(wall.r, wall.g, wall.b);
-        this.wallCoords.push(along, up);
-        this.grid.push(spec.bayM, spec.floorM, solidFace ? 0 : spec.winWidthRatio, solidFace ? 0 : spec.winHeightRatio);
-        this.style.push(solidFace ? 0 : spec.podiumBandM, solidFace ? 0 : spec.stairBay, bandCode, spec.seed);
+        this.wallCoords.push(reverse ? len - along : along, up);
+        this.grid.push(pitch, spec.floorM, solidFace ? 0 : spec.winWidthRatio, solidFace ? 0 : spec.winHeightRatio);
+        this.style.push(solidFace ? 0 : spec.podiumBandM, solidFace ? 0 : spec.stairBay, court ? 3 : bandCode, spec.seed);
         this.glassColors.push(glass.r, glass.g, glass.b);
         this.trimColors.push(trim.r, trim.g, trim.b);
         this.glow.push(solidFace ? 0 : (spec.glow ?? 0));

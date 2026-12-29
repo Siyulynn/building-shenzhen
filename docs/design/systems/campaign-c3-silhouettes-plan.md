@@ -64,8 +64,8 @@ python scripts/campaign-3d/run.py c3a-tour --hardware --tour --strict --surfaces
 ### C3B · Yuanling-inspired housing
 
 1. **Inventory complete.** The [five saves and comparison results](../../../scripts/campaign-3d/yuanling-courts.md) distinguish Area 7 court buildings, actual linear rows, and other residential plots. Preserve the zero-link result until actual access exists.
-2. **Two separate comparisons available.** Test stair enclosures with `--court-trial` and vertical bay shading with `--court-bays`. Compare matched October 1987 sage and cream courts and the same partial and completed court in January 1988 and January 1992. Production retains its existing housing.
-3. **Next visual gate.** Carry the preferred bay treatment to the detailed fabric before promotion. Match the bay positions and phase of the existing wall shader to the physical openings at the 96-plot cutoff. Keep the trial's shader marker out of production. Confirm each long wall reads the same through both zoom thresholds in Day, Evening and Rain. Never darken a door, end wall or hosted sign. Check that lamps and window activation still follow power. Keep the existing roof unless a second comparison makes a clear case for changing it.
+2. **Vertical bays accepted.** The ordinary and close views now share the detailed windows' physical spacing and direction. The roof comparison remains disabled. Capture the original with `--no-court-bays`.
+3. **Regression checks.** Compare matched cream and sage examples at 2.1 and 4.2, both sides of 2.75 and the far cutoff. Preserve protected cells, end faces, lamps, ground roles and roof furniture. Review Evening and Rain as well as Day.
 4. **Exit.** Preserve ground roles, paths, shadow bounds, picks and return pixels. Confirm the ordinary view without overlays, the 1987 clinic exclusion, unaffected two-storey court and neutral row. Do not use the number of changed pixels as the acceptance threshold.
 
 ### Later districts

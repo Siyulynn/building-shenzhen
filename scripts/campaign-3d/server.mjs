@@ -6,8 +6,6 @@ function inject(source, anchor, replacement) {
   return source.replace(anchor, () => replacement);
 }
 
-// C3B exploratory shader for fixed middle-distance captures only. No production shader variant.
-const courtBays = process.argv.includes('--court-bays');
 const server = await createServer({
   root: 'apps/slice-ui', logLevel: 'error',
   server: { host: '127.0.0.1', port: 5281, strictPort: false, hmr: false },
@@ -56,24 +54,9 @@ const server = await createServer({
         return inject(code, wall, wall + `
           window.footings?.houses.push({ id: p.id, matrix: walling.rows.at(-1).m.elements });`);
       }
-      if (courtBays && id.endsWith('/src/campaign-walls.ts')) {
-        // Eligible walk-ups have no podium. A negative podium height marks the long faces for this trial.
-        code = inject(code, 'this.style.push(solidFace ? 0 : spec.podiumBandM,',
-          'this.style.push(solidFace ? 0 : spec.courtRelief && !endFace ? -1 : spec.podiumBandM,');
-        const relief = 'szWallMod *= 1.0 - 0.14 * szRelief * szVisStair;';
-        return inject(code, relief, relief + `
-          if (vStyle.x < -0.5) {
-            float band = smoothstep(0.06, 0.20, szFrac.x) * (1.0 - smoothstep(0.80, 0.94, szFrac.x));
-            szWallMod *= 1.0 - 0.42 * szInStair * mix(0.75, band, szVisX) * szVisStair;
-          }`);
-      }
       if (id.endsWith('/src/campaign-model.ts')) {
-        if (courtBays) {
-          const ends = 'solidEnds: hasIndustrialGables(arch, p),';
-          code = inject(code, ends, ends + ' courtRelief: court,');
-          code = inject(code, 'const pieces = court ? courtStairs(original, w, d) : original;', 'const pieces = original;');
-        }
-        code = inject(code, 'const courtTrial = false;', courtBays ? 'const courtTrial = true;' : 'const courtTrial = !!window.courtTrial;');
+        code = inject(code, 'const courtTrial = false;', 'const courtTrial = !!window.courtTrial;');
+        code = inject(code, 'const courtBays = true;', 'const courtBays = window.courtBays !== false;');
         code = inject(code, 'const hallCrowns = true;', "const hallCrowns = window.hallCrowns !== 'original';");
         code = inject(code, "kit.box('#818883', x, top - thickness",
           "kit.box(window.hallCrowns === 'pale' ? '#acb3a7' : '#818883', x, top - thickness");

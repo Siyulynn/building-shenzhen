@@ -72,7 +72,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
                                  dict(name=name, omit=args.omit_ground, repeat=0 if args.visual_only else 7,
                                       roundtrip=args.roundtrip, presentation=presentation,
                                       toggleCheck=args.toggle_check, hideShopSigns=args.hide_shop_signs,
-                                      skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control, hallCrowns=args.hall_crowns, courtTrial=args.court_trial,
+                                      skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays,
                                       surfaces=args.surfaces, weather=args.weather, lazyRain=args.lazy_rain, ambient=args.ambient, hardware=args.hardware,
                                       wetView=args.wet_view,
                                       **({'daylight': args.daylight} if args.daylight else {})))
@@ -195,7 +195,7 @@ def run_tour(pw, url, args, out, pres):
         over_budget = []
         for name in selected:
             res = page.evaluate('opts => window.probe.tour(opts)',
-                                dict(name=name, presentation=pres, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
+                                dict(name=name, presentation=pres, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays, surfaces=args.surfaces, weather=args.weather, ambient=args.ambient, hardware=args.hardware,
                                      **({'daylight': args.daylight} if args.daylight else {})))
             if errors:
                 raise RuntimeError(errors)
@@ -229,7 +229,7 @@ def run_tour(pw, url, args, out, pres):
                   f"returnDiff={res['changedPixels']} memOk={res['resourcesStable']} "
                   f"checked=(H:{c['houses']} P:{c['plots']} L:{c['landmarks']} M:{c['marketFronts']} D:{c['doors']} S:{c['hosted']}) "
                   f"issues={len(res['inspection']['issues'])} budget={budget_misses}", flush=True)
-        (out / 'tour.json').write_text(json.dumps(dict(browser=browser.version, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, stops=results,
+        (out / 'tour.json').write_text(json.dumps(dict(browser=browser.version, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays, stops=results,
                                                            failures=failures, overBudget=over_budget), indent=2))
         print(out / 'tour.json', 'failures:', failures)
         return bool(failures or (args.strict and over_budget))
@@ -267,15 +267,11 @@ if __name__ == '__main__':
     parser.add_argument('--hall-crowns', choices=['original', 'pale', 'muted'], default='muted',
                         help='Compare the original and pale monitor roofs against production muted Shangbu halls')
     parser.add_argument('--court-trial', action='store_true', help='C3B broader stair heads on eligible Area 7 courtyard housing')
-    parser.add_argument('--court-bays', action='store_true', help='C3B isolated stair bay contrast at middle zoom')
+    parser.add_argument('--court-bays', action=argparse.BooleanOptionalAction, default=True, help='Vertical court stair bays (disable for control)')
     parser.add_argument('--channel', default='chrome')
     args = parser.parse_args()
     args.presentation = args.presentation or ('city' if args.tour else 'both')
-    if args.court_bays and (args.court_trial or args.motion or args.tour or args.simple_walls or args.c2_control
-                            or args.roundtrip or not args.only or not set(args.only) <= {
-                                'court-sage', 'court-cream', 'court-partial', 'court-complete'}):
-        parser.error('--court-bays is a separate fixed WallBatch comparison. Select court-sage, court-cream, court-partial or court-complete with --only.')
-    if (args.hall_crowns != 'muted' or args.court_trial) and args.motion:
+    if (args.hall_crowns != 'muted' or args.court_trial or not args.court_bays) and args.motion:
         parser.error('The architecture controls apply to still captures and tours only')
     if args.lazy_rain:
         if args.tour or args.weather or args.surfaces or args.motion or args.daylight == 'rain' or args.wet_view:
@@ -283,7 +279,7 @@ if __name__ == '__main__':
         args.toggle_check = True
     if args.tour and any([args.visual_only, args.compare, args.omit_ground, args.roundtrip, args.toggle_check,
                          args.hide_shop_signs, args.skip_loading_links, args.skip_neighbourhoods, args.simple_walls, args.c2_control, args.fresh_state]):
-        parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --hall-crowns, --court-trial, --strict and backend options apply to --tour')
+        parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --hall-crowns, --court-trial, --no-court-bays, --strict and backend options apply to --tour')
     args.weather = args.weather or args.daylight == 'rain'
     if args.wet_view and not args.weather:
         parser.error('--wet-view needs --daylight rain')
@@ -291,7 +287,7 @@ if __name__ == '__main__':
         parser.error('Strict budgets require warm repaints')
     out = OUTPUT / args.name
     out.mkdir(parents=True, exist_ok=False)
-    server = subprocess.Popen(['node', 'scripts/campaign-3d/server.mjs'] + (['--court-bays'] if args.court_bays else []), cwd=ROOT,
+    server = subprocess.Popen(['node', 'scripts/campaign-3d/server.mjs'], cwd=ROOT,
                               stdout=subprocess.PIPE, text=True)
     try:
         address = server.stdout.readline().strip()

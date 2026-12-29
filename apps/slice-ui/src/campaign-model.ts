@@ -113,9 +113,31 @@ function drawHallCrown(kit: Kit, p: LivePlot, crown: HallCrown, far: boolean) {
   }
 }
 
+// Physical windows project 4.5 cm or more. Keep the bay finish behind them
+// and the doors, using the non-shadow-casting opening batch.
+function stairStrips(openings: Facades, p: LivePlot, arch: ResolvedArchitecture, level: number) {
+  if (!arch.stairBay) return;
+  const shape = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const w = p.width * shape.w, bays = Math.max(2, Math.round(w / arch.bayM));
+  const tint = openings.tint.set(arch.wall).multiplyScalar(.60);
+  for (let j = 0; j < bays; j += arch.stairBay) {
+    const bx = p.width * shape.x + shape.side * w * ((j + .5) / bays - .5);
+    for (const sign of [-1, 1]) {
+      const base = openings.positions.length / 3;
+      const z = p.depth * shape.z + sign * (p.depth * shape.d / 2 + .02);
+      for (const i of [0, 1, 2, 3]) {
+        const x = bx + sign * (i === 0 || i === 3 ? -.37 : .37) * w / bays;
+        openings.positions.push(p.centre[0] + c * x - s * z, level + (i < 2 ? .49 : p.height - .2), p.centre[1] + s * x + c * z);
+        openings.colors.push(tint.r, tint.g, tint.b);
+      }
+      openings.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+}
+
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
   arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number,
-  useVectorAo: boolean, crowned: boolean, court: boolean) {
+  useVectorAo: boolean, crowned: boolean, court: boolean, baysEnabled: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -140,7 +162,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       bayM: arch.bayM, floorM: arch.floorM,
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
-      stairBay: arch.stairBay, seed: arch.seed,
+      stairBay: arch.stairBay, stairSide: baysEnabled ? layout.side : undefined, seed: arch.seed,
       solidEnds: hasIndustrialGables(arch, p),
       glow,
     }, useVectorAo ? `p:${p.id}` : undefined);
@@ -768,7 +790,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const hosts = new Set(sc.structures.filter(s => s.hosted && s.built).map(s => s.cell));
   const hallCrowns = true;
   const courtTrial = false;
-  const excluded = plots.some(p => (hallCrowns && p.sheds) || (courtTrial && p.court)) ? new Set([
+  const courtBays = true;
+  const excluded = plots.some(p => (hallCrowns && p.sheds) || ((courtTrial || courtBays) && p.court)) ? new Set([
     ...city.landmarks.flatMap(site => site.cells), ...sc.structures.map(s => s.cell),
     ...sc.building.map(b => b.cell), ...sc.planned,
   ]) : undefined;
@@ -779,8 +802,10 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
     levels.set(p, level);
     styles.set(p, arch);
-    const court = courtTrial && !!p.court && !!excluded && eligibleCourt(p, arch, excluded.has(p.cell) || shopDoors.has(p));
+    const eligible = (courtTrial || courtBays) && !!p.court && !!excluded && eligibleCourt(p, arch, excluded.has(p.cell) || shopDoors.has(p));
+    const court = courtTrial && eligible, baysEnabled = courtBays && eligible;
     if (court && near.has(p)) courts?.add(p);
+    if (baysEnabled && (near.has(p) || !wallBatch)) stairStrips(openings, p, arch, level);
     const crown = hallCrowns && p.sheds && excluded && hallCrown(p, arch, excluded.has(p.cell) || shopDoors.has(p));
     if (crown) {
       drawHallCrown(kit, p, crown, far);
@@ -788,7 +813,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     }
     const door = !far && layout.doors.has(p);
     if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo);
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown, court);
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown, court, baysEnabled);
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
