@@ -1058,8 +1058,8 @@ document.addEventListener('click', (e) => {
     case 'dockGuide': $('tutorial').removeAttribute('style'); $('tutorial').classList.remove('dragged'); break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
-    case 'mapZoomIn': activeMap().zoomBy(1.25); return;
-    case 'mapZoomOut': activeMap().zoomBy(1 / 1.25); return;
+    case 'mapZoomIn': activeMap().zoomBy(1.25, true); return;
+    case 'mapZoomOut': activeMap().zoomBy(1 / 1.25, true); return;
     case 'focusZone': {
       const z = x.state.zones.find((q) => q.id === Number(d.zone));
       if (!z) break;

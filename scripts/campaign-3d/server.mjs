@@ -118,7 +118,7 @@ const server = await createServer({
         `rebuild.shadows = true;\n        renderer.shadowMap.needsUpdate = true;`);
       code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
         `rebuild.ink = true;\n        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);`);
-      return inject(code, 'renderer.render(world, view.camera);', `
+      return inject(code, '\n      renderer.render(world, view.camera);', `
         mark('overlayAndCrowd');
         renderer.info.autoReset = false;
         renderer.info.reset();

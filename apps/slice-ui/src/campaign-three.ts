@@ -22,11 +22,13 @@ import { lampMap, Night, powerGlow, type Shade } from './campaign-night.js';
 import { bakeAmbientPatch, bakeSelectiveGround, collectOccluders, PatchAmbient, type AmbientMode, type Occluder } from './campaign-ambient.js';
 import { Rain } from './campaign-rain.js';
 import { Weather } from './campaign-weather.js';
-import { Horizon } from './campaign-horizon.js';
+import { Horizon, NavigationBackdrop } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
 export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
-  'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
+  'setGhost' | 'isDragging' | 'cancelDrag'> {
+  /** Programmatic captures need an exact frame. UI zoom controls may preview while moving. */
+  zoomBy(factor: number, interactive?: boolean): void;
   jump(focus: XY): void;
   setActive(active: boolean): void;
   setCrowdStyle(style: CrowdStyle): void;
@@ -100,23 +102,44 @@ export class CampaignCamera {
     return !!p && !!pickWorld([p.x, p.z], grid, metre) && !this.pick(point, grid, window);
   }
   // Slide at the grabbed point's own height. The camera's height changes as it moves, so settle in a few steps.
-  private anchor(before: Point | null, point: XY, grid: GridSize) {
-    if (!before) return;
+  anchor(before: Point | null, point: XY, grid: GridSize) {
+    if (!before) return false;
+    let clamped = false;
     for (let i = 0; i < 6; i++) {
       this.ray.setFromCamera(new T.Vector2(2 * point[0] / this.width - 1, 1 - 2 * point[1] / this.height), this.camera);
       const { origin: o, direction: d } = this.ray.ray, t = (before.y - o.y) / d.y;
       const dx = before.x - o.x - d.x * t, dz = before.z - o.z - d.z * t;
-      this.jump([clamp(this.centre[0] + dx / metre, 0, grid.width - 1),
-        clamp(this.centre[1] + dz / metre, 0, grid.height - 1)]);
+      const x = this.centre[0] + dx / metre, z = this.centre[1] + dz / metre;
+      if (x < 0 || x > grid.width - 1 || z < 0 || z > grid.height - 1) clamped = true;
+      this.jump([clamp(x, 0, grid.width - 1), clamp(z, 0, grid.height - 1)]);
       if (Math.abs(dx) + Math.abs(dz) < .01) break;
     }
+    return clamped;
   }
+  grab(point: XY) { return this.world(point); }
   pan(from: XY, to: XY, grid: GridSize) { this.anchor(this.world(from), to, grid); }
   zoom(factor: number, grid: GridSize, point: XY = [this.width / 2, this.height / 2]) {
     const before = this.world(point);
     this.scale = clamp(this.scale * factor, 0.48, 5);
     this.update();
     this.anchor(before, point, grid);
+  }
+}
+
+/** Hold a single terrain hit across frames. At the map edge re-grab so reversing has no dead zone. */
+export class CameraPan {
+  private hit: Point | null;
+  private pending?: XY;
+  moved = false;
+  constructor(private view: CampaignCamera, private start: XY) { this.hit = view.grab(start); }
+  move(point: XY) {
+    if (Math.hypot(point[0] - this.start[0], point[1] - this.start[1]) >= 4) this.moved = true;
+    if (this.moved) this.pending = point;
+  }
+  flush(grid: GridSize) {
+    if (!this.pending) return;
+    if (this.view.anchor(this.hit, this.pending, grid)) this.hit = this.view.grab(this.pending);
+    this.pending = undefined;
   }
 }
 
@@ -178,7 +201,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   if (!surfaces && (daylight.wetness ?? 0) > 0) surfaces = new Weather();
   const background = world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice, surfaces);
-  world.add(horizon.group);
+  const backdrop = new NavigationBackdrop(slice);
+  world.add(backdrop.mesh, horizon.group);
   let fogState = initialFogPlanes(distance, daylight);
   const haze = new T.Fog(daylight.fog, fogState.near, fogState.far);
   world.fog = haze;
@@ -214,12 +238,23 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   night.dress(horizon.group);
   let horizonCache: { key: string; visible: boolean } | undefined;
   const points = new PointInput(handlers);
-  let pointer: { id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
+  let pointer: { id: number; time: number; button: number; pan: CameraPan | null; from: Cell | null; last: Cell | null; picking: boolean } | null = null;
   const enabled = () => active && !disposed && !failed;
   const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
+  let quietTimer = 0, lastInset = -Infinity;
+  function clearQuiet() {
+    window.clearTimeout(quietTimer);
+    quietTimer = 0;
+  }
+  function settleSoon() {
+    clearQuiet();
+    quietTimer = window.setTimeout(() => { quietTimer = 0; request(); }, 130);
+    request();
+  }
   function fail() {
     if (failed || disposed) return;
     failed = true;
+    clearQuiet();
     // The controller must suspend a logical drag before it tears down pointer capture.
     unavailable();
   }
@@ -233,8 +268,29 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     const onlyLife = !asked;
     asked = false;
     try {
-      if (moves) clock.step(now);
+      pointer?.pan?.flush(scene.state.grid);
       const centre = view.focus;
+      // Orthographic depth from the centre to the far edge on the picked plane.
+      const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
+      fogState = fogPlanes(distance, span, daylight, fogState);
+      haze.near = fogState.near;
+      haze.far = fogState.far;
+      const navigating = pointer?.pan?.moved || quietTimer !== 0;
+      if (navigating && board?.state === scene.state && visible && !dirty) {
+        clock.suspend();
+        // Keep the last complete board, detail batches, shadows and matching horizon cut.
+        // Newly exposed ground uses coarse relief until the final camera is known.
+        backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
+        if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
+        renderer.render(world, view.camera);
+        if (now - lastInset >= 90) {
+          inset.paint(scene, centre, view.footprint());
+          lastInset = now;
+        }
+        return;
+      }
+      backdrop.mesh.visible = false;
+      if (moves) clock.step(now);
       // Slide the existing board continuously under a pan. Refill at the margin and settle
       // on the exact cell at release, rather than re-instancing every roof on every move.
       const margin = pointer && !pointer.from ? 2 : 0;
@@ -263,11 +319,6 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (visible) surfaces.model(visible.model);
       }
       if (firstRain) surfaces?.daylight?.(daylight);
-      // Orthographic depth from the centre to the far edge on the picked plane.
-      const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
-      fogState = fogPlanes(distance, span, daylight, fogState);
-      haze.near = fogState.near;
-      haze.far = fogState.far;
       // Skip the surrounding horizon ring only when the conservative elevation-bounded viewport
       // lies entirely inside the live board. Cached until board or camera changes.
       const footprint = view.footprint();
@@ -388,7 +439,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     if (old) {
       try { canvas.releasePointerCapture(old.id); } catch { /* capture was already lost */ }
     }
-    if (old && !old.from) request();
+    if (old?.pan?.moved && enabled()) settleSoon();
+    else if (old && !old.from) request();
   }
   function cancelDrag() {
     points.invalidate();
@@ -402,12 +454,18 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }
   canvas.addEventListener('webglcontextlost', fail, options);
   canvas.addEventListener('contextmenu', e => { if (enabled()) e.preventDefault(); }, options);
+  function zoom(factor: number, interactive: boolean, at?: XY) {
+    if (!enabled() || !scene) return;
+    points.invalidate();
+    pointer?.pan?.flush(scene.state.grid);
+    view.zoom(factor, scene.state.grid, at);
+    if (interactive) settleSoon();
+    else { clearQuiet(); request(); }
+  }
   canvas.addEventListener('wheel', e => {
     if (!enabled() || !scene) return;
     e.preventDefault();
-    points.invalidate();
-    view.zoom(Math.exp(-e.deltaY * 0.0015), scene.state.grid, point(e));
-    request();
+    zoom(Math.exp(-e.deltaY * 0.0015), true, point(e));
   }, { ...options, passive: false });
   canvas.addEventListener('pointerdown', e => {
     if (!enabled() || pointer || !scene) return;
@@ -417,7 +475,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     const away = draw && !e.button && !from && awayAt(e);
     if (away) handlers.hover(null, { x: e.clientX, y: e.clientY }, true);
     const picking = draw && !away && points.begin(e, from);
-    pointer = { id: e.pointerId, time: e.timeStamp, button: e.button, start, prev: start, from, last: from, picking };
+    const pan = picking || from ? null : new CameraPan(view, start);
+    pointer = { id: e.pointerId, time: e.timeStamp, button: e.button, pan, from, last: from, picking };
     if (picking) return;
     if (from) handlers.drag(from, from, false);
     else canvas.classList.add('dragging');
@@ -425,11 +484,15 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   canvas.addEventListener('pointermove', e => {
     if (!enabled() || !scene || (pointer ? !owns(e) : e.buttons)) return;
     if (pointer?.picking) points.move(e);
-    else if (pointer && !pointer.from) {
-      const now = point(e);
-      view.pan(pointer.prev, now, scene.state.grid);
-      pointer.prev = now;
-      request();
+    else if (pointer?.pan) {
+      const pan = pointer.pan, moved = pan.moved;
+      pan.move(point(e));
+      if (pan.moved) {
+        clearQuiet();
+        if (!moved) handlers.hover(null, { x: e.clientX, y: e.clientY });
+        request();
+      }
+      return;
     }
     const cell = cellAt(e);
     handlers.hover(cell, { x: e.clientX, y: e.clientY }, draw && !cell && awayAt(e));
@@ -440,11 +503,17 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }, options);
   canvas.addEventListener('pointerup', e => {
     if (!pointer || !owns(e)) return;
-    const { from, last, start, button, picking } = pointer, cell = cellAt(e) ?? (picking ? null : last);
+    const { from, last, pan, button, picking } = pointer;
+    if (pan && scene) {
+      pan.move(point(e));
+      pan.flush(scene.state.grid);
+      if (pan.moved) return releasePointer();
+    }
+    const cell = cellAt(e) ?? (picking ? null : last);
     releasePointer();
     if (picking) return points.finish(e, cell);
     if (cell && from) handlers.drag(from, cell, true);
-    else if (cell && !button && !(draw && !from) && Math.hypot(point(e)[0] - start[0], point(e)[1] - start[1]) < 4) handlers.click(cell);
+    else if (cell && !button && !(draw && !from)) handlers.click(cell);
   }, options);
   canvas.addEventListener('pointercancel', interrupted, options);
   canvas.addEventListener('lostpointercapture', e => {
@@ -455,13 +524,13 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }, options);
   calm.addEventListener('change', request, options);
   observer.observe(canvas);
-  function jump(target: XY) { points.invalidate(); view.jump(target); request(); }
+  function jump(target: XY) { points.invalidate(); clearQuiet(); view.jump(target); request(); }
   const inset = createInset(canvas, slice, target => {
     if (enabled() && !pointer) jump(target);
   });
   resize();
   return {
-    setScene(next) { scene = next; dirty = true; request(); },
+    setScene(next) { clearQuiet(); scene = next; dirty = true; request(); },
     setPointMode(on) { points.setMode(on); },
     setDrawMode(on) {
       canvas.classList.toggle('drawing', on);
@@ -470,7 +539,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setZoneMode(on) { if (zoning !== on) { zoning = on; dirty = true; request(); } },
     setGhost(next) { if (ghost !== next) { ghost = next; dirty = true; request(); } },
     isDragging: () => !!pointer, cancelDrag,
-    zoomBy(factor) { if (enabled() && scene) { points.invalidate(); view.zoom(factor, scene.state.grid); request(); } },
+    zoomBy(factor, interactive = false) { zoom(factor, interactive); },
     jump,
     setCrowdStyle(style) {
       crowd.setStyle(style);
@@ -485,6 +554,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setDaylight(id) {
       const next = daylightPreset(id);
       if (next === daylight) return;
+      clearQuiet();
+      dirty = true;
       daylight = next;
       background.set(next.background);
       haze.color.set(next.fog);
@@ -505,6 +576,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       inset.setActive(on);
       if (on) resize();
       else {
+        clearQuiet();
         cancelDrag();
         cancelAnimationFrame(frame);
         frame = 0;
@@ -516,6 +588,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     dispose() {
       if (disposed) return;
       disposed = true;
+      clearQuiet();
       events.abort();
       inset.dispose();
       observer.disconnect();
@@ -529,6 +602,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       rain.dispose();
       surfaces?.dispose();
       horizon.dispose();
+      backdrop.dispose();
       night.dispose();
       patchAmbient?.dispose();
       sun.shadow.dispose();
