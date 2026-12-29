@@ -7,12 +7,13 @@ import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } fr
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
-import { cityModel, planningInk, type InkPresentation } from './campaign-model.js';
+import { cityModelSteps, cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
 import { lampWalls, landmarkClearance } from './campaign-solids.js';
 import { placeDirectory } from './places.js';
 import { railScene, Trains, type RailScene } from './campaign-rail.js';
-import { noise, replayGround, terrain } from './campaign-ground.js';
+import { TerrainBaker } from './campaign-terrain-baker.js';
+import { boardMesh, noise, replayGround, terrain, terrainSteps } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
@@ -242,13 +243,70 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const enabled = () => active && !disposed && !failed;
   const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
   let quietTimer = 0, lastInset = -Infinity;
+  const baker = new TerrainBaker(slice, request);
+  const warm = window.setTimeout(() => { if (enabled()) baker.warm(); }, 600);
+  // Unpublished CPU batches have no GPU allocations. Dropping the iterator cancels
+  // them, including a wet board whose role texture must stay paired with its land.
+  function* prepare(sc: Scene, centre: XY, current: NonNullable<typeof board>,
+    old: NonNullable<typeof visible>, rail: RailScene) {
+    const target = view.lod;
+    const shift = current.centre[0] !== centre[0] || current.centre[1] !== centre[1];
+    const baked = shift ? yield* baker.bake(sc, centre, !!surfaces) : undefined;
+    const city = baked?.city ?? (shift ? deriveLiveCity(sc, slice, centre) : current.city);
+    let land: T.Group | undefined, publish: (() => void) | undefined;
+    if (baked) {
+      const canvas = document.createElement('canvas');
+      canvas.width = baked.pixels.width;
+      canvas.height = baked.pixels.height;
+      canvas.getContext('2d', { willReadFrequently: true })!.putImageData(baked.pixels, 0, 0);
+      const plane = boardMesh(sc, city, canvas);
+      land = new T.Group().add(plane);
+      const grid = baked.grid;
+      if (grid) publish = () => surfaces?.board(grid, plane);
+      yield;
+    } else if (shift) {
+      yield;
+      const consumer = surfaces;
+      const plane = yield* terrainSteps(sc, slice, city, consumer && {
+        board(grid, mesh) { publish = () => consumer.board(grid, mesh); },
+      });
+      land = new T.Group().add(plane);
+      yield;
+    }
+    const focus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...centre), metre) : undefined;
+    const model = shift || !old.lod.retains(target)
+      ? yield* cityModelSteps(sc, slice, city, target, rail, true, ambientMode, focus, true, baked?.layout)
+      : undefined;
+    if (model) yield;
+    if (!boardCoversViewport(view.camera, centre, horizon.yRange)) {
+      yield* horizon.prime(sc, centre, view.camera.right, view.camera.top, renderer);
+      yield;
+    }
+    // The texture upload can flush a large colour canvas. Keep it off the
+    // shadow frame and release it explicitly if a new drag cancels the swap.
+    const surface = land?.children[0];
+    if (surface instanceof T.Mesh && surface.material.map) {
+      stagedTexture = surface.material.map;
+      renderer.initTexture(surface.material.map);
+      yield;
+    }
+    stagedTexture = undefined;
+    return { city, land, publish, model };
+  }
+  let stagedTexture: T.Texture | undefined;
+  let settling = false, draft: ReturnType<typeof prepare> | undefined;
   function clearQuiet() {
+    settling = false;
+    draft = undefined;
+    stagedTexture?.dispose();
+    stagedTexture = undefined;
+    baker.cancel();
     window.clearTimeout(quietTimer);
     quietTimer = 0;
   }
   function settleSoon() {
     clearQuiet();
-    quietTimer = window.setTimeout(() => { quietTimer = 0; request(); }, 130);
+    quietTimer = window.setTimeout(() => { quietTimer = 0; settling = true; request(); }, 130);
     request();
   }
   function fail() {
@@ -289,11 +347,28 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         }
         return;
       }
+      let prepared;
+      if (settling && !dirty && board?.state === scene.state && visible && life?.state === scene.state) {
+        const deadline = performance.now() + 7;
+        draft ??= prepare(scene, centre, board, visible, life.rail);
+        do {
+          const step = draft.next();
+          if (step.done) { prepared = step.value; break; }
+          if (step.value === 'waiting') return;
+          if (stagedTexture) break;
+        } while (performance.now() < deadline);
+        if (!prepared) { request(); return; }
+      }
+      if (settling) clearQuiet();
       backdrop.mesh.visible = false;
       if (moves) clock.step(now);
-      // Slide the existing board continuously under a pan. Refill at the margin and settle
-      // on the exact cell at release, rather than re-instancing every roof on every move.
-      const margin = pointer && !pointer.from ? 2 : 0;
+      // Retain shader programs until the replacement has drawn once.
+      const retiring: T.Group[] | undefined = prepared ? [] : undefined;
+      const retire = (group: T.Group) => {
+        if (!retiring) return release(group);
+        group.removeFromParent();
+        retiring.push(group);
+      };
       // Auto may change the light just before setScene replaces the board. Resolve the
       // current generation here, once, instead of replaying the outgoing scene in Settings.
       const firstRain = !surfaces && (daylight.wetness ?? 0) > 0;
@@ -301,13 +376,13 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         surfaces = new Weather();
         horizon.attachSurfaces(surfaces);
       }
-      if (!board || board.state !== scene.state || Math.abs(board.centre[0] - centre[0]) > margin ||
-        Math.abs(board.centre[1] - centre[1]) > margin) {
-        const city = deriveLiveCity(scene, slice, centre);
-        if (board) release(board.land);
-        if (visible) release(visible.model);
+      if (!board || board.state !== scene.state || board.centre[0] !== centre[0] || board.centre[1] !== centre[1]) {
+        const city = prepared?.city ?? deriveLiveCity(scene, slice, centre);
+        if (board) retire(board.land);
+        if (visible) retire(visible.model);
         visible = undefined;
-        const land = new T.Group().add(terrain(scene, slice, city, surfaces));
+        prepared?.publish?.();
+        const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));
         horizon.surround(centre);
         board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
         if (!patchAmbient) night.dress(land);
@@ -335,11 +410,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (horizonCache.visible) horizon.look(scene, board.centre, c.right, c.top);
       const lod = view.lod;
       if (!visible || !visible.lod.retains(lod)) {
-        if (visible) release(visible.model);
+        if (visible) retire(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
         const ambientFocus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...board.centre), metre) : undefined;
         // Retain one byte per Kit instance so a light switch never replaces a shadow caster.
-        visible = { lod, model: cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };
+        visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };
         // A board replacement invalidates the field. On zoom, retain it unless
         // the extra civic/landmark footprints actually changed with detail.
         if (patchAmbient) {
@@ -397,6 +472,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         dirty = false;
       }
       renderer.render(world, view.camera);
+      if (retiring) for (const group of retiring) release(group);
       if (!onlyLife) inset.paint(scene, centre, footprint);
       stir();
     } catch (error) {
@@ -416,6 +492,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!enabled() || !w || !h) return;
     points.invalidate();
+    clearQuiet();
     renderer.setDrawingBufferSize(w, h, Math.min(devicePixelRatio, 2));
     view.resize(w, h);
     request();
@@ -554,8 +631,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setDaylight(id) {
       const next = daylightPreset(id);
       if (next === daylight) return;
+      // A normal light switch only updates uniforms. An in-flight preview
+      // needs an exact paint for lazy wet roles and the Evening lamp map.
+      if (settling || quietTimer || pointer?.pan?.moved) dirty = true;
       clearQuiet();
-      dirty = true;
       daylight = next;
       background.set(next.background);
       haze.color.set(next.fog);
@@ -588,6 +667,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     dispose() {
       if (disposed) return;
       disposed = true;
+      window.clearTimeout(warm);
+      baker.dispose();
       clearQuiet();
       events.abort();
       inset.dispose();

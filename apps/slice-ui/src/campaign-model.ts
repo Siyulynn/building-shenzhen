@@ -588,11 +588,22 @@ const stationNow = (city: LiveCity) => {
   return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
 };
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair, emitSurfaceRoles = false) {
+/** Initial loads and direct jumps consume the same sequence in one pass. */
+export function cityModel(...args: Parameters<typeof cityModelSteps>) {
+  const steps = cityModelSteps(...args);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Keep the whole group private until return. Yield between CPU batches so an
+ * interrupted pan can drop the draft before any of it reaches the renderer. */
+export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair, emitSurfaceRoles = false, preparedLayout?: ReturnType<typeof frontageLayout>): Generator<void, T.Group> {
   const model = new T.Group(), kit = new Kit(surface, emitSurfaceRoles), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
   model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
-  const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
+  const layout = preparedLayout ?? frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
+  yield;
   const clearance = landmarkClearance(city.landmarks, placeDirectory(sc.state, slice));
   // Keep only the handful of non-fabric footprints whose placement is known here.
   const walls: Shade[] = [...clearance.walls];
@@ -604,6 +615,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
     ...layout.yardDetails.map(({ centre, kind }) => corners(kind === 'wall' ? [-6, -.25, 6, .25] : [-2, -1.2, 2, 1.2], 0, centre)),
   ], layout.shadeTrees);
+  yield;
   if (lod.band !== 'far') for (const { centre, kind } of layout.yardDetails) {
     if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
     const [x, z] = centre, variation = noise(x, z);
@@ -666,10 +678,13 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       if (lod.band === 'near') kit.wall('#a34230', u, 1.65, z, .89, .32, .89);
     }
   }
+  yield;
   const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale, lamps);
+  yield;
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied, walls);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
+  yield;
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   landmarks(kit, city.landmarks, lod);
   for (const l of city.landmarks) if (l.clearsSquares) for (const cell of l.cells) occupied.add(cell);
@@ -762,10 +777,12 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     }
   }
   kit.sit(null);
+  yield;
   // Nothing grows in the packed market. Its neighbours keep trees between their houses.
   for (const h of city.houses) if (h.market) occupied.add(h.cell);
   trees.plant(slice, sc.state.grid, cells, occupied, [...city.plots,
     ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);
+  yield;
   // Plant the four green corners. The centre and its entrance walks stay open.
   for (const cell of new Set(city.plots.filter(p => p.court && p.stage !== 'yard' && p.stage !== 'frame').map(p => p.cell))) {
     const [x, z] = centre(sc, cell);
@@ -797,7 +814,8 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   ]) : undefined;
   const crowned = hallCrowns && excluded && near.size ? new Set<LivePlot>() : undefined;
   const courts = courtTrial && excluded && near.size ? new Set<LivePlot>() : undefined;
-  for (const p of plots) {
+  for (const [index, p] of plots.entries()) {
+    if (index % 32 === 0) yield;
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
     const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
     levels.set(p, level);
@@ -818,13 +836,21 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   }
   clinicSigns(kit, sc, plots, levels);
   kit.sit(null);
+  yield;
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   const shafts = wallBatch?.finish(model, true, useVectorAo);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
+  yield;
   const houses = houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit, instances);
-  model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances, crowned, courts), trees.finish(), houses);
+  yield;
+  const buildings = kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z)));
+  yield;
+  const tracks = railModel(sc, rail, lod, stationNow(city), walls);
+  yield;
+  const fabric = fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances, crowned, courts);
+  yield;
+  model.add(buildings, tracks, fabric, trees.finish(), houses);
   // Time the spatial index, queries and attribute packing together, outside ordinary geometry construction.
   if (instances) {
     const start = performance.now();

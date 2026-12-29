@@ -223,6 +223,27 @@ export class Horizon {
     stand(inside, this.masses, this.crowns, named, HORIZON_BUDGET - used, powerGlow(scene.state, this.slice)).finish(this.city);
   }
 
+  /** Only touch unused atlas slots while the outgoing board can still be drawn.
+   * A colliding slot must wait for look() to change the cutout with the board. */
+  *prime(scene: Scene, centre: XY, halfWidth: number, halfHeight: number, renderer: T.WebGLRenderer) {
+    if (scene.state !== this.state) return;
+    const cells = beyond(centre, [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100]);
+    const vacant = new Map<string, XY>();
+    for (const [x, z] of cells) {
+      const tile: XY = [Math.floor(x / TILE), Math.floor(z / TILE)];
+      const slot = `${slotOf(tile[0])},${slotOf(tile[1])}`;
+      if (!this.painted.has(slot)) vacant.set(slot, tile);
+    }
+    if (!vacant.size) return;
+    for (const painted of this.bakeSteps(scene, vacant)) {
+      // Chrome otherwise defers the entire atlas raster until the next GPU
+      // upload. Flush only completed new tiles, never initial loads or replays.
+      if (painted === true) this.canvas!.getContext('2d')!.getImageData(0, 0, 1, 1);
+      yield;
+    }
+    renderer.initTexture(this.land.material.map!);
+  }
+
   /** Paint the tiles that have come into the picture, and work out what stands on them. */
   private fill(scene: Scene, cells: readonly XY[]) {
     const wanted = new Map<string, XY>(), replay = this.missing && new Map<string, XY>();
@@ -261,20 +282,27 @@ export class Horizon {
   }
 
   private bake(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
+    const steps = this.bakeSteps(scene, wanted, replay);
+    while (!steps.next().done) { /* Direct look or replay. */ }
+  }
+
+  private *bakeSteps(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
     const squares = new Set<number>();
     for (const [a, b] of wanted.values()) for (let z = Math.max(0, b * TILE); z < Math.min(H, (b + 1) * TILE); z++)
       for (let x = Math.max(0, a * TILE); x < Math.min(W, (a + 1) * TILE); x++) squares.add(z * W + x);
     const city = deriveLiveCity(scene, this.slice, [0, 0], [...squares].sort((a, b) => a - b));
+    yield;
     if (!replay) {
       for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
       for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
       for (const l of city.landmarks) this.named.set(l.id, l);
     }
     prepareLoadingTiles(scene, this.slice, city);
-    this.paint(scene, city, wanted, replay);
+    yield;
+    yield* this.paint(scene, city, wanted, replay);
   }
 
-  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
+  private *paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
     if (!replay && !this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.width = this.canvas.height = SLOTS * tilePixels;
@@ -399,8 +427,10 @@ export class Horizon {
       ctx.restore();
       if (grid) this.surfaces?.tile(grid, slotOf(t[0]), slotOf(t[1]));
       this.painted.set(slot, t);
+      // Finish the tile, including its wet roles, before allowing cancellation.
+      this.land.material.map!.needsUpdate = true;
+      yield true;
     }
-    if (ctx) this.land.material.map!.needsUpdate = true;
   }
 
   /** The ground mesh. Returns the triangles it takes. */

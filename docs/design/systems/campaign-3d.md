@@ -6,6 +6,8 @@
 
 ## 1. Fixed views and performance
 
+**Camera motion.** Keep the existing drawing buffer scale during navigation. Pan around the grabbed terrain point, preview wheel and UI zoom, then settle after 130 ms of quiet. Keep picking tied to the displayed board. A worker prepares terrain, door assignments and wet roles for the new camera. Only the latest matching replacement can publish. Direct jumps and inspection zoom still request an exact frame. See the [drag and release measurements](../../../scripts/campaign-3d/camera-review.md) for remaining pauses and the staged fallback.
+
 **Initial harness.** The [development runner](../../../scripts/campaign-3d/README.md) captures a named baseline and compares candidates through Playwright against local Vite. PNGs, differences and measurements go under ignored `build/campaign-3d/`. Never overwrite a baseline during comparison. Keep the runner, test hooks and profiling out of the production bundle.
 
 1. Load the real slice, seed 1, with `newSession` or `sessionFromSave` and the bundled checkpoint. Build the scene through `sceneOf` and open `createLiveView`. Use the [R19 camera and timing protocol](city-building.md#matched-views-and-performance-gate). Set the focus and zoom before first paint at 1280 × 720 CSS and buffer pixels, DPR 1, reduced motion, no panels, selection or active tool. Start on `land_use`. From step 2 capture the same camera in both presentations.
