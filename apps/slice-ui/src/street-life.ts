@@ -6,27 +6,35 @@ import { cellsOfRuns, landCoverAt, LOADS, PERIODS, type LoadKind, type Slice } f
 import { planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { PAVEMENT, centrelines } from './campaign-streets.js';
 import { heldRoads, heldStreets, inTraced, TRACED_HALF } from './old-town.js';
-import { sampleLine } from './road-geometry.js';
+import { sampleLine, type RoadLine } from './road-geometry.js';
 import type { Scene } from './map.js';
 import { areaAt } from './views.js';
 
 export const FIGURES = ['walker', 'bike', 'van', 'lorry', 'bus'] as const;
 export type FigureKind = (typeof FIGURES)[number];
 /** The most figures ever drawn. Above it people and bicycles thin out alike on every road, so the fullest still looks fullest. */
-export const MOST_DRAWN = 600;
+export const MOST_DRAWN = 900;
 /** The most worked out for the whole city, before the view picks the ones near it. */
 const MOST = 12_000;
 
-/** One way along one run of road, in world metres, with the distance to each point and the cell it is in. */
+/** One way along one run of road or footpath, in world metres, with the distance to each point and the cell it is in. */
 export interface Lane {
   points: Pair[];
   at: number[];
   length: number;
-  /** Half the pavement, in metres. */
+  /** Half the pavement (or path), in metres. */
   half: number;
+  /** Per-segment half-width in metres (`halves[i]` is for segment `points[i - 1] -> points[i]`, with `halves[0] = halves[1]`). */
+  halves?: number[];
   cells: number[];
+  /** Per-point bridge flag so walkers stay inside bridge parapets. */
+  bridges?: boolean[];
   /** True when following a traced old-town street sitting directly on terrain rather than raised road slab. */
   oldTown?: boolean;
+  /** True when following a neighborhood alley, courtyard, park path, or entrance walkway among buildings. */
+  footpath?: boolean;
+  /** True for closed pedestrian loops (courtyards, garden rings) that wrap without fading at the seam. */
+  loop?: boolean;
 }
 export interface Figure {
   kind: FigureKind;
@@ -96,10 +104,46 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   if (!T || !s.traffic) return none;
   const width = s.grid.width, height = s.grid.height, k = PERIODS.indexOf('peak'), hours = T.hours_day.peak * T.days_month;
   const roads = new Set([...slice.startNetwork.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...sc.roads]);
-  const held = heldRoads(sc), traced = heldStreets(held), pieces = new Map(centrelines(sc, slice, roads, roads).pieces.map((p) => [p.cell, p]));
+  const held = heldRoads(sc), traced = heldStreets(held);
+  const { links, kind, pieces: rawPieces } = centrelines(sc, slice, roads, roads);
+  const pieces = new Map(rawPieces.map((p) => [p.cell, p]));
   const tracedCum = traced.map((t) => polylineCum(t.line));
   const middle = (c: number): Pair => [c % width + .5, Math.floor(c / width) + .5];
-  const edge = (a: number, b: number): Pair => { const [p, q] = [middle(a), middle(b)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; };
+  const onSide = (p: Pair, cell: number, nb: number): boolean => {
+    const cx = cell % width, cy = Math.floor(cell / width), nx = nb % width, ny = Math.floor(nb / width);
+    if (nx === cx + 1 && ny === cy) return Math.abs(p[0] - (cx + 1)) < 1e-3 && p[1] >= cy - 1e-3 && p[1] <= cy + 1 + 1e-3;
+    if (nx === cx - 1 && ny === cy) return Math.abs(p[0] - cx) < 1e-3 && p[1] >= cy - 1e-3 && p[1] <= cy + 1 + 1e-3;
+    if (ny === cy + 1 && nx === cx) return Math.abs(p[1] - (cy + 1)) < 1e-3 && p[0] >= cx - 1e-3 && p[0] <= cx + 1 + 1e-3;
+    if (ny === cy - 1 && nx === cx) return Math.abs(p[1] - cy) < 1e-3 && p[0] >= cx - 1e-3 && p[0] <= cx + 1 + 1e-3;
+    return false;
+  };
+  /** Stitch a 2-neighbour cell's road pieces (possibly multiple cubics + closing segment) end-to-end. */
+  const chainSegments = (rawLines: readonly RoadLine[]): Pair[] => {
+    const segs = rawLines.map(sampleLine).filter((s) => s.length >= 2);
+    if (segs.length <= 1) return segs[0] ?? [];
+    const touchesOther = (idx: number, pt: Pair) =>
+      segs.some((s, j) => j !== idx && (near(s[0]!, pt) < 1e-3 || near(s[s.length - 1]!, pt) < 1e-3));
+    let startIdx = 0, reverseStart = false;
+    for (let i = 0; i < segs.length; i++) {
+      if (!touchesOther(i, segs[i]![0]!)) { startIdx = i; reverseStart = false; break; }
+      if (!touchesOther(i, segs[i]![segs[i]!.length - 1]!)) { startIdx = i; reverseStart = true; break; }
+    }
+    const used = new Array<boolean>(segs.length).fill(false);
+    used[startIdx] = true;
+    const out: Pair[] = reverseStart ? [...segs[startIdx]!].reverse() : [...segs[startIdx]!];
+    for (let step = 1; step < segs.length; step++) {
+      const tip = out[out.length - 1]!;
+      let matched = false;
+      for (let j = 0; j < segs.length; j++) {
+        if (used[j]) continue;
+        const s = segs[j]!;
+        if (near(s[0]!, tip) < 1e-3) { out.push(...s.slice(1)); used[j] = true; matched = true; break; }
+        if (near(s[s.length - 1]!, tip) < 1e-3) { out.push(...[...s].reverse().slice(1)); used[j] = true; matched = true; break; }
+      }
+      if (!matched) break;
+    }
+    return out;
+  };
 
   // Built-up frontage lookup so pedestrians concentrate along settled streets and zones rather than empty highways.
   const builtFrontage = new Set<number>([
@@ -132,19 +176,57 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
     return 0.12 + 0.88 * share;
   };
 
-  /** The drawn line through a cell, from the side it is entered by to the side it is left by. */
-  function through(cell: number, from: number | undefined, to: number | undefined): Pair[] {
-    const a = from === undefined ? middle(cell) : edge(from, cell), b = to === undefined ? middle(cell) : edge(cell, to);
-    const lines = (pieces.get(cell)?.lines ?? []).map(sampleLine);
-    const run = (p: Pair, q: Pair) => {
-      for (const l of lines) {
-        const [x, y] = [l[0]!, l[l.length - 1]!];
-        if (near(x, p) < .1 && near(y, q) < .1) return l;
-        if (near(y, p) < .1 && near(x, q) < .1) return [...l].reverse();
+  /** The exact drawn centreline and half-width through a cell, matching road-geometry.ts and campaign-streets.ts. */
+  function through(cell: number, from: number | undefined, to: number | undefined): { pts: Pair[]; halves: number[] } {
+    const piece = pieces.get(cell), ns = links.get(cell) ?? [];
+    const hasFrom = from !== undefined && ns.includes(from);
+    const hasTo = to !== undefined && ns.includes(to);
+    if (!piece || (!hasFrom && !hasTo)) return { pts: [], halves: [] };
+    const cellHalf = (PAVEMENT[kind(cell)] ?? PAVEMENT.street!) / 2;
+    const armHalf = (nb: number) => Math.min(cellHalf, (PAVEMENT[kind(nb)] ?? PAVEMENT.street!) / 2);
+
+    if (ns.length === 2) {
+      const chain = chainSegments(piece.lines);
+      if (chain.length < 2) return { pts: [], halves: [] };
+      const first = chain[0]!, last = chain[chain.length - 1]!;
+      let oriented: Pair[] | undefined;
+      if ((hasFrom && onSide(first, cell, from!)) || (hasTo && onSide(last, cell, to!))) oriented = chain;
+      else if ((hasFrom && onSide(last, cell, from!)) || (hasTo && onSide(first, cell, to!))) oriented = [...chain].reverse();
+      if (!oriented) return { pts: [], halves: [] };
+      let pts: Pair[];
+      if (hasFrom && hasTo) pts = oriented;
+      else {
+        const cum = polylineCum(oriented), total = cum[cum.length - 1] ?? 0, mid = total / 2;
+        pts = hasFrom ? slicePolyline(oriented, cum, 0, mid) : slicePolyline(oriented, cum, mid, total);
       }
-      return undefined;
+      return { pts, halves: pts.map(() => cellHalf) };
+    }
+
+    const mid = middle(cell), segs = piece.lines.map(sampleLine);
+    const findArm = (nb: number, inward: boolean): Pair[] => {
+      for (const l of segs) {
+        const a = l[0]!, b = l[l.length - 1]!;
+        if (near(a, mid) < 1e-3 && onSide(b, cell, nb)) return inward ? [...l].reverse() : l;
+        if (near(b, mid) < 1e-3 && onSide(a, cell, nb)) return inward ? l : [...l].reverse();
+      }
+      return [];
     };
-    return run(a, b) ?? [...(run(a, middle(cell)) ?? [a]), ...(run(middle(cell), b) ?? [b])];
+    const inPts = hasFrom ? findArm(from!, true) : [];
+    const outPts = hasTo ? findArm(to!, false) : [];
+    const pts: Pair[] = [], halves: number[] = [];
+    if (inPts.length) {
+      const h = armHalf(from!);
+      for (const p of inPts) { pts.push(p); halves.push(h); }
+    }
+    if (outPts.length) {
+      const h = armHalf(to!);
+      for (let m = 0; m < outPts.length; m++) {
+        const p = outPts[m]!;
+        if (m === 0 && pts.length && near(pts[pts.length - 1]!, p) < 1e-4) continue;
+        pts.push(p); halves.push(h);
+      }
+    }
+    return { pts, halves };
   }
 
   // how people travel to work stands for how everybody does
@@ -158,14 +240,14 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   for (const r of s.traffic.roads) {
     for (const [d, line] of [r.cells, [...r.cells].reverse()].entries()) {
       const slow = Math.max(1, r.slow[k]![d]!), load = r.pcu[k]![d]!;
-      const seen = (c: number) => roads.has(c) && !held.has(c);
+      const seen = (c: number) => roads.has(c) && !held.has(c) && pieces.has(c);
       for (let i = 0; i < line.length;) {
         // Through the old town, slice the traced street to only the sub-span that this stretch actually covers,
         // so split stretches at crossings never duplicate or spill past their real endpoints.
         const old = traced.map((t, idx) => { let j = i; while (t.cells.includes(line[j]!)) j++; return { t, idx, j }; }).sort((a, b) => b.j - a.j)[0];
         if (!seen(line[i]!) && !(old && old.j > i + 1)) { i++; continue; }
         let j = i, plan: Pair[] = [];
-        const inCell: number[] = [];
+        const inCell: number[] = [], pointHalves: number[] = [], pointBridges: boolean[] = [];
         const isOldTown = !seen(line[i]!);
         if (isOldTown) {
           j = old!.j - 1;
@@ -178,22 +260,42 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
           const s1 = hi === old!.t.cells.length - 1 ? totalLen : projectOnPolyline(way, cum, middle(old!.t.cells[hi]!));
           const sliced = slicePolyline(way, cum, s0, s1);
           plan = back ? sliced.reverse() : sliced;
-          for (const p of plan) inCell.push(Math.floor(p[1]) * width + Math.floor(p[0]));
+          for (const p of plan) {
+            inCell.push(Math.floor(p[1]) * width + Math.floor(p[0]));
+            pointHalves.push(TRACED_HALF);
+            pointBridges.push(false);
+          }
         } else {
-          while (j + 1 < line.length && seen(line[j + 1]!)) j++;
-          for (let u = i; u <= j; u++) for (const p of through(line[u]!, line[u - 1], line[u + 1])) {
-            if (plan.length && near(plan[plan.length - 1]!, p) < 1e-6) continue;
-            plan.push(p); inCell.push(line[u]!);
+          while (j + 1 < line.length && seen(line[j + 1]!) && (links.get(line[j]!)?.includes(line[j + 1]!) ?? false)) j++;
+          for (let u = i; u <= j; u++) {
+            const c = line[u]!, ns = links.get(c) ?? [];
+            const fromCell = u > i ? line[u - 1] : (u > 0 && ns.includes(line[u - 1]!) ? line[u - 1] : undefined);
+            const toCell = u < j ? line[u + 1] : (u + 1 < line.length && ns.includes(line[u + 1]!) ? line[u + 1] : undefined);
+            const seg = through(c, fromCell, toCell);
+            const isBridge = sc.bridges.has(c);
+            for (let m = 0; m < seg.pts.length; m++) {
+              const p = seg.pts[m]!, h = seg.halves[m]!;
+              if (plan.length && near(plan[plan.length - 1]!, p) < 1e-6) continue;
+              plan.push(p); inCell.push(c); pointHalves.push(h); pointBridges.push(isBridge);
+            }
           }
         }
-        const run = line.slice(i, j + 1), half = isOldTown ? TRACED_HALF : (PAVEMENT[r.class] ?? PAVEMENT.street!) / 2;
+        const run = line.slice(i, j + 1);
         i = j + 1;
         if (plan.length < 2) continue;
         const points = plan.map((p) => planToWorld(p, SHENZHEN.cell_m)), at = [0];
         for (let u = 1; u < points.length; u++) at.push(at[u - 1]! + near(points[u - 1]!, points[u]!));
         const length = at[at.length - 1]!, km = length / 1000;
         if (length < 20) continue;
-        const lane = lanes.push({ points, at, length, half, cells: inCell, ...(isOldTown ? { oldTown: true } : {}) }) - 1;
+        const half = isOldTown ? TRACED_HALF : pointHalves[Math.floor(pointHalves.length / 2)] ?? (PAVEMENT[r.class] ?? PAVEMENT.street!) / 2;
+        const hasBridge = pointBridges.some(Boolean);
+        const uniformHalf = pointHalves.every((h) => h === half);
+        const lane = lanes.push({
+          points, at, length, half, cells: inCell,
+          ...(!uniformHalf ? { halves: pointHalves } : {}),
+          ...(hasBridge ? { bridges: pointBridges } : {}),
+          ...(isOldTown ? { oldTown: true } : {}),
+        }) - 1;
         const put = (kind: FigureKind, trip: LoadKind, perHour: number, kmh: number) => {
           if (perHour > 0) wanted.push({ kind, trip, lane, n: (perHour * km) / kmh, speed: (kmh * 1000) / HOUR });
         };
@@ -249,29 +351,86 @@ export function streetLife(sc: Scene, slice: Slice, noise: Noise): StreetLife {
   return { lanes, figures, stands };
 }
 
-export interface Pose { x: number; z: number; yaw: number; size: number; cell: number; oldTown: boolean }
+export interface Pose {
+  x: number; z: number; yaw: number; size: number; cell: number;
+  oldTown: boolean;
+  /** True when the figure walks directly on the terrain (old-town street or neighborhood footpath). */
+  groundLevel?: boolean;
+  /** True when on a bridge deck. */
+  bridge?: boolean;
+}
+
+/** Unit right-hand normal of segment `(p -> q)` in XZ world space. */
+function segNormal(p: Pair, q: Pair): Pair {
+  const dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1;
+  return [-dz / l, dx / l];
+}
+
+/** Smooth right-hand unit normal at vertex `idx` of a lane polyline (averaging adjacent segments). */
+function vertexNormal(l: Lane, idx: number, segN: Pair): Pair {
+  const n = l.points.length;
+  let other: Pair | undefined;
+  if (idx > 0 && idx < n - 1) {
+    const a = segNormal(l.points[idx - 1]!, l.points[idx]!), b = segNormal(l.points[idx]!, l.points[idx + 1]!);
+    const sx = a[0] + b[0], sz = a[1] + b[1], len = Math.hypot(sx, sz);
+    return len > 1e-3 ? [sx / len, sz / len] : segN;
+  }
+  if (l.loop && n >= 3) {
+    other = idx === 0 ? segNormal(l.points[n - 2]!, l.points[n - 1]!) : segNormal(l.points[0]!, l.points[1]!);
+    const sx = segN[0] + other[0], sz = segN[1] + other[1], len = Math.hypot(sx, sz);
+    return len > 1e-3 ? [sx / len, sz / len] : segN;
+  }
+  return segN;
+}
+
 /** Where a figure is after `seconds`. It goes round its own stretch, small at both ends so it never pops in or out. */
 export function poseOf(life: StreetLife, f: Figure, seconds: number): Pose {
-  const l = life.lanes[f.lane]!, d = (f.start + f.speed * seconds) % l.length;
+  const l = life.lanes[f.lane]!, d = ((f.start + f.speed * seconds) % l.length + l.length) % l.length;
   let i = 1;
   while (i < l.at.length - 1 && l.at[i]! < d) i++;
   const a = l.points[i - 1]!, b = l.points[i]!, step = l.at[i]! - l.at[i - 1]! || 1, t = (d - l.at[i - 1]!) / step;
-  const dx = (b[0] - a[0]) / step, dz = (b[1] - a[1]) / step, { half } = l;
-  const oldTown = !!l.oldTown || half <= 4.5;
-  // Traffic keeps right: motors by the middle, bicycles outside them, people along the edge.
-  // Inside narrow old-town streets, keep walkers strictly inside `half` so they never clip into shopfronts.
-  const off = f.kind === 'walker'
-    ? (oldTown ? half - .95 + .7 * f.side : half + .25 + 1.0 * f.side)
-    : f.kind === 'bike'
-      ? half * (oldTown ? .46 + .24 * f.side : .56 + .28 * f.side)
-      : half * (oldTown ? .26 : .24 + .12 * f.side);
+  const segN = segNormal(a, b);
+  const n0 = vertexNormal(l, i - 1, segN), n1 = vertexNormal(l, i, segN);
+  const rawNx = n0[0] + (n1[0] - n0[0]) * t, rawNz = n0[1] + (n1[1] - n0[1]) * t;
+  const nLen = Math.hypot(rawNx, rawNz);
+  const nx = nLen > 1e-3 ? rawNx / nLen : segN[0], nz = nLen > 1e-3 ? rawNz / nLen : segN[1];
+  // Tangent corresponding to right-normal (nx, nz): tx = nz, tz = -nx.
+  const dx = nz, dz = -nx;
+  const half = l.halves ? l.halves[i]! : l.half;
+  const isFootpath = !!l.footpath;
+  const oldTown = !!l.oldTown;
+  const bridge = !!(l.bridges?.[i] || l.bridges?.[i - 1]);
+  // Traffic keeps right: motors in the driving lane(s), bicycles along the outer carriageway edge,
+  // pedestrians on the shoulder/sidewalk (inside parapets on bridges, inside shopfronts in old town).
+  let off: number;
+  if (isFootpath) {
+    off = half * (.12 + .56 * f.side);
+  } else if (oldTown) {
+    off = f.kind === 'walker'
+      ? Math.max(0, half - .85 + .55 * f.side)
+      : f.kind === 'bike'
+        ? half * (.48 + .16 * f.side)
+        : half * (.24 + .08 * f.side);
+  } else if (f.kind === 'walker') {
+    off = bridge ? Math.max(0, half - .85 + .55 * f.side) : half + .75 + 1.15 * f.side;
+  } else if (f.kind === 'bike') {
+    off = half * (.72 + .18 * f.side);
+  } else if (half >= 12) {
+    off = half * (.26 + .24 * f.side);
+  } else if (half >= 6) {
+    off = half * (.36 + .16 * f.side);
+  } else {
+    off = half * (.40 + .12 * f.side);
+  }
   return {
-    x: a[0] + (b[0] - a[0]) * t - dz * off,
-    z: a[1] + (b[1] - a[1]) * t + dx * off,
+    x: a[0] + (b[0] - a[0]) * t + nx * off,
+    z: a[1] + (b[1] - a[1]) * t + nz * off,
     yaw: Math.atan2(dx, dz),
-    size: Math.min(1, d / 2.5, (l.length - d) / 2.5),
+    size: l.loop ? 1 : Math.min(1, d / 2.5, (l.length - d) / 2.5),
     cell: l.cells[i]!,
-    oldTown,
+    oldTown: oldTown || isFootpath,
+    groundLevel: oldTown || isFootpath,
+    bridge,
   };
 }
 

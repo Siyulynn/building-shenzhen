@@ -14,6 +14,7 @@ import { railScene, Trains, type RailScene } from './campaign-rail.js';
 import { noise, terrain } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
+import { combineStreetLife, neighborhoodLife } from './neighborhood-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import { Horizon, NavigationBackdrop } from './campaign-horizon.js';
@@ -210,7 +211,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
-    land: T.Group } | undefined;
+    land: T.Group; localLife?: StreetLife } | undefined;
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
@@ -484,7 +485,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         modelStale = false;
         shadowStale = true;
         dirty = true;
-        crowd.look(life.of, scene.bridges, board.cells, lod,
+        board.localLife ??= neighborhoodLife(scene, slice, board.city, noise);
+        crowd.look(combineStreetLife(life.of, board.localLife), scene.bridges, board.cells, lod,
           landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
       }

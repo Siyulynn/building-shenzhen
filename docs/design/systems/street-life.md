@@ -7,8 +7,8 @@ Status: built, 2026-12-25. Phase 2, slice A (`PLAN.md` §10). It draws what [tra
 - **No effect.** The figures read `state.traffic` and nothing reads them. They are not saved, and no random number comes from the sim's generator.
 - **Real journeys.** They show last month's rush hour. A city with no traffic result yet (the opening, an old save, the modern test city) keeps the few parked carts and cars it had.
 - **One figure is one traveller or vehicle,** until there are more in view than may be drawn.
-- **At most 600 are drawn.** Above that, people on foot and bicycles thin out by the same share on every road in view, sorted by priority and rank so the fullest road still looks fullest and no road is truncated by array order. Vans, lorries and buses are few and are never thinned.
-- **The camera never reshuffles them.** The whole city's figures are worked out once per state; the view only picks those near it.
+- **At most 900 are drawn.** Above that, people on foot and bicycles thin out by the same share on every road in view, sorted by priority and rank so the fullest road still looks fullest and no road is truncated by array order; up to 35% of the non-vehicle budget is reserved for neighborhood walkways so busy main roads never starve surrounding villages and compounds. Vans, lorries and buses are few and are never thinned.
+- **The camera never reshuffles them.** The whole city's road figures are worked out once per state, and board-local neighborhood walkers are deterministically keyed by world-space path coordinates; the view only picks those near it.
 
 ## 2. How many, and how fast
 
@@ -33,7 +33,7 @@ Two visual styles are available in the 3D key (`street-colours.ts`), sharing the
 
 ## 3. Where they are
 
-They follow the drawn centreline (`road-geometry.ts`) and keep to the right: motors by the middle, bicycles outside them, people along the edge. Through the old town they follow the sub-span of the traced street (`old-town.ts`) matching each road stretch, staying inside the narrow shopfront clearance. A figure goes round its own stretch and shrinks over the first and last 2.5 m so none pops in or out. They do not turn at junctions, queue or meet.
+They follow the exact drawn centreline (`road-geometry.ts`, including eased slant curves, multi-segment cells, and per-segment drawn road widths from `campaign-streets.ts`) with smooth vertex-normal interpolation around bends, and keep to the right: motors in the inner driving lane(s), bicycles along the outer carriageway edge, and pedestrians on the 3 m shoulder/sidewalk (staying inside the bridge parapets on bridges). Through the old town they follow the sub-span of the traced street (`old-town.ts`) matching each road stretch, staying inside the narrow shopfront clearance. Away from the main roads (`neighborhood-life.ts`), pedestrians also walk along village alleys (`settlementLanes`, stitched across cell edges), traced old-town cross-lanes, apartment-row corridors, residential courtyards, factory loading lanes, village entrances, schoolyards, parks and spare-land gardens, clipped clear of every building wall, landmark solid, water body and road carriageway. Open stretches shrink over the first and last 2.5 m so none pops in or out; closed loops (courtyards, schoolyards, gardens) wrap seamlessly. They do not turn at junctions, queue or meet.
 
 ## 4. Cost
 
@@ -44,5 +44,4 @@ They follow the drawn centreline (`road-geometry.ts`) and keep to the right: mot
 ## 5. Not built
 
 - Bus stops and queues, turning at junctions, off-peak and night.
-- People inside villages and compounds, away from the roads.
 - The modern test city's traffic: it has no traffic result to draw.
