@@ -68,6 +68,10 @@ python scripts/campaign-3d/run.py c3a-tour --hardware --tour --strict --surfaces
 3. **Regression checks.** Compare matched cream and sage examples at 2.1 and 4.2, both sides of 2.75 and the far cutoff. Preserve protected cells, end faces, lamps, ground roles and roof furniture. Review Evening and Rain as well as Day.
 4. **Exit.** Preserve ground roles, paths, shadow bounds, picks and return pixels. Confirm the ordinary view without overlays, the 1987 clinic exclusion, unaffected two-storey court and neutral row. Do not use the number of changed pixels as the acceptance threshold.
 
+### C3C · Luohu commerce
+
+The [five-save inventory](../../../scripts/campaign-3d/luohu.md) found only single blocks in the target family. Defer podium and shaft details until there is a physical pair. After camera work, compare a reversible upper-edge finish on existing Area 2 blocks with Area 3 controls.
+
 ### Later districts
 
-C3C uses matched Luohu podiums and generic controls. C3D requires a measured two-street corner inventory. C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.
+C3D requires a measured two-street corner inventory. C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.
