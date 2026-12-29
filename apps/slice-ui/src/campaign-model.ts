@@ -26,7 +26,7 @@ import { partGlow, powerGlow, type Shade } from './campaign-night.js';
 import { AmbientBounds, collectOccluders, VectorAmbientIndex, type AmbientMode } from './campaign-ambient.js';
 import type { Lamp } from './campaign-lamps.js';
 import { InstanceWalls, WallBatch } from './campaign-walls.js';
-import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
+import { courtStairs, eligibleCourt, pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
@@ -83,11 +83,16 @@ function plinth(kit: Kit, x: number, z: number, w: number, d: number, yaw: numbe
 /** Pieces smaller than this many pixels are left off the roof. */
 const ROOF_PX = 3.5;
 function roofPieces(kit: Kit, arch: ResolvedArchitecture, id: string, x: number, z: number, w: number, d: number, yaw: number,
-  top: number, scale: number, marked: boolean) {
+  top: number, scale: number, marked: boolean, court = false) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  for (const r of rooftop(id, arch.familyId, w, d, top, marked)) {
-    if (Math.max(r.w, r.d) * scale < ROOF_PX) continue;
-    const color = r.part === 'tank' || r.part === 'vent' ? ROOF_TONES[r.part] : arch.wall;
+  const original = rooftop(id, arch.familyId, w, d, top, marked);
+  const pieces = court ? courtStairs(original, w, d) : original;
+  for (let i = 0; i < pieces.length; i++) {
+    // Preserve the existing visibility threshold when widening a stair head.
+    const before = original[i]!, r = pieces[i]!;
+    if (Math.max(before.w, before.d) * scale < ROOF_PX) continue;
+    const color = r.part === 'tank' || r.part === 'vent' ? ROOF_TONES[r.part]
+      : r.part === 'stair' && r !== before ? arch.trim : arch.wall;
     kit.box(color, x + c * r.x - s * r.z, top + .3 + r.h / 2, z + s * r.x + c * r.z, r.w, r.h, r.d, -yaw);
   }
 }
@@ -110,7 +115,7 @@ function drawHallCrown(kit: Kit, p: LivePlot, crown: HallCrown, far: boolean) {
 
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
   arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number,
-  useVectorAo: boolean, crowned: boolean) {
+  useVectorAo: boolean, crowned: boolean, court: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -159,7 +164,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw, SurfaceRole.Roof);
       if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw, SurfaceRole.Roof);
     }
-    roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked);
+    roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked, court);
   } else {
     const a = w / 2 + .36, b = d / 2 + .35, lean = p.roof === 'lean';
     const ridge = lean ? -b : 0;
@@ -762,24 +767,28 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const far = lod.band === 'far', nearBand = lod.band === 'near';
   const hosts = new Set(sc.structures.filter(s => s.hosted && s.built).map(s => s.cell));
   const hallCrowns = true;
-  const excluded = hallCrowns && plots.some(p => p.sheds) ? new Set([
+  const courtTrial = false;
+  const excluded = plots.some(p => (hallCrowns && p.sheds) || (courtTrial && p.court)) ? new Set([
     ...city.landmarks.flatMap(site => site.cells), ...sc.structures.map(s => s.cell),
     ...sc.building.map(b => b.cell), ...sc.planned,
   ]) : undefined;
-  const crowned = excluded && near.size ? new Set<LivePlot>() : undefined;
+  const crowned = hallCrowns && excluded && near.size ? new Set<LivePlot>() : undefined;
+  const courts = courtTrial && excluded && near.size ? new Set<LivePlot>() : undefined;
   for (const p of plots) {
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
     const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
     levels.set(p, level);
     styles.set(p, arch);
-    const crown = p.sheds && excluded && hallCrown(p, arch, excluded.has(p.cell) || shopDoors.has(p));
+    const court = courtTrial && !!p.court && !!excluded && eligibleCourt(p, arch, excluded.has(p.cell) || shopDoors.has(p));
+    if (court && near.has(p)) courts?.add(p);
+    const crown = hallCrowns && p.sheds && excluded && hallCrown(p, arch, excluded.has(p.cell) || shopDoors.has(p));
     if (crown) {
       drawHallCrown(kit, p, crown, far);
       if (near.has(p)) crowned?.add(p);
     }
     const door = !far && layout.doors.has(p);
     if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo);
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown);
+    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown, court);
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
@@ -790,7 +799,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   openings.finish(model, facadeMat, false);
   const houses = houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit, instances);
   model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances, crowned), trees.finish(), houses);
+    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances, crowned, courts), trees.finish(), houses);
   // Time the spatial index, queries and attribute packing together, outside ordinary geometry construction.
   if (instances) {
     const start = performance.now();

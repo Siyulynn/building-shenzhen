@@ -61,4 +61,13 @@ python scripts/campaign-3d/run.py c3a-tour --hardware --tour --strict --surfaces
 
 ## 5. Follow-on order
 
-Start C3B with an inventory of C1 courts, end walls and outward openings. Preserve the current zero-link result until actual access exists. Then C3C uses matched Luohu podiums and generic controls. C3D requires a measured two-street corner inventory. C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.
+### C3B · Yuanling-inspired housing
+
+1. **Inventory complete.** The [five saves and comparison results](../../../scripts/campaign-3d/yuanling-courts.md) distinguish Area 7 court buildings, actual linear rows, and other residential plots. Preserve the zero-link result until actual access exists.
+2. **Two separate comparisons available.** Test stair enclosures with `--court-trial` and vertical bay shading with `--court-bays`. Compare matched October 1987 sage and cream courts and the same partial and completed court in January 1988 and January 1992. Production retains its existing housing.
+3. **Next visual gate.** Carry the preferred bay treatment to the detailed fabric before promotion. Match the bay positions and phase of the existing wall shader to the physical openings at the 96-plot cutoff. Keep the trial's shader marker out of production. Confirm each long wall reads the same through both zoom thresholds in Day, Evening and Rain. Never darken a door, end wall or hosted sign. Check that lamps and window activation still follow power. Keep the existing roof unless a second comparison makes a clear case for changing it.
+4. **Exit.** Preserve ground roles, paths, shadow bounds, picks and return pixels. Confirm the ordinary view without overlays, the 1987 clinic exclusion, unaffected two-storey court and neutral row. Do not use the number of changed pixels as the acceptance threshold.
+
+### Later districts
+
+C3C uses matched Luohu podiums and generic controls. C3D requires a measured two-street corner inventory. C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.

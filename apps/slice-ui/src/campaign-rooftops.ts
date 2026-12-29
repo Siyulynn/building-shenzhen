@@ -3,7 +3,8 @@
  * Pure and keyed to the building's own id, so a choice survives a reload, a pan and a change of detail.
  * The pieces are illustrative. They say nothing about a building's age, power or water.
  */
-import type { FamilyId } from './campaign-architecture.js';
+import type { FamilyId, ResolvedArchitecture } from './campaign-architecture.js';
+import type { LivePlot } from './live-city.js';
 
 /** A box on the roof, in metres from the middle of the shell. `y` is its foot above the roof. */
 export interface RoofPiece { part: 'stair' | 'tank' | 'lift' | 'vent'; x: number; z: number; y: number; w: number; h: number; d: number }
@@ -12,6 +13,36 @@ export const ROOF_TONES = { tank: '#9fb0b8', vent: '#8b9391' } as const;
 /** Half the square that a clinic's cross or a station's board covers in the middle of a roof, with a margin. */
 const MARK = 5;
 const EDGE = 1;
+
+/** C3B compares completed walk-up fabric only. Eligibility does not depend on visible neighbours. */
+export function eligibleCourt(p: LivePlot, arch: ResolvedArchitecture, protectedCell: boolean): boolean {
+  const floors = Math.round(p.height / arch.floorM);
+  return !protectedCell && arch.profileId === 'shangbu-planned-courts' && arch.familyId === 'planned_court'
+    && p.builtUse === 'residential' && !!p.court && p.roof === 'terrace' && !p.form && !p.tower
+    && !p.mixedFrontage && !p.refit && !arch.retrofitShopfront
+    && (p.stage === 'settled' || p.stage === 'extended') && floors >= 4 && floors <= 7;
+}
+
+/** Preserve the whole original roof if any wider stair cap would touch a tank or leave too little edge. */
+export function courtStairs(pieces: RoofPiece[], w: number, d: number): RoofPiece[] {
+  if (!Number.isFinite(w) || !Number.isFinite(d) || !pieces.some(r => r.part === 'stair')) return pieces;
+  const lip = .12; // The detailed fabric cap extends 12 cm beyond each side of its enclosure.
+  // A standard 18 m lot leaves 10.98 m of roof and 3.0744 m behind the stair centre.
+  const next = pieces.map(r => r.part === 'stair' ? { ...r, w: 4.8, d: 3.8, h: 2.05 } : r);
+  for (const [i, r] of next.entries()) {
+    if (![r.x, r.z, r.y, r.w, r.d, r.h, pieces[i]!.h].every(Number.isFinite)
+      || r.w <= 0 || r.d <= 0 || r.h <= 0 || r.h > pieces[i]!.h) return pieces;
+    const edge = r.part === 'stair' ? lip : 0;
+    const halfW = r.w / 2 + edge, halfD = r.d / 2 + edge;
+    if (Math.abs(r.x) + halfW + EDGE > w / 2 || Math.abs(r.z) + halfD + EDGE > d / 2) return pieces;
+    for (let j = 0; j < i; j++) {
+      const other = next[j]!, otherLip = other.part === 'stair' ? lip : 0;
+      if (Math.abs(r.x - other.x) < halfW + other.w / 2 + otherLip
+        && Math.abs(r.z - other.z) < halfD + other.d / 2 + otherLip) return pieces;
+    }
+  }
+  return next;
+}
 
 function roll(id: string, salt: string) {
   let k = 2166136261;

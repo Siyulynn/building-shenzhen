@@ -60,6 +60,14 @@ A pure resolver takes the existing plot, resolved architecture, protected-host d
 | Horizon | Keep [mass grouping](../../../apps/slice-ui/src/campaign-distance.ts), existing half-rise proxy, solid end eligibility, roof tone and triangle ceiling. No new horizon geometry. |
 | Light and surface | Preserve C2 windows and power share. No glow on solid gables or roof trim. Use the existing roof role only on supported upper receivers. No inferred wet walls or ground masks under roofs. Retain current neutral fallback for unsupported detailed geometry. |
 
+## C3B · Planned courtyard housing
+
+The [inventory](../../../scripts/campaign-3d/court-inventory.mjs) counts Area 7 court shells separately from the neutral rows. The Yuanling claims `phase2.district.yuanling.connected_walkways` and `phase2.district.yuanling.estate_scale` support a comparison with four-to-seven-storey walk-ups and record a disagreement about their count. They give no parcel identification or stair-head dimensions for the playable map. The court treatment is illustrative. Do not backdate or name the estate, change any floor count, or cross the gaps between buildings. Existing two- and three-storey courts are internal controls.
+
+The first capture-only trial reuses existing stair heads on completed, four-to-seven-storey flat-roof fabric with `shangbu-planned-courts` and `planned_court`. Exclude protected cells, works, hosted signs, towers, retrofits and every other profile. No shape depends on neighbouring buildings entering the camera or qualifying for C1. Preserve empty roofs, tank positions, stair centres, windows and C1 ground. Reuse the existing `RoofPiece` representation. Try broader, lower stair enclosures with muted trim. Require one metre of edge clearance including the detailed lip, no tank or stair overlap, no increase in height, and no added roof pieces. Both fabric and silhouette use the same local plans. Judge the visible change at 2.1 px/m and then 4.2. Keep the original in production pending comparison.
+
+The separate [stair bay comparison](../../../scripts/campaign-3d/yuanling-courts.md) adjusts the existing filtered shadow on long walls only. Use the same profile, storey and protection checks independent of rooftop furniture. This exploratory shader applies at middle zoom only. Preserve the end faces, window positions and lighting controls.
+
 ## Following slices
 
 | Slice | First comparison | Gate before expanding |

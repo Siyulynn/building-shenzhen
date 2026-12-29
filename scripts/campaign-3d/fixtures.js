@@ -89,6 +89,16 @@ export async function fixtures() {
   add('shared-courts', autumn, [355, 373], 4.2);
   // C1: the same courts and yards at ordinary zoom, where doors have faded.
   add('courts-ordinary', autumn, [355, 373], 2.1);
+  // C3B. Area 7 examples, not a traced estate boundary.
+  add('court-clinic', early, [355, 372], 4.2);
+  add('court-sage', autumn, [356, 374], 2.1);
+  add('court-sage-close', autumn, [356, 374], 4.2);
+  add('court-cream', autumn, [366, 366], 2.1);
+  add('court-cream-close', autumn, [366, 366], 4.2);
+  add('court-partial', late, [370, 366], 2.1);
+  add('court-complete', guanghua, [370, 366], 2.1);
+  for (const step of [149, 150, 151, 274, 275, 276])
+    add('court-' + step, autumn, [366, 366], step / 100);
   add('yards-ordinary', autumn, [351, 379], 2.1);
   add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
