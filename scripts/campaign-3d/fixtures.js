@@ -100,6 +100,13 @@ export async function fixtures() {
   for (const step of [149, 150, 151, 274, 275, 276])
     add('court-' + step, autumn, [366, 366], step / 100);
   add('yards-ordinary', autumn, [351, 379], 2.1);
+  for (const [year, session, focus] of [[1984, early, [392, 378]], [1992, guanghua, [392, 382]]]) {
+    add('blocks-' + year, session, focus, 2.1);
+    add('blocks-' + year + '-close', session, focus, 3.5);
+  }
+  add('blocks-control', guanghua, [377, 377], 2.1);
+  for (const step of [149, 150, 151, 274, 275, 276])
+    add('blocks-' + step, guanghua, [392, 382], step / 100);
   add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
   add('hills', opening, [440, 335], .83);

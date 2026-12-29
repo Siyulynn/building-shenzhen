@@ -70,7 +70,7 @@ python scripts/campaign-3d/run.py c3a-tour --hardware --tour --strict --surfaces
 
 ### C3C · Luohu commerce
 
-The [five-save inventory](../../../scripts/campaign-3d/luohu.md) found only single blocks in the target family. Defer podium and shaft details until there is a physical pair. After camera work, compare a reversible upper-edge finish on existing Area 2 blocks with Area 3 controls.
+The [five-save inventory](../../../scripts/campaign-3d/luohu.md) found only single blocks in the target family. Defer podium and shaft details until there is a physical pair. The first pass steps the top 0.35 m of the existing parapet inward on each side. Keep the far proxy unchanged. Use `--no-luohu-caps` for the original solid edge. See the inventory for matched cameras and costs.
 
 ### Later districts
 

@@ -26,7 +26,7 @@ import { partGlow, powerGlow, type Shade } from './campaign-night.js';
 import { AmbientBounds, collectOccluders, VectorAmbientIndex, type AmbientMode } from './campaign-ambient.js';
 import type { Lamp } from './campaign-lamps.js';
 import { InstanceWalls, WallBatch } from './campaign-walls.js';
-import { courtStairs, eligibleCourt, pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
+import { courtStairs, eligibleCourt, luohuCap, pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
@@ -299,7 +299,7 @@ export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
 function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number,
-  useVectorAo: boolean) {
+  useVectorAo: boolean, cap: ReturnType<typeof luohuCap>) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
   const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
     upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
@@ -313,7 +313,9 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
     }
-    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw, SurfaceRole.Roof);
+    if (cap) {
+      for (const part of cap) kit.box(part.color, x, to + part.y, z, part.w, part.h, part.d, -p.yaw, SurfaceRole.Roof);
+    } else kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw, SurfaceRole.Roof);
     if (wallBatch) return;
     const tint = faces.tint.set(ink);
     // Along each face: its outward normal, its half length and its distance from the middle.
@@ -808,7 +810,9 @@ export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: Ca
   const hallCrowns = true;
   const courtTrial = false;
   const courtBays = true;
-  const excluded = plots.some(p => (hallCrowns && p.sheds) || ((courtTrial || courtBays) && p.court)) ? new Set([
+  const luohuCaps = true;
+  const excluded = plots.some(p => (hallCrowns && p.sheds) || ((courtTrial || courtBays) && p.court)
+    || (luohuCaps && !far && p.form === 'block')) ? new Set([
     ...city.landmarks.flatMap(site => site.cells), ...sc.structures.map(s => s.cell),
     ...sc.building.map(b => b.cell), ...sc.planned,
   ]) : undefined;
@@ -830,8 +834,10 @@ export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: Ca
       if (near.has(p)) crowned?.add(p);
     }
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo);
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown, court, baysEnabled);
+    if (p.form) {
+      const cap = luohuCaps && !far && excluded ? luohuCap(p, arch, excluded.has(p.cell) || shopDoors.has(p)) : undefined;
+      tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo, cap);
+    } else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown, court, baysEnabled);
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);

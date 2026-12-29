@@ -56,6 +56,7 @@ const server = await createServer({
       }
       if (id.endsWith('/src/campaign-model.ts')) {
         code = inject(code, 'const courtTrial = false;', 'const courtTrial = !!window.courtTrial;');
+        code = inject(code, 'const luohuCaps = true;', 'const luohuCaps = window.luohuCaps !== false;');
         code = inject(code, 'const courtBays = true;', 'const courtBays = window.courtBays !== false;');
         code = inject(code, 'const hallCrowns = true;', "const hallCrowns = window.hallCrowns !== 'original';");
         code = inject(code, "kit.box('#818883', x, top - thickness",

@@ -22,7 +22,7 @@ function checkRenderer(renderer, canvas, hardware) {
 export const inventory = cases.map(({scene, ...info}) => info);
 export const tourStops = TOUR_STOPS;
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, skipNeighbourhoods = false, simpleWalls = false, c2Control = false, hallCrowns = 'muted', courtTrial = false, courtBays = true, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, lazyRain = false, wetView = null, ambient = 'none'}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, skipNeighbourhoods = false, simpleWalls = false, c2Control = false, hallCrowns = 'muted', courtTrial = false, courtBays = true, luohuCaps = true, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, lazyRain = false, wetView = null, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -40,6 +40,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.hallCrowns = hallCrowns;
   window.courtTrial = courtTrial;
   window.courtBays = courtBays;
+  window.luohuCaps = luohuCaps;
   window.skipLoadingLinks = skipLoadingLinks;
   window.skipNeighbourhoods = skipNeighbourhoods;
   window.wetView = wetView;
@@ -208,7 +209,7 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
  * Repeatable city-inspection stop: verifies pick, 8-cell horizon-cut sweep & return pixels at fixed zoom,
  * retained GPU resources across two sweeps, base corners vs terrain, doorway clearances, and hosted signs.
  */
-export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, weather = false, ambient = 'none', hallCrowns = 'muted', courtTrial = false, courtBays = true, sweepCells = 8}) {
+export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, weather = false, ambient = 'none', hallCrowns = 'muted', courtTrial = false, courtBays = true, luohuCaps = true, sweepCells = 8}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -225,6 +226,7 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   window.hallCrowns = hallCrowns;
   window.courtTrial = courtTrial;
   window.courtBays = courtBays;
+  window.luohuCaps = luohuCaps;
   window.wetView = null;
   let failed = false;
   const daylightValues = daylightPreset(daylight);

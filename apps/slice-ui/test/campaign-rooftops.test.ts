@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fabricLayout } from '../src/pilot/fabric.js';
 import type { LivePlot } from '../src/live-city.js';
 import { resolvePlotArchitecture, type FamilyId } from '../src/campaign-architecture.js';
-import { courtStairs, eligibleCourt, pouredFloors, rooftop, type RoofPiece } from '../src/campaign-rooftops.js';
+import { courtStairs, eligibleCourt, luohuCap, pouredFloors, rooftop, type RoofPiece } from '../src/campaign-rooftops.js';
 
 const families: FamilyId[] = ['planned_court', 'planned_row', 'industrial_block', 'industrial_shed', 'commercial_podium',
   'commercial_shop', 'generic_shell', 'dongmen_market', 'settlement_rental', 'construction_works'];
@@ -101,5 +101,41 @@ describe('C3B courtyard stair enclosures', () => {
       const pieces = [stair, other];
       expect(courtStairs(pieces, 24, 14)).toBe(pieces);
     }
+  });
+});
+
+describe('C3C Luohu commercial parapets', () => {
+  const p: LivePlot = {
+    id: 'luohu-block', cell: 1, centre: [100, 100], yaw: .37, palette: 0,
+    width: 34, depth: 25, height: 32, roof: 'terrace', builtUse: 'commercial', stage: 'settled', form: 'block',
+  };
+  const arch = resolvePlotArchitecture(p, 2);
+
+  it('keeps the stepped plate within the existing parapet with a recessed lip and a thick shadow caster', () => {
+    const [lip, plate] = luohuCap(p, arch, false)!;
+    expect(lip.w).toBeCloseTo(p.width + 1.15);
+    expect(lip.d).toBeCloseTo(p.depth + 1.15);
+    expect(lip.y - lip.h / 2).toBeCloseTo(-.06);
+    expect(plate.y + plate.h / 2).toBeCloseTo(.82);
+    expect(plate.y - plate.h / 2).toBeCloseTo(0);
+    expect(lip.y + lip.h / 2).toBeCloseTo(.82 - .35);
+    expect(plate.w).toBeCloseTo(lip.w - 2);
+    expect(plate.d).toBeCloseTo(lip.d - 2);
+    expect(plate.color).toBe(arch.roof);
+    expect(luohuCap({ ...p, stage: 'extended', yaw: 0 }, arch, false)).toEqual([lip, plate]);
+  });
+
+  it('excludes protected cells, Area 3, unfinished plots, refits and tower pairs', () => {
+    expect(luohuCap(p, arch, true)).toBeUndefined();
+    expect(luohuCap(p, resolvePlotArchitecture(p, 3), false)).toBeUndefined();
+    expect(luohuCap(p, { ...arch, familyId: 'commercial_shop' }, false)).toBeUndefined();
+    expect(luohuCap(p, { ...arch, parapetBreak: false }, false)).toBeUndefined();
+    expect(luohuCap(p, { ...arch, retrofitShopfront: true }, false)).toBeUndefined();
+    const tower = { width: 20, depth: 16, height: 70 };
+    const exclusions: Partial<LivePlot>[] = [
+      { tower }, { form: 'podium', tower }, { form: undefined }, { stage: 'yard' }, { stage: 'frame' },
+      { builtUse: 'industrial' }, { refit: 'facade' }, { mixedFrontage: 'commercial' }, { width: .5 },
+    ];
+    for (const change of exclusions) expect(luohuCap({ ...p, ...change }, arch, false)).toBeUndefined();
   });
 });

@@ -14,6 +14,21 @@ export const ROOF_TONES = { tank: '#9fb0b8', vent: '#8b9391' } as const;
 const MARK = 5;
 const EDGE = 1;
 
+/** C3C - split a finished Luohu block's original parapet in place, in local metres from the wall top. */
+export function luohuCap(p: LivePlot, arch: ResolvedArchitecture, protectedCell: boolean) {
+  if (protectedCell || arch.profileId !== 'luohu-commercial' || arch.familyId !== 'commercial_podium' || !arch.parapetBreak
+    || p.builtUse !== 'commercial' || p.form !== 'block' || p.tower || p.mixedFrontage || p.refit || arch.retrofitShopfront
+    || (p.stage !== 'settled' && p.stage !== 'extended')) return undefined;
+  const w = p.width + 1.15, d = p.depth + 1.15, inset = 1;
+  if (!(w > 2 * inset && d > 2 * inset)) return undefined;
+  const step = .35, lip = .88 - step;
+  return [
+    { color: '#797872', w, d, h: lip, y: -.06 + lip / 2 },
+    // Sink the inset into the lip. A thin floating plate casts shadow stripes across its own top.
+    { color: arch.roof, w: w - 2 * inset, d: d - 2 * inset, h: .82, y: .41 },
+  ] as const;
+}
+
 /** C3B compares completed walk-up fabric only. Eligibility does not depend on visible neighbours. */
 export function eligibleCourt(p: LivePlot, arch: ResolvedArchitecture, protectedCell: boolean): boolean {
   const floors = Math.round(p.height / arch.floorM);

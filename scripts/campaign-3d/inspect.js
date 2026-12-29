@@ -26,6 +26,7 @@ export const TOUR_STOPS = [
   'luohu-frontage',
   'dongmen-arcades-1992',
   'guanghua-1992',
+  'blocks-1992',
 ];
 
 const halfSpan = (scale) => ({
