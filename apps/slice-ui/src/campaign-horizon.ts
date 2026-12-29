@@ -149,8 +149,11 @@ export class Horizon {
   private state: Scene['state'] | undefined;
   private key = '';
   private mapDirty = false;
+  private readonly openingRoads: ReadonlySet<number>;
+  private cachedRoads: { state: Scene['state']; roads: ReadonlySet<number> } | undefined;
 
   constructor(private slice: Slice) {
+    this.openingRoads = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells));
     for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
   }
 
@@ -273,7 +276,11 @@ export class Horizon {
       this.land.material.needsUpdate = true;
     }
     const ctx = this.canvas.getContext('2d', { willReadFrequently: true })!, { slice } = this, cover = slice.tick.landcover;
-    const opening = new Set(slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)), roads = new Set([...opening, ...scene.roads]);
+    const opening = this.openingRoads;
+    if (this.cachedRoads?.state !== scene.state) {
+      this.cachedRoads = { state: scene.state, roads: new Set([...opening, ...scene.roads]) };
+    }
+    const roads = this.cachedRoads.roads;
     const { pieces } = centrelines(scene, slice, roads, city.cells.filter(c => roads.has(c)));
     const tileOf = (c: number) => `${Math.floor(c % W / TILE)},${Math.floor(Math.floor(c / W) / TILE)}`;
     const split = <V>(list: readonly V[], cell: (v: V) => number) => {
@@ -390,5 +397,95 @@ export class Horizon {
     this.group.removeFromParent();
     this.land.material.map?.dispose();
     for (const m of [this.land, this.city]) { m.geometry.dispose(); m.material.dispose(); }
+  }
+}
+
+const BACKDROP_HALF = 7200; // ±7.2 km around focus (covers fast pans & wide zoom-outs)
+const BACKDROP_STEP = 400;  // 36 × 36 quads (~2,592 triangles, builds in ~1 ms)
+const BACKDROP_DROP = 6;    // sit 6 m below board/horizon surfaces so it never z-fights
+const COVER_HEX: Record<string, string> = {
+  water: '#3d7c8a', pond: '#559179', tidal_flat: '#838f6c', hill: '#5d804c',
+  upland: '#829654', lowland_farm: '#96a85c', village: '#9f9968',
+  town: '#b09e70', transport_yard: '#958870',
+};
+
+/**
+ * Ultra-cheap coarse relief apron shown ONLY while navigating or settling so fast pans and
+ * rapid zoom-outs never expose a jagged stair-stepped void against the cream background.
+ * Hidden at rest (0 draw calls, 0 triangles on static views).
+ */
+export class NavigationBackdrop {
+  readonly mesh: T.Mesh;
+  private centre: XY | undefined;
+  private state: Scene['state'] | undefined;
+
+  constructor(private slice: Slice) {
+    const material = new T.MeshBasicMaterial({ vertexColors: true, fog: true });
+    this.mesh = new T.Mesh(new T.BufferGeometry(), material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = -1;
+  }
+
+  /** Rebuild only when the camera moves > 20 cells from the last backdrop centre or state changes. */
+  ensure(scene: Scene, centre: XY) {
+    if (this.state === scene.state && this.centre &&
+      Math.abs(this.centre[0] - centre[0]) <= 20 && Math.abs(this.centre[1] - centre[1]) <= 20) return;
+    this.state = scene.state;
+    this.centre = [centre[0], centre[1]];
+    const cx = centre[0] * size, cz = centre[1] * size;
+    const cols = Math.round((BACKDROP_HALF * 2) / BACKDROP_STEP);
+    const verts = cols + 1;
+    const positions = new Float32Array(verts * verts * 3);
+    const colors = new Float32Array(verts * verts * 3);
+    const indices: number[] = [];
+    const cover = this.slice.tick.landcover;
+    const tint = new T.Color();
+    const sunDirX = -2300 / 2835, sunDirY = 1640 / 2835, sunDirZ = -240 / 2835;
+
+    for (let j = 0; j < verts; j++) {
+      const z = cz - BACKDROP_HALF + j * BACKDROP_STEP;
+      const row = Math.round(z / size);
+      for (let i = 0; i < verts; i++) {
+        const x = cx - BACKDROP_HALF + i * BACKDROP_STEP;
+        const col = Math.round(x / size);
+        const y = surface(x, z);
+        const k = (j * verts + i) * 3;
+        positions[k] = x;
+        positions[k + 1] = y - BACKDROP_DROP;
+        positions[k + 2] = z;
+
+        const cls = cover && col >= 0 && row >= 0 && col < W && row < H
+          ? landCoverAt(cover, row * W + col) : undefined;
+        tint.set(cls && COVER_HEX[cls] ? COVER_HEX[cls]! : wild(x, z));
+        // Subtle directional slope shade to match lit terrain without paying for PBR/shadows.
+        const d = 80;
+        const nx = surface(x - d, z) - surface(x + d, z), ny = 2 * d, nz = surface(x, z - d) - surface(x, z + d);
+        const len = Math.hypot(nx, ny, nz) || 1;
+        const ndotl = Math.max(0, (nx * sunDirX + ny * sunDirY + nz * sunDirZ) / len);
+        tint.multiplyScalar(.76 + .32 * ndotl);
+        colors[k] = tint.r;
+        colors[k + 1] = tint.g;
+        colors[k + 2] = tint.b;
+      }
+    }
+    for (let j = 0; j < cols; j++) {
+      for (let i = 0; i < cols; i++) {
+        const a = j * verts + i, b = a + 1, c = a + verts, d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(positions, 3));
+    g.setAttribute('color', new T.BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = g;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as T.Material).dispose();
   }
 }

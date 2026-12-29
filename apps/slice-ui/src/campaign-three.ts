@@ -16,12 +16,14 @@ import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
-import { Horizon } from './campaign-horizon.js';
+import { Horizon, NavigationBackdrop } from './campaign-horizon.js';
 import { CampaignLod } from './campaign-lod.js';
 
 export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 'setPointMode' | 'setZoneMode' |
   'setGhost' | 'isDragging' | 'cancelDrag' | 'zoomBy'> {
   jump(focus: XY): void;
+  setKeyPan(dx: number, dy: number, fast: boolean): void;
+  zoomStep(factor: number): void;
   setActive(active: boolean): void;
   setCrowdStyle(style: CrowdStyle): void;
   setPresentation(next: InkPresentation): void;
@@ -112,12 +114,27 @@ export class CampaignCamera {
   grab(point: XY): Point | null { return this.world(point); }
   /** Slide a previously grabbed ground point under `point`. Returns true if clamped at the map's edge. */
   dragTo(before: Point | null, point: XY, grid: GridSize): boolean { return this.anchor(before, point, grid); }
+  /** Pan the camera by screen-space pixels (used by smooth keyboard controls). */
+  panScreen(dxPx: number, dyPx: number, grid: GridSize) {
+    if (!dxPx && !dyPx) return;
+    const m = this.camera.matrixWorld.elements, run = Math.hypot(eye.x, eye.z);
+    const u = dxPx / this.scale, v = (dyPx / this.scale) * (distance / eye.y);
+    const wx = m[0]! * u + (eye.x / run) * v, wz = m[2]! * u + (eye.z / run) * v;
+    this.jump([
+      clamp(this.centre[0] + wx / metre, 0, grid.width - 1),
+      clamp(this.centre[1] + wz / metre, 0, grid.height - 1),
+    ]);
+  }
   pan(from: XY, to: XY, grid: GridSize) { this.anchor(this.world(from), to, grid); }
-  zoom(factor: number, grid: GridSize, point: XY = [this.width / 2, this.height / 2]) {
-    const before = this.world(point);
+  /** Zoom reusing a pre-sampled ground anchor (avoids raymarching on every wheel frame). */
+  zoomTo(factor: number, grid: GridSize, before: Point | null, point: XY = [this.width / 2, this.height / 2]) {
     this.scale = clamp(this.scale * factor, 0.48, 5);
     this.update();
     this.anchor(before, point, grid);
+  }
+  zoom(factor: number, grid: GridSize, point: XY = [this.width / 2, this.height / 2]) {
+    const before = this.world(point);
+    this.zoomTo(factor, grid, before, point);
   }
 }
 
@@ -178,7 +195,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const daylight = daylightPreset(daylightId);
   world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice);
-  world.add(horizon.group);
+  const backdrop = new NavigationBackdrop(slice);
+  world.add(backdrop.mesh, horizon.group);
   let fogState = initialFogPlanes(distance, daylight);
   const haze = new T.Fog(daylight.fog, fogState.near, fogState.far);
   world.fog = haze;
@@ -204,51 +222,97 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   let horizonCache: { key: string; visible: boolean } | undefined;
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
   const points = new PointInput(handlers);
-  const SETTLE_DELAY_MS = 140, HOLD_SETTLE_MS = 260, INSET_PAN_MS = 90;
+  const PAN_SETTLE_MS = 300, ZOOM_IN_SETTLE_MS = 280, ZOOM_OUT_SETTLE_MS = 180;
+  const HOLD_SETTLE_MS = 320, INSET_PAN_MS = 90, IDLE_WARM_DELAY_MS = 750, IDLE_WARM_STEP_MS = 45;
+  const KEY_PAN_PX_PER_SEC = 640, KEY_PAN_FAST_PX_PER_SEC = 1380;
   let rect = { left: 0, top: 0 };
   let pointer: {
     id: number; time: number; button: number; start: XY; prev: XY; from: Cell | null; last: Cell | null;
     picking: boolean; panAnchor: Point | null; pendingPan: XY | null; moved: boolean; hoverCleared: boolean;
   } | null = null;
   let pendingZoom: { factor: number; point: XY } | null = null;
-  let zoomActive = false, holdSettling = false, settling = false, modelStale = false, shadowStale = false;
-  let settleTimer = 0, holdTimer = 0, lastInsetAt = 0;
+  let zoomAnchor: { point: XY; world: Point | null } | null = null;
+  let keyPan = { dx: 0, dy: 0, fast: false }, lastKeyAt = 0;
+  let zoomActive = false, holdSettling = false, settling = false, minimapJump = false;
+  let modelStale = false, shadowStale = false, hasInteracted = false;
+  let settleTimer = 0, holdTimer = 0, idleWarmTimer = 0, lastInsetAt = 0;
+  // Adaptive interactive DPR for weaker GPUs: stays native at rest, steps down only while navigating if slow.
+  let restDpr = Math.min(devicePixelRatio, 2), activeDpr = restDpr;
+  let navFrameEma = 0, lastNavAt = 0, slowGpu = false, verySlowGpu = false;
   const enabled = () => active && !disposed && !failed;
   const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
   function refreshRect() {
     const r = canvas.getBoundingClientRect();
     rect = { left: r.left, top: r.top };
   }
+  function applyDpr(target: number) {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h || Math.abs(target - activeDpr) <= .01) return;
+    activeDpr = target;
+    renderer.setDrawingBufferSize(w, h, target);
+  }
+  function navDpr() {
+    if (!slowGpu) return restDpr;
+    if (verySlowGpu) return Math.min(restDpr, .62);
+    return restDpr > 1.1 ? 1 : .72;
+  }
+  function clearIdleWarm() {
+    if (idleWarmTimer) { clearTimeout(idleWarmTimer); idleWarmTimer = 0; }
+  }
+  function scheduleIdleWarm(delay = IDLE_WARM_DELAY_MS) {
+    clearIdleWarm();
+    if (!enabled() || !hasInteracted || !scene || !board) return;
+    idleWarmTimer = window.setTimeout(() => {
+      idleWarmTimer = 0;
+      if (!enabled() || !scene || !board || settling || settleTimer || zoomActive || keyPan.dx || keyPan.dy || pointer) return;
+      const c = view.camera;
+      const spanW = Math.max(c.right, 1400), spanH = Math.max(c.top, 800);
+      if (horizon.needsFill(scene, board.centre, spanW, spanH)) {
+        const more = horizon.warm(scene, board.centre, spanW, spanH, 2);
+        if (more) scheduleIdleWarm(IDLE_WARM_STEP_MS);
+      }
+    }, delay);
+  }
   function clearTimers() {
     if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
+    clearIdleWarm();
   }
   function pauseSettle() {
     clearTimers();
     settling = false;
+    minimapJump = false;
   }
   function clearNavigation() {
     clearTimers();
     pendingZoom = null;
+    zoomAnchor = null;
     zoomActive = false;
+    keyPan = { dx: 0, dy: 0, fast: false };
+    lastKeyAt = 0;
     holdSettling = false;
     settling = false;
+    minimapJump = false;
+    lastNavAt = 0;
+    applyDpr(restDpr);
   }
   function beginSettle() {
     if (!enabled() || !scene) return;
     zoomActive = false;
+    zoomAnchor = null;
     settling = true;
     request();
   }
   function scheduleSettle(delay: number) {
     if (settleTimer) clearTimeout(settleTimer);
+    clearIdleWarm();
     settling = false;
     settleTimer = window.setTimeout(() => {
       settleTimer = 0;
       beginSettle();
     }, delay);
   }
-  function applyPendingNavigation() {
+  function applyPendingNavigation(now: number) {
     if (!scene) return;
     if (pointer?.pendingPan && !pointer.from && !pointer.picking) {
       const to = pointer.pendingPan;
@@ -257,10 +321,22 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (clamped) pointer.panAnchor = view.grab(to);
       pointer.prev = to;
     }
+    if (keyPan.dx || keyPan.dy) {
+      const dt = lastKeyAt ? Math.min((now - lastKeyAt) / 1000, .06) : 1 / 60;
+      lastKeyAt = now;
+      const speed = keyPan.fast ? KEY_PAN_FAST_PX_PER_SEC : KEY_PAN_PX_PER_SEC;
+      const norm = keyPan.dx && keyPan.dy ? Math.SQRT1_2 : 1;
+      view.panScreen(keyPan.dx * norm * speed * dt, keyPan.dy * norm * speed * dt, scene.state.grid);
+    } else {
+      lastKeyAt = 0;
+    }
     if (pendingZoom) {
       const z = pendingZoom;
       pendingZoom = null;
-      view.zoom(z.factor, scene.state.grid, z.point);
+      if (!zoomAnchor || Math.hypot(z.point[0] - zoomAnchor.point[0], z.point[1] - zoomAnchor.point[1]) > 6) {
+        zoomAnchor = { point: z.point, world: view.grab(z.point) };
+      }
+      view.zoomTo(z.factor, scene.state.grid, zoomAnchor.world, z.point);
     }
   }
   function fail() {
@@ -274,13 +350,14 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     frame = 0;
     if (!enabled() || !scene || !canvas.clientWidth || !canvas.clientHeight) return;
     const activePan = !!pointer && !pointer.from && !pointer.picking && (pointer.moved || pointer.pendingPan !== null) && !holdSettling;
-    const navigating = activePan || zoomActive || pendingZoom !== null || settleTimer !== 0;
+    const activeKey = !!(keyPan.dx || keyPan.dy);
+    const navigating = activePan || activeKey || zoomActive || pendingZoom !== null || settleTimer !== 0;
     const moves = !navigating && !settling && busy() && !calm.matches && !clock.still;
-    if (!asked && !(moves && clock.due(now))) { if (moves) stir(); return; }
-    const onlyLife = !asked;
+    if (!asked && !activeKey && !(moves && clock.due(now))) { if (moves) stir(); return; }
+    const onlyLife = !asked && !activeKey;
     asked = false;
     try {
-      applyPendingNavigation();
+      applyPendingNavigation(now);
       if (moves) clock.step(now);
       else if (navigating || settling) clock.suspend();
       const centre = view.focus;
@@ -296,11 +373,16 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       const needBoard = mustInit || board!.centre[0] !== centre[0] || board!.centre[1] !== centre[1];
       const needModel = !visible || modelStale || !visible.lod.retains(lod);
 
+      if (navigating && slowGpu) applyDpr(navDpr());
+      else if (!navigating && !settling && activeDpr !== restDpr) applyDpr(restDpr);
+
       // Decide which heavy rebuilds run on this frame:
-      // - While actively panning/zooming (`navigating`), slide over already-loaded buffers with zero rebuilds.
-      // - During post-gesture `settling`, time-slice heavy stages across frames (warm horizon -> board+horizon -> model+ink -> shadow).
+      // - While actively navigating (`navigating`), slide over already-loaded buffers + coarse relief backdrop.
+      // - During post-gesture `settling`, prioritize visible board/buildings FIRST so zoom-out and minimap jumps
+      //   fill in quickly: [minimap first-paint ->] board -> model+ink -> shadow -> progressive horizon tiles.
       // - On direct programmatic updates (`setScene`, `jump`, `zoomBy`, `setPresentation`), run synchronously in one frame.
       let doBoard = false, doHorizonLook = false, doModel = false, doShadow = false, continueSettle = false;
+      let hideStaleHorizon = false;
 
       if (mustInit) {
         doBoard = true;
@@ -308,34 +390,43 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         doModel = true;
         doShadow = true;
         settling = false;
+        minimapJump = false;
       } else if (navigating) {
-        // Keep the existing board/model/shadow intact during active drag/zoom.
+        // Keep the existing board/model/shadow intact during active drag/zoom/key-pan.
       } else if (settling) {
-        if (needBoard) horizon.surround(centre);
-        const horizonVisible = !footprint.length || !boardCoversViewport(c, centre, horizon.yRange);
-        if (horizonVisible && horizon.needsFill(scene, centre, c.right, c.top)) {
-          // Warm a small batch of offscreen 8x8 horizon tiles without stalling the active frame.
-          horizon.warm(scene, centre, c.right, c.top, 4);
-          request();
-          return;
-        }
-        if (needBoard) {
-          doBoard = true;
-          doHorizonLook = horizonVisible;
+        if (minimapJump) {
+          // Respond to minimap clicks immediately on Frame 1 using the coarse backdrop, then settle progressively.
+          minimapJump = false;
+          hideStaleHorizon = true;
           continueSettle = true;
-        } else if (horizonVisible && horizon.isStale(scene.state, board!.centre, c.right, c.top)) {
-          doHorizonLook = true;
-          continueSettle = needModel || shadowStale;
+        } else if (needBoard) {
+          horizon.surround(centre);
+          const horizonVisible = !footprint.length || !boardCoversViewport(c, centre, horizon.yRange);
+          doBoard = true;
+          // If horizon tiles are already pre-warmed, update the cutout in the same frame; otherwise show backdrop until horizon catches up.
+          doHorizonLook = horizonVisible && !horizon.needsFill(scene, centre, c.right, c.top);
+          hideStaleHorizon = horizonVisible && !doHorizonLook;
+          continueSettle = true;
         } else if (needModel) {
           doModel = true;
           continueSettle = true;
         } else if (shadowStale) {
           doShadow = true;
-          settling = false;
+          const horizonVisible = !footprint.length || !boardCoversViewport(c, board!.centre, horizon.yRange);
+          continueSettle = horizonVisible && (horizon.needsFill(scene, board!.centre, c.right, c.top) || horizon.isStale(scene.state, board!.centre, c.right, c.top));
+          if (!continueSettle) settling = false;
         } else {
+          const horizonVisible = !footprint.length || !boardCoversViewport(c, board!.centre, horizon.yRange);
+          if (horizonVisible && horizon.needsFill(scene, board!.centre, c.right, c.top)) {
+            horizon.warm(scene, board!.centre, c.right, c.top, 6);
+            request();
+            return;
+          }
+          if (horizonVisible && horizon.isStale(scene.state, board!.centre, c.right, c.top)) {
+            doHorizonLook = true;
+          }
           settling = false;
         }
-        if (!continueSettle && !doShadow) settling = false;
       } else {
         doBoard = needBoard;
         doHorizonLook = true;
@@ -359,6 +450,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       if (!board) return;
 
+      // Coarse relief backdrop covers any unpainted margin during active navigation or settle, hidden at rest.
+      const showBackdrop = (navigating || settling) && !mustInit;
+      if (showBackdrop) backdrop.ensure(scene, centre);
+      backdrop.mesh.visible = showBackdrop;
+
       // Skip the surrounding horizon ring only when the conservative elevation-bounded viewport
       // lies entirely inside the live board. Cached until board or camera changes.
       const [bx, bz] = board.centre;
@@ -373,7 +469,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         horizon.group.visible = horizon.hasContent(scene.state) && horizonCache.visible;
       } else if (settling) {
         if (doHorizonLook && horizonCache.visible) horizon.look(scene, board.centre, c.right, c.top);
-        horizon.group.visible = horizonCache.visible && horizon.hasContent(scene.state);
+        horizon.group.visible = !hideStaleHorizon && horizonCache.visible && horizon.hasContent(scene.state)
+          && !horizon.isStale(scene.state, board.centre, c.right, c.top);
       } else {
         horizon.group.visible = horizonCache.visible;
         if (horizonCache.visible) horizon.look(scene, board.centre, c.right, c.top);
@@ -415,13 +512,33 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         world.add(ink);
         dirty = false;
       }
+
+      // Restore crisp native DPR as soon as settling finishes before final paint.
+      if (!navigating && !settling && activeDpr !== restDpr) applyDpr(restDpr);
+
+      const renderStart = navigating ? performance.now() : 0;
       renderer.render(world, view.camera);
+      if (navigating) {
+        const renderMs = performance.now() - renderStart;
+        if (lastNavAt) {
+          const dt = now - lastNavAt;
+          if (dt > 0 && dt < 400) navFrameEma = navFrameEma ? navFrameEma * .72 + dt * .28 : dt;
+        }
+        lastNavAt = now;
+        if (!slowGpu && (navFrameEma > 28 || renderMs > 18)) slowGpu = true;
+        else if (slowGpu && !verySlowGpu && (navFrameEma > 44 || renderMs > 30)) verySlowGpu = true;
+      } else {
+        lastNavAt = 0;
+      }
       if (!onlyLife && (!navigating || now - lastInsetAt >= INSET_PAN_MS)) {
         lastInsetAt = now;
         inset.paint(scene, centre, footprint);
       }
-      if (continueSettle) request();
-      else stir();
+      if (continueSettle || activeKey) request();
+      else {
+        stir();
+        if (!navigating && !settling && hasInteracted) scheduleIdleWarm();
+      }
     } catch (error) {
       console.error(error);
       fail();
@@ -433,7 +550,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }
   /** Keep the streets moving, unless nobody is on them, the person asked for less motion, or the computer can't keep up. */
   function stir() {
-    if (enabled() && !frame && !settling && !zoomActive && !settleTimer && busy() && !calm.matches && !clock.still) {
+    if (enabled() && !frame && !settling && !zoomActive && !settleTimer && !keyPan.dx && !keyPan.dy && busy() && !calm.matches && !clock.still) {
       frame = requestAnimationFrame(paint);
     }
   }
@@ -443,7 +560,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     refreshRect();
     points.invalidate();
     clearNavigation();
-    renderer.setDrawingBufferSize(w, h, Math.min(devicePixelRatio, 2));
+    restDpr = Math.min(devicePixelRatio, 2);
+    activeDpr = restDpr;
+    renderer.setDrawingBufferSize(w, h, restDpr);
     view.resize(w, h);
     request();
   }
@@ -483,17 +602,19 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   canvas.addEventListener('wheel', e => {
     if (!enabled() || !scene) return;
     e.preventDefault();
+    hasInteracted = true;
     refreshRect();
     points.invalidate();
     pauseSettle();
     zoomActive = true;
     const factor = Math.exp(-e.deltaY * 0.0015), at = point(e);
     pendingZoom = pendingZoom ? { factor: pendingZoom.factor * factor, point: at } : { factor, point: at };
-    scheduleSettle(SETTLE_DELAY_MS);
+    scheduleSettle(factor < 1 ? ZOOM_OUT_SETTLE_MS : ZOOM_IN_SETTLE_MS);
     request();
   }, { ...options, passive: false });
   canvas.addEventListener('pointerdown', e => {
     if (!enabled() || pointer || !scene) return;
+    hasInteracted = true;
     refreshRect();
     const start = point(e), from = draw && !e.button ? cellAt(e) : null;
     canvas.setPointerCapture(e.pointerId);
@@ -544,21 +665,24 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }, options);
   canvas.addEventListener('pointerup', e => {
     if (!pointer || !owns(e)) return;
-    applyPendingNavigation();
+    applyPendingNavigation(performance.now());
     const { from, last, start, button, picking, moved } = pointer;
-    const cell = cellAt(e) ?? (picking ? null : last);
     const wasPan = !from && !picking;
     const settledNeeded = wasPan && (moved || !!board && (board.centre[0] !== view.focus[0] || board.centre[1] !== view.focus[1])
       || !!visible && !visible.lod.retains(view.lod) || modelStale || shadowStale);
+    if (wasPan && moved) {
+      // Avoid extra raymarches/DOM mutations on pointerup so chained short drags stay fluid.
+      releasePointer(true);
+      scheduleSettle(PAN_SETTLE_MS);
+      request();
+      return;
+    }
+    const cell = cellAt(e) ?? (picking ? null : last);
     releasePointer(settledNeeded);
     if (picking) return points.finish(e, cell);
     if (cell && from) handlers.drag(from, cell, true);
-    else if (wasPan && moved) {
-      scheduleSettle(SETTLE_DELAY_MS);
-      request();
-      handlers.hover(cell, { x: e.clientX, y: e.clientY }, draw && !cell && awayAt(e));
-    } else {
-      if (settledNeeded) scheduleSettle(SETTLE_DELAY_MS);
+    else {
+      if (settledNeeded) scheduleSettle(PAN_SETTLE_MS);
       if (cell && !button && !(draw && !from) && Math.hypot(point(e)[0] - start[0], point(e)[1] - start[1]) < 4) handlers.click(cell);
     }
   }, options);
@@ -572,8 +696,21 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   calm.addEventListener('change', request, options);
   observer.observe(canvas);
   function jump(target: XY) { points.invalidate(); clearNavigation(); view.jump(target); request(); }
+  function jumpSmooth(target: XY) {
+    if (!enabled() || !scene) return;
+    hasInteracted = true;
+    points.invalidate();
+    pauseSettle();
+    zoomActive = false;
+    zoomAnchor = null;
+    pendingZoom = null;
+    view.jump(target);
+    minimapJump = true;
+    settling = true;
+    request();
+  }
   const inset = createInset(canvas, slice, target => {
-    if (enabled() && !pointer) jump(target);
+    if (enabled() && !pointer) jumpSmooth(target);
   });
   resize();
   return {
@@ -587,6 +724,38 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setGhost(next) { if (ghost !== next) { ghost = next; dirty = true; request(); } },
     isDragging: () => !!pointer, cancelDrag,
     zoomBy(factor) { if (enabled() && scene) { points.invalidate(); clearNavigation(); view.zoom(factor, scene.state.grid); request(); } },
+    zoomStep(factor) {
+      if (!enabled() || !scene) return;
+      hasInteracted = true;
+      points.invalidate();
+      pauseSettle();
+      zoomActive = true;
+      const at: XY = [canvas.clientWidth / 2, canvas.clientHeight / 2];
+      pendingZoom = pendingZoom ? { factor: pendingZoom.factor * factor, point: at } : { factor, point: at };
+      scheduleSettle(factor < 1 ? ZOOM_OUT_SETTLE_MS : ZOOM_IN_SETTLE_MS);
+      request();
+    },
+    setKeyPan(dx, dy, fast) {
+      if (!enabled() || !scene) return;
+      const wasActive = !!(keyPan.dx || keyPan.dy);
+      const nextActive = !!(dx || dy);
+      if (keyPan.dx === dx && keyPan.dy === dy && keyPan.fast === fast) return;
+      keyPan = { dx, dy, fast };
+      if (nextActive) {
+        hasInteracted = true;
+        points.invalidate();
+        pauseSettle();
+        if (!wasActive) {
+          lastKeyAt = performance.now();
+          handlers.hover(null, { x: 0, y: 0 }, false);
+        }
+        request();
+      } else if (wasActive) {
+        lastKeyAt = 0;
+        scheduleSettle(PAN_SETTLE_MS);
+        request();
+      }
+    },
     jump,
     setCrowdStyle(style) {
       crowd.setStyle(style);
@@ -627,6 +796,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (visible) release(visible.model);
       crowd.dispose();
       trains.dispose();
+      backdrop.dispose();
       horizon.dispose();
       sun.shadow.dispose();
       renderer.dispose();

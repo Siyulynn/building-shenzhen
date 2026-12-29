@@ -3,9 +3,13 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { cellCentrePlan, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import { terrainStrips, type TerrainRect } from '../src/campaign-ground.js';
+import { NavigationBackdrop } from '../src/campaign-horizon.js';
 import { StreetClock } from '../src/campaign-crowd.js';
-import { lookAt, surface } from '../src/campaign-relief.js';
+import { flat, lookAt, surface } from '../src/campaign-relief.js';
 import { CampaignCamera } from '../src/campaign-three.js';
+import { newSession } from '../src/controller.js';
+import { loadSlice } from '../src/load.js';
+import { sceneOf } from '../src/scene.js';
 
 const W = 1280, H = 720;
 const world = (x: number, y: number) => planToWorld(cellCentrePlan(x, y), SHENZHEN.cell_m);
@@ -38,6 +42,54 @@ describe('smooth 3D camera navigation', () => {
     expect(view.dragTo(anchor, [1200, 700], SHENZHEN)).toBe(true);
     expect(view.focus[0]).toBeGreaterThanOrEqual(0);
     expect(view.focus[1]).toBeGreaterThanOrEqual(0);
+  });
+
+  it('pans cleanly in screen-space pixels via panScreen and reuses anchors in zoomTo', () => {
+    const view = new CampaignCamera([388, 375], flat, flat);
+    view.resize(W, H);
+    const refWorld = world(388, 375);
+    const screenFlat = ([x, z]: Pair): Pair => {
+      const p = new Vector3(x, 0, z).project(view.camera);
+      return [(1 + p.x) * W / 2, (1 - p.y) * H / 2];
+    };
+    const before = screenFlat(refWorld);
+    view.panScreen(120, -80, SHENZHEN);
+    const after = screenFlat(refWorld);
+    expect(after[0] - before[0]).toBeCloseTo(-120, 1);
+    expect(after[1] - before[1]).toBeCloseTo(80, 1);
+
+    // zoomTo with a pre-sampled anchor keeps the anchored point locked under the cursor.
+    const cursor: Pair = [520, 290];
+    const anchor = view.grab(cursor);
+    expect(anchor).not.toBeNull();
+    view.zoomTo(1.5, SHENZHEN, anchor, cursor);
+    view.zoomTo(1.25, SHENZHEN, anchor, cursor);
+    const locked = screenFlat([anchor!.x, anchor!.z]);
+    expect(Math.hypot(locked[0] - cursor[0], locked[1] - cursor[1])).toBeLessThan(1.5);
+  });
+
+  it('builds NavigationBackdrop below surface, stays hidden at rest, and skips rebuilds within 20 cells', () => {
+    const slice = loadSlice();
+    const session = newSession(slice, 1);
+    const scene = sceneOf(session, slice, { layer: 'land_use', guide: false, selected: null, plan: null });
+    const backdrop = new NavigationBackdrop(slice);
+    expect(backdrop.mesh.visible).toBe(false);
+    backdrop.ensure(scene, [388, 375]);
+    const geom1 = backdrop.mesh.geometry;
+    expect(geom1.getAttribute('position').count).toBe(37 * 37);
+    expect(geom1.getIndex()!.count).toBe(36 * 36 * 6);
+    // Every vertex sits 6 m below surface so it never z-fights with detailed terrain/horizon.
+    const pos = geom1.getAttribute('position');
+    for (let i = 0; i < pos.count; i += 37) {
+      expect(pos.getY(i)).toBeCloseTo(surface(pos.getX(i), pos.getZ(i)) - 6, 3);
+    }
+    // Moving <= 20 cells reuses the exact same geometry.
+    backdrop.ensure(scene, [398, 385]);
+    expect(backdrop.mesh.geometry).toBe(geom1);
+    // Moving > 20 cells refreshes it.
+    backdrop.ensure(scene, [415, 375]);
+    expect(backdrop.mesh.geometry).not.toBe(geom1);
+    backdrop.dispose();
   });
 
   it('partitions overlapping terrain rects into disjoint keep + strips with 1-cell seam margin', () => {

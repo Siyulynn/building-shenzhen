@@ -294,6 +294,7 @@ const handlers: MapHandlers = {
 const map = new SliceMap($('map') as HTMLCanvasElement, slice, x.state, cityBorder, handlers);
 
 function suspendInput(): void {
+  clearNavKeys();
   clicks.clear();
   if (draft && !draft.suspended) {
     heldRemoval = removalTarget(x, preview(x, ui.opts, draft));
@@ -1030,8 +1031,8 @@ document.addEventListener('click', (e) => {
     case 'dockGuide': $('tutorial').removeAttribute('style'); $('tutorial').classList.remove('dragged'); break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
-    case 'mapZoomIn': activeMap().zoomBy(1.25); return;
-    case 'mapZoomOut': activeMap().zoomBy(1 / 1.25); return;
+    case 'mapZoomIn': if (inCity && city) city.zoomStep(1.25); else map.zoomBy(1.25); return;
+    case 'mapZoomOut': if (inCity && city) city.zoomStep(1 / 1.25); else map.zoomBy(1 / 1.25); return;
     case 'focusZone': {
       const z = x.state.zones.find((q) => q.id === Number(d.zone));
       if (!z) break;
@@ -1395,7 +1396,52 @@ document.addEventListener('change', (e) => {
   }
   render();
 });
+const NAV_PAN_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const heldNavKeys = new Set<string>();
+let navShift = false;
+function syncNavKeys(): void {
+  if (!inCity || !city) return;
+  const dx = (heldNavKeys.has('KeyD') || heldNavKeys.has('ArrowRight') ? 1 : 0)
+    - (heldNavKeys.has('KeyA') || heldNavKeys.has('ArrowLeft') ? 1 : 0);
+  const dy = (heldNavKeys.has('KeyS') || heldNavKeys.has('ArrowDown') ? 1 : 0)
+    - (heldNavKeys.has('KeyW') || heldNavKeys.has('ArrowUp') ? 1 : 0);
+  city.setKeyPan(dx, dy, navShift);
+}
+function clearNavKeys(): void {
+  if (!heldNavKeys.size && !navShift) return;
+  heldNavKeys.clear();
+  navShift = false;
+  city?.setKeyPan(0, 0, false);
+}
+const canKeyNav = (target: EventTarget | null) =>
+  inCity && !!city && !opening && !menu && !gameMenu && !settings && !ui.decisions && !ui.briefing && !ui.drawer
+  && $('verdict').style.display !== 'flex'
+  && !(target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable]');
+
+window.addEventListener('blur', clearNavKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearNavKeys(); });
+document.addEventListener('keyup', (e) => {
+  if (e.key === 'Shift') { navShift = false; syncNavKeys(); return; }
+  if (heldNavKeys.delete(e.code)) syncNavKeys();
+});
 document.addEventListener('keydown', (e) => {
+  if (!e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey && canKeyNav(e.target)) {
+    if (e.key === 'Shift') {
+      if (!navShift) { navShift = true; syncNavKeys(); }
+    } else if (NAV_PAN_KEYS.has(e.code)) {
+      e.preventDefault();
+      if (!heldNavKeys.has(e.code)) { heldNavKeys.add(e.code); syncNavKeys(); }
+      return;
+    } else if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.key === '+') {
+      e.preventDefault();
+      city!.zoomStep(1.18);
+      return;
+    } else if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.key === '-') {
+      e.preventDefault();
+      city!.zoomStep(1 / 1.18);
+      return;
+    }
+  }
   if (editor && !menu && !gameMenu && !ui.decisions && !ui.briefing && !ui.drawer) {
     const target = e.target as HTMLElement;
     if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
