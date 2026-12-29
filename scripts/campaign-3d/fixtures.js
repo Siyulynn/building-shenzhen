@@ -68,6 +68,9 @@ export async function fixtures() {
   // C3E. Keep the camera on the named site even when later works displace plots.
   for (const id of ['yumin', 'hubei']) {
     const focus = slice.startSites.find(site => site.id === 'site.' + id).landCell;
+    if (id === 'yumin') {
+      for (const zoom of [124, 149, 150, 151, 274, 275, 276]) add('terrace-' + zoom, early, focus, zoom / 100);
+    }
     for (const [year, session] of [[1979, opening], [1984, early], [1987, autumn], [1988, late], [1992, guanghua]]) {
       add(id + '-' + year, session, focus, 2.1);
       add(id + '-' + year + '-close', session, focus, 4.2);

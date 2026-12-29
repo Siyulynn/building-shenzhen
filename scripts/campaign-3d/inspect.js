@@ -17,6 +17,8 @@ export const TOUR_STOPS = [
   'station',
   'crossing',
   'shangbu-1984',
+  'yumin-1984',
+  'hubei-1984',
   'luohu-1984',
   'loading-lanes',
   'loading-pair',
@@ -27,6 +29,7 @@ export const TOUR_STOPS = [
   'dongmen-arcades-1992',
   'guanghua-1992',
   'blocks-1992',
+  'yumin-1992-close',
 ];
 
 const halfSpan = (scale) => ({

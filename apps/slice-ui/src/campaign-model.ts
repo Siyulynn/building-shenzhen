@@ -18,7 +18,7 @@ import { corners, turn, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
-import { hasIndustrialGables, mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
+import { architectureReservations, hasIndustrialGables, mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
 import { hallCrown, type HallCrown } from './campaign-industrial-form.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
@@ -811,17 +811,14 @@ export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: Ca
   const courtTrial = false;
   const courtBays = true;
   const luohuCaps = true;
-  const excluded = plots.some(p => (hallCrowns && p.sheds) || ((courtTrial || courtBays) && p.court)
-    || (luohuCaps && !far && p.form === 'block')) ? new Set([
-    ...city.landmarks.flatMap(site => site.cells), ...sc.structures.map(s => s.cell),
-    ...sc.building.map(b => b.cell), ...sc.planned,
-  ]) : undefined;
+  const excluded = architectureReservations(sc, city, plots, p => (hallCrowns && p.sheds) || ((courtTrial || courtBays) && p.court)
+    || (luohuCaps && !far && p.form === 'block'));
   const crowned = hallCrowns && excluded && near.size ? new Set<LivePlot>() : undefined;
   const courts = courtTrial && excluded && near.size ? new Set<LivePlot>() : undefined;
   for (const [index, p] of plots.entries()) {
     if (index % 32 === 0) yield;
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
-    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
+    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p), excluded);
     levels.set(p, level);
     styles.set(p, arch);
     const eligible = (courtTrial || courtBays) && !!p.court && !!excluded && eligibleCourt(p, arch, excluded.has(p.cell) || shopDoors.has(p));

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { cellsOfRuns, playableAreaOf, type Slice } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
-import { farWallColor, hasIndustrialGables, resolveHouseArchitecture, resolvePlotArchitecture, solidEndWall } from './campaign-architecture.js';
+import { architectureReservations, farWallColor, hasIndustrialGables, resolveHouseArchitecture, resolvePlotArchitecture, solidEndWall } from './campaign-architecture.js';
 import { storey } from './campaign-houses.js';
 import { schoolBlocks } from './campaign-model.js';
 import { isGlass, type Glow } from './campaign-night.js';
@@ -31,9 +31,9 @@ export interface Crown { x: number; z: number; radius: number }
 export const BOX = 6;
 const CROWN = 2;
 
-function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
+function plotMasses(p: LivePlot, areaId: number | undefined, reserved?: ReadonlySet<number>): Mass[] {
   const [px, pz] = p.centre, yaw = p.yaw;
-  const arch = resolvePlotArchitecture(p, areaId);
+  const arch = resolvePlotArchitecture(p, areaId, false, reserved);
   const end = (depth: number, wall: string, podium = 0, gable = false) =>
     solidEndWall(depth, arch.bayM, podium, gable) ? wall : undefined;
   if (p.form) {
@@ -69,7 +69,8 @@ function houseMass(h: LiveCity['houses'][number], areaId: number): Mass {
 export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, Mass[]> {
   const out = new Map<number, Mass[]>(city.cells.map(c => [c, []]));
   const add = (cell: number, ...m: Mass[]) => out.get(cell)?.push(...m);
-  for (const p of city.plots) add(p.cell, ...plotMasses(p, playableAreaOf(sc.state, p.cell)));
+  const reserved = architectureReservations(sc, city);
+  for (const p of city.plots) add(p.cell, ...plotMasses(p, playableAreaOf(sc.state, p.cell), reserved));
   for (const h of city.houses) add(h.cell, houseMass(h, playableAreaOf(sc.state, h.cell)));
   for (const s of sc.structures) {
     if (!s.built || s.hosted) continue;
@@ -250,11 +251,12 @@ export function* previewBuildings(sc: Scene, city: LiveCity, lod: CampaignLod, l
         wall: '#c6bc9d', roof: '#a89f8c', windows: true });
     }
   }
+  const reserved = architectureReservations(sc, city);
   let visited = 0;
   for (const p of city.plots) {
     if (visited++ % 96 === 95) yield;
     if (lod.includes(p.centre, plotRadius(p))) continue;
-    const masses = plotMasses(p, playableAreaOf(sc.state, p.cell));
+    const masses = plotMasses(p, playableAreaOf(sc.state, p.cell), reserved);
     if (out.triangles + masses.length * BOX > PREVIEW_TRIANGLES) break;
     for (const mass of masses) out.box(mass);
   }

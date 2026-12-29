@@ -55,17 +55,6 @@ const server = await createServer({
           window.footings?.houses.push({ id: p.id, matrix: walling.rows.at(-1).m.elements });`);
       }
       if (id.endsWith('/src/campaign-model.ts')) {
-        // C3E stills only. Keep this local to the live model so the distant proxy and
-        // other uses of the architecture resolver retain the original finish.
-        if (process.argv.includes('--yumin-terraces')) {
-          const base = 'const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));';
-          code = inject(code, 'const excluded = plots.some(p =>', "const excluded = plots.some(p => p.id.startsWith('site:site.yumin:') ||");
-          code = inject(code, base, `
-            const original = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
-            const arch = lod.band !== 'far' && original.profileId === 'yumin-low-houses' &&
-              p.stage === 'settled' && p.roof === 'terrace' && p.height === 6 &&
-              !p.refit && !excluded.has(p.cell) ? { ...original, roof: original.trim } : original;`);
-        }
         code = inject(code, 'const courtTrial = false;', 'const courtTrial = !!window.courtTrial;');
         code = inject(code, 'const luohuCaps = true;', 'const luohuCaps = window.luohuCaps !== false;');
         code = inject(code, 'const courtBays = true;', 'const courtBays = window.courtBays !== false;');
@@ -95,6 +84,9 @@ const server = await createServer({
           if (window.hideShopSigns && l.kit === 'guanghua-shop-signs') continue;`);
       }
       if (id.endsWith('/src/campaign-architecture.ts')) {
+        if (process.argv.includes('--no-yumin-terraces')) {
+          code = inject(code, 'const yuminTerraces = true;', 'const yuminTerraces = false;');
+        }
         return inject(code, "return arch.familyId === 'industrial_shed' && p.roof !== 'terrace';",
           "return !window.c2Control && arch.familyId === 'industrial_shed' && p.roof !== 'terrace';");
       }

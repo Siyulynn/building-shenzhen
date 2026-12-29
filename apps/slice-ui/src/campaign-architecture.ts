@@ -551,7 +551,7 @@ export const VARIANTS: readonly ArchitectureVariant[] = [
     wall: '#dccdb0', trim: '#aba08b', glazing: '#454844', roof: '#79685a', accent: '#7c6248',
     bayM: 2.8, floorM: 3.1, winWidthRatio: 0.48, winHeightRatio: 0.42, bandMode: 'punched',
     podiumBandM: 0, stairBay: 0, parapetBreak: false,
-    artisticChoice: 'Yumin/Hubei low village house preserving pre-1992 2-storey scale and warm tile roof.',
+    artisticChoice: 'Yumin low house with warm tile or a muted trim-coloured two-storey terrace.',
   },
 
   // Generic neutral fallback
@@ -873,11 +873,25 @@ export function mixedDoors(doors: ReadonlySet<LivePlot>) {
   return new Set(chosen.values());
 }
 
+const yuminTerraces = true;
+
+/** Share the same exclusions across detailed shells, motion previews and the horizon.
+ * Other district details only need them when drawing the live model. */
+export function architectureReservations(sc: Scene, city: LiveCity, plots: readonly LivePlot[] = city.plots,
+  otherDetail?: (p: LivePlot) => boolean): ReadonlySet<number> | undefined {
+  if (!plots.some(p => (yuminTerraces && p.id.startsWith('site:site.yumin:')) || otherDetail?.(p))) return undefined;
+  return new Set([
+    ...city.landmarks.flatMap(site => site.cells), ...sc.structures.map(s => s.cell),
+    ...sc.building.map(b => b.cell), ...sc.planned,
+  ]);
+}
+
 /**
  * Pure deterministic appearance resolver for a LivePlot.
  * Never reads camera, current month, zone plan, road class or array order.
  */
-export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined, selectedDoor = false): ResolvedArchitecture {
+export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined, selectedDoor = false,
+  reserved?: ReadonlySet<number>): ResolvedArchitecture {
   const familyId = familyOfPlot(p);
   const { profile, fallbackReason } = selectProfile(familyId, areaId, { id: p.id });
   const family = familyById.get(familyId)!;
@@ -900,7 +914,11 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined,
   const farWall = p.stage === 'yard' || p.stage === 'frame'
     ? wall
     : farWallColor(baseWall, glazing, v.bandMode, v.winWidthRatio, v.winHeightRatio);
-  const farRoof = p.roof === 'terrace' ? v.roof : linearHexMix(v.roof, '#5b6160', 0.12);
+  // A finish on an existing form, including the opening example. No inference of rebuild date.
+  const mutedTerrace = yuminTerraces && profile.id === 'yumin-low-houses' && p.stage === 'settled'
+    && p.roof === 'terrace' && p.height === 6 && !p.refit && !reserved?.has(p.cell);
+  const roof = mutedTerrace ? v.trim : v.roof;
+  const farRoof = p.roof === 'terrace' ? roof : linearHexMix(roof, '#5b6160', 0.12);
 
   return {
     familyId,
@@ -917,7 +935,7 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined,
     wall,
     trim: v.trim,
     glazing,
-    roof: v.roof,
+    roof,
     accent: v.accent,
     podiumWall: v.podiumWall ?? wall,
     towerWall: v.towerWall ?? wall,
@@ -927,7 +945,7 @@ export function resolvePlotArchitecture(p: LivePlot, areaId: number | undefined,
     retrofitShopfront,
     evidenceClaims: retrofitShopfront ? [...profile.claimIds, 'phase2.district.shangbu.organic_retrofit'] : profile.claimIds,
     ...(fallbackReason ? { fallbackReason } : {}),
-    stableKey: `${p.id}|${familyId}|${profile.id}|${v.id}${settlementRefit ? '|facade' : ''}`,
+    stableKey: `${p.id}|${familyId}|${profile.id}|${v.id}${settlementRefit ? '|facade' : mutedTerrace ? '|muted-terrace' : ''}`,
     seed,
   };
 }
@@ -1007,9 +1025,10 @@ export function architectureInventory(sc: Scene, _slice: Slice, city: LiveCity):
   const byProfile: Record<string, number> = {};
   const byFallbackReason: Record<string, number> = {};
 
+  const reserved = architectureReservations(sc, city);
   for (const p of city.plots) {
     const areaId = playableAreaOf(sc.state, p.cell);
-    const resolved = resolvePlotArchitecture(p, areaId);
+    const resolved = resolvePlotArchitecture(p, areaId, false, reserved);
     inc(byArea, areaId === undefined ? 'none' : String(areaId));
     inc(byFamily, resolved.familyId);
     inc(byForm, p.form ?? (p.court ? 'court' : p.sheds ? 'sheds' : 'ordinary'));

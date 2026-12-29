@@ -75,7 +75,7 @@ try {
       const models = [...plots, ...traced];
       const rows = models.map(p => {
         const trace = 'floors' in p, area = playableAreaOf(scene.state, p.cell);
-        const arch = trace ? resolveHouseArchitecture(p, area) : resolvePlotArchitecture(p, area);
+        const arch = trace ? resolveHouseArchitecture(p, area) : resolvePlotArchitecture(p, area, false, protectedCells);
         const standing = trace || ['settled', 'extended'].includes(p.stage);
         const exclusions = [];
         if (trace) exclusions.push('trace');
@@ -87,9 +87,8 @@ try {
         const w = p.width * (layout?.w ?? 1), d = p.depth * (layout?.d ?? 1);
         const roofParts = layout && standing && p.roof === 'terrace'
           ? rooftop(p.id, arch.familyId, w, d, p.height, hosted.has(p.cell)).map(part => part.part) : [];
-        // A renderer-only filter. It cannot identify an individual historical villa.
-        const pilot = village === 'yumin' && !exclusions.length && p.stage === 'settled'
-          && p.roof === 'terrace' && p.height === 6;
+        const pilot = arch.stableKey.endsWith('|muted-terrace');
+        if (pilot) assert.equal(exclusions.length, 0);
         return { id: p.id, cell: p.cell, focus: xy(p.cell), area, trace, standing, stage: trace ? 'existing' : p.stage,
           family: arch.familyId, profile: arch.profileId, variant: arch.variantId,
           roof: trace ? (p.flat ? 'flat' : 'pitched') : p.roof, storeys: trace ? p.floors : p.height / 3,

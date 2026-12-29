@@ -229,7 +229,7 @@ def run_tour(pw, url, args, out, pres):
                   f"returnDiff={res['changedPixels']} memOk={res['resourcesStable']} "
                   f"checked=(H:{c['houses']} P:{c['plots']} L:{c['landmarks']} M:{c['marketFronts']} D:{c['doors']} S:{c['hosted']}) "
                   f"issues={len(res['inspection']['issues'])} budget={budget_misses}", flush=True)
-        (out / 'tour.json').write_text(json.dumps(dict(browser=browser.version, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays, luohuCaps=args.luohu_caps, stops=results,
+        (out / 'tour.json').write_text(json.dumps(dict(browser=browser.version, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays, luohuCaps=args.luohu_caps, yuminTerraces=args.yumin_terraces, stops=results,
                                                            failures=failures, overBudget=over_budget), indent=2))
         print(out / 'tour.json', 'failures:', failures)
         return bool(failures or (args.strict and over_budget))
@@ -270,12 +270,10 @@ if __name__ == '__main__':
     parser.add_argument('--court-bays', action=argparse.BooleanOptionalAction, default=True, help='Vertical court stair bays (disable for control)')
     parser.add_argument('--channel', default='chrome')
     parser.add_argument('--luohu-caps', action=argparse.BooleanOptionalAction, default=True, help='Luohu single-block roof edges (disable for control)')
-    parser.add_argument('--yumin-terraces', action='store_true', help='C3E stills only, use the existing trim tone on selected Yumin flat roofs')
+    parser.add_argument('--yumin-terraces', action=argparse.BooleanOptionalAction, default=True, help='Use --no-yumin-terraces for the original brown roofs')
     args = parser.parse_args()
-    if args.yumin_terraces and (args.motion or args.tour):
-        parser.error('The Yumin terrace trial only applies to still captures')
     args.presentation = args.presentation or ('city' if args.tour else 'both')
-    if (args.hall_crowns != 'muted' or args.court_trial or not args.court_bays or not args.luohu_caps) and args.motion:
+    if (args.hall_crowns != 'muted' or args.court_trial or not args.court_bays or not args.luohu_caps or not args.yumin_terraces) and args.motion:
         parser.error('The architecture controls apply to still captures and tours only')
     if args.lazy_rain:
         if args.tour or args.weather or args.surfaces or args.motion or args.daylight == 'rain' or args.wet_view:
@@ -283,7 +281,7 @@ if __name__ == '__main__':
         args.toggle_check = True
     if args.tour and any([args.visual_only, args.compare, args.omit_ground, args.roundtrip, args.toggle_check,
                          args.hide_shop_signs, args.skip_loading_links, args.skip_neighbourhoods, args.simple_walls, args.c2_control, args.fresh_state]):
-        parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --hall-crowns, --court-trial, --no-court-bays, --no-luohu-caps, --strict and backend options apply to --tour')
+        parser.error('Only --only, --presentation, --daylight, --ambient, --surfaces, --hall-crowns, --court-trial, --no-court-bays, --no-luohu-caps, --no-yumin-terraces, --strict and backend options apply to --tour')
     args.weather = args.weather or args.daylight == 'rain'
     if args.wet_view and not args.weather:
         parser.error('--wet-view needs --daylight rain')
@@ -292,8 +290,8 @@ if __name__ == '__main__':
     out = OUTPUT / args.name
     out.mkdir(parents=True, exist_ok=False)
     command = ['node', 'scripts/campaign-3d/server.mjs']
-    if args.yumin_terraces:
-        command.append('--yumin-terraces')
+    if not args.yumin_terraces:
+        command.append('--no-yumin-terraces')
     server = subprocess.Popen(command, cwd=ROOT,
                               stdout=subprocess.PIPE, text=True)
     try:

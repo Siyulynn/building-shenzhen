@@ -1,16 +1,19 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { playableAreaOf } from '@sz/sim-core';
 import {
   ARCHITECTURE_CATALOG,
   architectureErrors,
+  architectureReservations,
   architectureInventory,
   familyOfPlot,
   resolveHouseArchitecture,
   mixedDoors, resolvePlotArchitecture,
 } from '../src/campaign-architecture.js';
-import { massesOf } from '../src/campaign-distance.js';
+import { CampaignCamera } from '../src/campaign-three.js';
+import { massesOf, previewBuildings } from '../src/campaign-distance.js';
 import { choose, enqueue, newSession, submit, unanswered } from '../src/controller.js';
 import { deriveLiveCity, type LivePlot } from '../src/live-city.js';
 import { loadSlice } from '../src/load.js';
@@ -235,5 +238,49 @@ describe('Part 5 district recognition and architectural continuity', () => {
 
     const house = openCity.houses.find(h => h.market && h.arcade)!;
     expect(resolveHouseArchitecture(house, playableAreaOf(opening.state, house.cell)).profileId).toBe('dongmen-market');
+  });
+});
+
+describe('Yumin terrace finish', () => {
+  const terrace: LivePlot = { ...basePlot, builtUse: undefined, form: undefined, id: 'site:site.yumin:0:0:0', height: 6 };
+  it('uses the trim on settled two-storey terraces only, retaining other finishes and the original seed', () => {
+    const muted = resolvePlotArchitecture(terrace, 2);
+    const brown = resolvePlotArchitecture(terrace, 2, false, new Set([terrace.cell]));
+    expect(muted).toEqual({ ...brown, roof: '#aba08b', farRoof: '#aba08b', stableKey: brown.stableKey + '|muted-terrace' });
+    expect(brown.roof).toBe('#79685a');
+    for (const change of [{ stage: 'extended' }, { stage: 'frame' }, { stage: 'yard' }, { roof: 'gable' },
+      { roof: 'lean' }, { height: 3 }, { height: 9 }, { refit: 'facade' }] as const) {
+      expect(resolvePlotArchitecture({ ...terrace, ...change }, 2).roof).not.toBe(muted.roof);
+    }
+    expect(resolvePlotArchitecture({ ...terrace, id: 'site:site.hubei:0:0:0' }, 1).roof).not.toBe(muted.roof);
+    expect(resolvePlotArchitecture(terrace, 1).roof).not.toBe(muted.roof);
+  });
+
+  it('keeps the opening example and the 1984 group consistent through preview and horizon handoffs', () => {
+    const focus = slice.startSites.find(site => site.id === 'site.yumin')!.landCell!;
+    const camera = new CampaignCamera([350, 370]);
+    camera.resize(1280, 720);
+    const early = sessionFromSave(slice, readFileSync(join(__dirname, '../../../data/saves/shenzhen-1984-01-checkpoint.json'), 'utf8')).session;
+    for (const [session, count] of [[newSession(slice, 1), 1], [early, 20]] as const) {
+      const sc = sceneOf(session, slice, view);
+      const city = deriveLiveCity(sc, slice, [...focus]);
+      const reserved = architectureReservations(sc, city);
+      const chosen = city.plots.filter(p => resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), false, reserved)
+        .stableKey.endsWith('|muted-terrace'));
+      expect(chosen).toHaveLength(count);
+      const plot = chosen[0]!, cell = plot.cell;
+      const sample = { ...city, plots: [plot], cells: [cell], houses: [], landmarks: [] };
+      for (const [scene, roof] of [[sc, '#aba08b'], [{ ...sc, planned: [cell] }, '#79685a']] as const) {
+        expect(massesOf(scene, slice, sample).get(cell)![0]!.roof).toBe(roof);
+        const preview = previewBuildings(scene, sample, camera.lod, () => 0).next();
+        if (!preview.done) throw Error('unexpected yield');
+        const top = preview.value.getAttribute('color');
+        expect(new Color(top.getX(0), top.getY(0), top.getZ(0)).getHexString()).toBe(roof.slice(1));
+        preview.value.dispose();
+      }
+      expect(architectureReservations({ ...sc, building: [{ cell, bridge: false }] }, sample)?.has(cell)).toBe(true);
+      expect(architectureReservations({ ...sc, structures: [{ cell, kind: 'shop', built: true, hosted: true }] }, sample)?.has(cell)).toBe(true);
+      expect(architectureReservations(sc, { ...sample, landmarks: [{ ...city.landmarks[0]!, cells: [cell] }] })?.has(cell)).toBe(true);
+    }
   });
 });
