@@ -2,6 +2,8 @@
 
 The [joint C1/C2/B3A reference](joint-baseline.md) records dry and wet results before [C3](../../docs/design/systems/campaign-c3-silhouettes-plan.md). Run `node scripts/campaign-3d/shangbu-inventory.mjs` from the repository root to count industrial candidates separately for camera windows and zoned Area 7.
 
+See the [camera drag measurements and reproduction steps](camera-review.md) for motion and release stalls. Run `node scripts/campaign-3d/luohu-inventory.mjs` for the [C3C commercial inventory](luohu.md).
+
 For the [C3B court inventory and two visual trials](yuanling-courts.md), run `node scripts/campaign-3d/court-inventory.mjs`. Vertical stair bays are on by default. Use `--no-court-bays` for the original and add `--court-trial` only for the separate rooftop experiment.
 
 For the [Shangbu pilot and matched capture commands](shangbu-pilot.md), use `--hall-crowns original` or `--hall-crowns pale`. Omit the flag for the muted production roof.
