@@ -322,9 +322,37 @@ function paintCover(writer: SurfaceWriter, surface: Surfaces, sc: Scene, city: L
   }
 }
 
+// One board of world-aligned, unscaled 5 m samples per state. The edge
+// interpolation always reads outside the board. Never cache wet roles or ink.
+export interface WashSamples { left: number; top: number; image: ImageData }
+const samples = new WeakMap<Scene['state'], { slice: Slice; wash: WashSamples }>();
+
+export function boardWash(sc: Scene, slice: Slice) {
+  const old = samples.get(sc.state);
+  return old?.slice === slice ? old.wash : undefined;
+}
+
+export function rememberWash(sc: Scene, slice: Slice, wash: WashSamples) {
+  samples.set(sc.state, { slice, wash });
+}
+
+/** Copy only a whole cell's exact samples. Fractional offsets or an edge miss
+ * fall through to normal painting. */
+export function copyWashCell(old: WashSamples, image: ImageData, left: number, top: number, x: number, z: number) {
+  const side = size / 5, u = (x - old.left) / 5, v = (z - old.top) / 5;
+  if (u < 0 || v < 0 || u + side > old.image.width || v + side > old.image.height ||
+      !Number.isInteger(u) || !Number.isInteger(v)) return false;
+  const a = (x - left) / 5, b = (z - top) / 5;
+  for (let row = 0; row < side; row++) {
+    const start = ((v + row) * old.image.width + u) * 4;
+    image.data.set(old.image.data.subarray(start, start + side * 4), ((b + row) * image.width + a) * 4);
+  }
+  return true;
+}
+
 // One coarse wash (5 m samples), upsampled by canvas. Read outside the board for
 // slopes and shores so a recentered window never becomes a new coastline.
-function* wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, writer?: SurfaceWriter) {
+function* wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, writer?: SurfaceWriter, board = false) {
   if (writer) paintCover(writer, surfacesOf(sc, slice), sc, city);
   if (!ctx) return;
   const { at, water, deck } = surfacesOf(sc, slice), roles = new Set<WaterRole>();
@@ -333,6 +361,7 @@ function* wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, 
   layer.height = h / 5;
   const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
   const px = image.data;
+  const old = board && boardWash(sc, slice);
   let painted = 0;
   const rise = (i: number, j: number) => at(i + 1, j)[4] - at(i - 1, j)[4]
     + .65 * (at(i, j + 1)[4] - at(i, j - 1)[4]);
@@ -341,6 +370,7 @@ function* wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, 
     const [i, j] = cellFromIndex(cell, sc.state.grid), a = at(i, j), role = roleOf.get(a);
     const look = role && WATER[role];
     if (role) roles.add(role);
+    if (old && copyWashCell(old, image, left, top, i * size - 50, j * size - 50)) continue;
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
       const b = at(i + dx, j), c = at(i, j + dz), d = at(i + dx, j + dz);
       const ra = rise(i, j), rb = rise(i + dx, j), rc = rise(i, j + dz), rd = rise(i + dx, j + dz);
@@ -389,6 +419,7 @@ function* wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, 
       }
     }
   }
+  if (board) rememberWash(sc, slice, { left, top, image });
   brush.putImageData(image, 0, 0);
   ctx.drawImage(layer, left, top, w, h);
   // A stroke may start in the next tile, so its own square decides, not this rectangle.
@@ -876,11 +907,11 @@ export function ground(ctx: Brush | undefined, sc: Scene, slice: Slice, city: Li
   finish(groundSteps(ctx, sc, slice, city, left, top, w, h, scale, writer));
 }
 
-function* groundSteps(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8, writer?: SurfaceWriter) {
+function* groundSteps(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8, writer?: SurfaceWriter, board = false) {
   const centre = centreOf(sc);
   yield* paddies(ctx, left, top, w, h, slice, scale, writer);
   yield;
-  yield* wash(ctx, sc, slice, city, left, top, w, h, writer);
+  yield* wash(ctx, sc, slice, city, left, top, w, h, writer, board);
   yield;
   settled(ctx, sc, slice, city, centre, false, writer);
   yield;
@@ -957,7 +988,7 @@ function* paintBoard(sc: Scene, slice: Slice, city: LiveCity, roles: boolean) {
   ctx.scale(.8, .8);
   ctx.translate(-left, -top);
   const grid = roles ? createSurfaceGrid(left, top, w, h) : undefined;
-  yield* groundSteps(ctx, sc, slice, city, left, top, w, h, .8, grid && surfaceWriter(grid));
+  yield* groundSteps(ctx, sc, slice, city, left, top, w, h, .8, grid && surfaceWriter(grid), true);
   yield;
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
