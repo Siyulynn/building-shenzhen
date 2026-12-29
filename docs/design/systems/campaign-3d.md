@@ -6,7 +6,7 @@
 
 ## 1. Fixed views and performance
 
-**Camera motion.** Keep the existing drawing buffer scale during navigation. Pan around the grabbed terrain point, preview wheel and UI zoom, then settle after 130 ms of quiet. Keep picking tied to the displayed board. A worker prepares terrain, door assignments and wet roles for the new camera. Only the latest matching replacement can publish. Direct jumps and inspection zoom still request an exact frame. See the [drag and release measurements](../../../scripts/campaign-3d/camera-review.md) for remaining pauses and the staged fallback.
+**Camera motion.** Keep the existing drawing buffer scale during navigation. Pan around the grabbed terrain point, preview wheel and UI zoom, then settle after 130 ms of quiet. Keep picking tied to the displayed board. During motion, show simplified buildings where the current board omitted detail. Coverage ends at the loaded board. The worker sends layout and door assignments first so model and shadow preparation can overlap terrain painting. Keep the displayed shadow intact until the replacement terrain, wet roles and model are ready. Only the latest matching replacement can publish. Direct jumps and inspection zoom still request an exact frame. See the [drag and release measurements](../../../scripts/campaign-3d/camera-review.md) for remaining pauses and the staged fallback.
 
 **Initial harness.** The [development runner](../../../scripts/campaign-3d/README.md) captures a named baseline and compares candidates through Playwright against local Vite. PNGs, differences and measurements go under ignored `build/campaign-3d/`. Never overwrite a baseline during comparison. Keep the runner, test hooks and profiling out of the production bundle.
 

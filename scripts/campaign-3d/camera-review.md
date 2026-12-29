@@ -2,12 +2,32 @@
 
 The motion pass selectively adapts local `perf/3d-smooth-camera` (d7135a5). Its fork at fafac47 predates 89 commits on 3087585. A trial merge reports conflicts in campaign-three, campaign-ground and campaign-horizon. Preserve the current surface roles, Rain and Evening paths. All seven branch camera unit tests passed. They verify helpers, not responsiveness.
 
+## Follow-up · early buildings and overlapping work
+
+On the same native 1280 × 720 Luohu route described below, compare the previous worker revision (047e47a) with the follow-up. Three out-and-back runs per version, with the first cold trip included. Both ran during the project check. Compare within this pair because machine load varies considerably between sessions.
+
+| Metric in ms | 047e47a | Follow-up |
+| --- | ---: | ---: |
+| Release to end of detailed paint, median | 1122 | 845 |
+| Range across six releases | 902–2127 | 796–1248 |
+| Final JS paint, median | 42.5 | 23.5 |
+| Longest JS paint across all releases | 186 | 92 |
+| Range of per-drag p95 paint intervals | 17–25 | 7–25 |
+
+Previously omitted buildings waited for the detailed swap. The first preview vertex entered the viewport 44–156 ms after the first moving paint, 227–311 ms before release. This projection check cannot detect occlusion. Separate motion captures show the newly occupied riverbank. The preview uses simplified shapes from the resident board only. A long jump can outrun it.
+
+The worker starts with the view, reuses overlapping ground colour samples within one scene and sends layout and door references ahead of the terrain pixels. Model preparation and a separate full-size shadow pass can run while terrain paints. The private colour target for the shadow pass does not change display resolution. The replacement publishes together or is discarded on interruption. This costs a temporary second shadow map, a bounded preview mesh and a colour sample cache.
+
+All six settled Day PNGs matched 047e47a byte for byte. Evening and Rain comparisons also matched. After warm-up, Three reported 31 geometries outward and 32 back, six textures and 18 programs. Reversing after shadow preparation restored the original image but had a 92 ms peak paint interval. The longest normal release paint also took 92 ms during horizon preparation. The 50 ms goal remains open. These timings measure JS work and elapsed time to submission, not display latency.
+
 ## Luohu on AMD Radeon, Chrome ANGLE D3D11
 
 From the repository root run these checks with Python Playwright and desktop Chrome installed.
 
 ```
 python scripts/campaign-3d/camera-drag.py
+python scripts/campaign-3d/camera-drag.py --repeat
+python scripts/campaign-3d/camera-drag.py --interrupt-shadow --zoom
 python scripts/campaign-3d/camera-drag.py --interrupt
 python scripts/campaign-3d/camera-drag.py --light evening --zoom
 python scripts/campaign-3d/camera-drag.py --light rain
