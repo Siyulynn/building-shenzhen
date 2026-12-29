@@ -148,6 +148,7 @@ export class Horizon {
   private named = new Map<string, LiveCity['landmarks'][number]>();
   private state: Scene['state'] | undefined;
   private key = '';
+  private mapDirty = false;
 
   constructor(private slice: Slice) {
     for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
@@ -155,6 +156,56 @@ export class Horizon {
 
   get triangles() {
     return (this.land.geometry.getIndex()?.count ?? 0) / 3 + (this.city.geometry.getAttribute('position')?.count ?? 0) / 3;
+  }
+
+  /** Whether horizon meshes have already been built for this state. */
+  hasContent(state: Scene['state']) { return this.state === state && this.key !== ''; }
+
+  /** Whether the horizon geometry or tiles are out of date for `(centre, halfWidth, halfHeight)`. */
+  isStale(state: Scene['state'], centre: XY, halfWidth: number, halfHeight: number) {
+    const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100];
+    return this.state !== state || this.key !== `${centre},${span}`;
+  }
+
+  private resetState(state: Scene['state']) {
+    if (this.state === state) return;
+    this.painted.clear(); this.masses.clear(); this.crowns.clear(); this.named.clear();
+    this.key = '';
+    this.state = state;
+  }
+
+  private wantedTiles(cells: readonly XY[]) {
+    const wanted = new Map<string, XY>();
+    for (const [x, z] of cells) {
+      const t: XY = [Math.floor(x / TILE), Math.floor(z / TILE)], slot = `${slotOf(t[0])},${slotOf(t[1])}`;
+      if (this.painted.get(slot) !== String(t)) wanted.set(slot, t);
+    }
+    return wanted;
+  }
+
+  /** Whether any 8 × 8 horizon tiles for `(centre, span)` still need painting. */
+  needsFill(scene: Scene, centre: XY, halfWidth: number, halfHeight: number) {
+    const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100];
+    if (this.state !== scene.state) return true;
+    return this.wantedTiles(beyond(centre, span)).size > 0;
+  }
+
+  /**
+   * Paint up to `maxTiles` missing tiles onto the offscreen sheet without replacing active geometry
+   * or uploading the texture yet. Returns `true` if more tiles remain for this view.
+   */
+  warm(scene: Scene, centre: XY, halfWidth: number, halfHeight: number, maxTiles = 4) {
+    this.resetState(scene.state);
+    const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100];
+    const wanted = this.wantedTiles(beyond(centre, span));
+    if (!wanted.size) return false;
+    const batch = new Map<string, XY>();
+    for (const entry of wanted) {
+      batch.set(entry[0], entry[1]);
+      if (batch.size >= maxTiles) break;
+    }
+    this.fillTiles(scene, batch, false);
+    return wanted.size > batch.size;
   }
 
   surround([cx, cz]: XY) {
@@ -173,14 +224,15 @@ export class Horizon {
    */
   look(scene: Scene, centre: XY, halfWidth: number, halfHeight: number) {
     const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100], key = `${centre},${span}`;
-    if (this.state === scene.state && this.key === key) return;
-    if (this.state !== scene.state) {
-      this.painted.clear(); this.masses.clear(); this.crowns.clear(); this.named.clear();
-      this.state = scene.state;
+    if (this.state === scene.state && this.key === key) {
+      if (this.mapDirty && this.land.material.map) { this.land.material.map.needsUpdate = true; this.mapDirty = false; }
+      return;
     }
+    this.resetState(scene.state);
     this.key = key;
     const cells = beyond(centre, span);
     this.fill(scene, cells);
+    if (this.mapDirty && this.land.material.map) { this.land.material.map.needsUpdate = true; this.mapDirty = false; }
     const used = this.shape(centre, cells);
     const near = (c: number) => onBoard(centre, c % W, Math.floor(c / W));
     const inside = cells.filter(([x, z]) => x >= 0 && z >= 0 && x < W && z < H).map(([x, z]) => z * W + x), seen = new Set(inside);
@@ -191,12 +243,12 @@ export class Horizon {
 
   /** Paint the tiles that have come into the picture, and work out what stands on them. */
   private fill(scene: Scene, cells: readonly XY[]) {
-    const wanted = new Map<string, XY>();
-    for (const [x, z] of cells) {
-      const t: XY = [Math.floor(x / TILE), Math.floor(z / TILE)], slot = `${slotOf(t[0])},${slotOf(t[1])}`;
-      if (this.painted.get(slot) !== String(t)) wanted.set(slot, t);
-    }
+    const wanted = this.wantedTiles(cells);
     if (!wanted.size) return;
+    this.fillTiles(scene, wanted, true);
+  }
+
+  private fillTiles(scene: Scene, wanted: ReadonlyMap<string, XY>, upload: boolean) {
     const squares = new Set<number>();
     for (const [a, b] of wanted.values()) for (let z = Math.max(0, b * TILE); z < Math.min(H, (b + 1) * TILE); z++)
       for (let x = Math.max(0, a * TILE); x < Math.min(W, (a + 1) * TILE); x++) squares.add(z * W + x);
@@ -204,10 +256,10 @@ export class Horizon {
     for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
     for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
     for (const l of city.landmarks) this.named.set(l.id, l);
-    this.paint(scene, city, wanted);
+    this.paint(scene, city, wanted, upload);
   }
 
-  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>) {
+  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>, upload = true) {
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.width = this.canvas.height = SLOTS * tilePixels;
@@ -292,7 +344,12 @@ export class Horizon {
       ctx.restore();
       this.painted.set(slot, name);
     }
-    this.land.material.map!.needsUpdate = true;
+    if (upload) {
+      this.land.material.map!.needsUpdate = true;
+      this.mapDirty = false;
+    } else {
+      this.mapDirty = true;
+    }
   }
 
   /** The ground mesh. Returns the triangles it takes. */

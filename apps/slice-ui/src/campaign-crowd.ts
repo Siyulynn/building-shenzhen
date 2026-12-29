@@ -342,6 +342,8 @@ export class StreetClock {
     else if (gap && this.slow) this.slow--;
     this.seconds += Math.min(gap, 250) / 1000;
   }
+  /** Pause between interaction frames without resetting the slow-computer counter. */
+  suspend() { this.last = undefined; }
   /** Coming back to the 3D view gives a slow computer another try. */
   pause() { this.last = undefined; this.slow = 0; }
 }

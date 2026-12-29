@@ -541,8 +541,32 @@ function leftovers(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, centre: 
 
 const centreOf = (sc: Scene) => (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
 
+export interface TerrainRect { left: number; top: number; w: number; h: number }
+
+/**
+ * Compute the reusable interior of `prev` and the uncovered strips of `next` to repaint.
+ * Shrinks any side where `next` extends past `prev` by one cell (100 m) so neighbouring
+ * yards, verges, paving and 5 m wash bilinear seams match a fresh full-board bake.
+ */
+export function terrainStrips(prev: TerrainRect, next: TerrainRect): { keep: TerrainRect; strips: TerrainRect[] } | null {
+  const iL = Math.max(prev.left, next.left), iT = Math.max(prev.top, next.top);
+  const iR = Math.min(prev.left + prev.w, next.left + next.w), iB = Math.min(prev.top + prev.h, next.top + next.h);
+  const kL = next.left < prev.left ? iL + size : iL;
+  const kT = next.top < prev.top ? iT + size : iT;
+  const kR = next.left + next.w > prev.left + prev.w ? iR - size : iR;
+  const kB = next.top + next.h > prev.top + prev.h ? iB - size : iB;
+  if (kR <= kL || kB <= kT || (kR - kL) * (kB - kT) < next.w * next.h * .25) return null;
+  const strips: TerrainRect[] = [];
+  if (kT > next.top) strips.push({ left: next.left, top: next.top, w: next.w, h: kT - next.top });
+  if (kB < next.top + next.h) strips.push({ left: next.left, top: kB, w: next.w, h: next.top + next.h - kB });
+  if (kL > next.left) strips.push({ left: next.left, top: kT, w: kL - next.left, h: kB - kT });
+  if (kR < next.left + next.w) strips.push({ left: kR, top: kT, w: next.left + next.w - kR, h: kB - kT });
+  return { keep: { left: kL, top: kT, w: kR - kL, h: kB - kT }, strips };
+}
+
 /** Everything painted on the land. The board and the scenery beyond it share this, so their fields and yards meet. */
-export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number) {
+export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number,
+  frontagePaving?: Pair[][]) {
   const centre = centreOf(sc);
   paddies(ctx, left, top, w, h, slice);
   wash(ctx, sc, slice, city, left, top, w, h);
@@ -552,7 +576,7 @@ export function ground(ctx: Brush, sc: Scene, slice: Slice, city: LiveCity, left
   verges(ctx, sc, slice, city.cells, noise);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
-  paving(ctx, frontageLayout(sc, slice, city).paving);
+  paving(ctx, frontagePaving ?? frontageLayout(sc, slice, city).paving);
   settled(ctx, sc, slice, city, centre, true);
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city);
@@ -568,21 +592,9 @@ export function waterways(ctx: Brush, sc: Scene, slice: Slice, left: number, top
   paintRivers(ctx, left, top, w, h, noise, { open: (x, z) => water(x, z) === 'water', deck: (x, z) => deck(x, z, 4) });
 }
 
-export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
-  const centre = centreOf(sc);
-  const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
-  const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
-  const canvas = document.createElement('canvas');
-  canvas.width = w * .8;
-  canvas.height = h * .8;
-  // One CPU bake, then a single upload. Avoid thousands of GPU path draws and a
-  // cross-context copy when both Canvas and WebGL run through software rasterizers.
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-  ctx.scale(.8, .8);
-  ctx.translate(-left, -top);
-  ground(ctx, sc, slice, city, left, top, w, h);
-
-  // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
+let cachedGrainTile: HTMLCanvasElement | undefined;
+function grainTile() {
+  if (cachedGrainTile) return cachedGrainTile;
   const tile = document.createElement('canvas');
   tile.width = tile.height = 157;
   const brush = tile.getContext('2d')!, grain = brush.createImageData(tile.width, tile.height);
@@ -592,11 +604,69 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
     grain.data[k + 3] = Math.abs(n) * 26;
   }
   brush.putImageData(grain, 0, 0);
+  return cachedGrainTile = tile;
+}
+
+const lastTerrain = new WeakMap<Scene['state'], { slice: Slice; rect: TerrainRect; canvas: HTMLCanvasElement }>();
+
+function paintGrain(ctx: Brush, left: number, top: number, w: number, h: number) {
   ctx.save();
   ctx.scale(1.25, 1.25);
-  ctx.fillStyle = ctx.createPattern(tile, 'repeat')!;
-  ctx.fillRect(left * .8, top * .8, canvas.width, canvas.height);
+  ctx.fillStyle = ctx.createPattern(grainTile(), 'repeat')!;
+  ctx.fillRect(left * .8, top * .8, w * .8, h * .8);
   ctx.restore();
+}
+
+export function terrain(sc: Scene, slice: Slice, city: LiveCity) {
+  const centre = centreOf(sc);
+  const [x0, z0] = centre(city.cells[0]!), [x1, z1] = centre(city.cells.at(-1)!);
+  const left = x0 - 50, top = z0 - 50, w = x1 - left + 50, h = z1 - top + 50;
+  const nextRect: TerrainRect = { left, top, w, h };
+  const canvas = document.createElement('canvas');
+  canvas.width = w * .8;
+  canvas.height = h * .8;
+  // One CPU bake, then a single upload. Avoid thousands of GPU path draws and a
+  // cross-context copy when both Canvas and WebGL run through software rasterizers.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  const prev = lastTerrain.get(sc.state);
+  const plan = prev && prev.slice === slice ? terrainStrips(prev.rect, nextRect) : null;
+  if (prev && plan) {
+    // Shift the already-painted interior by an exact integer pixel offset, then paint only exposed strips.
+    ctx.drawImage(prev.canvas, (prev.rect.left - left) * .8, (prev.rect.top - top) * .8);
+    if (plan.strips.length) {
+      const frontagePaving = frontageLayout(sc, slice, city).paving;
+      const inBox = (x: number, z: number, bx0: number, bz0: number, bx1: number, bz1: number) =>
+        x >= bx0 && x < bx1 && z >= bz0 && z < bz1;
+      for (const r of plan.strips) {
+        const sx = Math.max(left, r.left - size), sz = Math.max(top, r.top - size);
+        const sx1 = Math.min(left + w, r.left + r.w + size), sz1 = Math.min(top + h, r.top + r.h + size);
+        const sw = sx1 - sx, sh = sz1 - sz;
+        const cells = city.cells.filter(c => { const [cx, cz] = centre(c); return inBox(cx, cz, sx, sz, sx1, sz1); });
+        const cellSet = new Set(cells);
+        const stripCity: LiveCity = {
+          ...city,
+          cells,
+          plots: city.plots.filter(p => cellSet.has(p.cell)),
+          houses: city.houses.filter(hm => cellSet.has(hm.cell)),
+        };
+        ctx.save();
+        ctx.scale(.8, .8);
+        ctx.translate(-left, -top);
+        ctx.beginPath();
+        ctx.rect(r.left, r.top, r.w, r.h);
+        ctx.clip();
+        ground(ctx, sc, slice, stripCity, sx, sz, sw, sh, frontagePaving);
+        paintGrain(ctx, r.left, r.top, r.w, r.h);
+        ctx.restore();
+      }
+    }
+  } else {
+    ctx.scale(.8, .8);
+    ctx.translate(-left, -top);
+    ground(ctx, sc, slice, city, left, top, w, h);
+    paintGrain(ctx, left, top, w, h);
+  }
+  lastTerrain.set(sc.state, { slice, rect: nextRect, canvas });
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
