@@ -167,6 +167,13 @@ export class Horizon {
   private missing?: Set<string>;
   private firstWetLook = false;
   private painted = new Map<string, XY>();
+  private atlasDirty = false;
+
+  private publishAtlas() {
+    if (!this.atlasDirty) return;
+    this.land.material.map!.needsUpdate = true;
+    this.atlasDirty = false;
+  }
   private masses = new Map<number, Mass[]>();
   private crowns = new Map<number, Crown[]>();
   private named = new Map<string, LiveCity['landmarks'][number]>();
@@ -179,6 +186,9 @@ export class Horizon {
     surfaces?.horizon(this.land);
     for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
   }
+
+  /** The pan preview reuses these wall shaders. The horizon owns the material. */
+  get wallMaterial() { return this.city.material; }
 
   get triangles() {
     return (this.land.geometry.getIndex()?.count ?? 0) / 3 + (this.city.geometry.getAttribute('position')?.count ?? 0) / 3;
@@ -215,6 +225,7 @@ export class Horizon {
     this.key = key;
     const cells = beyond(centre, span);
     this.fill(scene, cells);
+    this.publishAtlas();
     const used = this.shape(centre, cells);
     const near = (c: number) => onBoard(centre, c % W, Math.floor(c / W));
     const inside = cells.filter(([x, z]) => x >= 0 && z >= 0 && x < W && z < H).map(([x, z]) => z * W + x), seen = new Set(inside);
@@ -234,13 +245,14 @@ export class Horizon {
       const slot = `${slotOf(tile[0])},${slotOf(tile[1])}`;
       if (!this.painted.has(slot)) vacant.set(slot, tile);
     }
-    if (!vacant.size) return;
-    for (const painted of this.bakeSteps(scene, vacant)) {
+    if (!vacant.size && !this.atlasDirty) return;
+    if (vacant.size) for (const painted of this.bakeSteps(scene, vacant)) {
       // Chrome otherwise defers the entire atlas raster until the next GPU
       // upload. Flush only completed new tiles, never initial loads or replays.
       if (painted === true) this.canvas!.getContext('2d')!.getImageData(0, 0, 1, 1);
       yield;
     }
+    this.publishAtlas();
     renderer.initTexture(this.land.material.map!);
   }
 
@@ -427,8 +439,9 @@ export class Horizon {
       ctx.restore();
       if (grid) this.surfaces?.tile(grid, slotOf(t[0]), slotOf(t[1]));
       this.painted.set(slot, t);
-      // Finish the tile, including its wet roles, before allowing cancellation.
-      this.land.material.map!.needsUpdate = true;
+      // An interrupted prime has only painted unreferenced slots. Keep the
+      // outgoing texture resident until a completed prime or a new cut needs it.
+      this.atlasDirty = true;
       yield true;
     }
   }

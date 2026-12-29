@@ -9,8 +9,9 @@ import { isGlass, type Glow } from './campaign-night.js';
 import { SITE } from './campaign-rooftops.js';
 import { eye, surface } from './campaign-relief.js';
 import { Trees } from './campaign-trees.js';
-import { civicPlaces } from './civic-scenery.js';
+import { civicPlaces, facing } from './civic-scenery.js';
 import type { LiveCity, LivePlot } from './live-city.js';
+import { landmarkRadius, plotRadius, type CampaignLod } from './campaign-lod.js';
 import type { Scene } from './map.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { spareLand } from './spare-land.js';
@@ -58,16 +59,18 @@ function plotMasses(p: LivePlot, areaId: number | undefined): Mass[] {
     h: p.height + (flat ? 0 : Math.min(1.3, p.depth * .1)), wall: arch.farWall, roof: arch.farRoof }];
 }
 
+function houseMass(h: LiveCity['houses'][number], areaId: number): Mass {
+  const arch = resolveHouseArchitecture(h, areaId);
+  return { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
+    windows: true, h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)), wall: arch.farWall, roof: arch.farRoof };
+}
+
 /** The buildings on each square, kept by square so a city's distant part can be drawn from its nearest squares out. */
 export function massesOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, Mass[]> {
   const out = new Map<number, Mass[]>(city.cells.map(c => [c, []]));
   const add = (cell: number, ...m: Mass[]) => out.get(cell)?.push(...m);
   for (const p of city.plots) add(p.cell, ...plotMasses(p, playableAreaOf(sc.state, p.cell)));
-  for (const h of city.houses) {
-    const arch = resolveHouseArchitecture(h, playableAreaOf(sc.state, h.cell));
-    add(h.cell, { x: h.centre[0], z: h.centre[1], yaw: h.yaw, w: h.width, d: h.depth, from: 0,
-      windows: true, h: h.floors * storey + (h.flat ? 0 : Math.min(1.4, h.depth * .13)), wall: arch.farWall, roof: arch.farRoof });
-  }
+  for (const h of city.houses) add(h.cell, houseMass(h, playableAreaOf(sc.state, h.cell)));
   for (const s of sc.structures) {
     if (!s.built || s.hosted) continue;
     const x = s.cell % sc.state.grid.width * 100, z = Math.floor(s.cell / sc.state.grid.width) * 100;
@@ -171,13 +174,18 @@ export class Standing {
     this.quad(0, '#46652f', light, [0, 1, 0], ...p);
   }
 
-  finish(into: T.Mesh) {
-    into.geometry.dispose();
-    const g = into.geometry = new T.BufferGeometry();
+  geometry() {
+    const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3));
     g.setAttribute('normal', new T.Float32BufferAttribute(this.normals, 3));
     g.setAttribute('color', new T.Float32BufferAttribute(this.colors, 3));
     g.setAttribute('aGlow', new T.Float32BufferAttribute(this.glow, 1));
+    return g;
+  }
+
+  finish(into: T.Mesh) {
+    into.geometry.dispose();
+    into.geometry = this.geometry();
     into.visible = !!this.positions.length;
   }
 }
@@ -208,4 +216,53 @@ export function stand(cells: readonly number[], masses: ReadonlyMap<number, read
     left -= list.length * CROWN;
   }
   return out;
+}
+
+// At most 5.625 MiB of packed attributes, even on a very dense board.
+const PREVIEW_TRIANGLES = 8192 * BOX;
+
+/** Buildings on the retained board that cityModel and houseModel culled.
+ * Test against the LOD that built the retained model, never the moving camera.
+ * The surrounding horizon already owns the halo. */
+export function* previewBuildings(sc: Scene, city: LiveCity, lod: CampaignLod, lit: Glow): Generator<void, T.BufferGeometry> {
+  const out = new Standing(lit);
+  for (const site of city.landmarks) {
+    if (site.kit.startsWith('luohu-') || lod.includes(site.centre, landmarkRadius(site))) continue;
+    const masses = landmarkMasses(site);
+    if (out.triangles + masses.length * BOX > PREVIEW_TRIANGLES) break;
+    for (const mass of masses) out.box(mass);
+  }
+  // A school occupies a whole cell. Match its attachment so the wings do
+  // not rotate when the detailed school replaces them.
+  for (const s of sc.structures) {
+    if (!s.built || s.hosted || s.facility !== 'school' || !city.cells.includes(s.cell)) continue;
+    const width = sc.state.grid.width, x = s.cell % width * 100, z = Math.floor(s.cell / width) * 100;
+    if (lod.includes([x, z], 100 / Math.SQRT2)) continue;
+    const attach = sc.state.structures.find(q => q.cell === s.cell)?.attach;
+    const dx = attach === undefined ? 0 : attach % width * 100 - x;
+    const dz = attach === undefined ? 0 : Math.floor(attach / width) * 100 - z;
+    const front = facing(x, z, Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx), 0] : [0, Math.sign(dz) || 1]);
+    const wings = schoolBlocks(s.size);
+    if (out.triangles + wings.length * BOX > PREVIEW_TRIANGLES) break;
+    for (const [u, v, w, d, floors] of wings) {
+      const [cx, cz] = front.at(u, v), [sw, sd] = front.size(w, d);
+      out.box({ x: cx, z: cz, w: sw, d: sd, h: floors * 3.5, yaw: 0, from: 0,
+        wall: '#c6bc9d', roof: '#a89f8c', windows: true });
+    }
+  }
+  let visited = 0;
+  for (const p of city.plots) {
+    if (visited++ % 96 === 95) yield;
+    if (lod.includes(p.centre, plotRadius(p))) continue;
+    const masses = plotMasses(p, playableAreaOf(sc.state, p.cell));
+    if (out.triangles + masses.length * BOX > PREVIEW_TRIANGLES) break;
+    for (const mass of masses) out.box(mass);
+  }
+  for (const h of city.houses) {
+    if (visited++ % 96 === 95) yield;
+    if (lod.includes(h.centre, Math.hypot(h.width, h.depth) / 2)) continue;
+    if (out.triangles + BOX > PREVIEW_TRIANGLES) break;
+    out.box(houseMass(h, playableAreaOf(sc.state, h.cell)));
+  }
+  return out.geometry();
 }

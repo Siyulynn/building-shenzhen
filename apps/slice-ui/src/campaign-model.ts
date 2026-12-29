@@ -9,7 +9,7 @@ import { drawReview } from './scene.js';
 import { powerView, USE_COLOR } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import { eye, behindRidge, LATTICE, surface } from './campaign-relief.js';
-import type { CampaignLod } from './campaign-lod.js';
+import { landmarkRadius, plotRadius, type CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
 import { spareLand } from './spare-land.js';
@@ -570,8 +570,8 @@ function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
   for (const l of sites) {
     // The railway batch seats the truss and its rails on the same grade as the trains.
     if (l.kit === 'luohu-rail-bridge') continue;
-    const [x, z] = l.centre, bridge = l.kit.startsWith('luohu-');
-    if (!lod.includes(l.centre, bridge ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67)) continue;
+    const [x, z] = l.centre;
+    if (!lod.includes(l.centre, landmarkRadius(l))) continue;
     if (l.size) {
       const turned = Math.abs(Math.sin(l.yaw)) > .5;
       plinth(kit, x, z, turned ? l.size.depth : l.size.width, turned ? l.size.width : l.size.depth, 0);
@@ -794,7 +794,7 @@ export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: Ca
     }
   }
   const shopDoors = mixedDoors(layout.doors);
-  const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
+  const plots = city.plots.filter(p => lod.includes(p.centre, plotRadius(p)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
   const useVectorAo = lod.band !== 'far' && (ambientMode === 'vector' || ambientMode === 'selective');
