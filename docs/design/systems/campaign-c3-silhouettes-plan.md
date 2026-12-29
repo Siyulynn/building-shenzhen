@@ -72,6 +72,10 @@ python scripts/campaign-3d/run.py c3a-tour --hardware --tour --strict --surfaces
 
 The [five-save inventory](../../../scripts/campaign-3d/luohu.md) found only single blocks in the target family. Defer podium and shaft details until there is a physical pair. The first pass steps the top 0.35 m of the existing parapet inward on each side. Keep the far proxy unchanged. Use `--no-luohu-caps` for the original solid edge. See the inventory for matched cameras and costs.
 
-### Later districts
+### C3D · Street corners
 
-C3D requires a measured two-street corner inventory. C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.
+The [five-save inventory](../../../scripts/campaign-3d/corners.md) found no eligible visible wrap. No screened ordinary shop reached a street within the existing 42 m drive reach. The two unobstructed traced shops in Dongmen face away from the fixed camera and share a watchtower cell. Keep the current renderer. Recheck if a new layout or inspection angle produces a genuine corner. Require a visible existing fascia, both clearances and unchanged access before testing a return.
+
+### C3E · Autonomous settlements
+
+C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.

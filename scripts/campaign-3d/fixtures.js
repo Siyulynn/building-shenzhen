@@ -65,6 +65,13 @@ export async function fixtures() {
   add('dongmen-1979', opening, [385, 375], 3.5);
   add('dongmen-arcades', opening, [386, 375], 5);
   const guanghua = await checkpoint('1992-01');
+  // C3D. Two traced shops share a watchtower cell. The
+  // conventional block is a distance control, not an approved storefront.
+  add('corner-market', opening, [387, 375], 5);
+  add('corner-market-1992', guanghua, [387, 375], 5);
+  add('corner-market-ordinary', guanghua, [387, 375], 2.1);
+  add('corner-setback', guanghua, [374, 379], 2.1);
+  add('corner-facing', guanghua, [398, 375], 2.1);
   add('guanghua-1992', guanghua, [386, 374], 5);
   // Match the opening arcade camera across all four checkpoints.
   for (const [year, session] of [[1984, early], [1987, autumn], [1988, late], [1992, guanghua]]) {
