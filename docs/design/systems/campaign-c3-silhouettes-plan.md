@@ -78,4 +78,8 @@ The [five-save inventory](../../../scripts/campaign-3d/corners.md) found no elig
 
 ### C3E · Autonomous settlements
 
-C3E starts from autonomous household and rental shell examples. Each slice needs its own evidence review, exclusions, rollback switch and normal-scale control before geometry work. No implicit approval for redevelopment, new roads or a save migration.
+The [five-save building inventory](../../../scripts/campaign-3d/settlements.md) separates named plots, traced neighbours and generic infill. The still-capture trial uses the existing trim colour on 20 settled two-storey Yumin terraces from 1984 onward and one opening example. Keep ordinary and detailed finishes consistent without changing the building envelope. Omit `--yumin-terraces` to restore the game control.
+
+Hubei's named rental profile has no host in these saves. Keep the nearby candidate trace neutral and revisit when the named site supplies a rental shell. Preserve current zoning clearance and autonomous rebuilding. No redevelopment, new roads or save migration.
+
+Before any promotion, check distant tones, detail transitions, repeated board returns, power and wet surfaces in the live view. Keep the original if the finish is too subtle in play.

@@ -58,7 +58,7 @@ def capture_one(page, browser, cases, selected, args, out, presentation, baselin
         config['inputs'] = {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in inputs}
         report = dict(config=config, revision=git('rev-parse', 'HEAD'), roundtrip=args.roundtrip,
-                      hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays, luohuCaps=args.luohu_caps,
+                      hideShopSigns=args.hide_shop_signs, skipLoadingLinks=args.skip_loading_links, skipNeighbourhoods=args.skip_neighbourhoods, freshState=args.fresh_state, simpleWalls=args.simple_walls, c2Control=args.c2_control, hallCrowns=args.hall_crowns, courtTrial=args.court_trial, courtBays=args.court_bays, luohuCaps=args.luohu_caps, yuminTerraces=args.yumin_terraces,
                       surfaces=args.surfaces, weather=args.weather, lazyRain=args.lazy_rain, ambient=args.ambient, hardware=args.hardware,
                       changes=git('status', '--short', '--', 'apps/slice-ui', 'packages', 'scripts/campaign-3d'),
                       cases={})
@@ -270,7 +270,10 @@ if __name__ == '__main__':
     parser.add_argument('--court-bays', action=argparse.BooleanOptionalAction, default=True, help='Vertical court stair bays (disable for control)')
     parser.add_argument('--channel', default='chrome')
     parser.add_argument('--luohu-caps', action=argparse.BooleanOptionalAction, default=True, help='Luohu single-block roof edges (disable for control)')
+    parser.add_argument('--yumin-terraces', action='store_true', help='C3E stills only, use the existing trim tone on selected Yumin flat roofs')
     args = parser.parse_args()
+    if args.yumin_terraces and (args.motion or args.tour):
+        parser.error('The Yumin terrace trial only applies to still captures')
     args.presentation = args.presentation or ('city' if args.tour else 'both')
     if (args.hall_crowns != 'muted' or args.court_trial or not args.court_bays or not args.luohu_caps) and args.motion:
         parser.error('The architecture controls apply to still captures and tours only')
@@ -288,7 +291,10 @@ if __name__ == '__main__':
         parser.error('Strict budgets require warm repaints')
     out = OUTPUT / args.name
     out.mkdir(parents=True, exist_ok=False)
-    server = subprocess.Popen(['node', 'scripts/campaign-3d/server.mjs'], cwd=ROOT,
+    command = ['node', 'scripts/campaign-3d/server.mjs']
+    if args.yumin_terraces:
+        command.append('--yumin-terraces')
+    server = subprocess.Popen(command, cwd=ROOT,
                               stdout=subprocess.PIPE, text=True)
     try:
         address = server.stdout.readline().strip()
