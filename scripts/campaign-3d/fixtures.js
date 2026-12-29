@@ -76,6 +76,18 @@ export async function fixtures() {
       add(id + '-' + year + '-close', session, focus, 4.2);
     }
   }
+  // C3F. A real idle pair, followed by illustrative per-cell work on copies only.
+  // Leave the saved sessions and the other checkpoints untouched.
+  add('clearance-idle', autumn, [394, 373], 4.2);
+  const north = 372 * autumn.state.grid.width + 394;
+  for (const [name, started] of [['planned', []], ['north', [north]], ['south', [north + autumn.state.grid.width]]]) {
+    const state = autumn.state;
+    const jobs = [north, north + state.grid.width].map(cell => ({
+      cell, zone: 14, workTotal: 10, workDone: started.includes(cell) ? 1 : 0,
+      stage: started.includes(cell) ? 'servicing' : 'planned',
+    }));
+    add('clearance-' + name, { ...autumn, state: { ...state, cellWorks: [...state.cellWorks, ...jobs] } }, [394, 373], 4.2);
+  }
   // C3D. Two traced shops share a watchtower cell. The
   // conventional block is a distance control, not an approved storefront.
   add('corner-market', opening, [387, 375], 5);

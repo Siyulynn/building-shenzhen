@@ -120,8 +120,8 @@ const server = await createServer({
         `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, true) };`);
       code = inject(code, 'fitShadow(sun);',
         `fitShadow(sun); rebuild.shadows = true;`);
-      code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);',
-        `rebuild.ink = true;\n        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);`);
+      code = inject(code, 'ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation, board.city);',
+        `rebuild.ink = true;\n        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation, board.city);`);
       return inject(code, '\n      renderer.render(world, view.camera);', `
         mark('overlayAndCrowd');
         renderer.info.autoReset = false;

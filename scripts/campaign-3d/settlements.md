@@ -26,11 +26,11 @@ All 82 plot IDs survive across five cells. In 1984, the 44 rebuilt houses includ
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Jan 1979 | 132 | 33 | 0 / 0 | 268 | 0 / 0 | 0 |
 | Jan 1984 | 132 | 33 | 14 / 11 | 268 | 84 / 90 | 0 |
-| Oct 1987 | 43 | 21 | 8 / 7 | 32 | 8 / 6 | 0 |
-| Jan 1988 | 43 | 21 | 8 / 7 | 32 | 8 / 6 | 0 |
-| Jan 1992 | 43 | 21 | 8 / 7 | 32 | 8 / 6 | 0 |
+| Oct 1987 | 43 | 21 | 8 / 7 | 59 | 13 / 17 | 0 |
+| Jan 1988 | 43 | 21 | 8 / 7 | 59 | 13 / 17 | 0 |
+| Jan 1992 | 43 | 21 | 8 / 7 | 59 | 13 / 17 | 0 |
 
-The decline between January 1984 and October 1987 spans **eight cells in commercial zone 14**. Six serviced cells account for the loss of 12 named plots and 209 traced neighbours. They display four commercial plots each by October 1987. In [394,373] and [394,372], zoning also removes 22 and five traced neighbours respectively. Both cells still have no serviced land or recorded floor in January 1992. The first retains four named Hubei plots and the second has 13 generic Area 1 houses. R21 deliberately suppresses traced houses on zoning alone. Do not infer a demolition date or 248 displaced households from this change in scenery. See the [paired clearance review](village-clearance.md) for the effect of keeping ordinary traces until physical work starts.
+The decline between January 1984 and October 1987 spans **six serviced cells in commercial zone 14**. They account for the loss of 12 named plots and 209 traced neighbours. They display four commercial plots each by October 1987. In [394,373] and [394,372], C3F retains 22 and five traced neighbours respectively. Both cells still have no serviced land or recorded floor in January 1992. The first retains four named Hubei plots and the second has 13 generic Area 1 houses. The former zoning rule left only 32 traced neighbours across the site. These counts do not measure displaced households. See the [clearance audit](village-clearance.md).
 
 ### Why the two render paths diverge
 

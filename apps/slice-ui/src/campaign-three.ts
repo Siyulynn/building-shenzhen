@@ -6,6 +6,7 @@ import { createInset } from './campaign-inset.js';
 import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } from './map.js';
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
+import { villageOrderScene } from './campaign-village-orders.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModelSteps, cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
@@ -554,7 +555,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       rain.step(clock.seconds, calm.matches || clock.still ? 0 : falling(), view.camera, lod.scale);
       if (dirty) {
         release(ink);
-        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);
+        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation, board.city);
         world.add(ink);
         dirty = false;
       }
@@ -694,7 +695,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   });
   resize();
   return {
-    setScene(next) { clearQuiet(); scene = next; dirty = true; request(); },
+    setScene(next) { clearQuiet(); scene = villageOrderScene(next, slice); dirty = true; request(); },
     setPointMode(on) { points.setMode(on); },
     setDrawMode(on) {
       canvas.classList.toggle('drawing', on);

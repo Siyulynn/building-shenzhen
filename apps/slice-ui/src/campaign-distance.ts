@@ -118,7 +118,7 @@ export function crownsOf(sc: Scene, slice: Slice, city: LiveCity): Map<number, C
   const trees = new Trees({ band: 'far', includes: () => true }, city.plots, city.entrances), { grid } = sc.state;
   // The park and the compound draw their own at any distance.
   const places = civicPlaces(sc.state, slice, noise);
-  const taken = new Set([...slice.startNetwork.routes.flatMap(r => r.cells), ...sc.roads, ...sc.building.map(b => b.cell), ...sc.state.cellWorks.map(w => w.cell),
+  const taken = new Set([...slice.startNetwork.routes.flatMap(r => r.cells), ...sc.roads, ...sc.building.map(b => b.cell), ...sc.state.cellWorks.filter(w => w.workDone > 0).map(w => w.cell),
     ...sc.structures.map(s => s.cell), ...places.park, ...places.civic, ...spareLand(sc, slice, city, noise).keys(), ...city.landmarks.flatMap(l => l.cells),
     ...city.houses.filter(h => h.market).map(h => h.cell), ...cellsOfRuns(sc.state.servicedLand, grid)]);
   trees.plant(slice, grid, new Set(city.cells), taken, [...city.plots, ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);

@@ -20,7 +20,7 @@ import { bareField, cityAround, fieldsIdle, noise } from './town-ground.js';
 export { noise };
 import { spareLand } from './spare-land.js';
 import { civicPlaces, lake, type CivicPlaces } from './civic-scenery.js';
-import { developedCells, insideRing, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, yardOf } from './old-town.js';
+import { developedCells, insideRing, marketLanes, marketMouths, marketRing, marketStreets, nearLanes, villageClearance, yardOf } from './old-town.js';
 import { landNow } from './land-now.js';
 
 type Brush = CanvasRenderingContext2D;
@@ -215,7 +215,7 @@ export function surfacesOf(sc: Scene, slice: Slice): Surfaces {
   const old = known.get(sc.state);
   if (old?.slice === slice) return old.surfaces;
   const { width, height } = sc.state.grid, lc = landNow(sc.state, slice);
-  const worked = new Set([...sc.state.cellWorks.map(c => c.cell), ...cellsOfRuns(sc.state.servicedLand, sc.state.grid)]);
+  const worked = new Set([...sc.state.cellWorks.filter(w => w.workDone > 0).map(w => w.cell), ...cellsOfRuns(sc.state.servicedLand, sc.state.grid)]);
   const around = cityAround(sc.state), idle = fieldsIdle(sc.state, slice);
   const at = (x: number, z: number) => {
     if (!lc || x < 0 || z < 0 || x >= width || z >= height) return tones.unknown;
@@ -626,7 +626,7 @@ function outside(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity
 
 // Trodden earth under the traced settlements. Its edge fades into the fields. Developed cells keep their own ground.
 function settled(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, centre: (cell: number) => Pair, market: boolean, writer?: SurfaceWriter) {
-  const developed = developedCells(sc.state);
+  const developed = market ? developedCells(sc.state) : villageClearance(sc);
   const available = writer && new Set<number>();
   ctx?.save();
   ctx?.beginPath();

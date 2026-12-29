@@ -80,6 +80,9 @@ The [five-save inventory](../../../scripts/campaign-3d/corners.md) found no elig
 
 The [five-save building inventory](../../../scripts/campaign-3d/settlements.md) separates named plots, traced neighbours and generic infill. The renderer uses the existing trim colour on 20 settled two-storey Yumin terraces from 1984 onward and one opening example. The same finish applies to ordinary and detailed views, motion previews and the horizon. Use `--no-yumin-terraces` to restore the original brown control.
 
-Hubei's named rental profile has no host in these saves. Keep the nearby candidate trace neutral and revisit when the named site supplies a rental shell. Preserve current zoning clearance and autonomous rebuilding. No redevelopment, new roads or save migration.
+Hubei's named rental profile has no host in these saves. Keep the nearby candidate trace neutral and revisit when the named site supplies a rental shell. Preserve autonomous rebuilding. See C3F for physical clearance. No redevelopment, new roads or save migration.
 
-Keep side planting deferred after the low-visibility trial. The [clearance review](../../../scripts/campaign-3d/village-clearance.md) recommends keeping ordinary village houses through zoning until physical work starts. R21 still governs clearance pending a separate change.
+Keep side planting deferred after the low-visibility trial.
+### C3F · Keep ordinary village fabric until physical work starts
+
+Follow [R21](city-building.md#r21--the-opening-view) and the [clearance audit](../../../scripts/campaign-3d/village-clearance.md). Share the physical clearance decision between ordinary traces, named and generic sites, yards, lanes and their wet surface masks. Keep the existing zoning test for Dongmen market fabric. Verify one idle neighbour during partial servicing, cancellation and subsequent formation. Check repeated camera returns, road reservations, protected sites, Hubei and Yumin. No change to simulation, ownership, saves, economic displacement or inspector truth.
