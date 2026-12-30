@@ -22,7 +22,15 @@ const server = await createServer({
       });
     },
     transform(source, id) {
-      if (id.endsWith('/src/campaign-rail.ts') && process.argv.includes('--rail-preview')) {
+      if (id.endsWith('/src/campaign-model.ts')) {
+        const call = 'railModel(sc, rail, lod, stationNow(city), walls)';
+        if (process.argv.includes('--rail-draw-study')) {
+          source = hook(source, call + ';', call + '; window.auditBuilds(enabled => railModel(sc, rail, lod, stationNow(city), [], enabled));');
+        }
+        return timed(source, 'railModel', call);
+      }
+      if (id.endsWith('/src/campaign-rail.ts') &&
+          (process.argv.includes('--rail-preview') || process.argv.includes('--rail-build-only'))) {
         return hook(source, 'const RAIL_PILOT = false;', 'const RAIL_PILOT = true;');
       }
       if (id.endsWith('/src/campaign-horizon.ts')) {
@@ -30,6 +38,11 @@ const server = await createServer({
         return timed(source, 'atlasUpload', 'renderer.initTexture(this.land.material.map!)');
       }
       if (!id.endsWith('/src/campaign-three.ts')) return;
+      if (process.argv.includes('--rail-build-only')) {
+        const show = 'visible.railPreview.visible = true;';
+        if (source.split(show).length !== 3) throw Error('Update rail visibility hooks');
+        source = source.replaceAll(show, 'visible.railPreview.visible = false;');
+      }
       source = timed(source, 'advance', 'draft!.next()');
       source = timed(source, 'horizon', 'horizon.look(scene, board.centre, c.right, c.top)');
       source = timed(source, 'terrain', 'terrain(scene, slice, city, surfaces)');
@@ -48,6 +61,12 @@ const server = await createServer({
         renderer.render(world, view.camera);
         window.submitted(${kind}, start, canvas, renderer.info, view.camera, baker);
       }`;
+      if (process.argv.includes('--ground-study')) {
+        parts[1] = 'window.auditGround(renderer, world, view.camera, backdrop.mesh);' + parts[1];
+      }
+      if (process.argv.includes('--rail-draw-study')) {
+        parts[1] = 'window.auditDraws(renderer, world, view.camera, visible.railPreview);' + parts[1];
+      }
       return parts[0] + submit("'preview'") + parts[1] + submit("moving ? 'preview' : 'complete'") + parts[2];
     },
   }],

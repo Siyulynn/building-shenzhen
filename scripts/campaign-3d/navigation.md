@@ -2,7 +2,9 @@
 
 [Performance targets](../../docs/design/systems/campaign-navigation.md) · [Implementation plan](../../docs/design/systems/campaign-navigation-plan.md)
 
-**Keep the railway pilot off by default.** The tracks remain visible farther into the first zoom frame. All three successful pilot runs exceeded the 33 ms steering p95 target. All three controls met it. The spread in opening times and a failed release warrant a closer comparison before shipping.
+**[P1 follow-up](navigation-p1.md)** isolated construction and drawing costs and compared the zoom boundary on four routes. The original timing order did not hold on repeat.
+
+**Initial decision.** Keep the railway pilot off by default. The tracks remain visible farther into the first zoom frame. All three successful pilot runs exceeded the 33 ms steering p95 target. All three controls met it. The spread in opening times and a failed release warrant a closer comparison before shipping.
 
 ## Reproduction
 
@@ -60,4 +62,4 @@ All six idle seconds had zero city submissions despite 137–145 callbacks apiec
 
 The pilot adds only omitted spans, bridge coverage and phase-appropriate supports, owned by the detailed model. It shows them on both motion paths and hides them on complete draws. The separate Luohu capture added two calls and 1,292 triangles in the first wide frame. 4,355 pixels changed by more than three channel levels. The settled PNGs were byte-identical. The pilot inspection tour passed station, crossing and Luohu 1988 with matching picks, zero return differences, stable memory and no placement or budget issues.
 
-**Next** — repeat alternating controls in one session. Separate preview construction from drawing cost, trace any repeat release timeout and check reversals before promotion. P0 still needs physical input, active crowds, warm returns, fallback and high-DPR coverage. P1 still needs the visible ground edge, main roads and skyline checked across movement and returns. Keep P2–P4 ahead of C4A and P5 conditional.
+**Follow-up at this checkpoint** — repeat alternating controls in one session. Separate preview construction from drawing cost, trace any repeat release timeout and check reversals before promotion. P0 still needs physical input, active crowds, warm returns, fallback and high-DPR coverage. P1 still needs the visible ground edge, main roads and skyline checked across movement and returns. Keep P2–P4 ahead of C4A and P5 conditional.

@@ -11,13 +11,30 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWPORT = dict(width=1440, height=900)
-RUN = """async ({path, capture, viewport}) => {
+RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy}) => {
   const {fixtures} = await import(path);
   const {createLiveView} = await import('/src/campaign-three.ts');
   const {slice, cases} = await fixtures();
-  const {scene, focus} = cases.find(f => f.name === 'luohu-1988');
+  const {scene, focus} = cases.find(f => f.name === fixture);
   const samples = [], frames = [], phases = {}, images = {}, canvas = document.querySelector('canvas');
   let phase, done, resources;
+  if (groundStudy) {
+    const {study} = await import(path.replace('fixtures.js', 'ground-study.js'));
+    window.auditGround = (renderer, world, camera, mesh) => {
+      if (phase === 'zoom' && !images.mask) study(renderer, world, camera, mesh, scene, slice, images);
+    };
+  }
+  let collect;
+  const buildPairs = {};
+  if (drawStudy) {
+    const {sampleDraws, sampleBuilds} = await import(path.replace('fixtures.js', 'rail-draw.js'));
+    window.auditBuilds = build => {
+      buildPairs[phase] ??= sampleBuilds(build);
+    };
+    window.auditDraws = (...args) => {
+      if (phase === 'zoom' && !collect) collect = sampleDraws(...args);
+    };
+  }
   function begin(name) {
     phase = name;
     phases[name] = {start: performance.now()};
@@ -94,7 +111,7 @@ RUN = """async ({path, capture, viewport}) => {
   live.zoomBy(.39, true);
   await ready;
   finish();
-  if (!capture) {
+  if (!capture && !drawStudy) {
     begin('steer');
     live.steer(1, 0);
     await sleep(3600);
@@ -108,10 +125,11 @@ RUN = """async ({path, capture, viewport}) => {
   await sleep(150); // allow delayed long-task observer delivery
   long(observer.takeRecords());
   observer.disconnect();
+  const drawPairs = drawStudy ? await collect() : null;
   live.dispose();
-  return {adapter, dpr: devicePixelRatio, phases, samples, images, frames,
+  return {adapter, dpr: devicePixelRatio, phases, samples, images, frames, drawPairs, buildPairs,
           motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'normal',
-          route: {focus, zoomFactor: .39, steer: capture ? null : [1,0], holdMs: capture ? 0 : 3600}};
+          route: {focus, zoomFactor: .39, steer: capture || drawStudy ? null : [1,0], holdMs: capture || drawStudy ? 0 : 3600}};
 }"""
 
 
@@ -124,7 +142,47 @@ def stats(values):
                 **{f'over{ms}': sum(t > ms for t in values) for ms in (33, 50, 100)})
 
 
+def backdrop_errors(out):
+    from PIL import Image
+    def pixels(key):
+        with Image.open(out / f'zoom-{key}.png') as im:
+            if im.size != (VIEWPORT['width'], VIEWPORT['height']):
+                raise RuntimeError('Unexpected image size')
+            return im.convert('RGB').tobytes()
+
+    before, after, settled, mask = map(pixels, ('preview', 'study', 'settled', 'mask'))
+    count = old = new = 0
+    for i in range(0, len(mask), 3):
+        if mask[i] > 245 and mask[i+1] < 10 and mask[i+2] > 245:
+            count += 1
+            for j in range(i, i+3):
+                old += abs(before[j] - settled[j])
+                new += abs(after[j] - settled[j])
+        elif before[i:i+3] == mask[i:i+3] and before[i:i+3] != after[i:i+3]:
+            if any(abs(before[j] - after[j]) > 3 for j in range(i, i+3)):
+                raise RuntimeError('Study changed retained detail')
+    if not count:
+        raise RuntimeError('No visible backdrop pixels')
+    return dict(pixels=count, fraction=3*count/len(mask), previewMae=old/(3*count), studyMae=new/(3*count))
+
+
+def paired_cost(rows, flag, metric):
+    # Keep each pair together even when the visible treatment goes first.
+    a, b = ({r['pair']: r[metric] for r in rows if r[flag] == state} for state in (False, True))
+    if len(a) != 24 or a.keys() != b.keys() or len(rows) != 48:
+        raise RuntimeError('Incomplete railway comparison')
+    if None in a.values() or None in b.values():
+        return None
+    return statistics.median(b[i] - a[i] for i in a)
+
+
 def summarize(data):
+    if data.get('drawPairs'):
+        draws = data['drawPairs']['samples']
+        costs = {key: paired_cost(data['buildPairs'][key], 'enabled', 'cpuMs') for key in ('open', 'zoom')}
+        costs.update({key: paired_cost(draws, 'shown', key) for key in ('cpuMs', 'gpuMs')})
+        data['medianPairedDeltaMs'] = costs
+        print('Fixed-camera paired differences in ms', costs)
     for name, phase in data['phases'].items():
         start = phase['start']
         rows = sorted((t, k, dt) for k, t, dt in data['samples'] if start <= t < phase['end'])
@@ -144,6 +202,8 @@ def summarize(data):
               'max paint ms', phase['durations'].get('paint', {}).get('max'))
         if name in ('zoom', 'steer') and 'previewMs' not in phase:
             raise RuntimeError(f'Missing {name} preview')
+    if not data['phases']['open']['durations'].get('railModel'):
+        raise RuntimeError('Missing rail build timing')
     if not data['phases']['zoom']['durations'].get('advance'):
         raise RuntimeError('Expected staged zoom preparation')
 
@@ -152,8 +212,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name')
     parser.add_argument('--capture', action='store_true', help='Visual check only, skips held keys and adds PNG readbacks')
-    parser.add_argument('--rail-preview', action='store_true', help='Enable the P1 railway pilot')
+    rail = parser.add_mutually_exclusive_group()
+    rail.add_argument('--rail-build-only', action='store_true', help='Build the railway pilot but suppress both motion draws')
+    rail.add_argument('--rail-preview', action='store_true', help='Enable the P1 railway pilot')
+    rail.add_argument('--rail-draw-study', action='store_true', help='Pair repeated builds and draws at a fixed camera')
+    parser.add_argument('--ground-study', action='store_true', help='Capture the backdrop mask and a current-state colour study')
+    parser.add_argument('--fixture', default='luohu-1988', choices=['luohu-1988', 'hills', 'water-shore', 'crossing'])
     args = parser.parse_args()
+    if args.ground_study:
+        args.capture = True
+    if args.rail_draw_study:
+        if args.capture:
+            parser.error('Run paired drawing separately from PNG readback')
+        args.rail_preview = True
     if Path(args.name).name != args.name or args.name in ('', '..'):
         parser.error('Use a new run name without a directory')
     def git(*args):
@@ -165,6 +236,12 @@ def main():
     command = ['node', 'scripts/campaign-3d/navigation.mjs']
     if args.rail_preview:
         command.append('--rail-preview')
+    if args.rail_build_only:
+        command.append('--rail-build-only')
+    if args.ground_study:
+        command.append('--ground-study')
+    if args.rail_draw_study:
+        command.append('--rail-draw-study')
     server = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, text=True)
     try:
         url = next(line.strip() for line in server.stdout if line.startswith('http://'))
@@ -179,16 +256,22 @@ def main():
             page.on('console', lambda m: error(m.text) if m.type == 'error' else None)
             page.goto(url + 'navigation.html')
             data = page.evaluate(RUN, dict(path='/@fs/' + Path(__file__).with_name('fixtures.js').resolve().as_posix(),
-                                           capture=args.capture, viewport=VIEWPORT))
-            data.update(browser=browser.version, viewport=VIEWPORT, capture=args.capture, fixture='luohu-1988',
-                        railPreview=args.rail_preview, light='day', presentation='city', **revision)
+                                           capture=args.capture, viewport=VIEWPORT, fixture=args.fixture, groundStudy=args.ground_study, drawStudy=args.rail_draw_study))
+            data.update(browser=browser.version, viewport=VIEWPORT, capture=args.capture, fixture=args.fixture, groundStudy=args.ground_study,
+                        railPreview=args.rail_preview, railBuilt=args.rail_preview or args.rail_build_only, light='day', presentation='city', **revision)
             browser.close()
             if errors:
                 raise RuntimeError(errors)
         images = data.pop('images')
         if args.capture:
-            for key, filename in [('preview', 'zoom-preview.png'), ('complete', 'zoom-settled.png')]:
+            files = [('preview', 'zoom-preview.png'), ('complete', 'zoom-settled.png')]
+            if args.ground_study:
+                files.extend([('mask', 'zoom-mask.png'), ('study', 'zoom-study.png')])
+            for key, filename in files:
                 (out / filename).write_bytes(base64.b64decode(images[key].split(',')[1]))
+        if args.ground_study:
+            data['backdrop'] = backdrop_errors(out)
+            print('Backdrop comparison', data['backdrop'])
         print(data['adapter'])
         summarize(data)
         (out / 'navigation.json').write_text(json.dumps(data, indent=2), encoding='utf8')
