@@ -6,10 +6,11 @@ chapters:
   - id: chapter.first
     theme: founding                       # the red bureau look
     plan: plan_1984                       # what the plan button draws (chapters.md §11)
+    stationery: { zh: 深圳市规划建设 · 内部便笺, en: "MUNICIPAL OFFICE · INTERNAL MEMO" }
     title: { zh: 摸着石头过河, en: Crossing the river by feeling the stones }
     page:
-      zh: "一个边境小镇，几条土路，一枚还没刻好的公章。先站住脚。"
-      en: "A small border town, a few dirt roads, and a city seal not yet cut. First, find your footing."
+      zh: "宝安县改设为深圳市，城区以广九铁路与罗湖口岸旁的深圳墟为起点。眼下财政底子薄、电力和道路都紧，先把首批场地平整出来，稳住出口加工和口岸通道。"
+      en: "Bao'an County has been reorganized as Shenzhen Municipality around the existing market town beside the Kowloon–Canton Railway and Lo Wu crossing. Funds, roads and power are tight; prepare the first sites and keep export processing and border freight moving."
     # The slogan strip shows the last line whose event has fired or whose month has come.
     slogans:
       - text: { zh: 解放思想，实事求是, en: "Emancipate the mind, seek truth from facts" }
@@ -44,10 +45,11 @@ chapters:
   - id: chapter.second
     theme: drafting                       # bronze and drawing-office blue
     plan: plan_1987
+    stationery: { zh: 规划与建设 · 工程简报, en: "PLANNING OFFICE · TECHNICAL BRIEF" }
     title: { zh: 拓荒牛, en: The Pioneering Ox }
     page:
-      zh: "样板给人看过了，接下来要把一座城铺开。今年7月，市委大院里会立起一头铜牛，低着头，把老树根往外拉。"
-      en: "The showcase has been seen. Now a whole city has to be spread out. This July a bronze ox will go up in the Party committee's courtyard, head down, hauling out an old tree root."
+      zh: "特区走过初创期，城区正从罗湖、上步向西铺开。今年7月，市委大院门前将立起“拓荒牛”铜像。往后不只是抢工期，物价、工资、公交与学校都要一并算清。"
+      en: "The founding years have passed inspection, and construction is pushing west from Luohu and Shangbu. This July a bronze Pioneering Ox statue goes up outside the Party committee gate. From here, rising wages, prices, buses and schools matter as much as cleared sites."
     focus:
       - { zh: 福田、沙河一开放，就把路、住房和工作往西带, en: "Take roads, homes and work west once Futian and Shahe open" }
       - { zh: 学校、诊所和公共汽车，要赶在新来的人前面, en: "Keep schools, clinics and buses ahead of the people arriving" }
@@ -88,10 +90,11 @@ chapters:
   - id: chapter.third
     theme: auction                        # newsprint, slate and cinnabar
     plan: plan_1992
+    stationery: { zh: 计划与市政 · 政务纪要, en: "MUNICIPAL DESK · POLICY DISPATCH" }
     title: { zh: 土地与物价, en: Land & Prices }
     page:
-      zh: "什么都在涨价，工资在后面追。福田的路修到哪里，工厂和宿舍就跟到哪里。"
-      en: "Everything costs more, and pay is running after it. Wherever a road goes in Futian, factories and dormitories follow."
+      zh: "去年十二月土地拍卖落槌，土地有偿出让步入轨道；与此同时，全国物价加速上涨、信贷趋紧。在更高成本下统筹土地收入、福田开发与口岸运力，守住城市的盘子。"
+      en: "Following last December's land auction, paid land transfer is entering municipal finance even as nationwide inflation accelerates and credit tightens. Balance land receipts, Futian's expansion and border capacity under steeper costs."
     focus:
       - { zh: 物价涨得最快的两年，先保住吃饭和住房, en: "Prices climb fastest in the first two years: keep food and homes within reach" }
       - { zh: 把路、电和平整好的土地往福田里面推, en: "Push roads, power and prepared land deep into Futian" }
@@ -149,9 +152,169 @@ advisors:
   - id: liang
     name: { zh: 老梁, en: Old Liang }
     role: { zh: 市革委会办公室, en: Committee office }
+    post_sez_role: { zh: 市政府办公室, en: Municipal office }
   - id: fang
     name: { zh: 方主任, en: Director Fang }
-    role: { zh: 计划与财政, en: Plan and money }
+    role: { zh: 计划与财政办公室, en: Plan & finance }
   - id: su
     name: { zh: 苏工, en: Engineer Su }
-    role: { zh: 规划与交通, en: Plans and transport }
+    role: { zh: 规划与市政工程处, en: Planning & transit }
+
+# Chapter-keyed presentation variants for recurring and emergent generic events (tutorials-dialogues-and-events.md §4).
+# Pure UI presentation: the sim never reads this section, so triggers, effects, saves and golden runs stay untouched.
+event_variants:
+  event.budget:
+    chapter.first:
+      dispatch: { zh: 省市财政核定 · 年度预算, en: "PROVINCIAL GRANT · ANNUAL BUDGET" }
+      name: { zh: 年度财政补助与收支核定, en: Annual grant and budget review }
+      description:
+        zh: "省里核定了今年的财政补助，经常性收支底账已列明。补助逐年递减，安排今年的道路与场地工程，须留出补助退坡后的周转余地。"
+        en: "The province has set this year's grant and the recurring ledger is posted. With the grant tapering each year, schedule roads and site works against what local revenue can carry on its own."
+    chapter.second:
+      dispatch: { zh: 市财政局通知 · 年度预算, en: "MUNICIPAL FINANCE · ANNUAL BUDGET" }
+      name: { zh: 年度市级财政预算案, en: Municipal annual budget }
+      description:
+        zh: "特区财政已主要依靠本地税收、外贸留成与基建信贷。随着工资与公用事业开支年年上调，安排新工程前须先核对经常性结余与还本付息。"
+        en: "City accounts now rest mainly on local taxes, trade retention and construction credit. As wages and public-service costs climb each year, weigh new works against recurring surplus and debt service."
+    chapter.third:
+      dispatch: { zh: 市计财办简报 · 年度预算, en: "PLAN & FINANCE BRIEF · ANNUAL BUDGET" }
+      name: { zh: 年度预算与土地收支盘点, en: "Annual budget & land-finance ledger" }
+      description:
+        zh: "全国物价高企推升市政与建材成本，经常性开支吃紧。土地有偿出让已成为重要工程资金来源，但一次性卖地款不可用来垫付长期工资。"
+        en: "High inflation is lifting payroll and building prices, tightening recurring accounts. Paid land transfer now funds major capital works, but one-off land proceeds cannot carry permanent payroll."
+
+  event.typhoon:
+    chapter.first:
+      dispatch: { zh: 三防办急电 · 汛期, en: "FLOOD CONTROL CABLE · TYPHOON" }
+    chapter.second:
+      dispatch: { zh: 防风救灾通报 · 汛期, en: "EMERGENCY BULLETIN · TYPHOON" }
+      name: { zh: 台风过境，塔吊与供电受阻, en: Typhoon hits tower cranes and power lines }
+      description:
+        zh: "台风迫使高层工地塔吊停工，部分变电设施与上步主干道积水受淹。立即拨款抢通水电道路可稳住企业开工；拖延则会招致上级督查。"
+        en: "Gales halted high-rise cranes and flooded substations and Shangbu arterials. Funding rapid restoration keeps factories running; delaying invites an inspection."
+    chapter.third:
+      dispatch: { zh: 三防应急通告 · 汛期, en: "MUNICIPAL ALERT · TYPHOON" }
+      name: { zh: 强台风冲击工地、口岸与海堤, en: "Severe typhoon strikes sites, crossings & seawalls" }
+      description:
+        zh: "强台风冲击福田在建工地、口岸货场与新填海堤岸。立刻抢修保全工程与货运通道开销不菲；搁置则会引来严厉问责。"
+        en: "A severe typhoon battered Futian building sites, freight yards and reclaimed seawalls. Immediate repairs carry a steep price tag; inaction triggers formal scrutiny."
+
+  event.review_budget:
+    chapter.first:
+      dispatch: { zh: 省市考核前调度 · 四季度, en: "PRE-REVIEW DISPATCH · Q4" }
+      name: { zh: 四季度财政调度, en: Fourth-quarter budget adjustment }
+      description:
+        zh: "省里年底考核临近。压减经常支出能挤出基建资金，但会折损上级信任；适度节支可留出小额储备；保住基本公共服务能缓和审查，却要多留周转现金。"
+        en: "The year-end provincial review is approaching. Trimming recurring spending frees funds for works at the cost of trust; a modest cut builds a small reserve; protecting basic services eases scrutiny but holds back more cash."
+    chapter.second:
+      dispatch: { zh: 市财政局调度 · 四季度, en: "FINANCE REVIEW BRIEF · Q4" }
+      name: { zh: 年底考核前预算微调, en: Pre-review municipal budget balance }
+      description:
+        zh: "城区人口大增，学校、诊所与环卫开支刚性上升。削减服务开支可腾挪工程款但伤信任；适度节支留出储备较稳妥；全力保民生可缓和上级关注。"
+        en: "Urban population growth has raised fixed costs for schools, clinics and sanitation. Cutting services frees project cash at the cost of trust; a modest cut builds reserves; protecting services eases scrutiny but ties up cash."
+    chapter.third:
+      dispatch: { zh: 市计财办通知 · 四季度, en: "Q4 FISCAL CONSOLIDATION" }
+      name: { zh: 通胀期四季度财政盘整, en: Fourth-quarter budget under inflation }
+      description:
+        zh: "物价上涨吞噬预算余地，年度考核在即。压减开支可保重点工程却降信任；适度节支可稳住现金垫层；保住公共服务能缓和审查评分，但基建步子得放缓。"
+        en: "Inflation has narrowed budget room ahead of the annual review. Cutting spending protects capital works at the cost of trust; a modest trim cushions reserves; defending public services helps scrutiny while slowing construction."
+
+  event.sweep:
+    chapter.first:
+      dispatch: { zh: 市容整顿通知 · 迎检, en: "PRE-REVIEW DIRECTIVE · ORDER" }
+      name: { zh: 考核前市容与工棚整顿, en: Clearing makeshift sheds before review }
+      description:
+        zh: "年底考核将近，未经审批的工棚与村屋加建会被扣分。突击清理能暂时压低可见违建，但费钱且伤民工情绪，突击抽查仍可能露馅。"
+        en: "The annual review is near, and unpermitted shacks and village add-ons count against the city. A sweep hides visible violations briefly, at the cost of cash, migrant goodwill, and audit risk."
+    chapter.second:
+      dispatch: { zh: 城管整顿简报 · 迎检, en: "MUNICIPAL ORDER BRIEF · REVIEW" }
+      name: { zh: 迎检市容与违建专项整治, en: Pre-inspection order and village-rental sweep }
+      description:
+        zh: "城中村抢建出租屋与占道经营增多，年底考核要查秩序。突击整治可短期遮盖账面，但推高怨气，一旦遇上暗访反而扣分更重。"
+        en: "Unlicensed village rentals and street crowding have grown ahead of inspection. A targeted sweep masks the ledger temporarily, but depresses morale and risks a severe veto if caught."
+    chapter.third:
+      dispatch: { zh: 全市秩序迎检通告 · 迎检, en: "CITYWIDE INSPECTION NOTICE" }
+      name: { zh: 全市违建与治安突击检查应对, en: Handling citywide illegal-floor inspection }
+      description:
+        zh: "关内城中村违建已成规模，年底考核标准更严。突击清查虽可一时应付台面，却会震动租客与村集体情绪，且暗访风险仍在。"
+        en: "Urban-village illegal floors now span whole blocks under stricter year-end standards. A crackdown tidies appearances briefly, at steep cost to resident morale and unannounced-audit risk."
+
+  event.orders_surge:
+    chapter.first:
+      dispatch: { zh: 外贸简报 · 订单, en: "TRADE DESK · ORDERS" }
+      name: { zh: 香港加工订单骤增, en: Hong Kong processing orders surge }
+      description:
+        zh: "港商节日急单涌入，罗湖与上步的“三来一补”厂房满负荷运转，出口与外汇随之走高。"
+        en: "Urgent Hong Kong orders are pouring in, pushing Luohu and Shangbu processing workshops to full output and lifting exports and foreign exchange."
+    chapter.second:
+      dispatch: { zh: 外经贸简报 · 出口, en: "FOREIGN TRADE BRIEF · EXPORTS" }
+      name: { zh: 外贸接单回暖, en: Export orders pick up }
+      description:
+        zh: "香港转口贸易走旺，特区电子装配与轻工工厂订单饱满，对电力和熟练工人的需求同步攀升。"
+        en: "Brisk Hong Kong entrepôt trade has filled order books across electronics assembly and light industry, lifting demand for both power and skilled hands."
+    chapter.third:
+      dispatch: { zh: 经贸市场快讯 · 出口, en: "MARKET BULLETIN · EXPORTS" }
+      name: { zh: 出口订单放量, en: Export orders expand sharply }
+      description:
+        zh: "珠三角外向型订单大增，工业区厂房与口岸货运趋紧，出口创汇迎来窗口期。"
+        en: "Export demand across the Pearl River Delta has surged, tightening factory space and border freight while opening a strong window for export earnings."
+
+  event.orders_slump:
+    chapter.first:
+      dispatch: { zh: 外贸简报 · 订单, en: "TRADE DESK · ORDERS" }
+      name: { zh: 香港来料订单回落, en: Hong Kong processing orders slump }
+      description:
+        zh: "港方来料加工一时转淡，本地装配厂减产缓招，需防外汇收入滑坡。"
+        en: "Hong Kong processing contracts have cooled temporarily; local assembly shops are cutting output and hiring, putting pressure on foreign-exchange inflows."
+    chapter.second:
+      dispatch: { zh: 外经贸简报 · 出口, en: "FOREIGN TRADE BRIEF · EXPORTS" }
+      name: { zh: 外贸订单短期遇冷, en: Export orders soften }
+      description:
+        zh: "香港市场需求走弱，出口加工与合资工厂开工率下降，新增招工放缓。"
+        en: "Softer demand in Hong Kong has lowered utilization across export processors and joint ventures, slowing new recruitment."
+    chapter.third:
+      dispatch: { zh: 经贸市场快讯 · 出口, en: "MARKET BULLETIN · EXPORTS" }
+      name: { zh: 外需波动：出口接单下滑, en: External demand dips across export estates }
+      description:
+        zh: "国际与港方订单阶段性收缩，工业区产能利用率走低，企业利润与税收承压。"
+        en: "A pullback in overseas and Hong Kong orders has reduced factory utilization across the estates, weighing on firm output and local tax."
+
+  event.fire:
+    chapter.first:
+      dispatch: { zh: 安全通报 · 火情, en: "SAFETY BULLETIN · FIRE" }
+      name: { zh: 厂房工棚火情, en: Fire in a workshop and dormitory shed }
+      description:
+        zh: "一处“楼上住人、楼下开工”的加工厂房突发火灾，今年考核秩序一项将因此不达标。拨款抚恤整改需动用现金；低调压下会引来上级严查。"
+        en: "Fire broke out in a processing workshop with dormitories upstairs, failing this year's order check. Funding relief and refitting takes cash now; keeping it quiet invites severe scrutiny."
+    chapter.second:
+      dispatch: { zh: 安委会急报 · 火情, en: "SAFETY COMMITTEE CABLE · FIRE" }
+      name: { zh: “三合一”厂房失火, en: Fire in a combined factory-dormitory block }
+      description:
+        zh: "一栋集生产、仓储与宿舍于一体的厂房发生火情，今年考核秩序项已难过关。公开抚恤并全区整改花钱不少；若试图淡化，审查压力会陡增。"
+        en: "A fire struck a building combining factory floors, storage and worker dorms, failing this year's order check. Compensation and safety refits are costly; downplaying the incident spikes scrutiny."
+    chapter.third:
+      dispatch: { zh: 市政安全通报 · 火情, en: "MUNICIPAL SAFETY ALERT · FIRE" }
+      name: { zh: 工业区“三合一”厂房重大火险, en: Major factory-dormitory fire in industrial estate }
+      description:
+        zh: "密集工业区内的“三合一”厂房突发火灾，今年秩序考核已遭一票否决。全面整改赔偿代价高昂；压案不报将触发高层关注。"
+        en: "A blaze tore through a dense combined factory-dormitory block, triggering an order-check veto this year. Full compensation and remediation are expensive; suppressing the report draws top-level scrutiny."
+
+  event.petition:
+    chapter.first:
+      dispatch: { zh: 信访反映 · 社队征地, en: "PETITION OFFICE · LAND" }
+      name: { zh: 社队征地青苗补偿反映, en: Brigade petition over crop compensation }
+      description:
+        zh: "正在平整农田的生产队村民就青苗与征地补偿联名反映。补足差额要立即出钱；坚持原标准，材料就会递到省里。"
+        en: "Production-team villagers whose fields are being cleared petition over crop and land compensation. Topping up the payout costs cash now; holding firm sends their complaint to the province."
+    chapter.second:
+      dispatch: { zh: 征地拆迁简报 · 基层, en: "LAND ACQUISITION · BRIEF" }
+      name: { zh: 村集体征地补偿交涉, en: Village collective disputes requisition terms }
+      description:
+        zh: "施工推进到村边用地，村民代表就拆迁与安置标准提出异议。追加补偿可息事宁人；按原案强推，上访件会转至上级部门。"
+        en: "Works have reached village margins, and representatives contest clearance and resettlement terms. Raising compensation settles the dispute; pushing through escalates the file upward."
+    chapter.third:
+      dispatch: { zh: 国土与信访通报 · 土地, en: "LAND BUREAU NOTICE · DISPUTE" }
+      name: { zh: 村集体要求提高征地与留用地标准, en: Villages demand higher land-share compensation }
+      description:
+        zh: "土地拍卖推高周边地价，福田及近郊村集体要求提高征地补偿与留用地标准。妥协补款开销不小；僵持不下则会迅速惊动上级。"
+        en: "Rising auction values have hardened village bargaining over requisition rates and reserved plots. Meeting their demand is costly; a standoff quickly draws higher-level scrutiny."

@@ -1,12 +1,18 @@
 /* chapters.md §9 and main-menu-and-themes.md §6: the slogan strip, a chapter's opening page, and the five looks. */
 #quarter .slogan{font:700 12px/1 var(--prose);letter-spacing:.02em;color:var(--gold);border-block:1px solid #e2c07a88;padding:5px 6px;margin-left:4px;overflow:hidden;text-overflow:ellipsis}
 #quarter:lang(zh) .slogan{font-size:13px;letter-spacing:.08em}
-#tutorial .tuthead{gap:5px}
-#tutorial .tuthead b{white-space:nowrap;font-size:14px}
-.chapter-page{border:1px solid var(--maroon);outline:1px solid var(--maroon);outline-offset:-4px;padding:12px 16px;margin:4px 0 10px;text-align:center}
-.chapter-page small{color:var(--ink-2)}
-.chapter-page h3{font:700 22px/1.25 var(--prose);color:var(--maroon);text-transform:none;letter-spacing:.02em;margin:2px 0 6px;border:0}
-.chapter-page p{margin:0 0 8px}
+#tutorial .tuthead{gap:6px;flex-wrap:wrap}
+#tutorial .tuthead b{white-space:nowrap;font-size:14.5px}
+#tutorial .tuthead .tutmode:first-of-type{margin-left:auto}
+#tutorial .tutbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-10px -12px 7px;padding:5px 10px;background:var(--letterhead);color:var(--letterhead-ink);border-bottom:2px solid var(--letterhead-rule,var(--gold));font:700 10.5px/1 var(--type);letter-spacing:.06em}
+#tutorial .tutbar span:last-child{opacity:.88;white-space:nowrap}
+.card-dispatch{font:700 10.5px/1.2 var(--type);letter-spacing:.06em;color:var(--maroon);border-bottom:1px solid var(--rule);padding-bottom:3px;margin-bottom:5px;text-transform:uppercase}
+.card.int .card-dispatch{color:var(--cta)}
+.chapter-page{border:1px solid var(--maroon);outline:1px solid var(--maroon);outline-offset:-4px;padding:12px 16px;margin:4px 0 10px;text-align:center;background:var(--guilloche),var(--paper)}
+.chapter-page small{color:var(--ink-2);font:700 11px/1 var(--type);letter-spacing:.08em;text-transform:uppercase}
+.chapter-page h3{font:700 22px/1.25 var(--prose);color:var(--maroon);text-transform:none;letter-spacing:.02em;margin:3px 0 6px;border:0}
+.chapter-page .chapter-slogan{display:inline-block;margin:0 auto 8px;padding:3px 10px;border-block:1px solid var(--maroon);color:var(--maroon);font:700 12px/1.25 var(--prose);letter-spacing:.06em}
+.chapter-page p{margin:0 0 8px;text-align:left}
 .chapter-page b{font-size:12px}
 .chapter-page ul{margin:3px 0 0;padding-left:18px;text-align:left}
 @media (max-width:1379px){#quarter .slogan{display:none}}
