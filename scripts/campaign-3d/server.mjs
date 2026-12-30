@@ -104,9 +104,9 @@ const server = await createServer({
       // Record the elapsed interval at each reached boundary. Repaints skip
       // cached phases. GPU and canvas work can finish in a later interval.
       for (const [anchor, phase] of [
-        ['const city = prepared?.city ?? deriveLiveCity(scene, slice, centre);', 'derive'],
-        ['horizon.surround(centre);', 'terrain'],
-        ['const lod = view.lod;', 'horizon'],
+        ['const city = prepared?.city ?? deriveLiveCity(scene, slice, at);', 'derive'],
+        ['horizon.surround(at);', 'terrain'],
+        ['const lod = moving && prepared ? prepared.lod : view.lod;', 'horizon'],
         ['world.add(visible.model);', 'modelAndLife'],
       ]) code = inject(code, anchor, anchor + ' mark("' + phase + '");');
       code = inject(code, "const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));",
@@ -118,8 +118,8 @@ const server = await createServer({
         const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));`);
       code = inject(code, 'visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };',
         `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, true) };`);
-      code = inject(code, 'fitShadow(sun);',
-        `fitShadow(sun); rebuild.shadows = true;`);
+      code = inject(code, 'fitShadow(sun, view);',
+        `fitShadow(sun, view); rebuild.shadows = true;`);
       code = inject(code, 'if (dirty) drawInk(scene, board, lod);', 'if (dirty) { rebuild.ink = true; drawInk(scene, board, lod); }');
       return inject(code, '\n      renderer.render(world, view.camera);', `
         mark('overlayAndCrowd');

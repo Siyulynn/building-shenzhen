@@ -64,6 +64,7 @@ export function viewBar(lang: Lang, city: boolean, loading: boolean, failed: boo
     ${crowdStyle === 'lens' ? `<div class="trip-key">${(Object.keys(TRIP_COLOUR) as (keyof typeof TRIP_COLOUR)[]).map((k) =>
       `<span><i style="background:${TRIP_COLOUR[k]}"></i>${TRIP[k]![lang]}</span>`).join('')}</div>` : ''}` : ''}
     <div class="city-note">${t('Right-drag to pan · Scroll to zoom', '右键拖动平移 · 滚轮缩放')}</div>
+    <div class="city-note">${t('Keys: WASD or arrows to pan · + and − to zoom', '键盘：WASD或方向键平移 · +、−缩放')}</div>
     <div class="city-note">${t('Relief: modern heights, low hills raised', '地形：现代高程，低丘已夸张')}</div></section></details>` : '';
   return `<div class="viewbar">
     ${jump}
