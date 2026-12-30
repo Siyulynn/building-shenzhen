@@ -65,6 +65,24 @@ export async function fixtures() {
   add('dongmen-1979', opening, [385, 375], 3.5);
   add('dongmen-arcades', opening, [386, 375], 5);
   const guanghua = await checkpoint('1992-01');
+  // C3E. Keep the camera on the named site even when later works displace plots.
+  for (const id of ['yumin', 'hubei']) {
+    const focus = slice.startSites.find(site => site.id === 'site.' + id).landCell;
+    if (id === 'yumin') {
+      for (const zoom of [124, 149, 150, 151, 274, 275, 276]) add('terrace-' + zoom, early, focus, zoom / 100);
+    }
+    for (const [year, session] of [[1979, opening], [1984, early], [1987, autumn], [1988, late], [1992, guanghua]]) {
+      add(id + '-' + year, session, focus, 2.1);
+      add(id + '-' + year + '-close', session, focus, 4.2);
+    }
+  }
+  // C3D. Two traced shops share a watchtower cell. The
+  // conventional block is a distance control, not an approved storefront.
+  add('corner-market', opening, [387, 375], 5);
+  add('corner-market-1992', guanghua, [387, 375], 5);
+  add('corner-market-ordinary', guanghua, [387, 375], 2.1);
+  add('corner-setback', guanghua, [374, 379], 2.1);
+  add('corner-facing', guanghua, [398, 375], 2.1);
   add('guanghua-1992', guanghua, [386, 374], 5);
   // Match the opening arcade camera across all four checkpoints.
   for (const [year, session] of [[1984, early], [1987, autumn], [1988, late], [1992, guanghua]]) {
@@ -74,6 +92,12 @@ export async function fixtures() {
   add('luohu-1988', late, [387, 381], 1.24);
   add('shangbu-1984', early, [355, 378], 2.1);
   add('shangbu-1987', autumn, [355, 378], 2.1);
+  add('shangbu-1988', late, [355, 378], 2.1);
+  add('shangbu-1992', guanghua, [355, 378], 2.1);
+  add('shangbu-far', autumn, [355, 378], 1.24);
+  // C3A keeps one loading yard in view through both detail transitions.
+  for (const step of [149, 150, 151, 274, 275, 276])
+    add('hall-' + step, autumn, [351, 379], step / 100);
   // Part 3: the detailed kit must meet the same walks as the distant buildings.
   add('loading-lanes', autumn, [353, 379], 4.2);
   // Part 3.5 inventory. An aligned pair, a lone shared lane and an isolated industrial cell.
@@ -83,7 +107,24 @@ export async function fixtures() {
   add('shared-courts', autumn, [355, 373], 4.2);
   // C1: the same courts and yards at ordinary zoom, where doors have faded.
   add('courts-ordinary', autumn, [355, 373], 2.1);
+  // C3B. Area 7 examples, not a traced estate boundary.
+  add('court-clinic', early, [355, 372], 4.2);
+  add('court-sage', autumn, [356, 374], 2.1);
+  add('court-sage-close', autumn, [356, 374], 4.2);
+  add('court-cream', autumn, [366, 366], 2.1);
+  add('court-cream-close', autumn, [366, 366], 4.2);
+  add('court-partial', late, [370, 366], 2.1);
+  add('court-complete', guanghua, [370, 366], 2.1);
+  for (const step of [149, 150, 151, 274, 275, 276])
+    add('court-' + step, autumn, [366, 366], step / 100);
   add('yards-ordinary', autumn, [351, 379], 2.1);
+  for (const [year, session, focus] of [[1984, early, [392, 378]], [1992, guanghua, [392, 382]]]) {
+    add('blocks-' + year, session, focus, 2.1);
+    add('blocks-' + year + '-close', session, focus, 3.5);
+  }
+  add('blocks-control', guanghua, [377, 377], 2.1);
+  for (const step of [149, 150, 151, 274, 275, 276])
+    add('blocks-' + step, guanghua, [392, 382], step / 100);
   add('luohu-frontage', late, [387, 381], 3.5);
   add('wide-1988', late, [387, 381], .48);
   add('hills', opening, [440, 335], .83);

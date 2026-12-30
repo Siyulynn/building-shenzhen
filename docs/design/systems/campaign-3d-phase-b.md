@@ -1,8 +1,6 @@
 # Campaign 3D · Phase B and C roadmap
 
-**Current direction.** Make neighbourhoods legible from the normal playing camera. The next dry milestone pairs shared ground with recognisable buildings across zoom. Weather can develop in parallel from the same surface decisions. This plan covers the live game, independently of the standalone atlas and of merging the branch into main.
-
-**Comparison parent.** Use `ab902b0` on `fix/campaign-night-and-refits` or an integrated successor containing its [13-stop inspection tour](../../../scripts/campaign-3d/README.md#inspection-tour-and-ambient-shade). Re-pin inputs and dry plates if the parent changes. The [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) stay disabled. Keep the development comparisons for a future inspection camera. Do not spend this milestone on another shading pass.
+**Current direction.** C1 ground, C2 architecture and B3A weather now share [one measured renderer](../../../scripts/campaign-3d/joint-baseline.md) at `d214f57`. The next slice is [C3A industrial halls](campaign-c3-silhouettes.md) at the ordinary playing camera. Keep the [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) off. This roadmap covers the live campaign independently of the standalone atlas.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -16,20 +14,19 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | B4A (built) | Blue hour, windows, street light pools and the view setting | Preserve legibility and lighting continuity across detail levels. |
 | 3.5A (pilot) | Paint straight 5 m joins between aligned loading lanes | No bends, housing, shop access or road mechanics. Review the [measured coverage](campaign-internal-roads-plan.md) before expanding. |
 | Shared foundation (legacy coverage built) | [Surface roles and handoff](campaign-ground-surfaces.md) | Branch from the [tested parent](campaign-ground-surfaces.md#parallel-development-baseline). Use the [canvas-free replay](campaign-ground-surfaces.md#legacy-producer-and-first-rain) for wet integration. Validate combined coverage before shipping Rain. |
-| C1 · next | [Neighbourhood ground](campaign-c1-neighbourhoods.md) · [plan](campaign-c1-neighbourhoods-plan.md) | Show courts, working yards and their entrances at ordinary zoom. Audit a short residential walk separately. |
-| C2 · next | [Architecture at playing distance](campaign-c2-architecture.md) · [plan](campaign-c2-architecture-plan.md) | Read ordinary districts across close, medium, far and horizon views without shimmer or more distant faces. |
-| B3A · parallel | [Overcast and Rain](campaign-b3a-weather.md) · [plan](campaign-b3a-weather-plan.md) | Start with palettes and a test grid. Bind the shared producer before accepting wet surfaces. Streaks are separable. |
+| C1 · built | [Neighbourhood ground](campaign-c1-neighbourhoods.md) · [plan](campaign-c1-neighbourhoods-plan.md) | Show courts, working yards and their entrances at ordinary zoom. Audit a short residential walk separately. |
+| C2 · built | [Architecture at playing distance](campaign-c2-architecture.md) · [plan](campaign-c2-architecture-plan.md) | Read ordinary districts across close, medium, far and horizon views without shimmer or more distant faces. |
+| B3A · built | [Overcast and Rain](campaign-b3a-weather.md) · [plan](campaign-b3a-weather-plan.md) | Day defaults, Auto is explicit. Recheck lazy Rain and fixed light controls on each geometry change. |
 | B5A · parallel study | Audit four compass orientations | Record occlusion, missing faces, picking, return focus, water and horizon issues. No shipping camera controls yet. |
-| C3 · following | District silhouettes and compound forms | Compare supported variants against ordinary neighbours. Preserve footprint, floor area, heights and evidence boundaries. |
+| C3 · next | [District silhouettes and compounds](campaign-c3-silhouettes.md) · [plan](campaign-c3-silhouettes-plan.md) | Compare supported variants against ordinary neighbours. Preserve footprint, floor area, heights and evidence boundaries. |
 | B4B / B3B · later | Commercial street and landmark lighting, headlights, moving clouds and water glints | Test individually with a static fallback and profile motion separately. |
 | Chapter 4 / Part 6 | Surviving ages and redevelopment | Establish ownership of dates and replacement stock before considering migrations or economic changes. |
 
 ## Parallel delivery
 
-1. **Before the split.** Pin the unchanged Day and Evening controls, scene hashes, backend and known misses. One integrator lands the [common handoff](campaign-ground-surfaces.md#first-integration-commit-and-handoff). The three teams can inventory their fixtures immediately.
-2. **After the split.** C1 owns ground layout, C2 owns dry building cues and B3A owns weather response. The integrator owns shared runner, view and legacy producer edits. Freeze the writer API, horizon transforms and geometry tags together. B3A can use the synthetic role strip and existing yards while C1 works. C2 needs neither a mask nor a weather toggle.
-3. **First joint review.** Compare unchanged, C1 alone, C2 alone and both at the same framing. Use `shangbu-1987`, `shared-courts`, `luohu-1988` and `wide-1988`. Include a medium court companion. Verify its actual area before calling it Yuanling. Compare `dongmen-arcades`, `dongmen-arcades-1992` and `village` to guard against homogenisation. Hide zone colours during visual judgement, then repeat with Planning tools.
-4. **Wet integration.** Test B3A on the unmodified housing and industrial layouts, then on C1 + C2. Compare Day, Evening, Overcast and static Rain before introducing motion. If weather fails, keep the dry milestone releasable. If a dry cue is illegible at actual size or makes neighbouring families harder to distinguish, revert that cue. Record separate results for all three tracks.
+1. **Reference.** The C1/C2/B3A split is complete. Keep the [shared surface contract](campaign-ground-surfaces.md) and compare to the [joint control](../../../scripts/campaign-3d/joint-baseline.md). C1 owns accepted ground and paths, C2 the wall filter and B3A the weather response.
+2. **Industrial pilot.** Start with a single continuous monitor on eligible long planned halls. Compare using existing Shangbu and loading fixtures. Preserve other zones and autonomous settlements.
+3. **Next review.** Test the split monitor and door cue separately only after the first comparison. Review planned residential courts next. Keep multi-storey factories behind the real-host gate.
 
 All work reads the existing campaign. Preserve simulation, saves, RNG, drift, picking, active drafts and inspector behaviour. Keep cached shadows and the static path's idle behaviour. Localize new controls in English and Simplified Chinese, leave place names bilingual, and keep existing user settings usable. Retain a development switch for comparing each new treatment with the last accepted baseline.
 
@@ -42,7 +39,7 @@ All work reads the existing campaign. Preserve simulation, saves, RNG, drift, pi
 | C2 | One factory row and one commercial block | Own `campaign-walls.ts`, the architecture resolver and distant appearance. Coordinate existing housing and fabric batches with the geometry tags. |
 | B3A | Static Overcast and wet test strip | Own view-local weather state, wet material response and proposed Settings changes. Submit clock and material binding changes through the integrator. |
 
-The first merge should contain **no visual change**. Pin its revision and publish the role IDs, sample results and runner controls before distributing the parallel implementation branches. Each branch records the same parent and keeps its own comparison switch. No combined timing allowances. The horizon still has two draws and a 15,000-triangle ceiling. A clinic or police sign, a landmark entrance or a street crossing must remain readable in every combination.
+The three tracks shared the dry surface foundation at `3848bee`. Retain each comparison switch for isolating regressions. No combined timing allowances. The horizon still has two draws and a 15,000-triangle ceiling. A clinic or police sign, a landmark entrance or a street crossing must remain readable in every combination.
 
 ## A.1 and the industrial pilot after B4A
 
@@ -84,7 +81,7 @@ Follow the [B3A spec](campaign-b3a-weather.md) and [ordered plan](campaign-b3a-w
 
 ## B4A · Readable night
 
-- **How the player turns it on.** One **View** / **景观** choice in Settings, **Day** / **白天** (the default, today's light) or **Evening** / **傍晚**. It is remembered like the other settings, changes only the 3D picture, and never follows the calendar. Overcast and rain join the same choice if B3A is built. Day and Evening are already available.
+- **Settings.** Choose Day (default), Evening, Overcast, Rain or Auto. Only explicit Auto follows the campaign month and pending typhoon card. See [the weather specification](campaign-b3a-weather.md).
 - B4A owns its own night uniform and does not wait for B3A's surface mask.
 
 - Start with cool blue-hour hemisphere and directional light. Use zero dynamic point lights. Check zone boundaries, routes, review marks, water and tools in both presentations.
@@ -101,11 +98,11 @@ Follow the [B3A spec](campaign-b3a-weather.md) and [ordered plan](campaign-b3a-w
 
 ## C3 · District silhouettes after the dry milestone
 
-Use the [architecture catalogue](campaign-architecture.md) to choose evidenced hosts. Compare connected residential wings, factory halls versus multi-storey workshops, podium-and-tower offices and genuine corner frontages. Start with silhouette differences that read at normal zoom. Keep the recorded building envelope and use, district exclusions, stair and gate access and neutral fallbacks. Autonomous villages retain existing growth rules. Revisit the [deferred Dongmen proposal](dongmen-redevelopment.md) with Chapter 4 and Part 6.
+Follow the [C3 spec](campaign-c3-silhouettes.md) and [ordered plan](campaign-c3-silhouettes-plan.md). The Step 0 audit found no Area 7 multi-storey industrial blocks in the five saves. Start with the long Shangbu monitor halls. Next review planned courts, Luohu podiums, genuine corners and autonomous settlements. Preserve the occupied envelope and keep [Dongmen redevelopment](dongmen-redevelopment.md) with Chapter 4 and Part 6.
 
 ## B3B and B4B · Optional effects
 
-Evaluate cloud shadows, masked water glints, a second daylight preset, landmark uplighting and vehicle headlight dots one at a time. Keep the static 7B water fallback. Defer storm flashes and event-driven weather to a separate accessibility and event review. Do not add a reflection camera or a light per vehicle. Compare idle work, animated frames and shader count with each effect off and on.
+Evaluate cloud shadows, masked water glints, a second daylight preset, landmark uplighting and vehicle headlight dots one at a time. Keep the static 7B water fallback. Defer storm flashes and further event-driven weather to a separate accessibility and event review. Do not add a reflection camera or a light per vehicle. Compare idle work, animated frames and shader count with each effect off and on.
 
 ## B5 · Separate investigations
 

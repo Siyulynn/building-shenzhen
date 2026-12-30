@@ -24,6 +24,12 @@ import { developedCells, insideRing, marketLanes, marketMouths, marketRing, mark
 import { landNow } from './land-now.js';
 
 type Brush = CanvasRenderingContext2D;
+
+// Both contexts use the same 2D drawing subset. No DOM layout or event APIs.
+function scratchCanvas(): HTMLCanvasElement {
+  return typeof document === 'undefined' ? new OffscreenCanvas(1, 1) as unknown as HTMLCanvasElement
+    : document.createElement('canvas');
+}
 const size = SHENZHEN.cell_m;
 
 function stroke(ctx: Brush, color: string, width: number) {
@@ -41,7 +47,7 @@ export function corner(i: number, j: number): Pair {
 const harvest = ['#afba67', '#c9b874', '#d6c586', '#a7ae5a', '#b9bd72', '#bca46a'];
 const green = ['#8da35b', '#94af64', '#849c52', '#a5b86c', '#a0ae5c', '#8fa861'];
 
-function paddies(ctx: Brush | undefined, left: number, top: number, w: number, h: number, slice: Slice, scale = .8, writer?: SurfaceWriter) {
+function* paddies(ctx: Brush | undefined, left: number, top: number, w: number, h: number, slice: Slice, scale = .8, writer?: SurfaceWriter) {
   const lc = slice.tick.landcover;
   const opaque = (col: number, row: number) => {
     if (!lc) return false;
@@ -89,6 +95,7 @@ function paddies(ctx: Brush | undefined, left: number, top: number, w: number, h
   const majorBase = ctx && new Path2D(), majorNormal = ctx && new Path2D(), majorFlood = ctx && new Path2D();
 
   for (let j = Math.floor(top / 33) - 3; j <= (top + h) / 33 + 2; j++) {
+    if (j % 16 === 0 && h > 512) yield;
     for (let i = Math.floor(left / 56) - 3; i <= (left + w) / 56 + 2; i++) {
       const a = corner(i, j), b = corner(i + 1, j), c = corner(i + 1, j + 1), d = corner(i, j + 1);
       const minX = Math.min(a[0], b[0], c[0], d[0]), maxX = Math.max(a[0], b[0], c[0], d[0]);
@@ -144,6 +151,7 @@ function paddies(ctx: Brush | undefined, left: number, top: number, w: number, h
     }
   }
 
+  yield;
   if (writer && banks) for (const [a, b, width] of banks) writer.stroke(SurfaceRole.Earth, [a, b], width, 'butt');
   if (!ctx) return;
   for (const [color, path] of fills) { ctx.fillStyle = color; ctx.fill(path); }
@@ -314,23 +322,55 @@ function paintCover(writer: SurfaceWriter, surface: Surfaces, sc: Scene, city: L
   }
 }
 
+// One board of world-aligned, unscaled 5 m samples per state. The edge
+// interpolation always reads outside the board. Never cache wet roles or ink.
+export interface WashSamples { left: number; top: number; image: ImageData }
+const samples = new WeakMap<Scene['state'], { slice: Slice; wash: WashSamples }>();
+
+export function boardWash(sc: Scene, slice: Slice) {
+  const old = samples.get(sc.state);
+  return old?.slice === slice ? old.wash : undefined;
+}
+
+export function rememberWash(sc: Scene, slice: Slice, wash: WashSamples) {
+  samples.set(sc.state, { slice, wash });
+}
+
+/** Copy only a whole cell's exact samples. Fractional offsets or an edge miss
+ * fall through to normal painting. */
+export function copyWashCell(old: WashSamples, image: ImageData, left: number, top: number, x: number, z: number) {
+  const side = size / 5, u = (x - old.left) / 5, v = (z - old.top) / 5;
+  if (u < 0 || v < 0 || u + side > old.image.width || v + side > old.image.height ||
+      !Number.isInteger(u) || !Number.isInteger(v)) return false;
+  const a = (x - left) / 5, b = (z - top) / 5;
+  for (let row = 0; row < side; row++) {
+    const start = ((v + row) * old.image.width + u) * 4;
+    image.data.set(old.image.data.subarray(start, start + side * 4), ((b + row) * image.width + a) * 4);
+  }
+  return true;
+}
+
 // One coarse wash (5 m samples), upsampled by canvas. Read outside the board for
 // slopes and shores so a recentered window never becomes a new coastline.
-function wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, writer?: SurfaceWriter) {
+function* wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, writer?: SurfaceWriter, board = false) {
   if (writer) paintCover(writer, surfacesOf(sc, slice), sc, city);
   if (!ctx) return;
   const { at, water, deck } = surfacesOf(sc, slice), roles = new Set<WaterRole>();
-  const layer = document.createElement('canvas');
+  const layer = scratchCanvas();
   layer.width = w / 5;
   layer.height = h / 5;
   const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
   const px = image.data;
+  const old = board && boardWash(sc, slice);
+  let painted = 0;
   const rise = (i: number, j: number) => at(i + 1, j)[4] - at(i - 1, j)[4]
     + .65 * (at(i, j + 1)[4] - at(i, j - 1)[4]);
   for (const cell of city.cells) {
+    if (++painted % 64 === 0) yield;
     const [i, j] = cellFromIndex(cell, sc.state.grid), a = at(i, j), role = roleOf.get(a);
     const look = role && WATER[role];
     if (role) roles.add(role);
+    if (old && copyWashCell(old, image, left, top, i * size - 50, j * size - 50)) continue;
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
       const b = at(i + dx, j), c = at(i, j + dz), d = at(i + dx, j + dz);
       const ra = rise(i, j), rb = rise(i + dx, j), rc = rise(i, j + dz), rd = rise(i + dx, j + dz);
@@ -379,6 +419,7 @@ function wash(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, l
       }
     }
   }
+  if (board) rememberWash(sc, slice, { left, top, image });
   brush.putImageData(image, 0, 0);
   ctx.drawImage(layer, left, top, w, h);
   // A stroke may start in the next tile, so its own square decides, not this rectangle.
@@ -562,7 +603,7 @@ function outside(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity
   }
   if (!ctx || !blankSea.length) return;
   const step = scale < .4 ? 20 : 10;
-  const layer = document.createElement('canvas');
+  const layer = scratchCanvas();
   layer.width = Math.max(1, Math.round(w / step));
   layer.height = Math.max(1, Math.round(h / step));
   const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
@@ -706,7 +747,7 @@ function setAside(ctx: Brush | undefined, sc: Scene, places: CivicPlaces, city: 
       for (const c of here) ctx.rect(c % width * size - 50, Math.floor(c / width) * size - 50, size, size);
       ctx.clip();
       const step = 5;
-      const layer = document.createElement('canvas');
+      const layer = scratchCanvas();
       layer.width = Math.max(1, Math.round(w / step));
       layer.height = Math.max(1, Math.round(h / step));
       const brush = layer.getContext('2d')!, image = brush.createImageData(layer.width, layer.height);
@@ -763,7 +804,7 @@ function leftovers(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCi
   const spare = spareLand(sc, slice, city, noise), { width } = sc.state.grid;
   if (!spare.size) return;
   const step = 5;
-  const layer = ctx && document.createElement('canvas');
+  const layer = ctx && scratchCanvas();
   if (layer) {
     layer.width = Math.max(1, Math.round(w / step));
     layer.height = Math.max(1, Math.round(h / step));
@@ -854,26 +895,47 @@ function leftovers(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCi
 
 const centreOf = (sc: Scene) => (cell: number) => planToWorld(cellCentrePlan(...cellFromIndex(cell, sc.state.grid)), size);
 
+// Horizon tiles and initial loads consume the same layers synchronously.
+function finish<T>(steps: Generator<void, T>) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
 /** Everything painted on the land. The board and the scenery beyond it share this, so their fields and yards meet. */
 export function ground(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8, writer?: SurfaceWriter) {
+  finish(groundSteps(ctx, sc, slice, city, left, top, w, h, scale, writer));
+}
+
+function* groundSteps(ctx: Brush | undefined, sc: Scene, slice: Slice, city: LiveCity, left: number, top: number, w: number, h: number, scale = .8, writer?: SurfaceWriter, board = false) {
   const centre = centreOf(sc);
-  paddies(ctx, left, top, w, h, slice, scale, writer);
-  wash(ctx, sc, slice, city, left, top, w, h, writer);
+  yield* paddies(ctx, left, top, w, h, slice, scale, writer);
+  yield;
+  yield* wash(ctx, sc, slice, city, left, top, w, h, writer, board);
+  yield;
   settled(ctx, sc, slice, city, centre, false, writer);
+  yield;
   const layout = frontageLayout(sc, slice, city), own = treated(layout.groups);
+  yield;
   yards(ctx, city.plots.filter(p => !own.has(p)), scale, writer);
+  yield;
   paintNeighbourhoods(ctx, layout.groups, scale, writer);
   alleys(ctx, city.plots, centre, writer);
+  yield;
   verges(ctx, sc, slice, city.cells, noise, scale, writer);
   // The verge includes a drainage strip. Carry cleared drives across it to
   // the shoulder, otherwise a ditch appears between the gate and the yard.
   paintFrontage(ctx, layout.paving, writer);
   settled(ctx, sc, slice, city, centre, true, writer);
+  yield;
   const places = civicPlaces(sc.state, slice, noise);
   setAside(ctx, sc, places, city, left, top, w, h, writer);
+  yield;
   leftovers(ctx, sc, slice, city, centre, left, top, w, h, writer);
   doorsteps(ctx, city, writer);
+  yield;
   outside(ctx, sc, slice, city, centre, left, top, w, h, scale, writer);
+  yield;
   waterways(ctx, sc, slice, left, top, w, h, writer);
 }
 
@@ -899,8 +961,25 @@ export function replayGround(sc: Scene, slice: Slice, city: LiveCity) {
 }
 
 export function terrain(sc: Scene, slice: Slice, city: LiveCity, surfaces?: SurfaceConsumer) {
-  const { left, top, w, h, x0, x1, z0, z1 } = boardBounds(sc, city);
-  const canvas = document.createElement('canvas');
+  return finish(terrainSteps(sc, slice, city, surfaces));
+}
+
+/** Each paused bake owns its canvas and role grid. Only the final step allocates Three resources
+ * and publishes the completed grid, so an interrupted bake can simply be dropped. */
+export function* terrainSteps(sc: Scene, slice: Slice, city: LiveCity, surfaces?: Pick<SurfaceConsumer, 'board'>) {
+  const { canvas, grid } = yield* paintBoard(sc, slice, city, !!surfaces);
+  const plane = boardMesh(sc, city, canvas);
+  if (grid) surfaces?.board(grid, plane);
+  return plane;
+}
+
+export function bakeBoard(sc: Scene, slice: Slice, city: LiveCity, roles: boolean) {
+  return finish(paintBoard(sc, slice, city, roles));
+}
+
+function* paintBoard(sc: Scene, slice: Slice, city: LiveCity, roles: boolean) {
+  const { left, top, w, h } = boardBounds(sc, city);
+  const canvas = scratchCanvas();
   canvas.width = w * .8;
   canvas.height = h * .8;
   // One CPU bake, then a single upload. Avoid thousands of GPU path draws and a
@@ -908,11 +987,12 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity, surfaces?: Surf
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
   ctx.scale(.8, .8);
   ctx.translate(-left, -top);
-  const grid = surfaces && createSurfaceGrid(left, top, w, h);
-  ground(ctx, sc, slice, city, left, top, w, h, .8, grid && surfaceWriter(grid));
+  const grid = roles ? createSurfaceGrid(left, top, w, h) : undefined;
+  yield* groundSteps(ctx, sc, slice, city, left, top, w, h, .8, grid && surfaceWriter(grid), true);
+  yield;
 
   // World-anchored fine grain at native texel pitch, including the worn yard surfaces.
-  const tile = document.createElement('canvas');
+  const tile = scratchCanvas();
   tile.width = tile.height = 157;
   const brush = tile.getContext('2d')!, grain = brush.createImageData(tile.width, tile.height);
   for (let k = 0; k < grain.data.length; k += 4) {
@@ -926,6 +1006,12 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity, surfaces?: Surf
   ctx.fillStyle = ctx.createPattern(tile, 'repeat')!;
   ctx.fillRect(left * .8, top * .8, canvas.width, canvas.height);
   ctx.restore();
+  yield;
+  return { canvas, grid };
+}
+
+export function boardMesh(sc: Scene, city: LiveCity, canvas: HTMLCanvasElement) {
+  const { w, h, x0, x1, z0, z1 } = boardBounds(sc, city);
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -938,6 +1024,5 @@ export function terrain(sc: Scene, slice: Slice, city: LiveCity, surfaces?: Surf
     points.setZ(i, surface(Math.round(points.getX(i) + plane.position.x), Math.round(plane.position.z - points.getY(i))));
   }
   plane.geometry.computeVertexNormals();
-  if (grid) surfaces?.board(grid, plane);
   return plane;
 }

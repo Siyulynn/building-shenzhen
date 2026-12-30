@@ -342,6 +342,7 @@ export class StreetClock {
     else if (gap && this.slow) this.slow--;
     this.seconds += Math.min(gap, 250) / 1000;
   }
-  /** Coming back to the 3D view gives a slow computer another try. */
-  pause() { this.last = undefined; this.slow = 0; }
+  /** Navigation time is neither simulated street time nor evidence of a slow machine. */
+  suspend() { this.last = undefined; }
+  pause() { this.suspend(); this.slow = 0; }
 }

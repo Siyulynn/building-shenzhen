@@ -138,7 +138,7 @@ export function renderSettings(lang: Lang, p: MenuPrefs): string {
       <span>${t(MENU.themeAuto)}</span><span class="dots" aria-hidden="true">${THEME_IDS.map((id) => `<i data-look="${id}"></i>`).join('')}</span></button>
       <div class="looks">${cards}</div>`)}
     ${group(MENU.view, MENU.viewHint, `<div class="seg">${TIMES_OF_DAY.map((id) =>
-      `<button data-act="timeOfDay" data-mode="${id}" ${on(p.time === id)}>${t(MENU[id])}</button>`).join('')}</div>`)}
+      `<button data-act="timeOfDay" data-mode="${id}" ${on(p.time === id)}>${t(id === 'auto' ? MENU.viewAuto : MENU[id])}</button>`).join('')}</div>`)}
     ${group(T.slogans, MENU.sloganHint, `<div class="seg"><button data-act="slogans" data-mode="on" ${on(p.banner)}>${t(MENU.show)}</button>
       <button data-act="slogans" data-mode="off" ${on(!p.banner)}>${t(MENU.hide)}</button></div>`)}
     ${group(MENU.guidance, MENU.guidanceHint, `<div class="seg"><button data-act="guidanceSet" data-mode="full" ${on(p.guidance === 'full')}>${t(MENU.advisorsFull)}</button>

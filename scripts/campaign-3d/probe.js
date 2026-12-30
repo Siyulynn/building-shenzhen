@@ -22,7 +22,7 @@ function checkRenderer(renderer, canvas, hardware) {
 export const inventory = cases.map(({scene, ...info}) => info);
 export const tourStops = TOUR_STOPS;
 
-export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, skipNeighbourhoods = false, simpleWalls = false, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, wetView = null, ambient = 'none'}) {
+export async function measure({name, omit, repeat, roundtrip, presentation = 'city', toggleCheck = false, freshState = false, hideShopSigns = false, skipLoadingLinks = false, skipNeighbourhoods = false, simpleWalls = false, c2Control = false, hallCrowns = 'muted', courtTrial = false, courtBays = true, luohuCaps = true, hardware = false, daylight = DEFAULT_DAYLIGHT, surfaces = false, weather = false, lazyRain = false, wetView = null, ambient = 'none'}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene: original, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -36,6 +36,11 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   window.omitGround = omit;
   window.hideShopSigns = hideShopSigns;
   window.simpleWalls = simpleWalls;
+  window.c2Control = c2Control;
+  window.hallCrowns = hallCrowns;
+  window.courtTrial = courtTrial;
+  window.courtBays = courtBays;
+  window.luohuCaps = luohuCaps;
   window.skipLoadingLinks = skipLoadingLinks;
   window.skipNeighbourhoods = skipNeighbourhoods;
   window.wetView = wetView;
@@ -83,6 +88,11 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
   }
   await new Promise(resolve => setTimeout(resolve, 250));
   if (window.samples.length !== repeat + 1) throw Error(name + ' unexpected idle redraw');
+  if (lazyRain && roundtrip) {
+    // Leave some dry slots resident outside the current picture for the wet trip below.
+    await draw(() => live.jump([focus[0] + 14, focus[1]]));
+    await draw(() => live.jump(focus));
+  }
   let toggle = null;
   if (toggleCheck) {
     const other = presentation === 'city' ? 'planning' : 'city';
@@ -113,9 +123,11 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     // The Day / Evening switch changes materials and lights only.
     const light = async (id) => {
       const before = window.samples.length;
+      const start = performance.now();
       live.setDaylight(id);
       await frame();
       const sample = window.samples.at(-1);
+      sample.switchMs = performance.now() - start;
       if (failed || window.samples.length !== before + 1) throw Error(`${name} light change paint failed (${id})`);
       if (sample.rebuild?.terrain || sample.rebuild?.model || sample.rebuild?.shadows) throw Error(`${name} light change rebuilt the city (${id}): ${JSON.stringify(sample.rebuild)}`);
       const now = pixels(), prior = reference.get(id);
@@ -152,6 +164,21 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
         cycle.push({ id, ms, programs, calls, triangles, memory, uploads });
       }
     }
+    if (lazyRain) {
+      if (first.roleUploads) throw Error(name + ' expected a dry start without Weather');
+      cycle = [];
+      for (const id of ['rain', daylight, 'rain']) {
+        const sample = await light(id);
+        const { roleUploads, memory, programs, rebuild, ms, pick } = sample;
+        if (!roleUploads?.board || JSON.stringify(pick) !== JSON.stringify(first.pick) || rebuild.ink)
+          throw Error(name + ' invalid lazy switch ' + JSON.stringify(sample));
+        if (cycle.length && JSON.stringify(roleUploads) !== JSON.stringify(cycle[0].roleUploads))
+          throw Error(name + ' redundant role upload');
+        cycle.push({ id, ms, elapsedMs: sample.switchMs, memory, programs, roleUploads });
+      }
+      if (JSON.stringify(cycle[0].memory) !== JSON.stringify(cycle[2].memory) || cycle[0].programs !== cycle[2].programs)
+        throw Error(name + ' lazy Rain resource growth');
+    }
     coverage?.check(initial, true);
     toggle = { toOther, back, toLight, lightBack, ...(cycle ? { cycle } : {}) };
   }
@@ -175,14 +202,14 @@ export async function measure({name, omit, repeat, roundtrip, presentation = 'ci
     if (JSON.stringify(once) !== JSON.stringify(twice)) throw Error(`${name} resources grew: ${JSON.stringify([once, twice])}`);
   }
   if (failed || lost || gl.isContextLost()) throw Error(name + ' lost WebGL context or renderer');
-  return {...coverage?.report(true), ...(wetness ? { uploads: { ...wetness.uploads } } : {}), renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: daylightValues, first, warm, ...(toggle ? {toggle} : {})};
+  return {...coverage?.report(true), ...(wetness ? { uploads: { ...wetness.uploads } } : {}), renderer, ...(hardware ? {parallel: !!gl.getExtension('KHR_parallel_shader_compile')} : {}), daylight: lazyRain ? daylightPreset('rain') : daylightValues, first, warm, ...(toggle ? {toggle} : {})};
 }
 
 /**
  * Repeatable city-inspection stop: verifies pick, 8-cell horizon-cut sweep & return pixels at fixed zoom,
  * retained GPU resources across two sweeps, base corners vs terrain, doorway clearances, and hosted signs.
  */
-export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, weather = false, ambient = 'none', sweepCells = 8}) {
+export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYLIGHT, hardware = false, surfaces = false, weather = false, ambient = 'none', hallCrowns = 'muted', courtTrial = false, courtBays = true, luohuCaps = true, sweepCells = 8}) {
   if (!isDaylightPresetId(daylight)) throw Error('Unknown daylight preset: ' + daylight);
   live?.dispose();
   const {scene, focus, scale, expectedPick = focus} = cases.find(c => c.name === name);
@@ -196,6 +223,10 @@ export async function tour({name, presentation = 'city', daylight = DEFAULT_DAYL
   window.simpleWalls = false;
   window.skipLoadingLinks = false;
   window.skipNeighbourhoods = false;
+  window.hallCrowns = hallCrowns;
+  window.courtTrial = courtTrial;
+  window.courtBays = courtBays;
+  window.luohuCaps = luohuCaps;
   window.wetView = null;
   let failed = false;
   const daylightValues = daylightPreset(daylight);

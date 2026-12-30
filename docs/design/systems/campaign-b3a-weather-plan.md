@@ -2,7 +2,7 @@
 
 [Specification](campaign-b3a-weather.md) · [Shared handoff](campaign-ground-surfaces.md#first-integration-commit-and-handoff) · [Capture runner](../../../scripts/campaign-3d/README.md)
 
-Work in the campaign renderer. Keep each step independently reviewable. The consumer can start alongside C1 using the published role interface and synthetic fixtures. The integrator owns common file edits until the handoff. C1 owns new ground decisions, C2 owns dry façade filtering and B3A owns weather. Do not merge parallel copies of `ground()`, `transport()` or shader hooks.
+The merged implementation includes all five Settings choices. Use this sequence to reproduce the staged comparisons and check changes to the integrated renderer. Keep each step independently reviewable. The consumer can start alongside C1 using the published role interface and synthetic fixtures. The integrator owns common file edits until the handoff. C1 owns new ground decisions, C2 owns dry façade filtering and B3A owns weather. Do not merge parallel copies of `ground()`, `transport()` or shader hooks.
 
 ## 0. Record dry controls and reserve hooks
 
@@ -30,7 +30,7 @@ Work in the campaign renderer. Keep each step independently reviewable. The cons
 
 ## 3. Bind live and distant surfaces
 
-1. Consume the integrator's base role grids and geometry tags. Instrument first Rain preparation, bytes generated, dirty slots, upload sizes and counts. Test Rain at initial creation and after opening an existing dry city. Do not re-run the colour painter to obtain roles.
+1. Consume the integrator's base role grids and geometry tags. Instrument first Rain preparation, bytes generated, dirty slots, upload sizes and counts. Test Rain at initial creation and on an existing dry city that started without a consumer. Capture the first change separately from subsequent switches. Keep the colour canvas, live geometry and shadows intact when only the preset changes. On a turn that also changes weather, use the new state for the bake and avoid replaying the outgoing board.
 2. Verify these controls before connecting new C1 layouts.
 
 | Fixtures | Required observation |
@@ -56,8 +56,8 @@ Work in the campaign renderer. Keep each step independently reviewable. The cons
 
 ## 5. Settings and final acceptance
 
-- Update `TimeOfDay`, `daylightFor`, storage validation, [menu.ts](../../../apps/slice-ui/src/menu.ts), [main.ts](../../../apps/slice-ui/src/main.ts), bilingual menu strings and tests together. Replace both current two-value branches. Preserve old stored choices, blocked storage, reload, invalid IDs and keyboard behaviour. Check the shared main and game menus, narrow layouts and both languages. Only expose approved presets.
-- For each starting preset cycle Day → Overcast → Rain → Evening → Day, then reverse. Include explicit wet-to-dry and Evening-to-Rain transitions. The present `--toggle-check` compares two lights and needs this additional sequence. Check active drafts, all Planning layers, place selection, save/reload, 2D fallback, full pixel return, stable bindings and no static redraws.
+- Update `TimeOfDay`, `daylightFor`, storage validation, [menu.ts](../../../apps/slice-ui/src/menu.ts), [main.ts](../../../apps/slice-ui/src/main.ts), bilingual menu strings and tests together. Test that missing, unknown or blocked storage gives Day, and each explicit choice survives reload. Verify that Auto follows the same campaign month after reload, chooses Overcast for a pending typhoon card and never overrides fixed choices. Preserve keyboard behaviour. Check the shared main and game menus, narrow layouts and both languages. Only expose approved presets.
+- For each starting preset cycle Day → Overcast → Rain → Evening → Day, then reverse. Include explicit wet-to-dry and Evening-to-Rain transitions. Test both a pre-attached consumer and production first use. Include preparation time before the draw in the first-switch measurement. Check active drafts, all Planning layers, place selection, save/reload, 2D fallback, full pixel return, stable bindings and no static redraws.
 - Run the [whole-scene gates](campaign-3d.md#1-fixed-views-and-performance), strict 13-stop tour in Day and static Rain, and matched Evening and Overcast controls. Separate SwiftShader from D3D11, cold from warm, and first wet upload from cached switches. Include the known software cold miss explicitly. Report per-view first paint, seven warm frames, draw calls, triangles, program and resource counts, upload and cache costs. Run focused tests, `npm run check` and `npm run build:play`. Publish matched plates, failed cases and rollback choice.
 
 **Rollback** — remove the animated batch first, then disable wet response if necessary. Keep the shared classifications and C1/C2 dry work independent. Restore the prior settings list and default if a preset is withdrawn. Never rewrite a campaign save.

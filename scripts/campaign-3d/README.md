@@ -1,5 +1,20 @@
 # Campaign 3D checks
 
+The [joint C1/C2/B3A reference](joint-baseline.md) records dry and wet results before [C3](../../docs/design/systems/campaign-c3-silhouettes-plan.md). Run `node scripts/campaign-3d/shangbu-inventory.mjs` from the repository root to count industrial candidates separately for camera windows and zoned Area 7.
+
+See the [camera drag measurements and reproduction steps](camera-review.md) for motion and release stalls. Run `node scripts/campaign-3d/luohu-inventory.mjs` for the [C3C commercial inventory](luohu.md). Run `node scripts/campaign-3d/corner-inventory.mjs` for the [C3D street-corner inventory and five control cameras](corners.md).
+
+Run `node scripts/campaign-3d/settlement-inventory.mjs` for the [C3E village inventory and Yumin terrace comparison](settlements.md). Use `--no-yumin-terraces` to restore the original brown roofs for comparison. Run `node scripts/campaign-3d/settlement-clearance.mjs` for the [village clearance review](village-clearance.md).
+
+Use `python scripts/campaign-3d/camera-drag.py --repeat` for three round trips and `--interrupt-shadow --zoom` for reversal and zoom checks. Collect moving screenshots separately with `--capture` because it delays release. Reserve `--profile` for diagnosing worker terrain layers because it forces canvas readback.
+
+For the [C3B court inventory and two visual trials](yuanling-courts.md), run `node scripts/campaign-3d/court-inventory.mjs`. Vertical stair bays are on by default. Use `--no-court-bays` for the original and add `--court-trial` only for the separate rooftop experiment.
+
+For the [Shangbu pilot and matched capture commands](shangbu-pilot.md), use `--hall-crowns original` or `--hall-crowns pale`. Omit the flag for the muted production roof.
+
+Use `--lazy-rain` from a dry preset without an injected consumer. It implies toggle checks. The PNG shows final Rain. The first and warm frame samples measure the dry start. Read `toggle.cycle` for the first Rain, dry return and repeat Rain. Each entry records the preset, frame ms, elapsed ms from the switch through readback, memory, programs and role uploads. Add `--roundtrip` to exercise previously dry horizon slots. Compare against a direct `--daylight rain` capture on the same backend.
+
+
 See the [first baseline and geometry experiments](baseline.md) for measured costs and unresolved limits.
 
 ## Inspection tour and ambient shade
@@ -12,7 +27,7 @@ python scripts/campaign-3d/run.py tour-selective --tour --hardware --ambient sel
 python scripts/campaign-3d/run.py tour-evening --tour --hardware --ambient vector --daylight evening --only dongmen-arcades-1992 guanghua-1992
 ```
 
-The [13 stops](inspect.js) cover five checkpoints. They include the industrial loading pair, a visible horizon at wide zoom and a hosted sign. Each stop checks its pick, seven cached repaints, four 8-cell jumps and a return, repeated twice. Every return must match the original RGB buffer and pick. Geometry and texture counts must match at corresponding hops on every pass. A shader may first compile partway through a sweep. If program counts differ, a third sweep must reproduce the second, including program counts. These are resource counts, not GPU byte measurements.
+The [17 stops](inspect.js) cover five checkpoints. They include Yumin at ordinary and close zoom, a Hubei control, the industrial loading pair, a visible horizon at wide zoom and a hosted sign. The [Luohu block comparison](luohu.md) adds an ordinary 1992 view with commercial roof edges. Each stop checks its pick, seven cached repaints, four 8-cell jumps and a return, repeated twice. Every return must match the original RGB buffer and pick. Geometry and texture counts must match at corresponding hops on every pass. A shader may first compile partway through a sweep. If program counts differ, a third sweep must reproduce the second, including program counts. These are resource counts, not GPU byte measurements.
 
 The test server samples emitted wall transforms, plot seats and supporting boxes on the second return. The inspector checks terrain, doorways and hosted kit bounds. It excludes intentionally elevated bridges and non-building features. This is a structural check of known placements, not a screen-space collision detector.
 

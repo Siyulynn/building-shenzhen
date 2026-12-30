@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type { InstanceWalls } from '../campaign-walls.js';
 import type { ResolvedArchitecture } from '../campaign-architecture.js';
-import { pouredFloors, ROOF_TONES, rooftop, SITE } from '../campaign-rooftops.js';
+import { courtStairs, pouredFloors, ROOF_TONES, rooftop, SITE } from '../campaign-rooftops.js';
 import { fabricLayout, type FabricPlot } from './fabric.js';
 
 // Rendered plaster, weathered tile/sheet, painted wood or canvas.
@@ -66,7 +66,7 @@ class Batch {
 export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: true }>(
   plots: readonly P[], level: (p: P) => number = () => 0, doors?: ReadonlySet<P>,
   styleOf?: (p: P) => ResolvedArchitecture | undefined, marked: (p: P) => boolean = () => false,
-  lit: (x: number, z: number) => number = () => 0, ambient?: InstanceWalls,
+  lit: (x: number, z: number) => number = () => 0, ambient?: InstanceWalls, crowned?: ReadonlySet<P>, courts?: ReadonlySet<P>,
 ): T.Group {
   const ids = ambient ? new Map<number, string>() : undefined;
   const boxes = new Batch(), infill = new Batch(), drums = new Batch();
@@ -142,7 +142,7 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         const span = Math.min(ribbon ? bayStep * 0.78 : 1.65, w / bays * (ribbon ? 0.78 : 0.58));
         const stairCol = !!(arch?.stairBay && j % arch.stairBay === 0);
         const wy = stairCol && level < floors - 1 ? y + storey * 0.42 : y;
-        box(glass, bx, y, z - d / 2, span, 1.13, 0.09);
+        box(glass, bx, wy, z - d / 2, stairCol ? span * 0.72 : span, stairCol ? 1.55 : 1.13, 0.09);
         if (!level && (shop || workshop)) continue;
         if (!level && !j) {
           // Clear walks meet the middle of the wall, including between two bays.
@@ -176,11 +176,14 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         box(wall, x, h + 0.31, z + sign * d / 2, w, 0.4, 0.16);
         box(wall, x + sign * w / 2, h + 0.31, z, 0.16, 0.4, d);
       }
-      const pieces = rooftop(p.id, arch?.familyId ?? 'generic_shell', w, d, h, marked(p));
-      for (const r of pieces) {
+      const original = rooftop(p.id, arch?.familyId ?? 'generic_shell', w, d, h, marked(p));
+      const pieces = courts?.has(p) ? courtStairs(original, w, d) : original;
+      for (let i = 0; i < pieces.length; i++) {
+        const r = pieces[i]!;
+        const body = r.part === 'stair' && r !== original[i] ? trimCol : wall;
         const y = h + 0.12 + r.h / 2;
         if (r.part === 'tank') drum(ROOF_TONES.tank, x + r.x, y, z + r.z, r.w / 2, r.h, r.d / 2);
-        else box(r.part === 'vent' ? ROOF_TONES.vent : wall, x + r.x, y, z + r.z, r.w, r.h, r.d);
+        else box(r.part === 'vent' ? ROOF_TONES.vent : body, x + r.x, y, z + r.z, r.w, r.h, r.d);
         if (r.part === 'stair' || r.part === 'lift') box(tile, x + r.x, h + 0.2 + r.h, z + r.z, r.w + 0.24, 0.17, r.d + 0.24);
       }
     } else if (roof === 'lean') {
@@ -195,8 +198,10 @@ export function fabricModel<P extends FabricPlot & { builtUse?: string; sheds?: 
         slope(x, h + rise - drop / 2, z + sign * run / 2, w + 0.72, run, sign * drop, tile);
       }
       if (sheetRoof) {
-        box(recess, x, h + rise, z, w * 0.81, 1.12, 1.34);
-        box('#acb3a7', x, h + rise + 0.61, z, w * 0.86, 0.19, 1.75);
+        if (!crowned?.has(p)) {
+          box(recess, x, h + rise, z, w * 0.81, 1.12, 1.34);
+          box('#acb3a7', x, h + rise + 0.61, z, w * 0.86, 0.19, 1.75);
+        }
       } else {
         box('#504f49', x, h + rise + 0.11, z, w + 0.86, 0.24, 0.34);
       }

@@ -251,13 +251,14 @@ export class Weather implements SurfaceConsumer {
   }
 
   private sendTiles() {
+    if (!this.waiting.size) return;
     const { szRoles, szRoleSize } = this.far;
     if (!szRoles.value) {
       this.sheet = new Uint8Array(SHEET * SHEET);
       szRoles.value = roleTexture(this.sheet, SHEET, SHEET, true);
       szRoles.value.onUpdate = () => { this.uploads.horizon += SHEET * SHEET; };
       szRoleSize.value.set(SHEET, SHEET);
-    } else if (!this.waiting.size) return;
+    }
     for (const { grid, x, z } of this.waiting.values()) {
       // Whole tiles, zeroes included, so nothing is left of the land this slot held before.
       for (let row = 0; row < TEXELS; row++) this.sheet!.set(grid.data.subarray(row * TEXELS, (row + 1) * TEXELS), (z * TEXELS + row) * SHEET + x * TEXELS);

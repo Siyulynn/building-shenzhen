@@ -1,10 +1,12 @@
 # The playable city in 3D
 
-**Current milestone.** [C1 neighbourhood ground](campaign-c1-neighbourhoods.md) and [C2 architecture across zoom](campaign-c2-architecture.md) extend Parts 3 and 5. [B3A weather](campaign-b3a-weather.md) works in parallel through [one shared surface contract](campaign-ground-surfaces.md). See the [delivery sequence](campaign-3d-phase-b.md#delivery-sequence). This plan covers the live campaign in `apps/slice-ui`. The standalone atlas and modern stress viewer keep their own presentation.
+**Joint baseline.** [C1 neighbourhood ground](campaign-c1-neighbourhoods.md) and [C2 architecture across zoom](campaign-c2-architecture.md) extend Parts 3 and 5. [B3A weather](campaign-b3a-weather.md) uses the [same surface decisions](campaign-ground-surfaces.md). The [joint reference](../../../scripts/campaign-3d/joint-baseline.md) precedes [C3 industrial silhouettes](campaign-c3-silhouettes.md) and its [implementation plan](campaign-c3-silhouettes-plan.md). See the [delivery sequence](campaign-3d-phase-b.md#delivery-sequence). This plan covers the live campaign in `apps/slice-ui`. The standalone atlas and modern stress viewer keep their own presentation.
 
 [City building](city-building.md) owns picking, tools, relief and the shared controller. Keep the simulation, save format, order queue and 2D rules unchanged. Keep existing evidence statuses intact. Scenery reads the same campaign state and never consumes simulation randomness.
 
 ## 1. Fixed views and performance
+
+**Camera motion.** Keep the existing drawing buffer scale during navigation. Pan around the grabbed terrain point, preview wheel and UI zoom, then settle after 130 ms of quiet. A drag that rests for 200 ms with the button down fills in the same way. Hovering with a tool or opening a panel redraws only the planning ink and keeps the replacement under way. A new month or a change of light still paints at once. Keep picking tied to the displayed board. During motion, show simplified buildings where the current board omitted detail. Coverage ends at the loaded board. The worker sends layout and door assignments first so model and shadow preparation can overlap terrain painting. Keep the displayed shadow intact until the replacement terrain, wet roles and model are ready. Only the latest matching replacement can publish. Direct jumps and inspection zoom still request an exact frame. See the [drag and release measurements](../../../scripts/campaign-3d/camera-review.md) for remaining pauses and the staged fallback.
 
 **Initial harness.** The [development runner](../../../scripts/campaign-3d/README.md) captures a named baseline and compares candidates through Playwright against local Vite. PNGs, differences and measurements go under ignored `build/campaign-3d/`. Never overwrite a baseline during comparison. Keep the runner, test hooks and profiling out of the production bundle.
 
@@ -150,7 +152,7 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md). B1, B2, B4A and the straight 3.5A pilot are built. The [Bike NYC review](campaign-3d-bike-nyc-review.md) led to the inspection tour and optional ambient comparisons. Leave extra ambient shading off.
 
-The [Phase B and C roadmap](campaign-3d-phase-b.md#parallel-delivery) owns current ordering and the parallel split. The original numbers below identify subjects. C1 and C2 are next, B3A starts alongside them and B5A is a feasibility audit. C3 follows. Chapter 4 owns the next decision on true redevelopment and ages.
+The [Phase B and C roadmap](campaign-3d-phase-b.md#parallel-delivery) owns current ordering and the parallel split. The original numbers below identify subjects. C1, C2 and B3A are integrated. C3 starts with Shangbu and B5A remains a separate feasibility audit. Chapter 4 owns the next decision on true redevelopment and ages.
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.

@@ -163,7 +163,17 @@ export class Horizon {
   private canvas: HTMLCanvasElement | undefined;
   private land = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial());
   private city = new T.Mesh(new T.BufferGeometry(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 }));
+  // Only slots painted before the first Rain can lack role bytes.
+  private missing?: Set<string>;
+  private firstWetLook = false;
   private painted = new Map<string, XY>();
+  private atlasDirty = false;
+
+  private publishAtlas() {
+    if (!this.atlasDirty) return;
+    this.land.material.map!.needsUpdate = true;
+    this.atlasDirty = false;
+  }
   private masses = new Map<number, Mass[]>();
   private crowns = new Map<number, Crown[]>();
   private named = new Map<string, LiveCity['landmarks'][number]>();
@@ -176,6 +186,9 @@ export class Horizon {
     surfaces?.horizon(this.land);
     for (const m of [this.land, this.city]) { m.frustumCulled = false; m.receiveShadow = true; this.group.add(m); }
   }
+
+  /** The pan preview reuses these wall shaders. The horizon owns the material. */
+  get wallMaterial() { return this.city.material; }
 
   get triangles() {
     return (this.land.geometry.getIndex()?.count ?? 0) / 3 + (this.city.geometry.getAttribute('position')?.count ?? 0) / 3;
@@ -197,8 +210,14 @@ export class Horizon {
    */
   look(scene: Scene, centre: XY, halfWidth: number, halfHeight: number) {
     const span: XY = [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100], key = `${centre},${span}`;
-    if (this.state === scene.state && this.key === key) return;
+    const firstWetLook = this.firstWetLook;
+    this.firstWetLook = false;
+    if (this.state === scene.state && this.key === key) {
+      if (firstWetLook) this.fill(scene, beyond(centre, span));
+      return;
+    }
     if (this.state !== scene.state) {
+      this.missing = undefined;
       this.surfaces?.resetHorizon();
       this.painted.clear(); this.masses.clear(); this.crowns.clear(); this.named.clear();
       this.state = scene.state;
@@ -206,6 +225,7 @@ export class Horizon {
     this.key = key;
     const cells = beyond(centre, span);
     this.fill(scene, cells);
+    this.publishAtlas();
     const used = this.shape(centre, cells);
     const near = (c: number) => onBoard(centre, c % W, Math.floor(c / W));
     const inside = cells.filter(([x, z]) => x >= 0 && z >= 0 && x < W && z < H).map(([x, z]) => z * W + x), seen = new Set(inside);
@@ -214,16 +234,47 @@ export class Horizon {
     stand(inside, this.masses, this.crowns, named, HORIZON_BUDGET - used, powerGlow(scene.state, this.slice)).finish(this.city);
   }
 
+  /** Only touch unused atlas slots while the outgoing board can still be drawn.
+   * A colliding slot must wait for look() to change the cutout with the board. */
+  *prime(scene: Scene, centre: XY, halfWidth: number, halfHeight: number, renderer: T.WebGLRenderer) {
+    if (scene.state !== this.state) return;
+    const cells = beyond(centre, [Math.ceil(halfWidth / 100) * 100, Math.ceil(halfHeight / 100) * 100]);
+    const vacant = new Map<string, XY>();
+    for (const [x, z] of cells) {
+      const tile: XY = [Math.floor(x / TILE), Math.floor(z / TILE)];
+      const slot = `${slotOf(tile[0])},${slotOf(tile[1])}`;
+      if (!this.painted.has(slot)) vacant.set(slot, tile);
+    }
+    if (!vacant.size && !this.atlasDirty) return;
+    if (vacant.size) for (const painted of this.bakeSteps(scene, vacant)) {
+      // Chrome otherwise defers the entire atlas raster until the next GPU
+      // upload. Flush only completed new tiles, never initial loads or replays.
+      if (painted === true) this.canvas!.getContext('2d')!.getImageData(0, 0, 1, 1);
+      yield;
+    }
+    this.publishAtlas();
+    renderer.initTexture(this.land.material.map!);
+  }
+
   /** Paint the tiles that have come into the picture, and work out what stands on them. */
   private fill(scene: Scene, cells: readonly XY[]) {
-    const wanted = new Map<string, XY>();
+    const wanted = new Map<string, XY>(), replay = this.missing && new Map<string, XY>();
     for (const [x, z] of cells) {
       const t: XY = [Math.floor(x / TILE), Math.floor(z / TILE)], slot = `${slotOf(t[0])},${slotOf(t[1])}`;
       const old = this.painted.get(slot);
       if (!old || old[0] !== t[0] || old[1] !== t[1]) wanted.set(slot, t);
+      else if (this.missing?.has(slot)) replay?.set(slot, t);
     }
-    if (!wanted.size) return;
-    this.bake(scene, wanted);
+    if (wanted.size) this.bake(scene, wanted);
+    if (replay?.size && this.surfaces) {
+      const consumer = this.surfaces;
+      this.bake(scene, replay, (grid, x, z) => consumer.tile(grid, x, z));
+    }
+    if (this.missing) {
+      for (const slot of wanted.keys()) this.missing.delete(slot);
+      if (replay) for (const slot of replay.keys()) this.missing.delete(slot);
+      if (!this.missing.size) this.missing = undefined;
+    }
   }
 
   /** Rebuild resident roles without touching colour, caches, meshes or GPU resources. */
@@ -232,21 +283,38 @@ export class Horizon {
     this.bake(scene, this.painted, tile);
   }
 
+  /** The next visible look replays just the required slots. Hidden slots wait for a pan. */
+  attachSurfaces(surfaces: SurfaceConsumer) {
+    this.surfaces = surfaces;
+    surfaces.horizon(this.land);
+    if (this.painted.size) {
+      this.missing = new Set(this.painted.keys());
+      this.firstWetLook = true;
+    }
+  }
+
   private bake(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
+    const steps = this.bakeSteps(scene, wanted, replay);
+    while (!steps.next().done) { /* Direct look or replay. */ }
+  }
+
+  private *bakeSteps(scene: Scene, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
     const squares = new Set<number>();
     for (const [a, b] of wanted.values()) for (let z = Math.max(0, b * TILE); z < Math.min(H, (b + 1) * TILE); z++)
       for (let x = Math.max(0, a * TILE); x < Math.min(W, (a + 1) * TILE); x++) squares.add(z * W + x);
     const city = deriveLiveCity(scene, this.slice, [0, 0], [...squares].sort((a, b) => a - b));
+    yield;
     if (!replay) {
       for (const [c, m] of massesOf(scene, this.slice, city)) this.masses.set(c, m);
       for (const [c, t] of crownsOf(scene, this.slice, city)) this.crowns.set(c, t);
       for (const l of city.landmarks) this.named.set(l.id, l);
     }
     prepareLoadingTiles(scene, this.slice, city);
-    this.paint(scene, city, wanted, replay);
+    yield;
+    yield* this.paint(scene, city, wanted, replay);
   }
 
-  private paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
+  private *paint(scene: Scene, city: LiveCity, wanted: ReadonlyMap<string, XY>, replay?: SurfaceConsumer['tile']) {
     if (!replay && !this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.width = this.canvas.height = SLOTS * tilePixels;
@@ -371,8 +439,11 @@ export class Horizon {
       ctx.restore();
       if (grid) this.surfaces?.tile(grid, slotOf(t[0]), slotOf(t[1]));
       this.painted.set(slot, t);
+      // An interrupted prime has only painted unreferenced slots. Keep the
+      // outgoing texture resident until a completed prime or a new cut needs it.
+      this.atlasDirty = true;
+      yield true;
     }
-    if (ctx) this.land.material.map!.needsUpdate = true;
   }
 
   /** The ground mesh. Returns the triangles it takes. */
@@ -413,5 +484,95 @@ export class Horizon {
     this.group.removeFromParent();
     this.land.material.map?.dispose();
     for (const m of [this.land, this.city]) { m.geometry.dispose(); m.material.dispose(); }
+  }
+}
+
+const BACKDROP_HALF = 7200; // ±7.2 km around focus (covers fast pans & wide zoom-outs)
+const BACKDROP_STEP = 400;  // 36 × 36 quads (~2,592 triangles, builds in ~1 ms)
+const BACKDROP_DROP = 6;    // let the finer relief draw over it
+const COVER_HEX: Record<string, string> = {
+  water: '#3d7c8a', pond: '#559179', tidal_flat: '#838f6c', hill: '#5d804c',
+  upland: '#829654', lowland_farm: '#96a85c', village: '#9f9968',
+  town: '#b09e70', transport_yard: '#958870',
+};
+
+/**
+ * Coarse relief apron shown only while navigating or settling so fast pans and
+ * rapid zoom-outs never expose a jagged stair-stepped void against the cream background.
+ * Hidden at rest (0 draw calls, 0 triangles on static views).
+ */
+export class NavigationBackdrop {
+  readonly mesh: T.Mesh;
+  private centre: XY | undefined;
+  private state: Scene['state'] | undefined;
+
+  constructor(private slice: Slice) {
+    const material = new T.MeshBasicMaterial({ vertexColors: true, fog: true, depthWrite: false });
+    this.mesh = new T.Mesh(new T.BufferGeometry(), material);
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = -1;
+  }
+
+  /** Rebuild only when the camera moves > 20 cells from the last backdrop centre or state changes. */
+  ensure(scene: Scene, centre: XY) {
+    if (this.state === scene.state && this.centre &&
+      Math.abs(this.centre[0] - centre[0]) <= 20 && Math.abs(this.centre[1] - centre[1]) <= 20) return;
+    this.state = scene.state;
+    this.centre = [centre[0], centre[1]];
+    const cx = centre[0] * size, cz = centre[1] * size;
+    const cols = Math.round((BACKDROP_HALF * 2) / BACKDROP_STEP);
+    const verts = cols + 1;
+    const positions = new Float32Array(verts * verts * 3);
+    const colors = new Float32Array(verts * verts * 3);
+    const indices: number[] = [];
+    const cover = this.slice.tick.landcover;
+    const tint = new T.Color();
+    const sunDirX = -2300 / 2835, sunDirY = 1640 / 2835, sunDirZ = -240 / 2835;
+
+    for (let j = 0; j < verts; j++) {
+      const z = cz - BACKDROP_HALF + j * BACKDROP_STEP;
+      const row = Math.round(z / size);
+      for (let i = 0; i < verts; i++) {
+        const x = cx - BACKDROP_HALF + i * BACKDROP_STEP;
+        const col = Math.round(x / size);
+        const y = surface(x, z);
+        const k = (j * verts + i) * 3;
+        positions[k] = x;
+        positions[k + 1] = y - BACKDROP_DROP;
+        positions[k + 2] = z;
+
+        const cls = cover && col >= 0 && row >= 0 && col < W && row < H
+          ? landCoverAt(cover, row * W + col) : undefined;
+        tint.set(cls && COVER_HEX[cls] ? COVER_HEX[cls]! : wild(x, z));
+        // Subtle directional slope shade to match lit terrain without paying for PBR/shadows.
+        const d = 80;
+        const nx = surface(x - d, z) - surface(x + d, z), ny = 2 * d, nz = surface(x, z - d) - surface(x, z + d);
+        const len = Math.hypot(nx, ny, nz) || 1;
+        const ndotl = Math.max(0, (nx * sunDirX + ny * sunDirY + nz * sunDirZ) / len);
+        tint.multiplyScalar(.76 + .32 * ndotl);
+        colors[k] = tint.r;
+        colors[k + 1] = tint.g;
+        colors[k + 2] = tint.b;
+      }
+    }
+    for (let j = 0; j < cols; j++) {
+      for (let i = 0; i < cols; i++) {
+        const a = j * verts + i, b = a + 1, c = a + verts, d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(positions, 3));
+    g.setAttribute('color', new T.BufferAttribute(colors, 3));
+    g.setIndex(indices);
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = g;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as T.Material).dispose();
   }
 }

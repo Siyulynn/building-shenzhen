@@ -1,11 +1,18 @@
 import type { OrthographicCamera } from 'three';
 import type { Pair } from '@sz/spatial';
 import { flat, type Height } from './campaign-relief.js';
-import type { LivePlot } from './live-city.js';
+import type { LiveCity, LivePlot } from './live-city.js';
 
 // Camera-space metres, not a world-axis bounding box around the rotated viewport.
 // The fixed view basis means only the translation and half-spans change on pan/zoom.
 const pan = 40, caster = 64; // projection of roofs/stacks or their raking shadows
+
+// Both the detailed model and the complementary pan preview must use the
+// same cut. A tall shaft can be in view with its footprint off screen.
+export const plotRadius = (p: LivePlot) =>
+  Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0);
+export const landmarkRadius = (l: LiveCity['landmarks'][number]) =>
+  l.kit.startsWith('luohu-') ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67;
 
 export class CampaignLod {
   private readonly m;

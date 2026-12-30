@@ -9,7 +9,7 @@ import { drawReview } from './scene.js';
 import { powerView, USE_COLOR } from './views.js';
 import type { LiveCity, LivePlot } from './live-city.js';
 import { eye, behindRidge, LATTICE, surface } from './campaign-relief.js';
-import type { CampaignLod } from './campaign-lod.js';
+import { landmarkRadius, plotRadius, type CampaignLod } from './campaign-lod.js';
 import { noise } from './campaign-ground.js';
 import { transport } from './campaign-streets.js';
 import { spareLand } from './spare-land.js';
@@ -18,14 +18,15 @@ import { corners, turn, type LandmarkSite } from './landmark-sites.js';
 import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
 import { Trees } from './campaign-trees.js';
 import { frontageLayout } from './campaign-aprons.js';
-import { mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
+import { architectureReservations, hasIndustrialGables, mixedDoors, resolvePlotArchitecture, type ResolvedArchitecture } from './campaign-architecture.js';
+import { hallCrown, type HallCrown } from './campaign-industrial-form.js';
 import { marketFronts } from './campaign-market.js';
 import { landmarkClearance } from './campaign-solids.js';
 import { partGlow, powerGlow, type Shade } from './campaign-night.js';
 import { AmbientBounds, collectOccluders, VectorAmbientIndex, type AmbientMode } from './campaign-ambient.js';
 import type { Lamp } from './campaign-lamps.js';
 import { InstanceWalls, WallBatch } from './campaign-walls.js';
-import { pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
+import { courtStairs, eligibleCourt, luohuCap, pouredFloors, ROOF_TONES, rooftop, SITE } from './campaign-rooftops.js';
 import { placeDirectory } from './places.js';
 import { houseModel } from './campaign-houses.js';
 import { fabricLayout } from './pilot/fabric.js';
@@ -82,18 +83,61 @@ function plinth(kit: Kit, x: number, z: number, w: number, d: number, yaw: numbe
 /** Pieces smaller than this many pixels are left off the roof. */
 const ROOF_PX = 3.5;
 function roofPieces(kit: Kit, arch: ResolvedArchitecture, id: string, x: number, z: number, w: number, d: number, yaw: number,
-  top: number, scale: number, marked: boolean) {
+  top: number, scale: number, marked: boolean, court = false) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  for (const r of rooftop(id, arch.familyId, w, d, top, marked)) {
-    if (Math.max(r.w, r.d) * scale < ROOF_PX) continue;
-    const color = r.part === 'tank' || r.part === 'vent' ? ROOF_TONES[r.part] : arch.wall;
+  const original = rooftop(id, arch.familyId, w, d, top, marked);
+  const pieces = court ? courtStairs(original, w, d) : original;
+  for (let i = 0; i < pieces.length; i++) {
+    // Preserve the existing visibility threshold when widening a stair head.
+    const before = original[i]!, r = pieces[i]!;
+    if (Math.max(before.w, before.d) * scale < ROOF_PX) continue;
+    const color = r.part === 'tank' || r.part === 'vent' ? ROOF_TONES[r.part]
+      : r.part === 'stair' && r !== before ? arch.trim : arch.wall;
     kit.box(color, x + c * r.x - s * r.z, top + .3 + r.h / 2, z + s * r.x + c * r.z, r.w, r.h, r.d, -yaw);
+  }
+}
+
+// Keep the same projection on the seated Kit across all live detail bands.
+// The far shell merges the recess into the sheet, replacing its old single box.
+function drawHallCrown(kit: Kit, p: LivePlot, crown: HallCrown, far: boolean) {
+  const { runs, halfDepth, capThickness, recessHeight } = crown;
+  const thickness = far ? capThickness + recessHeight : capThickness;
+  const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const v = p.depth * layout.z, top = p.height + crown.top;
+  for (const [left, right] of runs) {
+    const u = p.width * layout.x + (left + right) / 2;
+    const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
+    // A 12 cm lip shades the unlit recess. Only the upper sheet receives rain.
+    if (!far) kit.box('#434d4e', x, top - capThickness - recessHeight / 2, z, right - left - .24, recessHeight, 2 * halfDepth - .24, -p.yaw);
+    kit.box('#818883', x, top - thickness / 2, z, right - left, thickness, 2 * halfDepth, -p.yaw, SurfaceRole.Roof);
+  }
+}
+
+// Physical windows project 4.5 cm or more. Keep the bay finish behind them
+// and the doors, using the non-shadow-casting opening batch.
+function stairStrips(openings: Facades, p: LivePlot, arch: ResolvedArchitecture, level: number) {
+  if (!arch.stairBay) return;
+  const shape = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
+  const w = p.width * shape.w, bays = Math.max(2, Math.round(w / arch.bayM));
+  const tint = openings.tint.set(arch.wall).multiplyScalar(.60);
+  for (let j = 0; j < bays; j += arch.stairBay) {
+    const bx = p.width * shape.x + shape.side * w * ((j + .5) / bays - .5);
+    for (const sign of [-1, 1]) {
+      const base = openings.positions.length / 3;
+      const z = p.depth * shape.z + sign * (p.depth * shape.d / 2 + .02);
+      for (const i of [0, 1, 2, 3]) {
+        const x = bx + sign * (i === 0 || i === 3 ? -.37 : .37) * w / bays;
+        openings.positions.push(p.centre[0] + c * x - s * z, level + (i < 2 ? .49 : p.height - .2), p.centre[1] + s * x + c * z);
+        openings.colors.push(tint.r, tint.g, tint.b);
+      }
+      openings.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
   }
 }
 
 function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: WallBatch | undefined, p: LivePlot,
   arch: ResolvedArchitecture, level: number, far: boolean, scale: number, hasDoor: boolean, marked: boolean, glow: number,
-  useVectorAo: boolean) {
+  useVectorAo: boolean, crowned: boolean, court: boolean, baysEnabled: boolean) {
   const layout = fabricLayout(p.id), c = Math.cos(p.yaw), s = Math.sin(p.yaw);
   const u = p.width * layout.x, v = p.depth * layout.z;
   const x = p.centre[0] + c * u - s * v, z = p.centre[1] + s * u + c * v;
@@ -118,7 +162,9 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       bayM: arch.bayM, floorM: arch.floorM,
       winWidthRatio: arch.winWidthRatio, winHeightRatio: arch.winHeightRatio,
       bandMode: arch.bandMode, podiumBandM: arch.podiumBandM,
-      stairBay: arch.stairBay, seed: arch.seed, glow,
+      stairBay: arch.stairBay, stairSide: baysEnabled ? layout.side : undefined, seed: arch.seed,
+      solidEnds: hasIndustrialGables(arch, p),
+      glow,
     }, useVectorAo ? `p:${p.id}` : undefined);
   } else {
     kit.wall(arch.wall, x, h / 2, z, w, h, d, -p.yaw);
@@ -140,7 +186,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       kit.box(tile, x, h + .2, z, w + .6, .5, d + .6, -p.yaw, SurfaceRole.Roof);
       if (arch.parapetBreak) kit.box(arch.trim, x, h + .52, z, w + .78, .22, d + .78, -p.yaw, SurfaceRole.Roof);
     }
-    roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked);
+    roofPieces(kit, arch, p.id, x, z, w, d, p.yaw, h, scale, marked, court);
   } else {
     const a = w / 2 + .36, b = d / 2 + .35, lean = p.roof === 'lean';
     const ridge = lean ? -b : 0;
@@ -152,7 +198,7 @@ function silhouette(kit: Kit, faces: Facades, openings: Facades, wallBatch: Wall
       const end = sign * w / 2;
       face(faces, arch.wall, end, h, sign * b, end, h, -sign * b, end, top, ridge);
     }
-    if (p.roof === 'monitor') kit.box(arch.glazing, x, top + .35, z, w * .82, 1.2, 1.5, -p.yaw);
+    if (p.roof === 'monitor' && !crowned) kit.box(arch.glazing, x, top + .35, z, w * .82, 1.2, 1.5, -p.yaw);
   }
   if (!shaded) {
     const frontSign = -s * eye[0] + c * eye[2] > 0 ? 1 : -1;
@@ -253,7 +299,7 @@ export const paint = ['#d8cdb8', '#c9b8a2', '#cfd0c6', '#dccfb4', '#bfb9ad', '#d
 export const tiled = ['#e3dccd', '#d9c9c0', '#cfd6d2', '#e6d9bf', '#c9bdb0', '#dcd3c9'];
 /** A dense cell's building: a block, or a podium and its tower. The fixed camera sees two faces of each. */
 function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: LivePlot, arch: ResolvedArchitecture, level: number, scale: number, marked: boolean, glow: number,
-  useVectorAo: boolean) {
+  useVectorAo: boolean, cap: ReturnType<typeof luohuCap>) {
   const c = Math.cos(p.yaw), s = Math.sin(p.yaw), [x, z] = p.centre;
   const shaft = (w: number, d: number, from: number, to: number, wall: string, ink: string, strips: number,
     upright: boolean, podiumBandM: number, stairBay: number, bandMode: ResolvedArchitecture['bandMode'], parapet: boolean) => {
@@ -267,7 +313,9 @@ function tall(kit: Kit, faces: Facades, wallBatch: WallBatch | undefined, p: Liv
     } else {
       kit.box(wall, x, (from + to) / 2, z, w, to - from, d, -p.yaw);
     }
-    kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw, SurfaceRole.Roof);
+    if (cap) {
+      for (const part of cap) kit.box(part.color, x, to + part.y, z, part.w, part.h, part.d, -p.yaw, SurfaceRole.Roof);
+    } else kit.box(arch.roof, x, to + (parapet ? .38 : .3), z, w + (parapet ? 1.15 : .8), parapet ? .88 : .7, d + (parapet ? 1.15 : .8), -p.yaw, SurfaceRole.Roof);
     if (wallBatch) return;
     const tint = faces.tint.set(ink);
     // Along each face: its outward normal, its half length and its distance from the middle.
@@ -524,8 +572,8 @@ function landmarks(kit: Kit, sites: LandmarkSite[], lod: CampaignLod) {
   for (const l of sites) {
     // The railway batch seats the truss and its rails on the same grade as the trains.
     if (l.kit === 'luohu-rail-bridge') continue;
-    const [x, z] = l.centre, bridge = l.kit.startsWith('luohu-');
-    if (!lod.includes(l.centre, bridge ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67)) continue;
+    const [x, z] = l.centre;
+    if (!lod.includes(l.centre, landmarkRadius(l))) continue;
     if (l.size) {
       const turned = Math.abs(Math.sin(l.yaw)) > .5;
       plinth(kit, x, z, turned ? l.size.depth : l.size.width, turned ? l.size.width : l.size.depth, 0);
@@ -542,11 +590,22 @@ const stationNow = (city: LiveCity) => {
   return kind === undefined ? 'old' : kind.includes('-works') ? 'works' : 'open';
 };
 
-export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair, emitSurfaceRoles = false) {
+/** Initial loads and direct jumps consume the same sequence in one pass. */
+export function cityModel(...args: Parameters<typeof cityModelSteps>) {
+  const steps = cityModelSteps(...args);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** Keep the whole group private until return. Yield between CPU batches so an
+ * interrupted pan can drop the draft before any of it reaches the renderer. */
+export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: CampaignLod, rail: RailScene, useWallShader = true, ambientMode: AmbientMode = 'none', ambientFocus?: Pair, emitSurfaceRoles = false, preparedLayout?: ReturnType<typeof frontageLayout>): Generator<void, T.Group> {
   const model = new T.Group(), kit = new Kit(surface, emitSurfaceRoles), lit = powerGlow(sc.state, slice), lamps: Lamp[] = [];
   model.userData.lamps = lamps;                         // the evening view lights the ground under these
   const cells = new Set(city.cells.filter(cell => lod.includes(centre(sc, cell), size / Math.SQRT2)));
-  const layout = frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
+  const layout = preparedLayout ?? frontageLayout(sc, slice, city), market = marketFronts(sc, slice, city);
+  yield;
   const clearance = landmarkClearance(city.landmarks, placeDirectory(sc.state, slice));
   // Keep only the handful of non-fabric footprints whose placement is known here.
   const walls: Shade[] = [...clearance.walls];
@@ -558,6 +617,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     ...layout.benches.map(p => corners([-1.5, -.4, 1.5, .4], 0, p)),
     ...layout.yardDetails.map(({ centre, kind }) => corners(kind === 'wall' ? [-6, -.25, 6, .25] : [-2, -1.2, 2, 1.2], 0, centre)),
   ], layout.shadeTrees);
+  yield;
   if (lod.band !== 'far') for (const { centre, kind } of layout.yardDetails) {
     if (!lod.includes(centre, kind === 'wall' ? 7 : 3)) continue;
     const [x, z] = centre, variation = noise(x, z);
@@ -620,10 +680,13 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
       if (lod.band === 'near') kit.wall('#a34230', u, 1.65, z, .89, .32, .89);
     }
   }
+  yield;
   const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale, lamps);
+  yield;
   for (const w of sc.state.cellWorks) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied, walls);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
+  yield;
   for (const e of city.entrances) if (lod.includes(e.centre, 60)) entrance(kit, trees, e, city);
   landmarks(kit, city.landmarks, lod);
   for (const l of city.landmarks) if (l.clearsSquares) for (const cell of l.cells) occupied.add(cell);
@@ -716,10 +779,12 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     }
   }
   kit.sit(null);
+  yield;
   // Nothing grows in the packed market. Its neighbours keep trees between their houses.
   for (const h of city.houses) if (h.market) occupied.add(h.cell);
   trees.plant(slice, sc.state.grid, cells, occupied, [...city.plots,
     ...city.houses.filter(h => !h.market).map(h => ({ ...h, id: `site:${h.id}` }))]);
+  yield;
   // Plant the four green corners. The centre and its entrance walks stay open.
   for (const cell of new Set(city.plots.filter(p => p.court && p.stage !== 'yard' && p.stage !== 'frame').map(p => p.cell))) {
     const [x, z] = centre(sc, cell);
@@ -731,7 +796,7 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
     }
   }
   const shopDoors = mixedDoors(layout.doors);
-  const plots = city.plots.filter(p => lod.includes(p.centre, Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0)));
+  const plots = city.plots.filter(p => lod.includes(p.centre, plotRadius(p)));
   const near = lod.detailed(plots.filter(p => !p.form));
   windowLight(sc, slice, plots, kit);
   const useVectorAo = lod.band !== 'far' && (ambientMode === 'vector' || ambientMode === 'selective');
@@ -742,25 +807,53 @@ export function cityModel(sc: Scene, slice: Slice, city: LiveCity, lod: Campaign
   const styles = new Map<LivePlot, ResolvedArchitecture>();
   const far = lod.band === 'far', nearBand = lod.band === 'near';
   const hosts = new Set(sc.structures.filter(s => s.hosted && s.built).map(s => s.cell));
-  for (const p of plots) {
+  const hallCrowns = true;
+  const courtTrial = false;
+  const courtBays = true;
+  const luohuCaps = true;
+  const excluded = architectureReservations(sc, city, plots, p => (hallCrowns && p.sheds) || ((courtTrial || courtBays) && p.court)
+    || (luohuCaps && !far && p.form === 'block'));
+  const crowned = hallCrowns && excluded && near.size ? new Set<LivePlot>() : undefined;
+  const courts = courtTrial && excluded && near.size ? new Set<LivePlot>() : undefined;
+  for (const [index, p] of plots.entries()) {
+    if (index % 32 === 0) yield;
     const level = plinth(kit, ...p.centre, p.width, p.depth, p.yaw, far ? 1.8 : .5);
-    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p));
+    const arch = resolvePlotArchitecture(p, playableAreaOf(sc.state, p.cell), shopDoors.has(p), excluded);
     levels.set(p, level);
     styles.set(p, arch);
+    const eligible = (courtTrial || courtBays) && !!p.court && !!excluded && eligibleCourt(p, arch, excluded.has(p.cell) || shopDoors.has(p));
+    const court = courtTrial && eligible, baysEnabled = courtBays && eligible;
+    if (court && near.has(p)) courts?.add(p);
+    if (baysEnabled && (near.has(p) || !wallBatch)) stairStrips(openings, p, arch, level);
+    const crown = hallCrowns && p.sheds && excluded && hallCrown(p, arch, excluded.has(p.cell) || shopDoors.has(p));
+    if (crown) {
+      drawHallCrown(kit, p, crown, far);
+      if (near.has(p)) crowned?.add(p);
+    }
     const door = !far && layout.doors.has(p);
-    if (p.form) tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo);
-    else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo);
+    if (p.form) {
+      const cap = luohuCaps && !far && excluded ? luohuCap(p, arch, excluded.has(p.cell) || shopDoors.has(p)) : undefined;
+      tall(kit, openings, wallBatch, p, arch, level, lod.scale, hosts.has(p.cell), lit(...p.centre), useVectorAo, cap);
+    } else if (!near.has(p)) silhouette(kit, faces, openings, wallBatch, p, arch, level, far, lod.scale, door, hosts.has(p.cell), lit(...p.centre), useVectorAo, !!crown, court, baysEnabled);
     if (door) streetDoor(kit, faces, openings, p, arch, level, near.has(p), nearBand);
   }
   clinicSigns(kit, sc, plots, levels);
   kit.sit(null);
+  yield;
   const facadeMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   const shafts = wallBatch?.finish(model, true, useVectorAo);
   faces.finish(model, facadeMat, true);
   openings.finish(model, facadeMat, false);
+  yield;
   const houses = houseModel(city.houses, lod, market.shops, cell => playableAreaOf(sc.state, cell), lit, instances);
-  model.add(kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z))), railModel(sc, rail, lod, stationNow(city), walls),
-    fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances), trees.finish(), houses);
+  yield;
+  const buildings = kit.finish(undefined, (color, x, z) => partGlow(color, lit(x, z)));
+  yield;
+  const tracks = railModel(sc, rail, lod, stationNow(city), walls);
+  yield;
+  const fabric = fabricModel([...near], p => levels.get(p)!, layout.doors, p => styles.get(p), p => hosts.has(p.cell), lit, instances, crowned, courts);
+  yield;
+  model.add(buildings, tracks, fabric, trees.finish(), houses);
   // Time the spatial index, queries and attribute packing together, outside ordinary geometry construction.
   if (instances) {
     const start = performance.now();
