@@ -1,14 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { runsOfCells, type CellWork, type GameState } from '@sz/sim-core';
-import { ground } from '../src/campaign-ground.js';
+import { ground, noise } from '../src/campaign-ground.js';
 import { createSurfaceGrid, surfaceWriter, SurfaceRole } from '../src/campaign-surfaces.js';
 import { deriveLiveCity } from '../src/live-city.js';
 import { loadSlice } from '../src/load.js';
 import type { Scene } from '../src/map.js';
+import { neighborhoodLife } from '../src/neighborhood-life.js';
 import { oldHouses, villageClearance } from '../src/old-town.js';
 import { sessionFromSave } from '../src/saves.js';
 import { sceneOf } from '../src/scene.js';
+import { poseOf } from '../src/street-life.js';
 
 const slice = loadSlice();
 const session = sessionFromSave(slice, readFileSync(
@@ -93,4 +95,26 @@ it('keeps the separate Dongmen market clearance rule on zoning alone', () => {
   const zoned = scene({ zones: [zone] });
   expect(villageClearance(zoned).has(market.cell)).toBe(false);
   expect(oldHouses(zoned, slice).some(h => h.id === market.id)).toBe(false);
+});
+
+it('keeps people on the village lanes that still stand, and off a cell once work starts there', () => {
+  const walkers = (sc: Scene) => {
+    const life = neighborhoodLife(sc, slice, deriveLiveCity(sc, slice, [394, 372]), noise);
+    // Lanes meet at the edge of a cell, so count people from 2 m inside it.
+    const on = (cell: number) => life.figures.filter(f => [0, 9, 25].some(t => {
+      const p = poseOf(life, f, t);
+      return Math.abs(p.x - cell % width * 100) < 48 && Math.abs(p.z - Math.floor(cell / width) * 100) < 48;
+    })).length;
+    return { north: on(north), south: on(south) };
+  };
+  const idle = walkers(scene());
+  expect(idle.north).toBeGreaterThan(0);
+  expect(idle.south).toBeGreaterThan(0);
+  expect(walkers(works(work(north, 0), work(south, 0)))).toEqual(idle);
+  const northern = walkers(works(work(north, 1), work(south, 0)));
+  expect(northern.north).toBe(0);
+  expect(northern.south).toBeGreaterThan(0);
+  const southern = walkers(works(work(north, 0), work(south, 1)));
+  expect(southern.south).toBe(0);
+  expect(southern.north).toBeGreaterThan(0);
 });

@@ -18,6 +18,7 @@ import { TerrainBaker } from './campaign-terrain-baker.js';
 import { boardMesh, noise, replayGround, terrain, terrainSteps } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
+import { combineStreetLife, neighborhoodLife, neighborhoodLifeSteps } from './neighborhood-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import type { Lamp } from './campaign-lamps.js';
@@ -269,7 +270,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
 
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
-    land: T.Group; ambientWalls?: string } | undefined;
+    land: T.Group; ambientWalls?: string; localLife?: StreetLife } | undefined;
   let visible: { lod: CampaignLod; model: T.Group } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
@@ -379,6 +380,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       ? yield* cityModelSteps(sc, slice, city, target, rail, true, ambientMode, focus, true, early?.layout)
       : undefined;
     if (model) yield;
+    // Walkers between the buildings belong to the board, so only a new one needs them worked out.
+    const localLife = shift ? yield* neighborhoodLifeSteps(sc, slice, city, noise) : undefined;
+    if (localLife) yield;
     const shadow = model && prepareShadow(model, from);
     if (shadow) yield;
     const around = moving ? yield* previewBuildings(sc, city, target, powerGlow(sc.state, slice)) : undefined;
@@ -410,7 +414,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     }
     stagedTexture = undefined;
     stagedModel = undefined;
-    return { centre, lod: target, city, land, publish, model, shadow, around };
+    return { centre, lod: target, city, land, publish, model, shadow, around, localLife };
   }
   let stagedTexture: T.Texture | undefined;
   let settling = false, draft: ReturnType<typeof prepare> | undefined;
@@ -565,7 +569,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         prepared?.publish?.();
         const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));
         horizon.surround(at);
-        board = { state: scene.state, centre: at, cells: new Set(city.cells), city, land };
+        board = { state: scene.state, centre: at, cells: new Set(city.cells), city, land, localLife: prepared?.localLife };
         if (!patchAmbient) night.dress(land);
         world.add(land);
         dirty = true;
@@ -637,7 +641,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
           fitShadow(sun, view);
           renderer.shadowMap.needsUpdate = true;
         }
-        crowd.look(life.of, scene.bridges, board.cells, lod,
+        board.localLife ??= neighborhoodLife(scene, slice, board.city, noise);
+        crowd.look(combineStreetLife(life.of, board.localLife), scene.bridges, board.cells, lod,
           landmarkClearance(board.city.landmarks, placeDirectory(scene.state, slice)).blocked);
         trains.look(life.rail, lod);
       }
