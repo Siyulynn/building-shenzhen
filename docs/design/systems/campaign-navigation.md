@@ -53,6 +53,14 @@ The existing coarse backdrop, resident building preview and exact board have dif
 
 Every temporary object has a lifetime and a single owner. Motion can end without a model rebuild. Hide previews on that path too. Dispose abandoned buffers once, retain shared resources, and test direction changes, held drags, lighting changes and new months while work is pending.
 
+### P1 ground cache
+
+After a detailed frame, prepare one 14.4 km square for the current simulation state and rounded camera centre. The map uses one current colour sample per cell, relief colours on unrecorded land, a representative field colour below translucent tones and the traced river. It has 20 m texels on the existing 400 m relief mesh. This is a temporary colour layer only. Surface roles, weather replay, water picks, simulation, saves and the native drawing buffer remain unchanged.
+
+- Slice preparation across stationary animation callbacks. Stop on input, deactivation, state replacement or disposal. Prepare the texture and lighting program before publication. Do not request another scene draw just to publish it.
+- While moving, reuse the prepared map while both height extremes of the projected view fit. After moving more than 20 cells, refresh at the next detailed stop. Use the original coarse relief on a miss or failed upload. The detailed board and its horizon own the final frame.
+- Compare Day, Evening and Rain, a cold zoom, hill and coast controls, long steering and repeated warm returns with the railway pilot. See the [P1 measurements](../../../scripts/campaign-3d/navigation-p1.md). The rail switch remains independent.
+
 ## P2 · Bound horizon work
 
 Measure terrain lookup, tile painting, forced readbacks, publication, upload, shape generation and distant mass assembly individually. Bound work **within** the largest generator steps. Preserve the current 8 × 8-cell atlas addressing, matching dry and wet tiles and the old cut until the new view can publish. Fill free slots first. A colliding slot must not overwrite pixels still used by the displayed view.

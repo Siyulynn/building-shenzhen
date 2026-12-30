@@ -11,9 +11,10 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWPORT = dict(width=1440, height=900)
-RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy}) => {
+RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light, coldZoom, repeatZoom}) => {
   const {fixtures} = await import(path);
   const {createLiveView} = await import('/src/campaign-three.ts');
+  const {daylightFor} = await import('/src/campaign-daylight.ts');
   const {slice, cases} = await fixtures();
   const {scene, focus} = cases.find(f => f.name === fixture);
   const samples = [], frames = [], phases = {}, images = {}, canvas = document.querySelector('canvas');
@@ -64,13 +65,15 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy}) => {
     record(key, t);
     return value;
   };
-  window.submitted = (kind, start, target, info, camera, baker) => {
+  window.submitted = (kind, start, target, info, camera, baker, backdrop) => {
     record(kind, start);
     if (target.width !== viewport.width || target.height !== viewport.height || Math.abs(devicePixelRatio - 1) > 1e-5 ||
         target.clientWidth !== target.width || target.clientHeight !== target.height) throw Error('Resolution changed to ' + target.width + 'x' + target.height + ' at ' + innerWidth + 'x' + innerHeight + ' DPR ' + devicePixelRatio);
     resources = {...info.memory, programs: info.programs.length, workerBusy: baker.busy !== undefined,
                  workerFallback: baker.disabled};
-    frames.push({phase, kind, start, calls: info.render.calls, triangles: info.render.triangles,
+    frames.push({phase, kind, start, backdropVisible: backdrop.visible,
+                 cachedGround: backdrop.visible && backdrop.material.isMeshStandardMaterial === true,
+                 calls: info.render.calls, triangles: info.render.triangles,
                  position: camera.position.toArray(), halfWidth: camera.right, width: target.width,
                  height: target.height});
     if (capture && phase === 'zoom' && !images[kind]) images[kind] = target.toDataURL();
@@ -94,7 +97,7 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy}) => {
   requestAnimationFrame(tick);
   begin('open');
   const live = createLiveView(canvas, slice, {hover(){}, click(){}, drag(){}}, focus,
-    () => {throw Error('3D unavailable')});
+    () => {throw Error('3D unavailable')}, undefined, daylightFor(light, scene.state));
   live.setPresentation({mode:'city', showZones:false});
   let ready = settled();
   live.setScene(scene);
@@ -104,14 +107,27 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy}) => {
   const context = canvas.getContext('webgl2');
   const adapter = context.getParameter(context.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
   if (/swiftshader|llvmpipe|software|basic render/i.test(adapter)) throw Error('Hardware required: ' + adapter);
-  await sleep(3000);
-  begin('idle'); await sleep(1000); finish();
+  if (!coldZoom) {
+    await sleep(3000);
+    begin('idle'); await sleep(1000); finish();
+  }
   begin('zoom');
   ready = settled();
   live.zoomBy(.39, true);
   await ready;
   finish();
-  if (!capture && !drawStudy) {
+  if (repeatZoom) {
+    for (let i = 1; i <= 3; i++) {
+      for (const [label, factor] of [['in', 1/.39], ['out', .39]]) {
+        begin(label+i);
+        ready = settled();
+        live.zoomBy(factor, true);
+        await ready;
+        finish();
+      }
+    }
+  }
+  if (!capture && !drawStudy && !repeatZoom) {
     begin('steer');
     live.steer(1, 0);
     await sleep(3600);
@@ -129,7 +145,7 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy}) => {
   live.dispose();
   return {adapter, dpr: devicePixelRatio, phases, samples, images, frames, drawPairs, buildPairs,
           motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'normal',
-          route: {focus, zoomFactor: .39, steer: capture || drawStudy ? null : [1,0], holdMs: capture || drawStudy ? 0 : 3600}};
+          route: {focus, zoomFactor: .39, steer: capture || drawStudy || repeatZoom ? null : [1,0], holdMs: capture || drawStudy || repeatZoom ? 0 : 3600}};
 }"""
 
 
@@ -177,6 +193,22 @@ def paired_cost(rows, flag, metric):
 
 
 def summarize(data):
+    # Idle preparation can run in the gap between the first frame and the idle control.
+    durations = [dt for key, _, dt in data['samples'] if key == 'groundSlice']
+    data['groundSlices'] = stats(durations) if durations else dict(count=0, max=0, total=0)
+    if data.get('groundCache') is not None:
+        if any(f['backdropVisible'] and f['kind'] == 'complete' for f in data['frames']):
+            raise RuntimeError('Backdrop visible on a detailed draw')
+        previews = [f for f in data['frames'] if f['phase'] == 'zoom' and f['kind'] == 'preview']
+        if not previews or not previews[0]['backdropVisible'] or previews[0]['cachedGround'] != (data['groundCache'] and not data['coldZoom']):
+            raise RuntimeError('Unexpected initial zoom ground')
+        if any(k == 'groundSlice' and p['start'] <= t < p['end'] for k, t, _ in data['samples']
+               for name, p in data['phases'].items() if name not in ('open', 'idle')):
+            raise RuntimeError('Backdrop preparation during motion')
+        if data.get('repeatZoom'):
+            warm = [data['phases'][f'out{i}']['resources'] for i in range(1, 4)]
+            if any(r != warm[0] for r in warm[1:]):
+                raise RuntimeError(f'Unstable wide return counts {warm}')
     if data.get('drawPairs'):
         draws = data['drawPairs']['samples']
         costs = {key: paired_cost(data['buildPairs'][key], 'enabled', 'cpuMs') for key in ('open', 'zoom')}
@@ -216,11 +248,18 @@ def main():
     rail.add_argument('--rail-build-only', action='store_true', help='Build the railway pilot but suppress both motion draws')
     rail.add_argument('--rail-preview', action='store_true', help='Enable the P1 railway pilot')
     rail.add_argument('--rail-draw-study', action='store_true', help='Pair repeated builds and draws at a fixed camera')
+    parser.add_argument('--no-ground-cache', action='store_true', help='Use the coarse relief control during motion')
+    parser.add_argument('--repeat-zoom', action='store_true', help='Repeat three close/wide cycles and check resource stability')
+    parser.add_argument('--cold-zoom', action='store_true', help='Zoom immediately after the first complete frame')
+    parser.add_argument('--light', choices=['day', 'evening', 'rain'], default='day')
     parser.add_argument('--ground-study', action='store_true', help='Capture the backdrop mask and a current-state colour study')
     parser.add_argument('--fixture', default='luohu-1988', choices=['luohu-1988', 'hills', 'water-shore', 'crossing'])
     args = parser.parse_args()
     if args.ground_study:
         args.capture = True
+        args.no_ground_cache = True
+    if args.repeat_zoom and (args.rail_draw_study or args.cold_zoom or args.capture):
+        parser.error('Run repeated zoom separately from capture, paired draws and cold zoom')
     if args.rail_draw_study:
         if args.capture:
             parser.error('Run paired drawing separately from PNG readback')
@@ -238,6 +277,8 @@ def main():
         command.append('--rail-preview')
     if args.rail_build_only:
         command.append('--rail-build-only')
+    if args.no_ground_cache:
+        command.append('--no-ground-cache')
     if args.ground_study:
         command.append('--ground-study')
     if args.rail_draw_study:
@@ -256,9 +297,11 @@ def main():
             page.on('console', lambda m: error(m.text) if m.type == 'error' else None)
             page.goto(url + 'navigation.html')
             data = page.evaluate(RUN, dict(path='/@fs/' + Path(__file__).with_name('fixtures.js').resolve().as_posix(),
-                                           capture=args.capture, viewport=VIEWPORT, fixture=args.fixture, groundStudy=args.ground_study, drawStudy=args.rail_draw_study))
+                                           capture=args.capture, viewport=VIEWPORT, fixture=args.fixture, light=args.light,
+                                           coldZoom=args.cold_zoom, repeatZoom=args.repeat_zoom, groundStudy=args.ground_study, drawStudy=args.rail_draw_study))
             data.update(browser=browser.version, viewport=VIEWPORT, capture=args.capture, fixture=args.fixture, groundStudy=args.ground_study,
-                        railPreview=args.rail_preview, railBuilt=args.rail_preview or args.rail_build_only, light='day', presentation='city', **revision)
+                        groundCache=not args.no_ground_cache, repeatZoom=args.repeat_zoom, coldZoom=args.cold_zoom, light=args.light,
+                        railPreview=args.rail_preview, railBuilt=args.rail_preview or args.rail_build_only, presentation='city', **revision)
             browser.close()
             if errors:
                 raise RuntimeError(errors)

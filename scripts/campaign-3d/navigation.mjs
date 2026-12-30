@@ -34,10 +34,14 @@ const server = await createServer({
         return hook(source, 'const RAIL_PILOT = false;', 'const RAIL_PILOT = true;');
       }
       if (id.endsWith('/src/campaign-horizon.ts')) {
+        source = timed(source, 'groundSlice', 'this.advanceGround(steps, upload)');
         source = timed(source, 'tileRead', "this.canvas!.getContext('2d')!.getImageData(0, 0, 1, 1)");
         return timed(source, 'atlasUpload', 'renderer.initTexture(this.land.material.map!)');
       }
       if (!id.endsWith('/src/campaign-three.ts')) return;
+      if (process.argv.includes('--no-ground-cache')) {
+        source = hook(source, 'const cacheNavigationGround = true;', 'const cacheNavigationGround = false;');
+      }
       if (process.argv.includes('--rail-build-only')) {
         const show = 'visible.railPreview.visible = true;';
         if (source.split(show).length !== 3) throw Error('Update rail visibility hooks');
@@ -59,7 +63,7 @@ const server = await createServer({
       const submit = kind => `{
         const start = performance.now();
         renderer.render(world, view.camera);
-        window.submitted(${kind}, start, canvas, renderer.info, view.camera, baker);
+        window.submitted(${kind}, start, canvas, renderer.info, view.camera, baker, backdrop.mesh);
       }`;
       if (process.argv.includes('--ground-study')) {
         parts[1] = 'window.auditGround(renderer, world, view.camera, backdrop.mesh);' + parts[1];

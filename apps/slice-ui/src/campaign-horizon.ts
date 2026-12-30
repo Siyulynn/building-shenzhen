@@ -6,6 +6,7 @@ import { cellFromIndex, planToWorld, SHENZHEN, type Pair } from '@sz/spatial';
 import type { XY } from './tools.js';
 import type { Scene } from './map.js';
 import { prepareLoadingTiles } from './campaign-aprons.js';
+import { paintNavigationGround } from './campaign-navigation-ground.js';
 import { ground, waterways } from './campaign-ground.js';
 import { crownsOf, landmarkMasses, massesOf, stand, type Crown, type Mass } from './campaign-distance.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
@@ -496,35 +497,115 @@ const COVER_HEX: Record<string, string> = {
   town: '#b09e70', transport_yard: '#958870',
 };
 
+type GroundUpload = (mesh: T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>) => void;
+
 /**
  * Coarse relief apron shown only while navigating or settling so fast pans and
  * rapid zoom-outs never expose a jagged stair-stepped void against the cream background.
  * Hidden at rest (0 draw calls, 0 triangles on static views).
  */
 export class NavigationBackdrop {
-  readonly mesh: T.Mesh;
-  private centre: XY | undefined;
-  private state: Scene['state'] | undefined;
+  private readonly fallback = new T.MeshBasicMaterial({ vertexColors: true, fog: true, depthWrite: false });
+  readonly mesh = new T.Mesh<T.BufferGeometry, T.MeshBasicMaterial | T.MeshStandardMaterial>(new T.BufferGeometry(), this.fallback);
+  private centre?: XY;
+  private state?: Scene['state'];
+  private frame = 0;
+  private failed = false;
 
   constructor(private slice: Slice) {
-    const material = new T.MeshBasicMaterial({ vertexColors: true, fog: true, depthWrite: false });
-    this.mesh = new T.Mesh(new T.BufferGeometry(), material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.renderOrder = -1;
   }
 
-  /** Rebuild only when the camera moves > 20 cells from the last backdrop centre or state changes. */
-  ensure(scene: Scene, centre: XY) {
-    if (this.state === scene.state && this.centre &&
-      Math.abs(this.centre[0] - centre[0]) <= 20 && Math.abs(this.centre[1] - centre[1]) <= 20) return;
+  private covers(scene: Scene, centre: XY) {
+    return this.state === scene.state && this.centre &&
+      Math.abs(this.centre[0] - centre[0]) <= 20 && Math.abs(this.centre[1] - centre[1]) <= 20;
+  }
+
+  cancel() {
+    if (this.frame) cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  /** Only start after a complete frame. No paint requests, uploads or swaps while moving. */
+  prepare(scene: Scene, centre: XY, stationary: () => boolean, upload: GroundUpload) {
+    if (this.failed || this.frame || (this.mesh.material !== this.fallback && this.covers(scene, centre))) return;
+    const steps = this.bake(scene, centre);
+    const advance = () => {
+      this.frame = 0;
+      if (!stationary()) return;
+      try {
+        const ready = this.advanceGround(steps, upload);
+        if (!ready) { this.frame = requestAnimationFrame(advance); return; }
+        this.clear();
+        this.mesh.geometry = ready.geometry;
+        this.mesh.material = ready.material;
+        this.centre = centre;
+        this.state = scene.state;
+      } catch (error) {
+        // Loss of the optional colour layer must leave the coarse relief usable.
+        this.failed = true;
+        console.warn('Using coarse navigation ground', error);
+      }
+    };
+    this.frame = requestAnimationFrame(advance);
+  }
+
+  private *bake(scene: Scene, centre: XY) {
+    const canvas = yield* paintNavigationGround(scene, this.slice, centre[0] * size - BACKDROP_HALF,
+      centre[1] * size - BACKDROP_HALF, 2 * BACKDROP_HALF);
+    yield;
+    return { canvas, centre };
+  }
+
+  private advanceGround(steps: ReturnType<NavigationBackdrop['bake']>, upload: GroundUpload) {
+    const deadline = performance.now() + 2;
+    do {
+      const step = steps.next();
+      if (!step.done) continue;
+      const map = new T.CanvasTexture(step.value.canvas);
+      map.colorSpace = T.SRGBColorSpace;
+      const candidate = new T.Mesh(this.geometry(step.value.centre, true), new T.MeshStandardMaterial({ map, depthWrite: false }));
+      try { upload(candidate); }
+      catch (error) {
+        candidate.geometry.dispose();
+        candidate.material.dispose();
+        map.dispose();
+        throw error;
+      }
+      return candidate;
+    } while (performance.now() < deadline);
+    return undefined;
+  }
+
+  private clear() {
+    this.mesh.geometry.dispose();
+    if (this.mesh.material !== this.fallback) {
+      this.mesh.material.map?.dispose();
+      this.mesh.material.dispose();
+      this.mesh.material = this.fallback;
+    }
+  }
+
+  /** A cache miss never starts a colour bake on the motion path. */
+  ensure(scene: Scene, centre: XY, coversCamera?: (bounds: T.Box3) => boolean) {
+    const bounds = this.mesh.geometry.boundingBox;
+    if (this.state === scene.state && this.mesh.material !== this.fallback && bounds && coversCamera) {
+      if (coversCamera(bounds)) return;
+    } else if (this.covers(scene, centre)) return;
+    this.clear();
+    this.mesh.geometry = this.geometry(centre, false);
     this.state = scene.state;
-    this.centre = [centre[0], centre[1]];
+    this.centre = centre;
+  }
+
+  private geometry(centre: XY, mapped: boolean) {
     const cx = centre[0] * size, cz = centre[1] * size;
     const cols = Math.round((BACKDROP_HALF * 2) / BACKDROP_STEP);
     const verts = cols + 1;
     const positions = new Float32Array(verts * verts * 3);
-    const colors = new Float32Array(verts * verts * 3);
+    const colors = new Float32Array(verts * verts * (mapped ? 2 : 3));
     const indices: number[] = [];
     const cover = this.slice.tick.landcover;
     const tint = new T.Color();
@@ -542,6 +623,12 @@ export class NavigationBackdrop {
         positions[k + 1] = y - BACKDROP_DROP;
         positions[k + 2] = z;
 
+        if (mapped) {
+          const uv = (j * verts + i) * 2;
+          colors[uv] = i / cols;
+          colors[uv + 1] = 1 - j / cols;
+          continue;
+        }
         const cls = cover && col >= 0 && row >= 0 && col < W && row < H
           ? landCoverAt(cover, row * W + col) : undefined;
         tint.set(cls && COVER_HEX[cls] ? COVER_HEX[cls]! : wild(x, z));
@@ -564,15 +651,19 @@ export class NavigationBackdrop {
     }
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(positions, 3));
-    g.setAttribute('color', new T.BufferAttribute(colors, 3));
     g.setIndex(indices);
-    this.mesh.geometry.dispose();
-    this.mesh.geometry = g;
+    if (mapped) {
+      g.setAttribute('uv', new T.BufferAttribute(colors, 2));
+      g.computeVertexNormals();
+      g.computeBoundingBox();
+    } else g.setAttribute('color', new T.BufferAttribute(colors, 3));
+    return g;
   }
 
   dispose() {
+    this.cancel();
     this.mesh.removeFromParent();
-    this.mesh.geometry.dispose();
-    (this.mesh.material as T.Material).dispose();
+    this.clear();
+    this.fallback.dispose();
   }
 }

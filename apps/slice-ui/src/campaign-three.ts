@@ -44,6 +44,7 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
   dispose(): void;
 }
 
+const cacheNavigationGround = true;
 const metre = SHENZHEN.cell_m;
 const clamp = T.MathUtils.clamp;
 const eye = new T.Vector3(...towards);
@@ -212,17 +213,22 @@ const _dir = new T.Vector3(), _corner = new T.Vector3();
  * the 25 × 25 live board. Whenever coverage is uncertain on uneven slopes, keep the horizon ring.
  */
 export function boardCoversViewport(camera: T.OrthographicCamera, boardCentre: XY, yRange: readonly [number, number]): boolean {
+  const [bx, bz] = boardCentre, limit = LIVE_RADIUS - .5;
+  return coversRelief(camera, yRange[0], yRange[1], (x, z) => {
+    const [px, pz] = worldToPlan([x, z], metre);
+    return Math.abs(px - bx) <= limit && Math.abs(pz - bz) <= limit &&
+      px >= 0 && pz >= 0 && px <= SHENZHEN.width && pz <= SHENZHEN.height;
+  });
+}
+
+function coversRelief(camera: T.OrthographicCamera, low: number, high: number, inside: (x: number, z: number) => boolean) {
   camera.getWorldDirection(_dir);
   if (Math.abs(_dir.y) < 1e-6) return false;
-  const [bx, bz] = boardCentre, [yMin, yMax] = yRange, limit = LIVE_RADIUS - .5;
   for (const nx of [-1, 1]) for (const ny of [-1, 1]) {
     _corner.set(nx, ny, 0).unproject(camera);
-    for (const y of [yMin, yMax]) {
+    for (const y of [low, high]) {
       const t = (y - _corner.y) / _dir.y;
-      const [px, pz] = worldToPlan([_corner.x + _dir.x * t, _corner.z + _dir.z * t], metre);
-      if (Math.abs(px - bx) > limit || Math.abs(pz - bz) > limit) return false;
-      // The board stops at the map's edge.
-      if (px < 0 || pz < 0 || px > SHENZHEN.width || pz > SHENZHEN.height) return false;
+      if (!inside(_corner.x + _dir.x * t, _corner.z + _dir.z * t)) return false;
     }
   }
   return true;
@@ -248,6 +254,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const background = world.background = new T.Color(daylight.background);
   const horizon = new Horizon(slice, surfaces);
   const backdrop = new NavigationBackdrop(slice);
+  // A long pan can pass the refresh threshold while still inside the prepared terrain.
+  const coversCamera = ({ min, max }: T.Box3) => coversRelief(view.camera, min.y, max.y,
+    (x, z) => x > min.x && x < max.x && z > min.z && z < max.z);
   const preview = new T.Mesh(new T.BufferGeometry(), horizon.wallMaterial);
   preview.visible = false;
   preview.receiveShadow = true;
@@ -524,7 +533,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         // Keep the last complete board, detail batches, shadows and matching horizon cut.
         // Newly exposed ground uses coarse relief until the final camera is known.
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
-        if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
+        if (backdrop.mesh.visible) backdrop.ensure(scene, centre, coversCamera);
         renderer.render(world, view.camera);
         if (phase !== 'preview' || steering) request();
         if (now - lastInset >= 90) {
@@ -666,19 +675,31 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         preview.visible = !!preview.geometry.getAttribute('position')?.count;
         if (visible.railPreview) visible.railPreview.visible = true;
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
-        if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
+        if (backdrop.mesh.visible) backdrop.ensure(scene, centre, coversCamera);
       }
       renderer.render(world, view.camera);
       if (retiring) for (const group of retiring) release(group);
       if (!onlyLife) inset.paint(scene, centre, footprint);
       if (moving) request();
-      else stir();
+      else {
+        if (cacheNavigationGround && !onlyLife && !pointer && !steering && !quietTimer && !settling) {
+          const state = scene.state;
+          backdrop.prepare(scene, centre, () => enabled() && scene?.state === state && !asked &&
+            !pointer && !steering && !quietTimer && !settling && !backdrop.mesh.visible, mesh => {
+              night.dress(mesh);
+              renderer.initTexture(mesh.material.map!);
+              renderer.compile(mesh, view.camera, world);
+            });
+        }
+        stir();
+      }
     } catch (error) {
       console.error(error);
       fail();
     }
   }
   function request() {
+    if (cacheNavigationGround && (steering || quietTimer || pointer || settling)) backdrop.cancel();
     asked = true;
     if (enabled() && !frame) frame = requestAnimationFrame(paint);
   }
@@ -802,14 +823,14 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }, options);
   calm.addEventListener('change', request, options);
   observer.observe(canvas);
-  function jump(target: XY) { points.invalidate(); steering = undefined; clearQuiet(); view.jump(target); request(); }
+  function jump(target: XY) { backdrop.cancel(); points.invalidate(); steering = undefined; clearQuiet(); view.jump(target); request(); }
   const inset = createInset(canvas, slice, target => {
     if (enabled() && !pointer) jump(target);
   });
   resize();
   return {
     setScene(next) {
-      if (scene?.state !== next.state) clearQuiet();
+      if (scene?.state !== next.state) { backdrop.cancel(); clearQuiet(); }
       scene = villageOrderScene(next, slice);
       dirty = true;
       request();
@@ -853,7 +874,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       surfaces?.daylight?.(next);
       if (night.on !== !!next.night) {
         night.on = !!next.night;
-        for (const g of [horizon.group, board?.land, visible?.model]) if (g) night.dress(g);
+        for (const g of [backdrop.mesh, horizon.group, board?.land, visible?.model]) if (g) night.dress(g);
       }
       request();
     },
@@ -867,6 +888,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       else {
         steering = undefined;
+        backdrop.cancel();
         clearQuiet();
         cancelDrag();
         cancelAnimationFrame(frame);
