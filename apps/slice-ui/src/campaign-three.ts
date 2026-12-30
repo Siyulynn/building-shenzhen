@@ -145,6 +145,16 @@ export class CameraPan {
   }
 }
 
+/** What the next frame owes the camera. Only `exact` may rebuild the city in one go.
+ * A drag that rests fills in like a finished one. A new press holds the work until it moves or lifts. */
+export function cameraPhase(s: { current: boolean; exact: boolean; quiet: boolean; settling: boolean; pan?: { moved: boolean } | null }):
+  'exact' | 'preview' | 'hold' | 'settle' {
+  if (!s.current || s.exact) return 'exact';
+  if (s.quiet || (s.pan?.moved && !s.settling)) return 'preview';
+  if (!s.settling) return 'exact';
+  return s.pan && !s.pan.moved ? 'hold' : 'settle';
+}
+
 function release(group: T.Group) {
   group.removeFromParent();
   const materials = new Set<T.Material>();
@@ -232,7 +242,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
   const trains = new Trains(), rain = new Rain();
-  let ink = new T.Group(), dirty = true, frame = 0, asked = true;
+  // `dirty` is only the ink over the city. `exact` also refuses the moving preview for one frame.
+  let ink = new T.Group(), dirty = true, exact = false, frame = 0, asked = true;
   let presentation: InkPresentation = { mode: 'city', showZones: false };
   let active = true, disposed = false, failed = false, draw = false, zoning = false;
   /** Rain falls in the City picture only, and stops while a tool is in hand, so it never covers a plan or a draft. */
@@ -381,9 +392,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     window.clearTimeout(quietTimer);
     quietTimer = 0;
   }
-  function settleSoon() {
+  function settleSoon(wait = 130) {
     clearQuiet();
-    quietTimer = window.setTimeout(() => { quietTimer = 0; settling = true; request(); }, 130);
+    quietTimer = window.setTimeout(() => { quietTimer = 0; settling = true; request(); }, wait);
     request();
   }
   function fail() {
@@ -392,6 +403,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     clearQuiet();
     // The controller must suspend a logical drag before it tears down pointer capture.
     unavailable();
+  }
+  function drawInk(sc: Scene, cells: Set<number>, lod: CampaignLod) {
+    release(ink);
+    ink = planningInk(sc, slice, cells, draw, zoning, ghost, lod, presentation);
+    world.add(ink);
+    dirty = false;
   }
   function paint(now: number) {
     let lastAmbientBakeMs = 0;
@@ -410,19 +427,22 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       fogState = fogPlanes(distance, span, daylight, fogState);
       haze.near = fogState.near;
       haze.far = fogState.far;
-      const navigating = pointer?.pan?.moved || quietTimer !== 0;
+      const current = board?.state === scene.state && !!visible;
+      const phase = cameraPhase({ current, exact, quiet: quietTimer !== 0, settling, pan: pointer?.pan });
       const ready = !!preview.geometry.getAttribute('position')?.count;
       // A quick flick can finish before the additional buildings are ready.
       const catchUp = settling && ready && !preview.visible;
-      if ((navigating || catchUp) && board?.state === scene.state && visible && !dirty) {
+      if (phase !== 'exact' && board && visible && (phase === 'preview' || catchUp || dirty)) {
         clock.suspend();
+        // A hover or a panel can change the ink at any time. Never drop the staged city for it.
+        if (dirty) drawInk(scene, board.cells, visible.lod);
         preview.visible = ready;
         // Keep the last complete board, detail batches, shadows and matching horizon cut.
         // Newly exposed ground uses coarse relief until the final camera is known.
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
         if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
         renderer.render(world, view.camera);
-        if (catchUp) request();
+        if (phase !== 'preview') request();
         if (now - lastInset >= 90) {
           inset.paint(scene, centre, view.footprint());
           lastInset = now;
@@ -431,9 +451,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       // A press may become a reversal on its next event. Do not start
       // another terrain tile or a GPU upload between the press and move.
-      if (settling && pointer?.pan && !dirty) return;
+      if (phase === 'hold') return;
       let prepared;
-      if (settling && !dirty && board?.state === scene.state && visible && life?.state === scene.state) {
+      if (phase === 'settle' && board && visible && life?.state === scene.state) {
         const deadline = performance.now() + 7;
         draft ??= prepare(scene, centre, board, visible, life.rail);
         do {
@@ -552,12 +572,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       trains.step(clock.seconds, lod);
       // Streaks that can't move would only be scratches on the picture.
       rain.step(clock.seconds, calm.matches || clock.still ? 0 : falling(), view.camera, lod.scale);
-      if (dirty) {
-        release(ink);
-        ink = planningInk(scene, slice, board.cells, draw, zoning, ghost, lod, presentation);
-        world.add(ink);
-        dirty = false;
-      }
+      if (dirty) drawInk(scene, board.cells, lod);
+      exact = false;
       renderer.render(world, view.camera);
       if (retiring) for (const group of retiring) release(group);
       if (!onlyLife) inset.paint(scene, centre, footprint);
@@ -603,7 +619,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     if (old) {
       try { canvas.releasePointerCapture(old.id); } catch { /* capture was already lost */ }
     }
-    if (old?.pan?.moved && enabled()) settleSoon();
+    // Letting go after a rest keeps the work already under way.
+    if (old?.pan?.moved && enabled() && !settling) settleSoon();
     else if (old && !old.from) request();
   }
   function cancelDrag() {
@@ -652,9 +669,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       const pan = pointer.pan, moved = pan.moved;
       pan.move(point(e));
       if (pan.moved) {
-        clearQuiet();
+        settleSoon(200);
         if (!moved) handlers.hover(null, { x: e.clientX, y: e.clientY });
-        request();
       }
       return;
     }
@@ -669,8 +685,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     if (!pointer || !owns(e)) return;
     const { from, last, pan, button, picking } = pointer;
     if (pan && scene) {
+      const before = view.camera.position.clone();
       pan.move(point(e));
       pan.flush(scene.state.grid);
+      if (!before.equals(view.camera.position)) clearQuiet();
       if (pan.moved) return releasePointer();
     }
     const cell = cellAt(e) ?? (picking ? null : last);
@@ -694,7 +712,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   });
   resize();
   return {
-    setScene(next) { clearQuiet(); scene = next; dirty = true; request(); },
+    setScene(next) { if (scene?.state !== next.state) clearQuiet(); scene = next; dirty = true; request(); },
     setPointMode(on) { points.setMode(on); },
     setDrawMode(on) {
       canvas.classList.toggle('drawing', on);
@@ -720,7 +738,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (next === daylight) return;
       // A normal light switch only updates uniforms. An in-flight preview
       // needs an exact paint for lazy wet roles and the Evening lamp map.
-      if (settling || quietTimer || pointer?.pan?.moved) dirty = true;
+      if (settling || quietTimer || pointer?.pan?.moved) exact = dirty = true;
       clearQuiet();
       daylight = next;
       background.set(next.background);

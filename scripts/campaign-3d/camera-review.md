@@ -2,6 +2,19 @@
 
 The motion pass selectively adapts local `perf/3d-smooth-camera` (d7135a5). Its fork at fafac47 predates 89 commits on 3087585. A trial merge reports conflicts in campaign-three, campaign-ground and campaign-horizon. Preserve the current surface roles, Rain and Evening paths. All seven branch camera unit tests passed. They verify helpers, not responsiveness.
 
+## Second follow-up · tools in hand and held drags
+
+A change of planning ink used to discard the staged replacement and rebuild the city at once, so moving the mouse with **Draw by points** or a structure outline after a drag brought the old stall back. A drag held past the loaded board kept the coarse relief until release. Software rendering (SwiftShader), Chromium, 1280 × 720. Paints over 50 ms after release, in ms.
+
+| Case | 0d5bae7 | Now |
+| --- | ---: | ---: |
+| Built game, January 1988, Draw by points, mouse moved after release, two drags | 1056, 787 | none |
+| Structure outline set 300 ms after release, luohu-1988 | 786 | none |
+| Same scene set again 300 ms after release, luohu-1988 | 842 | none |
+| Second long drag held still | relief until release | filled in 0.8–0.9 s |
+
+The picture after the hold matched the picture after release pixel for pixel. Quick drags one after another can still outrun the loaded board. Not measured on a graphics card.
+
 ## Follow-up · early buildings and overlapping work
 
 On the same native 1280 × 720 Luohu route described below, compare the previous worker revision (047e47a) with the follow-up. Three out-and-back runs per version, with the first cold trip included. Both ran during the project check. Compare within this pair because machine load varies considerably between sessions.

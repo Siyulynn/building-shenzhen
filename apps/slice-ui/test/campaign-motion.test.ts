@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { SHENZHEN } from '@sz/spatial';
 import { StreetClock } from '../src/campaign-crowd.js';
 import { surface, lookAt } from '../src/campaign-relief.js';
-import { CampaignCamera, CameraPan } from '../src/campaign-three.js';
+import { CampaignCamera, cameraPhase, CameraPan } from '../src/campaign-three.js';
 
 it('holds the same hillside under the pointer and flushes the last position before paint or release', () => {
   const view = new CampaignCamera([440, 335], surface, lookAt);
@@ -51,4 +51,21 @@ it('excludes navigation gaps from street time without reviving a slow computer',
   expect(clock.still).toBe(true);
   clock.suspend();
   expect(clock.still).toBe(true);
+});
+
+it('fills in a drag that rests, and never rebuilds in one go for a change of ink', () => {
+  const at = { current: true, exact: false, quiet: false, settling: false };
+  const moved = { moved: true }, pressed = { moved: false };
+  expect(cameraPhase(at)).toBe('exact'); // a still camera
+  expect(cameraPhase({ ...at, pan: moved })).toBe('preview');
+  expect(cameraPhase({ ...at, quiet: true })).toBe('preview');
+  // The button is still down, but the hand has stopped.
+  expect(cameraPhase({ ...at, settling: true, pan: moved })).toBe('settle');
+  expect(cameraPhase({ ...at, settling: true })).toBe('settle');
+  expect(cameraPhase({ ...at, settling: true, pan: pressed })).toBe('hold');
+  // Another month or a change of light cannot reuse the staged city.
+  for (const s of [{ current: false }, { exact: true }]) {
+    expect(cameraPhase({ ...at, settling: true, ...s })).toBe('exact');
+    expect(cameraPhase({ ...at, quiet: true, ...s })).toBe('exact');
+  }
 });
