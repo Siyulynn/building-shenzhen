@@ -50,6 +50,11 @@ describe('the chapters\' look', () => {
   });
 });
 
+/** Overseas Chinese Town with its plan answered, with or without the public road. */
+const octAnswered = (s: GameState, publicRoad?: number[]) => {
+  s.neighbours = [{ id: 'oct', joined: s.date, runs: [], starts: s.date, streets: [], bank: { land: 0, street: 0, factories: 0, homes: 0 }, ...(publicRoad ? { publicRoad } : {}) }];
+};
+
 describe('the advisors', () => {
   it('starts the second chapter with Old Liang and keeps him out of the first', () => {
     expect(TIPS.filter((t) => t.by && t.when(at1984.state, slice))).toEqual([]);
@@ -70,8 +75,10 @@ describe('the advisors', () => {
     expect(['fang', 'su']).toContain(tutorialView(x, ui({ seenTips: seen }), slice)!.by);
   });
 
-  it('uses unified webp portraits, shifts Old Liang to Municipal office post-SEZ, and shows stationery', () => {
+  it('uses unified webp portraits, moves Old Liang to the Municipal office with the city government, and shows stationery', () => {
     expect(advisorRole('liang', opening.state).zh).toBe('市革委会办公室');
+    const zoneOpen = change(opening, (s) => { s.sez.opened = s.date; });
+    expect(advisorRole('liang', zoneOpen.state).zh).toBe('市革委会办公室');
     expect(advisorRole('liang', at1984.state).zh).toBe('市政府办公室');
     const htmlLiang = renderTutorial({ slice, x: visited, ui: ui(), lang: 'zh' });
     expect(htmlLiang).toContain('laoliang.webp');
@@ -80,7 +87,7 @@ describe('the advisors', () => {
     const htmlFang = renderTutorial({ slice, x: change(visited, (s) => { s.turn = 37; }), ui: ui({ seenTips: ['second-chapter'] }), lang: 'en' });
     expect(htmlFang).toContain('fang.webp');
     expect(htmlFang).toContain('Director Fang');
-    const htmlSu = renderTutorial({ slice, x: change(visited, (s) => { s.events.fired.push({ id: 'event.oct_plan', date: s.date }); }),
+    const htmlSu = renderTutorial({ slice, x: change(visited, (s) => { octAnswered(s); }),
       ui: ui({ seenTips: ['second-chapter', 'dearer', 'west-open'] }), lang: 'en' });
     expect(htmlSu).toContain('su.webp');
     expect(htmlSu).toContain('Engineer Su');
@@ -100,12 +107,27 @@ describe('the advisors', () => {
   });
 });
 
+describe('Overseas Chinese Town advice', () => {
+  const body = (x: Session) => { const b = TIPS.find((t) => t.id === 'oct-neighbour')!.body; return typeof b === 'function' ? b(x.state, slice) : b; };
+  it('waits for the answer to its plan, and promises speed only for the public road', () => {
+    const tip = TIPS.find((t) => t.id === 'oct-neighbour')!;
+    const asked = change(visited, (s) => { s.events.fired.push({ id: 'event.oct_plan', date: s.date }); });
+    expect(tip.when(asked.state, slice)).toBe(false);
+    const drawn = change(asked, (s) => octAnswered(s)), road = change(asked, (s) => octAnswered(s, [1, 2]));
+    expect(tip.when(drawn.state, slice)).toBe(true);
+    expect(body(drawn).en).toContain('will not hurry them');
+    expect(body(road).en).toContain('they build faster');
+  });
+});
+
 describe('era-evolving generic events', () => {
   it('references only valid events and chapters, and shifts copy across chapters 1 to 3', () => {
     const eventIds = new Set(slice.tick.events.map((e) => e.id));
     const chapterIds = new Set(CHAPTER_LOOKS.map((c) => c.id));
     for (const [evId, byCh] of Object.entries(EVENT_VARIANTS)) {
       expect(eventIds.has(evId), evId).toBe(true);
+      // Without a card there is nowhere to show the text.
+      expect(slice.tick.events.find((e) => e.id === evId)!.card, evId).toBeDefined();
       for (const chId of Object.keys(byCh)) expect(chapterIds.has(chId), `${evId}:${chId}`).toBe(true);
     }
 

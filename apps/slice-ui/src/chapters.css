@@ -6,6 +6,7 @@
 #tutorial .tuthead .tutmode:first-of-type{margin-left:auto}
 #tutorial .tutbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:-10px -12px 7px;padding:5px 10px;background:var(--letterhead);color:var(--letterhead-ink);border-bottom:2px solid var(--letterhead-rule,var(--gold));font:700 10.5px/1 var(--type);letter-spacing:.06em}
 #tutorial .tutbar span:last-child{opacity:.88;white-space:nowrap}
+@media(max-width:880px){#tutorial .tutbar{margin:-4px -10px 7px}}   /* the box has less padding here (bureau.css) */
 .card-dispatch{font:700 10.5px/1.2 var(--type);letter-spacing:.06em;color:var(--maroon);border-bottom:1px solid var(--rule);padding-bottom:3px;margin-bottom:5px;text-transform:uppercase}
 .card.int .card-dispatch{color:var(--cta)}
 .chapter-page{border:1px solid var(--maroon);outline:1px solid var(--maroon);outline-offset:-4px;padding:12px 16px;margin:4px 0 10px;text-align:center;background:var(--guilloche),var(--paper)}

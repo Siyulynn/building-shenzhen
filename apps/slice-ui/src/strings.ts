@@ -1083,8 +1083,11 @@ export const T = {
   tipEstatesBody: l('市里不再包揽每一寸工业用地了。只要工业区通了路，开发公司会先盖标准厂房等企业进驻，地不够时还会自己平整场地。市政力量可以腾出手来，集中修主干道、配电和建学校。',
     'The municipality no longer has to grade every industrial metre itself. Wherever a factory zone has road access, development companies erect standard factory halls ahead of incoming firms and prepare more ground when room runs short. Free up municipal crews for arterials, power and schools.'),
   tipOctTitle: l('华侨城自己画图自己建', 'A zone that builds for itself'),
-  tipOctBody: l('华侨城由自己的指挥部统一规划建设，红线里面归他们管，市里不直接划区。但园区对外离不开城市的干道和电力：把公共大道接过去、稳住这一片的供电，它建得更快，北边农田也有了出路。',
-    'Overseas Chinese Town plans and builds inside its own boundary under its own headquarters; municipal zoning stops at its edge. Outside, it relies on city roads and power—bringing a public avenue and steady electricity to its border speeds its build and opens the farmland to its north.'),
+  // Only the public road speeds the zone up (semi-independent-zones.md §4), so the advice follows the city's answer.
+  tipOctRoadBody: l('华侨城由自己的指挥部统一规划建设，红线里面归他们管，市里不直接划区。你要的那条公共大道由市里出钱修：路一修通，他们建得更快，北边的农田也有了出路。这一片的供电也要稳住，断了电，厂子进不来。',
+    'Overseas Chinese Town plans and builds inside its own boundary under its own headquarters; municipal zoning stops at its edge. The public road you asked for is ours to pay for: once it is finished, they build faster and the farmland to the north has a way out. Keep power reaching the area too, because factories will not move in without it.'),
+  tipOctBody: l('华侨城由自己的指挥部统一规划建设，红线里面归他们管，市里不直接划区。规划照图批了，小路他们自己修，快慢由他们定，市里再往边上修路也催不快。我们能做的是稳住这一片的供电：断了电，厂子进不来。',
+    'Overseas Chinese Town plans and builds inside its own boundary under its own headquarters; municipal zoning stops at its edge. We approved the plan as drawn, so they lay their own streets at their own pace, and another road to the edge will not hurry them. What we can do is keep power reaching the area, because factories will not move in without it.'),
   tipDormsTitle: l('宿舍与家属楼要分开算', 'Dormitories and family flats'),
   tipDormsBody: l('单身进厂的工人要的是紧挨厂区的集体宿舍，床位密、走路上班；技术人员和拖家带口留下来的，要的是成套家属楼，还要就近配学校和诊所。划居住区时先选好对象，混着划只会一边空房、一边留不住人。',
     'Single factory workers need dense dormitories within walking distance of workshops; technicians and long-stay families need flats backed by schools and clinics. Pick the right housing type when zoning residential blocks so beds do not sit empty while families leave.'),
