@@ -1,6 +1,6 @@
 # Campaign 3D · Phase B and C roadmap
 
-**Current direction.** C1 ground, C2 architecture and B3A weather now share [one measured renderer](../../../scripts/campaign-3d/joint-baseline.md) at `d214f57`. The next slice is [C3A industrial halls](campaign-c3-silhouettes.md) at the ordinary playing camera. Keep the [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) off. This roadmap covers the live campaign independently of the standalone atlas.
+**Current direction.** C1 ground, C2 architecture and B3A weather now share [one measured renderer](../../../scripts/campaign-3d/joint-baseline.md) at `d214f57`. After [C3F village clearance](campaign-c3-silhouettes-plan.md#c3f--keep-ordinary-village-fabric-until-physical-work-starts), start C4 with a rooftop sign pilot in Luohu. Keep the [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) off. This roadmap covers the live campaign independently of the standalone atlas.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -18,15 +18,20 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | C2 · built | [Architecture at playing distance](campaign-c2-architecture.md) · [plan](campaign-c2-architecture-plan.md) | Read ordinary districts across close, medium, far and horizon views without shimmer or more distant faces. |
 | B3A · built | [Overcast and Rain](campaign-b3a-weather.md) · [plan](campaign-b3a-weather-plan.md) | Day defaults, Auto is explicit. Recheck lazy Rain and fixed light controls on each geometry change. |
 | B5A · parallel study | Audit four compass orientations | Record occlusion, missing faces, picking, return focus, water and horizon issues. No shipping camera controls yet. |
-| C3 · next | [District silhouettes and compounds](campaign-c3-silhouettes.md) · [plan](campaign-c3-silhouettes-plan.md) | Compare supported variants against ordinary neighbours. Preserve footprint, floor area, heights and evidence boundaries. |
-| B4B / B3B · later | Commercial street and landmark lighting, headlights, moving clouds and water glints | Test individually with a static fallback and profile motion separately. |
+| C3A–E · reviewed | [District silhouettes and compounds](campaign-c3-silhouettes.md) · [plan](campaign-c3-silhouettes-plan.md) | Compare supported variants against ordinary neighbours. Preserve footprint, floor area, heights and evidence boundaries. |
+| C3F | Retain homes and lanes through idle plans | Clear only on physical work or an existing exclusion. Preserve market rules. |
+| C4A · next | Rooftop signs | Check evidenced commercial hosts and skyline legibility in Luohu. |
+| C4B | Period materials | Compare tile, plaster and concrete finishes under the same lighting. |
+| C4C | Commercial lighting | Use the accepted daylight hosts and existing power state. |
+| Parallel performance study | Shadow casting and memory | Profile camera release and retained resources at native resolution. |
+| B4B / B3B · later | Landmark uplighting, headlights, moving clouds and water glints | Test individually with a static fallback and profile motion separately. |
 | Chapter 4 / Part 6 | Surviving ages and redevelopment | Establish ownership of dates and replacement stock before considering migrations or economic changes. |
 
 ## Parallel delivery
 
 1. **Reference.** The C1/C2/B3A split is complete. Keep the [shared surface contract](campaign-ground-surfaces.md) and compare to the [joint control](../../../scripts/campaign-3d/joint-baseline.md). C1 owns accepted ground and paths, C2 the wall filter and B3A the weather response.
-2. **Industrial pilot.** Start with a single continuous monitor on eligible long planned halls. Compare using existing Shangbu and loading fixtures. Preserve other zones and autonomous settlements.
-3. **Next review.** Test the split monitor and door cue separately only after the first comparison. Review planned residential courts next. Keep multi-storey factories behind the real-host gate.
+2. **Visual sequence.** Complete C3F before C4A. Establish the sign hosts and daylight appearance before C4C. Keep C4B comparisons on a fixed sign baseline.
+3. **Independent work.** Profile shadow and memory costs on the same accepted scenes. Keep timing runs separate from visual captures and the full project check.
 
 All work reads the existing campaign. Preserve simulation, saves, RNG, drift, picking, active drafts and inspector behaviour. Keep cached shadows and the static path's idle behaviour. Localize new controls in English and Simplified Chinese, leave place names bilingual, and keep existing user settings usable. Retain a development switch for comparing each new treatment with the last accepted baseline.
 
@@ -98,7 +103,21 @@ Follow the [B3A spec](campaign-b3a-weather.md) and [ordered plan](campaign-b3a-w
 
 ## C3 · District silhouettes after the dry milestone
 
-Follow the [C3 spec](campaign-c3-silhouettes.md) and [ordered plan](campaign-c3-silhouettes-plan.md). The Step 0 audit found no Area 7 multi-storey industrial blocks in the five saves. Start with the long Shangbu monitor halls. Next review planned courts, Luohu podiums, genuine corners and autonomous settlements. Preserve the occupied envelope and keep [Dongmen redevelopment](dongmen-redevelopment.md) with Chapter 4 and Part 6.
+Follow the [C3 spec](campaign-c3-silhouettes.md) and [ordered plan](campaign-c3-silhouettes-plan.md). The accepted pilots cover Shangbu hall crowns, Yuanling stairs, Luohu roof edges and Yumin terraces. Keep the corner fascia wrap, Hubei rentals and side planting deferred. [C3F](../../../scripts/campaign-3d/village-clearance.md) aligns village houses and ground with physical work. Keep [Dongmen redevelopment](dongmen-redevelopment.md) with Chapter 4 and Part 6.
+
+## C4 · Commercial identity and period materials
+
+[Chongqing Through Time](https://jstoppa.com/chongqing/) supplies rendering ideas. Establish Shenzhen dates, sign text, materials and host eligibility independently under the [evidence protocol](../../research/evidence-protocol.md). Build original treatments. All three steps start with a host inventory across the five saves, then a single comparison at ordinary and close zoom with far and motion controls.
+
+- **C4A · Roof signs.** Start with one evidenced Luohu department store or hotel. Check the [sign treatment](https://jstoppa.com/chongqing/src/era.js) for silhouette ideas. Prefer an existing register identity. A hosted tenant does not acquire the roof automatically. Exclude works, incompatible tenants, blocked roofs, tanks, access, existing signs and unsupported lettering. Test muted frames and legibility before illuminated text. If no host passes, retain the inventory and move on. Consider Shangbu factories separately.
+- **C4B · Facades.** Compare restrained ceramic tile, plaster and concrete finishes on supported walk-ups, commercial podiums and halls. [Compound colour grouping](https://jstoppa.com/chongqing/src/city.js) already has a per-cell equivalent for courts and sheds. Extend across cells only where a stable compound identity exists. Keep individual infill variation subtle. Use the existing wall batch, filtered detail and matching far tones. Reject shimmer, new batches or invented building ages.
+- **C4C · Evening.** Try powered shopfronts first, then eligible roof signs. Compare Dongmen, Luohu and a residential control. Distinguish use and supply through existing light and obstruction data. Preserve Day as default and Auto as an option. No blanket era crossfade or additional point lights. A local eight-view probe found no overflow across 48,241 lit lamp-map samples. Revisit [soft compression and two-sided height attenuation](https://jstoppa.com/chongqing/src/light.js) only if added sources cause clipping or leaks. Accumulate before clamping. Check unpowered hosts, water, lower banks and occluded walls.
+
+### Parallel performance and deferred studies
+
+- Compare selective [shadow casting](https://jstoppa.com/chongqing/src/core.js) for small distant details with the current batches. Measure actual shadow submissions, preview latency, release stalls and contact-shadow loss. Audit [temporary buffer lifetimes](https://jstoppa.com/chongqing/src/memory.js) on repeated native-resolution pans. Keep worker transfer ownership explicit. Verify re-upload, disposal and context recovery before releasing any CPU copy. Avoid automatic reloads or persistent quality changes that risk the current session.
+- Keep ambient shading off. Chongqing's [sky visibility](https://jstoppa.com/chongqing/src/sky.js) uses an overhead shadow pass and a 2048-square mipmapped target on full detail. A 256-square map across our 2,500 m board gives 9.77 m per texel. If revisited, compare a bounded field against existing wall, selective and patch modes in Dongmen, courts and open land. Include preparation, self-shading, seams and hardware and software timings separately.
+- Revisit small blended building pads when foothill sites warrant them. Preserve actual terrain and water boundaries. Reuse current pond, lake, tidal and river roles before considering [seam masks](https://jstoppa.com/chongqing/src/terrain.js). Keep road appearance tied to paving state. Skip timeline-loaded buildings, global road ageing, parallax rooms, full-screen AO and bloom, and runtime texture compression.
 
 ## B3B and B4B · Optional effects
 

@@ -1,5 +1,4 @@
-/** Compare R21 against retaining ordinary traces on zoning alone.
- * Run the real live-city filters twice. No save edits or market changes. */
+/** C3F. Audit ordinary traces retained on land the former R21 rule suppressed. */
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { createServer } from 'vite';
@@ -7,41 +6,24 @@ import { createServer } from 'vite';
 const server = await createServer({
   root: 'apps/slice-ui', logLevel: 'error', cacheDir: '../../build/settlement-clearance-vite',
   ssr: { noExternal: /^@sz\// }, server: { middlewareMode: true, hmr: false },
-  plugins: [{
-    name: 'settlement-clearance', enforce: 'pre',
-    transform(code, id) {
-      if (!id.endsWith('/src/old-town.ts')) return;
-      const anchor = 'clearOfRoutes(slice).filter(stands)';
-      assert.equal(code.split(anchor).length, 2, 'Update the ordinary trace filter');
-      const setup = 'const s = scene.state, gone = developedCells(s);';
-      assert.equal(code.split(setup).length, 2, 'Update clearance inputs');
-      return code.replace(anchor, `clearOfRoutes(slice).filter(h => stands(h) ||
-        (keep && (!window || window.has(h.cell)) && !blocked.has(h.cell)))`)
-        .replace(setup, `const s = scene.state, gone = developedCells(s);
-        const blocked = new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.roads,
-          ...[...scene.building, ...scene.structures, ...s.cellWorks].map(x => x.cell)]);`)
-        + '\nlet keep = false; export function retainOnZoning(value: boolean) { keep = value; }';
-    },
-  }],
 });
 
 try {
   const { fixtures } = await server.ssrLoadModule('/@fs/' + resolve('scripts/campaign-3d/fixtures.js').replaceAll('\\', '/'));
   const { slice, cases } = await fixtures();
   const { deriveLiveCity } = await server.ssrLoadModule('/src/live-city.ts');
-  const { retainOnZoning } = await server.ssrLoadModule('/src/old-town.ts');
+  const { developedCells, villageClearance } = await server.ssrLoadModule('/src/old-town.ts');
   const { corners } = await server.ssrLoadModule('/src/landmark-sites.ts');
   const { overlap } = await server.ssrLoadModule('/src/places.ts');
   const box = p => corners([-p.width / 2, -p.depth / 2, p.width / 2, p.depth / 2], -p.yaw, p.centre);
   const { cellsOfRuns, parkCells } = await server.ssrLoadModule('@sz/sim-core');
   for (const { name, scene, focus } of cases.filter(c => /^(hubei|yumin)-\d{4}$/.test(c.name))) {
     const width = scene.state.grid.width;
-    retainOnZoning(false);
-    const before = deriveLiveCity(scene, slice, focus);
-    retainOnZoning(true);
     const after = deriveLiveCity(scene, slice, focus);
-    const present = new Set(before.houses.map(h => h.id));
-    const extra = after.houses.filter(h => !present.has(h.id));
+    const former = developedCells(scene.state);
+    for (const p of [...scene.building, ...scene.structures, ...scene.state.cellWorks]) former.add(p.cell);
+    const cleared = villageClearance(scene);
+    const extra = after.houses.filter(h => !h.market && former.has(h.cell));
     const cells = {};
     const parks = new Set(parkCells(scene.state));
     const zones = new Map(scene.state.zones.flatMap(z => cellsOfRuns(z.runs, scene.state.grid)
@@ -56,8 +38,8 @@ try {
         if (overlap(box(h), box(p))) row.overlaps.push([h.id, p.id]);
       }
     }
-    assert.equal(after.houses.length, before.houses.length + extra.length);
-    assert.deepEqual(after.plots.map(p => p.id), before.plots.map(p => p.id));
+    assert.ok(after.houses.every(h => h.market ? !former.has(h.cell) : !cleared.has(h.cell)));
+    assert.ok(Object.values(cells).every(c => !c.park && !c.floor && !c.overlaps.length), name);
     if (/^hubei-(1987|1988|1992)$/.test(name)) {
       assert.equal(cells['394,373']?.hubei, 22);
       assert.equal(cells['394,372']?.hubei, 5);

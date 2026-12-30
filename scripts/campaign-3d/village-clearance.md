@@ -1,16 +1,18 @@
-# When should a village house disappear?
+# C3F · When village houses disappear
 
-**Review only.** Keep standing village houses through a change of zoning. Remove the affected houses when physical work first reaches their cell. Waiting for the replacement to open would leave houses standing in a construction site. The approved [R21 rule](../../docs/design/systems/city-building.md#r21--the-opening-view) still applies in the game.
+**Implemented.** [R21](../../docs/design/systems/city-building.md#r21--the-opening-view) keeps existing ordinary settlements through zoning, rezoning and untouched plans. Physical work clears only the affected cell. These are illustrative buildings. No household, compensation, growth, order or save data changes.
 
-## What happens today
+## How the renderer decides
 
-- [Ordinary traces](../../apps/slice-ui/src/old-town.ts) lose the entire cell to zoning, serviced land, roads, live road orders, structures or any cell work. Market traces have additional clearance rules.
-- [Named and generic plots](../../apps/slice-ui/src/live-city.ts) can remain on unserviced growth zones. The free land pass removes planned servicing, roads and non-hosted structures, serviced land, parks, protected non-growth reservations and other occupied cells. Traced outlines continue to block generic centres even when the trace is empty. A live road order can reserve its entire unfinished path through [scene.ts](../../apps/slice-ui/src/scene.ts).
-- Autonomous refits, annexes and rebuilds change the standing model. None proves that a municipal clearance took place. A hosted shop needs its host. It has no separate demolition footprint.
+- [Village clearance](../../apps/slice-ui/src/old-town.ts) drives ordinary traces, [named and generic homes](../../apps/slice-ui/src/live-city.ts), clipped yards and lane paint, including wet surface roles. It checks positive per-cell work, completed service, parks, protected non-growth uses, recorded replacement floor, physical roads and stand-alone sites. Opening route geometry still protects the original streets. Market clearance, held roads and landmark eligibility retain their own zoning checks.
+- During servicing, an untouched cell stays occupied even if its neighbour starts. [Cancellation](../../packages/sim-core/src/orders.ts) drops untouched work and keeps spent work on the cell. An upgrade cannot reintroduce houses on formed land.
+- [Village road and facility reservations](../../apps/slice-ui/src/campaign-village-orders.ts) use a limited candidate view of the settlement to distinguish real village hosts from unrelated projects. Road progress consumes each preceding segment in order. An exact boundary leaves the next segment intact. Stand-alone sites switch on the first work unit. Completed roads, bridges, upgrades, market rows and hosted tenants retain their prior rules. The result is cached by state and slice.
+- The planning sheet keeps the full order overlay over the retained village underlay. City uses lighter hatching on occupied, untouched cells and omits the empty progress bar there. Plan and active editing retain full markings. Waiting and paused indicators remain visible.
+- Autonomous refits and rebuilds still follow village floor growth. There is no new permanent history of demolition. If every physical exclusion later vanishes, illustrative fabric can reappear.
 
-## Paired test
+## Saved boards
 
-Run `node scripts/campaign-3d/settlement-clearance.mjs` from the worktree root. The script builds each board twice, lifting only the zoning veto for ordinary traces in the second pass. It preserves market rules, all cell works including planned ones, serviced land, roads, structures and subsequent landmark filters. It checks plot IDs and tests each additional wall rectangle against the live lot rectangles.
+Run `node scripts/campaign-3d/settlement-clearance.mjs` from the worktree root. The audit counts ordinary traces on the saved boards that the previous R21 zoning rule would have hidden, checks their wall rectangles against live plots and guards the two idle Hubei cells. The totals below also matched the earlier paired zoning study.
 
 | Save | Additional traces on Hubei board | Of which Hubei candidate fabric | Additional traces on Yumin board |
 | --- | ---: | ---: | ---: |
@@ -24,13 +26,15 @@ The boards overlap. The 13 on the Yumin board are also present on the Hubei boar
 
 Of the [236 missing Hubei traces](settlements.md#hubei), 209 still give way on six serviced cells. The other 27 remain on two idle cells from October 1987 through January 1992. At [394,373] the 22 can coexist with four named plots. At [394,372] the five can coexist with 13 generic plots. No additional rental shells are required. These counts describe renderer objects and cannot measure displaced households or date actual demolition.
 
-A separate Day capture of the same test puts the visible difference at the upper right of the October 1987 Hubei view. At 1280 x 720 it changed 13,639 ordinary and 44,434 close pixels by more than three channel levels. The January 1984 close control matched exactly. Centre picks agreed across six comparisons. The housing test leaves the old ground clipping in place, so it is not a complete demonstration of retained lanes.
+## Visual controls
 
-## Recommended rule for a separate implementation
+The original C3E retention study left lane clipping unchanged. Use these C3F controls for the complete treatment. Only `clearance-idle` is the unmodified October 1987 checkpoint. The other three add illustrative per-cell service records to separate copies of that session. They do not simulate a player's order or change a save.
 
-1. Keep houses, lanes and yard surfaces together through zoning, rezoning and zero-work plans. Show the planning hatch. Preserve existing protected uses, landmark footprints and actual occupied ground. Only change ordinary village fabric initially. Leave Dongmen market clearance separate.
-2. For new servicing use [per-cell workDone](../../packages/sim-core/src/works.ts) above zero, serviced land or physical replacement floor. Do not use total order progress. A paused job with sunk work stays cleared. [Cancellation](../../packages/sim-core/src/orders.ts) drops untouched records and keeps partially worked cells. Never revive houses on formed ground after rezoning. An upgrade on already serviced land changes nothing.
-3. Keep current physical road and stand-alone structure exclusions until their drawn works and clearance can switch together. Then use the affected segment or footprint when work visibly starts. A whole queued route is too broad. Where a completed footprint is narrower than a cell, only preserve neighbours if clearance can be established. Retain the conservative exclusion otherwise.
-4. Introduce a village-specific occupancy check shared by both house paths and their ground. Changing `developedCells` globally also changes held roads, market frontage, landmark selection and the atlas. Test dry and wet alley masks, entrances, distant masses, camera returns, protected parks, hosted signs and picking. Verify a two-cell order that starts in one cell, pauses, cancels and reloads. Repeat with a road crossing, a structure and the two Hubei controls.
+```sh
+python scripts/campaign-3d/run.py village-stages --hardware --presentation both --fresh-state --visual-only --only clearance-idle clearance-planned clearance-north clearance-south
+python scripts/campaign-3d/run.py village-returns --tour --hardware --surfaces --daylight rain --strict --only clearance-planned clearance-north hubei-1992-close yumin-1984 dongmen-arcades-1992
+```
 
-This would be a visual timing change. Permanent demolition after every possible cancelled job would need persistent evidence of clearance. Do not infer that history from a zone or add a save field for this pilot.
+The ground under Hubei and its lanes can both classify as earth. The [clearance tests](../../apps/slice-ui/test/campaign-village-clearance.test.ts) isolate the lane strokes to detect premature clipping. The [order tests](../../apps/slice-ui/test/campaign-village-orders.test.ts) exercise untouched, active and paused reservations and exact road boundaries.
+
+Hardware validation on Windows Chrome with AMD Radeon ANGLE D3D11 covered all four stages in City and Plan. All five Rain stops above passed strict budgets, obstruction and placement checks, picking and repeated eight-cell sweeps. Each return matched its original pixels and resource counts stabilized. At the planned pair the inspector counted 59 traced houses and 237 plots in view. Starting only the north cell removed its five traces and 13 plots, leaving 54 and 224. These are view totals, not municipal statistics.

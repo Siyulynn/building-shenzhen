@@ -1,4 +1,4 @@
-import { cellsOfRuns, parkCells, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, developableCells, isFormable, landCoverAt, netLand, playableAreaOf, zoneBuiltM2, type Slice } from '@sz/sim-core';
 import { cellCentrePlan, cellFromIndex, cellIndex, planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import type { Scene } from './map.js';
 import { addFloorRecord, emptyFloorSummary, mergeFloorSummaries, resolveCellFloor, type FloorSummary, type ShellUse } from './floor-class.js';
@@ -7,13 +7,12 @@ import { riverClearance } from './campaign-river.js';
 import type { FabricPlot } from './pilot/fabric.js';
 import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { sampleLine } from './road-geometry.js';
-import { inTraced, oldHouses, rebuiltFloors, villageRefit, type OldHouse } from './old-town.js';
+import { inTraced, oldHouses, rebuiltFloors, villageClearance, villageRefit, type OldHouse } from './old-town.js';
 import { entrances, type Entrance } from './entrances.js';
 import type { XY } from './tools.js';
 import { corners, type LandmarkSite } from './landmark-sites.js';
 import { overlap, placeDirectory } from './places.js';
 import { landNow } from './land-now.js';
-import { isGrowthUse } from './views.js';
 
 export const LIVE_RADIUS = 12;
 export interface LivePlot extends FabricPlot {
@@ -305,7 +304,6 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
   for (const cell of scene.roads) free.delete(cell);
   for (const { cell } of scene.building) free.delete(cell);
   for (const { cell, hosted } of scene.structures) if (!hosted) free.delete(cell);
-  for (const w of state.cellWorks) if (w.stage !== 'serviced' && !w.upgrade) free.delete(w.cell);
   const land = netLand(state, slice.startNetwork), densities = zoneDensity(state, slice);
   // Classify physical floor exhaustively with the inspector's own rules (floor-class.ts).
   const zoneUseByCell = new Map<number, (typeof state.zones)[number]['use']>();
@@ -360,7 +358,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
         }
         continue;
       }
-      if (!free.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
+      if (!free.has(cell) || closed.has(cell) || (landcover && !isFormable(landcover, cell))) continue;
       const start = city.plots.length;
       const layout = layoutOf(z.id, xy, use);
       if (dense) rise(city, cell, towers || layout === 'plots' ? lots(xy, key, towers) : planned(xy, key, layout, true), use, share * land(cell), towers, layout, mixedFrontage);
@@ -372,10 +370,9 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
     }
   }
 
-  // Never let the illustrative fringe reclaim formed ground when frontage changes.
-  for (const cell of cellsOfRuns(state.servicedLand, grid)) free.delete(cell);
-  for (const cell of parkCells(state)) free.delete(cell);
-  for (const z of state.zones) if (z.protected && !isGrowthUse(z.use)) for (const cell of cellsOfRuns(z.runs, grid)) free.delete(cell);
+  // A service plan reserves formal development but leaves the village in place.
+  const villageGone = villageClearance(scene);
+  for (const cell of villageGone) free.delete(cell);
   for (const site of slice.startSites) {
     if (site.layer !== 'settlement') continue;
     const floors = scene.villages.get(site.area) ?? 0;
@@ -412,7 +409,7 @@ export function deriveLiveCity(scene: Scene, slice: Slice, focus: XY, only?: rea
   // The traced town and its neighbours replace the generic houses wherever they stand.
   city.plots = city.plots.filter(p => !p.id.startsWith('site:') || !inTraced(worldToPlan(p.centre, SHENZHEN.cell_m)));
   const window = new Set(city.cells);
-  city.houses = oldHouses(scene, slice, window, allowRefit);
+  city.houses = oldHouses(scene, slice, window, allowRefit, villageGone);
   // A landmark takes its whole square from the zone's ordinary buildings, or the few old houses it stands among.
   // One that only reaches into the board is drawn too, whole and once.
   const directory = placeDirectory(state, slice);
