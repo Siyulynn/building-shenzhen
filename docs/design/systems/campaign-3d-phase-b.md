@@ -1,6 +1,6 @@
 # Campaign 3D · Phase B and C roadmap
 
-**Current direction.** C1 ground, C2 architecture and B3A weather now share [one measured renderer](../../../scripts/campaign-3d/joint-baseline.md) at `d214f57`. After [C3F village clearance](campaign-c3-silhouettes-plan.md#c3f--keep-ordinary-village-fabric-until-physical-work-starts), start C4 with a rooftop sign pilot in Luohu. Keep the [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) off. This roadmap covers the live campaign independently of the standalone atlas.
+**Current direction.** C1 ground, C2 architecture and B3A weather now share [one measured renderer](../../../scripts/campaign-3d/joint-baseline.md) at `d214f57`. [C3F village clearance](campaign-c3-silhouettes-plan.md#c3f--keep-ordinary-village-fabric-until-physical-work-starts) is on main. Complete [P0 through P4](campaign-navigation.md) before rooftop signs. Begin with [P0 and P1](campaign-navigation-plan.md) at native resolution. Keep the [additional ambient treatments](../../../scripts/campaign-3d/ambient-comparison.md) off. This roadmap covers the live campaign independently of the standalone atlas.
 
 The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still applies. On the Windows laptop the default SwiftShader overview takes 4 to 5 s cold, over its 3,500 ms limit, and passes warm. SwiftShader draws without a graphics card, so it stands for no player's machine. **Proposed, not yet agreed:** judge each step by the [hardware check](../../../scripts/campaign-3d/README.md#windows-hardware-shader-check) (about 2 s to first paint and 10 ms warm on that laptop's own graphics), and use SwiftShader only to catch a step that makes the scene slower than the step before it. Until that is agreed, the software limit stands and its miss is recorded on each comparison. Compare each backend only with itself.
 
@@ -19,8 +19,13 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 | B3A · built | [Overcast and Rain](campaign-b3a-weather.md) · [plan](campaign-b3a-weather-plan.md) | Day defaults, Auto is explicit. Recheck lazy Rain and fixed light controls on each geometry change. |
 | B5A · parallel study | Audit four compass orientations | Record occlusion, missing faces, picking, return focus, water and horizon issues. No shipping camera controls yet. |
 | C3A–E · reviewed | [District silhouettes and compounds](campaign-c3-silhouettes.md) · [plan](campaign-c3-silhouettes-plan.md) | Compare supported variants against ordinary neighbours. Preserve footprint, floor area, heights and evidence boundaries. |
-| C3F | Retain homes and lanes through idle plans | Clear only on physical work or an existing exclusion. Preserve market rules. |
-| C4A · next | Rooftop signs | Check evidenced commercial hosts and skyline legibility in Luohu. |
+| C3F · built | Retain homes and lanes through idle plans | Clear only on physical work or an existing exclusion. Preserve market rules. |
+| P0 · first branch | Entry and navigation benchmark | Separate chapter wait, actual submissions, individual stalls and settlement. |
+| P1 · first branch | Navigation continuity | Start with the railway. Verify ground edges, crossings, principal roads and distant silhouettes in motion. |
+| P2 | Horizon preparation | Bound individual steps, compare worker tiles and measure the first draw after upload. |
+| P3 | First interactive view | Overlap first terrain and targeted shader preparation where supported. |
+| P4 | Sustained movement | Profile held keys, exact river queries, pedestrian paths and resource reuse. |
+| C4A · after P4 | Rooftop signs | Check evidenced commercial hosts and skyline legibility in Luohu. |
 | C4B | Period materials | Compare tile, plaster and concrete finishes under the same lighting. |
 | C4C | Commercial lighting | Use the accepted daylight hosts and existing power state. |
 | Parallel performance study | Shadow casting and memory | Profile camera release and retained resources at native resolution. |
@@ -30,7 +35,7 @@ The [whole-scene budget](campaign-3d.md#1-fixed-views-and-performance) still app
 ## Parallel delivery
 
 1. **Reference.** The C1/C2/B3A split is complete. Keep the [shared surface contract](campaign-ground-surfaces.md) and compare to the [joint control](../../../scripts/campaign-3d/joint-baseline.md). C1 owns accepted ground and paths, C2 the wall filter and B3A the weather response.
-2. **Visual sequence.** Complete C3F before C4A. Establish the sign hosts and daylight appearance before C4C. Keep C4B comparisons on a fixed sign baseline.
+2. **Visual sequence.** Complete the [navigation programme](campaign-navigation-plan.md) through P4 before C4A. P5 requires a separate decision only if measured overlap still dominates missed targets. It does not gate C4A. Establish the sign hosts and daylight appearance before C4C. Keep C4B comparisons on a fixed sign baseline.
 3. **Independent work.** Profile shadow and memory costs on the same accepted scenes. Keep timing runs separate from visual captures and the full project check.
 
 All work reads the existing campaign. Preserve simulation, saves, RNG, drift, picking, active drafts and inspector behaviour. Keep cached shadows and the static path's idle behaviour. Localize new controls in English and Simplified Chinese, leave place names bilingual, and keep existing user settings usable. Retain a development switch for comparing each new treatment with the last accepted baseline.
@@ -127,7 +132,7 @@ Evaluate cloud shadows, masked water glints, a second daylight preset, landmark 
 
 - **B5A now covers feasibility only.** Scope 90° yaw as a separate milestone. Audit missing faces, distant massing, horizon coverage, directional water strokes, terrain occlusion, picks and exact return to the planning focus. If viable, implement four fixed orientations separately, then evaluate a low inspection angle, then named views using the existing place register.
 - Add tapered or lofted landmark helpers and arbitrary camera scouting only for a named asset or investigation needing them.
-- Consider a quality governor only after sustained pan and animation measurements on actual devices. Exclude first paint and shader warmup from downgrade decisions. Preserve a repeatable fixed-quality path for comparison.
+- Native resolution is fixed through P0-P4. Any later quality governor needs a separate decision after sustained measurements on actual devices. Exclude first paint and shader warmup from downgrade decisions. Preserve a repeatable fixed-quality path for comparison.
 
 ## Verification for every delivery
 
