@@ -18,7 +18,7 @@ import { TerrainBaker } from './campaign-terrain-baker.js';
 import { boardMesh, noise, replayGround, terrain, terrainSteps } from './campaign-ground.js';
 import { DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { streetLife, type StreetLife } from './street-life.js';
-import { combineStreetLife, neighborhoodLife } from './neighborhood-life.js';
+import { combineStreetLife, neighborhoodLife, neighborhoodLifeSteps } from './neighborhood-life.js';
 import { eye as towards, flat, lookAt, strike, surface, type Height } from './campaign-relief.js';
 import { daylightPreset, DEFAULT_DAYLIGHT, fogPlanes, initialFogPlanes, type DaylightPresetId } from './campaign-daylight.js';
 import type { Lamp } from './campaign-lamps.js';
@@ -346,6 +346,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       ? yield* cityModelSteps(sc, slice, city, target, rail, true, ambientMode, focus, true, early?.layout)
       : undefined;
     if (model) yield;
+    // Walkers between the buildings belong to the board, so only a new one needs them worked out.
+    const localLife = shift ? yield* neighborhoodLifeSteps(sc, slice, city, noise) : undefined;
+    if (localLife) yield;
     const shadow = model && prepareShadow(model);
     if (shadow) yield;
     if (!boardCoversViewport(view.camera, centre, horizon.yRange)) {
@@ -376,7 +379,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     }
     stagedTexture = undefined;
     stagedModel = undefined;
-    return { city, land, publish, model, shadow };
+    return { city, land, publish, model, shadow, localLife };
   }
   let stagedTexture: T.Texture | undefined;
   let settling = false, draft: ReturnType<typeof prepare> | undefined;
@@ -492,7 +495,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         prepared?.publish?.();
         const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));
         horizon.surround(centre);
-        board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
+        board = { state: scene.state, centre, cells: new Set(city.cells), city, land, localLife: prepared?.localLife };
         if (!patchAmbient) night.dress(land);
         world.add(land);
         dirty = true;

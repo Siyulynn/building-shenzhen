@@ -205,7 +205,15 @@ interface PathSpec {
  * Derive walkable pedestrian paths among buildings on the live board (`LiveCity`),
  * strictly clipped clear of every building wall, landmark solid, water body, and road carriageway.
  */
-export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise: Noise): StreetLife {
+export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, noise: Noise): StreetLife {
+  const steps = neighborhoodLifeSteps(sc, slice, city, noise);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
+/** The same, a few milliseconds at a time, so a drag that ends on new ground can prepare it between frames. */
+export function* neighborhoodLifeSteps(sc: Scene, slice: Slice, city: LiveCity, _noise: Noise): Generator<undefined, StreetLife> {
   const s = sc.state, T = slice.params.traffic, none: StreetLife = { lanes: [], figures: [], stands: 1 };
   if (!T || !s.traffic) return none;
   const { width, height } = s.grid;
@@ -241,11 +249,14 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
   for (const h of halo.houses) {
     addObb(h.cell, { cx: h.centre[0], cz: h.centre[1], hw: h.width / 2, hd: h.depth / 2, c: Math.cos(h.yaw), s: Math.sin(h.yaw) });
   }
+  yield;
   const landmarkBlocked = landmarkClearance(city.landmarks, placeDirectory(s, slice)).blocked;
 
   const roads = new Set([...slice.startNetwork.routes.filter((r) => r.kind === 'road').flatMap((r) => r.cells), ...sc.roads]);
   const roadSegsByCell = new Map<number, Seg[]>();
-  for (const piece of centrelines(sc, slice, roads, halo.cells).pieces) {
+  const { pieces } = centrelines(sc, slice, roads, halo.cells);
+  yield;
+  for (const piece of pieces) {
     const half = (PAVEMENT[piece.kind] ?? PAVEMENT.street!) / 2;
     const arr: Seg[] = [];
     for (const line of piece.lines) {
@@ -281,6 +292,7 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
     return true;
   };
 
+  yield;
   // ---- Per-area pedestrian activity scaling from actual sim commute + population ----
   const areaPop = new Map<number, number>();
   for (const pop of s.pops) areaPop.set(pop.area, (areaPop.get(pop.area) ?? 0) + pop.present);
@@ -310,6 +322,7 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
     specs.push({ points: stitched, half: 1.15, densityPer100m: 2.4, trip: 'leisure', speedMul: 0.78, bidirectional: true });
   }
 
+  yield;
   // ---- (B) Traced old-town market cross-lanes and nearby traced village alleys ----
   const dev = developedCells(s);
   const hasTracedNonMarket = city.houses.some((h) => !h.market);
@@ -339,6 +352,7 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
     }
   }
 
+  yield;
   // ---- (C) Zoned blocks: courtyards, apartment rows, factory sheds, dense towers, and standard plots ----
   const zonedByCell = new Map<number, LivePlot[]>();
   for (const p of city.plots) {
@@ -426,6 +440,7 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
     specs.push({ points: [...e.path], half: 1.4, densityPer100m: 3.0, trip: 'work', speedMul: 0.86, bidirectional: true });
   }
 
+  yield;
   // ---- (E) Schoolyards, parks (Lizhi Park paths) and spare-land gardens ----
   for (const st of s.structures) {
     if (st.kind !== 'facility' || st.facility !== 'school' || !visibleCells.has(st.cell)) continue;
@@ -441,6 +456,7 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
     if (!path.some((p) => visibleCells.has(worldCell(p[0], p[1])))) continue;
     specs.push({ points: [...path], half: 1.3, densityPer100m: 1.5, trip: 'leisure', speedMul: 0.72, bidirectional: true });
   }
+  yield;
   const spare = spareLand(sc, slice, city, _noise);
   for (const [cell, kind] of spare) {
     if (kind !== 'garden') continue;
@@ -512,7 +528,9 @@ export function neighborhoodLife(sc: Scene, slice: Slice, city: LiveCity, _noise
     }
   };
 
-  for (const spec of specs) {
+  yield;
+  for (const [i, spec] of specs.entries()) {
+    if (i % 8 === 7) yield;
     const samples = resample(spec.points, 3.2);
     if (samples.length < 2) continue;
     const margin = Math.max(0.55, Math.min(0.85, spec.half * 0.55));

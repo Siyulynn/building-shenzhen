@@ -11,7 +11,7 @@ import { centrelines, PAVEMENT } from '../src/campaign-streets.js';
 import { landNow } from '../src/land-now.js';
 import { deriveLiveCity } from '../src/live-city.js';
 import { loadSlice } from '../src/load.js';
-import { combineStreetLife, neighborhoodLife } from '../src/neighborhood-life.js';
+import { combineStreetLife, neighborhoodLife, neighborhoodLifeSteps } from '../src/neighborhood-life.js';
 import { fabricLayout } from '../src/pilot/fabric.js';
 import { sampleLine } from '../src/road-geometry.js';
 import { sessionFromSave } from '../src/saves.js';
@@ -169,6 +169,12 @@ it('populates neighborhood walkways among buildings without clipping walls, wate
     expect(local.figures.length).toBeGreaterThan(40);
     // Deterministic across repeated calls
     expect(neighborhoodLife(sc, slice, city, noise)).toEqual(local);
+    // A drag prepares the same walkers in many small steps.
+    const steps = neighborhoodLifeSteps(sc, slice, city, noise);
+    let count = 1, step = steps.next();
+    for (; !step.done; step = steps.next()) count++;
+    expect(count).toBeGreaterThan(20);
+    expect(step.value).toEqual(local);
 
     const halo = city.halo ?? city;
     const boxesByCell = new Map<number, { cx: number; cz: number; hw: number; hd: number; c: number; s: number }[]>();
@@ -293,4 +299,23 @@ it('suppresses whole walkers across the actual slab and crossing arm, leaving th
   expect(poseOf(life, walker, wide + 1)).toMatchObject({ suppressed: false, size: 1 });
   expect(poseOf(life, { ...walker, kind: 'bike' }, 0).suppressed).toBe(false);
   expect(poseOf(life, { ...walker, kind: 'van' }, 0).suppressed).toBe(false);
+});
+
+it('leaves no walker on the drawn pavement of a real junction', () => {
+  for (const file of ['shenzhen-1984-01-checkpoint.json', 'shenzhen-1992-01-checkpoint.json']) {
+    const saved = sessionFromSave(slice, readFileSync(join(__dirname, '../../../data/saves/' + file), 'utf8')).session;
+    const life = streetLife(sceneFor(saved.state), slice, noise);
+    let hidden = 0, standing = 0;
+    for (const f of life.figures) {
+      if (f.kind !== 'walker') continue;
+      for (const j of life.lanes[f.lane]!.junctions ?? []) for (const t of [0, 7, 19]) {
+        const p = poseOf(life, f, t), x = p.x - j.x, z = p.z - j.z;
+        const onSlab = Math.abs(x) < j.half && Math.abs(z) < j.half;
+        if (!onSlab) continue;
+        if (p.suppressed) hidden++; else standing++;
+      }
+    }
+    expect(hidden, file).toBeGreaterThan(0);
+    expect(standing, file).toBe(0);
+  }
 });
