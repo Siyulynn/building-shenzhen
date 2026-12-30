@@ -76,6 +76,7 @@ The first capture-only trial reuses existing stair heads on completed, four-to-s
 | C3C · Luohu commerce | On single commercial blocks, step the existing parapet in by 1 m above a muted lip. Defer podium edges and recessed tower crowns until a checkpoint supplies a real pair. | Area 2 eligible hosts only. Preserve plate, floor count and tower location. Keep Guomao and other landmark signatures unique. Area 3 is a control. |
 | C3D · Street corners | One host with two real exposed street faces and a cleared frontage. Wrap the existing fascia at the corner. | Require both clearances. No second door, lot merger or new shop access. Skip if the face is shared, blocked or carries a hosted sign. |
 | C3E · Autonomous settlements | Use the existing trim tone on settled 6 m Yumin terraces without refits or reservations at every distance. Defer Hubei rental detail until a named rental shell appears. | Respect settlement ownership, market traces, hosted signs and autonomous growth. Keep [Dongmen redevelopment](dongmen-redevelopment.md) and building ages deferred. |
+| C3F | Keep village houses, yards and lanes until physical work reaches their cell. | Follow [R21](city-building.md#r21--the-opening-view). Preserve plans, autonomous growth, market traces and protected sites. |
 
 New L-shaped plans, added wings, enclosed courtyards and shifted towers can change floor plates or access. Treat those as separate layout proposals with clearance, evidence and simulation review. They are outside the envelope-preserving pilot.
 

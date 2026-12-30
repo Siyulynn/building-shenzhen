@@ -1,8 +1,9 @@
-import { cellsOfRuns, landCoverAt, playableAreaOf, type GameState, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, landCoverAt, parkCells, playableAreaOf, type GameState, type Slice } from '@sz/sim-core';
 import { planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import { riverClearance } from './campaign-river.js';
 import type { Scene } from './map.js';
 import { currentJoins, roadPieces, sampleLine, trackJoins } from './road-geometry.js';
+import { isGrowthUse } from './views.js';
 import market from './xu.json';
 import around from './xu-around.json';
 
@@ -129,9 +130,26 @@ export const tracedCells = (() => {
 })();
 export const inTraced = (p: Pair) => inMarket(p) || settlementRings.some(r => insideRing(p, r));
 
-/** Ground the player has zoned, formed or paved. Scenery gives way there. */
+/** The market, held roads and landmarks retain the original zoning veto. */
 export function developedCells(s: GameState) {
   return new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.roads, ...s.zones.flatMap(z => cellsOfRuns(z.runs, s.grid))]);
+}
+
+/** Ordinary settlements keep their homes, yards and lanes until work reaches each cell.
+ * Detached work still counts. Road works and free-standing sites already occupy drawn ground. */
+export function villageClearance(scene: Scene): ReadonlySet<number> {
+  const s = scene.state;
+  const gone = parkCells(s);
+  for (const cell of cellsOfRuns(s.servicedLand, s.grid)) gone.add(cell);
+  for (const cell of s.roads) gone.add(cell);
+  for (const b of scene.building) gone.add(b.cell);
+  for (const p of scene.structures) if (!p.hosted) gone.add(p.cell);
+  for (const w of s.cellWorks) if (w.workDone > 0) gone.add(w.cell);
+  for (const r of s.floor ?? []) if (r.m2 > 0) gone.add(r.cell);
+  for (const z of s.zones) if (z.protected && !isGrowthUse(z.use)) {
+    for (const cell of cellsOfRuns(z.runs, s.grid)) gone.add(cell);
+  }
+  return gone;
 }
 
 /** Houses beside the market that stand clear of the opening roads, the railway and water. */
@@ -284,13 +302,15 @@ function derivedMarket(s: GameState, allowRefit: boolean): readonly OldHouse[] {
 }
 
 /** The traced houses still standing, in the whole basin or in a window of cells. */
-export function oldHouses(scene: Scene, slice: Slice, window?: ReadonlySet<number>, allowRefit = true): OldHouse[] {
+export function oldHouses(scene: Scene, slice: Slice, window?: ReadonlySet<number>, allowRefit = true,
+  villageGone = villageClearance(scene)): OldHouse[] {
   const s = scene.state, gone = developedCells(s);
   for (const { cell } of [...scene.building, ...scene.structures, ...s.cellWorks]) gone.add(cell);
-  const stands = (h: OldHouse) => !gone.has(h.cell) && (!window || window.has(h.cell));
+  const inWindow = (h: OldHouse) => !window || window.has(h.cell);
   const area = new Map<number, number>();
   for (const a of s.areas) for (const c of a.cells) if (tracedCells.has(c)) area.set(c, a.id);
   const cleared = clearedRoofs(slice);
-  return [...derivedMarket(s, allowRefit).filter((h, i) => !cleared.has(i) && stands(h)),
-    ...clearOfRoutes(slice).filter(stands).map(h => lifted(h, scene.villages.get(area.get(h.cell) ?? -1) ?? 0, allowRefit))];
+  return [...derivedMarket(s, allowRefit).filter((h, i) => !cleared.has(i) && !gone.has(h.cell) && inWindow(h)),
+    ...clearOfRoutes(slice).filter(h => !villageGone.has(h.cell) && inWindow(h))
+      .map(h => lifted(h, scene.villages.get(area.get(h.cell) ?? -1) ?? 0, allowRefit))];
 }

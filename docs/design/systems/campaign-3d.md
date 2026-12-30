@@ -152,7 +152,7 @@ Keep a simple material fallback and batch by shared material. No unique building
 
 Phase A integrated [7A daylight](campaign-daylight.md) and [7B water](campaign-water.md). B1, B2, B4A and the straight 3.5A pilot are built. The [Bike NYC review](campaign-3d-bike-nyc-review.md) led to the inspection tour and optional ambient comparisons. Leave extra ambient shading off.
 
-The [Phase B and C roadmap](campaign-3d-phase-b.md#parallel-delivery) owns current ordering and the parallel split. The original numbers below identify subjects. C1, C2 and B3A are integrated. C3 starts with Shangbu and B5A remains a separate feasibility audit. Chapter 4 owns the next decision on true redevelopment and ages.
+The [Phase B and C roadmap](campaign-3d-phase-b.md#parallel-delivery) owns current ordering and the parallel split. The original numbers below identify subjects. C1, C2 and B3A are integrated. C3F retains village fabric until work starts. [C4](campaign-3d-phase-b.md#c4--commercial-identity-and-period-materials) follows with rooftop signs, facade materials and commercial lighting. B5A remains a separate feasibility audit. Chapter 4 owns the next decision on true redevelopment and ages.
 
 6. **Construction and transformation.** Tie visible progress and pauses to recorded work. Keep queue marks and inspector explanations legible. For true building ages, first establish which surviving structure owns a completion date through aggregation, demolition and reload. Until then avoid inventing dates or saving renderer history.
 7. **Atmosphere and water.** Compare seasonal light and haze at identical cameras. Keep simulated water boundaries and crossing rules fixed. Seasonal river levels require independent evidence and gameplay review if they affect land or access.

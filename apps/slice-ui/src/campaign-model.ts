@@ -683,7 +683,7 @@ export function* cityModelSteps(sc: Scene, slice: Slice, city: LiveCity, lod: Ca
   yield;
   const occupied = transport(sc, slice, cells, kit, trees, noise, lod.scale, lamps);
   yield;
-  for (const w of sc.state.cellWorks) occupied.add(w.cell);
+  for (const w of sc.state.cellWorks) if (w.workDone > 0) occupied.add(w.cell);
   publicPlaces(sc, slice, lod, kit, trees, occupied, walls);
   spareGround(sc, slice, city, lod, kit, trees, occupied);
   yield;
@@ -976,7 +976,7 @@ const isSimWater = (cover: NonNullable<Slice['tick']['landcover']>, c: number) =
 
 export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: boolean, zoning: boolean,
   ghost: Parameters<SliceMap['setGhost']>[0], lod?: CampaignLod,
-  presentation: InkPresentation = { mode: 'planning', showZones: true }) {
+  presentation: InkPresentation = { mode: 'planning', showZones: true }, city?: LiveCity) {
   const pen = new Ink(), wash = new Ink(true), cover = landNow(sc.state, slice);
   const { width: W, height: H } = sc.state.grid;
   // Public places and schools are drawn as what they are, so the plain land-use colour would only veil them.
@@ -1068,12 +1068,19 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
       pen.frame(p, 16, bus.color, 3.5);
     }
   }
+  // In City view, a reservation should leave the occupied roofs legible.
+  const quiet = new Set<number>();
+  if (city && !showWash && !draw && !zoning && sc.planned.length) {
+    const plans = new Set(sc.planned);
+    for (const h of city.houses) if (!h.market && plans.has(h.cell)) quiet.add(h.cell);
+    for (const p of city.plots) if (plans.has(p.cell) && p.id.startsWith('site:')) quiet.add(p.cell);
+  }
   function progress(cell: number, fraction: number, order?: WorksOrder) {
     if (!cells.has(cell)) return;
     const [x, z] = centre(sc, cell);
     const paused = order?.paused || order?.waiting === 'paused';
     const color = paused ? '#ed926a' : order?.waiting ? '#ffcb49' : '#8ce0c4';
-    pen.line(ink, [x - 34, z + 28], [x + 34, z + 28], 12);
+    if (fraction || !quiet.has(cell)) pen.line(ink, [x - 34, z + 28], [x + 34, z + 28], 12);
     pen.line(color, [x - 31, z + 28], [x - 31 + 62 * fraction, z + 28], 6);
     if (paused || order?.waiting) {
       pen.line(ink, [x - 34, z + 12], [x - 14, z + 12], 21);
@@ -1087,14 +1094,20 @@ export function planningInk(sc: Scene, slice: Slice, cells: Set<number>, draw: b
   }
   const orders = new Map(sc.state.worksOrders.filter(liveOrder).map(o => [o.id, o]));
   const standing = new Set(sc.structures.filter(x => x.built && !x.hosted).map(x => x.cell));
+  function hatch(cell: number, color: string) {
+    const [x, z] = centre(sc, cell);
+    const subtle = quiet.has(cell);
+    for (let i = -2; i <= 2; i++) {
+      pen.line(color, [x - 35, z + i * 10], [x + 35, z + i * 10 - 15], subtle ? 1 : 4, subtle ? .28 : .56);
+    }
+  }
+  // Planned includes untouched village road segments and free-standing sites.
+  for (const cell of sc.planned) if (cells.has(cell) && !standing.has(cell)) hatch(cell, ink);
   for (const w of sc.state.cellWorks) {
     if (!cells.has(w.cell) || w.stage === 'serviced') continue;
-    const [x, z] = centre(sc, w.cell);
     // Under a finished building, show the bar once work starts, and never hatch its roofs.
     if (standing.has(w.cell) && !w.workDone) continue;
-    if (!standing.has(w.cell)) for (let i = -2; i <= 2; i++) {
-      pen.line(w.stage === 'planned' ? ink : '#efb04d', [x - 35, z + i * 10], [x + 35, z + i * 10 - 15], 4, .56);
-    }
+    if (!standing.has(w.cell) && w.stage !== 'planned') hatch(w.cell, '#efb04d');
     progress(w.cell, w.workDone / w.workTotal, w.order === undefined ? undefined : orders.get(w.order));
   }
   for (const o of orders.values()) {

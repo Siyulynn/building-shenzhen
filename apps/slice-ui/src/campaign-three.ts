@@ -6,6 +6,7 @@ import { createInset } from './campaign-inset.js';
 import { PointInput, type Cell, type MapHandlers, type Scene, type SliceMap } from './map.js';
 import type { XY } from './tools.js';
 import { areaAt } from './views.js';
+import { villageOrderScene } from './campaign-village-orders.js';
 import { deriveLiveCity, LIVE_RADIUS } from './live-city.js';
 import { cityModelSteps, cityModel, planningInk, type InkPresentation } from './campaign-model.js';
 import { Crowd, StreetClock } from './campaign-crowd.js';
@@ -404,9 +405,9 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     // The controller must suspend a logical drag before it tears down pointer capture.
     unavailable();
   }
-  function drawInk(sc: Scene, cells: Set<number>, lod: CampaignLod) {
+  function drawInk(sc: Scene, at: NonNullable<typeof board>, lod: CampaignLod) {
     release(ink);
-    ink = planningInk(sc, slice, cells, draw, zoning, ghost, lod, presentation);
+    ink = planningInk(sc, slice, at.cells, draw, zoning, ghost, lod, presentation, at.city);
     world.add(ink);
     dirty = false;
   }
@@ -435,7 +436,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (phase !== 'exact' && board && visible && (phase === 'preview' || catchUp || dirty)) {
         clock.suspend();
         // A hover or a panel can change the ink at any time. Never drop the staged city for it.
-        if (dirty) drawInk(scene, board.cells, visible.lod);
+        if (dirty) drawInk(scene, board, visible.lod);
         preview.visible = ready;
         // Keep the last complete board, detail batches, shadows and matching horizon cut.
         // Newly exposed ground uses coarse relief until the final camera is known.
@@ -572,7 +573,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       trains.step(clock.seconds, lod);
       // Streaks that can't move would only be scratches on the picture.
       rain.step(clock.seconds, calm.matches || clock.still ? 0 : falling(), view.camera, lod.scale);
-      if (dirty) drawInk(scene, board.cells, lod);
+      if (dirty) drawInk(scene, board, lod);
       exact = false;
       renderer.render(world, view.camera);
       if (retiring) for (const group of retiring) release(group);
@@ -712,7 +713,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   });
   resize();
   return {
-    setScene(next) { if (scene?.state !== next.state) clearQuiet(); scene = next; dirty = true; request(); },
+    setScene(next) {
+      if (scene?.state !== next.state) clearQuiet();
+      scene = villageOrderScene(next, slice);
+      dirty = true;
+      request();
+    },
     setPointMode(on) { points.setMode(on); },
     setDrawMode(on) {
       canvas.classList.toggle('drawing', on);
