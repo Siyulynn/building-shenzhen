@@ -54,8 +54,8 @@ const server = await createServer({
         .replace('if (baked && canvas && plane) {', 'if (baked && canvas && plane) { window.events.ground = performance.now(); window.events.worker = baked.profile;')
         .replace('return shadowSun.shadow;', 'window.events.shadow = performance.now(); return shadowSun.shadow;')
         .replace('if (settling) clearQuiet();', 'if (settling) clearQuiet(); window.finished = true;')
-        .replace('const step = draft.next();',
-        'const t0 = performance.now(); const step = draft.next(); window.stages.push([step.value && !step.done ? step.value : "ready",performance.now()-t0]);');
+        .replace('const step = draft!.next();',
+        'const t0 = performance.now(); const step = draft!.next(); window.stages.push([step.value && !step.done ? step.value : "ready",performance.now()-t0]);');
       for (const key of ['horizon.look(', 'crowd.look(', 'renderer.render(world, view.camera);']) {
         const at = src.lastIndexOf(key);
         const end = src.indexOf(';',at)+1;
