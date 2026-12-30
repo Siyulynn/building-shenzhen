@@ -12,7 +12,7 @@ export const PLAN_IDS = ['plan_1984', 'plan_1987', 'plan_1992'] as const;
 export type PlanId = (typeof PLAN_IDS)[number];
 
 export type AdvisorId = 'liang' | 'fang' | 'su';
-export interface Advisor { id: AdvisorId; name: L; role: L; post_sez_role?: L }
+export interface Advisor { id: AdvisorId; name: L; role: L; later_role?: { after: string; role: L } }
 interface Slogan { text: L; after?: string; from?: YM }
 /** Chapter-keyed presentation override for a recurring or emergent event (tutorials-dialogues-and-events.md §4). */
 export interface EventVariant {
@@ -75,10 +75,10 @@ export const EVENT_VARIANTS = LOOKS.eventVariants;
 export const MENU_CHAPTERS = LOOKS.menu;
 export const DEFAULT_CHAPTER = (MENU_CHAPTERS.find((c) => c.menu.default) ?? MENU_CHAPTERS[0]!).id;
 
-/** An advisor's period office role: Old Liang shifts from Committee office to Municipal office once the SEZ opens. */
+/** An advisor's office now: `later_role` holds once its event has fired, as when the city government replaced the Revolutionary Committee. */
 export function advisorRole(id: AdvisorId, s: GameState): L {
-  const a = ADVISORS[id];
-  return s.sez.opened !== undefined && a.post_sez_role ? a.post_sez_role : a.role;
+  const { role, later_role: next } = ADVISORS[id];
+  return next && s.events.fired.some((f) => f.id === next.after) ? next.role : role;
 }
 
 /** Chapter-keyed UI presentation override for a recurring or emergent event, if defined in chapters.yaml. */

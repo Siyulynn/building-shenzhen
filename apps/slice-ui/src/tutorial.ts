@@ -180,6 +180,9 @@ export function blockLesson(s: GameState, ui: Pick<UiState, 'guidanceMode' | 'se
   return first || ui.blockHelp ? (liangRetired(s) ? 'su' : 'liang') : undefined;
 }
 
+/** Overseas Chinese Town, once the city has answered its plan: what helps it depends on that answer. */
+const octPlan = (s: GameState) => s.neighbours?.find((n) => n.id === 'oct' && n.starts !== undefined);
+
 /** The second and third chapters' beats (chapters.md §9; tutorials-dialogues-and-events.md §3.3). */
 const CHAPTER_TIPS: readonly TipDef[] = [
   { id: 'second-chapter', historical: true, by: 'liang', helper: 'budget',
@@ -193,8 +196,8 @@ const CHAPTER_TIPS: readonly TipDef[] = [
   { id: 'west-open', historical: true, by: 'su',
     title: S.T.tipWestTitle, body: S.T.tipWestBody, when: (s) => !!s.joined?.length },
   { id: 'oct-neighbour', historical: true, by: 'su',
-    title: S.T.tipOctTitle, body: S.T.tipOctBody,
-    when: (s, slice) => later(s, slice) && s.events.fired.some((f) => f.id === 'event.oct_plan') },
+    title: S.T.tipOctTitle, body: (s) => octPlan(s)?.publicRoad ? S.T.tipOctRoadBody : S.T.tipOctBody,
+    when: (s) => octPlan(s) !== undefined },
   { id: 'rail-viaduct', historical: true, by: 'su',
     title: S.T.tipViaductTitle, body: S.T.tipViaductBody,
     when: (s, slice) => later(s, slice) && s.events.fired.some((f) => f.id === 'news.1987q4.rail_viaduct') },
