@@ -116,8 +116,8 @@ const server = await createServer({
           return ground(scene, slice, city);
         };
         const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));`);
-      code = inject(code, 'visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };',
-        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, true) };`);
+      code = inject(code, 'const model = prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true);',
+        `rebuild.model = true; if (window.footings) window.footings.lod = lod;\n        const model = prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, !window.simpleWalls, ambientMode, ambientFocus, true);`);
       code = inject(code, 'fitShadow(sun, view);',
         `fitShadow(sun, view); rebuild.shadows = true;`);
       code = inject(code, 'if (dirty) drawInk(scene, board, lod);', 'if (dirty) { rebuild.ink = true; drawInk(scene, board, lod); }');

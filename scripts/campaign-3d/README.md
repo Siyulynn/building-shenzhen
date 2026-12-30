@@ -1,5 +1,7 @@
 # Campaign 3D checks
 
+See the [P0 entry and navigation measurements and P1 railway pilot](navigation.md) for native-resolution controls, capture commands and open performance issues.
+
 The [joint C1/C2/B3A reference](joint-baseline.md) records dry and wet results before [C3](../../docs/design/systems/campaign-c3-silhouettes-plan.md). Run `node scripts/campaign-3d/shangbu-inventory.mjs` from the repository root to count industrial candidates separately for camera windows and zoned Area 7.
 
 See the [camera drag measurements and reproduction steps](camera-review.md) for motion and release stalls. Run `node scripts/campaign-3d/luohu-inventory.mjs` for the [C3C commercial inventory](luohu.md). Run `node scripts/campaign-3d/corner-inventory.mjs` for the [C3D street-corner inventory and five control cameras](corners.md).

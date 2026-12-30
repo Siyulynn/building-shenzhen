@@ -18,6 +18,10 @@ const concrete = '#c9c2b0', shade = '#a39c8b', earth = '#9b8a62', ballast = '#5b
 // Its rails sit 3.05 m above the base. Ordinary track sits 1 m above level().
 const HALF_SPAN = 50, BED_LIFT = 3.05 - 1;
 
+// P1 remains opt-in in the navigation harness until the motion budget passes.
+export const RAIL_PILOT = false;
+export const RAIL_PREVIEW = 'rail-preview';
+
 export interface RailScene {
   bridge?: Pair;
   /** The rails' height at any place near the line. */
@@ -53,7 +57,7 @@ export function railScene(sc: Scene, slice: Slice): RailScene {
 }
 
 /** Track, bank, viaduct, station and yard within view. */
-export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station: 'old' | 'works' | 'open', walls?: Shade[]): T.Group {
+export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station: 'old' | 'works' | 'open', walls?: Shade[], navigationRail = RAIL_PILOT): T.Group {
   const { slice, level, double, gates } = rail, line = railLine(slice), phase = railPhase(sc.state);
   const kit = new Kit(level), rows = crossings(slice, new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...sc.roads]));
   const own = new Set(slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells));
@@ -75,6 +79,17 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
   const half = double ? BED.double : BED.single;
   const total = line.metres.at(-1)!;
   const bridge = rail.bridge;
+  // The preview uses the exact omissions from this model, including the
+  // bridge cut. It covers the finite line in two batches without extra LOD scans.
+  const preview = navigationRail ? new Kit(level) : undefined;
+  const bed = (a: Pair, b: Pair, width: number, raised: boolean) => {
+    const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2;
+    const dx = b[0] - a[0], dz = b[1] - a[1], yaw = Math.atan2(dx, dz), length = Math.hypot(dx, dz);
+    if (!preview) return;
+    if (raised) preview.lay(concrete, x, -.25, z, width, 1.5, length, yaw);
+    preview.lay(ballast, x, .72, z, width - (raised ? 2.4 : 0), .07, length, yaw);
+    preview.lay('#a8a69b', x, .87, z, width * .52, .07, length, yaw);
+  };
   if (bridge && lod.includes(bridge, HALF_SPAN + 6)) {
     const [x, z] = bridge;
     // The painted river climbs with the relief. Pitch the deck, side spans,
@@ -88,6 +103,11 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
         kit.piece({ ...p, y: p.y - BED_LIFT, w: Math.hypot(run, height), tilt: Math.atan2(height, run) }, x, z, 0);
       }
     }
+  } else if (bridge && navigationRail) {
+    const [x, z] = bridge;
+    for (let d = -HALF_SPAN; d < HALF_SPAN; d += STEP) {
+      bed([x, z + d], [x, z + d + STEP], 2 * BED.single, true);
+    }
   }
   for (let m = 0; m < total; m += STEP) {
     let p = atMetre(line, m), q = atMetre(line, Math.min(total, m + STEP));
@@ -99,8 +119,11 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
       if (q.at[1] > end && p.at[1] < end) p = atRow(line, end);
     }
     const a = railWorld(p.at), b = railWorld(q.at);
-    if (!lod.includes(a, STEP)) continue;
     const row = (p.at[1] + q.at[1]) / 2, up = carried(row);
+    if (!lod.includes(a, STEP)) {
+      if (navigationRail) bed(a, b, 2 * wide(row), up);
+      continue;
+    }
     const side = ([x, z]: Pair, along: Pair, off: number): Pair => [x + along[1] * off, z - along[0] * off];
     const strip = (color: string, off: number, y: number, width: number, dash = 0) =>
       kit.stripe(color, side(a, p.along, off), side(b, q.along, off), y, width, dash);
@@ -138,25 +161,30 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
     const at = piers(span, rows), done = phase.open ? 1 : phase.works;
     for (const [i, row] of at.entries()) {
       const { at: p } = beside(row, 0);
-      if (!lod.includes(p, 30) || (i + 1) / at.length > done * 1.6) continue;
+      if ((i + 1) / at.length > done * 1.6) continue;
+      // Only the piers and spans actually built in this stage are present in either cut.
+      const detail = lod.includes(p, 30);
+      if (!detail && !preview) continue;
+      const parts = detail ? kit : preview!;
       const base = surface(...p), deck = railwayContent.viaduct.deck_m, top = phase.open ? level(...p) - .6 : base + deck - .6;
-      kit.sit(base);
+      parts.sit(base);
       const { yaw } = beside(row, 0), h = top - base;
-      for (const s of [-1, 1]) { const [x, z] = beside(row, s * 8).at; kit.box(concrete, x, h / 2 - 1.4, z, 2, h, 2.4, yaw); }
-      kit.box(shade, p[0], h - 1.7, p[1], 20, 1.5, 2.8, yaw);
+      for (const s of [-1, 1]) { const [x, z] = beside(row, s * 8).at; parts.box(concrete, x, h / 2 - 1.4, z, 2, h, 2.4, yaw); }
+      parts.box(shade, p[0], h - 1.7, p[1], 20, 1.5, 2.8, yaw);
       const next = at[i + 1];
       if (next !== undefined && !phase.open && (i + 1) / at.length < done * 1.6 - .6) {
         const mid = (row + next) / 2, a = beside(row, 0).at, b = beside(next, 0).at, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         const { at: c, yaw: turn } = beside(mid, 0);
-        kit.sit(surface(...c) + deck);
-        kit.box(concrete, c[0], -.45, c[1], 2 * BED.double - 3, 1.5, length, turn);
-      } else if (!phase.open && i % 3 === 0) {
+        parts.sit(surface(...c) + deck);
+        parts.box(concrete, c[0], -.45, c[1], 2 * BED.double - 3, 1.5, length, turn);
+      } else if (detail && !phase.open && i % 3 === 0) {
         // the works' own marks: a stack of beams and a gantry's legs
         const [x, z] = beside(row, 15).at;
         kit.box('#b9ad95', x, 1, z, 3, 2, 14, yaw);
       }
     }
     kit.sit(null);
+    preview?.sit(null);
   }
 
   // A keeper's hut and white posts where a road meets the rails on the level. The booms move with the trains.
@@ -242,7 +270,17 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
     box('#b8332a', mid, 34.4, 8.4, .5, 1.5, 12);
     box('#c9bb98', mid, 39, .3, 13, .5, 70);
   }
-  return kit.finish();
+  const detailed = kit.finish();
+  // The model owns the hidden batch so staged cancellation and normal
+  // retirement release it with the rails. It never enters the shadow pass.
+  if (preview) {
+    const extra = preview.finish();
+    extra.name = RAIL_PREVIEW;
+    extra.visible = false;
+    for (const part of extra.children) part.castShadow = false;
+    detailed.add(extra);
+  }
+  return detailed;
 }
 
 type Block = readonly [number, number, number, number, number, number, string];

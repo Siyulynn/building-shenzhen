@@ -12,7 +12,7 @@ import { cityModelSteps, cityModel, planningInk, type InkPresentation } from './
 import { Crowd, StreetClock } from './campaign-crowd.js';
 import { lampWalls, landmarkClearance } from './campaign-solids.js';
 import { placeDirectory } from './places.js';
-import { railScene, Trains, type RailScene } from './campaign-rail.js';
+import { RAIL_PILOT, RAIL_PREVIEW, railScene, Trains, type RailScene } from './campaign-rail.js';
 import { previewBuildings } from './campaign-distance.js';
 import { TerrainBaker } from './campaign-terrain-baker.js';
 import { boardMesh, noise, replayGround, terrain, terrainSteps } from './campaign-ground.js';
@@ -271,7 +271,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   let scene: Scene | undefined, ghost: Parameters<SliceMap['setGhost']>[0] = null;
   let board: { state: Scene['state']; centre: XY; cells: Set<number>; city: ReturnType<typeof deriveLiveCity>;
     land: T.Group; ambientWalls?: string; localLife?: StreetLife } | undefined;
-  let visible: { lod: CampaignLod; model: T.Group } | undefined;
+  let visible: { lod: CampaignLod; model: T.Group; railPreview: T.Object3D | undefined } | undefined;
   // The people and vehicles on the streets move on their own clock, over a city that stays as it is.
   let life: { state: Scene['state']; of: StreetLife; rail: RailScene } | undefined;
   const crowd = new Crowd(initialCrowdStyle), clock = new StreetClock(), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -520,6 +520,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         // A hover or a panel can change the ink at any time. Never drop the staged city for it.
         if (dirty) drawInk(scene, board, visible.lod);
         preview.visible = ready;
+        if (visible.railPreview) visible.railPreview.visible = true;
         // Keep the last complete board, detail batches, shadows and matching horizon cut.
         // Newly exposed ground uses coarse relief until the final camera is known.
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
@@ -544,6 +545,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       if (settling) clearQuiet();
       preview.visible = false;
+      if (visible?.railPreview) visible.railPreview.visible = false;
       backdrop.mesh.visible = false;
       if (moves) clock.step(now);
       // Retain shader programs until the replacement has drawn once.
@@ -599,7 +601,8 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
         const ambientFocus = ambientMode === 'selective' ? planToWorld(cellCentrePlan(...board.centre), metre) : undefined;
         // Retain one byte per Kit instance so a light switch never replaces a shadow caster.
-        visible = { lod, model: prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true) };
+        const model = prepared?.model ?? cityModel(scene, slice, board.city, lod, life.rail, true, ambientMode, ambientFocus, true);
+        visible = { lod, model, railPreview: RAIL_PILOT ? model.getObjectByName(RAIL_PREVIEW) : undefined };
         // A board replacement invalidates the field. On zoom, retain it unless
         // the extra civic/landmark footprints actually changed with detail.
         if (patchAmbient) {
@@ -661,6 +664,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       exact = false;
       if (moving) {
         preview.visible = !!preview.geometry.getAttribute('position')?.count;
+        if (visible.railPreview) visible.railPreview.visible = true;
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
         if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
       }
