@@ -12,7 +12,7 @@ import { centrelines, PAVEMENT } from './campaign-streets.js';
 import { landNow } from './land-now.js';
 import { settlementLanes, type LiveCity, type LivePlot } from './live-city.js';
 import type { Scene } from './map.js';
-import { developedCells, marketLanes, nearLanes } from './old-town.js';
+import { developedCells, marketLanes, nearLanes, villageClearance } from './old-town.js';
 import { fabricLayout } from './pilot/fabric.js';
 import { placeDirectory } from './places.js';
 import { sampleLine } from './road-geometry.js';
@@ -199,6 +199,8 @@ interface PathSpec {
   speedMul: number;
   loop?: boolean;
   bidirectional?: boolean;
+  /** Cells where the drawn lane is gone. The path stops at their edge. */
+  gone?: ReadonlySet<number>;
 }
 
 /**
@@ -324,15 +326,15 @@ export function* neighborhoodLifeSteps(sc: Scene, slice: Slice, city: LiveCity, 
 
   yield;
   // ---- (B) Traced old-town market cross-lanes and nearby traced village alleys ----
-  const dev = developedCells(s);
+  // As the ground draws them: village lanes last until work starts on a cell, market lanes give way to zoning.
+  const villageGone = villageClearance(sc), marketGone = developedCells(s);
   const hasTracedNonMarket = city.houses.some((h) => !h.market);
   if (hasTracedNonMarket) {
     for (const lane of nearLanes) {
       const worldPts = lane.points.map((p) => planToWorld(p, CELL_M));
       if (!worldPts.some((p) => visibleCells.has(worldCell(p[0], p[1])))) continue;
-      if (worldPts.every((p) => dev.has(worldCell(p[0], p[1])))) continue;
       specs.push({
-        points: worldPts,
+        points: worldPts, gone: villageGone,
         half: Math.max(0.7, Math.min(1.4, lane.half * CELL_M * 0.55)),
         densityPer100m: 2.6,
         trip: 'leisure',
@@ -347,7 +349,7 @@ export function* neighborhoodLifeSteps(sc: Scene, slice: Slice, city: LiveCity, 
       if (!worldPoly.some((p) => visibleCells.has(worldCell(p[0], p[1])))) continue;
       const spine = polygonSpine(worldPoly);
       if (spine.length >= 2) {
-        specs.push({ points: spine, half: 0.9, densityPer100m: 3.4, trip: 'leisure', speedMul: 0.72, bidirectional: true });
+        specs.push({ points: spine, gone: marketGone, half: 0.9, densityPer100m: 3.4, trip: 'leisure', speedMul: 0.72, bidirectional: true });
       }
     }
   }
@@ -534,7 +536,7 @@ export function* neighborhoodLifeSteps(sc: Scene, slice: Slice, city: LiveCity, 
     const samples = resample(spec.points, 3.2);
     if (samples.length < 2) continue;
     const margin = Math.max(0.55, Math.min(0.85, spec.half * 0.55));
-    const clear = samples.map((p) => isClear(p[0], p[1], margin));
+    const clear = samples.map((p) => !spec.gone?.has(worldCell(p[0], p[1])) && isClear(p[0], p[1], margin));
     if (spec.loop && clear.every(Boolean)) {
       emitLane(samples, spec, 0, true);
       if (spec.bidirectional) emitLane([...samples].reverse(), spec, 1, true);
