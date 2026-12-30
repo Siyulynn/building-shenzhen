@@ -48,7 +48,8 @@ Groups stay per area and kind, never individuals. That is under 100 rows.
 ## 4. Homes and jobs for families
 
 - **Bed pool.** `skilled` uses `local` beds, so it is not one of `MIGRANT_KINDS`: every migrant kind sleeps in the `rental` pool. It gets its own arrival rule in the `needs` step, which runs after migration.
-- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (2%) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
+- **Flats.** A residential zone gets a `housing` choice: worker dormitories (today's behaviour, the default) or family flats. The city pays for `state_flats` floor from project money. They supply `local` beds. It builds only for families who are waiting or crowded, spends at most `budget_share` (0.75%; 2% before flats grew, 1.5% before clinics and schools had a reach) of the money for projects a month, and uses its own contractors, so flats never slow other building. Dormitories skip family zones.
+- **Roomier flats (2026-12-26).** A new family flat takes more floor a person as the years go by: 14 m² at the start, then as the record's living space a person grew (6.6 m² in 1980, 9.35 m² in 1984 and 1985, `phase2.municipal.sez.living_space.*`, in `content/slice/prices.yaml`), so 19.8 m² from 1984. Flats keep the size they were built with: a cohort's `extraM2` is the floor that adds room and no beds. Whoever builds pays for all of it. The record counts everyone's living space, and the game applies its growth to new flats only, which is a design choice.
 - **Arrivals.** Families come for open state and service posts (`pull_sectors`) and only into a free flat in the same road-linked area. A share of the state posts (`skilled_share`) calls for skilled people. Those without a flat are recorded as `waiting`, which is what the city builds for. From step 4 mood also counts.
 - **State organisations** (step 2b, the user's choice on 2026-12-24). State offices and firms want to come as the state's work here grows: each month new posts worth `growth_month` of the state posts in place, thinning out as they come (halved once `slows_at` posts have moved in), with at most `waiting_months` of them waiting. An organisation needs flats. It builds them in the family zones with its own money and contractors, then moves in with its posts, its staff and their families together. It takes only flats the waiting families leave. Its filled posts add to GDP and pay the city `tax_rate` of their value. They are factories and builders as well as offices, so `industry_share` of their output counts as industry (2026-12-25; the two army construction divisions that became city companies in 1983 are the best-known case, `phase1.event.construction_corps_transfer`; the share itself is fitted, not sourced). This is what makes the settled town grow, so the family land the player zones and forms sets the pace.
 - **Leaving.** A small share of the families of the unemployed leaves each month (`unemployment_push`).
@@ -56,7 +57,7 @@ Groups stay per area and kind, never individuals. That is under 100 rows.
 
 ## 5. Needs
 
-Six needs, each scored 0 to 1 for a group in its area. A need the group has no demand for is left out, and its weight is shared among the others.
+Seven needs, each scored 0 to 1 for a group in its area. A need the group has no demand for is left out, and its weight is shared among the others.
 
 | Need | Score from | Source |
 |---|---|---|
@@ -66,21 +67,22 @@ Six needs, each scored 0 to 1 for a group in its area. A need the group has no d
 | Health | Visits reached ÷ visits needed | new |
 | Leisure | Places in parks and with merchants reached ÷ demand | new |
 | Culture | Library and cultural centre capacity reached ÷ demand; the campus from step 9 | new |
+| Safety | The basic police everyone gets, then stations reached ÷ what is left ([public-servants](public-servants.md) §3) | 2026-12-27 |
 
-| Kind | Work | Housing | School | Health | Leisure | Culture |
-|---|---:|---:|---:|---:|---:|---:|
-| Factory migrant | 0.45 | 0.30 | 0 | 0.10 | 0.15 | 0 |
-| Construction migrant | 0.50 | 0.30 | 0 | 0.10 | 0.10 | 0 |
-| Villager | 0.30 | 0.10 | 0.25 | 0.20 | 0.10 | 0.05 |
-| Urban resident | 0.25 | 0.20 | 0.25 | 0.15 | 0.10 | 0.05 |
-| Skilled | 0.20 | 0.25 | 0.20 | 0.10 | 0.10 | 0.15 |
-| Settled worker | 0.30 | 0.25 | 0.20 | 0.15 | 0.10 | 0 |
+| Kind | Work | Housing | School | Health | Leisure | Culture | Safety |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Factory migrant | 0.40 | 0.30 | 0 | 0.10 | 0.15 | 0 | 0.05 |
+| Construction migrant | 0.45 | 0.30 | 0 | 0.10 | 0.10 | 0 | 0.05 |
+| Villager | 0.25 | 0.10 | 0.25 | 0.20 | 0.10 | 0.05 | 0.05 |
+| Urban resident | 0.20 | 0.20 | 0.25 | 0.15 | 0.10 | 0.05 | 0.05 |
+| Skilled | 0.20 | 0.20 | 0.20 | 0.10 | 0.10 | 0.15 | 0.05 |
+| Settled worker | 0.25 | 0.25 | 0.20 | 0.15 | 0.10 | 0 | 0.05 |
 
-**The curve** for the four service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
+**The curve** for the service needs, with `r` = reached ÷ needed: 0 to 0.35 below half cover (steep), 0.35 to 0.85 from half to full cover (straight), then at most 1.0. Ten parks fill leisure and leave school, health and culture where they were, and all ten still cost money every month.
 
-**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Travel cost is 0 at home, the road distance between areas joined by finished roads, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
+**Catchment.** Each month, per service need, an area's demand splits across the areas that hold capacity, by capacity × `exp(−beta × travel cost)`. Each host then serves what it can. Whoever a full host turns away goes on to one with room within `retry_km` (8, a guess), near ones first, for up to four rounds (2026-12-26; before that they gave up, so pupils went without beside empty desks). Travel cost is 0 at home, the road distance between areas joined by finished roads, and unreachable otherwise. This is one function, `catchment(state, params, need)`: Stage 2 replaces the distance with travel time and reads the flows it returns as the school, health and leisure trips.
 
-`serviceGap` is 1 − the people-weighted mean of the four service scores.
+`serviceGap` is 1 − the people-weighted mean of the five service scores.
 
 **Who may use services.** A policy lever, `serviceAccess` (`local_only`, `permit_holders`, `all_residents`), decides whether settled workers' children get school places. An excluded child still counts as unmet for their own group. It arrives with settled workers (step 6), because nobody else is excluded before then.
 
@@ -116,10 +118,26 @@ All use the facility path that schools use today: one roadside cell, crews and m
 | Hospital | Health | Large, slow to build, high wages |
 | Park | Leisure | Cheap to run, takes land |
 | Library | Culture | Modest upkeep |
+| Police station | Safety | Covers what the basic police don't: [public-servants](public-servants.md) §3 |
 | Cultural centre | Culture | Expensive. Raises skilled arrivals and leader standing once mood acts (step 4) |
 | University (step 9) | Culture, skilled people | Very expensive, and optional |
 
-**Where the scripted players put them** (`mapPlan.ts`): away from others of the same kind first, then away from any public building, then where the most homes are near. When several areas would serve about as many people, the one with the least of its own for its residents comes first. Where every roadside cell is zoned, a housing or shop zone gives up an unformed cell. Until 2026-12-26 they took the first free roadside cell, which put ten clinics, three libraries and a hospital in two rows beside the railway.
+**How far people come** (`needs.reach`, 2026-12-27; `service-reach.ts`). Where a school, clinic or hospital stands decides who uses it. The way runs along the roads from the homes, each area's old settlement or a housing zone, to the building. Everybody comes from within `best_km`, fewer from further, and nobody from beyond `far_km`:
+
+| | `best_km` | `far_km` |
+|---|---:|---:|
+| School | 1 | 8 |
+| Clinic | 1.5 | 6 |
+| Hospital | 4 | 15 |
+| Police station | 2 | 8 |
+
+**These distances are guesses.** No source for the zone in these years was found. They are long because the scripted city's roads and districts are coarse, and one game clinic stands for about three real ones. Last month's jams count as extra kilometres, crossing queues included, so an avenue helps when it clears a jam; its number of lanes alone changes nothing. A bus line shortens the way by the time it saves. The services of 1979 stand among their own area's homes. Libraries, parks and cultural centres have no reach yet and still count by area. Without `needs.reach` every service does. The ways are worked out each time and never saved.
+
+**A clinic can move into a block** (`works.facilities.clinic.hosted`, 2026-12-27). On a finished block of homes or shops in one of the city's own zones it takes the ground floor: the block keeps all its floor and its people, and the clinic uses no land. Anywhere else it is a small building on its own square. A school or hospital always has its square to itself: nobody prepares or builds on it (before, homes could go up on a school's square). A player can still place a school on a square that is already built on; that older gap is open.
+
+**A school or clinic can grow where it stands** (`works.facilities.*.grow`, 2026-12-27). Placing a school on a school, or a clinic on a clinic, enlarges it. Each step adds the size it first had, up to three times that: 1,800 pupils, or 7,500 visits a month. A step takes 80% of a new one's price and work, no land, and brings a whole new one's staff and running costs. The building stays open meanwhile. The player asked for this because a grown city needed about a hundred small ones. The limit and the price are guesses. The zone's schools did grow over these years, from 285 pupils each in 1979 to 600 in 1985; how large any one became isn't known. Hospitals and police stations don't grow. The scripted players don't enlarge anything, so the calibrated runs are unchanged; the bureaus and the one-click button do ([bureaus](bureaus.md)).
+
+**Where the scripted players put them** (`mapPlan.ts`). A building with a reach goes where the most people who go without would come, away from the next one that serves them (a clinic and a hospital serve the same need), and a clinic moves into a finished block where one will take it. A plot in a housing or shop zone counts for half a free one. No clinic or hospital goes within 300 m of another; a school may come closer only where its district has no better plot, because places are short. Other buildings go away from their own kind first, then away from any public building, then where the most homes are near; where every roadside cell is zoned, a housing or shop zone gives up an unformed cell. Two earlier rules each made rows: the first free roadside cell (until 2026-12-26), and spacing that gave way when the roads filled up (until 2026-12-27), which let a column of clinics grow back on Luohu's main road.
 
 **School size.** A school takes 600 pupils: the zone had 49,180 pupils in 82 primary and middle schools in 1985 (`phase2.school.sez.primary_pupils.1985`, `phase2.school.sez.middle_pupils.1985`, `phase2.school.sez.primary_schools.1985`, `phase2.school.sez.middle_schools.1985`). It was 285 in 1979 and 458 in 1983, so 600 is generous for the early years. Its price is still a guess.
 
@@ -135,12 +153,15 @@ Lizhi Park, when set aside, feeds leisure. **Merchants already meet much of the 
 
 **The university** (step 9) is an optional decision. It costs millions to build and a heavy monthly bill. It draws skilled people as soon as it opens, and after four years its graduates join `skilled`. More of them stay in a city with good jobs and high skilled mood. It never opens by date in code: a card with cited claims offers it.
 
+Schools, clinics and police stations can also be ordered by the city's bureaus, or with one click in a district that lacks them: [bureaus](bureaus.md).
+
 ## 8. What the player sees
 
 - **Population panel:** adults, pupils and small children (step 1); one mood word and the worst need (step 3).
 - **Map:** mood, the service gap, and the gap for each service alone (step 3).
 - **Zoning housing:** dormitories or family flats, with the cost.
-- **Placing a facility:** how many people gain cover, and the monthly cost, before confirming.
+- **Placing a facility:** how many people gain cover, and the monthly cost, before confirming. For a school, clinic or hospital, the roads people would come along in blue, darker where more would, and both distances. Over a block that takes a clinic in, a line says so.
+- **A clinic inside a block:** a smaller mark on the map, and a red cross on the roof in 3D.
 - **Quarter report:** families who came and left, and why.
 
 All text is in English and Simplified Chinese.
@@ -225,6 +246,7 @@ opening savings + income = rent + basic food + money home + other spending + clo
 ```
 
 1. **Income:** wages, rations and subsidies, and for villagers the rent that tenants really paid, less upkeep.
+   - **Money beside the pay (2026-12-26).** From 1985 townspeople and skilled families get either the rations or a share on top of their pay, whichever is more: whole income is 1.22 times pay in 1985 and 1.35 times in 1990, evenly between, and 1.35 after (`beside_pay` in `content/slice/prices.yaml`). Pensions, savings, side work and gifts are in it, unsplit. The multiples are the *national* survey's total income over all the work unit paid. Shenzhen's own share is an inference: one official article puts wages at 90.8% of its registered households' income in 1985, which would be about 1.1. The money comes from outside the city's budget, and nobody in the game pays it.
 2. **Rent, then basic food, then money home,** each paid as far as the money goes. What is missing is recorded as `unpaid` and `hungry`; savings never go below zero.
 3. **The rest:** opening savings are kept, except a share released to soften a fall below last month's level. Of new money, `save_share` is saved and the rest is spent.
 4. Newcomers bring no savings, and whoever leaves takes a share of the group's.
@@ -296,3 +318,39 @@ The feedback switch of the population spec (its §5 and §6). Parameters are und
 **Where it departs from the spec.** People still come only where there is a vacancy. The spec would let a good life alone draw people to a city with no open jobs; in this game they would find no work and leave the next month (§1's test). It can be added when casual work has its own pool.
 
 **Still to build from the spec:** the wage floor for casual work, the shift from stalls to shops as people get richer, and the worst-need weighting by the people affected.
+
+## 18. Homes that bring their own school and clinic
+
+A block for families can come with its own school and clinic, so the player zones once and does not place them by hand. Parameters are in `households.families.estates`; both are guesses. Without the block's switch nothing here runs, and the scripted players never use it.
+
+1. **Who pays.** Whoever builds flats in the block pays `levy` (5%) of the flats' price on top, into the block's fund: the city for its own flats (inside its flats budget, so it builds a little less), state organisations and developers for theirs. Builders stop paying while the fund already holds the price of the next school step and the next clinic step.
+2. **Land.** One roadside hectare near the middle of the block is kept for a school. Nothing is prepared or built on it. Land not yet prepared is preferred. A block too small to fill 40% of a school (`wanted`) keeps all its land for homes. A big block keeps another plot once the first holds a school, if a free one is left.
+3. **What is built.** Each month the block compares the pupils and visits its flats bring, finished or going up, with what it has. When the gap passes 40% of a school or clinic and the fund covers it, one is ordered: a bigger school on its plot (§7), or a new one; a clinic goes into a finished block and grows there. What is missed most comes first, and the fund waits for it.
+4. **What the city still pays.** Staff, running costs and upkeep, as for any other school. The order itself costs the city nothing.
+5. **Limits.** Only blocks for families that the city still holds: not workers' dormitories, not sold land. Switching it off stops the payments and keeps the fund. Splitting a block leaves its fund with the old part; changing it to another use drops the fund.
+
+**What the record says.** The city's December 1990 government report asks for schools, nurseries and shops to be completed together with housing ([gazette](https://www.sz.gov.cn/zfgb/1900/gb12/content/post_10034189.html)). The 1994 rules for residential areas make developers pay 2% of an estate's construction cost into a public facilities fund ([gazette](https://www.sz.gov.cn/zfgb/1994/gb56/content/post_10060172.html)); that fund is not for schools in particular. Neither says who paid for an estate's school in the 1980s, so builders paying for it is a design choice.
+
+**State.** `Zone.services` holds the switch, the fund in yuan and the plots; an order it pays for has `estate`, the price. Both are optional, so older saves load unchanged.
+
+## 19. When schools and clinics fall short
+
+Before this, a city that cut 30% of its staff for the whole run lost school places and almost nothing else: mood mixes school and health with work and housing, so it moved from 0.57 to 0.55. Parameters are in `feedback.services`; all are guesses, fitted so that the scripted run keeps its size.
+
+1. **What families expect** grows with their living level (§14): a need score of 0.25 for schools and clinics up to level 8, rising to 0.85 at level 11.5. Poor families of the early years put up with crowded schools; richer ones do not. Only families in flats judge by it. Migrants bring no children, and villagers stay where they are.
+2. **What falls short** is expected score less real score, 65% for schools and 35% for clinics.
+3. **What follows.** Up to 5% of families leave in a month when all of it is missing, and fewer waiting families come (`family_arrival`). This is on top of low mood (§17).
+4. **The reviews** from the sixth on have a `services_met` line: the share of the expectation that is met, across the city's families. It weighs 1 in the first two of them, on a mild scale, and 2 after that, out of about 9.
+
+**What it does** (seed 1, end of 1991; "together" means bureaus on and family blocks bringing their own schools):
+
+| | Families | Families who left over it | Expectation met | Last review |
+|---|---:|---:|---:|---:|
+| Historical script, usual staff | 195,000 | 73,000 | 90% | 0.86 |
+| Historical script, 70% staff | 182,000 | 152,000 | 76% | 0.76 |
+| Together, usual staff | 188,000 | 16,000 | 95% | 0.90 |
+| Together, 70% staff | 183,000 | 58,000 | 82% | 0.83 |
+
+A city that builds no school or clinic at all is recalled in 1986, as it was before.
+
+**What it does not do.** The city's total size hardly changes, because jobs draw migrants whatever the schools are like, and flats that empty fill again. Money left over by a cut stays in the treasury. We tried making state organisations stay away too: it cost the historical run a tenth of its families and told the two cities apart no better.

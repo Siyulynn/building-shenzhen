@@ -1,4 +1,6 @@
 /** The tick pipeline with the systems filled in from validated params (phase1-slice.md §5.2, §6). */
+import { runBureaus } from './bureaus.js';
+import { runEstates } from './home-services.js';
 import { households } from './households.js';
 import { judgeLiving } from './living.js';
 import { scoreNeeds } from './needs.js';
@@ -74,6 +76,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
     ? { network: content.network, ...(content.buildable ? { buildable: content.buildable } : {}), ...(freight ? { freight } : {}) }
     : undefined;
   const move = households(params, content.network), judge = scoreNeeds(params, content.network), live = judgeLiving(params), travel = traffic(params, freight, content.landcover);   // needs-and-mood §3 to §6, §14
+  const build = construction(params, !!fc, content.buildable, wc, gc);
   const impl: Record<string, (ctx: TickContext) => void> = {
     ...(content.events?.length ? {
       events: events(params, content, wc),
@@ -81,7 +84,7 @@ export function createTickSteps(params: SliceParams, content: TickContent = {}):
       reviews: reviews(params, content.targets),
     } : {}),
     investment: investment(params, content),
-    construction: construction(params, !!fc, content.buildable, wc, gc),
+    construction: wc && params.bureaus ? (ctx: TickContext) => { runEstates(ctx.state, content, params, wc); if (ctx.state.subStep === 0) runBureaus(ctx.state, content, params, wc); build(ctx); } : build,
     labour: labour(params, content.network, content.buildable, freight),
     housing: housing(params, content.network),
     migration: migration(params, content.network),

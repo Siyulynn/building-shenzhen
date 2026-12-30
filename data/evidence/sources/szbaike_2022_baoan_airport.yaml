@@ -1,0 +1,15 @@
+id: "szbaike_2022_baoan_airport"
+title: "宝安国际机场"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/industry/traffic/aviation/2022-03-08/1240.html", date: "2022-03-08" }
+url: "http://szbaike.com/industry/traffic/aviation/2022-03-08/1240.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1240.html", sha256: "0ee276a311c4a095549b4310c43e133f5b409be2f5ffcc8e90341a4855da927b" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on Bao'an International Airport (Huangtian), including phase 1 completion and
+  terminal figures. Local HTML copy under data/raw/szbaike/articles/1240.html. Tier D because the
+  carrier is a secondary compilation, not a primary document.

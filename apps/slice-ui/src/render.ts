@@ -4,17 +4,19 @@
  * page. The chrome shows one language; place labels (marked by place() in the views) read zh and en in both.
  */
 import {
-  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, fiscalFlows, isPowerStation, powerImportMaxKw,
+  type HousingMarket, type CellTraffic, type CommuteRow, type BusLine, LOADS, MAX_BUS_STOPS, MAX_LINE_FLEET, PERIODS, autoPowerQuote, busPrice, buyPower, busUpkeep, cellTraffic, cityPrices, cityFlatCostPerM2, newFlatM2, fiscalFlows, isPowerStation, powerImportMaxKw,
   ENFORCEMENT_LEVELS, IMPORT_QUOTAS, REVIEW_CARD, modifierLive, totalOwed, HIGH_INTENSITY_KEY, INTENSITIES, LAND_USES, PERMIT_REGIMES, SHORTCUT_CARD, HOUSING_FOR, areaLifeStages, crewPool, flatBeds, factoryLoss, formatYM, inducedServiceJobs, newcomerGain, sweepActive, zoneFrontage,
-  landMarket, saleCells, type LandMarket,
+  landMarket, suggestLot, statePosts, type GameState, type LandMarket,
   type Intensity, type Slice, type StartSite,
   holderOf,
+  BUREAU_BUILDS, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, servicesMet,
 } from '@sz/sim-core';
 import { compactAxis, powerGauge, reviewGauge, stackedBar, trendChart } from './charts.js';
 import { unanswered, type Session, type UiError } from './controller.js';
 import { LANGS, LANG_NAME, HTML_LANG, pick, type Lang } from './lang.js';
 import { renderComparison } from './comparison.js';
 import { FACILITY_MARK } from './facility-marks.js';
+import { bureauBudget, bureauOrders, effectiveBureaus, growthAt, serviceRows, siteFor, staffingView } from './services-view.js';
 import * as S from './strings.js';
 import { bi, type L } from './strings.js';
 import { BUILD_TOOLS, TOOLS, busesNow, queuedBudget, type GesturePreview, type Plan, type Tool, type ToolOptions, type XY } from './tools.js';
@@ -25,11 +27,12 @@ import { blockView, parkUpkeep, type BlockView, type FloorLine } from './block-v
 import { saleOffer } from './sell-land.js';
 import { densityChoices, densityQuote, groundOffers, queuedFor, sameUse, useChoices, useQuote, worksOn } from './change-block.js';
 import { ADVISORS, advisorRole, chapterIndex, chapterLook, readStoredBanner, sloganOf } from './chapters.js';
-import { readStoredGuidanceMode, type GuidanceMode } from './saves.js';
+import { fileCopyDue, newFileCopy, type FileCopy, readStoredGuidanceMode, type GuidanceMode } from './saves.js';
+import type { CityPresentation } from './campaign-presentation.js';
 import {
-  DRAWERS, LAND_COVER_COLOR, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
-  commitments, constraintLabel, finishedWork, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
-  reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
+  DRAWERS, FILL_COVER_COLOR, LAND_COVER_COLOR, powerImportSqueeze, powerView, freightView, stuckGoods, cityWorks, RUNG_COLOR, STAGE_COLOR, USE_COLOR, actionLabel, areaName, areaView, briefing, cardStack, chipsView, constraintContext,
+  commitments, constraintLabel, finishedWork, formatReviewMetric, icrCue, inspectorView, ledgerView, leadersView, mostHeldBack, num, optionLabel, pct, projectsView,
+  reviewLaggingItems, reviewView, readinessView, distinctSiteName, roadOnCell, teamsView, verdictView, worksCounts, worksView, yuan, zoneName, gateLock, newsView, modifiersView,
   failedReviewsView, GROUND_COLOR, trustView, villageView, VILLAGE_CHOICES,
   bottlenecks, gdpSectorView, gdpDrivers, commercialView, hallsView, officesView, scrutinyView, migrantMood, fiscalTestView, creditView, areaStatus, readinessNote, illegalTargetOf,
   facilityCapacity, facilityMonthly, livingView, jamView, moodView, TRAFFIC_COLOR, type DrawerId, type OverlayLayer, type WorkRow,
@@ -37,11 +40,15 @@ import {
   neighbourLabel,
 } from './views.js';
 import { groundLabel } from './land-now.js';
+import { drawerPlaces, NO_FILTERS, renderNamedPlaces, type PlacesUi } from './places-view.js';
 
 /** The UI's own choices: never part of the session, never sent to the sim. */
 export interface UiState {
   subject?: 'city' | 'land' | 'net' | 'area';
   layer: OverlayLayer;
+  cityView: CityPresentation;                  // campaign-3d.md §2: session-local 3D preference, initially City
+  cityHintSeen?: boolean;                      // campaign-3d.md §2: one-time contextual hint on first 3D use
+  inspectorLayer?: OverlayLayer | null;        // optional layer required while an inspector row is focused
   tool: Tool;
   reviewMode?: boolean;
   opts: ToolOptions;
@@ -62,6 +69,7 @@ export interface UiState {
   saleHelp?: boolean;                          // the same for selling land
   blockHelp?: boolean;                         // the lesson on reading a block, asked for again
   seenUnlocks: readonly string[];              // R13 C1: low-guidance unlock badges already dismissed
+  fileCopy: FileCopy;                          // this run's last exported file and when to ask for the next
   scrutinySeen: boolean;                       // R11.1: old Liang has explained the first scrutiny score
   sezReported: boolean;                        // R11.2: the prologue result has been shown
   details: boolean;                            // R11.1: full flyout descriptions; off = one brief line
@@ -72,11 +80,12 @@ export interface UiState {
   powerBuyKw?: number;                         // Track 3: manual power purchase slider value
   creditDrawAmt?: number;                      // Track 3: construction credit draw slider value
   repayAmt?: number;                           // Track 3: loan repayment slider value
+  places: PlacesUi;                            // the register of named places: its filters and the way back
 }
 export const initialUi = (slice: Slice): UiState => ({
-  subject: 'city', layer: 'land_use', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
-  tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [],
-  scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
+  subject: 'city', layer: 'land_use', cityView: 'city', tool: 'select', guide: false, drawer: null, decisions: false, briefing: true, selected: null, area: 1,
+  tutorial: true, tutorialStep: 0, guidanceMode: readStoredGuidanceMode(), seenTips: [], seenUnlocks: [], fileCopy: newFileCopy(0),
+  places: NO_FILTERS, scrutinySeen: false, sezReported: false, details: false, inspectVerdict: false, banner: readStoredBanner(),
   opts: { use: 'industrial', planOnly: false, facility: Object.keys(slice.params.works?.facilities ?? {})[0] ?? 'school' },
 });
 /** Everything a screen reads. */
@@ -84,6 +93,7 @@ export interface View {
   readonly slice: Slice; readonly x: Session; readonly ui: Readonly<UiState>; readonly lang: Lang;
   readonly selectedSite?: StartSite | undefined;
   readonly historical?: import('./views.js').HistoricalPlan | undefined;   // the plan in force, the chapter's or the picked one
+  readonly placesHeld?: boolean;               // a draft is open, so the register may not move the map
 }
 
 const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -101,7 +111,7 @@ const tx = (lang: Lang) => (l: L) => esc(pick(l, lang));
 const EN_SINGULAR: Readonly<Record<string, string>> = {
   hectares: 'hectare', 'quarters left': 'quarter left', 'firms opened': 'firm opened',
   cells: 'cell', 'cells held back': 'cell held back', facilities: 'facility', sources: 'source',
-  'works done': 'work done', 'serviced cells': 'serviced cell', 'road cells': 'road cell',
+  'works done': 'work done', 'serviced cells': 'serviced cell', 'cells formed': 'cell formed', 'road cells': 'road cell',
 };
 const countUnit = (n: number, label: L, lang: Lang): string => {
   const text = pick(label, lang);
@@ -110,6 +120,7 @@ const countUnit = (n: number, label: L, lang: Lang): string => {
 /** R13.1: Chinese copy uses full-width punctuation; English keeps its half-width marks. */
 const colon = (lang: Lang) => (lang === 'zh' ? '：' : ': ');
 const parens = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : `(${text})`);
+const countTag = (lang: Lang, text: string) => (lang === 'zh' ? `（${text}）` : ` (${text})`);
 
 export const pageTitle = (lang: Lang) => pick(S.T.title, lang);
 export const htmlLang = (lang: Lang) => HTML_LANG[lang];
@@ -190,6 +201,77 @@ export function renderCue(v: View): string {
   }).join('');
 }
 
+/** Land-cover swatches, adding reclaimable wetland/sea and filled ground as those open. */
+function landCoverLegend(lang: Lang, s?: GameState): string {
+  const t = tx(lang);
+  const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
+  const rgb = (color: readonly number[]) => `rgba(${color.slice(0, 3).join(',')},.75)`;
+  const extra: ('wetland' | 'sea' | 'filled')[] = [];
+  if (s?.events.unlocked.includes('tools.fill')) extra.push('wetland');
+  if (s?.events.unlocked.includes('tools.fill_sea')) extra.push('sea');
+  if (s?.filled?.length) extra.push('filled');
+  const head = extra.map((k) => sample(rgb(FILL_COVER_COLOR[k]), t(S.LAND_COVER[k]!))).join('');
+  const rest = Object.entries(LAND_COVER_COLOR).map(([k, c]) => sample(rgb(c), t(S.LAND_COVER[k]!))).join('');
+  return head + rest;
+}
+
+/** Shared layer swatch HTML for 2D and 3D Planning legends (campaign-3d.md §2). */
+export function renderLayerDetail(layer: OverlayLayer, lang: Lang, s?: GameState): string {
+  const t = tx(lang), tr = (en: string, zh: string) => lang === 'zh' ? zh : en;
+  const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
+  const rgb = (color: readonly number[]) => `rgba(${color.slice(0, 3).join(',')},.75)`;
+  const shades = (colors: Record<string, readonly number[]>, labels: Readonly<Record<string, L>>) =>
+    Object.entries(colors).map(([k, c]) => sample(rgb(c), t(labels[k]!))).join('');
+  switch (layer) {
+    case 'land_use': return `<b>${t(S.T.zoneKey)}</b>
+      ${(['industrial', 'residential', 'commercial', 'park', 'civic'] as const).map((k) => sample(rgb(USE_COLOR[k]!), t(S.LAND_USE[k]!))).join('')}
+      <div><i class="sw zone-edge"></i>${t(S.CITY_VIEW.zoneOutline)}</div>`;
+    case 'land_cover': return landCoverLegend(lang, s);
+    case 'ground_1987': return `${shades(GROUND_COLOR, S.GROUND)}<div class="muted">${t(S.GROUND_NOTE)}</div>`;
+    case 'held': return shades(RUNG_COLOR, S.RUNG);
+    case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
+    case 'network': return sample('linear-gradient(to right,#1e6ed2,#8cdcff)', tr('Shallow to deep frontage', '临路由近至远')) + sample('#be141e', tr('No frontage', '不临路'));
+    case 'traffic': return shades(TRAFFIC_COLOR, S.TRAFFIC);
+    case 'utilities':
+    case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
+    case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
+    case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture': case 'gap_safety':
+      return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Well served to unserved', '服务充足至没有服务'));
+    case 'illegal':
+    case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));
+    case 'buildable': return sample('rgba(150,190,120,.75)', tr('Formable', '可平整')) + sample('rgba(60,200,120,.85)', t(S.WORK_STAGE.serviced!));
+    case 'areas': return sample('rgba(255,236,120,.65)', t(S.T.playableArea)) + sample('rgba(200,150,80,.65)', t(S.T.cardOnlyArea));
+    default: return '';
+  }
+}
+
+/** 3D layer selector shared by City and Planning Key panels so keyboard focus never drops across layer switches. */
+export function renderCityLayerSelect(
+  layer: OverlayLayer, showZones: boolean, preference: CityPresentation, lang: Lang, forced = false,
+): string {
+  const t = tx(lang), active: OverlayLayer = showZones ? 'land_use' : layer;
+  const baseLabel = preference === 'planning' || forced ? S.CITY_VIEW.planLayer : S.CITY_VIEW.cityNoOverlay;
+  const groups: readonly [L, readonly OverlayLayer[]][] = [
+    [S.CITY_VIEW.onSite, ['stages', 'land_cover', 'buildable', 'ground_1987']],
+    [S.CITY_VIEW.infrastructure, ['network', 'utilities', 'traffic', 'held', 'demand']],
+    [S.CITY_VIEW.districts, ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'gap_safety', 'occupancy', 'illegal']],
+  ];
+  return `<label class="city-layer-pick">${t(S.T.overlay)} <select data-ui="layer"${forced ? ' disabled' : ''}>
+    <option value="land_use" ${active === 'land_use' ? 'selected' : ''}>${t(baseLabel)}</option>
+    ${groups.map(([label, list]) => `<optgroup label="${t(label)}">${list.map((l) =>
+      `<option value="${l}" ${active === l ? 'selected' : ''}>${t(S.OVERLAYS[l]!)}</option>`).join('')}</optgroup>`).join('')}
+  </select></label>`;
+}
+
+/** 3D Planning active legend swatches (shown only in Planning mode, hidden in City mode; campaign-3d.md §2). */
+export function renderCityPlanningLegend(layer: OverlayLayer, showZones: boolean, building: boolean, lang: Lang, s?: GameState): string {
+  const t = tx(lang), active: OverlayLayer = showZones ? 'land_use' : layer;
+  return `<div class="key city-plan-key">
+    ${renderLayerDetail(active, lang, s)}
+    ${building ? `<div><i class="sw water-edge"></i>${t(S.CITY_VIEW.waterBoundary)}</div>` : ''}
+  </div>`;
+}
+
 /** The overlay switcher (top right): the dropdown, the map controls and the key (R11.1). */
 export function renderOverlaySelect(v: View): string {
   const t = tx(v.lang), s = v.x.state;
@@ -199,7 +281,7 @@ export function renderOverlaySelect(v: View): string {
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(a.name)} · ${t(S.T.focusArea)}`)}">${a.id}</button>
     <span class="areastat"><b>${esc(t(a.name))}</b>${a.held ? ` <i class="abadge">${t(S.T.areaHeld)}</i>` : ''}
       <small>${t(S.T.residents)} ${num(a.residents)} · ${t(S.T.jobsShort)} ${num(a.jobs.filled)}/${num(a.jobs.posted)}${a.serviceGap > 0 ? ` · ${t(S.T.serviceGap)} ${pct(a.serviceGap)}` : ''}</small>
-      ${a.held ? `<small class="heldline">${t(a.held.label)} (${num(a.held.cells)} ${t(S.T.cells)})</small>` : ''}</span></div>`).join('');
+      ${a.held ? `<small class="heldline">${t(a.held.label)}${countTag(v.lang, `${num(a.held.cells)}${v.lang === 'zh' ? '' : ' '}${t(S.T.cells)}`)}</small>` : ''}</span></div>`).join('');
   const cardOnly = s.areas.filter((a) => a.access !== 'playable').map((a) => `<div class="arearow"><button data-act="focusArea" data-id="${a.id}"
     title="${esc(t(S.T.focusArea))}" aria-label="${esc(`${t(areaName(s, a.id))} · ${t(S.T.focusArea)}`)}">${a.id}</button>
     <span class="muted">${esc(t(areaName(s, a.id)))} · ${t(a.access === 'closed' ? S.T.closedLand : S.T.cardsOnly)}</span></div>`).join('');
@@ -208,7 +290,7 @@ export function renderOverlaySelect(v: View): string {
   const plan = !!v.historical && (v.ui.guide || v.ui.layer === 'plan_1984');
   const names = { city: tr('City', '城区'), land: tr('Land', '地类'), net: tr('Access', '通达'), area: tr('Districts', '片区') };
   const layers: Record<keyof typeof names, OverlayLayer[]> = {
-    city: ['land_use', 'stages'], land: ['buildable', 'land_cover', 'ground_1987'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'occupancy', 'illegal'],
+    city: ['land_use', 'stages'], land: ['buildable', 'land_cover', 'ground_1987'], net: ['network', 'traffic', 'utilities', 'held', 'demand'], area: ['areas', 'mood', 'service_gap', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'gap_safety', 'occupancy', 'illegal'],
   };
   const layer = v.ui.layer;
   const sample = (color: string, label: string) => `<div><i class="sw" style="background:${color}"></i>${label}</div>`;
@@ -217,7 +299,7 @@ export function renderOverlaySelect(v: View): string {
     Object.entries(colors).map(([k, c]) => sample(rgb(c), t(labels[k]!))).join('');
   const detail = () => {
     switch (layer) {
-      case 'land_cover': return shades(LAND_COVER_COLOR, S.LAND_COVER);
+      case 'land_cover': return landCoverLegend(v.lang, s);
       case 'ground_1987': return `${shades(GROUND_COLOR, S.GROUND)}<div class="muted">${t(S.GROUND_NOTE)}</div>`;
       case 'held': return shades(RUNG_COLOR, S.RUNG);
       case 'stages': return shades(STAGE_COLOR, S.WORK_STAGE);
@@ -226,7 +308,7 @@ export function renderOverlaySelect(v: View): string {
       case 'utilities':
       case 'demand': return sample('linear-gradient(to right,#e64646,#3cd246)', '0 – 100%') + sample('#28465a', t(S.T.noDemand));
       case 'mood': return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Content to unhappy', '满意至不满'));
-      case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture':
+      case 'service_gap': case 'gap_school': case 'gap_health': case 'gap_leisure': case 'gap_culture': case 'gap_safety':
         return sample('linear-gradient(to right,#f0dc78,#c8281e)', tr('Well served to unserved', '服务充足至没有服务'));
       case 'illegal':
       case 'occupancy': return sample('linear-gradient(to right,#f0dc78,#c8281e)', layer === 'illegal' ? '0 – 100%' : tr('0 – 1.5 occupants per bed', '每床 0 – 1.5 人'));
@@ -286,7 +368,7 @@ export function renderOverlaySelect(v: View): string {
       <b>${t(S.STRUCTURE.facility!)}</b>${Object.entries(FACILITY_MARK).map(([k, m]) =>
         `<div><svg class="facility-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="${m.color}" fill-rule="evenodd" d="${m.sign}"/></svg>${t(S.FACILITY[k]!)}</div>`).join('')}
       ${['track','street','avenue'].map(k => `<div><i class="sw ${k}"></i>${t(S.ROAD_CLASS[k]!)}</div>`).join('')}
-    <details class="key"><summary>${t(S.T.areasLegend)} (${status.length + s.areas.filter((a) => a.access !== 'playable').length})</summary>${areas}${cardOnly}</details>
+    <details class="key"><summary>${t(S.T.areasLegend)}${countTag(v.lang, String(status.length + s.areas.filter((a) => a.access !== 'playable').length))}</summary>${areas}${cardOnly}</details>
     <details class="key"><summary>${t(S.T.temporaryAlignments)}</summary><div class="hint">${t(S.T.temporaryAlignmentHint)}</div>${v.slice.startNetwork.routes.map((r) =>
       `<div><i class="sw ${r.kind === 'road' ? 'street' : 'railway'}"></i>${esc(bi(r.name))}</div>`).join('')}</details>
     </section>
@@ -355,15 +437,23 @@ export function renderUnlocks(v: View): string {
   if (!list.length) return '';
   const t = tx(v.lang);
   const rows = list.map((n) => `<div class="unlock">
-    <button class="ub" data-act="unlock" data-key="${esc(n.key)}" data-drawer="${n.drawer}"><b>${t(S.T.unlockNew)}</b> ${t(n.label)}</button>
+    <button class="ub" data-act="unlock" data-key="${esc(n.key)}" data-drawer="${n.drawer}"${n.tool ? ` data-tool="${n.tool}"` : ''}${n.overlay ? ` data-overlay="${n.overlay}"` : ''}${n.fillKind ? ` data-fill="${n.fillKind}"` : ''}><b>${t(S.T.unlockNew)}</b> ${t(n.label)}</button>
     <button class="ux" data-act="dismissUnlock" data-key="${esc(n.key)}" aria-label="${esc(t(S.T.unlockDismiss))}">✕</button></div>`).join('');
   return `<div class="unlocks" role="group" aria-label="${esc(t(S.T.unlockNew))}">${rows}</div>`;
+}
+
+/** Browser saves can vanish, so once in a while the game asks the player to keep a file. */
+export function renderCopyReminder(v: View): string {
+  if (!fileCopyDue(v.ui.fileCopy, v.x)) return '';
+  const t = tx(v.lang);
+  return `<div class="copy-reminder" role="status"><b>${t(S.MENU.copyTitle)}</b><p>${t(S.MENU.browserOnly)}</p>
+    <button data-act="copyExport">${t(S.MENU.exportFile)}</button> <button data-act="copyLater">${t(S.MENU.copyLater)}</button></div>`;
 }
 
 /** R13 B1: the persistent, prioritized city bottleneck strip. At most four pills, each opening its drawer (and overlay). */
 export function renderBottlenecks(v: View): string {
   const t = tx(v.lang), list = bottlenecks(v.x.state, v.slice);
-  const pills = list.map((b) => `<button class="bn ${b.id}" data-act="bottleneck" data-drawer="${b.drawer}"
+  const pills = list.map((b) => `<button class="bn ${b.id}" data-act="bottleneck" data-drawer="${b.drawer}"${b.area !== undefined ? ` data-area="${b.area}"` : ''}
       ${b.overlay ? `data-overlay="${b.overlay}"` : ''} title="${esc(t(b.detail))}" aria-label="${esc(`${t(b.label)}: ${t(b.value)}`)}">
       <b>${t(b.label)}</b><span>${t(b.value)}</span><small>${t(b.detail)}</small></button>`).join('');
   return `<div class="bottlenecks" role="group" aria-label="${esc(t(S.T.cityBottlenecks))}">
@@ -400,7 +490,7 @@ export function renderStack(v: View): string {
   const toast = v.ui.toast ? `<div class="toast" role="status">${t(v.ui.toast)}</div>` : '';
   const trust = trustView(s, slice), holds = bottlenecks(s, slice);
   const problem = holds[0];
-  return `<div class="updates">${toast}${error}${over}${renderUnlocks(v)}${queue}</div>
+  return `<div class="updates">${toast}${error}${over}${renderCopyReminder(v)}${renderUnlocks(v)}${queue}</div>
     <div id="indicators">${renderReadinessStrip(v)}
     <details class="problems"><summary>${problem ? t(problem.label) : t(S.T.cityBottlenecks)} · ${holds.length}</summary>${renderBottlenecks(v)}</details>
     <button class="standing${trust.last ? ' danger' : ''}" data-act="drawer" data-drawer="politics" title="${t(trust.last ? S.T.lastWarning : S.T.trustRule)}">${trust.last ? '⚠ ' : ''}${v.lang === 'zh' ? '信任' : 'Trust'} ${trust.trust}</button></div>
@@ -592,12 +682,13 @@ export function renderFlyout(v: View): string {
     const cellMonths = Math.ceil(cellUnits / Math.max(1, works?.crew_per_cell ?? 1));
     const floorCap = G ? 10000 * (ui.opts.use === 'reserve' || ui.opts.use === 'park' || ui.opts.use === 'civic' ? 0 : G.far[ui.opts.use]) * (intensity?.far ?? 1) : 0;
     // needs-and-mood §4: a residential zone is for workers or for families; organisations and the city pay for family flats
-    const forWhom = ui.opts.housing ?? 'workers', perPerson = cityFlatCostPerM2(v.x.state, slice.params) * slice.params.housing.m2_per_bed.state_flats;
+    const forWhom = ui.opts.housing ?? 'workers', perPerson = cityFlatCostPerM2(v.x.state, slice.params) * newFlatM2(v.x.state, slice.params);
     const homes = ui.opts.use !== 'residential' || !slice.params.households?.families ? '' : `<div class="muted">${t(S.T.housingFor)}</div>
       <div class="opts">${HOUSING_FOR.map((k) => `<button data-act="housingFor" data-for="${k}" class="${forWhom === k ? 'sel' : ''}"
         title="${esc(k === 'family' ? `${t(S.T.flatsHint)} ${t(S.T.flatCost)}: ${yuan(perPerson)}` : t(S.T.dormHint))}">${t(S.HOUSING_FOR[k]!)}</button>`).join('')}</div>
       <div class="hint">${t(forWhom === 'family' ? S.T.flatsHint : S.T.dormHint)}</div>
-      ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}${tr(S.T.organisationsWaiting, num(v.x.state.labour.organisations?.waiting ?? 0))}</table>` : ''}`;
+      ${forWhom === 'family' ? `<table class="params">${tr(S.T.flatCost, yuan(perPerson))}${tr(S.T.familiesWaiting, num(v.x.state.housing.reduce((n, m) => n + (m.waiting ?? 0), 0)))}${tr(S.T.organisationsWaiting, num(v.x.state.labour.organisations?.waiting ?? 0))}</table>` : ''}
+      ${forWhom === 'family' && slice.params.households.families.estates ? `<label title="${esc(t(S.ESTATE.hint))}"><input type="checkbox" data-ui="services" ${ui.opts.noServices ? '' : 'checked'}> ${t(S.ESTATE.bring)}</label><div class="hint">${t(S.ESTATE.hint)}</div>` : ''}`;
     body += `<div class="opts">${uses}</div>${lockNote(useLocks, v.lang)}${homes}
       ${park ? `<div class="hint">${t(S.PARK.notes)}</div>` : `<div class="muted">${t(S.T.intensity)}</div><div class="opts">${tiers}</div>${lockNote(tierLocks, v.lang)}
       <div class="hint">${t(ui.details ? S.T.intensityHint : S.INTENSITY_BRIEF[tier]!)}</div>`}
@@ -684,7 +775,7 @@ function busPanel(v: View): string {
       ${tr(S.T.busMoney, yuan(m.fares - busUpkeep(s, v.slice.params, s.buses?.lines.find((x) => x.id === l.id)?.fleet ?? l.fleet)))}</table>`;
     return `<div class="busline"><div><b>${t(l.name)}</b> · ${num(l.stops.length)} ${t(S.T.busStopCount)}</div>
       <div class="bus-slider">${t(S.T.busFleet)} ${step('busFleet', id, l.fleet)}<input type="range" data-ui="busFleet" ${id} min="1" max="${MAX_LINE_FLEET}" value="${l.fleet}" ${on ? '' : 'disabled'}></div>${l.active ? month : ''}
-      <div class="opts">${needFleet > l.fleet ? `<button data-act="busMatch" ${id} data-fleet="${needFleet}" ${on ? '' : 'disabled'}>${t(S.T.busMatchDemand)} (${num(needFleet)})</button>` : ''}${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
+      <div class="opts">${needFleet > l.fleet ? `<button data-act="busMatch" ${id} data-fleet="${needFleet}" ${on ? '' : 'disabled'}>${t(S.T.busMatchDemand)}${countTag(v.lang, num(needFleet))}</button>` : ''}${s.buses?.lines.some((x) => x.id === l.id) ? `<button data-act="busActive" ${id} data-on="${l.active ? 0 : 1}" ${on ? '' : 'disabled'}>${t(l.active ? S.T.busStop : S.T.busResume)}</button>` : ''}
       <button data-act="busRemove" ${id} ${on ? '' : 'disabled'}>${t(S.T.busRemove)}</button></div></div>`;
   };
   return `<div class="busline"><div><b>${t(S.T.busNew)}</b> · ${t(S.T.busHow)}</div><table class="params">
@@ -739,17 +830,21 @@ export function renderPreview(plan: Plan, v: Pick<View, 'x' | 'lang' | 'slice'>)
   const kind = plan.actions.find((a) => a.type === 'place_structure')?.kind;
   const role = kind && isPowerStation(kind) ? S.PLACEMENT.generation : kind === 'power_substation' ? S.PLACEMENT.delivery : S.T.capacityCol;
   const structure = p.structure ? tr(role, t(p.structure.capacity)) + (p.structure.monthly !== undefined ? tr(S.T.monthlyCost, yuan(p.structure.monthly)) : '')
-    + (p.structure.people !== undefined ? tr(S.T.peopleGain, num(p.structure.people)) : '') : '';
+    + (p.structure.people !== undefined ? tr(S.T.peopleGain, num(p.structure.people)) : '')
+    + (p.structure.reach ? tr(S.T.reachBest, `${p.structure.reach.best_km} km`) + tr(S.T.reachFar, `${p.structure.reach.far_km} km`) : '') : '';
   const heading = p.placements ? `<b>${t(S.PLACEMENT.allowed)}</b>${p.structure ? ` · ${p.placements[0]!.start}` : ''}` : '';
   return `${heading}${p.area ? `<div>${t(areaName(v.x.state, p.area))}</div>` : ''}${connections(p.placements, v.lang)}${use ? `<div class="muted">${t(S.T.zoneTypeActive)}${colon(v.lang)}${t(use)}</div>` : ''}<table>
     ${tr(S.T.cells, num(p.cells))}${p.bridges ? tr(S.T.bridges, num(p.bridges)) : ''}
     ${tr(S.T.cost, `${yuan(p.budget)}${p.forexUsd || p.structure ? ` + $${num(p.forexUsd)}` : ''}`)}
     ${p.compensation ? tr(S.OBLIGATION.compensation!, yuan(p.compensation)) : ''}
+    ${p.budget > 0 && p.compensation > 0 ? tr(S.T.previewTotal, yuan(p.budget + p.compensation)) : ''}
     ${Object.keys(p.byClass).length > 0 ? tr(S.T.landCover, Object.entries(p.byClass).map(([k, n]) => `${t(S.LAND_COVER[k]!)} ${num(n!)}`).join(', ')) : ''}
     ${p.orders ? `${tr(S.T.units, num(p.units))}${tr(S.T.crewPerMonth, `${num(p.crewPerMonth)} / ${num(pool)}`)}${tr(S.T.months, num(p.months))}` : ''}
     ${structure}
     ${p.pace ? `${tr(S.T.monthsSaved, num(p.pace.monthsSaved))}${tr(S.T.extraYuan, yuan(p.pace.extraYuan))}` : ''}</table>
+    ${p.structure && p.placements?.[0] && !p.placements[0].effective && p.placements[0].source === 'missing' ? `<div class="down">${t(S.T.unconnectedWarn)}</div>` : ''}
     ${p.placements ? `<div class="muted">${t(S.PLACEMENT.estimate)}</div>` : ''}${zone}
+    ${p.structure?.grows ? `<div>${t(S.T.enlargeHint)}</div>` : p.structure?.hosted ? `<div>${t(S.T.hostedHere)}</div>` : ''}${p.structure?.reach ? `<div class="muted">${t(S.T.reachHint)}</div>` : ''}
     ${p.structure?.people === 0 ? `<div class="down">${t(S.T.noGain)}</div>` : ''}${p.note ? `<div class="down">${t(p.note)}</div>` : ''}${fillNote(p, v.lang)}`;
 }
 
@@ -822,7 +917,8 @@ export function renderInspector(v: View): string {
       ${tr(S.T.stage, pick(c.stage, v.lang))}
       ${c.structure ? `<tr><td>${t(S.T.structure)}</td><td class="n">${t(c.structure.kind)}</td></tr>
         ${c.structure.capacity ? tr(S.T.structCapacity, pick(c.structure.capacity, v.lang)) : ''}
-        <tr><td>${t(S.T.attachedRoad)}</td><td class="n">${c.structure.attach[0]},${c.structure.attach[1]} · ${t(c.structure.attachedToRoad ? S.T.roadAccess : S.T.noRoadAccess)}</td></tr>` : ''}
+        <tr><td>${t(S.T.attachedRoad)}</td><td class="n">${c.structure.attach[0]},${c.structure.attach[1]} · ${t(c.structure.attachedToRoad ? S.T.roadAccess : S.T.noRoadAccess)}</td></tr>
+        ${c.structure.hosted ? `<tr><td colspan="2">${t(S.T.hostedHere)}</td></tr>` : ''}` : ''}
       ${c.progress ? `<tr><td>${t(S.T.progress)}${bar(c.progress.done / c.progress.total)}</td><td class="n">${num(c.progress.done)} / ${num(c.progress.total)}</td></tr>` : ''}
       ${tr(S.T.roadAccess, c.roadOnCell ? t(c.roadOnCell) : c.frontage ? `${t(S.T.depth)} ${c.frontage.depth} / ${c.frontage.max}`
         : c.prospectiveFrontage ? `${t(S.T.frontageIfZoned)} · ${t(S.T.depth)} ${c.prospectiveFrontage.depth} / ${c.prospectiveFrontage.max}`
@@ -836,11 +932,22 @@ export function renderInspector(v: View): string {
     ${c.villageArea !== undefined ? `<button data-act="villageOpen" data-area="${c.villageArea}">${t(S.T.villageDecide)}</button>` : ''}
     ${trafficBlock(v, c.y * x.state.grid.width + c.x)}
     <div class="held"><b>${t(S.T.heldBackBy)}:</b> ${t(constraintLabel(c.constraint))}</div>`;
-  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x);
+  const close = closeBtn(v.lang, 'unselect'), title = `${t(S.T.cell)} ${c.x},${c.y}`, onPlan = planLine(v, c.y * x.state.grid.width + c.x),
+    places = growthBox(v, c.y * x.state.grid.width + c.x) + renderNamedPlaces(v, c.y * x.state.grid.width + c.x);
   const neighbour = neighbourView(x.state, slice, c.y * x.state.grid.width + c.x);
-  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
-  return block ? `${close}${renderBlock(v, block)}${onPlan}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
-    : `${close}<h3>${title}</h3>${onPlan}${cell}`;
+  if (neighbour) return `${close}${renderNeighbour(v, neighbour)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`;
+  return block ? `${close}${renderBlock(v, block)}${onPlan}${places}<details data-key="cell"><summary>${t(S.BLOCK.details)} · ${title}</summary>${cell}</details>`
+    : `${close}<h3>${title}</h3>${onPlan}${places}${cell}`;
+}
+
+/** needs-and-mood §7: a school or clinic on this square, its size, and the button that makes it bigger. */
+function growthBox(v: View, cell: number): string {
+  const { x, slice } = v, t = tx(v.lang), g = growthAt(x, cell);
+  if (!g) return '';
+  const lock = gateLock(x.state, slice, 'structure.facility');
+  const act = g.full ? `<div class="muted">${t(S.T.fullSize)}</div>` : g.underWay ? `<div>${t(S.T.enlarging)}</div>` : lock ? `<div class="muted">${t(lock)}</div>`
+    : `<div class="opts"><button data-act="enlarge" data-cell="${cell}" ${off(v)}>${t(S.T.enlarge)} · +${t(facilityCapacity(g.facility, g.step))} · ${yuan(g.yuan)}</button></div><div class="muted">${t(S.T.enlargeHint)}</div>`;
+  return `<div class="growth"><b>${t(S.FACILITY[g.facility]!)}</b> · ${t(facilityCapacity(g.facility, g.capacity))}${act}</div>`;
 }
 
 /** semi-independent-zones.md §7: who runs it, what it has built, and what it needs from the city. */
@@ -862,6 +969,14 @@ function renderNeighbour(v: View, n: NeighbourView): string {
     </dl>`;
 }
 
+/** needs-and-mood §18: what the block's builders have paid in, and how far its school and clinic keep up with its homes. */
+function estateLines(e: NonNullable<BlockView['estate']>, lang: Lang): string {
+  const t = tx(lang), E = S.ESTATE, gap = lang === 'zh' ? '' : ' ';
+  if (!e.on && !e.fund) return `<div class="muted">${t(E.off)}</div>`;
+  const rows = e.needs.filter((n) => n.asked > 0 || n.have > 0).map((n) => `<div>${t(S.FACILITY[n.service]!)}${colon(lang)}${num(n.have)} / ${num(n.asked)}${gap}${t(n.service === 'school' ? E.pupils : E.visits)}${n.busy ? ` · ${t(E.building)}` : ''}</div>`).join('');
+  return `${e.on ? '' : `<div class="muted">${t(E.off)}</div>`}${rows || `<div class="muted">${t(E.waits)}</div>`}<div class="muted">${t(E.fund)} ${yuan(e.fund)}${e.plot ? ` · ${t(E.plot)}` : ''}</div>`;
+}
+
 /** zoning-and-redevelopment.md §6.1: the whole block first: what is planned, what stands there, and what fits. */
 function renderBlock(v: View, b: BlockView): string {
   const t = tx(v.lang), B = S.BLOCK, zh = v.lang === 'zh', m2 = (n: number) => `${num(n)} m²`, comma = zh ? '，' : ', ';
@@ -879,6 +994,7 @@ function renderBlock(v: View, b: BlockView): string {
       ${line(B.plan, `${t(b.plan)}${b.density ? ` · ${zh ? `${t(b.density)}${t(B.density)}` : `${t(b.density)} ${t(B.density)}`}` : ''}`)}
       ${b.sale ? line(S.SALE.sold, b.sale.status === 'sold' ? `<div>${yuan(b.sale.yuan)} · ${formatYM(b.sale.date)} · ${t(S.SALE_MODE[b.sale.mode]!)}</div><div class="muted">${b.sale.buyer ? `${t(S.SALE.buyer)}${zh ? '：' : ': '}${t(S.BUYER[b.sale.buyer] ?? { zh: b.sale.buyer, en: b.sale.buyer })}${zh ? '。' : '. '}` : ''}${t(S.SALE.soldFixed)}</div>`
         : `<div class="down">${t(b.sale.status === 'offered' ? S.SALE.offered : S.SALE.unsold)}</div>`) : ''}
+      ${b.estate ? line(S.ESTATE.title, estateLines(b.estate, v.lang)) : ''}
       ${b.park ? line(S.PARK.opened, `${num(b.park.open)} / ${num(b.park.total)} ${t(B.hectares)}`) + (b.park.open ? line(S.PARK.visitors, num(b.park.people)) : '') + line(S.PARK.upkeep, yuan(b.park.upkeep)) : ''}
       ${b.reserved && !b.onSite.length ? '' : line(B.onSite, `${b.onSite.map(floor).join('') || t(B.nothing)}${b.mismatch ? `<div class="down">${t(B.mismatch)}${zh ? '' : ' '}${t(b.mismatch)}</div>` : ''}
         ${b.prepared ? `<div class="muted">${t(B.prepared)} ${num(b.prepared.done)} / ${num(b.prepared.total)} ${t(B.hectares)}</div>` : ''}${b.settling ? `<div class="muted">${num(b.settling.hectares)} ${t(B.settlingNow)} ${formatYM(b.settling.ready)}</div>` : ''}
@@ -956,9 +1072,9 @@ function renderSale(v: View, o: NonNullable<View['ui']['opts']['sell']>): string
 
 /** Whether such land would sell now, and why: the floor builders want beside the free room they already have. */
 function marketLine(m: LandMarket, lang: Lang): string {
-  const t = tx(lang), A = S.SALE, zh = lang === 'zh', stop = zh ? '。' : '. ';
-  return `<b class="${m.buyers === 'set_price' ? 'up' : m.buyers === 'none' ? 'down' : ''}">${t(m.buyers === 'set_price' ? A.many : m.buyers === 'none' ? A.none : A.few)}</b>${stop}${
-    t(A.wanted)} ${num(m.wantedM2)} m²${zh ? '，' : ' '}${t(A.free)} ${num(m.freeM2)} m²${stop}`;
+  const t = tx(lang), A = S.SALE, zh = lang === 'zh', end = zh ? '。' : '.', sep = zh ? '' : ' ';
+  return `<b class="${m.buyers === 'set_price' ? 'up' : m.buyers === 'none' ? 'down' : ''}">${t(m.buyers === 'set_price' ? A.many : m.buyers === 'none' ? A.none : A.few)}${end}</b>${sep}${
+    t(A.wanted)} ${num(m.wantedM2)} m²${zh ? '，' : ' '}${t(A.free)} ${num(m.freeM2)} m²${end}`;
 }
 
 /** The Budget drawer's word on land sales: what would sell now, and the blocks with a lot ready. */
@@ -967,11 +1083,12 @@ function landBuyers(v: View): string {
   if (!s.events.unlocked.includes('land.sales') || !v.slice.params.land_sale) return '';
   const shops = landMarket(s, 'commercial', w), homes = landMarket(s, 'residential', w);
   if (!shops || !homes) return '';
+  const maxHa = v.slice.params.land_sale.max_hectares;
   const ready = s.zones.flatMap((z) => {
     const m = z.use === 'commercial' ? shops : z.use === 'residential' && z.housing === 'family' ? homes : undefined;
     if (!m || m.buyers === 'none') return [];
-    const cells = saleCells(s, z, w);
-    return cells.length ? [{ z, cell: cells[0]!, n: cells.length }] : [];
+    const lot = suggestLot(s, z, w, maxHa);
+    return lot.length ? [{ z, cell: lot[0]!, n: lot.length }] : [];
   }).sort((a, b) => b.n - a.n).slice(0, 5);
   return `<h2>${t(A.buyers)}</h2><div class="buyers"><b>${t(A.forShops)}</b>${colon(v.lang)}${marketLine(shops, v.lang)}</div>
     <div class="buyers"><b>${t(A.forHomes)}</b>${colon(v.lang)}${marketLine(homes, v.lang)}</div>
@@ -997,6 +1114,7 @@ function renderChange(v: View, b: BlockView): { orders: string; offers: string; 
   const choices = densityChoices(x, z.id), changing = reused || queued.some((q) => { const a = x.queue[q.index]!; return a.type === 'edit_zone' && a.intensity !== undefined; });
   const buttons = `<div class="block-acts">${choices.length && !changing ? `<button data-act="density">${t(D.open)}</button>` : ''}
     ${choices.length && !reused ? `<button data-act="changeOpen">${t(S.CHANGE.open)}</button>` : ''}
+    ${b.estate && !queued.length ? `<button data-act="blockServices" data-on="${b.estate.on ? 0 : 1}">${t(b.estate.on ? S.ESTATE.stop : S.ESTATE.start)}</button>` : ''}
     ${b.sellable && !reused ? `<button data-act="saleOpen">${t(S.SALE.open)}</button>` : ''}
     ${reused || z.sale ? '' : `<button data-act="shapeOpen">${t(S.SHAPE.open)}</button>`}</div>${b.market && !reused ? `<div class="muted">${marketLine(b.market, v.lang)}</div>` : ''}`;
   if (ui.density && choices.length && !changing) {
@@ -1075,7 +1193,17 @@ export function renderBriefing(v: View): string {
   const failed = failedReviewList.length ? `<section class="review-failed" data-review-failed="${failedReviewList.length}">
     <h3>${t(S.T.failedReview)}</h3>${failedReviews}${reviewCost(v)}</section>` : '';
   // R22: the last warning stays at the top until the next review, whatever lowered the province's trust
-  const warning = trustView(s, slice).last && reviewView(s, slice).next ? `<div class="err" data-last-warning="1">${t(S.T.lastWarning)}</div>` : '';
+  const nextReview = reviewView(s, slice).next;
+  const warning = trustView(s, slice).last && nextReview ? `<div class="err" data-last-warning="1">${t(S.T.lastWarning)}</div>` : '';
+  const toDecember = (11 - (s.date % 12) + 12) % 12;
+  const passMark = slice.params.review.pass_mark;
+  const reviewPace = !failedReviewList.length && nextReview && toDecember <= 6 && nextReview.score < passMark && s.history.months.length >= 6
+    ? (() => {
+      const lagging = reviewLaggingItems(nextReview).slice(0, 2);
+      const items = lagging.map((i) => `${t(i.label)} ${esc(formatReviewMetric(i, i.value))} / ${esc(formatReviewMetric(i, i.target))}`).join(' · ');
+      return `<div class="warn" data-review-pace-warn="1"><b>${t(S.T.reviewPaceWarn)}</b>${colon(v.lang)}${nextReview.score.toFixed(2)} / ${passMark.toFixed(2)}${items ? `<div>${t(S.T.reviewLagging)}${colon(v.lang)}${items}</div>` : ''}
+        <button data-act="drawer" data-drawer="politics">${t(S.T.reviewPaceOpen)}</button></div>`;
+    })() : '';
   const work = x.lastTurnStart ? `<h3>${t(S.T.workFinished)}</h3>${fin}
     <div>${t(S.T.worksRunning)}${colon(v.lang)}${counts.running} / ${counts.stalled}
     <button data-act="drawer" data-drawer="building">${t(S.CHIP.building!)}</button></div>` : '';
@@ -1085,11 +1213,13 @@ export function renderBriefing(v: View): string {
     return `<div${q.status === 'sold' ? '' : ' class="down"'}>${at}${q.status === 'sold' ? `<b>${yuan(q.yuan)}</b> ${t(S.SALE_MODE[q.mode]!)}${q.mode === 'auction' ? `${zh ? '，' : ', '}${num(q.bidders ?? 0)}${zh ? '' : ' '}${t(S.SALE.bidders)}` : ''}${zh ? '，' : ', '}${t(S.SALE.to)}${zh ? '是' : ' '}${t(S.BUYER[q.buyer!]!)}${zh ? '。' : '.'}` : t(S.SALE.nobody)}</div>`;
   }).join('');
   const sold = sales ? `<h3>${t(S.SALE.results)}</h3>${sales}` : '';
+  const byBureaus = bureauOrders(s, x.lastTurnStart).map((o) => `<div>${t(S.BUREAU[o.bureau]!)}${colon(v.lang)}${t(areaName(s, o.area))} · ${o.grows ? `${t(S.T.enlargement)}${v.lang === 'zh' ? '' : ' '}` : ''}${v.lang === 'zh' || !o.grows ? t(S.FACILITY[BUREAU_BUILDS[o.bureau]]!) : t(S.FACILITY[BUREAU_BUILDS[o.bureau]]!).toLowerCase()} ×${num(o.count)} · ${yuan(o.yuan)}</div>`).join('');
+  const bureaus = byBureaus ? `<h3>${t(S.T.bureausOrdered)}</h3>${byBureaus}` : '';
   const beat = slice.tick.events.find((e) => e.id === 'event.first_processing_contract');
   const due = beat && 'prologueTurn' in beat.trigger && s.turn === beat.trigger.prologueTurn
     && !s.events.fired.some((f) => f.id === beat.id);
   const offers = openOffers(v).size;
-  const decisions = offers ? `<button data-act="decisions">${t(S.T.reviewOffers)} (${offers})</button>` : '';
+  const decisions = offers ? `<button data-act="decisions">${t(S.T.reviewOffers)}${countTag(v.lang, String(offers))}</button>` : '';
   const held = mostHeldBack(s, slice);
   const dip = readinessNote(s, slice, x.lastTurnStart);
   // R9 (§11.2): the news since the previous turn's start, by desk, and the timed modifiers still in force
@@ -1104,7 +1234,7 @@ export function renderBriefing(v: View): string {
   }).join('')
     || `<div class="muted">${t(S.T.noModifiers)}</div>`;
   return `${closeBtn(v.lang, 'toMap')}<h2>${t(S.T.briefing)} · ${esc(br.when)}</h2>
-    <div class="modal-body">${warning}${failed}${chapterPage(v)}${sold}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
+    <div class="modal-body">${warning}${failed}${reviewPace}${chapterPage(v)}${sold}${bureaus}${work}${due ? `<div class="hint">${t(S.T.processingDue)}</div>` : ''}${decisions}
     <h3>${t(S.T.news)}</h3>${news}<h3>${t(S.T.liveModifiers)}</h3>${mods}<table>${rows}</table>
     ${dip ? `<div class="hint">${t(dip)}</div>` : ''}${stuckNote(v)}
     <h3>${t(S.T.heldBackArea)}</h3>${held ? `<div>${t(held.name)}${colon(v.lang)}${t(constraintLabel(held.constraint))} ${parens(v.lang, `${num(held.cells)}${v.lang === 'zh' ? '' : ' '}${countUnit(held.cells, S.T.cellsHeld, v.lang)}`)}</div>`
@@ -1146,7 +1276,7 @@ export function renderDecisions(v: View): string {
       ${options}</div>`;
   };
   const moreHtml = more.length
-    ? `<details class="more"${!main.length || more.some((c) => offers.has(c.id)) ? ' open' : ''}><summary>${t(S.T.moreOffers)} (${more.length})</summary>${more.map(html).join('')}</details>` : '';
+    ? `<details class="more"${!main.length || more.some((c) => offers.has(c.id)) ? ' open' : ''}><summary>${t(S.T.moreOffers)}${countTag(v.lang, String(more.length))}</summary>${more.map(html).join('')}</details>` : '';
   const must = unanswered(x).length;
   const foot = x.mode === 'paused'
     ? `<div class="modal-foot"><button class="go" data-act="submit" ${must ? 'disabled' : ''}>${t(S.T.confirmContinue)}</button><button data-act="closeDecisions">${t(S.T.close)}</button></div>`
@@ -1197,7 +1327,7 @@ function drawerBuilding(v: View): string {
   const works = workRows.map((w) => `<div class="card"><b>#${w.id}</b> ${t(w.kind)} · ${t(w.where)}
       ${w.priority === 'high' ? `<span class="tag">${t(S.T.highPriority)}</span>` : ''}
       ${feedback.has(w.id) ? connections([feedback.get(w.id)!], v.lang) : ''}
-      <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}</div>
+      <div class="muted">${t(w.stage)}${w.waiting ? ` · ${t(w.waiting)}` : ''}${w.cancelling ? ` · ${t(S.T.cancelPending)}` : ''} · ${w.estate !== undefined ? `${t(S.ESTATE.paidBy)} ${yuan(w.estate)}` : `${yuan(w.spent)} / ${yuan(w.budget)} · ${t(S.T.remaining)} ${yuan(w.budget - w.spent)}`}</div>
       ${w.compensation ? `<div class="line">${t(S.T.compensation)}${colon(v.lang)}${yuan(w.compensation)}</div>` : ''}
       ${w.byClass ? `<div class="line">${t(S.T.landCover)}${colon(v.lang)}${Object.entries(w.byClass).map(([k, n]) => `${t(S.LAND_COVER[k] ?? { zh: k, en: k })} ${num(n!)}`).join(' · ')}</div>` : ''}
       ${bar(w.total ? w.done / w.total : 0)}
@@ -1355,7 +1485,8 @@ function movesBlock(v: View): string {
   return `<h2>${t(S.T.movesTitle)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.movesHere)}</td><td class="n">${t(S.T.movesCity)}</td></tr>
     ${line(S.T.movedIn, (m) => m.movedIn ?? 0)}${line(S.T.movedOut, (m) => m.movedOut ?? 0)}
     ${line(S.T.leftNoRoom, (m) => m.leftNoRoom ?? 0)}${line(S.T.leftNoWork, (m) => m.leftNoWork ?? 0)}${
-      v.slice.params.feedback ? line(S.T.leftUnhappy, (m) => m.leftUnhappy ?? 0) : ''}</table>
+      v.slice.params.feedback ? line(S.T.leftUnhappy, (m) => m.leftUnhappy ?? 0) : ''}${
+      v.slice.params.feedback?.services ? line(S.T.leftServices, (m) => m.leftServices ?? 0) : ''}</table>
     <div class="muted">${t(S.T.movesHint)}</div>`;
 }
 
@@ -1391,6 +1522,38 @@ function effectsBlock(v: View): string {
     ${tr(S.T.moodLoss, `${lost > 0 ? '−' : ''}${pct(lost)}`)}</table><div class="muted">${t(S.T.effectsHint)}</div>`;
 }
 
+/** bureaus.md §4: what the district goes without, a button that finds a place and orders one, and the bureaus' switches. */
+function servicesBlock(v: View): string {
+  const t = tx(v.lang), { x } = v, area = v.ui.area!, p = v.slice.params, rows = serviceRows(x, area), W = cityWorks(x.state, v.slice);
+  if (!rows.length || !W || !p.bureaus) return '';
+  const lock = gateLock(x.state, v.slice, 'structure.facility'), zh = v.lang === 'zh', gap = zh ? '' : ' ';
+  const body = rows.map((r) => `<tr><td>${t(S.FACILITY[r.facility]!)}</td><td class="n">${r.short >= 1 ? `<span class="${r.worthOne ? 'down' : 'muted'}">${num(r.short)}${gap}${t(S.BUREAU_SHORT[r.bureau]!)}</span>` : t(S.T.servicesFine)}${
+    r.coming ? ` · ${num(r.coming)}${gap}${t(S.T.servicesComing)}` : ''}${r.short >= 1 && !r.worthOne ? ` · ${t(S.T.servicesNear)}` : ''}</td></tr>`).join('');
+  const button = (r: (typeof rows)[number]) => {
+    const site = siteFor(x, r.bureau, area), f = W.facilities[r.facility]!, name = zh ? t(S.FACILITY[r.facility]!) : t(S.FACILITY[r.facility]!).toLowerCase();
+    if (!site) return `<div class="muted">${t(S.FACILITY[r.facility]!)}${colon(v.lang)}${t(S.T.noSite)}</div>`;
+    const grows = growthAt(x, site.cell[1] * x.state.grid.width + site.cell[0]) !== undefined;
+    return `<button data-act="buildHere" data-bureau="${r.bureau}" data-area="${area}" ${off(v)}>${t(grows ? S.T.enlargeHere : S.T.buildHere)}${gap}${name} · ${yuan(f.yuan * (grows ? f.grow!.cost : 1))}</button>`;
+  };
+  const buttons = lock ? `<div class="muted">${t(lock)}</div>` : rows.filter((r) => r.worthOne).map(button).join('');
+  const b = effectiveBureaus(x), f = staffingView(x), F = S.STAFFING;
+  const staffing = !p.needs?.staffing ? '' : `<div class="auto-box"><div class="auto-head"><b>${t(F.title)}</b></div>
+      <div class="slider-row"><span>${t(F.share)}</span>
+        <input type="range" data-ui="staffing" min="${MIN_STAFFING * 100}" max="${MAX_STAFFING * 100}" step="5" value="${Math.round(f.share * 100)}" aria-label="${esc(t(F.title))}" ${off(v)}>
+        <span class="slider-val" data-live="staffing">${Math.round(f.share * 100)}%</span></div>
+      <div>${t(F.serves)}${colon(v.lang)}<b>${Math.round(f.serves * 100)}%</b> · ${t(F.pay)}${colon(v.lang)}<b>${yuan(f.pay)}</b>${f.change ? ` · <b>${t(f.change < 0 ? F.saves : F.costs)} ${yuan(Math.abs(f.change))}</b>` : ''}</div>
+      <div class="hint">${t(F.hint)}</div></div>`;
+  const got = servicesMet(x.state, p), met = !p.feedback?.services ? '' : `<div>${t(S.T.servicesMet)}${colon(v.lang)}<b class="${got < 0.9 ? 'down' : ''}">${Math.round(got * 100)}%</b></div><div class="hint">${t(S.T.servicesMetHint)}</div>`;
+  return `<h2 id="services">${t(S.T.servicesTitle)}</h2><table class="multi">${body}</table>${met}${buttons ? `<div class="opts">${buttons}</div>` : ''}${staffing}
+    <div class="auto-box"><div class="auto-head"><b>${t(S.T.bureausTitle)}</b></div>
+      ${rows.map((r) => `<label class="auto-toggle"><input type="checkbox" data-ui="bureau" data-bureau="${r.bureau}" ${b.on.includes(r.bureau) ? 'checked' : ''} ${off(v)}> ${t(S.BUREAU[r.bureau]!)}${zh ? '：' : ': '}${t(S.FACILITY[r.facility]!)}</label>`).join('')}
+      <div class="slider-row"><span>${t(S.T.bureausReserve)}</span>
+        <input type="range" data-ui="bureauReserve" min="0" max="${MAX_BUREAU_RESERVE}" step="1" value="${b.reserveMonths}" ${off(v)}>
+        <span class="slider-val" data-live="bureauReserve">${num(b.reserveMonths)}</span></div>
+      <div>${t(S.T.bureausKept)}${colon(v.lang)}<b>${yuan(b.reserveMonths * (x.state.history.obligationsDue.at(-1) ?? 0))}</b> · ${t(S.T.bureausNow)}${colon(v.lang)}<b>${yuan(bureauBudget(x))}</b></div>
+      <div class="hint">${t(S.T.bureausHint).replace('{share}', `${Math.round(p.bureaus.income_share * 100)}%`)}</div></div>`;
+}
+
 function drawerPopulation(v: View): string {
   const t = tx(v.lang), tr = row(v.lang), s = v.x.state;
   const a = areaView(s, v.ui.area);
@@ -1421,7 +1584,7 @@ function drawerPopulation(v: View): string {
       ${tr(S.T.leisurePlaces, num(a.facilities.leisurePlaces))}${tr(S.T.culturePlaces, num(a.facilities.culturePlaces))}
       ${tr(S.T.policePosts, num(a.facilities.policePosts))}${tr(S.T.illegalShare, pct(a.illegalFloorShare))}</table>`;
   const commuteHtml = commuteBlock(v);
-  return `${pickArea}${popChart}
+  return `${pickArea}${servicesBlock(v)}${popChart}
     <h2>${t(S.T.pops)}</h2><table class="multi"><tr><td></td><td class="n">${t(S.T.size)}</td><td class="n">${t(S.T.present)}</td></tr>
       ${a.pops.map((p) => `<tr><td>${t(p.label)}</td><td class="n">${num(p.size)}</td><td class="n">${num(p.present)}</td></tr>`).join('')}</table>
     ${living ? `<h2>${t(S.T.livingTitle)}</h2>${living.length ? `<table class="multi"><tr><td></td><td class="n">${t(S.T.livingNow)}</td><td class="n">${t(S.T.livingExpects)}</td></tr>${living.map((m) =>
@@ -1478,6 +1641,9 @@ function drawerEconomy(v: View): string {
   const buyLock = gateLock(s, v.slice, 'power.buy');
   const bySector = new Map<string, { jobs: number; filled: number }>();
   for (const j of s.labour.jobs) { const r = bySector.get(j.sector) ?? { jobs: 0, filled: 0 }; bySector.set(j.sector, { jobs: r.jobs + j.jobs, filled: r.filled + j.filled }); }
+  const posts = statePosts(s, v.slice.params);
+  const statePostsBody = `<table>${tr(S.T.postsOfficials, num(posts.officials))}${tr(S.T.postsServices, num(posts.services))}${tr(S.T.postsOrganisations, num(posts.organisations))}${tr(S.T.postsOther, num(posts.other))}</table>
+    <div class="hint">${t(S.T.statePostsHint)}</div>`;
   const exportsQ = s.history.exports.slice(-3).reduce((a, n) => a + n, 0);
   const exportsUsd = exportsQ / (v.slice.params.fiscal.forex.yuan_per_usd || 1);
   const areas = s.areas.filter((a) => a.access === 'playable').map((a) => areaView(s, a.id)!);
@@ -1562,12 +1728,18 @@ function drawerEconomy(v: View): string {
           <input type="range" data-ui="powerBuyKw" min="${minBuy}" max="${remainingRoom}" step="500" value="${buyStep}" ${off(v)}>
           <span class="slider-val" data-live="powerBuyKw">${num(buyStep)} kW</span></div>` : ''}
         <div class="opts"><button data-act="buyPower" data-kw="${buyStep}" ${buyStep > 0 ? off(v) : 'disabled'}>${buyStep > 0 ? `${t(S.T.buyPower)} ${num(buyStep)} kW${buyCostNote}` : t(S.T.powerAtCap)}</button>
-          ${fillKw > 0 ? `<button data-act="buyPower" data-kw="${fillKw}" ${off(v)}>${t(S.T.fillGap)} (${num(fillKw)} kW)</button>` : ''}</div>`}
+          ${fillKw > 0 ? `<button data-act="buyPower" data-kw="${fillKw}" ${off(v)}>${t(S.T.fillGap)}${countTag(v.lang, `${num(fillKw)} kW`)}</button>` : ''}</div>`}
     ${queuedBuyKw > 0 ? `<div class="hint up" role="status">+${num(queuedBuyKw)} kW · ${t(S.T.powerBuyQueued)}</div>` : ''}
     ${autoPowerBox}
+    ${(() => {
+      const squeeze = powerImportSqueeze(s, v.slice);
+      return pw.imported > 0 && (squeeze.budgetCapped || squeeze.highCost) && !gateLock(s, v.slice, 'structure.power_station')
+        ? `<div class="hint down" data-power-squeeze="1">${t(squeeze.hasGasTurbine ? S.T.powerImportSqueeze : S.T.powerImportSqueezeStation)}</div>` : '';
+    })()}
     ${ledger('power-detail', t(S.T.powerDetailLedger), powerDetailBody)}
     <h2>${t(S.T.jobs)}</h2><table>${[...bySector].map(([k, r]) => tr(S.SECTOR[k] ?? { zh: k, en: k }, `${num(r.filled)} / ${num(r.jobs)}`)).join('')}
       ${tr(S.T.firms, String(s.firms.length))}${hallRows(v)}${tr(S.T.exports, `$${num(exportsUsd)}`)}</table>
+    ${ledger('state-posts', t(S.T.statePostsTitle), statePostsBody)}
     ${gdpBar}${gdpChart}
     ${ledger('gdp-detail', t(S.T.gdpDetailLedger), gdpDetailBody)}
     ${ledger('commercial-detail', t(S.T.commercialLedger), commercialBody)}${drawerFreight(v)}`;
@@ -1658,7 +1830,7 @@ function drawerPolitics(v: View): string {
     + next
     + ledger('scrutiny-detail', t(S.T.scrutinyLedger), scrutinyBody)
     + ledger('leaders', t(S.T.leadersLedger), leadersBody)
-    + ledger('past-reviews', `${t(S.T.pastReviewsLedger)}${r.held.length ? ` (${r.held.length})` : ''}`, pastReviewsBody);
+    + ledger('past-reviews', `${t(S.T.pastReviewsLedger)}${r.held.length ? countTag(v.lang, String(r.held.length)) : ''}`, pastReviewsBody);
 }
 
 export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) => string>> = {
@@ -1669,8 +1841,8 @@ export const DRAWER_BODY: Readonly<Record<(typeof DRAWERS)[number], (v: View) =>
 export function renderDrawer(v: View): string {
   const d = v.ui.drawer;
   if (!d) return '';
-  const title = d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
-  const body = d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
+  const title = d === 'places' ? tx(v.lang)(S.PLACES.register) : d === 'readiness' ? tx(v.lang)(S.T.bar) : tx(v.lang)(S.CHIP[d]!);
+  const body = d === 'places' ? drawerPlaces(v) : d === 'readiness' ? drawerReadiness(v) : DRAWER_BODY[d](v);
   return `<div class="drawer-head"><h2>${title}</h2>${closeBtn(v.lang, 'closeDrawer')}</div><div class="drawer-body">${body}</div>`;
 }
 export { DRAWERS };

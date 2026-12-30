@@ -1,0 +1,68 @@
+# What the city's 1990 budget counted. Read for the measure target.budget.spending_over_revenue
+# (docs/design/systems/drift-report.md).
+
+- id: phase2.fiscal.city.revenue_lines.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 revenue, items （一） to （七）"
+  quote: "（六）其它收入完成14,000万元，为年度预算12,000万元的116.7%。"
+  summary: "The report names seven kinds of 1990 revenue: industrial and commercial taxes, farm taxes, enterprise income, the energy and transport fund, pollution fees, other revenue, and the budget adjustment fund. None is named as land sales."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The page never mentions land. Land sales could still sit inside other revenue, 140 million yuan."
+
+- id: phase2.fiscal.city.spending_lines.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, items （一） to （十四）"
+  quote: "（一）基本建设支出68,000万元，为年度预算45,000万元的151.1%，增加支出2.3亿元。"
+  summary: "The report names fourteen kinds of 1990 spending, led by capital construction at 680 million yuan of an expected 1,715 million. None is named as buying electricity."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The fourteen lines add up to 1,708 million yuan. Read through a web tool, not from a page image."
+
+- id: phase2.fiscal.city.loan_repayment_in_spending.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, item （十四）"
+  quote: "（十四）其它支出包括归还贷款本息、拨付办案经费及临时开支等32,484万元，为年度预算31,796万元的102.2%，增支688万元。"
+  summary: "Loan principal and interest were paid from the budget, inside other spending of 325 million yuan."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The repayments' own amount in 1990 is not given."
+
+- id: phase2.fiscal.city.culture_education_health.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, item （七）"
+  quote: "文教卫生事业费支出25,090万元，为年度预算22,800万元的110%，增加支出2,290万元。"
+  summary: "The city expected to spend 250.9 million yuan on culture, education and health in 1990, 110% of its budget."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-public-servants
+  notes: "Read through a web tool, not from a page image. An expected figure for the whole year, from eleven months of accounts. Another section of the report gives 261.4 million for culture, health and science; the two are not reconciled."
+
+- id: phase2.fiscal.city.administration.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, item （十一）"
+  quote: "行政管理费支出8,360万元，为年度预算6,500万元的128.6%，增支1,860万元。"
+  summary: "The city expected to spend 83.6 million yuan on administration in 1990, 128.6% of its budget."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-public-servants
+  notes: "Read through a web tool, not from a page image. An expected figure for the whole year, from eleven months of accounts."
+
+- id: phase2.fiscal.city.police_and_courts.1990
+  source: phase2_sz_gazette_1990_budget_report
+  locator: "Section on 1990 spending, item （十二）"
+  quote: "公检法经费支出8,900万元，为年度预算6,900万元的128.9%，增支2,000万元。"
+  summary: "The city expected to spend 89 million yuan on police, prosecutors and courts in 1990, 128.9% of its budget."
+  geography: Shenzhen city
+  reference_period: "1990"
+  status: sourced
+  extracted_by: ai:claude-public-servants
+  notes: "Read through a web tool, not from a page image. An expected figure for the whole year, from eleven months of accounts. Police alone are not given. The report puts the overspending down to social stability and does not mention a rise in crime."

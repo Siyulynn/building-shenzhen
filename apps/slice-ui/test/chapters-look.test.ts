@@ -38,7 +38,7 @@ describe('the chapters\' look', () => {
     const bar = (banner: boolean) => renderQuarter({ slice, x: at1987, ui: ui({ banner }), lang: 'zh' });
     expect(bar(true)).toContain('开拓、创新、献身');
     expect(bar(false)).not.toContain('开拓、创新、献身');
-    expect(renderSettings('en', { theme: 'auto', guidance: 'full', banner: false })).toContain('data-act="slogans" data-mode="off" class="sel"');
+    expect(renderSettings('en', { theme: 'auto', guidance: 'full', banner: false, time: 'day' })).toContain('data-act="slogans" data-mode="off" class="sel"');
   });
 
   it('opens a chapter once, on its first briefing', () => {

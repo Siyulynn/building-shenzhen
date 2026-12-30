@@ -1019,13 +1019,14 @@ type DeficitOption = 'borrow_short' | 'use_land_money' | 'austerity';
 - **The preview:** gains cash, retained tax and new obligations, and stays pure.
 - **Determinism:** save, load and continue, and replay, with projects, contracts, loans and the deficit card. Input not changed.
 
-**Standing orders** (2026-12-26). Three optional fields of `PolicyLevers` let the city repeat a chore each month. All are off until the player turns them on, and an older save has none of them.
+**Standing orders** (2026-12-26). Four optional fields of `PolicyLevers` let the city repeat a chore each month. All are off until the player turns them on, and an older save has none of them.
 
 | Order | Field | What it does each month |
 |---|---|---|
 | `set_auto_power` | `autoPower { enabled, maxBudgetShare }` | After the month's bills, buys imported power for the shortfall, counting power on order. Steps of 500 kW, or 100 kW when the budget allows less. Stops at the line's limit, or when the power bill reaches its share (0.01 to 0.80) of average revenue. Behind the `power.buy` gate |
 | `set_auto_repay` | `autoRepay { enabled, reserveMonths }` | Repays the dearest loans from project money above that many months (1 to 36) of bills due |
 | `set_auto_crews` | `autoCrews` | After every job has had its normal share, gives idle crews to works orders, up to three more times their cap. A power station gets none: it keeps its own schedule |
+| `set_bureaus` | `bureaus { on, reserveMonths }` | Once a quarter, the bureaus switched on order schools, clinics and police stations where they are most missed ([bureaus](bureaus.md)) |
 
 The drawers quote what the month end will do, so a purchase already queued this turn counts. "Boost all" skips orders that are paused, have no road, or keep their own schedule.
 
@@ -1294,6 +1295,7 @@ interface ReviewsState { held: ReviewRecord[]; vetoes: { date: YM; reason: strin
   - `exports_usd` and `forex_earned_usd` (the last 12 months);
   - `recurring_coverage` replaces forex earned in the third chapter. Divide the last 12 months of general revenue by full obligations due including debt service, before cuts. Subtract rolled arrears from the denominator so bills count only when first due. Loans and land receipts earn no credit. No bills means full coverage. A design target awards one point at 100% and zero at 85% or less.
   - `city_mood` averages mood across everyone present, weighted by headcount.
+  - `services_met` is how much of what families expect of schools and clinics they get ([needs-and-mood](needs-and-mood.md) §19). It counts from the sixth review on.
   - `foreign_firm_jobs` (jobs posted now by firms of foreign or Hong Kong origin);
   - `projects_completed` (R13 B4: the last 12 months' **project-equivalents**). A city project or works order (b&c §13.2, R4.5) that reached `done` in the window counts **one**, whatever its size. A live project or order that did not finish counts **the share of its budget paid in the window** — the work actually delivered this year. So a one-cell road still counts one; a 20-cell servicing order that has formed half its cells counts about 0.5 instead of zero; and a 24-month power station in its second year contributes its year's progress instead of zero. A co-financed order, which has no city budget, counts its `unitsDone ÷ unitsTotal` while live. Maintenance paid after completion is an obligation, not a project payment, so it never counts twice. The value is a fraction, shown to one decimal in the Politics drawer and the review card;
   - `order_check`: the *visible* illegal-floor share.
@@ -1383,7 +1385,7 @@ The report says pass or fail honestly. A failing band is a finding for M6b, neve
   - `slice.employed`: Σ filled jobs;
   - `slice.gdp_nominal.year` (and `.trailing_4q`): trailing GDP;
   - `slice.exports_usd.year` (and `.trailing_4q`): trailing exports ÷ `fiscal.forex.yuan_per_usd`;
-  - `city.general.spending_over_revenue.year` (and `.trailing_4q`): trailing (obligations paid + project spending) ÷ trailing revenue.
+  - `city.general.spending_over_revenue.year` (and `.trailing_4q`): trailing (obligations paid + project spending) ÷ trailing revenue. Loan-paid works count here, unlike in the drift report ([drift-report](drift-report.md)).
 - **Band kinds** (the claims' values are resolved at check time and never copied):
   - `upper_bound`: value ≤ the claim;
   - `ratio_band`: value within the ratio of two claims × `tolerance`;

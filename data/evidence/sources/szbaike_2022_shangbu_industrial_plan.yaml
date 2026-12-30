@@ -1,0 +1,15 @@
+id: "szbaike_2022_shangbu_industrial_plan"
+title: "上步工业区规划"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/social/construction/city-planning/2022-03-18/1581.html", date: "2022-03-18" }
+url: "http://szbaike.com/social/construction/city-planning/2022-03-18/1581.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1581.html", sha256: "9fcfd2eaf5c2122e6af3144ae4554abf961ddef8275254e64f75ff917021e20a" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on the Shangbu Industrial Zone plan and its later functional conversion.
+  Local HTML copy under data/raw/szbaike/articles/1581.html. Tier D because the carrier is a
+  secondary compilation, not a primary document.

@@ -1,0 +1,26 @@
+# What the record's budget spending leaves out: works paid with loans. Read for the measure
+# target.budget.spending_over_revenue (docs/design/systems/drift-report.md).
+
+- id: phase2.fiscal.national.spending_scope_before_2000
+  source: nbs_yearbook_2005_fiscal_spending
+  locator: "Table 8-11 中央和地方财政支出及比重, note 2"
+  quote: "本表数字2000年以前不包括国内外债务还本付息支出和利用国外借款收入安排的基本建设支出。"
+  summary: "National budget spending before 2000 leaves out principal and interest on domestic and foreign debt, and construction paid with foreign borrowing."
+  geography: Mainland China
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "A national series about state debt, in a later edition. It doesn't mention a city's bank loans, and it isn't the 1993 Shenzhen yearbook."
+
+- id: phase2.investment.city.bank_loan_share.1986
+  source: phase2_gd_gazette_1986_liang_report
+  locator: "Paragraph on the sources of funds (资金来源的构成)"
+  quote: "银行贷款占30％"
+  value_raw: "30％ of about 60亿元"
+  value: 0.30
+  unit: share
+  definition: "Bank loans as a share of all capital construction in Shenzhen so far, about 6 billion yuan"
+  geography: Shenzhen city
+  reference_period: "to about the end of 1985"
+  status: sourced
+  extracted_by: ai:claude-calibration
+  notes: "The page doesn't date the report; the issue is dated 31 January 1986. It lists the city's own funds apart, at 27%."

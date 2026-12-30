@@ -7,7 +7,7 @@ import type { SliceParams } from './params.js';
 import { Rng } from './rng.js';
 import { cellsOfRuns, runsOfCells, zoneCellsAllowed } from './zones.js';
 import { landmarkOpenCells } from './events.js';
-import type { LandUse } from './enums.js';
+import type { Intensity, LandUse } from './enums.js';
 import { isFinished, type CardInstance, type GameState, type PlayerAction } from './state.js';
 import { firstOption, type DecisionPolicy } from './step.js';
 import type { TickContent } from './ticks.js';
@@ -232,6 +232,8 @@ const DESIGN_AVENUES: NonNullable<MapPlan['upgrades']> = [
   { path: [[391, 375], [396, 375]], class: 'avenue' },     // the town link
   { path: [[400, 377], [400, 381]], class: 'street' },
 ];
+/** Police stations wait until the second chapter's last year: before it the budget has no room for more upkeep (public-servants.md §3). */
+const STATIONS_FROM = 33;
 const HISTORICAL_FACILITIES: MapPlan['facilities'] = [['school', 2], ['clinic', 2], ['clinic', 7], ['hospital', 7]];
 /**
  * The historical plan: R12 (§5.9) the visit's design map, its zones (HISTORICAL_DESIGN) and its roads (DESIGN_ROADS);
@@ -279,7 +281,7 @@ const HISTORICAL_LATER: MapPlan = {
   roads: [...DESIGN_ROADS, [[405, 373], [405, 368]]], upgrades: DESIGN_AVENUES, crew_share: 1, room_ahead_m2: 60_000, small_zones_first: true, services_at_once: 3,
   credit_share: 0.4,
   utilities: { headroom_jobs: 400, max_sources: 40, delivery_fronts: 3, import_kw: 1500, import_from_turn: 2, station_turn: 2, station_area: 7, max_stations: 3, station_headroom_kw: 6000 },
-  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3, school_plan: { target: 1, parallel: 3, more: { from_turn: 29, parallel: 6 }, set_aside: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
+  facilities: HISTORICAL_FACILITIES, facilities_by_need: 3, stations_from_turn: STATIONS_FROM, school_plan: { target: 1, parallel: 5, more: { from_turn: 29, parallel: 6 }, set_aside: 3 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   teams: ['team.outside_soe'], reserve: 1_000_000, roads_at_once: 3,
   import_quota: { level: 'balanced', from_turn: 25 },          // open approval kept the province's eye on the city until it lost its post
 };
@@ -311,12 +313,12 @@ const FUTIAN_FIRST: MapPlan = {
   crossing: { template: 'project.wenjindu_bridge', from_turn: 36 },
   land_sales: { from_turn: 36, max_fail: 0.3 },                // pays for the schools
   room_ahead_m2: 100_000, services_at_once: 4,
-  facilities_by_need: 3, school_plan: { target: 1, parallel: 6, set_aside: 2 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
+  facilities_by_need: 3, stations_from_turn: STATIONS_FROM, school_plan: { target: 1.08, parallel: 6, set_aside: 2 }, people_per_hospital: PEOPLE_PER_HOSPITAL,
   utilities: { ...HISTORICAL_LATER.utilities, delivery_fronts: 4, import_kw: 6000, max_sources: 60, max_stations: 5, station_headroom_kw: 10_000 },
 };
 
 /** A block of the target plan, or the part of it inside a box [x0, y0, x1, y1], drawn at one turn. `use` differs where shops line a block of homes. */
-const block = (id: string, from_turn: number, more: { housing?: 'family'; use?: LandUse; box?: readonly [number, number, number, number] } = {}): DesignZonePlan => {
+const block = (id: string, from_turn: number, more: { housing?: 'family'; use?: LandUse; intensity?: Intensity; box?: readonly [number, number, number, number] } = {}): DesignZonePlan => {
   const b = TARGET_BLOCKS.find((x) => x.id === id);
   if (!b) throw new Error(`no target block ${id}`);
   const { box, ...rest } = more;
@@ -336,10 +338,11 @@ const HISTORICAL_SECOND_PLAN: MapPlan = {
   ...HISTORICAL_LATER,
   zones: [
     // each turn's order takes one block, in this order: the large ones first, while the first chapter's savings last
-    block('hubei', 21, { use: 'commercial', box: [391, 371, 398, 376] }), block('hubei', 21, { housing: 'family' }), block('southhongling', 21, { use: 'commercial', box: [374, 381, 384, 384] }),
-    block('caiwuwei', 21), block('luohucore', 21), block('southhongling', 21, { housing: 'family' }), block('bagualing', 21),
+    // central Luohu is drawn for tall buildings: more than twenty were started there (atlas.photo.szlzp.1521)
+    block('hubei', 21, { use: 'commercial', intensity: 'high', box: [391, 371, 398, 376] }), block('hubei', 21, { housing: 'family' }), block('southhongling', 21, { use: 'commercial', box: [374, 381, 384, 384] }),
+    block('caiwuwei', 21, { intensity: 'high' }), block('luohucore', 21, { intensity: 'high' }), block('southhongling', 21, { housing: 'family' }), block('bagualing', 21),
     // Luohu's homes are for workers: the only land for their dormitories before the third plan, with two or more to a rented bed
-    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23), block('yuanling', 26, { housing: 'family' }),
+    block('hongshops', 23), block('hongling', 23, { use: 'commercial', box: [374, 371, 383, 373] }), block('luohuhousing', 23), block('yuanling', 28, { housing: 'family' }),
     block('shuibei', 24, { box: [391, 351, 398, 355] }), block('cuizhu', 33, { use: 'commercial', box: [389, 364, 392, 370] }),
     // one row of shops on the main road, every plot on the street, so the first land auctions have something to sell
     block('southshangbu', 32, { box: [345, 382, 366, 384] }), block('southshangbu', 33, { use: 'commercial', box: [345, 381, 366, 381] })],
@@ -355,7 +358,8 @@ const HISTORICAL_THIRD: MapPlan = {
     block('meilinind', 40), block('bibo', 40), block('yijing', 40), block('meilinwest', 40), block('buxinind', 40), block('tianbeieast', 40, { housing: 'family' }), block('xiangmieast', 40),
     block('shahe', 44), block('qingshuihe', 44), block('zhuzilin', 44), block('buxin', 44, { housing: 'family' })],
   roads: [...DESIGN_ROADS, ...street('futian'), ...FIRST_STREETS],
-  roads_in_stretches: true, small_zones_first: false, credit_share: 0.6, roads_at_once: 1,
+  roads_in_stretches: true, small_zones_first: false, credit_share: 0.6, works_share: 0.4, roads_at_once: 1,
+  crossing: { template: 'project.wenjindu_bridge', from_turn: 38 },      // half a year after the first Futian blocks: both at once took the bank's whole line
   // a road is widened only when none waits to be built: so Futian Road is an avenue when the Huanggang yard opens, and the inner streets follow
   upgrades: [{ path: street('futian')[0]!, class: 'avenue' }, ...FUTIAN_AVENUES, ...DESIGN_AVENUES],
 };
@@ -363,7 +367,8 @@ const HISTORICAL_THIRD: MapPlan = {
 const HISTORICAL_THIRD_STREETS: MapPlan = {
   ...HISTORICAL_THIRD, roads: [...HISTORICAL_THIRD.roads, ...street('shangbu', 'caitian', 'nigang', 'hongli', 'huanggang', 'buji')],
 };
-const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_SECOND_PLAN, then: { from_turn: 29, plan: {
+// two public buildings at once until the streets of turn 29, three after: the budget has no room for a third beside the first schools
+const HISTORICAL_SECOND: MapPlan = { ...HISTORICAL_SECOND_PLAN, facilities_by_need: 2, then: { from_turn: 29, plan: {
   ...HISTORICAL_SECOND_PLAN, roads: [...HISTORICAL_SECOND_PLAN.roads, ...SECOND_STREETS], then: { from_turn: THIRD_CHAPTER, plan: {
     ...HISTORICAL_THIRD, then: { from_turn: 47, plan: HISTORICAL_THIRD_STREETS } } } } } };
 
@@ -373,7 +378,7 @@ const CAUTIOUS_SECOND: MapPlan = {
     { use: 'commercial', area: 2, cells: 8, from_turn: 25 }],
   roads: CAUTIOUS_PLAN.roads, crew_share: 0.5, room_ahead_m2: 30_000,
   utilities: { headroom_jobs: 200, max_sources: 4, import_kw: 500, import_from_turn: 4 },
-  facilities: [['clinic', 7]], facilities_by_need: 1, teams: [], reserve: 1_500_000,
+  facilities: [['clinic', 7]], facilities_by_need: 1, stations_from_turn: STATIONS_FROM, teams: [], reserve: 1_500_000,
 };
 /** The aggressive player opens factories and trade first and housing late, on the bank's money. */
 const AGGRESSIVE_SECOND: MapPlan = {
@@ -387,10 +392,10 @@ const AGGRESSIVE_SECOND: MapPlan = {
     roads: [...AGGRESSIVE_PLAN.roads, ...FUTIAN_STREETS, HUANGGANG_ROAD],
     upgrades: [...AGGRESSIVE_PLAN.upgrades!, ...FUTIAN_AVENUES, { path: HUANGGANG_ROAD, class: 'avenue' }],
     utilities: { ...FUTIAN_FIRST.utilities, delivery_fronts: 5, station_headroom_kw: 6000 },
-    facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 1, school_plan: { target: 0.6, parallel: 1 },
+    facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 1, stations_from_turn: STATIONS_FROM, school_plan: { target: 0.6, parallel: 1 },
     credit_share: 0.5, reserve: 0,
   } },
-  facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
+  facilities: AGGRESSIVE_PLAN.facilities, facilities_by_need: 2, stations_from_turn: STATIONS_FROM, teams: ['team.outside_soe'], reserve: 0, roads_at_once: 3,
 };
 
 /**

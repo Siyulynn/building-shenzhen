@@ -22,6 +22,8 @@ export interface SliceParams {
   households?: HouseholdParams;
   /** needs-and-mood.md §5, §6. Absent = no group is judged. */
   needs?: NeedsParams;
+  /** bureaus.md: a bureau builds while a district's cover is under `cover`, where a new building fills `wanted` of its places, at most `at_once` under way, and all bureaus together for `income_share` of the last year's income. */
+  bureaus?: { cover: number; wanted: number; at_once: number; income_share: number };
   living?: LivingParams;
   /** needs-and-mood §17: what people's lives change in the city; needs `living` and `needs`. Absent = shown only. */
   feedback?: FeedbackParams;
@@ -40,6 +42,7 @@ export interface SliceParams {
   };
   housing: {
     m2_per_bed: Record<HousingArchetype, number>;
+    flat_sizes?: readonly FlatSize[];                // needs-and-mood.md §4: compiled from content/slice/prices.yaml, never in params
     base_rent: number; rent_elasticity: number; crowding_floor: number; rent_speed: number; crowding_max: number;
     /** R11c (§5.14): worksite sheds, derived from construction jobs; absent = none. */
     sheds?: { beds_per_construction_job: number; scrutiny_per_1000: number };
@@ -105,6 +108,8 @@ export interface SliceParams {
     county_base_revenue_per_month: number;
     county_base_obligations_per_month: number;
     admin_per_resident_month: number; police_per_present_month: number; sanitation_per_m2_month: number;
+    /** public-servants.md §2: city officials per settled resident. The administration line pays them, and its rest runs their offices. Absent = none are named. */
+    officials_per_resident?: number;
     school_per_pupil_month?: number;         // fiscal-and-macro §6.1: per-pupil municipal education baseline; absent = 0
     collection_efficiency: number;
     reserve_months: number;
@@ -141,14 +146,24 @@ export interface NeedsParams {
   per_person: Record<Exclude<ServiceNeed, 'school'>, number>;   // asked for in a month by one person; schools count pupils
   start_coverage: Record<ServiceNeed, number>;          // what the opening services cover of the start's demand
   /** The opening schools take in more children, up to `full` times their first size, at most `growth_year` more a year. Absent: never. */
+  /** public-servants.md §7: places lost for each share of staff cut, and gained for each share added. */
+  staffing?: { loss: number; gain: number };
   old_schools?: { full: number; growth_year: number };
   leisure: { per_park_cell: number; per_trader: number };
+  /** public-servants.md §3: the police the city always pays for cover `basic_cover` of what every area asks for. Crowding past a bed each, the jobless share and the illegal share of floor each add to what is asked. */
+  safety: { basic_cover: number; pressure: { crowding: number; idle: number; illegal: number } };
   beta_per_km: Record<ServiceNeed, number>;             // how fast distance puts people off
+  retry_km: number;                              // how far people a full place turned away go on to another one
+  /** §7: how far people come to one of these along the roads. Absent, or a type left out: the whole area is as near as can be, and beta_per_km thins the rest. */
+  reach?: Partial<Record<FacilityType, ServiceReach>>;
   expected_wage: Record<PopKind, number>;               // yuan a month at the start; grows with the inland wage
   fair_rent_share: number;                              // a renter's rent ÷ wage that counts as full cover
   matters_from: number;                                 // a need with at least this weight can be a group's worst
   bottleneck: number; mood_speed: number;
 }
+
+/** Everyone within `best_km` of road comes as readily as from next door, and nobody from `far_km` on. Jams count as extra kilometres. */
+export interface ServiceReach { best_km: number; far_km: number }
 
 /** What people buy, by kind of price (population-and-needs.md §4.2). */
 export const SPENDING = ['food', 'goods', 'services'] as const;
@@ -158,15 +173,22 @@ export interface FeedbackParams {
   spending: { opening_share: number; local_share: number };
   migration: { weight: number; half_gain: number };
   mood: { neutral: number; family_arrival: number; family_exit: number; quit: number; output_loss: number };
+  /** needs-and-mood.md §19: the school and clinic scores families expect, from `from` at living level `from_level` up to `to`; the weight of schools in it; and the share who leave, or don't come, when all of it is missing. */
+  services?: { expect: { from_level: number; to_level: number; from: number; to: number }; school: number; family_exit: number; family_arrival: number };
 }
 /** One dated year of building prices, as a multiple of the year before. */
 export interface BuildYear { from: YM; building: number }
+/** In this month a town family's whole income is `times` its pay; between two of these it changes evenly (needs-and-mood.md §14). */
+export interface BesidePay { from: YM; times: number }
+/** From this month a new family flat takes `times` the opening's floor a person (needs-and-mood.md §4). */
+export interface FlatSize { from: YM; times: number }
 /** One dated year of prices: how many times dearer each kind is at its end than at its start. */
 export type PriceYear = { from: YM } & Record<SpendingKind, number>;
 export interface LivingParams {
   scale: { first: number; step: number };       // yuan a person a month at opening prices for level 1, and how much more each level costs
   baskets: { level: number; shares: Record<SpendingKind, number> }[];   // what people at a level spend on, by rising level
   price_growth_month: Record<SpendingKind, number>;
+  beside_pay?: readonly BesidePay[];            // needs-and-mood.md §14: compiled from content/slice/prices.yaml, never in params
   price_years?: readonly PriceYear[];           // chapters.md §4: compiled from content/slice/prices.yaml, never in params
   food_min: number;                             // yuan of basic food a person a month, at opening prices
   in_kind: Record<PopKind, number>;             // yuan a person a month from rations and subsidies; follows food prices
@@ -189,6 +211,7 @@ export interface HouseholdParams {
     small_years: number; school_years: number;      // years below school age, and of school age
     birth_month: number; death_month: number;       // per adult
     arrival_response: number;                       // share of the families wanted who can come in a month
+    estates?: { levy: number; wanted: number };       // needs-and-mood §18: what builders pay on top of a flat's price for the block's school and clinic, and the share of one its flats must fill
     pull_sectors: Sector[];                         // whose vacancies draw families
     skilled_share: number;                          // of those drawn by state posts
     unemployment_push: number;                      // share of the unemployed who leave in a month, as a share of the group
@@ -426,10 +449,12 @@ export interface StructureWorksParams {
   units: number; yuan: number; capacity: number; forex_usd?: number;
   build_months?: number; fuel_per_month?: number;     // power stations: fixed build schedule and any recurring fuel cost
   staff?: number; service_per_place_month?: number;   // facilities only (R4.5): as project.school's
+  grow?: { to: number; cost: number };                 // facilities only (needs-and-mood §7): it may reach `to` times its first size on its own plot, each step adding that size for `cost` of the price and work
+  hosted?: boolean;                                   // facilities only (needs-and-mood §7): small enough for the ground floor of a block of homes or shops
 }
 /** The facility types a placed facility can be, and the area stock each feeds (b&c §13.2, R4.5). */
 export const FACILITY_STOCK = { school: 'schoolPlaces', clinic: 'clinicVisits', hospital: 'clinicVisits', park: 'leisurePlaces',
-  library: 'culturePlaces', cultural_centre: 'culturePlaces' } as const;
+  library: 'culturePlaces', cultural_centre: 'culturePlaces', police_station: 'policePosts' } as const;
 export type FacilityType = keyof typeof FACILITY_STOCK;
 
 export interface CellWorksParams { units_per_cell: number; yuan_per_cell: number }
@@ -558,6 +583,8 @@ function validateWorksParams(w: WorksParams): void {
     if (!v || !whole(v.units, 1) || !whole(v.yuan, 0) || !whole(v.capacity, 0) || (v.forex_usd !== undefined && !whole(v.forex_usd, 0))) {
       throw new Error(`params: works.${k} needs whole units >= 1, yuan, capacity and any forex_usd >= 0`);
     }
+    const g = v.grow;
+    if (g && !(whole(g.to, 1) && g.cost > 0 && g.cost <= 1 && k.startsWith('facilities.'))) throw new Error(`params: works.${k}.grow needs a whole size to reach and a cost above 0 and at most 1`);
   }
   if (w.roads !== undefined) {
     for (const k of ROAD_CLASSES) {
@@ -647,7 +674,15 @@ export function validateParams(raw: unknown): SliceParams {
         if (!(v > 0)) throw new Error(`params: households.families.organisations.${k} must be positive`);
       }
     }
+    const est = fam.estates;
+    if (est && !(est.levy > 0 && est.levy < 1 && est.wanted > 0 && est.wanted <= 1)) throw new Error('params: households.families.estates needs a levy and a wanted share between 0 and 1');
     for (const k of fam.pull_sectors) if (!(SECTORS as readonly string[]).includes(k)) throw new Error(`params: households.families.pull_sectors names ${k}`);
+  }
+  if (p.bureaus) {
+    const B = p.bureaus;
+    if (!(B.cover > 0 && B.cover <= 1 && B.wanted > 0 && B.wanted <= 1 && Number.isInteger(B.at_once) && B.at_once >= 1 && B.income_share > 0 && B.income_share <= 1)) {
+      throw new Error('params: bureaus needs cover, wanted and income_share in (0, 1] and a whole at_once >= 1');
+    }
   }
   const N = p.needs;
   if (N) {
@@ -662,9 +697,18 @@ export function validateParams(raw: unknown): SliceParams {
     }
     need(N.start_coverage, SERVICE_NEEDS, 'needs.start_coverage');
     need(N.beta_per_km, SERVICE_NEEDS, 'needs.beta_per_km');
+    if (!(N.retry_km >= 0)) throw new Error('params: needs.retry_km must be >= 0');
+    for (const [k, r] of Object.entries(N.reach ?? {})) {
+      if (!Object.hasOwn(FACILITY_STOCK, k)) throw new Error(`params: needs.reach.${k}: unknown facility`);
+      if (!(r.best_km > 0 && r.far_km > r.best_km)) throw new Error(`params: needs.reach.${k}: best_km must be positive and below far_km`);
+    }
     for (const k of SERVICE_NEEDS) if (!(N.start_coverage[k] >= 0 && N.beta_per_km[k] >= 0)) throw new Error(`params: needs: ${k}'s start coverage and distance factor must be >= 0`);
+    if (N.staffing && !([N.staffing.loss, N.staffing.gain].every((x) => x >= 0 && x <= 1))) throw new Error('params: needs.staffing: loss and gain must be between 0 and 1');
     if (N.old_schools && !(N.old_schools.full >= 1 && N.old_schools.growth_year >= 0)) throw new Error('params: needs.old_schools: full must be >= 1 and growth_year >= 0');
-    for (const k of ['health', 'leisure', 'culture'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
+    for (const k of ['health', 'leisure', 'culture', 'safety'] as const) if (!(N.per_person[k] > 0)) throw new Error(`params: needs.per_person.${k} must be positive`);
+    if (!(N.safety && N.safety.basic_cover >= 0 && N.safety.basic_cover < 1 && ['crowding', 'idle', 'illegal'].every((k) => N.safety.pressure[k as 'idle'] >= 0))) {
+      throw new Error('params: needs.safety needs basic_cover in [0, 1) and pressures >= 0');
+    }
     if (!(N.curve.half > 0 && N.curve.half < N.curve.full && N.curve.full <= 1 && N.curve.steepness > 0)) throw new Error('params: needs.curve must rise from 0 through half and full to at most 1');
     if (!(N.leisure.per_park_cell >= 0 && N.leisure.per_trader >= 0 && N.fair_rent_share > 0)) throw new Error('params: needs: leisure must be >= 0 and fair_rent_share positive');
     for (const k of ['matters_from', 'bottleneck', 'mood_speed'] as const) if (!(N[k] >= 0 && N[k] <= 1)) throw new Error(`params: needs.${k} must be between 0 and 1`);
@@ -707,6 +751,10 @@ export function validateParams(raw: unknown): SliceParams {
     if (!(FB.migration.weight >= 0 && FB.migration.half_gain > 0)) throw new Error('params: feedback.migration needs weight >= 0 and half_gain > 0');
     if (!(md.neutral > 0 && md.neutral <= 1) || ![md.family_arrival, md.family_exit, md.output_loss].every((x) => x >= 0 && x <= 1) || !(md.quit >= 0)) {
       throw new Error('params: feedback.mood needs neutral in (0, 1], shares in [0, 1] and quit >= 0');
+    }
+    const V = FB.services;
+    if (V && !(V.expect.to_level > V.expect.from_level && [V.expect.from, V.expect.to, V.school, V.family_exit].every((x) => x >= 0 && x <= 1) && V.family_arrival >= 0)) {
+      throw new Error('params: feedback.services needs to_level above from_level, shares in [0, 1] and family_arrival >= 0');
     }
   }
   const LV = p.living;
@@ -934,6 +982,9 @@ function validateFiscalParams(p: SliceParams): void {
   for (const k of ['provincial_base_grant_per_year', 'county_base_revenue_per_month', 'county_base_obligations_per_month',
     'admin_per_resident_month', 'police_per_present_month', 'sanitation_per_m2_month', 'reserve_months'] as const) {
     if (!(F[k] >= 0)) throw new Error(`params: fiscal.${k} must be >= 0`);
+  }
+  if (F.officials_per_resident !== undefined && !(F.officials_per_resident >= 0 && F.officials_per_resident <= 1)) {
+    throw new Error('params: fiscal.officials_per_resident must be in [0, 1]');
   }
   if (F.school_per_pupil_month !== undefined && !(F.school_per_pupil_month >= 0)) {
     throw new Error('params: fiscal.school_per_pupil_month must be >= 0');

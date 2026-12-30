@@ -6,11 +6,11 @@
 import { holderOf } from './neighbours.js';
 import type { FillKind } from './fill.js';
 import { addServicedLand } from './fiscal.js';
-import type { Intensity } from './enums.js';
+import type { Bureau, Intensity } from './enums.js';
 import { setLandTier } from './floor.js';
 import { allocateUtility, apartOf, roadNetwork, zoneFrontage, type Frontage, type RoadNetwork } from './network.js';
 import type { Priority } from './fiscal.js';
-import type { RoadClass } from './params.js';
+import type { RoadClass, WorksParams } from './params.js';
 import type { StartNetwork } from './sites.js';
 import type { GameState } from './state.js';
 import type { YM } from './ym.js';
@@ -78,6 +78,8 @@ export interface WorksOrder {
   cofinanced?: true;                       // R9 (§5.8): an investor pays: rate 0, no forex, no maintenance
   pace?: Exclude<WorksPace, 'normal'>;     // R9 (§5.6): absent = normal
   paceBase?: { units: number; spent: number };   // R9: units done and spent when the pace last changed; later units at its rate
+  bureau?: Bureau;                         // bureaus.md: ordered by a city bureau; absent = by the player, a card or an investor
+  estate?: number;                         // needs-and-mood §18: yuan a family block's builders paid for it; the city pays 0 and keeps it up
   crew?: number;                           // R11.2/R13 B2 (§5.6): a flat monthly cap; absent = the per-cell/per-front default
 }
 /** R9 (§5.6): a works order's pace, the money-for-time lever. */
@@ -164,7 +166,7 @@ export function advanceCellWorks(s: GameState, units: number, frontage: Readonly
   return units;
 }
 
-export interface StructurePlacement { kind: StructureKind; cell: number; attach: number; capacity: number; facility?: string }
+export interface StructurePlacement { kind: StructureKind; cell: number; attach: number; capacity: number; facility?: string; grows?: true }   // grows: adds `capacity` to the building that stands there (needs-and-mood §7)
 
 /** Record a placed source or facility. The attach cell's road is checked only when supply is derived. */
 /** placeStructure's checks alone: throws on a bad placement, changes nothing. */
@@ -190,6 +192,33 @@ export function checkPlacement(s: GameState, p: StructurePlacement, protectedCel
   if ((p.kind === 'facility') !== (typeof p.facility === 'string' && p.facility.length > 0)) {
     throw new Error('a facility, and only a facility, names its facility type');
   }
+}
+
+/** The cells of the city's own housing and shop zones where a finished building could take in a clinic. */
+export function hostCells(s: GameState): Set<number> {
+  const mine = new Set(s.zones.flatMap((z) => ((z.use === 'residential' || z.use === 'commercial') && !z.owner && !z.protected && !z.sale ? cellsOfRuns(z.runs, s.grid) : [])));
+  return new Set((s.floor ?? []).flatMap((r) => (r.m2 > 0 && !r.building && mine.has(r.cell) ? [r.cell] : [])));
+}
+/** The squares whose block has taken a small public building in, or is having one fitted out: they keep their homes and shops. */
+export function hostedCells(s: GameState, W: WorksParams | undefined): Set<number> {
+  const small = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))].filter((x) => x.facility && W?.facilities[x.facility]?.hosted);
+  if (!small.length) return new Set();
+  const hosts = hostCells(s);
+  return new Set(small.flatMap((x) => (hosts.has(x.cell) ? [x.cell] : [])));
+}
+
+/** The squares a public building has to itself, standing or ordered: nothing is formed there, nor on the plots a family block keeps for its schools (§18). One a block takes in needs none (needs-and-mood §7). */
+export function ownPlots(s: GameState, W: WorksParams | undefined): Set<number> {
+  const all = [...s.structures, ...s.worksOrders.flatMap((o) => (liveOrder(o) && o.placement ? [o.placement] : []))];
+  return new Set([...all.flatMap((x) => (x.kind === 'facility' && !W?.facilities[x.facility!]?.hosted ? [x.cell] : [])),
+    ...s.zones.flatMap((z) => z.services?.plots ?? [])]);
+}
+
+/** needs-and-mood §7: whether a building can still get bigger on its own plot, and isn't being enlarged already. */
+export function canGrow(s: GameState, W: WorksParams, x: Pick<PlacedStructure, 'cell' | 'capacity' | 'facility'>): boolean {
+  const sp = x.facility ? W.facilities[x.facility] : undefined;
+  return !!sp?.grow && x.capacity + sp.capacity <= sp.grow.to * sp.capacity
+    && !s.worksOrders.some((o) => liveOrder(o) && o.placement?.cell === x.cell);
 }
 
 export function placeStructure(s: GameState, p: StructurePlacement): PlacedStructure {

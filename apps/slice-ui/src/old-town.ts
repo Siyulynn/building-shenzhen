@@ -1,8 +1,9 @@
-import { cellsOfRuns, landCoverAt, type GameState, type Slice } from '@sz/sim-core';
+import { cellsOfRuns, landCoverAt, parkCells, playableAreaOf, type GameState, type Slice } from '@sz/sim-core';
 import { planToWorld, SHENZHEN, worldToPlan, type Pair } from '@sz/spatial';
 import { riverClearance } from './campaign-river.js';
 import type { Scene } from './map.js';
 import { currentJoins, roadPieces, sampleLine, trackJoins } from './road-geometry.js';
+import { isGrowthUse } from './views.js';
 import market from './xu.json';
 import around from './xu-around.json';
 
@@ -13,21 +14,30 @@ const metre = SHENZHEN.cell_m, width = SHENZHEN.width;
 const world = (p: readonly number[]) => planToWorld([p[0]!, p[1]!], metre) as Pair;
 const cellOf = (p: readonly number[]) => Math.floor(p[1]!) * width + Math.floor(p[0]!);
 
+/** Cosmetic refurbishment stage driven purely by live economic/village state (Phase B1). */
+export type HouseRefit = 'facade' | 'parapet';
+
 /** One house. Width runs along the ridge and the front faces local +depth. Metres, except `plan`. */
 export interface OldHouse {
   id: string; cell: number; plan: Pair; centre: Pair; yaw: number; width: number; depth: number;
   floors: number; palette: number; market: boolean; arcade: boolean;
+  /** A traced secondary street frontage. Interior rows remain plain. */
+  streetShop?: true;
   /** Rebuilt with a flat roof. */
   flat?: boolean;
+  /** Cosmetic facade or street-facing parapet refurbishment on the existing shell. */
+  refit?: HouseRefit;
 }
 
 type Row = readonly (number | string)[];
 function house(id: string, i: number, row: Row, floors: number, isMarket: boolean): OldHouse {
   const [x, y, yaw, w, d] = row as readonly number[], plan: Pair = [x!, y!];
   return { id: `${id}:${i}`, cell: cellOf(plan), plan, centre: world(plan), yaw: yaw!, width: w! * metre, depth: d! * metre,
-    floors, palette: i % 7, market: isMarket, arcade: row[5] === 'frontage_main' };
+    floors, palette: i % 7, market: isMarket, arcade: row[5] === 'frontage_main',
+    ...(row[5] === 'frontage_street' ? { streetShop: true as const } : {}) };
 }
 const marketHouses = (market.roofs as Row[]).map((r, i) => house('market', i, r, r[6] as number, true));
+export const marketRows: readonly OldHouse[] = marketHouses;
 const nearby = around.settlements.flatMap(s =>
   (s.houses as Row[]).map((r, i) => house(s.id, i, r, r[5] as number, false)));
 
@@ -120,9 +130,26 @@ export const tracedCells = (() => {
 })();
 export const inTraced = (p: Pair) => inMarket(p) || settlementRings.some(r => insideRing(p, r));
 
-/** Ground the player has zoned, formed or paved. Scenery gives way there. */
+/** The market, held roads and landmarks retain the original zoning veto. */
 export function developedCells(s: GameState) {
   return new Set([...cellsOfRuns(s.servicedLand, s.grid), ...s.roads, ...s.zones.flatMap(z => cellsOfRuns(z.runs, s.grid))]);
+}
+
+/** Ordinary settlements keep their homes, yards and lanes until work reaches each cell.
+ * Detached work still counts. Road works and free-standing sites already occupy drawn ground. */
+export function villageClearance(scene: Scene): ReadonlySet<number> {
+  const s = scene.state;
+  const gone = parkCells(s);
+  for (const cell of cellsOfRuns(s.servicedLand, s.grid)) gone.add(cell);
+  for (const cell of s.roads) gone.add(cell);
+  for (const b of scene.building) gone.add(b.cell);
+  for (const p of scene.structures) if (!p.hosted) gone.add(p.cell);
+  for (const w of s.cellWorks) if (w.workDone > 0) gone.add(w.cell);
+  for (const r of s.floor ?? []) if (r.m2 > 0) gone.add(r.cell);
+  for (const z of s.zones) if (z.protected && !isGrowthUse(z.use)) {
+    for (const cell of cellsOfRuns(z.runs, s.grid)) gone.add(cell);
+  }
+  return gone;
 }
 
 /** Houses beside the market that stand clear of the opening roads, the railway and water. */
@@ -183,6 +210,62 @@ export function clearedRoofs(slice: Slice): Set<number> {
 
 // Village plots carry about 1.6 floors when the game starts.
 const OPENING_FLOORS = 1.65, ALL_REBUILT = 5, MOST_FLOORS = 8;
+// Area 1 is a neighbourhood proxy. The surviving market anchors have no shop records of their own.
+// The drawing cap keeps the late checkpoint near 95% without letting distant shops refit Dongmen.
+const MARKET_AREA = 1, FULL_REFIT_SHOP_M2 = 475_000;
+
+/** Completed local shop floor only. Plans, offices and village rebuilding do not dress a market row. */
+export function marketVitality(s: GameState): number {
+  let shopM2 = 0;
+  for (const r of s.floor ?? []) {
+    if (!r.building && r.m2 > 0 && r.use === 'shop' && playableAreaOf(s, r.cell) === MARKET_AREA) shopM2 += r.m2;
+  }
+  return Math.min(1, shopM2 / FULL_REFIT_SHOP_M2);
+}
+
+function marketSample(id: string): number {
+  let k = 2166136261;
+  for (let i = 0; i < id.length; i++) k = Math.imul(k ^ id.charCodeAt(i), 16777619);
+  k = Math.imul(k ^ (k >>> 16), 0x85ebca6b);
+  k = Math.imul(k ^ (k >>> 13), 0xc2b2ae35);
+  return ((k ^ (k >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Deterministic, monotonic cosmetic refurbishment for a surviving Dongmen market row,
+ * prioritised by street frontage (`arcade > streetShop > interior`).
+ */
+export function marketRefit(
+  h: Pick<OldHouse, 'id' | 'market' | 'arcade' | 'streetShop'>,
+  vitality: number,
+): HouseRefit | undefined {
+  if (!h.market || vitality <= 0) return undefined;
+  const u = marketSample(h.id);
+  if (h.arcade) {
+    if (vitality > 0.18 && u < (vitality - 0.18) * 0.68) return 'parapet';
+    if (u < vitality * 0.85) return 'facade';
+    return undefined;
+  }
+  if (h.streetShop) {
+    if (vitality > 0.38 && u < (vitality - 0.38) * 0.42) return 'parapet';
+    if (vitality > 0.12 && u < (vitality - 0.12) * 0.68) return 'facade';
+    return undefined;
+  }
+  if (vitality > 0.45 && u < (vitality - 0.45) * 0.32) return 'facade';
+  return undefined;
+}
+
+/**
+ * Intermediate cosmetic refurbishment for an autonomous village house ahead of its
+ * flat-roof rebuilding threshold. Strictly monotonic: `undefined -> 'facade' -> flat`.
+ */
+export function villageRefit(ratio: number, turn: number): 'facade' | undefined {
+  if (ratio <= OPENING_FLOORS) return undefined;
+  const liftAt = OPENING_FLOORS + (ALL_REBUILT - OPENING_FLOORS) * turn;
+  if (ratio > liftAt) return undefined;
+  return ratio > OPENING_FLOORS + (ALL_REBUILT - OPENING_FLOORS) * turn * 0.55 ? 'facade' : undefined;
+}
+
 /**
  * Storeys of a village house once rebuilt, or undefined while the old one stands (city-building.md, R21).
  * `ratio` is the area's village floor over its plot footprint; `turn` and `luck` are fixed for each house, 0 to 1.
@@ -191,22 +274,43 @@ export function rebuiltFloors(ratio: number, turn: number, luck: number): number
   if (ratio <= OPENING_FLOORS + (ALL_REBUILT - OPENING_FLOORS) * turn) return undefined;
   return Math.min(MOST_FLOORS, Math.max(2, Math.floor(ratio - .5 + luck)));
 }
-function lifted(h: OldHouse, signal: number): OldHouse {
+function lifted(h: OldHouse, signal: number, allowRefit: boolean): OldHouse {
   let k = 7;
   for (const c of h.id) k = Math.imul(k ^ c.charCodeAt(0), 16777619);
   k >>>= 0;
-  const floors = rebuiltFloors(signal, (k % 997) / 997, (Math.floor(k / 997) % 991) / 991);
-  return floors === undefined ? h : { ...h, floors: Math.max(h.floors, floors), flat: true };
+  const turn = (k % 997) / 997, luck = (Math.floor(k / 997) % 991) / 991;
+  const floors = rebuiltFloors(signal, turn, luck);
+  if (floors !== undefined) return { ...h, floors: Math.max(h.floors, floors), flat: true };
+  if (!allowRefit) return h;
+  const refit = villageRefit(signal, turn);
+  return refit ? { ...h, refit } : h;
+}
+
+// Memoize refitted market row objects per GameState so board refills preserve exact OldHouse identity.
+const derivedMarketCache = new WeakMap<GameState, readonly OldHouse[]>();
+function derivedMarket(s: GameState, allowRefit: boolean): readonly OldHouse[] {
+  if (!allowRefit) return marketHouses;
+  const cached = derivedMarketCache.get(s);
+  if (cached) return cached;
+  const vitality = marketVitality(s);
+  const out = vitality <= 0 ? marketHouses : marketHouses.map(h => {
+    const refit = marketRefit(h, vitality);
+    return refit ? { ...h, refit } : h;
+  });
+  derivedMarketCache.set(s, out);
+  return out;
 }
 
 /** The traced houses still standing, in the whole basin or in a window of cells. */
-export function oldHouses(scene: Scene, slice: Slice, window?: ReadonlySet<number>): OldHouse[] {
+export function oldHouses(scene: Scene, slice: Slice, window?: ReadonlySet<number>, allowRefit = true,
+  villageGone = villageClearance(scene)): OldHouse[] {
   const s = scene.state, gone = developedCells(s);
   for (const { cell } of [...scene.building, ...scene.structures, ...s.cellWorks]) gone.add(cell);
-  const stands = (h: OldHouse) => !gone.has(h.cell) && (!window || window.has(h.cell));
+  const inWindow = (h: OldHouse) => !window || window.has(h.cell);
   const area = new Map<number, number>();
   for (const a of s.areas) for (const c of a.cells) if (tracedCells.has(c)) area.set(c, a.id);
   const cleared = clearedRoofs(slice);
-  return [...marketHouses.filter((h, i) => !cleared.has(i) && stands(h)),
-    ...clearOfRoutes(slice).filter(stands).map(h => lifted(h, scene.villages.get(area.get(h.cell) ?? -1) ?? 0))];
+  return [...derivedMarket(s, allowRefit).filter((h, i) => !cleared.has(i) && !gone.has(h.cell) && inWindow(h)),
+    ...clearOfRoutes(slice).filter(h => !villageGone.has(h.cell) && inWindow(h))
+      .map(h => lifted(h, scene.villages.get(area.get(h.cell) ?? -1) ?? 0, allowRefit))];
 }

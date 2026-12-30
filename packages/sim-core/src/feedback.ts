@@ -3,7 +3,7 @@
  * makes service jobs, what a newcomer could buy here draws people in, and low mood sends families away and slows the
  * factories. Everything here reads last month's budgets and moods, so no month depends on itself. No draws.
  */
-import { SECTORS, isMigrant, type MigrantKind, type PopKind } from './enums.js';
+import { FLAT_KINDS, SECTORS, isMigrant, type MigrantKind, type PopKind } from './enums.js';
 import { FEN, TOP_LEVEL, costOf, pricesAt, villageRent } from './living.js';
 import type { FeedbackParams, SliceParams } from './params.js';
 import type { GameState, PopGroup } from './state.js';
@@ -48,6 +48,36 @@ export const unhappiness = (mood: number, p: SliceParams): number => {
   const M = p.feedback?.mood;
   return M ? Math.max(0, Math.min(1, (M.neutral - mood) / M.neutral)) : 0;
 };
+
+/** needs-and-mood.md §19: the school and clinic scores a family expects, from its living level: the better off, the more. */
+export function expectedService(level: number, p: SliceParams): number {
+  const E = p.feedback?.services?.expect;
+  return E ? E.from + (E.to - E.from) * Math.max(0, Math.min(1, (level - E.from_level) / (E.to_level - E.from_level))) : 0;
+}
+/** How far a family's schools and clinics fall short of what it expects, 0 to 1. Only families in flats judge by it. */
+export function servicesShort(g: Pick<PopGroup, 'kind' | 'needs' | 'living'>, p: SliceParams): number {
+  const F = p.feedback?.services;
+  if (!F || !g.needs || !g.living || !(FLAT_KINDS as readonly PopKind[]).includes(g.kind)) return 0;
+  const want = expectedService(g.living.level, p), gap = (score: number | undefined) => (score === undefined ? 0 : Math.max(0, want - score));
+  return F.school * gap(g.needs.school) + (1 - F.school) * gap(g.needs.health);
+}
+/** How much of what they expect of their schools and clinics the city's families get, 0 to 1; 1 where there are none. */
+export function servicesMet(s: GameState, p: SliceParams): number {
+  const F = p.feedback?.services;
+  if (!F) return 1;
+  let n = 0, sum = 0;
+  for (const g of s.pops) if (g.needs && g.living && g.size > 0 && (FLAT_KINDS as readonly PopKind[]).includes(g.kind)) {
+    const want = expectedService(g.living.level, p), met = (score: number | undefined) => (score === undefined || want <= 0 ? 1 : Math.min(1, score / want));
+    n += g.size; sum += g.size * (F.school * met(g.needs.school) + (1 - F.school) * met(g.needs.health));
+  }
+  return n > 0 ? sum / n : 1;
+}
+/** The mean over the families in some areas; 0 where there are none. */
+export function servicesShortOf(s: GameState, p: SliceParams, areas: readonly number[]): number {
+  let n = 0, sum = 0;
+  for (const g of s.pops) if (g.needs && areas.includes(g.area) && (FLAT_KINDS as readonly PopKind[]).includes(g.kind)) { n += g.size; sum += g.size * servicesShort(g, p); }
+  return n > 0 ? sum / n : 0;
+}
 
 /** The mean unhappiness of the people of some kinds in some areas; 0 where there are none. */
 export function unhappinessOf(s: GameState, p: SliceParams, kinds: readonly PopKind[], areas: readonly number[]): number {

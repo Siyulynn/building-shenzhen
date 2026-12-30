@@ -4,7 +4,7 @@
  */
 import type { Rng, Stream } from './rng.js';
 import { cloneState, isFinished, type CardInstance, type GameState, type PlayerAction, type SubStep } from './state.js';
-import { ENFORCEMENT_LEVELS, IMPORT_QUOTAS, PERMIT_REGIMES } from './enums.js';
+import { BUREAUS, DEFAULT_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, ENFORCEMENT_LEVELS, IMPORT_QUOTAS, MAX_BUREAU_RESERVE, PERMIT_REGIMES } from './enums.js';
 import { formatYM, type YM } from './ym.js';
 import { statistics } from './systems/statistics.js';
 import { applyZoneAction, isZoneAction, type AvenueAt } from './zones.js';
@@ -80,6 +80,17 @@ export const TICK_STEPS: readonly TickStep[] = Object.freeze([
 const log = (s: GameState, action: PlayerAction) =>
   s.actionLog.push({ date: s.date, subStep: s.subStep, action: JSON.parse(JSON.stringify(action)) as PlayerAction });
 
+/** Set which bureaus may order, and the months of bills they leave alone. Throws on a bad value, changing nothing. */
+function setBureaus(s: GameState, on: readonly string[], months = s.policy.bureaus?.reserveMonths ?? DEFAULT_BUREAU_RESERVE): void {
+  if (!Array.isArray(on)) throw new Error('set_bureaus needs a list of bureaus');
+  const wrong = on.find((b) => !(BUREAUS as readonly string[]).includes(b));
+  if (wrong !== undefined) throw new Error(`unknown bureau ${wrong}`);
+  if (!Number.isInteger(months) || months < 0 || months > MAX_BUREAU_RESERVE) {
+    throw new Error(`reserveMonths must be a whole number between 0 and ${MAX_BUREAU_RESERVE}, got ${months}`);
+  }
+  s.policy.bureaus = { on: BUREAUS.filter((b) => on.includes(b)), reserveMonths: months };
+}
+
 /** A turn action (§4, §5.1): validated, applied and logged. Exported for previews, which apply to a clone. */
 export function applyTurnAction(s: GameState, action: PlayerAction, steps: readonly TickStep[]): void {
   for (const st of steps) { const why = st.refuse?.(s, action); if (why) throw typeof why === 'string' ? new Error(why) : why; }
@@ -109,6 +120,11 @@ export function applyTurnAction(s: GameState, action: PlayerAction, steps: reado
   } else if (action.type === 'set_auto_crews') {
     if (typeof action.enabled !== 'boolean') throw new Error('set_auto_crews needs a boolean enabled');
     if (action.enabled) s.policy.autoCrews = true; else delete s.policy.autoCrews;
+  } else if (action.type === 'set_staffing') {
+    if (typeof action.share !== 'number' || !(action.share >= MIN_STAFFING && action.share <= MAX_STAFFING)) throw new Error(`staffing must be between ${MIN_STAFFING} and ${MAX_STAFFING}, got ${action.share}`);
+    if (action.share === 1) delete s.policy.staffing; else s.policy.staffing = action.share;
+  } else if (action.type === 'set_bureaus') {
+    setBureaus(s, action.on, action.reserveMonths);
   } else if (isZoneAction(action)) {
     applyZoneAction(s, action, steps.find((st) => st.avenueAt)?.avenueAt, steps.find((st) => st.protectedCells)?.protectedCells,
       steps.find((st) => st.railway)?.railway);

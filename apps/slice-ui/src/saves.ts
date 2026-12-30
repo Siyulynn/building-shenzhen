@@ -29,7 +29,19 @@ export interface GuidanceSave {
   guidanceMode: GuidanceMode;
   seenTips: readonly string[];
   seenUnlocks: readonly string[];
+  fileCopy?: FileCopy;
 }
+
+/**
+ * Browser saves are lost with the browser's data, so the game asks for a file copy now and then. `last` is the turn of
+ * the last exported file; no reminder shows before turn `quiet`. It travels in the save, so each run has its own.
+ */
+export interface FileCopy { readonly last?: number; readonly quiet: number }
+const FIRST_REMINDER = 2, NEXT_REMINDER = 4;          // turns: half a year in, then once a year
+export const newFileCopy = (turn: number): FileCopy => ({ quiet: turn + FIRST_REMINDER });
+export const fileCopied = (turn: number): FileCopy => ({ last: turn, quiet: turn + NEXT_REMINDER });
+export const remindLater = (c: FileCopy, turn: number): FileCopy => ({ ...c, quiet: turn + NEXT_REMINDER });
+export const fileCopyDue = (c: FileCopy, x: Session): boolean => canSave(x) && x.state.turn >= c.quiet;
 const GUIDANCE_KEY = 'sz.slice-ui.guidance';
 /** The stored preference for a new game; 'full' when storage is missing or blocked. */
 export function readStoredGuidanceMode(storage: () => Storage = () => localStorage): GuidanceMode {
@@ -49,6 +61,7 @@ interface UiSave {
   guidanceMode?: GuidanceMode;                        // R13 C1; absent in pre-C1 saves (version 1)
   seenTips?: string[];
   seenUnlocks?: string[];
+  fileCopy?: FileCopy;                                // absent in older saves
 }
 
 /** What a slot list shows: no state, just enough to choose. */
@@ -63,7 +76,8 @@ export function sessionToSave(x: Session, guidance?: GuidanceSave): string {
     format: UI_SAVE_FORMAT, version: UI_SAVE_VERSION, seed: x.seed,
     sim: saveToJson(saveGame(x.state, x.rng, x.slice.content)),
     answers: { ...x.answers }, queue: [...x.queue],
-    ...(guidance ? { guidanceMode: guidance.guidanceMode, seenTips: [...guidance.seenTips], seenUnlocks: [...guidance.seenUnlocks] } : {}),
+    ...(guidance ? { guidanceMode: guidance.guidanceMode, seenTips: [...guidance.seenTips], seenUnlocks: [...guidance.seenUnlocks],
+      ...(guidance.fileCopy ? { fileCopy: guidance.fileCopy } : {}) } : {}),
   };
   return JSON.stringify(body);
 }
@@ -98,7 +112,8 @@ export function sessionFromSave(slice: Slice, text: string): { session: Session;
   const seenUnlocks = Array.isArray(d.seenUnlocks)
     ? d.seenUnlocks.filter((k) => UNLOCK_NOTICES.some((n) => n.key === k))
     : UNLOCK_NOTICES.filter((n) => state.events.unlocked.includes(n.key)).map((n) => n.key);
-  return { session, contentMatches: sameContent(sim.header.content, slice.content), ui: { guidanceMode, seenTips, seenUnlocks } };
+  const fileCopy = typeof d.fileCopy?.quiet === 'number' ? d.fileCopy : newFileCopy(state.turn);
+  return { session, contentMatches: sameContent(sim.header.content, slice.content), ui: { guidanceMode, seenTips, seenUnlocks, fileCopy } };
 }
 
 /** The slot table in storage. Every access is guarded: storage can be missing, full or blocked. */

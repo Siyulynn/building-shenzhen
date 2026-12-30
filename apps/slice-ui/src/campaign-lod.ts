@@ -1,11 +1,18 @@
 import type { OrthographicCamera } from 'three';
 import type { Pair } from '@sz/spatial';
 import { flat, type Height } from './campaign-relief.js';
-import type { LivePlot } from './live-city.js';
+import type { LiveCity, LivePlot } from './live-city.js';
 
 // Camera-space metres, not a world-axis bounding box around the rotated viewport.
 // The fixed view basis means only the translation and half-spans change on pan/zoom.
 const pan = 40, caster = 64; // projection of roofs/stacks or their raking shadows
+
+// Both the detailed model and the complementary pan preview must use the
+// same cut. A tall shaft can be in view with its footprint off screen.
+export const plotRadius = (p: LivePlot) =>
+  Math.hypot(p.width, p.depth) / 2 + (p.form ? p.tower?.height ?? p.height : 0);
+export const landmarkRadius = (l: LiveCity['landmarks'][number]) =>
+  l.kit.startsWith('luohu-') ? 60 : l.size ? Math.hypot(l.size.width, l.size.depth) / 2 + l.size.height : 67;
 
 export class CampaignLod {
   private readonly m;
@@ -37,6 +44,14 @@ export class CampaignLod {
   includes(point: Pair, radius: number) {
     const [u, v] = this.offset(point), margin = radius + caster + pan;
     return u <= this.halfWidth + margin && v <= this.halfHeight + margin;
+  }
+
+  // Ambient shade cannot cast a shadow. Only query wall bases which can enter
+  // the view during a retained pan, allowing for the full height of the taper.
+  seesWallBase(x: number, y: number, z: number, radius: number, taper: number) {
+    const m = this.m;
+    return Math.abs(m[0]! * x + m[4]! * y + m[8]! * z + m[12]!) <= this.halfWidth + pan + radius &&
+      Math.abs(m[1]! * x + m[5]! * y + m[9]! * z + m[13]!) <= this.halfHeight + pan + radius + taper;
   }
 
   // Keep the silhouette in the guard band. Bound the cost of fine trim on large displays.

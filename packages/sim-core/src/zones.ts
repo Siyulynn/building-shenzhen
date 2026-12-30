@@ -9,6 +9,7 @@ import type { SliceParams } from './params.js';
 import type { CellRuns, GameState, LocalizedString, PlayerAction, Zone } from './state.js';
 import type { TickContext } from './step.js';
 import { SimValidationError } from './validation.js';
+import { liveOrder } from './works.js';
 
 type Grid = GameState['grid'];
 export const PRECEDENT_KINDS = ['zone'] as const;            // enterprise | landmark | cluster arrive with M3c (§5.4)
@@ -182,6 +183,18 @@ export function checkHousing(h: unknown, use: LandUse): HousingFor | undefined {
   return h as HousingFor;
 }
 
+/** needs-and-mood §18: switch a family block's own school and clinic on or off. Off, it collects nothing more and keeps its fund. */
+function setServices(s: GameState, z: Zone, on: boolean): void {
+  if (!on && !z.services) return;
+  const taken = new Set([...s.structures, ...s.worksOrders.flatMap((o) => (o.placement && liveOrder(o) ? [o.placement] : []))].map((x) => x.cell));
+  z.services = { on, fund: z.services?.fund ?? 0, plots: (z.services?.plots ?? []).filter((c) => on || taken.has(c)) };
+}
+function checkServices(on: unknown, housing: HousingFor | undefined): void {
+  if (on === undefined) return;
+  if (typeof on !== 'boolean') throw new Error('services must be true or false');
+  if (on && housing !== 'family') throw new Error('only a family block brings its own school and clinic');
+}
+
 /** Apply one zone action (§5.3). Throws on an invalid one, changing nothing; the caller logs a valid one. */
 export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: AvenueAt, protectedCells?: ReadonlySet<number>,
   railway?: ReadonlySet<number>): void {
@@ -198,10 +211,12 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       checkPlaceable(s, cells, undefined, protectedCells, railway);
       if (a.template !== undefined && typeof a.template !== 'string') throw new Error('a zone template must be a precedent id');
       const k = a.intensity !== undefined ? checkIntensity(s, a.intensity, cells, avenueAt) : undefined;
+      checkServices(a.services, checkHousing(a.housing, use));
       const z: Zone = { id: s.nextZoneId, use, runs: [], cellCount: 0, area: 0, created: s.date,
         ...(a.template !== undefined ? { template: a.template } : {}), ...(k && k !== 'standard' ? { intensity: k } : {}),
         ...(checkHousing(a.housing, use) === 'family' ? { housing: 'family' as const } : {}),
         name: { kind: 'generic' } };
+      if (a.services !== undefined) setServices(s, z, a.services);
       setCells(s, z, cells);
       s.nextZoneId += 1;
       s.zones.push(z);
@@ -232,8 +247,10 @@ export function applyZoneAction(s: GameState, a: PlayerAction, avenueAt?: Avenue
       if (a.intensity !== undefined || k === 'high') checkIntensity(s, k, cells, avenueAt);
       // zoning-and-redevelopment §4.2: a denser plan is free, and prepared land counts at its old tier until it is upgraded
       const housing = a.housing !== undefined ? checkHousing(a.housing, use) : use === 'residential' ? z.housing : undefined;
+      checkServices(a.services, housing);
       z.use = use;
-      if (housing === 'family') z.housing = 'family'; else delete z.housing;
+      if (housing === 'family') z.housing = 'family'; else { delete z.housing; delete z.services; }
+      if (a.services !== undefined) setServices(s, z, a.services);
       if (k === 'standard') delete z.intensity; else z.intensity = k;
       setCells(s, z, cells);
       return;

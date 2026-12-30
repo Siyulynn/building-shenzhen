@@ -7,6 +7,8 @@ import { surface } from './campaign-relief.js';
 import { riverClearance } from './campaign-river.js';
 import type { CampaignLod } from './campaign-lod.js';
 import type { LivePlot } from './live-city.js';
+import type { ShadeTree } from './campaign-aprons.js';
+import { corners } from './landmark-sites.js';
 
 type Yard = Pick<LivePlot, 'id' | 'cell' | 'centre' | 'yaw' | 'width' | 'depth'>;
 
@@ -26,19 +28,34 @@ function treeGeometry(tall: boolean, far: boolean) {
     }
     shape.dispose();
   }
+  // Light the foliage as one rounded mass. Faceted normals made every crown read as a cut stone.
+  const heart = [-.02, tall ? 1.75 : 1.45, 0] as const;
   const trunk = new T.CylinderGeometry(.055, .105, 1.7, 3, 1, true);
   part(trunk.toNonIndexed().rotateZ(-.07).translate(.06, .85, 0), '#815338', false);
   trunk.dispose();
-  part(new T.IcosahedronGeometry(1).scale(tall ? .77 : 1, tall ? 1.32 : .94, .85)
-    .rotateZ(.18).translate(-.1, tall ? 2.05 : 1.83, -.08), '#779c46');
-  const side = far ? new T.OctahedronGeometry(1) : new T.IcosahedronGeometry(1);
-  part(side.scale(.68, .76, .64).rotateY(.64).translate(tall ? .42 : .69, 1.51, .21), '#538743');
-  if (!far) part(new T.IcosahedronGeometry(1).scale(.57, .54, .6)
-    .translate(-.43, tall ? 1.39 : 1.57, .54), '#659348');
+  if (far) {
+    part(new T.OctahedronGeometry(1).scale(tall ? .84 : 1.08, tall ? 1.32 : .96, .92)
+      .rotateZ(.18).translate(-.04, tall ? 2.0 : 1.8, -.04), '#6b9445');
+  } else {
+    part(new T.IcosahedronGeometry(1).scale(tall ? .77 : 1, tall ? 1.32 : .94, .85)
+      .rotateZ(.18).translate(-.1, tall ? 2.05 : 1.83, -.08), '#779c46');
+    part(new T.IcosahedronGeometry(1).scale(.68, .76, .64).rotateY(.64).translate(tall ? .42 : .69, 1.51, .21), '#538743');
+    part(new T.IcosahedronGeometry(1).scale(.57, .54, .6)
+      .translate(-.43, tall ? 1.39 : 1.57, .54), '#659348');
+    part(new T.IcosahedronGeometry(1).scale(.6, .58, .62)
+      .translate(-.62, tall ? 1.5 : 1.6, -.38), '#6f9a45');
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
+  const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), facet = new T.Vector3(), out = new T.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < .75 && Math.hypot(p.getX(i), p.getZ(i)) < .2) continue;            // the bole
+    out.set(p.getX(i) - heart[0], p.getY(i) - heart[1], p.getZ(i) - heart[2]).normalize();
+    facet.fromBufferAttribute(n, i).lerp(out, .65).normalize();
+    n.setXYZ(i, facet.x, facet.y, facet.z);
+  }
   return geometry;
 }
 
@@ -85,26 +102,71 @@ function clear(x: number, z: number, radius: number, plots: Yard[]) {
 
 interface Tree { x: number; z: number; radius: number; damp: boolean; kind?: TreeKind }
 /** Where each stands is in city-building.md, "Trees". */
-export type TreeKind = 'lychee' | 'banyan' | 'flower' | 'palm';
+export type TreeKind = 'lychee' | 'banyan' | 'flower' | 'palm' | 'shade';
+
+// A pole on the neighbouring hectare can still obstruct a drive. Index rotated
+// rectangles by their full extent, with room for the street furniture clearance.
+export function pavingExclusion(paving: readonly Pair[][]) {
+  const buckets = new Map<number, Array<(x: number, z: number, margin: number) => boolean>>();
+  const bin = (v: number) => Math.floor(v / SHENZHEN.cell_m);
+  const key = (x: number, z: number) => x + z * 65536;
+  function reserve(path: Pair[]) {
+    const a = path[0]!, b = path[1]!, c = path[2]!;
+    const w = Math.hypot(b[0] - a[0], b[1] - a[1]), d = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (!w || !d) return;
+    const cos = (b[0] - a[0]) / w, sin = (b[1] - a[1]) / w;
+    const cx = (a[0] + c[0]) / 2, cz = (a[1] + c[1]) / 2;
+    const inside = (x: number, z: number, margin: number) =>
+      Math.abs((x - cx) * cos + (z - cz) * sin) <= w / 2 + margin &&
+      Math.abs((z - cz) * cos - (x - cx) * sin) <= d / 2 + margin;
+    const rx = (w * Math.abs(cos) + d * Math.abs(sin)) / 2 + 5;
+    const rz = (w * Math.abs(sin) + d * Math.abs(cos)) / 2 + 5;
+    for (let i = bin(cx - rx); i <= bin(cx + rx); i++) for (let j = bin(cz - rz); j <= bin(cz + rz); j++) {
+      const k = key(i, j);
+      if (!buckets.has(k)) buckets.set(k, []);
+      buckets.get(k)!.push(inside);
+    }
+  }
+  paving.forEach(reserve);
+  const blocked = (x: number, z: number, margin: number) =>
+    buckets.get(key(bin(x), bin(z)))?.some(test => test(x, z, margin)) ?? false;
+  return Object.assign(blocked, { reserve });
+}
 
 export class Trees {
   private broad: Tree[] = [];
   private tall: Tree[] = [];
   private palms: Tree[] = [];
   private built = new Map<number, Yard[]>();
-  constructor(private lod: CampaignLod, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = []) {
+  private readonly paved: ReturnType<typeof pavingExclusion>;
+  constructor(private lod: Pick<CampaignLod, 'band' | 'includes'>, plots: readonly Yard[] = [], private entrances: readonly Entrance[] = [],
+    paving: readonly Pair[][] = [], shadeTrees: readonly ShadeTree[] = []) {
+    this.paved = pavingExclusion(paving);
     for (const p of plots) this.built.set(p.cell, [...this.built.get(p.cell) ?? [], p]);
+    // Check each forecourt tree against existing obstacles before reserving
+    // its trunk for subsequent trees and street poles, even at distant zoom.
+    for (const { centre, radius } of shadeTrees) {
+      if (lod.band !== 'far' && lod.includes(centre, radius + 2)) this.add(...centre, radius);
+      this.paved.reserve(corners([-2.1, -2.1, 2.1, 2.1], 0, centre));
+    }
   }
 
   /** Does a street tree or pole stand clear of the buildings in its cell? */
   open(cell: number, x: number, z: number, radius: number) {
+    if (this.paved(x, z, radius)) return false;
     return (this.built.get(cell) ?? []).every(p => {
       const dx = x - p.centre[0], dz = z - p.centre[1], c = Math.cos(p.yaw), s = Math.sin(p.yaw);
       return Math.abs(c * dx + s * dz) > p.width / 2 + radius || Math.abs(c * dz - s * dx) > p.depth / 2 + radius;
     });
   }
 
+  atEntrance(x: number, z: number, radius: number) { return onEntrance(this.entrances, x, z, radius); }
+
+  /** Later trees stay off this spot. */
+  keepClear(at: Pair) { this.paved.reserve(corners([-1.5, -1.5, 1.5, 1.5], 0, at)); }
+
   add(x: number, z: number, radius: number, damp = false, kind?: TreeKind) {
+    if (this.paved(x, z, 1)) return;
     if (kind !== 'banyan' && onEntrance(this.entrances, x, z, 1)) return;
     if (!this.lod.includes([x, z], 2 * radius) || riverClearance(x, z) < radius) return;
     const batch = kind === 'palm' ? this.palms : !kind && noise(x, z) < (damp ? .56 : .29) ? this.tall : this.broad;
@@ -174,6 +236,9 @@ export class Trees {
     }
   }
 
+  /** Where each one stands, for scenery that draws its own simpler crowns. */
+  get standing(): readonly Readonly<Tree>[] { return [...this.broad, ...this.tall, ...this.palms]; }
+
   finish() {
     const group = new T.Group(), transform = new T.Object3D(), tint = new T.Color();
     for (const batch of [this.broad, this.tall, this.palms]) {
@@ -184,7 +249,8 @@ export class Trees {
         const lychee = kind === 'lychee';
         transform.position.set(x, surface(x, z), z);
         transform.rotation.y = noise(z, x) * Math.PI * 2;
-        transform.scale.set(radius, radius * (lychee || kind === 'banyan' ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * (.8 + .4 * noise(z + 6, x)));
+        const broad = kind === 'shade' ? 1.18 : 1;
+        transform.scale.set(radius * broad, radius * (lychee || kind === 'banyan' ? .58 + .12 * noise(x + 3, z) : .77 + .42 * noise(x + 3, z)), radius * broad * (kind === 'shade' ? .9 + .2 * noise(z + 6, x) : .8 + .4 * noise(z + 6, x)));
         transform.updateMatrix();
         mesh.setMatrixAt(i, transform.matrix);
         const warmth = noise(x - 3, z) * (lychee ? .25 : damp ? .5 : 1);
@@ -193,7 +259,7 @@ export class Trees {
           mesh.setColorAt(i, kind === 'palm' ? tint.setRGB(light, light, light) : tint.setRGB(3.6 * light, .42 * light, 3.4 * light));
           return;
         }
-        mesh.setColorAt(i, tint.setRGB(.42 + warmth, .95, 1.46 - warmth * .84)
+        mesh.setColorAt(i, tint.setRGB(.66 + .62 * warmth, .96, 1.12 - .56 * warmth)
           .multiplyScalar(lychee ? .72 + .22 * noise(z - 4, x) : .67 + .58 * noise(z - 4, x)));
       });
       mesh.castShadow = mesh.receiveShadow = true;

@@ -9,15 +9,17 @@ import {
   readiness, firstWaveCards, zoneFrontage, openingProtectedCells,
   zoneCellsAllowed, zoneLabel, cellsOfRuns, playableAreaOf, liveOrder, spatialViews, orderCrewCap, orderReachableCells, developableCells, placedSupply,
   prospectiveShare, utilityShare, sizeOffer, orderFactor, inducedServiceJobs, zoneLandM2, zoneRoomM2, largestRemainder, netLand, sumLand, type CellLand,
-  VILLAGE_ARCHETYPES, SOURCE_KINDS, isPowerStation, areaTakes, poolFactor, poolShares, powerImportMaxKw, powerPool, importedKw, utilityShares,
+  VILLAGE_ARCHETYPES, SOURCE_KINDS, isPowerStation, areaTakes, poolFactor, poolShares, powerImportMaxKw, powerPool, importedKw, utilityShares, autoPowerQuote, fillableNow,
   buildPrices, cityPrices, pricedWorks, gatewayOpen, ROAD_CLASSES, allocateFreight, firmDemands, roadClasses, gatewayFor, deliveryShare, lateLoss, firmFreight, freightContent, freightNetwork, trafficByCell, crewPool, modifierLive,
   constructionCreditRoom, creditAt, grantFactor, quotaParams, realIllegalShare, regimeOf, shedScrutiny,
   type CardInstance, type CellRuns, type EventDef, type EventEffect, type CellWork, type GameState, type PlayerAction, type Slice, type SpatialViews,
   type StartSite, type WorksOrder, type Zone, type LandCoverClass, type SettlingCell, groundAt, landCoverAt, worstNeed, type NeedKind, type ValidationCode, type ValidationMeta,
-  areaGrid, parkCells, holderOf, previewWorks, applyWorksAction, type RoadClass,
+  areaGrid, parkCells, holderOf, hostedCells, previewWorks, applyWorksAction, type RoadClass,
+  DEFAULT_BUREAU_RESERVE,
 } from '@sz/sim-core';
 import { comparisonChip } from './comparison.js';
 import { eventVariant, PLAN_IDS, type PlanId } from './chapters.js';
+import { worstService } from './services-view.js';
 import * as S from './strings.js';
 import { place, type L } from './strings.js';
 import { groundLabel, landNow } from './land-now.js';
@@ -275,7 +277,7 @@ function cardLines(s: GameState, slice: Slice, c: CardInstance): Line[] {
   if (c.card === REVIEW_CARD && pl.review) {
     const r = pl.review as GameState['reviews']['held'][number];
     const verdictL = joinL([r.pass ? S.T.pass : S.T.fail, ...(r.vetoed ? [S.T.vetoed] : [])], ', ');
-    out.push({ label: S.T.score, value: cat(raw(`${r.score.toFixed(2)} (`), cat(verdictL, raw(')'), ''), '') });
+    out.push({ label: S.T.score, value: { zh: `${r.score.toFixed(2)}（${verdictL.zh}）`, en: `${r.score.toFixed(2)} (${verdictL.en})` } });
     for (const it of r.items) {
       const v = isReviewShare(it.indicator) ? `${num(it.value * 100)}%` : it.indicator === 'projects_completed' ? it.value.toFixed(1) : num(it.value);
       out.push({ label: S.INDICATOR[it.indicator] ?? raw(it.indicator), value: raw(`${v} → ${it.score.toFixed(2)}`) });
@@ -585,7 +587,7 @@ export interface FailedReviewReport {
   detailMissing: boolean;
 }
 
-const isReviewShare = (indicator: string) => ['order_check', 'city_mood', 'recurring_coverage'].includes(indicator);
+const isReviewShare = (indicator: string) => ['order_check', 'city_mood', 'recurring_coverage', 'services_met'].includes(indicator);
 
 /** Format a review indicator using the UI's shared number, percentage and money forms. */
 export const reviewIndicatorText = (indicator: string, x: number): string =>
@@ -832,6 +834,11 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
         ? { zh: `${S.T.policyOn.zh} · ${m}${S.BADGE.months!.zh}`, en: `${S.T.policyOn.en} · ${m} ${S.BADGE.months!.en}` }
         : S.T.policyOff, ': ');
     }
+    case 'set_staffing': return cat(S.STAFFING.title, raw(`${Math.round(a.share * 100)}%`), ': ');
+    case 'set_bureaus': {
+      const m = a.reserveMonths ?? s.policy.bureaus?.reserveMonths ?? DEFAULT_BUREAU_RESERVE;
+      return cat(S.T.bureausTitle, a.on.length ? joinL([...a.on.map((b) => S.BUREAU[b]!), { zh: `${m}${S.BADGE.months!.zh}`, en: `${m} ${S.BADGE.months!.en}` }], ' · ') : S.T.policyOff, ': ');
+    }
     case 'set_auto_crews': return cat(S.T.autoCrewsTitle, a.enabled ? S.T.policyOn : S.T.policyOff, ': ');
     case 'create_zone': {
       const cells = a.runs.reduce((t, [, x0, x1]) => t + x1 - x0 + 1, 0);
@@ -851,7 +858,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     case 'set_project_priority': return cat(cat(S.T.priority, raw(` #${a.project}`), ''), S.PRIORITY[a.priority] ?? raw(a.priority), ': ');
     case 'edit_zone': {
       const count = (runs: CellRuns | undefined) => (runs ? cellsOfRuns(runs, s.grid).length : 0), [more, less] = [count(a.add), count(a.remove)];
-      const what: L[] = [...(a.intensity ? [cat(S.BLOCK.plan, S.INTENSITY[a.intensity]!)] : []), ...(more ? [lv(S.SHAPE.add, `+${more}`)] : []), ...(less ? [lv(S.SHAPE.trim, `−${less}`)] : [])];
+      const what: L[] = [...(a.intensity ? [cat(S.BLOCK.plan, S.INTENSITY[a.intensity]!)] : []), ...(more ? [lv(S.SHAPE.add, `+${more}`)] : []), ...(less ? [lv(S.SHAPE.trim, `−${less}`)] : []), ...(a.services === undefined ? [] : [a.services ? S.ESTATE.start : S.ESTATE.stop])];
       return cat(zoneRef(s, slice, a.zone), what.length ? joinL(what, ' · ') : S.T.zones, ': ');
     }
     case 'change_use': return cat(zoneRef(s, slice, a.zone), joinL([a.convert ? S.CHANGE.move : S.CHANGE.open, S.PLANNED_FOR[a.use] ?? raw(a.use),
@@ -871,7 +878,8 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
     }
     case 'place_structure': {
       const kind = a.kind === 'facility' && a.facility ? S.FACILITY[a.facility] ?? raw(a.facility) : S.STRUCTURE[a.kind] ?? raw(a.kind);
-      return cat(kind, cat(areaName(s, playableAreaOf(s, a.cell[1] * s.grid.width + a.cell[0])), raw(` · ${a.cell[0]},${a.cell[1]}`), ''), ': ');
+      const grows = a.kind === 'facility' && s.structures.some((q) => q.facility === a.facility && q.cell === a.cell[1] * s.grid.width + a.cell[0]);
+      return cat(grows ? cat(S.T.enlargement, kind, '', ' ') : kind, cat(areaName(s, playableAreaOf(s, a.cell[1] * s.grid.width + a.cell[0])), raw(` · ${a.cell[0]},${a.cell[1]}`), ''), ': ');
     }
     case 'cancel_works': return cat(S.T.cancel, cat(orderName(s, a.order), raw(a.cells ? ` (${cellsOfRuns(a.cells, s.grid).length})` : ''), ''), ': ');
     case 'set_works_paused': return cat(a.paused ? S.T.pause : S.T.resume, orderName(s, a.order), ': ');
@@ -891,7 +899,7 @@ export function actionLabel(s: GameState, slice: Slice, queue: readonly PlayerAc
 // ---- map overlays (§11): one RGBA pixel per cell ----
 
 export const OVERLAY_LAYERS = ['areas', 'land_use', 'plan_1984', 'ground_1987', 'stages', 'network', 'traffic', 'utilities', 'held', 'demand', 'occupancy', 'illegal',
-  'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'buildable', 'land_cover'] as const;
+  'service_gap', 'mood', 'gap_school', 'gap_health', 'gap_leisure', 'gap_culture', 'gap_safety', 'buildable', 'land_cover'] as const;
 export type OverlayLayer = (typeof OVERLAY_LAYERS)[number];
 export type RGBA = [number, number, number, number];
 
@@ -910,6 +918,10 @@ export const LAND_COVER_COLOR: Record<LandCoverClass, RGBA> = {
   water: [70, 120, 190, 200], tidal_flat: [140, 170, 190, 200], pond: [90, 170, 190, 210], hill: [110, 120, 90, 190],
   village: [170, 80, 60, 220], town: [120, 60, 70, 220], upland: [170, 160, 90, 180], lowland_farm: [190, 210, 120, 170],
   transport_yard: [120, 112, 104, 210],
+};
+/** Distinct colours for reclaimable wetland/sea and filled ground once reclamation unlocks (land-reclamation.md). */
+export const FILL_COVER_COLOR: Readonly<Record<'wetland' | 'sea' | 'filled', RGBA>> = {
+  wetland: [72, 188, 162, 225], sea: [64, 168, 226, 225], filled: [198, 176, 126, 210],
 };
 
 /** The mean of a value over the people it is known for, in an area or the whole slice. */
@@ -931,9 +943,9 @@ export function facilityCapacity(facility: string | undefined, capacity: number)
 /** chapters.md §4: the works params at this month's building prices. */
 export const cityWorks = (s: GameState, slice: Slice) => slice.params.works && pricedWorks(slice.params.works, buildPrices(s, slice.params.works));
 /** §8: what a facility costs a month once it opens: pay, service and upkeep. */
-export function facilityMonthly(s: GameState, slice: Slice, facility: string): number {
+export function facilityMonthly(s: GameState, slice: Slice, facility: string, grows = false): number {
   const W = cityWorks(s, slice), f = W?.facilities[facility];
-  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) * cityPrices(s) + (f.yuan * W.maint_rate_year) / 12) : 0;
+  return W && f ? Math.round((f.staff ?? 0) * s.labour.wage.state + f.capacity * (f.service_per_place_month ?? 0) * cityPrices(s) + (f.yuan * (grows ? f.grow!.cost : 1) * W.maint_rate_year) / 12) : 0;
 }
 
 export interface MoodRow { label: L; mood: number; word: L; worst?: L }
@@ -1010,7 +1022,16 @@ export function overlayRgba(s: GameState, slice: Slice, layer: OverlayLayer): Ui
   else if (layer === 'plan_1984' || layer === 'ground_1987') { /* sceneOf draws these references; no base tint */ }
   else if (layer === 'land_cover') {
     const lc = slice.tick.landcover;
-    if (lc) for (let c = 0; c < lc.classOf.length; c++) { const k = landCoverAt(lc, c); if (k) px.set(LAND_COVER_COLOR[k], c * 4); }
+    if (lc) {
+      const filled = s.filled?.length ? new Set(s.filled) : undefined;
+      for (let c = 0; c < lc.classOf.length; c++) {
+        const f = fillableNow(s, lc, c);
+        if (f) { px.set(FILL_COVER_COLOR[f], c * 4); continue; }
+        if (filled?.has(c)) { px.set(FILL_COVER_COLOR.filled, c * 4); continue; }
+        const k = landCoverAt(lc, c);
+        if (k) px.set(LAND_COVER_COLOR[k], c * 4);
+      }
+    }
   } else if (layer === 'buildable') {
     paint(openLand(s, slice), [150, 190, 120, 110]);
     paint(cellsOfRuns(s.servicedLand, s.grid), [60, 200, 120, 220]);
@@ -1530,6 +1551,7 @@ export interface InspectorView {
   site?: L; route?: L;
   /** R13: a built or in-progress structure on this cell, so the inspector reads as a structure, not "not zoned". */
   structure?: {
+    hosted?: true;
     kind: L; status: L; capacity?: L;
     attach: readonly [number, number]; attachedToRoad: boolean;
     progress?: { done: number; total: number };
@@ -1618,6 +1640,7 @@ export function inspectorView(s: GameState, slice: Slice, x: number, y: number):
       ...(cap ? { capacity: cap } : {}),
       attach: [builtSt.attach % W, Math.floor(builtSt.attach / W)] as const,
       attachedToRoad: k.spatial.roads.component.has(builtSt.attach),
+      ...(hostedCells(s, slice.params.works).has(cell) ? { hosted: true as const } : {}),
     };
     v.stage = S.T.structureBuilt;
   } else if (buildOrder?.placement) {
@@ -1672,8 +1695,8 @@ export function villageFloors(s: GameState): Map<number, number> {
 // ---- the chips ----
 
 export const DRAWERS = ['building', 'budget', 'population', 'economy', 'politics', 'history'] as const;
-/** Chip drawers plus the prologue readiness detail panel (R11.1). */
-export type DrawerId = (typeof DRAWERS)[number] | 'readiness';
+/** Chip drawers plus the prologue readiness detail panel (R11.1) and the register of named places. */
+export type DrawerId = (typeof DRAWERS)[number] | 'readiness' | 'places';
 export interface Chip { id: DrawerId; label: L; values: readonly [string, string]; captions: [L, L];                  // R7: the visible caption above each stat
   hints: readonly [L, L] }
 const signedYuan = (v: number) => `${v < 0 ? '−' : '+'}${yuan(Math.abs(v))}`;
@@ -1702,9 +1725,9 @@ export function targetsMet(s: GameState, slice: Slice): { met: number; of: numbe
 
 /** One clickable warning: what is wrong, its figures, and the drawer (with an optional overlay) that explains it. */
 export interface Bottleneck {
-  id: 'power' | 'stalled' | 'housing' | 'fiscal' | 'review' | 'idle';
+  id: 'power' | 'stalled' | 'housing' | 'services' | 'fiscal' | 'review' | 'idle';
   rank: number; label: L; value: L; detail: L;
-  drawer: DrawerId; overlay?: OverlayLayer;
+  drawer: DrawerId; overlay?: OverlayLayer; area?: number;
 }
 const grantPerMonth = (s: GameState): number => {
   const recent = s.fiscal.ledger.filter((e) => e.type === 'grant' && e.date > s.date - 3);
@@ -1716,18 +1739,41 @@ export function illegalTargetOf(s: GameState, slice: Slice): number {
   const all = slice.tick.targets ?? [], next = all[Math.min(s.reviews.held.length, all.length - 1)];   // after the last review, its own
   return next?.indicators.find((i) => i.indicator === 'order_check')?.target ?? 0.1;
 }
+/** Monthly power-import burden and auto-buy budget-cap status, read from sim-core's own autoPowerQuote. */
+export function powerImportSqueeze(s: GameState, slice: Slice): { share: number; budgetCapped: boolean; highCost: boolean; hasGasTurbine: boolean } {
+  const apq = autoPowerQuote(s, slice.params);
+  const rev = s.history.revenue.slice(-3);
+  const avgRev = rev.length ? sum(rev) / rev.length : 0;
+  const share = avgRev > 0 ? apq.existingCostMonth / avgRev : 0;
+  const budgetCapped = s.policy.autoPower?.enabled === true && apq.status === 'budget_capped';
+  const highCost = apq.existingCostMonth > 0 && share >= 0.20;
+  const hasGasTurbine = !gateLock(s, slice, 'structure.gas_turbine') && !!slice.params.works?.structures.gas_turbine;
+  return { share, budgetCapped, highCost, hasGasTurbine };
+}
+/** Format one review indicator's current or target value using the same rule as Politics and review cards. */
+export function formatReviewMetric(item: { share: boolean; indicator: string }, value: number): string {
+  return item.share ? pct(value) : item.indicator === 'projects_completed' ? value.toFixed(1) : num(value);
+}
+/** Unmet indicators of the next annual review, worst score first. */
+export function reviewLaggingItems(next: NonNullable<ReturnType<typeof reviewView>['next']>) {
+  return [...next.items].filter((i) => i.score < 1).sort((a, b) => a.score - b.score);
+}
 /**
  * The city's bottlenecks, worst first (§11.2, R13 B1): power, stalled works, housing, fiscal/review risk and idle crews.
  * A display ranking only: it reads existing views and never changes the sim. At most four are shown.
  */
 export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
   const out: Bottleneck[] = [];
-  // 1. the power pool: a deficit, or a spare margin genuinely too thin for the next firm (< 15% of the pool)
+  // 1. the power pool: a deficit, a spare margin too thin for the next firm (< 15%), or auto-buy budget-capped
   const pw = powerView(s, slice);
+  const squeeze = powerImportSqueeze(s, slice);
   const spareRatio = pw.total > 0 ? pw.spare / pw.total : 0;
-  if (pw.sited > 0 && (pw.spare <= 0 || spareRatio < 0.15)) {
+  if (pw.sited > 0 && (pw.spare <= 0 || spareRatio < 0.15 || squeeze.budgetCapped)) {
+    const extra: L[] = [];
+    if (squeeze.budgetCapped) extra.push(S.T.bnPowerBudgetCap);
+    else if (squeeze.highCost && pw.imported > 0) extra.push(S.T.bnPowerCostHigh);
     out.push({ id: 'power', rank: 1, label: S.T.bnPower, value: raw(`${num(pw.sited)} / ${num(pw.total)} kW`),
-      detail: cat(S.T.bnPowerHint, cat(S.T.bnSpare, raw(num(pw.spare)), ': '), ' · '), drawer: 'economy', overlay: 'utilities' });
+      detail: joinL([S.T.bnPowerHint, cat(S.T.bnSpare, raw(num(pw.spare)), ': '), ...extra], ' · '), drawer: 'economy', overlay: 'utilities' });
   }
   // 2. stalled works and projects, naming the cause the queue gives
   const causes = new Map<string, number>();
@@ -1752,6 +1798,12 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
       value: joinL([cat(S.T.turnedAway, raw(num(turned)), ' '), cat(S.T.vacancies, raw(num(vacancies)), ' ')], ' · '),
       detail: S.T.bnHousingHint, drawer: 'population' });
   }
+  // bureaus.md §4: the district where the most go without a school, a clinic or a police station
+  const poor = worstService(s, slice);
+  if (poor) {
+    out.push({ id: 'services', rank: 3.5, label: S.T.bnServices, value: cat(areaName(s, poor.area), raw(num(poor.short)), ' '),
+      detail: joinL([cat(raw(num(poor.short)), S.BUREAU_SHORT[poor.bureau]!, ' ', ' '), S.T.bnServicesHint], ' · '), drawer: 'population', area: poor.area });
+  }
   // 4. fiscal and political risk: commitments, the grant-free balance, illegal floors and scrutiny
   const issues: { label: L; value: string }[] = [];
   let fiscalRisk = false, politicalRisk = false;
@@ -1772,12 +1824,16 @@ export function bottlenecks(s: GameState, slice: Slice): Bottleneck[] {
       detail: joinL([first.label, ...issues.slice(1).map((i) => cat(i.label, raw(i.value), ' ')), ...extra], ' · '),
       drawer: fiscalRisk || !politicalRisk ? 'budget' : 'politics' });
   }
-  // 5. the annual review, in the quarter before December while a target is unmet
+  // 5. the annual review: mid-year pace warning when below pass mark, or in the quarter before December while a target is unmet
   const review = reviewView(s, slice).next, met = targetsMet(s, slice);
   const toDecember = (11 - (s.date % 12) + 12) % 12;
-  if (review && toDecember <= 3 && met.met < met.of) {
+  const passMark = slice.params.review.pass_mark;
+  const paceBehind = review !== undefined && toDecember <= 6 && review.score < passMark && s.history.months.length >= 6;
+  if (review && (paceBehind || (toDecember <= 3 && met.met < met.of))) {
+    const worst = reviewLaggingItems(review)[0];
+    const lag = worst ? [cat(worst.label, raw(`${formatReviewMetric(worst, worst.value)} / ${formatReviewMetric(worst, worst.target)}`), ' ')] : [];
     out.push({ id: 'review', rank: 4.5, label: S.T.bnReview, value: raw(`${met.met} / ${met.of}`),
-      detail: cat(S.T.bnTargetsLow, raw(`${review.score.toFixed(2)} / ${slice.params.review.pass_mark.toFixed(2)}`), ' · '), drawer: 'politics' });
+      detail: joinL([S.T.bnTargetsLow, raw(`${review.score.toFixed(2)} / ${passMark.toFixed(2)}`), ...lag], ' · '), drawer: 'politics' });
   }
   // 6. crews with too little work
   const crews = crewsView(s, slice), counts = worksCounts(s), idle = crews.total - crews.used;
@@ -1977,6 +2033,7 @@ export function chipsView(s: GameState, slice: Slice, queuedBudget = 0): Chip[] 
 export interface WorkRow {
   id: number; kind: L; where: L; stage: L; waiting?: L; paused: boolean; priority: string;
   done: number; total: number; spent: number; budget: number;
+  estate?: number;                                        // needs-and-mood §18: yuan its block's builders paid for it
   crew: number; crewDefault: number; crewMax: number;    // R11.2/R13: this order's cap and the drawer's choices
   crewPerCell?: number; crewReachable?: number;          // R13 B2: a service order's per-cell step and reached cells
   ownPace?: true;                                         // R8c: a power station keeps its own schedule, whatever crews it has
@@ -1997,7 +2054,7 @@ function orderWhere(s: GameState, slice: Slice, o: WorksOrder): L {
   }
   const pl = o.placement!;
   const kind = pl.kind === 'facility' && pl.facility ? S.FACILITY[pl.facility] ?? raw(pl.facility) : S.STRUCTURE[pl.kind]!;
-  return cat(kind, cat(areaName(s, playableAreaOf(s, pl.cell)), raw(` · ${xy(pl.cell)}`), '', ''), ': ');
+  return cat(pl.grows ? cat(S.T.enlargement, kind, '', ' ') : kind, cat(areaName(s, playableAreaOf(s, pl.cell)), raw(` · ${xy(pl.cell)}`), '', ''), ': ');
 }
 export function worksView(s: GameState, slice: Slice, queue: readonly PlayerAction[] = []): WorkRow[] {
   const W = s.grid.width, works = slice.params.works;
@@ -2028,7 +2085,7 @@ export function worksView(s: GameState, slice: Slice, queue: readonly PlayerActi
     return {
       id: o.id, kind: S.orderKind(o), where: orderWhere(s, slice, o), stage: S.ORDER_STAGE[o.stage]!,
       ...(o.waiting ? { waiting: S.WAITING[o.waiting] ?? raw(o.waiting) } : {}), paused: o.paused, priority: o.priority,
-      done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget,
+      done: o.unitsDone, total: o.unitsTotal, spent: o.spent, budget: o.budget, ...(o.estate !== undefined ? { estate: o.estate } : {}),
       crew, crewDefault: defaultCrew, crewMax, ...(ownPace ? { ownPace } : {}), ...(canBoost ? { boost } : {}),
       ...(o.kind === 'service' && works ? { crewPerCell: works.crew_per_cell, crewReachable: reachable } : {}),
       ...(crewsQueued.has(o.id) ? { crewPending: true } : {}), cancelling: cancelling.has(o.id),

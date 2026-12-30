@@ -2,17 +2,24 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHENZHEN, type Pair } from '@sz/spatial';
 import type { Slice } from '@sz/sim-core';
+import type { Shade } from './campaign-night.js';
 import type { CampaignLod } from './campaign-lod.js';
 import { surface, type Height } from './campaign-relief.js';
 import type { Scene } from './map.js';
 import { Kit } from './pilot/station-kit.js';
-import { atMetre, atRow, BED, spread, crossings, piers, railLine, railPhase, railWorld, railwayContent, rise, TRACK_GAP, TRAIN, trainsAt } from './railway.js';
+import { kit as landmarkParts } from '../../snapshot-3d/src/parts.js';
+import { placeDirectory } from './places.js';
+import { atMetre, atRow, BED, GRADE, spread, crossings, piers, railLine, railPhase, railWorld, railwayContent, rise, TRACK_GAP, TRAIN, trainsAt } from './railway.js';
 
 // The railway in 3D (docs/design/systems/railway.md). Drawing only: the rules know one track on its squares.
 const size = SHENZHEN.cell_m, STEP = 25;
 const concrete = '#c9c2b0', shade = '#a39c8b', earth = '#9b8a62', ballast = '#5b534b', iron = '#333d42';
+// Luohu's kit includes 34 m of approach on either side of the 32 m truss.
+// Its rails sit 3.05 m above the base. Ordinary track sits 1 m above level().
+const HALF_SPAN = 50, BED_LIFT = 3.05 - 1;
 
 export interface RailScene {
+  bridge?: Pair;
   /** The rails' height at any place near the line. */
   level: Height;
   double: boolean;
@@ -24,6 +31,7 @@ export interface RailScene {
 /** What the trains and the model share, for one state of the city. */
 export function railScene(sc: Scene, slice: Slice): RailScene {
   const line = railLine(slice), phase = railPhase(sc.state);
+  const bridge = placeDirectory(sc.state, slice).byId.get('luohu-rail-bridge')?.centre;
   const opening = slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells);
   const rows = crossings(slice, new Set([...opening, ...sc.roads]));
   const up = phase.open ? rise(rows) : undefined;
@@ -37,13 +45,15 @@ export function railScene(sc: Scene, slice: Slice): RailScene {
   };
   const level: Height = (_, z) => {
     const row = z / size + .5, k = Math.floor(row * 4), t = row * 4 - k;
-    return knot(k) * (1 - t) + knot(k + 1) * t + (up?.lift(row) ?? 0);
+    const approach = bridge ? Math.max(0, Math.abs(z - bridge[1]) - HALF_SPAN) : Infinity;
+    const lift = Math.max(0, BED_LIFT - approach * GRADE);
+    return knot(k) * (1 - t) + knot(k + 1) * t + (up?.lift(row) ?? 0) + lift;
   };
-  return { level, double: phase.open, gates: rows.filter(r => !up || up.lift(r) < .5), slice };
+  return { level, double: phase.open, gates: rows.filter(r => !up || up.lift(r) < .5), slice, ...(bridge && { bridge }) };
 }
 
 /** Track, bank, viaduct, station and yard within view. */
-export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station: 'old' | 'works' | 'open'): T.Group {
+export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station: 'old' | 'works' | 'open', walls?: Shade[]): T.Group {
   const { slice, level, double, gates } = rail, line = railLine(slice), phase = railPhase(sc.state);
   const kit = new Kit(level), rows = crossings(slice, new Set([...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells), ...sc.roads]));
   const own = new Set(slice.startNetwork.routes.filter(r => r.kind === 'railway').flatMap(r => r.cells));
@@ -64,8 +74,31 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
   const wide = (row: number) => BED.single + (BED.double - BED.single) * spread(row, double);
   const half = double ? BED.double : BED.single;
   const total = line.metres.at(-1)!;
+  const bridge = rail.bridge;
+  if (bridge && lod.includes(bridge, HALF_SPAN + 6)) {
+    const [x, z] = bridge;
+    // The painted river climbs with the relief. Pitch the deck, side spans,
+    // chords and rails together instead of burying the south end in the bank.
+    for (const p of landmarkParts('luohu-rail-bridge')) {
+      if (!p.tilt) kit.lay(p.color, x + p.x, p.y - BED_LIFT, z + p.z, p.w, p.h, p.d);
+      else {
+        // Diagonal braces run along local -Z, with their long axis turned by 90°.
+        const run = Math.cos(p.tilt) * p.w, mid = z + p.z;
+        const height = Math.sin(p.tilt) * p.w + level(x, mid - run / 2) - level(x, mid + run / 2);
+        kit.piece({ ...p, y: p.y - BED_LIFT, w: Math.hypot(run, height), tilt: Math.atan2(height, run) }, x, z, 0);
+      }
+    }
+  }
   for (let m = 0; m < total; m += STEP) {
-    const p = atMetre(line, m), q = atMetre(line, Math.min(total, m + STEP)), a = railWorld(p.at), b = railWorld(q.at);
+    let p = atMetre(line, m), q = atMetre(line, Math.min(total, m + STEP));
+    // The kit owns the sleepers and rails between the two abutments.
+    if (bridge) {
+      const start = (bridge[1] - HALF_SPAN) / size + .5, end = (bridge[1] + HALF_SPAN) / size + .5;
+      if (p.at[1] >= start && q.at[1] <= end) continue;
+      if (p.at[1] < start && q.at[1] > start) q = atRow(line, start);
+      if (q.at[1] > end && p.at[1] < end) p = atRow(line, end);
+    }
+    const a = railWorld(p.at), b = railWorld(q.at);
     if (!lod.includes(a, STEP)) continue;
     const row = (p.at[1] + q.at[1]) / 2, up = carried(row);
     const side = ([x, z]: Pair, along: Pair, off: number): Pair => [x + along[1] * off, z - along[0] * off];
@@ -89,8 +122,14 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
     if (!up && lift > .6) {
       // A bank of earth, wider at its foot, down to the ground on both sides.
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]) + 2;
-      box(earth, row, 0, -lift / 2 + .4, 2 * half + 1, lift, length);
-      if (lift > 2) box('#8d8a55', row, 0, -lift * .72, 2 * half + 5, lift * .6, length);
+      if (bridge && Math.abs((row - .5) * size - bridge[1]) < HALF_SPAN + BED_LIFT / GRADE) {
+        // A horizontal bank would poke through the sleepers on the sloping approach.
+        kit.lay(earth, (a[0] + b[0]) / 2, -lift / 2 + .2, (a[1] + b[1]) / 2,
+          2 * wide(row) + 1, lift + .8, length, Math.atan2(b[0] - a[0], b[1] - a[1]));
+      } else {
+        box(earth, row, 0, -lift / 2 + .4, 2 * half + 1, lift, length);
+        if (lift > 2) box('#8d8a55', row, 0, -lift * .72, 2 * half + 5, lift * .6, length);
+      }
     }
   }
 
@@ -183,6 +222,8 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
     box(dark, row, -12, 13.8, 58.4, 3.2, 40);
     box('#cfcdc4', row, -12, 17.8, 60, .8, 48);
     for (const s of [-1, 1]) for (const off of [-extra - 16, half + 3.6]) box('#bdb7a8', row + s * .19, off, 5, 1.8, 10, 1.8);
+    const west = beside(row, -47);
+    walls?.push({ centre: west.at, yaw: -west.yaw, width: 11, depth: 130 });
     box(white, row, -47, 11, 11, 22, 130);
     box(dark, row, -47, 12, 11.6, 11, 112);
     box('#cfcdc4', row, -47, 22.4, 12.6, .8, 132);
@@ -190,6 +231,8 @@ export function railModel(sc: Scene, rail: RailScene, lod: CampaignLod, station:
   if (station === 'old' && lod.includes(beside(mid, 26).at, 60)) {
     // Size, colours and the side it stands on are guesses; the source gives two small storeys.
     const house = (row: number, w: number, h: number, d: number) => {
+      const east = beside(row, 27);
+      walls?.push({ centre: east.at, yaw: -east.yaw, width: w, depth: d });
       box('#e3d6b8', row, 27, h / 2 + .6, w, h, d);
       box('#a4553f', row, 27, h + 1, w + 2.4, .8, d + 2.4);
       for (let y = 2.8; y < h; y += 4.2) box('#4d5c60', row, 27, y, w + .5, 1.7, d - 5);

@@ -8,6 +8,7 @@ import { buildPrices, post } from './fiscal.js';
 import { commercialTargetM2, developableCells, developableLand, familyMissing, inducedServiceJobs, zoneLandM2, zoneRoomM2, type GrowthContent } from './growth.js';
 import { netLand } from './land.js';
 import { intensityOf, type LandSaleParams, type SliceParams } from './params.js';
+import { newFlatM2 } from './systems/common.js';
 import type { CellRuns, GameState, LandSale, SaleMode, Zone } from './state.js';
 import type { TickContext } from './step.js';
 import { SimValidationError } from './validation.js';
@@ -107,7 +108,7 @@ function market(s: GameState, use: Zone['use'], w: LandSaleContent): { wanted: n
     const O = G.offices, month = O ? ((s.history.gdp.at(-1) ?? 0) * O.output_share) / (p.construction.cost_per_m2.office * buildPrices(s, p.works)) : 0;
     const shops = s.blocks.flatMap((b) => b.cohorts).reduce((n, c) => n + (c.archetype === 'shop_market' && c.builder === 'private' && c.stage !== 'demolished' ? c.m2 : 0), 0);
     wanted = (s.growth.officeM2 ?? 0) + 12 * month + Math.max(0, commercialTargetM2(inducedServiceJobs(s, p), G) - shops);
-  } else wanted = familyMissing(s, p) * p.housing.m2_per_bed.state_flats * params(w)!.family_buyers;
+  } else wanted = familyMissing(s, p) * newFlatM2(s, p) * params(w)!.family_buyers;
   return { wanted: Math.max(0, wanted - taken), free };
 }
 

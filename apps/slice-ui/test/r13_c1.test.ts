@@ -86,7 +86,7 @@ describe('R13 C1 — the guidance switch', () => {
     expect(low).toContain(S.T.guidanceLow.en);
     expect(low).toContain(S.T.guidanceLowTitle.en);
 
-    const sheet = (guidance: 'full' | 'low', lang: 'en' | 'zh' = 'en') => renderSettings(lang, { theme: 'auto', banner: true, guidance });
+    const sheet = (guidance: 'full' | 'low', lang: 'en' | 'zh' = 'en') => renderSettings(lang, { theme: 'auto', banner: true, guidance, time: 'day' });
     expect(sheet('low')).toMatch(/data-act="guidanceSet" data-mode="low" class="sel"/);
     expect(sheet('full')).toMatch(/data-act="guidanceSet" data-mode="full" class="sel"/);
     expect(sheet('full', 'zh')).toContain(S.MENU.advisorsFull.zh);
@@ -213,7 +213,7 @@ describe('R13 C1 — low guidance and the unlock strip', () => {
 });
 
 describe('R13 C1 — persistence and pre-C1 saves', () => {
-  const guidance = { guidanceMode: 'low' as const, seenTips: ['corps'], seenUnlocks: ['tools.corps'] };
+  const guidance = { guidanceMode: 'low' as const, seenTips: ['corps'], seenUnlocks: ['tools.corps'], fileCopy: { quiet: 2 } };
   const x = opened(base, 'tools.corps');
 
   it('round-trips mode, seen tips and dismissed badges through a save', () => {

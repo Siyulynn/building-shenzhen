@@ -4,6 +4,8 @@ This spec owns spatial authority, selection and the build interaction from R15. 
 [Phase 1 slice](phase1-slice.md), [construction §13](buildings-and-construction.md#13-phase-1-subset) and [zoning and redevelopment](zoning-and-redevelopment.md) (the block panel, density, parks and changes of use).
 Those rules remain the regression baseline for cell actions. The milestones below are gates, not shipped features.
 
+The [campaign 3D spec and implementation plan](campaign-3d.md) extends the live view below. This spec still owns picking, selection and construction in both views.
+
 ## R15 first increment: coordinates and selection only
 
 `@sz/spatial` is pure and headless. It owns the following conversions and cell pick:
@@ -662,10 +664,12 @@ The traced market and the four settlements beside it are drawn in both views fro
 - **Old Hubei** follows the one layout on record: a block of about 180 by 120 m with three long lanes and eight cross lanes ([open questions §3](../../research/shenzhenxu-fabric-open-questions.md)). Where it stands inside the outline, and the looser houses around it, are guesses.
 - The trodden ground follows the houses still standing (`yardOf`), not the image outline.
 
-- A traced house gives way when its cell is zoned, formed, paved, under works or holds a structure. Generic village houses stay off the traced ground.
+- **C3F.** Ordinary village traces, named houses, generic infill, yards and lanes survive zoning, rezoning and untouched service plans. The first unit of physical work on that cell clears its village fabric. Pause, detachment and cancellation cannot undo sunk work. Serviced land, completed parks, protected non-growth uses, replacement floor, physical roads and stand-alone structures keep their exclusions. For an unbuilt village road segment, work starts when the order has spent more units than its preceding segments require. An unstarted stand-alone site likewise stays in planning ink. Keep the planning sheet’s order overlays. Bridges, upgrades and hosted tenants keep their own placement rules. Hosted signs do not clear their neighbours. Opening route clearances and the separate market zoning rule remain intact. Generic village houses stay off the traced ground. See the [clearance audit](../../../scripts/campaign-3d/village-clearance.md).
 - Inside the market, 解放路 and 人民北路 stand in for the opening roads on their line, and those strips are hidden. Each street runs on through the houses and widens to meet the road outside, so no road is cut off at the market's outline. Any other opening road that clips the outline is drawn whole.
 - The few traced houses standing on those joins are left out (`old-town.ts`). The atlas data doesn't change. If the player paves or develops a street's squares, their road is drawn instead. The roads still count in the rules throughout.
-- **Villages rebuild themselves.** As an area's village floor grows, its houses are replaced one by one on the same plots and lanes. The market doesn't change. The stage follows the area's floor ratio (village floor ÷ plot footprint), never a year:
+- **Traced market today.** Surviving shops keep their original roofs and storeys regardless of date or village floor ratio. Existing clearance and landmark exclusions still apply.
+- **Proposed opt-in [Dongmen redevelopment](dongmen-redevelopment.md).** Autonomous commercial growth would require a completed private `shop_market` addition tied to a vetted main or side street parcel. Keep the roof until completion and resolve the result once for 2D and 3D. Fit-outs add zero floor area. Exclude reserved landmark ground and hosted frontage. No new zoning, village conversion, calendar trigger or area-wide height increase.
+- **Villages rebuild themselves.** As an area's village floor grows, its houses are replaced one by one on the same plots and lanes. The stage follows the area's floor ratio (village floor ÷ plot footprint), never a year:
   - up to 1.65, the opening's tiled houses;
   - from there to 5, a growing share are rebuilt with flat roofs, in a fixed order. At 3, the most the rules allow at medium enforcement, that is about four in ten, at two or three storeys;
   - rebuilt houses keep rising with the ratio, to eight storeys at most.
@@ -694,10 +698,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Dense squares use the same plans for blocks. Towers and squares shared with a road keep their own lots.
 - The plan never changes as a zone grows. The zone's floor, its density and its rules are the same whatever the plan. The plans and their shares are illustrative, with no claim behind them.
 
-**Fields give way (3D and 2D).** A field with city around it stops looking like a field. The test counts the 24 squares within two of it that the player has formed or paved: up to 5 it stays a field, from 12 it is town ground, and it fades between. No calendar year is involved.
+**Fields give way (3D and 2D).** Rice fields go in two steps as the city grows. No calendar year or area border is involved, and neither step runs backwards while the city grows.
+
+1. **Idle.** The test is the share of the farmland and upland within 600 m that the player has formed or paved. Each field gives up at its own share, from 5% to 35%, so they go one by one. Zoned fields go first, at 5%. An idle field is rough grass, or bare earth for 37 in 100, with the old bunds showing faintly; the flat map stops drawing its strips. Bare earth only appears from about 14%, so a lone road through open country leaves no bare patches. The shape of the rule and the 37 follow the December 1987 photo ([ground-1987](../../research/ground-1987.md), "Fields left between"); the exact shares are a design choice.
+2. **Town ground.** The second test counts the 24 squares within two of a field that the player has formed or paved: up to 5 nothing changes, from 12 it is town ground, and it fades between.
 
 - Only farmland and upland change, and only as drawn. The land keeps its cover, its cost and its rules, and the Land layer still marks it as farmland.
-- Opening roads don't count, so the 1979 opening looks the same.
+- The market town, the villages and the opening roads don't count, because they stood among working fields. The 1979 opening looks the same.
+- Fields on the river banks go idle like any other. The 60 m river rule only keeps gardens, courts and yards off the banks.
 - Formed squares draw worked ground, whether or not the save kept their works record.
 - Once any zone passes a density of 1.5, paved streets at least half closed in carry cars instead of handcarts. 1984 hasn't reached that. Dirt opening roads keep their carts.
 - Village houses stay, and rebuild themselves as village floor grows (*R21*).
@@ -729,13 +737,14 @@ The traced market and the four settlements beside it are drawn in both views fro
 - Once the houses around it have mostly been rebuilt (four floors or more on average), an archway stands where the forecourt leaves the road. It follows the houses, never a year, and carries no name. The market never gets one: the project's only notes on its gates are leads.
 - Modern Shenzhen villages suggested this arrangement. It is illustrative, with no claim, and drawing only: frontage, reach and cost don't change.
 
-**Trees (3D).** Besides the two general shapes and the park's lychee trees, there are three kinds, each tied to a place:
+**Trees (3D).** Besides the two general shapes and the park's lychee trees, there are four kinds, each tied to a place:
 
 - **Banyans**, wide and low, among village houses: at most one to a square.
-- **Palms** along paved avenues.
+- **Palms** along paved avenues, a little over half the trees there.
+- **Shade trees**, broad and full, for the rest of an avenue and most of the trees on other paved streets in town.
 - **Flowering trees**, about one in four in small gardens.
 
-They are illustrative. No claim places a banyan or a palm. `phase1.housing.yumin.site_layout.1984_02` mentions roadside flowering trees, for Yumin only. Village squares keep the number of trees they had.
+They are illustrative. No claim places a banyan, a palm or a street's shade trees. `phase1.housing.yumin.site_layout.1984_02` mentions roadside flowering trees, for Yumin only. Village squares keep the number of trees they had.
 
 On 2026-12-22 the user allowed modern data and the atlas's river traces **as scenery** in the live view.
 This replaces the R19 bar on them for drawing only. Neither is campaign truth: they are labelled
@@ -783,7 +792,8 @@ Wutong keeps roughly its true height. This is the pick/ink/drape design R19 aske
   downhill side. Trees and small props stand on the ground beneath them.
 - **Ink.** Marks are split at the lattice. Marks (selection, works, routes) ignore depth so roofs never cover them; the area wash lies on the ground behind buildings; overlay, grid and zoning
   hatches are skipped on cells behind a ridge. Selection, previews, queues and progress always show.
-- **Horizon.** One coarse mesh reaches 3.6 km around the centre, with no picks, houses, ink or river.
+- **Horizon.** Scenery reaches 3.6 km around the centre, with no picks, people or ink. Since step 4 of the
+  [3D plan](campaign-3d.md#4-continue-scenery-beyond-the-board) it carries the fields, rivers, roads, buildings and trees on past the board.
 - **No sim meaning.** Drawn slope is not the cost rule: cost and formability still come from land cover.
 
 The opening area is close to flat, so hills mostly change the north and east. SwiftShader, opening state,

@@ -27,8 +27,9 @@ export function netLand(s: GameState, network: StartNetwork, extra: ReadonlyMap<
   };
   for (const o of s.worksOrders) if (o.path && liveOrder(o)) for (const p of o.path) add(p.cell, p.class ?? 'street');
   for (const [c, k] of extra) add(c, k);
-  const widths = network.roadWidthM;
+  const widths = network.roadWidthM, plots = new Set(s.zones.flatMap((z) => z.services?.plots ?? []));   // kept for a block's schools (needs-and-mood §18)
   return (c) => {
+    if (plots.has(c)) return 0;
     const k = classes.get(c);
     if (k === undefined) return CELL_M2;
     return widths ? CELL_M2 - roadLandM2(widths[k], roadJoins(classes, c, s.grid.width, apart).length) : 0;

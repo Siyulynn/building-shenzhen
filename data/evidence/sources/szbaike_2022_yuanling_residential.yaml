@@ -1,0 +1,15 @@
+id: "szbaike_2022_yuanling_residential"
+title: "园岭住宅区"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/social/construction/construction-col/2022-03-18/1560.html", date: "2022-03-18" }
+url: "http://szbaike.com/social/construction/construction-col/2022-03-18/1560.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/1560.html", sha256: "9cd271c98f85a108e2a49da2259a9f760e0d157f61cee7e4dea37cfc22ef79da" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Encyclopedia entry on Yuanling Residential District, its site area, boundaries, housing blocks
+  and public facilities. Local HTML copy under data/raw/szbaike/articles/1560.html. Tier D because
+  the carrier is a secondary compilation, not a primary document.

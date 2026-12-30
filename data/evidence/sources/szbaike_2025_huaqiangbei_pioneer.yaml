@@ -1,0 +1,16 @@
+id: "szbaike_2025_huaqiangbei_pioneer"
+title: "华强北：深圳改革开放的“开道尖兵”"
+issuer: "深圳百科（szbaike.com）"
+published: { where: "szbaike.com/course/c-summary/2025-01-02/10400.html", date: "2025-01-02" }
+url: "http://szbaike.com/course/c-summary/2025-01-02/10400.html"
+retrieved: "2026-12-26"
+local_copy: { path: "data/raw/szbaike/articles/10400.html", sha256: "52a8c268e1263a9362311d0d2e28e35fcaae3d6fddc2d7955b00adc54388c920" }
+tier: "D"
+language: "zh-Hans"
+reuse: "reference_only"
+access: "open"
+notes: >-
+  Feature article on Huaqiangbei as a pioneer of Shenzhen's reform and opening, including the 1986
+  Shenzhen Electronics Group and the electronics market. Local HTML copy under
+  data/raw/szbaike/articles/10400.html. Tier D because the carrier is a secondary compilation, not
+  a primary document.

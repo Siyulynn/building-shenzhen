@@ -11,44 +11,76 @@ export interface LandmarkSite {
   id: string; name: { zh: string; en: string }; kit: string; centre: Pair; yaw: number; cell: number;
   /** Every square it stands on. */
   cells: number[];
-  /** Its footprint. It clears its squares of ordinary buildings. Fixed landmarks have none. */
+  /** Its footprint. Fixed landmarks have none. */
   size?: { width: number; depth: number; height: number };
+  /** The older whole-square rule: every square in `cells` loses its ordinary buildings (campaign-landmarks.md). */
+  clearsSquares: boolean;
+  stage: 'works' | 'built';
+  /** Ground its walls and forecourt take from the old houses, as corners in the world. */
+  plot?: Pair[];
 }
-interface Entry { id: string; name: { zh: string; en: string }; kit: string; from?: string; at: number[]; claims: string[] }
-interface Standing extends Entry { yaw?: number }
-interface Earned extends Entry {
+export type PlaceKind = 'transport' | 'culture' | 'commerce' | 'housing' | 'heritage';
+export type Placement = 'standalone' | 'complex' | 'embedded' | 'hosted' | 'feature' | 'area';
+/** What the player is told about the real place, no finer than its claim. */
+export interface History { event: 'opened' | 'completed'; date: string; precision: 'day' | 'month' | 'year'; claim: string }
+/** What every named place has, whatever makes it appear (campaign-landmarks.md, "Shared record"). */
+export interface CatalogueEntry { id: string; name: { zh: string; en: string }; kind: PlaceKind; placement: Placement; tier: 'landmark' | 'named';
+  from?: string; history?: History; claims: string[] }
+interface Entry extends CatalogueEntry { kit: string; at: number[]; clears_squares?: boolean }
+/** `outline` is its solid ground plan before turning: left, back, right and front, in metres from its middle. */
+export interface Standing extends Entry { yaw?: number; outline: number[];
+  /** Width, depth and height, for one that came after 1979 or that has a shop inside. */
+  size?: number[];
+  /** Ground it takes from the old houses, in the same order as `outline`. It may reach past the walls to a forecourt. */
+  plot?: number[] }
+export interface Earned extends Entry {
   works?: { kit: string; from: string; topped: string }; uses: string[]; floor_m2: number; size: number[]; from: string;
 }
 /** A public building on ground of its own. `span` is its squares along the front and front to back; `front` points out of it. */
-interface Public extends Entry { from: string; floor_m2: number; size: number[]; span: number[]; front: number[];
+export interface Public extends Entry { from: string; floor_m2: number; size: number[]; span: number[]; front: number[];
   /** Old land cover it may clear, where the real one did. */
   clears?: string[];
   /** Stands beside the railway on its own ground (railway.md §3): the row of its middle, and metres east of the track. */
   beside?: { row: number; east: number }; works?: { kit: string; from: string; rises: string } }
-export const landmarkContent = content as { note: string; standing: Standing[]; earned: Earned[]; public: Public[] };
+/** A place inside another place's building. `bays` runs along that edge in metres, from the left as seen from the street. */
+export interface Hosted extends CatalogueEntry { host: string; edge: Edge; bays: number[];
+  /** Its signs and shop front, drawn in the building's own axes. */
+  kit?: string;
+  /** First and last storey. Left out while the sources disagree. */
+  storeys?: number[]; until?: string }
+export type Edge = 'front' | 'right' | 'back' | 'left';
+export interface Catalogue { note: string; standing: Standing[]; earned: Earned[]; public: Public[]; hosted: Hosted[] }
+export const landmarkContent = content as Catalogue;
 
 /** How far, in squares, a landmark may stand from its real address when that square is taken or not yet built up. */
 export const REACH = 3.5;
 /** How far, in squares, the built floor around a public building counts as its neighbourhood. */
 export const NEIGHBOURHOOD = 12;
 const toWorld = (at: number[]) => utmToWorld(at as unknown as Pair, SHENZHEN) as Pair;
-const cache = new WeakMap<GameState, LandmarkSite[]>();
+/** A point in a building's own axes (metres, +z out of its front), turned and moved into the world. */
+export const turn = ([x, z]: Pair, yaw: number, [cx, cz]: Pair): Pair =>
+  [cx + Math.cos(yaw) * x + Math.sin(yaw) * z, cz - Math.sin(yaw) * x + Math.cos(yaw) * z];
+/** The corners of a left, back, right, front box, turned the same way. */
+export const corners = ([l, b, r, f]: readonly number[], yaw: number, at: Pair): Pair[] =>
+  ([[l, b], [r, b], [r, f], [l, f]] as Pair[]).map(p => turn(p, yaw, at));
+const cache = new WeakMap<GameState, WeakMap<Slice, LandmarkSite[]>>();
 
 export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
-  const known = cache.get(s);
+  const known = cache.get(s)?.get(slice);
   if (known) return known;
   const { width, height } = s.grid, out: LandmarkSite[] = [];
   const roads = new Set([...s.roads, ...slice.startNetwork.routes.filter(r => r.kind === 'road').flatMap(r => r.cells)]);
   const taken = new Set([...slice.startNetwork.routes.flatMap(r => r.cells), ...roads, ...s.structures.map(x => x.cell),
     ...s.cellWorks.filter(w => w.stage !== 'serviced' && !w.upgrade).map(w => w.cell), ...s.worksOrders.flatMap(o => (o.path ?? []).map(p => p.cell))]);
   const developed = developedCells(s);
-  for (const { id, name, kit, at, from, yaw = 0 } of landmarkContent.standing) {
+  for (const { id, name, kit, at, from, yaw = 0, size, plot } of landmarkContent.standing) {
     const centre = toWorld(at), [u, v] = worldToPlan(centre, SHENZHEN.cell_m), cell = Math.floor(v) * width + Math.floor(u);
     if ((from && s.date < parseYM(from)) || developed.has(cell)) continue;
-    out.push({ id, name, kit, centre, yaw, cell, cells: [cell] });
+    out.push({ id, name, kit, centre, yaw, cell, cells: [cell], clearsSquares: false, stage: 'built',
+      ...(size ? { size: { width: size[0]!, depth: size[1]!, height: size[2]! } } : {}), ...(plot ? { plot: corners(plot, yaw, centre) } : {}) });
   }
   const eligible = developableCells(s, { network: slice.startNetwork, buildable: slice.tick.buildable });
-  for (const { id, name, kit, at, from, works, uses, floor_m2, size } of landmarkContent.earned) {
+  for (const { id, name, kit, at, from, works, uses, floor_m2, size, clears_squares } of landmarkContent.earned) {
     const rising = s.date < parseYM(from);
     if (rising && (!works || s.date < parseYM(works.from))) continue;
     const [x, z] = toWorld(at).map(m => m / SHENZHEN.cell_m) as [number, number];
@@ -70,10 +102,12 @@ export function landmarkSites(s: GameState, slice: Slice): LandmarkSite[] {
     // Between the two dated steps the shaft climbs evenly. The real pace varied.
     const share = works && rising ? Math.min(1, (s.date - parseYM(works.from)) / (parseYM(works.topped) - parseYM(works.from))) : 1;
     out.push({ id, name, kit: works && rising ? `${works.kit}:${share.toFixed(3)}` : kit, cell, cells: [cell], yaw: Math.atan2(front[0], front[1]),
+      clearsSquares: !!clears_squares, stage: works && rising ? 'works' : 'built',
       centre: [cx * SHENZHEN.cell_m, cz * SHENZHEN.cell_m], size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
   }
   out.push(...publicSites(s, slice, taken, eligible));
-  cache.set(s, out);
+  if (!cache.has(s)) cache.set(s, new WeakMap());
+  cache.get(s)!.set(slice, out);
   return out;
 }
 
@@ -95,7 +129,7 @@ function publicSites(s: GameState, slice: Slice, taken: Set<number>, eligible: M
     return !kept.has(cell) && (!land || ['upland', 'lowland_farm', 'transport_yard', ...clears].includes(land))
       && riverClearance(cell % width * 100, Math.floor(cell / width) * 100) >= 60;
   };
-  for (const { id, name, kit, at, floor_m2, size, span, front, clears, beside, works, from } of due) {
+  for (const { id, name, kit, at, floor_m2, size, span, front, clears, beside, works, from, clears_squares } of due) {
     const [x, z] = toWorld(at).map(m => m / SHENZHEN.cell_m) as [number, number];
     const near = zones.filter(({ cells }) => cells.some(c => Math.hypot(c % width - x, Math.floor(c / width) - z) <= NEIGHBOURHOOD));
     if (near.reduce((sum, zone) => sum + zone.built, 0) < floor_m2) continue;
@@ -107,7 +141,8 @@ function publicSites(s: GameState, slice: Slice, taken: Set<number>, eligible: M
       const share = works && Math.min(1, Math.max(0, (s.date - parseYM(works.rises)) / (parseYM(from) - parseYM(works.rises))));
       for (const cell of cells) taken.add(cell);
       out.push({ id, name, kit: works && s.date < parseYM(from) ? `${works.kit}:${share!.toFixed(3)}` : kit, cell: cells[1]!, cells, centre,
-        yaw: Math.atan2(front[0]!, front[1]!), size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
+        yaw: Math.atan2(front[0]!, front[1]!), clearsSquares: !!clears_squares, stage: s.date < parseYM(from) ? 'works' : 'built',
+        size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
       continue;
     }
     const [across, deep] = span as [number, number], [w, d] = front[0] ? [deep, across] : [across, deep];
@@ -123,7 +158,8 @@ function publicSites(s: GameState, slice: Slice, taken: Set<number>, eligible: M
     if (!best) continue;
     for (const cell of best.cells) taken.add(cell);
     out.push({ id, name, kit, cell: best.cells[Math.floor(best.cells.length / 2)]!, cells: best.cells, centre: best.centre,
-      yaw: Math.atan2(front[0]!, front[1]!), size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
+      yaw: Math.atan2(front[0]!, front[1]!), clearsSquares: !!clears_squares, stage: s.date < parseYM(from) ? 'works' : 'built',
+        size: { width: size[0]!, depth: size[1]!, height: size[2]! } });
   }
   return out;
 }

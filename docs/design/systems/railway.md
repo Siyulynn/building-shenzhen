@@ -29,7 +29,7 @@
 | October 1991 | The east building beside the track, a west building, and a hall over the tracks | opening, the east building's height and length, the general layout | the west building's and the hall's sizes |
 
 - The new station still appears only once enough is built around it (`docs/design/landmarks.md` §1). Until then the old house stays.
-- The border bridge carries one track throughout.
+- The border bridge carries one track throughout. In the campaign view the railway batch owns the Luohu rail kit, including its central truss, approach spans and rails. Keep the track straight between abutments and use the same vertical profile for the train and deck. Ordinary ballast and sleepers stop at the abutments. The adjacent footbridge stays a separate landmark. The southern approach in `railway.json` is an illustrative alignment.
 - A road the player builds below the bank at either end of the viaduct gets its own bridge, if the trains can still come down before the next road on the level. Otherwise it stays a crossing with booms.
 - **Trains:** a diesel and seven green coaches. One runs there and back on the single track, one each way on two. They stop at the station. They carry nobody the rules count and hold up nobody. Their type, colours, length and timing are guesses.
 - News: `news.1987q4.rail_viaduct` reports the viaduct. It has no effect.

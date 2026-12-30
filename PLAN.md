@@ -959,6 +959,18 @@ These are the next simulation deliverables. The stages below cut across the long
 - Developer parcel bargaining, firm bankruptcy and floor reuse, the 2004 collective-to-state land conversion and full-map optimisation at about 120 areas and 10,000 road edges.
 - A dedicated enterprise system after the player achieves the formal exchange-opening milestone (§4). Let local firms grow from accumulated skills, supplier networks, retained earnings and access to finance. Aim for a home-grown company of Tencent's stature without scripting a winner. Keep the formal opening's proposed 1991 reference date as a research lead (Appendix A).
 
+### Campaign 3D
+
+The [live campaign renderer](docs/design/systems/campaign-3d.md) can advance alongside the two playable slices. The simulation order and chapter gates above stay unchanged. The standalone atlas stays separate.
+
+**Campaign renderer delivery order.** Keep the original part numbers for cross-references. The [detailed roadmap](docs/design/systems/campaign-3d-phase-b.md) owns work order and integration checks.
+
+- **Baseline on the 3D work branch.** Parts 1–5 cover capture, City and Planning, named places, frontages, distant scenery and the first [architectural families](docs/design/systems/campaign-architecture.md). [7A daylight](docs/design/systems/campaign-daylight.md), [7B water](docs/design/systems/campaign-water.md), B1 roofs and works, B2 planting and lamps, B4A Evening and the [3.5A industrial pilot](docs/design/systems/campaign-internal-roads.md) are built. The tour is available. Additional ambient shading stays off.
+- **Joint control.** [C1 neighbourhood ground](docs/design/systems/campaign-c1-neighbourhoods.md), [C2 architecture](docs/design/systems/campaign-c2-architecture.md) and [B3A weather](docs/design/systems/campaign-b3a-weather.md) share the [measured baseline](scripts/campaign-3d/joint-baseline.md). Day is the default. Auto is optional.
+- **Next.** [C3 district silhouettes](docs/design/systems/campaign-c3-silhouettes.md) begins with Shangbu industrial halls. Follow the [implementation plan](docs/design/systems/campaign-c3-silhouettes-plan.md). B5A studies camera rotation and picking separately.
+- **Following.** Later B4B tests commercial and landmark light and headlights. B3B tests moving clouds and water glints. Revisit camera rotation, then inspection angles, then registered landmark views following the audit.
+- **Chapter 4 / Part 6.** Revisit true building ages and [autonomous Dongmen redevelopment](docs/design/systems/dongmen-redevelopment.md) together. Existing shopfront refits are cosmetic. No current authorisation for a save migration, invented construction dates, changes to simulation demand or a new transport network.
+
 ### Longer project phases
 
 Exit criteria guide phase decisions, with the approved exception for Phase 1.5 below.

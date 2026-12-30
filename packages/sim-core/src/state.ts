@@ -16,6 +16,7 @@ import type { PowerState } from './power.js';
 import type { Modifier } from './modifiers.js';
 import { cloneTraffic, type TrafficState } from './traffic-state.js';
 import { cloneBuses, type BusState } from './buses.js';
+import type { Bureau, BureauPolicy } from './enums.js';
 import { cloneOrder, type CellWork, type WorksPace, type PlacedStructure, type StructureKind, type WorksOrder } from './works.js';
 
 export interface LocalizedString { zh: string; en: string }
@@ -70,6 +71,7 @@ export interface Cohort { era: number; use: FloorUse; stage: Stage; legality: Le
   crewBank?: number;                       // pool crew units banked toward its next month of work (M4, §5.6)
   firm?: number;                           // the firm whose factory or dormitory this is, until completion
   builder?: OrganicBuilder;                // R3 (b&c §13.3): an organic cohort's builder; absent: BUILDER_OF[archetype]
+  extraM2?: number;                        // of a family flat's m²: what makes it roomier than the opening's, and so adds no beds (needs-and-mood §4)
   zone?: number }                          // R3: the zone an organic cohort was built in, kept if the zone is edited
 /** R3 (b&c §13.3): who built an organic cohort. Private and work-unit builds draw on the pool; village ones never do. */
 export type OrganicBuilder = 'private' | 'work_unit' | 'village_household' | 'city' | 'organisation'   // the last two: family flats (needs-and-mood §4)
@@ -112,7 +114,7 @@ export interface HousingMarket {
   rent: number;
   turnedAway: number;         // R4 (§5.11): this month's arrivals who found no bed, split by vacancies; not people
   // §16 there: last month's moves between areas, and who left the city from here and why; absent = none
-  movedIn?: number; movedOut?: number; leftNoRoom?: number; leftNoWork?: number; leftUnhappy?: number;
+  movedIn?: number; movedOut?: number; leftNoRoom?: number; leftNoWork?: number; leftUnhappy?: number; leftServices?: number;
   waiting?: number;           // needs-and-mood §4: people whose family would come for an open post here if it had a flat; not people yet
 }
 export interface MigrationState { stockLag: Record<MigrantKind, number[]> }
@@ -123,6 +125,8 @@ export interface PolicyLevers {
   importQuota?: ImportQuota;              // R10d (§5.13): absent = balanced, so older saves need no migration
   autoPower?: AutoPowerPolicy;            // Track 3: standing policy to auto-buy imported power up to budget share
   autoRepay?: AutoRepayPolicy;            // Track 3: standing policy to auto-repay loans above reserve buffer
+  bureaus?: BureauPolicy;                 // bureaus.md: which bureaus order their own everyday buildings, and the reserve they leave
+  staffing?: number;                      // public-servants.md §7: staff in public buildings, as a share of the usual number; absent = 1
   autoCrews?: boolean;                    // Track 3: standing policy to assign idle pool crews to active works
 }
 
@@ -140,6 +144,7 @@ export interface Zone {
   intensity?: Intensity;      // R8b (§5.3): absent = standard
   servicedShare?: number;     // §5.5 hook: the share of its buildable cells serviced (三通一平), 0-1; absent = 1. Set by M4
   housing?: HousingFor;       // needs-and-mood §4: residential zones only; absent = workers' dormitories
+  services?: { on: boolean; fund: number; plots: number[] };   // needs-and-mood §18: family blocks that bring their own school and clinic; the fund in yuan, the cells kept for schools, built on or not
   sale?: 'offered' | 'sold';  // zoning-and-redevelopment §3.4: absent = the city's; a sold block keeps its plan
   unsold?: YM;                // the same: when nobody bought it at an auction
   owner?: string;             // semi-independent-zones.md: whose block it is; absent = the city's. Always protected too
@@ -213,8 +218,10 @@ export type PlayerAction =
   | { type: 'set_auto_power'; enabled: boolean; maxBudgetShare?: number }
   | { type: 'set_auto_repay'; enabled: boolean; reserveMonths?: number }
   | { type: 'set_auto_crews'; enabled: boolean }
-  | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor }
-  | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor }
+  | { type: 'set_staffing'; share: number }
+  | { type: 'set_bureaus'; on: Bureau[]; reserveMonths?: number }
+  | { type: 'create_zone'; use: LandUse; runs: CellRuns; template?: string; intensity?: Intensity; housing?: HousingFor; services?: boolean }
+  | { type: 'edit_zone'; zone: number; add?: CellRuns; remove?: CellRuns; use?: LandUse; intensity?: Intensity; housing?: HousingFor; services?: boolean }
   // zoning-and-redevelopment §4.3: a new plan for a block, or for the part named in `runs`; `convert` pays its factories to move
   | { type: 'sell_land'; zone: number; mode: SaleMode; runs?: CellRuns }   // zoning-and-redevelopment §3.4
   | { type: 'change_use'; zone: number; use: LandUse; housing?: HousingFor; runs?: CellRuns; convert?: true }
@@ -621,9 +628,10 @@ export function cloneState(s: GameState): GameState {
     policy: {
       ...s.policy,
       ...(s.policy.autoPower ? { autoPower: { ...s.policy.autoPower } } : {}),
+      ...(s.policy.bureaus ? { bureaus: { on: [...s.policy.bureaus.on], reserveMonths: s.policy.bureaus.reserveMonths } } : {}),
       ...(s.policy.autoRepay ? { autoRepay: { ...s.policy.autoRepay } } : {}),
     },
-    zones: s.zones.map((z) => ({ ...z, runs: z.runs.map((r) => [...r] as CellRuns[number]), name: { ...z.name } })),
+    zones: s.zones.map((z) => ({ ...z, ...(z.services ? { services: { ...z.services, plots: [...z.services.plots] } } : {}), runs: z.runs.map((r) => [...r] as CellRuns[number]), name: { ...z.name } })),
     firms: s.firms.map((f) => ({ ...f, ...(f.terms ? { terms: { ...f.terms } } : {}) })),
     fiscal: cloneFiscal(s.fiscal),
     servicedLand: s.servicedLand.map((r) => [...r] as CellRuns[number]),

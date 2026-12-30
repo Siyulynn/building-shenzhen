@@ -1914,3 +1914,198 @@ The average gap over all rows falls from 15.3 to 13.3 on seed 1 and from 15.2 to
 **Tried and dropped.** 14% a year, close to the record's 13%, brought too many families by 1983. Keeping back four schools' price from 1988 with eight under way gave seed 1 a Futian with no factory land at all. Ten schools at once in 1986 took spending to 1.29 of income.
 
 **Still off.** 1984 is the worst year, 45% short. The record opened 16 schools between 1979 and 1983; the script builds one. More would need money the 1983 city doesn't have.
+
+## A budget for each quarter's orders (2026-12-26)
+
+**What was wrong.** In 1988 the scripted city spent 1.76 times its revenue. It built works for ¥27.6M and paid ¥7.4M for farmland, on ¥35.4M of revenue, and drew ¥21.3M from the bank. When Futian opened the script ordered as much as the bank would lend, all in two quarters. Its `credit_share` didn't hold it back: that sets the least it borrows, and any shortfall is borrowed too.
+
+**Changes, historical script from January 1988.** `works_share: 0.4`: one quarter's orders cost at most 40% of a quarter's revenue, from the city's money and the bank's together. The second Wenjindu bridge costs more than that, so it is paid outside the budget, and is ordered from July 1988 instead of January. Nothing before 1988 changes, and no rule of the game does.
+
+`npm run drift`, historical script, seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Spending over revenue, 1988 | 76% | 176% | 131% |
+| Spending over revenue, 1989 | 76% | 116% | 126% |
+| Spending over revenue, 1990 | 91% | 107% | 116% |
+| Spending over revenue, 1991 | 89% | 115% | 122% |
+| Pupils per 100 registered residents, 1988 | 21.8 | 17.5 | 16.2 |
+| Pupils per 100 registered residents, 1991 | 21.0 | 17.5 | 17.7 |
+| People, 1979 = 100, 1991 | 1,678 | 1,679 | 1,665 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,140 | ¥12,246 |
+
+1988 is 130% to 136% on the six seeds that finish. The average gap over all rows is 13.2 on seed 1 (13.3 before) and 13.4 on seed 4 (13.4). Spread over four years, the row is about as far from the record as it was; the spike is what is gone.
+
+**Tried and dropped.** 30% cut the 1991 city by about 11%. 45% with the bridge inside the budget never built the bridge. 35% cost people and gave nothing more in 1991.
+
+**Still off.** Every year from 1984 to 1991 stays 20 to 75% above the record. Part of that may be how it is counted. The game counts works paid with a bank loan when they are built, and the repayments again later. Leaving out the loan-paid works, 1988 is 106% and 1991 110%. The next section settles that.
+
+## Loan-paid works leave the spending row (2026-12-26)
+
+**What was wrong.** The drift report and the History panel counted a loan-paid work when it was built and again as it was repaid. The record's budget spending very likely leaves such works out; the evidence and its limits are in `docs/design/systems/drift-report.md`. Only the measure changes. No rule, script, golden run or save does.
+
+Spending over revenue, historical script, seed 1:
+
+| | 1979 | 1980 | 1981 | 1982 | 1983 | 1984 | 1985 | 1986 | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Record | 1.73 | 1.32 | 0.96 | 0.96 | 0.96 | 0.95 | 0.93 | 0.92 | 0.80 | 0.76 | 0.76 | 0.91 | 0.89 |
+| Before | 1.40 | 1.27 | 1.16 | 1.52 | 1.20 | 1.21 | 1.20 | 1.23 | 1.16 | 1.31 | 1.26 | 1.15 | 1.22 |
+| Now | 0.82 | 0.80 | 0.95 | 1.29 | 1.02 | 1.11 | 1.14 | 1.05 | 0.88 | 1.06 | 1.05 | 0.95 | 1.09 |
+
+**What it shows.** From 1984 to 1991 the city's average falls from 1.22 to 1.04, against 0.87 in the record, so about half of the overspending was the count. The rest is real. In 1979 and 1980 the row gets worse: the real budget spent far more than its own revenue, and the game covers that gap with bank loans.
+
+**Left alone.** Repayments stay in; without them too, 1984 to 1991 averages 0.96. The national note leaves out state debt payments but says nothing of a city's bank loans. The checkpoint bands of 1979 to 1983 keep the old count, because the opening is tuned to it and fails its 1979 and 1980 bands without the loans.
+
+## Roomier flats (2026-12-26)
+
+**What was wrong.** The 1987 city had 21% less floor than the record. The zone's housing went from 4.8 to 9.9 m² a person between 1979 and 1987; the game's homes stayed near 7, because every family flat took 14 m² a person for good.
+
+**Changes.** New family flats grow with the record's living space a person, up to 1.42 times by 1984 (`needs-and-mood.md` §4). The space is sourced; giving its growth to new flats only is a design choice. The city's monthly share for its own flats goes from 2% to 1.5% of the money for projects, a fit, because larger flats took seed 1's 1983 spending just over its bound (1.204 of 1.2035).
+
+`npm run drift`, historical script, seed 1:
+
+| | Record | Before | Now |
+|---|---:|---:|---:|
+| Floor space, 1979 = 100, 1983 | 376 | 308 | 320 |
+| Floor space, 1979 = 100, 1985 | 804 | 629 | 671 |
+| Floor space, 1979 = 100, 1987 | 1,198 | 952 | 1,027 |
+| People, 1979 = 100, 1991 | 1,678 | 1,665 | 1,645 |
+| Output per person after the census, 1991 | ¥13,454 | ¥12,246 | ¥12,455 |
+| Pupils per 100 registered residents, 1991 | 21.0 | 17.7 | 16.3 |
+| Spending over revenue, 1991 | 89% | 109% | 114% |
+
+1987 floor is 1,010 to 1,030 on seeds 1 to 4 (seeds 1 and 4 had 952). The 1983 bounds: all four seeds pass all 22; seed 4 failed the spending one before. The average gap over all rows stays where it was (12.0 on seed 1 from 11.7, 12.3 on seed 4 from 11.9), because the 1991 pupils and spending rows get a little worse.
+
+**Tried and dropped.** Factories bringing 1.5 or 2 times the dormitory beds: 1987 floor didn't move, since work units then build fewer. Flats 1.8 times as large from 1986: 1,060 to 1,070, but no source gives such a size.
+
+**Still off.** 14% of the 1987 floor. The game has about 11 m² a person of workplaces and public buildings, and the record 14.
+
+## Children turned away try the next school (2026-12-26)
+
+**What was wrong.** With roomier flats, 1991 had 22% fewer pupils than the record. The script had money and too few schools, because Huangbeiling had 4,000 children without a place and no roadside plot. Letting it build next door gave nine more schools and hardly any more pupils: the game shared children out once, by size and distance, and those a full school turned away never tried another, even beside empty desks.
+
+**Changes.**
+
+| | Before | Now |
+|---|---|---|
+| Someone a full school, clinic or hall turns away | gives up | goes on to one with room within `needs.retry_km`, 8 km (a guess) |
+| Script: a district with no plot for its school | goes without | the nearest district with a plot, if enough children would come |
+| Script: schools under way at once, 1984 to 1986 | 3 | 5 |
+| Script: seats wanted from 1988 | one a child | 1.08 a child, for those to come |
+
+Pupils per 100 registered residents, historical script, seed 1:
+
+| | 1983 | 1984 | 1985 | 1986 | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Record | 16.9 | 19.7 | 21.2 | 21.9 | 22.2 | 21.8 | 22.6 | 21.1 | 21.0 |
+| Before | 11.2 | 10.9 | 11.9 | 13.5 | 14.7 | 16.0 | 17.6 | 16.8 | 16.3 |
+| Now | 11.3 | 13.1 | 16.7 | 18.4 | 19.1 | 19.6 | 19.5 | 19.4 | 19.1 |
+
+Seven of eight seeds now play to the end (seed 5 no longer loses office; 6 still does in December 1984), all with 18.8 to 19.2 pupils in 1991. The average gap over all rows falls from 12.0 to 10.2 on seed 1 and from 12.3 to 10.4 on seed 4. People, output and pay in 1991 stay within 1%. Seeds 1 to 3 pass the 1983 bounds; seed 4 misses the one for residents by a hair (3.492 against 3.49). This line first said all four passed; corrected later the same day.
+
+**Still off.** 1983 is 34% short and 1984 33%. The record opened 16 schools between 1979 and 1983 and the script builds one; its 1983 spending is at the bound. From 1988 nearly every child has a place, and what remains is that the game has fewer children per resident than the record has pupils.
+
+## Town families have more than their pay (2026-12-26)
+
+**What was wrong.** A town family's income was 26% short of the record in 1991. The game's pay (¥414 a month against ¥433) and its earners per person (about 0.53; the 1984 survey gives 0.58) were not far off. Missing was the money beside the pay packet: the game had only rations, ¥19 a month in 1991.
+
+**Change.** From 1985 a town family's whole income is at least 1.22 times its pay, rising evenly to 1.35 in 1990 and staying there (`beside_pay` in `content/slice/prices.yaml`). In the national household survey, that is total income over all the work unit paid: 748.92 ÷ 614.28 in 1985 and 1522.79 ÷ 1127.09 in 1990 (claims in `phase2_household_income.yaml`). Dividing by wages alone gives 1.32 and 1.48; that was tried too, and 1985 to 1988 came out 8 to 20% too high.
+
+**What is inference.** That Shenzhen's families followed the national share. One official article puts wages at 90.8% of registered households' income there in 1985, which would be about 1.1. The record's own income over pay times earners is 1.25 in 1985 and 1.38 in 1991.
+
+Living income, yuan a person a month, historical script, seed 1:
+
+| | 1984 | 1985 | 1986 | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Record | 98 | 148 | 140 | 161 | 199 | 286 | 319 | 350 |
+| Before | 105 | 127 | 133 | 139 | 179 | 207 | 227 | 261 |
+| Now | 105 | 147 | 154 | 165 | 217 | 254 | 281 | 329 |
+
+The average gap over all rows falls on the seven seeds that finish, from 9.8-10.4 to 9.1-9.6; seed 6 still loses office in December 1984, before the change starts. Richer families buy more, so shops and services grow: in 1991 on seed 1 their share of output goes from 49% to 50% (record 47%), industry's from 49% to 48% (52%), and city spending from 107% to 111% of revenue (89%). Nothing before 1985 moves.
+
+**Still off.** 1986 is 10% too high and 1989 and 1990 are 11 to 12% too low: the record jumps 44% in 1989, and pay rose only 11% that year. Seed 4 misses the 1983 bound for residents by a hair (3.492 against 3.49), as it did before this change.
+
+## Tall buildings in central Luohu (2026-12-26)
+
+**What was wrong.** The 1987 city still had 13% less floor than the record, in workplaces. The money was there: at the end of 1987 the organisations wanted 937,000 m² of offices, hotels and warehouses that had no land. Nearly every commercial block had used up the share offices may take. The script drew Luohu's new centre at standard height, although one photograph's caption has more than twenty tall buildings started there around 1981 (`atlas.photo.szlzp.1521`).
+
+**Change.** The historical script draws three commercial blocks for tall buildings in 1984: `luohucore`, `caiwuwei` and the shop side of `hubei`. That gives 1.8 times the floor on the same ground, at 1.6 times the cost of preparing it. The family homes at Yuanling start at turn 28 instead of 26, because the tall blocks cost more to prepare and took 1985's spending to 1.27 times revenue, past the test's 1.25. It is now 1.21, and 1.23 in 1986. No rule and no number in `params` changed, so only the scripted run differs. Which blocks were tall, and how much, is our reading.
+
+Floor area, 1979 = 100, historical script, seed 1:
+
+| | 1983 | 1984 | 1985 | 1986 | 1987 |
+|---|---:|---:|---:|---:|---:|
+| Record | 376 | 565 | 804 | 1,025 | 1,198 |
+| Before | 320 | 469 | 674 | 908 | 1,040 |
+| Now | 320 | 470 | 696 | 970 | 1,101 |
+
+1987 comes to 1,084 to 1,104 on the seven seeds that finish. Seed 6 still loses office in December 1984.
+
+**What got worse.** More floor means more shops and services: in 1991 services make 51% of output (50% before, record 47%) and industry 47% (48%, 52%). Pupils go from 9% to 11% short that year. The average gap over the other rows rises a little on every seed that finishes, 9.1 to 9.6 on seed 1. In 1984 seeds 4, 5 and 7 spend past 1.25 as they did before, by 0.01 more each (at most 1.32).
+
+**Tried and dropped** (seed 1, before Yuanling moved). Development companies preparing office ground themselves, as they do for factories: 1987 floor 1,050 alone, and 1,100 with two tall blocks instead of 1,080, but 1983 gets 4% more people when it is at its bound already. Offices on 75% of a commercial zone instead of 60%: 1,090, but 1991 spending goes to 122% of revenue. Every commercial block tall: 1,080. The three and `southhongling`: 1,120, with a larger average gap.
+
+**Still off.** 8% of the 1987 floor. Part of it is counting: the city's schools, clinics and halls have no floor in the game. At the price of an office they would be about 150,000 m² in 1987, near 3 points of the 8. One 24-hectare commercial block, `hongling`'s shop side, never gets a road.
+
+## Half of the 1991 overspending was the count (2026-12-26)
+
+**What was wrong.** The drift report had the city spending 111% of its revenue in 1991, against 89% in the record. Works paid with land-sale money were in the spending and the sales were not in the revenue. The city's own report on the 1990 budget names no land sales among its revenue ([drift-report](systems/drift-report.md)), so both sides now leave them out. No game number moved.
+
+City spending over revenue, historical script, seed 1:
+
+| | 1987 | 1988 | 1989 | 1990 | 1991 |
+|---|---:|---:|---:|---:|---:|
+| Record | 0.80 | 0.76 | 0.76 | 0.91 | 0.89 |
+| Before | 0.98 | 1.03 | 1.05 | 1.00 | 1.11 |
+| Now | 0.98 | 0.86 | 1.01 | 0.93 | 1.01 |
+
+On seeds 2, 3 and 4, 1991 is now 0.99, 1.05 and 1.01.
+
+**What is left is mostly the bill for bought power,** ¥19.8M of ¥86.5M revenue in 1991. The 1990 report names no such spending. The player's city pays that bill, so it still counts. Without it the game would be 16 points *below* the record in 1990 and 11 in 1991, so the city would have room for more schools and works.
+
+**Tried and dropped** (seed 1). Holding works to 35%, 30% or 25% of revenue instead of 40%: 1991 spending stays at 1.01 to 1.03, with 2 to 6% fewer people and 1990 or 1991 short of pupils. Buying power in smaller steps: 0.98 to 1.00, but up to 5% fewer people in 1989. Bought power a quarter cheaper: 0.94, but no source gives a price.
+
+## Where a clinic stands (2026-12-27)
+
+**What was wrong.** A review picture showed a column of clinics beside Luohu's main road in 1988. A clinic's place inside its area made no difference to whom it served, and the script's spacing gave way once the roads filled up. In January 1988 two clinics or hospitals often stood 100 to 300 m apart.
+
+**Change** ([needs-and-mood](systems/needs-and-mood.md) §7). Schools, clinics and hospitals have a reach along the roads, and the script sites them by it. Clinics move into finished blocks. Three numbers and one rule moved with it, to keep the 1983 to 1985 budget inside its bounds:
+
+- The city's own family flats take 0.75% of the money for projects a month instead of 1.5%. Families who are better served stay, and the city was paying for their flats: 1983 spending went to 1.25 times revenue against a bound of 1.20.
+- The historical script builds two other public buildings at once until turn 29 instead of three. It had started two more libraries in 1985.
+- A planned street that the buildings refuse no longer holds back the widening of other roads. One such street kept Futian Road narrow to 1991 in this run, and Futian's goods never used Huanggang.
+
+Historical script, seed 1:
+
+| 1991 unless said | Record | Before | Now |
+|---|---:|---:|---:|
+| People, 1979 = 100 | 1,678 | 1,693 | 1,769 |
+| Output a person, after the census | ¥13,454 | ¥12,724 | ¥12,364 |
+| Pupils per 100 | 21.0 | 18.7 | 19.2 |
+| Pupils per 100, 1984 | 19.7 | 13.1 | 11.7 |
+| Pay a month | ¥433 | ¥415 | ¥422 |
+| Electricity a person, kWh | 2,046 | 2,274 | 2,167 |
+| Spending over revenue | 89% | 101% | 100% |
+| Floor, 1987 | 1,198 | 1,101 | 1,094 |
+
+**What got worse:** 1984 pupils, because children far from the few schools of those years no longer reach them; people, 5% over the record instead of 1%; output a person after the census, 8% short instead of 5%. Fewer clinics and hospitals stand in January 1988, 16 instead of 19, and they serve 71% of visits instead of 79%.
+
+**Seeds 1 to 4** finish 1987 inside the 1983 bounds, except seed 4's residents, 3.494 against 3.49, which it missed before. In 1984 seed 2 spends 1.26 times revenue (1.23 before).
+
+**Tried and dropped** (seed 1). Other reaches (schools 5, 6 or 10 km, clinics 4 or 5, hospitals 10) leave 1983's spending at 1.25. More flats by the state organisations bring 1983's residents past their bound. Three or four schools at once instead of five holds the budget with fewer places.
+
+## Missing schools and clinics cost families (2026-12-27)
+
+[needs-and-mood](systems/needs-and-mood.md) §19. Families leave, or don't come, when schools and clinics fall short of what their living level makes them expect, and the reviews from the sixth on count it. This also moves the random draws, so every figure moves a little. Historical script, seed 1:
+
+| 1991 unless said | Record | Before | Now |
+|---|---:|---:|---:|
+| People, 1979 = 100 | 1,678 | 1,768 | 1,778 |
+| Output a person, after the census | ¥13,454 | ¥12,419 | ¥13,029 |
+| Pupils per 100 | 21.0 | 19.2 | 19.4 |
+| Spending over revenue | 89% | 100% | 97% |
+| Living income, worker families | ¥350 | ¥339 | ¥385 |
+| Services in output, after the census | 47% | 51% | 54% |
+| Floor, new count, 1988 = 100 | 139 | 165 | 168 |
+
+**What got worse:** services take a larger share of output, and worker families' income is 10% over the record instead of 3% under. **Seeds 1 to 4** all finish 1991.

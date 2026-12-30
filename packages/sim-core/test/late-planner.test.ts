@@ -17,7 +17,7 @@ const sites = (s: GameState, plan: MapPlan) => planWorks(s, tick, params, plan, 
   .filter((a): a is PlayerAction & { type: 'place_structure' } => a.type === 'place_structure');
 
 it('a new school programme counts pending seats and stops once the target is met', () => {
-  const s = city(), plan = planAt(HISTORICAL_PLAN, s.turn);
+  const s = city(), { works_share: _budget, ...plan } = planAt(HISTORICAL_PLAN, s.turn);      // seats, not money, set the number here
   // the saved city has its schools by now: close all but the first, and drop those being built
   s.worksOrders = s.worksOrders.filter((o) => o.placement?.facility !== 'school' || o.stage === 'done');
   const first = s.structures.find((x) => x.facility === 'school')!;
@@ -31,6 +31,16 @@ it('a new school programme counts pending seats and stops once the target is met
   expect(schools({ ...plan, school_plan: { target: 1, parallel: 1, more: { from_turn: s.turn, parallel: 3 } } })).toHaveLength(3);
   for (const a of orders) applyTurnAction(s, a, steps);
   expect(schools(plan)).toHaveLength(0);
+});
+
+it('keeps a quarter\'s orders inside its budget, and pays for the bridge outside it', () => {
+  const s = city(), { works_share: _budget, crossing, ...plan } = planAt(HISTORICAL_PLAN, s.turn);
+  const orders = (p: MapPlan) => planWorks(s, tick, params, p);
+  const few = orders({ ...plan, works_share: 0.1 });
+  expect(few.length).toBeLessThan(orders(plan).length);
+  expect(few.reduce((n, a) => n + (a.type === 'draw_credit' ? a.amount : 0), 0)).toBeLessThanOrEqual(0.1 * s.history.revenue.slice(-12).reduce((n, x) => n + x, 0) / 4);
+  s.fiscal.projects = s.fiscal.projects.filter((x) => x.template !== crossing!.template);
+  expect(orders({ ...plan, crossing: { ...crossing!, from_turn: s.turn }, works_share: 0.1 }).some((a) => a.type === 'commit_project')).toBe(true);
 });
 
 it('puts one lot a quarter up for auction once the plan says so, and only one buyers can pay for', () => {

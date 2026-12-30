@@ -36,6 +36,14 @@ describe('the drift report', () => {
       expect(runValue(id, rec.final, 1, slice.params), id).toBeCloseTo(m.of({ ...year, state: rec.quarterEnds[7]! }, slice.params), 9);
     }
   });
+  it('leaves works paid with bank loans out of spending', () => {
+    const s = rec.final, h = s.history, start = s.scenario.start;
+    const year = (xs: readonly number[]) => xs.slice(0, 12).reduce((n, x) => n + x, 0);
+    const loanPaid = -s.fiscal.ledger.filter((e) => e.type === 'project' && e.account === 'debt' && e.date < start + 12).reduce((n, e) => n + e.amount, 0);
+    expect(loanPaid).toBeGreaterThan(0);
+    expect(runValue('target.budget.spending_over_revenue', s, 0, slice.params))
+      .toBeCloseTo((year(h.obligationsPaid) + year(h.projectSpend) - loanPaid) / year(h.revenue), 9);
+  });
   it('keeps figures a person has checked apart from the rest', () => {
     expect(row('target.prices.food').checked).toBe(true);
     expect(row('target.pay.month').checked).toBe(true);

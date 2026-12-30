@@ -40,25 +40,37 @@ households:                              # needs-and-mood.md §3: the share of e
     skilled_share: 0.4                   # of the families drawn by state posts
     unemployment_push: 0.02              # per month, times the group's unemployment rate
     public_posts: { per_person: 0.06, from_people: 30340 }   # state posts per person present above the 1979 town
-    flats: { response: 0.5, budget_share: 0.02, build_months: 8 }   # of the missing flats, and of the money for projects, a month
+    flats: { response: 0.5, budget_share: 0.0075, build_months: 8 }   # of the missing flats, and of the money for projects, a month
+    estates: { levy: 0.05, wanted: 0.4 }                             # needs-and-mood §18: builders pay 5% on top for the block's own school and clinic. Guesses
     organisations: { growth_month: 0.09, slows_at: 4000, waiting_months: 12, industry_share: 0.6, tax_rate: 0.1, flats_response: 0.5, build_months: 8 }   # state organisations that move in with staff, families and flats
 
 needs:                                   # needs-and-mood.md §5, §6: what each kind judges the city by. Placeholders, not sourced
   weights:
-    villager:             { work: 0.3,  housing: 0.1,  school: 0.25, health: 0.2,  leisure: 0.1,  culture: 0.05 }
-    urban_resident:       { work: 0.25, housing: 0.2,  school: 0.25, health: 0.15, leisure: 0.1,  culture: 0.05 }
-    skilled:              { work: 0.2,  housing: 0.25, school: 0.2,  health: 0.1,  leisure: 0.1,  culture: 0.15 }
-    migrant_factory:      { work: 0.45, housing: 0.3,  school: 0,    health: 0.1,  leisure: 0.15, culture: 0 }
-    migrant_construction: { work: 0.5,  housing: 0.3,  school: 0,    health: 0.1,  leisure: 0.1,  culture: 0 }
-    hk_manager:           { work: 0,    housing: 0,    school: 0,    health: 0,    leisure: 0,    culture: 0 }
+    villager:             { work: 0.25, housing: 0.1,  school: 0.25, health: 0.2,  leisure: 0.1,  culture: 0.05, safety: 0.05 }
+    urban_resident:       { work: 0.2,  housing: 0.2,  school: 0.25, health: 0.15, leisure: 0.1,  culture: 0.05, safety: 0.05 }
+    skilled:              { work: 0.2,  housing: 0.2,  school: 0.2,  health: 0.1,  leisure: 0.1,  culture: 0.15, safety: 0.05 }
+    migrant_factory:      { work: 0.4,  housing: 0.3,  school: 0,    health: 0.1,  leisure: 0.15, culture: 0,    safety: 0.05 }
+    migrant_construction: { work: 0.45, housing: 0.3,  school: 0,    health: 0.1,  leisure: 0.1,  culture: 0,    safety: 0.05 }
+    hk_manager:           { work: 0,    housing: 0,    school: 0,    health: 0,    leisure: 0,    culture: 0,    safety: 0 }
   curve: { half: 0.35, full: 0.85, steepness: 1.4 }          # the score at half and at full cover
-  per_person: { health: 0.3, leisure: 1, culture: 1 }        # clinic visits a month; a place to go
-  start_coverage: { school: 0.9, health: 0.85, leisure: 0.8, culture: 0.6 }   # the town had a middle school and a hospital; their size isn't known
+  per_person: { health: 0.3, leisure: 1, culture: 1, safety: 1 }   # clinic visits a month; a place to go; someone to look after
+  start_coverage: { school: 0.9, health: 0.85, leisure: 0.8, culture: 0.6, safety: 0.35 }   # the town had a middle school and a hospital; their size isn't known
   # the 1979 schools take in more children while some go without. full: 285 pupils a school in 1979, 600 in 1985
   # (phase2.school.sez.{primary,middle}_{pupils,schools}.{1979,1985}). growth_year is a fit: the record gives 13% a year to 1983
+  staffing: { loss: 0.8, gain: 0.5 }     # public-servants.md §7: 10% fewer staff serve 8% fewer people, 10% more serve 5% more. Guesses
   old_schools: { full: 2.1, growth_year: 0.1 }
   leisure: { per_park_cell: 500, per_trader: 5 }           # people a hectare of park, or a trader at work (shop, stall or village street), gives somewhere to go
-  beta_per_km: { school: 0.8, health: 0.4, leisure: 0.5, culture: 0.2 }
+  # public-servants.md §3: the basic police bill (fiscal.police_per_present_month) covers half of what each area asks for. All guesses
+  safety: { basic_cover: 0.5, pressure: { crowding: 0.2, idle: 0.5, illegal: 0.3 } }
+  beta_per_km: { school: 0.8, health: 0.4, leisure: 0.5, culture: 0.2, safety: 0.5 }
+  retry_km: 8                              # people a full place turns away go on to another this near, jams counted. A guess
+  # how far people come to one along the roads: everyone from within best_km, nobody from far_km on, jams counted as extra
+  # kilometres (needs-and-mood §7). Guesses: a game school or clinic stands for one or more of the record's
+  reach:
+    school:   { best_km: 1,   far_km: 8 }
+    clinic:   { best_km: 1.5, far_km: 6 }
+    hospital: { best_km: 4,   far_km: 15 }
+    police_station: { best_km: 2, far_km: 8 }   # how far its officers go
   expected_wage: { villager: 40, urban_resident: 52, skilled: 55, migrant_factory: 50, migrant_construction: 55, hk_manager: 60 }
   fair_rent_share: 0.25
   matters_from: 0.1
@@ -98,6 +110,11 @@ feedback:                                # needs-and-mood.md §17: what people's
     family_exit: 0.05                    # share of such families who leave in a month
     quit: 3                              # such workers quit this many more times as often
     output_loss: 0.4                     # and this share of a factory's output is lost
+  services:                              # needs-and-mood.md §19: families expect better schools and clinics as they get richer. Guesses, fitted to the scripted run
+    expect: { from_level: 8, to_level: 11.5, from: 0.25, to: 0.85 }   # the need score they expect at two living levels
+    school: 0.65                         # how much of it is about schools; the rest is clinics
+    family_exit: 0.05                    # share of families who leave in a month when all of it is missing
+    family_arrival: 1.5                  # how fast it puts off newcomers: all of them once two thirds is missing
 
 migration:
   inland_wage: 45                        # the reference wage migrants compare with
@@ -206,6 +223,7 @@ fiscal:
   county_base_revenue_per_month: 168000  # the town's and county's existing taxes and fees
   county_base_obligations_per_month: 100000   # county administration beyond the per-head baselines
   admin_per_resident_month: 1            # per resident (stayed six months)
+  officials_per_resident: 0.003          # public-servants.md §2: city officials, paid from the line above; its rest runs their offices. A guess
   police_per_present_month: 0.3          # per person present
   sanitation_per_m2_month: 0.01          # per m² of completed floor
   collection_efficiency: 0.9
@@ -311,14 +329,25 @@ works:                                   # R2 municipal works orders (buildings-
   facilities:
     # project.school: 20 × 8. Places: the zone's 49,180 pupils over its 82 primary and middle schools in 1985
     # (phase2.school.sez.{primary,middle}_{pupils,schools}.1985). Price, staff and service are placeholders
-    school: { units: 160, yuan: 300000, capacity: 600, staff: 12, service_per_place_month: 0.5 }
+    # grow (needs-and-mood §7): on its own plot, to three times its first size, a step at a time, for 80% of the price. Guesses
+    school: { units: 160, yuan: 300000, capacity: 600, staff: 12, service_per_place_month: 0.5, grow: { to: 3, cost: 0.8 } }
     # needs-and-mood §7. Placeholders, not sourced. Capacity is a month's visits for health, people for the rest
-    clinic: { units: 80, yuan: 120000, capacity: 2500, staff: 10, service_per_place_month: 0.1 }
+    clinic: { units: 80, yuan: 120000, capacity: 2500, staff: 10, service_per_place_month: 0.1, hosted: true, grow: { to: 3, cost: 0.8 } }   # hosted: a block of homes or shops takes it in
     hospital: { units: 720, yuan: 1000000, capacity: 12000, staff: 100, service_per_place_month: 0.15 }
     park: { units: 40, yuan: 60000, capacity: 2500, staff: 3, service_per_place_month: 0.05 }
     library: { units: 120, yuan: 400000, capacity: 8000, staff: 12, service_per_place_month: 0.1 }
     cultural_centre: { units: 480, yuan: 2500000, capacity: 30000, staff: 60, service_per_place_month: 0.1 }
+    # public-servants.md §3, on top of the basic bill. Guesses. Capacity: people its officers look after, beyond the basic
+    # police's half; one station to a large district, not one to a street
+    police_station: { units: 200, yuan: 400000, capacity: 50000, staff: 40, service_per_place_month: 0.04, hosted: true }
 
+
+# bureaus.md: how the education, health and police bureaus order by themselves. Design choices, not history
+bureaus:
+  cover: 0.9                             # a district below this share of what it asks for gets another building
+  wanted: 0.4                            # and only where a new one would fill this share of its places
+  income_share: 0.12                     # what all bureaus together may order in twelve months, of the last year's income
+  at_once: 3                             # under way at once, each bureau, the player's own included
 
 # R8d (phase1-slice §5.12): freight through the gateways (content/slice/gateways.yaml). Placeholders (design_note): no
 # number here is a historical volume. Exports are tonnes per yuan of a firm's exports; inputs come from Hong Kong at
@@ -353,7 +382,7 @@ traffic:                                 # traffic-and-logistics.md §8. Placeho
   days_month: 26
   hours_day: { peak: 3, off_peak: 11 }
   peak_share: { work: 0.85, school: 0.9, goods: 0.2, leisure: 0.2 }       # the rest travels off peak
-  trips_month: { school: 26, health: 1, leisure: 4, culture: 1 }          # round trips for each person served
+  trips_month: { school: 26, health: 1, leisure: 4, culture: 1, safety: 0 }          # round trips for each person served
   work_decay_per_km: 0.3                 # within a pair of areas, people live nearer their own work
   passes: 5
   delay: { alpha: 0.25, beta: 4, vc_max: 3 }

@@ -8,12 +8,13 @@ import { busPrice, cityPrices, isPowerStation, saleCells, splittable,
   facilityGain, isFormable, landCoverAt, parkCells, netLand, roadClasses, spatialViews, zoneFrontage, MAX_BUS_STOPS,
   type BusLine, type WorksPreview,
   type CellRuns, type GameState, type HousingFor, type Intensity, type WorksPace, type LandUse, type PlayerAction, type RoadClass, type Precedent, type WorksEstimate,
-  holderOf,
+  holderOf, type FacilityType, type ServiceReach,
 } from '@sz/sim-core';
 import { dequeue, enqueue, type Session } from './controller.js';
 import { cityContent } from './change-block.js';
 import { attachFor, previewOrders, queueEstimate, removalImpact, roadChoices, type Placement, type RemovalImpact } from './placement.js';
 export { attachFor } from './placement.js';
+import { knownWays, takenIn } from './facility-reach.js';
 import * as S from './strings.js';
 import type { L } from './strings.js';
 import { makesZone, actionLabel, clipZone, facilityCapacity, facilityMonthly, formatValidationError, num, previewZone, projectCost, queuedZoneIds, roadStarts, villageProjectM2 } from './views.js';
@@ -30,6 +31,7 @@ export interface ToolOptions {
   roadClass?: RoadClass;    // R8d: absent = street
   intensity?: Intensity;    // R8b: absent = standard
   housing?: HousingFor;     // needs-and-mood §4: residential zones; absent = workers
+  noServices?: true;         // needs-and-mood §18: family blocks bring their own school and clinic unless this is set
   shape?: { zone: number; mode: 'add' | 'trim' };   // zoning-and-redevelopment §4.4: the block being reshaped
   change?: { zone: number; use?: LandUse; housing?: HousingFor; part?: CellRuns };   // zoning-and-redevelopment §4.3: the block, its new use, and the part marked (absent: all of it; empty: none marked yet)
   sell?: { zone: number; size?: number; part?: CellRuns };   // §3.4 there: the block, and how many hectares the panel picks (absent: 1) or the lot marked by hand
@@ -54,7 +56,7 @@ export interface GesturePreview {
   /** R13 B3: a zone's pre-flight counts: cells zoned, formable, excluded by terrain, and with road access. */
   zone?: { total: number; formable: number; excluded: number; roadAccess: number };
   /** R13 B3: a structure's capacity, road attachment and build months before the click. */
-  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number; people?: number; monthly?: number };   // facilities: who gains, and the running cost
+  structure?: { capacity: L; attach: readonly [number, number]; attached: boolean; months: number; people?: number; monthly?: number; reach?: ServiceReach; hosted?: true; grows?: true };   // facilities: who gains, and the running cost
 }
 export type Plan =
   | { kind: 'none' }
@@ -397,7 +399,7 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
       if (holder) return heldBy(x, holder.id);
       return zonePlan(x, o, { type: 'create_zone', use: o.use, runs,
         ...(o.use !== 'park' && o.intensity && o.intensity !== 'standard' ? { intensity: o.intensity } : {}),
-        ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const } : {}) });
+        ...(o.use === 'residential' && o.housing === 'family' ? { housing: 'family' as const, ...(o.noServices || !x.slice.params.households?.families?.estates ? {} : { services: true }) } : {}) });
     }
     case 'road': {
       const path = g.path?.map(([cx, cy]): [number, number] => [cx, cy]) ?? roadWaypoints(g.from, g.to);
@@ -437,8 +439,13 @@ function planGestureAt(x: Session, o: ToolOptions, g: PlanningGesture): Plan {
             months: plan.preview.months, ...(fuelMonthly !== undefined ? { monthly: fuelMonthly } : {}) };
           const area = playableAreaOf(s, idx(s, g.to));
           if (g.tool === 'facility' && area !== undefined) {
-            const gain = facilityGain(s, x.slice.params, o.facility, area, x.slice.tick.network);
-            Object.assign(plan.preview.structure, { monthly: facilityMonthly(s, x.slice, o.facility), ...(gain ? { people: gain.people } : {}) });
+            const known = knownWays(x), gain = facilityGain(s, x.slice.params, o.facility, area, x.slice.tick.network, idx(s, g.to), o.facility === 'school' ? known.school : known.leisure, known.ways);
+            const R = x.slice.params.needs?.reach?.[o.facility as FacilityType];
+            if (R) plan.preview.structure.reach = R;
+            if (takenIn(x, o.facility, idx(s, g.to))) plan.preview.structure.hosted = true;
+            const grows = s.structures.some((q) => q.cell === idx(s, g.to) && q.facility === o.facility);
+            if (grows) plan.preview.structure.grows = true;
+            Object.assign(plan.preview.structure, { monthly: facilityMonthly(s, x.slice, o.facility, grows), ...(gain ? { people: gain.people } : {}) });
           }
         }
       }

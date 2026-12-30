@@ -182,6 +182,7 @@ export function resolveTheme(pref: ThemePreference, chapterTheme: ThemeId): Them
 
 ### Settings modal (shared between Main Menu & Game Menu)
 - **Interface Theme**: full-width `Follow the Era (Default)` button (displaying the 5-era progression swatches) above a 5-column row of **miniature UI preview cards** (each rendering a tiny top bar, paper surface, rail/chips block, and circular seal icon—never raw color stripes).
+- **View** offers Auto / Day / Overcast / Rain / Evening (自动 / 白天 / 阴天 / 雨天 / 傍晚) for the 3D picture only. Day is the default and the fallback for unavailable or invalid preferences. [Auto](campaign-b3a-weather.md#one-choice-in-settings) follows the turn only when selected. Store the chosen mode in `sz.slice-ui.time-of-day`.
 - **Historical Slogans**: `Show` / `Hide` segmented toggle.
 - **Advisor Guidance**: `Full guidance` / `Brief notes` segmented toggle.
 - **Language**: `简体中文` / `English` segmented toggle.
@@ -245,6 +246,7 @@ Built as specified, with these differences.
 | The 1992 entry shows the city the scripted player has in January 1992 | the chapter can't be started yet, so the save is only looked at |
 | `ChapterMenuMeta` is `ChapterMenu`, with the row, heading, era, button and place lines beside `context` and `scope`; an upcoming chapter names the `backdrop` it borrows | every line on the page is content, in both languages |
 | Browser saves are stored gzipped (`saves.ts`) | a 1988 city is a 4 MB save and a page gets about 5 MB: saving and autosave were refused from about 1987. Save text, exported files and save versions are unchanged, and older slots still load |
+| The game asks for a file copy: after two turns, then a year after each export or "Later" (`saves.ts` `FileCopy`, kept in the save). Load and the Game menu say that saves stay in this browser, and the Game menu shows the last file copy | browser saves go when the browser's data is cleared, and players who only pressed Save would not know |
 | Starting the third chapter from the menu shows its opening page | a loaded save does not count as a new chapter, so it was never seen |
 | The 100 m comparison city hides the turn, budget, seal and slogan | it is for looking at |
 | The 2025 view is now the whole city from Luohu to Shekou, with no engine figures; [city-2025](city-2025.md) replaces what this page says about the Core Basin 3D explorer | the user's choice, 2026-12-26 |

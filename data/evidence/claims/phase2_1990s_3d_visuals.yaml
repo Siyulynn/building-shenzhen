@@ -1,0 +1,172 @@
+# 1990s Shenzhen landmark dates, dimensions and streetscape evidence for the Phase 2 3D visual atlas. None is verified by a person.
+
+- id: "phase2.landmark.dongmen_1990s.origin"
+  source: "phase2_wikipedia_dongmen_1990s"
+  locator: "Lead / 序言"
+  quote: "始建于1990年代初。"
+  summary: "Dongmen commercial pedestrian district began its modern redevelopment in the early 1990s, covering about 180,000 m2 between Shennan East, Lixin, Xinyuan, and Dongmen Middle roads."
+  geography: "Dongmen, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.dongmen_1990s.mcdonalds_layout"
+  source: "phase2_wikipedia_dongmen_1990s"
+  locator: "商舖"
+  quote: "開業當天曾出現購餐隊伍由二樓延伸到一樓的場景。"
+  summary: "Mainland China's first McDonald's opened in Dongmen on 8 October 1990; opening-day queues ran from the second floor down to the ground floor. Corroborates atlas.shenzhenxu.first_mcdonalds_1990."
+  date: { value: "1990-10-08", precision: day }
+  geography: "Dongmen, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.luohu_commercial_city.opened"
+  source: "phase2_wikipedia_luohu_commercial_city"
+  locator: "商場歷史"
+  quote: "商場建築工程於1993年8月平頂，並且在1994年初落成。"
+  summary: "Luohu Commercial City topped out in August 1993, was completed in early 1994, and opened in March 1994 adjacent to Shenzhen Railway Station."
+  date: { value: "1994-03", precision: month }
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.luohu_commercial_city.specs"
+  source: "phase2_wikipedia_luohu_commercial_city"
+  locator: "設計"
+  quote: "因此羅湖商業城高度受到限制，只有34米高。"
+  summary: "Luohu Commercial City is capped at 34 m high (6-7 storeys, 75,777 m2 floor area on a 10,932 m2 site) with hidden-frame glass curtain walls (隱框玻璃)."
+  value_raw: "34米"
+  value: 34
+  unit: "m"
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.shun_hing_square.completed"
+  source: "phase2_wikipedia_shun_hing_square"
+  locator: "Lead / 序言"
+  quote: "大廈从1993年开始兴建，于1996年完工。"
+  summary: "Shun Hing Square (Diwang Building) at 5002 Shennan East Road began construction in 1993 and was completed in 1996, then Asia's tallest building."
+  date: { value: "1996", precision: year }
+  geography: "Caiwuwei, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.shun_hing_square.specs"
+  source: "phase2_wikipedia_shun_hing_square"
+  locator: "Lead / 序言"
+  quote: "大廈高69层，總高度383.95米，實高324.8米"
+  summary: "Shun Hing Square has 69 floors, 383.95 m total height (324.8 m roof), a 1:9 width-to-height postmodern glass-and-concrete silhouette, 273,400 m2 floor area, and a 33-storey residential annex."
+  value_raw: "383.95米"
+  value: 383.95
+  unit: "m"
+  geography: "Caiwuwei, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.shenzhen_book_city.opened"
+  source: "phase2_wikipedia_shenzhen_book_city"
+  locator: "旗下書城"
+  quote: "1996年开业，為最早開業的深圳書城。"
+  summary: "Shenzhen Book City (Luohu City) opened in 1996 inside Jinshan Building (金山大廈) at 5033 Shennan East Road."
+  date: { value: "1996", precision: year }
+  geography: "Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.seg_plaza.completed"
+  source: "phase2_wikipedia_seg_plaza"
+  locator: "历史"
+  quote: "赛格广场於1996年1月動工興建，1999年9月完工，2000年全面落成。"
+  summary: "SEG Plaza at 1002 Huaqiang North Road broke ground in January 1996, finished main construction in September 1999, and opened in January 2000."
+  date: { value: "1999-09", precision: month }
+  geography: "Huaqiangbei, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.seg_plaza.specs"
+  source: "phase2_wikipedia_seg_plaza"
+  locator: "Lead / 序言 & 設計"
+  quote: "大樓高71層，總高度曾达到355.8米"
+  summary: "SEG Plaza has 71 floors above ground (4 below), 164,300 m2 floor area, a 43.2x43.2 m chamfered octagonal tower plan, and stood 355.8 m tall with its 1999 masts (291.6 m after mast removal in Sept 2021)."
+  value_raw: "355.8米"
+  value: 355.8
+  unit: "m"
+  geography: "Huaqiangbei, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.sz_press_tower.specs"
+  source: "phase2_wikipedia_sz_press_tower"
+  locator: "Lead / 序言"
+  quote: "大楼于1998年竣工，内部47层，地下3层"
+  summary: "Shenzhen Special Zone Press Tower at 6008 Shennan Boulevard was completed in 1998, standing 262 m tall (187 m roof) with 47 floors above ground and 3 below in postmodern style."
+  value_raw: "262米"
+  value: 262
+  unit: "m"
+  date: { value: "1998", precision: year }
+  geography: "Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.landmark.wuzhou_guest_house.completed"
+  source: "phase2_wikipedia_wuzhou_guest_house"
+  locator: "历史"
+  quote: "并在1996年10月29日完成主体工程封顶,1997年5月8日竣工验收。"
+  summary: "Wuzhou Guest House at 6001 Shennan Boulevard began construction in March 1996, topped out 29 October 1996, and passed completion inspection on 8 May 1997; it consists of Buildings A and B with a 13 m-high main hall."
+  date: { value: "1997-05-08", precision: day }
+  geography: "Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.streetscape.shennan_road.1990s_median"
+  source: "phase2_wikipedia_shennan_road"
+  locator: "历史 -> 深圳建市之后"
+  quote: "包括两侧绿化带各30米，及中央绿化带16米。"
+  summary: "West Shennan Boulevard was planned at 140 m width (30 m green belts on each side and a 16 m central green median); after the 1997 renovation Shennan Road reached 28 km long and up to 130 m wide."
+  value_raw: "140米"
+  value: 140
+  unit: "m"
+  date: { value: "1997", precision: year }
+  geography: "Luohu & Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.streetscape.huaqiangbei.1990s_shift"
+  source: "phase2_wikipedia_huaqiangbei"
+  locator: "建设历史 -> 综合型商业街区"
+  quote: "1994年，以万佳百货入驻华强北为标志，华强北真正衍变成了城市商圈。"
+  summary: "Huaqiangbei shifted from the 1982 Shangbu Industrial Zone via the 1988 SEG Electronics Market into an urban commercial district by 1994 (Wanjia Department Store), followed by Huaqiang Electronics Market (1998) and a 1998-1999 streetscape renovation completed in October 1999."
+  date: { value: "1994", precision: year }
+  geography: "Huaqiangbei, Futian, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.photo.1996.dongmen_laojie_rooftops"
+  source: "phase2_commons_1996_laojie_photo"
+  locator: "Whole frame & camera date stamp '96 10 8"
+  quote: "1996年 深圳老街附近"
+  summary: "Dated 8 October 1996 elevated view over Dongmen/Old Street (22°32'59.5\"N, 114°06'45.68\"E) shows 3-4F white-tiled flat-roof blocks alongside 2-4F dark-gray pitched tiled eaves, an octagonal traditional pavilion, yellow/red commercial signboards, dense 3-7F beige/gray concrete blocks, teal-green glass curtain-wall towers, and skyscrapers under construction with green netting and orange cranes."
+  date: { value: "1996-10-08", precision: day }
+  geography: "Dongmen / Laojie, Luohu, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.photo.1996.shangbu_middle_road"
+  source: "phase2_commons_1996_shangbu_photo"
+  locator: "Whole frame & on-photo caption"
+  quote: "深圳市上步中路 1996年1月8日"
+  summary: "Dated 8 January 1996 view along Shangbu Middle Road (22°32'50.94\"N, 114°05'26.44\"E) shows a 15-18F white-tiled twin-slab tower on a 3-4F dark-red/maroon tiled podium, a 4F gray granite institutional building, dense street trees, parked microbuses and sedans, and Shun Hing Square (Diwang) twin spires rising in the background beside construction cranes."
+  date: { value: "1996-01-08", precision: day }
+  geography: "Shangbu Middle Road, Futian/Luohu border, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"
+
+- id: "phase2.photo.1998.futian_cbd_from_lianhuashan"
+  source: "phase2_commons_1998_futian_cbd_photo"
+  locator: "Whole frame & Summary description"
+  quote: "1998年春节莲花山顶 Shenzhen 1998"
+  summary: "1998 Spring Festival panorama from Lianhua Hill (22°33'15.98\"N, 114°03'15.58\"E) shows the future Futian Central District still largely a vast flat expanse of bare reddish-brown graded earth criss-crossed by newly paved multi-lane boulevards and concrete medians, with skyline towers clustered far to the east and isolated glass/concrete blocks to the west."
+  date: { value: "1998-01", precision: month }
+  geography: "Lianhua Hill looking south over Futian CBD, Shenzhen"
+  status: "sourced"
+  extracted_by: "ai:browser-deepseek-intake"

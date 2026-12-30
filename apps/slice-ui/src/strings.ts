@@ -115,6 +115,7 @@ export const INDICATOR: Readonly<Record<string, L>> = {
   order_check: l('违建比例（可见）', 'Illegal floor share (visible)'),
   recurring_coverage: l('收入覆盖到期支出（含还贷）', 'Revenue covers bills (incl. loans)'),
   city_mood: l('市民满意度', 'Civic mood'),
+  services_met: l('学校和诊所达到家庭期望', 'Schools and clinics, against what families expect'),
 };
 /** R20: the reasons an annual review can be vetoed, in the player's language. */
 export const VETO_REASON: Readonly<Record<string, L>> = {
@@ -131,7 +132,11 @@ export const GDP_SECTOR: Readonly<Record<string, L>> = {
 export const MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = {
   low: l('低落', 'low'), mid: l('一般', 'fair'), high: l('稳定', 'steady'),
 };
-/** needs-and-mood §6, §8: a group's mood in one word, and the six needs. */
+/** bureaus.md: the three bureaus that may build by themselves, and what each builds. */
+export const BUREAU: Readonly<Record<string, L>> = { education: l('教育局', 'Education Bureau'), health: l('卫生局', 'Health Bureau'), police: l('公安局', 'Public Security Bureau') };
+export const BUREAU_SHORT: Readonly<Record<string, L>> = { education: l('名学生没有学位', 'pupils without a place'), health: l('人看不上病', 'people without a clinic'),
+  police: l('人没有派出所照看', 'people no police station covers') };
+/** needs-and-mood §6, §8: a group's mood in one word, and the needs. */
 export const PEOPLE_MOOD: Readonly<Record<'low' | 'mid' | 'high', L>> = { low: l('不满', 'Unhappy'), mid: l('凑合', 'Getting by'), high: l('满意', 'Content') };
 /** needs-and-mood §14: what the living scale's bands are called, by the level each starts at. */
 export const LIVING: readonly { from: number; word: L }[] = [
@@ -139,7 +144,7 @@ export const LIVING: readonly { from: number; word: L }[] = [
   { from: 13, word: l('小康', 'Well-off') }, { from: 17, word: l('殷实', 'Prosperous') }, { from: 21, word: l('富裕', 'Rich') }, { from: 25, word: l('豪富', 'Very rich') }];
 export const NEED: Readonly<Record<string, L>> = {
   work: l('工作', 'Work'), housing: l('住房', 'Housing'), school: l('上学', 'Schools'), health: l('看病', 'Health care'),
-  leisure: l('休闲', 'Leisure'), culture: l('文化', 'Culture'),
+  leisure: l('休闲', 'Leisure'), culture: l('文化', 'Culture'), safety: l('治安', 'Safety'),
 };
 export const ROLE: Readonly<Record<string, L>> = { secretary: l('书记', 'Secretary'), mayor: l('市长', 'Mayor') };
 export const TRAIT: Readonly<Record<string, L>> = { deal_maker: l('善于谈判', 'Deal-maker'), cautious: l('谨慎', 'Cautious') };
@@ -183,16 +188,16 @@ export const STRUCTURE: Readonly<Record<string, L>> = {
   power_substation: l('变电站', 'Substation'), power_station: l('电厂', 'Power station'), gas_turbine: l('燃气轮机电厂', 'Gas-turbine plant'),
 };
 export const FACILITY: Readonly<Record<string, L>> = { school: l('学校', 'School'), clinic: l('诊所', 'Clinic'), hospital: l('医院', 'Hospital'),
-  park: l('小公园', 'Small park'), library: l('图书馆', 'Library'), cultural_centre: l('文化中心', 'Cultural centre') };
+  park: l('小公园', 'Small park'), library: l('图书馆', 'Library'), cultural_centre: l('文化中心', 'Cultural centre'), police_station: l('派出所', 'Police station') };
 /** needs-and-mood §7: what a facility's capacity counts. */
 export const FACILITY_UNIT: Readonly<Record<string, L>> = { school: l('个学位', 'places'), clinic: l('人次/月', 'visits a month'), hospital: l('人次/月', 'visits a month'),
-  park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people') };
+  park: l('人', 'people'), library: l('人', 'people'), cultural_centre: l('人', 'people'), police_station: l('人', 'people') };
 /** needs-and-mood §4: who a residential zone is for. */
 export const HOUSING_FOR: Readonly<Record<string, L>> = { workers: l('工人宿舍', 'Worker dormitories'), family: l('家庭住宅', 'Family flats') };
 /** semi-independent-zones.md §7: land inside the city that somebody else runs. */
 export const NEIGHBOUR = {
   who: l('这片地自己建设、自己管理，对上面负责，不归市里规划。你能在里面修路，别的都动不了。', 'It plans and builds for itself and answers to the central authorities, not to the city. You can build roads inside, and nothing else.'),
-  heldBy: l('自主建设：', 'Runs itself:'), refused: l('自己管这块地，市里只能在里面修路', 'runs this land. The city can only build roads here'),
+  heldBy: l('自主建设：', 'Runs itself:'), refused: l('自己管这块地，市里只能在里面修路。', 'runs this land. The city can only build roads here.'),
   plan: l('它的打算', 'Its plan'), empty: l('空着，还没有安排', 'Open ground, nothing planned'),
   planning: l('还在画规划，没有动工。', 'Still drawing its plan. Nothing has started.'), preparing: l('规划定了，动工时间', 'The plan is settled. Building starts in'),
   built: l('已建成', 'So far'), ground: l('自己平整了', 'Prepared by itself'), firms: l('家企业', 'firms'), staff: l('名职工', 'workers'),
@@ -214,6 +219,25 @@ export const FLOOR_USE: Readonly<Record<string, L>> = {
   residential_rental: l('出租房', 'Rented rooms'), workshop: l('作坊', 'Workshops'), office: l('写字楼、宾馆和仓库', 'Offices, hotels, warehouses'),
   warehouse: l('仓库', 'Warehouses'), vacant: l('空楼', 'Empty floors'),
 };
+/** public-servants.md §7: the staff of public buildings. */
+export const STAFFING = {
+  title: l('公共设施的人手', 'Staff in public buildings'), share: l('全市人手（平时为100%）', 'Staff, whole city (usual: 100%)'),
+  serves: l('能服务', 'They serve'), pay: l('每月工资', 'Pay a month'), saves: l('省下', 'saves'), costs: l('多花', 'costs'),
+  hint: l('管你建的学校、诊所、医院、派出所、公园和文化设施。减一成人手，约少服务8%的人；加一成，只多服务5%。下个月起生效。',
+    'For the schools, clinics, hospitals, stations, parks and culture you built. A tenth fewer staff serve about 8% fewer people; a tenth more serve only 5% more. It starts next month.'),
+} as const;
+/** needs-and-mood §18: a family block that brings its own school and clinic. */
+export const ESTATE = {
+  title: l('学校和诊所', 'School and clinic'), bring: l('自带学校和诊所', 'Comes with its own school and clinic'),
+  hint: l('谁来盖楼，谁就多付5%，存进这块地的配套款。留一块地建学校；诊所开在建好的楼里。教师、医护和日常费用仍由市里出。',
+    'Whoever builds the flats pays 5% extra into this block’s fund. One plot is kept for a school; the clinic opens in a finished building. The city still pays the staff and running costs.'),
+  start: l('自带学校和诊所', 'Bring its own school and clinic'), stop: l('不再收配套款', 'Stop collecting for its school and clinic'),
+  off: l('这块地不收配套款，学校和诊所由市里建。', 'Builders here pay nothing towards them. The city builds its schools and clinics.'),
+  waits: l('等第一批住宅开工', 'Waiting for the first flats to start'),
+  pupils: l('名学生', 'pupils'), visits: l('人次/月', 'visits a month'), building: l('在建', 'being built'),
+  fund: l('配套款', 'Fund'), plot: l('已留学校用地', 'plot kept for a school'), paidBy: l('盖楼单位已付', 'Paid by the block’s builders:'),
+} as const;
+
 export const BLOCK = {
   hectares: l('公顷', 'hectares'), plan: l('规划', 'Plan'), density: l('密度', 'density'), onSite: l('现状', 'On site'), room: l('余量', 'Room'),
   nothing: l('还没有楼房', 'Nothing built yet'), building: l('在建', 'being built'), left: l('还能建', 'left to build'),
@@ -450,7 +474,7 @@ export const OVERLAYS: Readonly<Record<string, L>> = {
   areas: l('片区', 'Areas'), land_use: l('用地规划', 'Land use'), plan_1984: l('1984年规划', '1984 plan'), ground_1987: l('1987年实景', '1987 photo'), illegal: l('违建比例', 'Illegal floor share'),
   occupancy: l('出租屋拥挤度', 'Rental crowding'), service_gap: l('公共服务缺口', 'Service gap'),
   mood: l('居民心情', 'Mood'), gap_school: l('缺口：上学', 'Gap: schools'), gap_health: l('缺口：看病', 'Gap: health care'),
-  gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'),
+  gap_leisure: l('缺口：休闲', 'Gap: leisure'), gap_culture: l('缺口：文化', 'Gap: culture'), gap_safety: l('缺口：治安', 'Gap: safety'),
   buildable: l('可建设用地与已平整土地', 'Buildable and formed land'), land_cover: l('1979年土地覆盖', 'Land cover, 1979'),
   stages: l('工程阶段', 'Works stages'), network: l('路网与临路深度', 'Road network and frontage'),
   traffic: l('早晚高峰路况', 'Rush-hour traffic'),
@@ -518,6 +542,10 @@ export const T = {
   pops: l('人口', 'People'), size: l('常住', 'Usual residents'), present: l('在地', 'Present'),
   beds: l('床位与住户', 'Beds and occupants'), localBeds: l('自住', 'Own homes'), rentalBeds: l('出租', 'Rental'),
   crowding: l('拥挤度', 'Crowding'), rent: l('租金', 'Rent'),
+  statePostsTitle: l('国营岗位由谁发工资', 'Who pays for the state jobs'),
+  postsOfficials: l('市政府机关（市财政）', 'City officials (the city)'), postsServices: l('学校、医院等公共服务（市财政）', 'Schools, clinics and other services (the city)'),
+  postsOrganisations: l('迁入的国营单位（自付）', 'State organisations that moved in (themselves)'), postsOther: l('国营商店、银行、邮电等（自付）', 'State shops, banks, post and the like (themselves)'),
+  statePostsHint: l('机关干部随常住人口增加，工资和办公费已包含在“基本支出”中。', 'Officials grow with settled residents. Baseline spending already covers their pay and offices.'),
   jobs: l('岗位（已填/总数）', 'Jobs (filled / posted)'), utilities: l('富余容量', 'Spare capacity'),
   power: l('电力（千瓦）', 'Power (kW)'), water: l('供水（吨/日）', 'Water (m³/day)'),
   powerPool: l('全市电力（千瓦）', 'City power pool (kW)'), powerLocal: l('本地电源', 'Local plant'),
@@ -552,8 +580,11 @@ export const T = {
   facilities: l('公共设施', 'Facilities'), schoolPlaces: l('新增学位（不含1979年已有学校）', 'School places added since 1979'), clinicVisits: l('新增门诊（人次/月）', 'Clinic visits added a month'),
   leisurePlaces: l('新增公园可容人数', 'People new parks have room for'), culturePlaces: l('新增文化设施可容人数', 'People new cultural buildings have room for'),
   monthlyCost: l('每月运行费', 'Running cost a month'), peopleGain: l('新增受益人数', 'People who gain'),
+  reachBest: l('都愿意来的路程', 'Everyone comes from within'), reachFar: l('没人来的路程', 'Nobody comes from beyond'),
+  reachHint: l('蓝色标出人们会来的道路，颜色越深来得越多。堵车的路算得更远。', 'Blue marks the roads people would come along: the darker, the readier. A jammed road counts as longer.'),
+  hostedHere: l('设在这栋楼的底层，不占地', 'On the ground floor of this block. It takes no land'),
   noGain: l('这一带的需求已经满足，建了也没人受益', 'This need is already met around here: nobody would gain'),
-  policePosts: l('派出所', 'Police posts'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
+  policePosts: l('新增派出所可照看人数', 'People new police stations look after'), illegalShare: l('违建比例', 'Illegal floor share'), roadKm: l('道路（公里）', 'Roads (km)'),
   firms: l('企业', 'Firms'), pickArea: l('点击地图上的片区', 'Click an area on the map'),
   rapport: l('默契', 'Rapport'), standing: l('省里的信任', "Province's trust"), disciplineRisk: l('纪律风险', 'Discipline risk'),
   shortcuts: l('记录在案的捷径', 'Shortcuts on record'), falls: l('撤换', 'Replacements'),
@@ -663,7 +694,8 @@ export const T = {
   toMap: l('回到地图', 'To the map'), servicedCells: l('格土地平整完成', 'cells formed'), roadCells: l('格道路', 'road cells'),
   sourcesPlaced: l('个水电源', 'sources'), facilitiesPlaced: l('个公共设施', 'facilities'), ordersDone: l('项工程完工', 'works done'),
   firmsOpened: l('家企业开业', 'firms opened'), cellsHeld: l('格', 'cells'),
-  cost: l('费用', 'Cost'), crewPerMonth: l('每月施工', 'Crew a month'), months: l('满负荷月数', 'Months at full pace'),
+  cost: l('费用', 'Cost'), previewTotal: l('合计费用', 'Total cost'), crewPerMonth: l('每月施工', 'Crew a month'), months: l('满负荷月数', 'Months at full pace'),
+  unconnectedWarn: l('未接通道路：建成后需接路才能启用。', 'No road attached: will wait for a road before operating.'),
   bridges: l('座桥', 'bridges'), units: l('工作量', 'Work units'), landCover: l('土地覆盖', 'Land cover'), refused: l('不能这样建', 'Cannot build this'),
   nothingToService: l('没有可以平整的格', 'No cells to form'),
   startedWork: l('已开工的工程不能撤销', 'Started work cannot be erased'),
@@ -907,6 +939,9 @@ export const T = {
   movesTitle: l('上月搬家和离开', 'Moved or left last month'), movesHere: l('本区', 'Here'), movesCity: l('全市', 'City'),
   movedIn: l('从别的区搬来', 'Moved in from another area'), movedOut: l('搬去别的区', 'Moved to another area'),
   leftNoRoom: l('住得太挤，离开深圳', 'Left the city: too crowded'), leftNoWork: l('没有工作，离开深圳', 'Left the city: no work'),
+  leftServices: l('上学看病太难，离开深圳', 'Left the city: too few school and clinic places'),
+  servicesMet: l('全市家庭期望的学校和诊所，已达到', 'Of the schools and clinics the city’s families expect, they get'),
+  servicesMetHint: l('生活越好，期望越高。达不到时，每月有家庭离开，新来的家庭也少；从1984年起，年度考核也看这一项。', 'The better they live, the more they expect. When they get less, families leave each month and fewer come. From the 1984 review on, the province marks you on it too.'),
   leftUnhappy: l('过得不满意，离开深圳', 'Left the city: unhappy'),
   trafficTitle: l('上月交通', 'Traffic last month'), trafficPeak: l('高峰', 'Rush hour'), trafficOff: l('其余时段', 'Rest of day'),
   trafficFull: l('占用通行能力', 'Capacity used'), trafficCrossing: l('路口占用', 'Crossing used'),
@@ -933,7 +968,7 @@ export const T = {
   budgetHome: l('寄回家', 'Sent home'), budgetOther: l('其他开销', 'Other spending'), budgetSaved: l('存下', 'Saved'), budgetDrawn: l('动用存款', 'From savings'),
   budgetHungry: l('缺的口粮', 'Food they can’t afford'), budgetUnpaid: l('付不起的房租', 'Rent they can’t pay'),
   needsTitle: l('心情与最缺的', 'Mood, and what is missing most'), cityMood: l('全市', 'Whole city'), notJudged: l('第一个月后才有结果', 'Known after the first month'),
-  needsHint: l('心情低落时，家属会离开，来的人变少，工厂也会减产。用“公共设施”工具建学校、诊所、医院、公园和文化设施；商铺和村里的摊贩也能满足休闲需要。', 'When mood is low, families leave, fewer come, and factories make less. Build schools, clinics, hospitals, parks and cultural buildings with the Facilities tool. Shops and village stalls cover leisure too.'),
+  needsHint: l('心情低落时，家属会离开，来的人变少，工厂也会减产。用“公共设施”工具建学校、诊所、医院、公园、文化设施和派出所；市里一直出钱的基本警力只能照看一半的人；商铺和村里的摊贩也能满足休闲需要。', 'When mood is low, families leave, fewer come, and factories make less. Build schools, clinics, hospitals, parks, cultural buildings and police stations with the Facilities tool. The basic police the city always pays for look after only half of the people. Shops and village stalls cover leisure too.'),
   // run-comparison.md: the History drawer
   cmpYou: l('本局', 'You'), cmpNation: l('全国', 'Nation'), cmpShenzhen: l('深圳实况', 'Shenzhen'),
   cmpLiving: l('过得怎样', 'How people do'), cmpCity: l('城市的样子', 'What kind of city'),
@@ -983,6 +1018,22 @@ export const T = {
     'Some firms are being throttled for lack of power. The quick fix is Buy power in the Economy drawer; the long fix is a power station, which takes about two years to build. Keep production up now, then plan the capacity.'),
   tipDeficitCeilingBody: l('有企业因为电力不足被压低了产量，外购电力也顶到线路上限了。长远之计是上马自有电厂（工期约两年），并在工业区附近补齐变电站。',
     'Firms are being throttled for lack of power, and purchased power has hit the transmission ceiling. Commission a power station (about two years to build) and ensure substations reach the factory blocks.'),
+  tipPowerCostTitle: l('买电太贵，该自己建厂了', 'Imported power is eating the budget'),
+  tipPowerCostBody: l('外购电费已占每月财政收入很大一块，继续靠买电既拖累预算又会触发购电上限、压低工厂产量。趁早用“发电厂”工具建燃气轮机电厂或常规电厂：前期花钱，建成后能省下大笔经常性电费。',
+    'Purchased power is taking a heavy bite out of monthly revenue, and relying on imports leaves factories throttled when bills hit the cap. Build gas-turbine plants or power stations with the Power stations tool: they cost capital up front, but cut recurring power bills.'),
+  tipPowerCostStationBody: l('外购电费已占每月财政收入很大一块，继续靠买电既拖累预算又会触发购电上限、压低工厂产量。趁早用“发电厂”工具加建电厂：虽然工期约两年，建成后能省下大笔经常性电费。',
+    'Purchased power is taking a heavy bite out of monthly revenue, and relying on imports leaves factories throttled when bills hit the cap. Build power stations with the Power stations tool: they take about two years, but cut recurring power bills.'),
+  powerImportSqueeze: l('外购电费已占近月财政收入很大比例。建议尽快用“发电厂”工具建燃气轮机电厂或电厂，把经常性电费压下来。',
+    'Power imports now take a large share of monthly revenue. Build gas-turbine plants or power stations to cut recurring bills and avoid hitting the import budget cap.'),
+  powerImportSqueezeStation: l('外购电费已占近月财政收入很大比例。建议尽快用“发电厂”工具加建电厂，把经常性电费压下来。',
+    'Power imports now take a large share of monthly revenue. Build power stations to cut recurring bills and avoid hitting the import budget cap.'),
+  bnPowerBudgetCap: l('购电触及预算上限，建议自建电厂', 'Imports hit budget cap — build stations'),
+  bnPowerCostHigh: l('外购电费偏高，建议自建电厂', 'Import bill high — build stations'),
+  reviewPaceWarn: l('年度考核进度落后', 'Annual review pace behind'),
+  reviewPaceOpen: l('查看政治面板', 'Open Politics'),
+  reviewLagging: l('最落后指标', 'Lagging most'),
+  unlockFillToast: l('已切至划区工具与土地覆盖图层：拖选高亮的湿地或浅海即可填地。',
+    'Switched to Zones + Land cover: drag over highlighted wetland or shallow sea to reclaim.'),
   chapter2VisitDesc: l('邓小平首次视察深圳经济特区。卡片把特区起步以来的成绩与这次视察的史实并列，第二章的建设由此展开。',
     "Deng Xiaoping makes his first visit to the Shenzhen SEZ. The card sets the city's record so far beside the documented fact of the visit, and Chapter II carries the building forward."),
   tipStalledTitle: l('工地停摆了', 'Works have stalled'),
@@ -1134,6 +1185,20 @@ export const T = {
   autoCrewsToggle: l('空闲施工队自动投入在建工单', 'Auto-assign idle pool crews to active works'),
   autoCrewsHint: l('优先保障正常施工与民间建设，再将富余施工力量自动分配给在建工单（最高 4 倍）。',
     'Normal works and private builds take their share first; any leftover pool crews boost active works orders (up to 4×).'),
+  servicesTitle: l('学校、诊所与派出所', 'Schools, clinics and police'),
+  servicesFine: l('够用', 'Enough'), servicesComing: l('在建', 'on the way'), servicesNear: l('缺口还不够再建一座', 'too few to fill another'),
+  buildHere: l('在这里建一座', 'Build one here:'),
+  enlargeHere: l('扩建这里的', 'Make one here bigger:'), enlarge: l('扩建', 'Make bigger'), enlargement: l('扩建', 'Bigger'),
+  fullSize: l('已扩到最大', 'As big as this plot allows'), enlarging: l('正在扩建，照常开放', 'Being made bigger. It stays open meanwhile'),
+  enlargeHint: l('在原地扩建，不另占地，比新建便宜', 'Adds to the building that stands here. It takes no more land and costs less than a new one'),
+  autoSited: l('已选址并排队', 'Placed and queued'), noSite: l('本片区没有空地或合适的街坊可建', 'No free place for it in this district: add a road or clear some land'),
+  bureausTitle: l('各局自动建设', 'Bureaus that build for you'),
+  bureausReserve: l('保留几个月的经常性支出', 'Money to leave alone (months of bills)'),
+  bureausKept: l('留着不动', 'Left alone'), bureausNow: l('各局现在可用', 'Bureaus may order for'),
+  bureausHint: l('打开后，每季度第一个月，各局在最缺的地方自动建学校、诊所或派出所，价钱和工资跟你自己建一样。各局一年合计最多用去上年收入的 {share}，从不借钱。医院、公园和文化设施仍由你决定。',
+    'Once switched on, each builds schools, clinics or police stations where the most people go without, in the first month of every quarter, at the same price and pay as your own. Together they order for at most {share} of a year’s income and never borrow. Hospitals, parks and culture stay yours to decide.'),
+  bureausOrdered: l('各局开工', 'Started by the bureaus'),
+  bnServices: l('公共服务不足', 'Services short'), bnServicesHint: l('打开人口面板，一键选址建设', 'Open the Population drawer to build one in a click'),
   boostAllCrews: l('一键拉满在建人力', 'Boost all active orders'),
   boostAllQueued: l('已为在建工单排队调增人力', 'Queued max crews for active orders'),
   busMatchDemand: l('按客流配车', 'Match demand'),
@@ -1155,6 +1220,7 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   cell_is_road: l('该格已是道路，请选择临路的空地', 'That cell is a road — choose a cell beside a road instead'),
   cell_is_railway: l('该格是铁路，请另选空格', 'The railway runs through that cell — choose another cell'),
   road_along_railway: l('道路只能垂直穿过直线段铁路，不能沿铁路走或在铁路上转弯、中断', 'A road can only go straight across a straight piece of railway — it cannot run along, turn or stop on the track'),
+  structure_full_size: l('这里已扩到最大，或正在扩建', 'It is already as big as this plot allows, or is being enlarged'),
   cell_holds_structure: l('该格已有设施建筑，请另选空格', 'That cell already holds a structure — choose an empty cell'),
   cell_not_playable: l('该格不在可开发片区之内，请在片区内选格', 'That cell is outside the playable areas — choose a cell inside one'),
   road_squeezes_buildings: l('这条路要占的地上已有建筑，放不下。请改线，或用窄一级的道路', 'Buildings already need the land this road would take — move the road or use a narrower one'),
@@ -1179,7 +1245,7 @@ export const VALIDATION_ERROR: Readonly<Record<ValidationCode, L>> = {
   power_import_cap: l('购电线路已达上限', 'Power import line is at capacity'),
   crews_over_max: l('单个工程施工队数量已达上限', 'Crews per order exceed the allowed limit'),
   attach_not_adjacent: l('接入点必须紧邻设施所在格', 'The road attachment must be adjacent to the structure cell'),
-  held_by_neighbour: l('这块地由别的单位自己管，市里只能在里面修路', 'Somebody else runs this land. The city can only build roads here'),
+  held_by_neighbour: l('这块地由别的单位自己管，市里只能在里面修路。', 'Somebody else runs this land. The city can only build roads here.'),
   zone_protected: l('这里是保护用地，不能修改或取消', 'This is protected land: it cannot be changed or removed'),
   zone_use_reserved: l('机关用地由事件划定，不能手工圈地', 'Government land is set aside by an event, not painted as a zone'),
   cell_has_building: l('这一格有楼，得留在这块地里', 'That hectare has a building on it, so it stays in its block'),
@@ -1250,13 +1316,50 @@ export const BADGE: Readonly<Record<string, L>> = {
   buyPower: l('购买电力', 'Buys power'),
 };
 
+/** 3D City / Planning presentation controls, reasons and contextual hint (campaign-3d.md §2). */
+export const CITY_VIEW = {
+  group: l('三维显示模式', '3D view presentation'),
+  city: l('城市', 'City'),
+  planning: l('规划', 'Planning'),
+  hint: l('建设时自动显示规划颜色。', 'Planning colours appear while you build.'),
+  dismissHint: l('知道了', 'Got it'),
+  centreToBuild: l('将此处移至画面中心再建设', 'Centre the view here to build'),
+  reasonTool: l('规划工具已显示规划图层', 'Plan shown for zoning'),
+  reasonDraft: l('当前草案需要规划图层', 'Plan shown for draft'),
+  reasonLesson: l('引导步骤已显示规划图层', 'Plan shown for lesson'),
+  reasonInspector: l('当前检视已显示对应图层', 'Layer shown for inspector'),
+  planLayer: l('规划（用途与边界）', 'Plan (uses & boundaries)'),
+  cityNoOverlay: l('无（城市视图）', 'None (City)'),
+  onSite: l('现状与阶段', 'On site'),
+  infrastructure: l('市政与通达', 'Infrastructure'),
+  districts: l('片区与指标', 'Districts'),
+  zoneOutline: l('区块边界', 'Zone perimeter'),
+  waterBoundary: l('模拟水域边界', 'Simulated water boundary'),
+};
+
+/** Named places: the square's list and the city register (campaign-landmarks.md). */
+export const PLACES = {
+  named: l('地标与场所', 'Named places'), register: l('场所名录', 'Places'), viewInRegister: l('在名录中查看', 'View in register'),
+  works: l('在建', 'Under construction'), shown: l('城市景观', 'Shown in city'), history: l('史实', 'History'),
+  opened: l('启用', 'Opened'), completed: l('建成', 'Completed'), inside: l('位于', 'In'),
+  locate: l('定位', 'Locate'), back: l('返回地块', 'Back to square'), search: l('按中英文名称搜索', 'Search names, English or Chinese'),
+  area: l('片区', 'District'), kind: l('类别', 'Kind'), allAreas: l('全部片区', 'All districts'), allKinds: l('全部类别', 'All kinds'), elsewhere: l('片区以外', 'Outside the districts'),
+  clear: l('清除筛选', 'Clear filters'), none: l('城里还没有列入名录的场所。', 'No named places stand in the city yet.'), noMatch: l('没有符合条件的场所。', 'No place matches.'),
+  help: l('名录列出目前城里能看到的场所。它们只是景观，不增加住房、岗位或服务能力。', 'These places stand in your city now. They are scenery and add no homes, jobs or services.'),
+  held: l('先完成或取消手上的草案，再定位。', 'Finish or cancel your draft before using Locate.'),
+  gone: l('已不在城中，名录已更新。', 'is no longer in the city. The list is up to date.'),
+  kinds: { transport: l('交通与口岸', 'Transport and border'), culture: l('文化与体育', 'Culture and sport'), commerce: l('商业与办公', 'Shops and offices'),
+    housing: l('住宅', 'Homes'), heritage: l('旧建筑', 'Old buildings') },
+} as const;
+
 /** Every table above, for the tests: each entry has an en and a zh. */
 export const TABLES: Readonly<Record<string, Readonly<Record<string, L>>>> = {
   SYSTEM_CARDS, OPTIONS, LOAN_KIND, LAND_USE, LAND_COVER, ENFORCEMENT, IMPORT_QUOTA, PERMIT, PRIORITY, POP_KIND, SECTOR, OBLIGATION, INDICATOR,
   VETO_REASON, ROLE, TRAIT, RISK, STAGE, WAITING, VILLAGE_CHOICE, OVERLAYS, T, RUNG, TRAFFIC, TRIP, ORDER_KIND, ORDER_STAGE, STRUCTURE, FACILITY, WORK_STAGE, TOOL,
   PLANNED_FOR, FLOOR_USE, NEIGHBOUR, BLOCK, DENSITY, SHAPE, CHANGE, PARK, TOOL_HINT, CHIP, CHIP_STAT, CUE, CUE_INPUT, BADGE, PACE, DESK, MODIFIER_TARGET,
   INTENSITY_BRIEF, INTENSITY_DETAIL, PACE_BRIEF, VALIDATION_ERROR, MISC: { ACCEPT_ZONE, ACCEPT_PREMISES, ZONE, NEW_ZONE, AREA },
-  GDP_SECTOR, MOOD, REVIEW,
+  GDP_SECTOR, MOOD, REVIEW, CITY_VIEW, PLACE_KINDS: PLACES.kinds,
+  PLACES: Object.fromEntries(Object.entries(PLACES).filter(([k]) => k !== 'kinds')) as Record<string, L>,
 };
 
 /** Both names, Chinese first: how a place label reads in either language. */
@@ -1270,7 +1373,7 @@ export const place = (s: L): L => ({ zh: bi(s), en: bi(s) });
 export const MENU = {
   // the masthead: Chinese on one line, English as a small line over the city's name
   kicker: l('', 'Special Zone'), title: l('特区：深圳', 'Shenzhen'),
-  subtitle: l('在南海之滨打造改革', "The Making of China's Reform on the Southern Frontier"),
+  subtitle: l('在南海之滨书写改革历程', "The Making of China's Reform on the Southern Frontier"),
   archive: l('深圳市城市规划档案', 'Municipal Planning Archive'), file: l('深特档', 'SEZ File'),
   office: l('★ 深圳 · 规划建设局', '★ Shenzhen · Planning'),
   continue: l('继续', 'Continue'), load: l('读取存档', 'Load…'), loadTitle: l('读取存档', 'Load a save'), loadSlot: l('读取', 'Load'),
@@ -1290,6 +1393,8 @@ export const MENU = {
   theme: l('界面外观主题', 'Interface theme'), themeHint: l('默认随章节演进，也可固定一种', 'Follows the chapters, or stays on the one you pick'),
   themeAuto: l('随年代自动切换（默认）', 'Follow the Era (Default)'),
   themeFollows: l('随年代', 'Auto'), themeLocked: l('已锁定', 'Locked'),
+  view: l('景观', 'View'), viewHint: l('只改变三维景观。天气不影响城市运行。', 'Changes only the 3D view. Weather has no effect on the city.'),
+  viewAuto: l('自动', 'Auto'), day: l('白天', 'Day'), overcast: l('阴天', 'Overcast'), rain: l('雨天', 'Rain'), evening: l('傍晚', 'Evening'),
   sloganHint: l('显示在顶栏，都有史料出处', 'In the top bar; each has a source'), show: l('显示', 'Show'), hide: l('隐藏', 'Hide'),
   guidance: l('顾问指引', 'Advisor guidance'), guidanceHint: l('游戏中可随时切换', 'Can be changed at any time in play'),
   game: l('游戏', 'Game'), save: l('保存', 'Save'), close: l('关闭', 'Close'),
@@ -1307,6 +1412,12 @@ export const MENU = {
   badFile: l('无法读取此文件', 'Could not read this file'),
   leaveWarning: l('未保存的进度将丢失。', 'Unsaved progress will be lost.'),
   autosaveNote: l('每个回合开始时自动存档。', 'The game autosaves at the start of each turn.'),
+  browserOnly: l('存档只保存在这台设备的这个浏览器里，清除浏览器数据就会丢失。导出文件可留作备份，也可在另一台设备上读取。',
+    'Saves stay in this browser on this device, and clearing its data deletes them. Export a file to keep a copy or to play on another device.'),
+  noCopy: l('这局游戏还没有导出过文件', 'No file copy of this game yet'), lastCopy: l('上次导出文件：', 'Last file copy: '),
+  savedHere: l('已保存在此浏览器；要留备份，请再导出到文件', 'Saved in this browser; export to a file as well to keep a copy'),
+  copySaved: l('已导出文件，可用“从文件读取”载入', 'File exported; open it again with Load from file'),
+  copyTitle: l('留一份存档文件', 'Keep a copy of your game'), copyLater: l('以后再说', 'Later'),
 };
 /** The five looks (main-menu-and-themes.md §6). The years are labels only: the look follows the chapter. */
 export const THEMES: Readonly<Record<ThemeId, { name: L; years: L }>> = {

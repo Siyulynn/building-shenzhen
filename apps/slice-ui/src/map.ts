@@ -19,7 +19,8 @@ export interface CityBorder {
 export interface Cell { x: number; y: number; area: number }
 export interface PointSample { x: number; y: number; time: number; frame: symbol; pointerType: string }
 export interface MapHandlers {
-  hover(cell: Cell | null, client: { x: number; y: number }): void;
+  /** `away`: the pointer is on the map but past the 3D view's detailed squares, so there is no cell to build on. */
+  hover(cell: Cell | null, client: { x: number; y: number }, away?: boolean): void;
   click(cell: Cell): void;
   point?(cell: Cell, sample: PointSample): void;
   interrupt?(): void;
@@ -77,7 +78,8 @@ export interface Scene {
   roads: readonly number[];                // built road cells (start roads draw as their routes)
   building: readonly { cell: number; bridge: boolean }[];   // live road orders' unbuilt path cells
   bridges: ReadonlySet<number>;            // built road cells off the buildable layer
-  structures: readonly { cell: number; kind: string; built: boolean; facility?: string }[];
+  structures: readonly Structure[];
+  kept: readonly number[];                 // plots waiting for a block's school (needs-and-mood §18)
   queued: readonly number[];               // cells this turn's queue would touch, drawn dashed
   preview: { cells: readonly number[]; ok: boolean } | null;
   review?: ReviewInk | null;
@@ -94,6 +96,11 @@ export interface Scene {
   villages: ReadonlyMap<number, number>;   // core zoom: village floor over footprint, by area
   buses: readonly BusInk[];                // the bus lines, on the rush-hour layer and under the bus tool
 }
+/** `size`: how many times its first size it has grown to, when more than one; `growing`: being enlarged. */
+/** A placed building, or one under way. `hosted`: inside a block that stands (needs-and-mood §7). */
+export interface Structure { cell: number; kind: string; built: boolean; facility?: string; hosted?: true; size?: number; growing?: true }
+/** The tool's building before the click. `reach`: how readily people along each road would come to it, 0 to 1. */
+export interface Ghost { cell: number; ok: boolean; attach?: readonly [number, number]; reach?: ReadonlyMap<number, number> }
 /** A bus line's road, or straight dashes between its stops until it has run a month. `draft`: still being drawn. */
 export interface BusInk { stops: readonly number[]; path?: readonly number[]; color: string; name?: string; draft?: boolean }
 
@@ -132,7 +139,7 @@ export class SliceMap {
   private scene: Scene | null = null;
   private pending = false;
   /** R13 B3: the structure tool's hover ghost, drawn before the click. */
-  private ghost: { cell: number; ok: boolean; attach?: readonly [number, number] } | null = null;
+  private ghost: Ghost | null = null;
   /** Left drags draw with a build tool; otherwise they pan. Right-drag always pans, even while building (R11.1). */
   drawMode = false;
   private zoneMode = false;
@@ -199,7 +206,7 @@ export class SliceMap {
   setDrawMode(on: boolean) { this.drawMode = on; this.canvas.classList.toggle('drawing', on); }
   setPointMode(on: boolean) { this.points.setMode(on); }
   /** R13 B3: the hover ghost for a single-click structure tool; null clears it. */
-  setGhost(g: { cell: number; ok: boolean; attach?: readonly [number, number] } | null) {
+  setGhost(g: Ghost | null) {
     this.ghost = g;
     this.request();
   }
@@ -357,6 +364,13 @@ export class SliceMap {
       // R13 B3: a translucent footprint and its road attachment, green when it would build, red when refused
       const g = this.ghost, [gx, gy] = at(g.cell);
       ctx.save();
+      // the roads people would come along: solid from within its best distance, thinner to where nobody comes
+      ctx.lineCap = 'butt';
+      for (const [c, share] of g.reach ?? []) {
+        const [x, y] = at(c), wide = .3 + .4 * share;
+        ctx.fillStyle = `rgba(20,110,150,${share === 1 ? .85 : .2 + .45 * share})`;
+        ctx.fillRect(x + (1 - wide) / 2, y + (1 - wide) / 2, wide, wide);
+      }
       ctx.fillStyle = g.ok ? 'rgba(120,200,120,.42)' : 'rgba(220,70,60,.42)';
       ctx.fillRect(gx, gy, 1, 1);
       ctx.strokeStyle = g.ok ? '#2f5d34' : '#8f2622';
@@ -482,8 +496,19 @@ export class SliceMap {
     const { ctx } = this, px = devicePixelRatio / this.view.scale;
     const color: Record<string, string> = { power_source: '#ffd83c', power_substation: '#ffd83c', power_station: '#ff963c', gas_turbine: '#ff6428', water_source: '#50aaff', facility: '#c878ff' };
     ctx.save();
+    // needs-and-mood §18: a plot kept for a block's school: the school's sign, faint, in a dashed square
+    for (const c of sc.kept) {
+      const [x, y] = centreAt(c, sc.state.grid), mark = FACILITY_MARK.school!, size = Math.max(.7, 5 * px);
+      ctx.globalAlpha = .6; ctx.strokeStyle = mark.color; ctx.lineWidth = Math.max(px, .05); ctx.setLineDash([3 * px, 2 * px]);
+      ctx.strokeRect(x - size / 2, y - size / 2, size, size); ctx.setLineDash([]);
+      if (size / px >= 11) {
+        ctx.save(); ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);
+        ctx.fillStyle = mark.color; ctx.fill(new Path2D(mark.sign), 'evenodd'); ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
     for (const s of sc.structures) {
-      const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(.7, 5 * px);
+      const [x, y] = centreAt(s.cell, sc.state.grid), size = Math.max(s.hosted ? .5 : .7, 5 * px);
       const mark = s.kind === 'facility' ? FACILITY_MARK[s.facility ?? ''] : undefined;
       if (mark) {
         // a public building: a paper plate with its own sign, plain colour once too small to read
@@ -491,8 +516,11 @@ export class SliceMap {
         ctx.lineWidth = Math.max(px, .05); ctx.strokeStyle = mark.color;
         ctx.fillStyle = !s.built || readable ? '#fffaf0' : mark.color;
         ctx.setLineDash(s.built ? [] : [3 * px, 2 * px]);
+        if (s.growing) ctx.setLineDash([3 * px, 2 * px]);
         ctx.fillRect(x - size / 2, y - size / 2, size, size); ctx.strokeRect(x - size / 2, y - size / 2, size, size);
         ctx.setLineDash([]);
+        // one more line under the plate for each time it has been enlarged
+        for (let k = 1; k < (s.size ?? 1); k++) { ctx.fillStyle = mark.color; ctx.fillRect(x - size / 2, y + size * (.5 + .13 * k), size, size * .08); }
         if (readable) {
           ctx.save();
           ctx.translate(x - size / 2, y - size / 2); ctx.scale(size / 24, size / 24);

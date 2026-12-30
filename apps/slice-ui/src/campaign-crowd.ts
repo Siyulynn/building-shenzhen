@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { surface } from './campaign-relief.js';
 import type { CampaignLod } from './campaign-lod.js';
+import { openBox } from './pilot/station-kit.js';
 import {
   DEFAULT_CROWD_STYLE, PERIOD_BUSES, PERIOD_LORRIES, PERIOD_SHIRTS, PERIOD_VANS,
   TRIP_COLOUR, type CrowdStyle,
@@ -74,7 +75,7 @@ const KIND_BOX: Readonly<Record<FigureKind, { w: number; l: number; h: number; v
 function solid(blocks: readonly Block[]) {
   const c = new T.Color();
   const parts = blocks.map(([x, y, z, w, h, d, hex, tint]) => {
-    const g = new T.BoxGeometry(w, h, d).translate(x, y, z);
+    const g = openBox(w, h, d).translate(x, y, z);
     c.set(hex);
     const n = g.getAttribute('position').count;
     const cols = new Float32Array(n * 3);
@@ -163,9 +164,11 @@ export class Crowd {
   private rectShadows: T.InstancedMesh;
 
   private near: Figure[] = [];
-  private keep = 1;
+  private keepRoad = 1;
+  private keepLocal = 1;
   private life: StreetLife | undefined;
   private bridges: ReadonlySet<number> = new Set();
+  private blocked: ((x: number, z: number, margin: number) => boolean) | undefined;
   private onBoard: ReadonlySet<number> = new Set();
   private at = new T.Object3D();
   private tint = new T.Color();
@@ -241,14 +244,25 @@ export class Crowd {
   }
 
   /** Choose who could be seen from here. Call it when the city or the camera's view changes. */
-  look(life: StreetLife, bridges: ReadonlySet<number>, onBoard: ReadonlySet<number>, lod: CampaignLod) {
+  look(life: StreetLife, bridges: ReadonlySet<number>, onBoard: ReadonlySet<number>, lod: CampaignLod,
+    blocked?: (x: number, z: number, margin: number) => boolean) {
+    this.blocked = blocked;
     [this.life, this.bridges, this.onBoard] = [life, bridges, onBoard];
     const seen = life.lanes.map((l) => l.points.some((p, i) => onBoard.has(l.cells[i]!) && lod.includes(p, 60)));
-    // Sort once by (priority, rank) so the MOST_DRAWN cap thins fairly across all roads rather than cutting off later roads/walkers.
-    this.near = life.figures
-      .filter((f) => seen[f.lane])
-      .sort((a, b) => (priorityOf(a.kind) - priorityOf(b.kind)) || (a.rank - b.rank));
-    this.keep = keepShare(this.near.filter((f) => { const p = poseOf(life, f, 0); return onBoard.has(p.cell) && lod.includes([p.x, p.z], 60); }));
+    const isLocal = (f: Figure) => !!life.lanes[f.lane]?.footpath;
+    const inView = life.figures.filter((f) => seen[f.lane]);
+    const visibleAt0 = inView.filter((f) => { const p = poseOf(life, f, 0); return !p.suppressed && onBoard.has(p.cell) && lod.includes([p.x, p.z], 60); });
+    const localAt0 = visibleAt0.filter(isLocal);
+    const roadAt0 = visibleAt0.filter((f) => !isLocal(f));
+    const vehicles = roadAt0.filter((f) => f.kind !== 'walker' && f.kind !== 'bike').length;
+    const room = Math.max(0, MOST_DRAWN - vehicles);
+    // Reserve a fair share of the pedestrian budget for neighborhood walkways so busy main roads never starve villages and blocks.
+    const localBudget = Math.min(localAt0.length, Math.floor(room * .35));
+    const roadBudget = Math.max(0, room - localBudget);
+    this.keepLocal = localAt0.length ? Math.min(1, localBudget / localAt0.length) : 1;
+    this.keepRoad = keepShare(roadAt0, vehicles + roadBudget);
+    // Sort by priority (vehicles first), then interleaved rank so both roads and neighborhoods stay within MOST_DRAWN.
+    this.near = inView.sort((a, b) => (priorityOf(a.kind) - priorityOf(b.kind)) || (a.rank - b.rank));
   }
 
   /** Put everyone where they are after `seconds`. */
@@ -256,12 +270,17 @@ export class Crowd {
     const at = this.at, tint = this.tint;
     const count = Object.fromEntries(FIGURES.map((k) => [k, 0])) as Record<FigureKind, number>;
     let all = 0, ovalCount = 0, rectCount = 0;
+    const life = this.life!;
     for (const f of this.near) {
       if (all >= MOST_DRAWN) break;
-      if (!isDrawn(f, this.keep)) continue;
-      const p = poseOf(this.life!, f, seconds);
-      if (!this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
-      const lift = this.bridges.has(p.cell) ? 2.78 : p.oldTown ? .04 : .54;
+      const keep = life.lanes[f.lane]?.footpath ? this.keepLocal : this.keepRoad;
+      if (!isDrawn(f, keep)) continue;
+      const p = poseOf(life, f, seconds);
+      if (p.suppressed || p.size <= .01 || !this.onBoard.has(p.cell) || !lod.includes([p.x, p.z], 0)) continue;
+      // Suppress only this pose and its shadow. Keep the lane, clock and deck traffic.
+      const deck = this.bridges.has(p.cell) && !p.groundLevel;
+      if (!deck && this.blocked?.(p.x, p.z, KIND_BOX[f.kind].w / 2)) continue;
+      const lift = deck ? 2.78 : (p.groundLevel || p.oldTown) ? .04 : (f.kind === 'walker' ? .40 : .56);
       const groundY = this.ground(p.x, p.z) + lift;
       const scale = Math.max(.01, p.size) * zoomBoost(this.style, f.kind, lod.scale);
 
@@ -335,6 +354,7 @@ export class StreetClock {
     else if (gap && this.slow) this.slow--;
     this.seconds += Math.min(gap, 250) / 1000;
   }
-  /** Coming back to the 3D view gives a slow computer another try. */
-  pause() { this.last = undefined; this.slow = 0; }
+  /** Navigation time is neither simulated street time nor evidence of a slow machine. */
+  suspend() { this.last = undefined; }
+  pause() { this.suspend(); this.slow = 0; }
 }

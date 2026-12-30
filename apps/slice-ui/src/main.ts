@@ -20,35 +20,44 @@ import { modernSlice } from './modern-slice.js';
 import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
+import { CameraKeys, zoomKey } from './campaign-keys.js';
+import { resolveCityPresentation, type CityPresentation, type ResolvedPresentation } from './campaign-presentation.js';
+import { daylightFor, readStoredTime, storeTime, timeOfDay, type TimeOfDay } from './campaign-daylight.js';
 import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
 import { viewBar } from './view-bar.js';
 import { createDraft, finishDraft, preview, removalTarget, suspendDraft, type Draft, type RemovalTarget } from './interaction.js';
 import { createReview, cycleRoad, editReview, reviewPath, reviewPlan, roadChoices, undoReview, type Review } from './interaction.js';
 import { RoadClicks } from './review-input.js';
 import {
-  hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderDecisions, renderDrawer,
+  hoverText, htmlLang, initialUi, pageTitle, renderBriefing, renderChips, renderCityLayerSelect, renderCityPlanningLegend, renderDecisions, renderDrawer,
   renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail, renderReview,
   removalWarning, renderStack, renderTutorial, renderVerdict, type UiState, type View,
 } from './render.js';
 import { sceneOf } from './scene.js';
+import { facilityReach } from './facility-reach.js';
 import { densityQuote, groundOffers, useQuote } from './change-block.js';
 import { saleOffer } from './sell-land.js';
 import { lotPlan, markLot, markPart, BUILD_TOOLS, applyPlan, busesNow, changeLine, openLine, toggleStop, findRoadAccess, planGesture, type Plan, type Tool, type XY } from './tools.js';
 import { unanswered } from './controller.js';
-import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, saleLesson, STARTER_FROM, STARTER_TO, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
-import { PLACEMENT, SALE, T } from './strings.js';
+import { effectiveBureaus, growthAt, siteFor } from './services-view.js';
+import { BLOCK_LESSON, CHANGE_LESSON, SALE_LESSON, STARTER_FROM, STARTER_TO, fillCells, saleLesson, tipOfUnlock, tutorialView, UNLOCK_NOTICES } from './tutorial.js';
+import { CITY_VIEW, PLACEMENT, SALE, T } from './strings.js';
 import { pick } from './lang.js';
 import { removalImpact } from './placement.js';
+import { NO_FILTERS, renderPlaceRows, type PlacesUi } from './places-view.js';
+import { placeDirectory } from './places.js';
+import { landmarkContent } from './landmark-sites.js';
+import type { L } from './strings.js';
 import { formatValidationError, historicalPlan, targetPlans, PLAN_IDS, powerView, worksView, yuan, num, type DrawerId, type OverlayLayer, type GroundPhoto } from './views.js';
 import { renderGameMenu, renderLoad, renderMainMenu, renderSettings, type MenuNote, type MenuPage, type MenuPrefs } from './menu.js';
 import {
-  canSave, deleteSlot, exportName, latestSlot, listSlots, readSlot, sessionFromSave, sessionToSave,
-  storeGuidanceMode, writeSlot, type GuidanceMode, type GuidanceSave, type SlotId,
+  canSave, deleteSlot, exportName, fileCopied, latestSlot, listSlots, newFileCopy, readSlot, remindLater, sessionFromSave, sessionToSave,
+  storeGuidanceMode, writeSlot, type FileCopy, type GuidanceMode, type GuidanceSave, type SlotId,
 } from './saves.js';
 import { MENU } from './strings.js';
 import modernGroundUrl from '../public/city-2025/game-ground.json?url';
 import modernSaveUrl from '../public/city-2025/game-save.json?url';
-import { type CellRuns, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
+import { BUREAUS, type Bureau, type CellRuns, MAX_BUREAU_RESERVE, MAX_STAFFING, MIN_STAFFING, cellsOfRuns, MAX_LINE_FLEET, playableAreaOf, powerImportMaxKw } from '@sz/sim-core';
 import type { HousingFor, Intensity, LandUse, RoadClass, Slice } from '@sz/sim-core';
 
 const CHECKPOINT_PATH: Readonly<Record<string, string>> = {   // chapters.md §8
@@ -93,14 +102,18 @@ let hoverPlan: Plan | null = null;                       // R13 B3: a structure'
 let cursor = { x: 0, y: 0 };
 let briefingShown = false, decisionsShown = false;  // reset a modal's scroll only when it opens
 let lastDrawer: DrawerId | null = null;             // R13 A2: keep the drawer's scroll while the same drawer stays open
+let lastPresentation: ResolvedPresentation | undefined;
+let prevSelectedKey: string | null = null;
 let focusedTip: string | undefined;
 let tutorialFocusStep = -1;                        // centre the starter block once when its step opens
 // R12: the title screen opens first; the Game menu saves and loads in play
 let menu: MenuPage | null = 'home';
 let gameMenu = false;
+let autosaved: Session | undefined;                 // what the autosave slot holds, while it is this run's
 let menuNote: MenuNote | undefined;
 let settings = false;                              // over the title screen or the Game menu
 let look: ThemePreference = readStoredTheme();
+let time: TimeOfDay = readStoredTime();
 // main-menu-and-themes.md §3: the chapter picked on the desk, and each chapter's opening city for the map behind it.
 // These cities are only looked at; starting or continuing loads its own session.
 let picked: MenuChapter = MENU_CHAPTERS.find((c) => c.id === DEFAULT_CHAPTER)!;
@@ -109,7 +122,7 @@ const backdropsAsked = new Set<string>();          // read once each, even when 
 let backdropShown: string | null = null;
 
 const siteAt = (c: { x: number; y: number }) => slice.startSites.find((s) => s.cell[0] === c.x && s.cell[1] === c.y);
-const view = (): View => ({ slice, x, ui, lang, historical: planNow(),
+const view = (): View => ({ slice, x, ui, lang, historical: planNow(), placesHeld: !!draft || !!editor,
   selectedSite: ui.selected ? siteAt(ui.selected) : undefined });
 /** Tools that work on one block, opened from its panel. */
 const OWN_PANEL = (t: Tool) => t === 'shape' || t === 'change' || t === 'sell';
@@ -125,7 +138,8 @@ function updateGhost(): void {
   const placement = hoverPlan.kind === 'actions' ? hoverPlan.preview.placements?.[0] : undefined;
   const attach = placement?.source === 'missing' ? undefined : placement?.attach;
   const cell = cellIndex(hoverCell.x, hoverCell.y, x.state.grid);
-  activeMap().setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}) });
+  const reach = ui.tool === 'facility' ? facilityReach(x, ui.opts.facility, cell) : undefined;
+  activeMap().setGhost({ cell, ok: hoverPlan.kind === 'actions', ...(attach ? { attach } : {}), ...(reach ? { reach } : {}) });
 }
 
 function removeQueued(index: number, impact = removalImpact(x, index)): void {
@@ -249,12 +263,19 @@ const handlers: MapHandlers = {
       render();
     }
   },
-  hover: (c, client) => {
+  hover: (c, client, away) => {
     cursor = client;
+    const note = $('hover'), far = !!away && x.mode === 'turn' && (!!editor || isBuildTool(ui.tool));
+    if (far) {
+      note.style.setProperty('--x', client.x + 'px');
+      note.style.setProperty('--y', client.y + 'px');
+      note.textContent = pick(CITY_VIEW.centreToBuild, lang);
+    } else if (note.classList.contains('away')) note.textContent = '';
+    note.classList.toggle('away', far);
     const moved = hoverCell?.x !== c?.x || hoverCell?.y !== c?.y;
     hoverCell = c ? { x: c.x, y: c.y } : null;
     if (editor && !moved) return;
-    $('hover').textContent = c ? hoverText(view(), c) : '';
+    if (!far) note.textContent = c ? hoverText(view(), c) : '';
     if (editor) { showTentative(c); return; }
     updateGhost();
     placePreview();
@@ -287,7 +308,7 @@ function suspendInput(): void {
   }
   activeMap().cancelDrag();
   activeMap().setGhost(null);
-  hoverCell = null; hoverPlan = null; $('hover').textContent = '';
+  hoverCell = null; hoverPlan = null; $('hover').textContent = ''; $('hover').classList.remove('away');
 }
 
 function activate(three: boolean): void {
@@ -331,7 +352,7 @@ async function switchView(): Promise<void> {
     try {
       const { createLiveView } = await import('./campaign-three.js');
       if (token !== generation) return;
-      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle);
+      const view = createLiveView($('city') as HTMLCanvasElement, slice, handlers, focus, failed, crowdStyle, daylightFor(time, x.state));
       if (token !== generation) { view.dispose(); return; }
       city = view;
       opening = false; unavailable = false;
@@ -345,6 +366,52 @@ async function switchView(): Promise<void> {
   }
   activate(true);
   render();
+}
+
+/** The register, from the bar or from a square's list. `id` is the row to show, whatever the filters say. */
+function openPlaces(id?: string): void {
+  const { focus: _focus, from: _from, gone: _gone, ...filters } = ui.places;
+  ui.places = !id || !ui.selected ? filters : { ...filters, focus: id, from: { ...ui.selected, scroll: $('inspector').scrollTop, id } };
+  ui.drawer = 'places'; ui.briefing = false; ui.decisions = false;
+  render();
+  const row = id && document.querySelector<HTMLElement>(`#placeRows [data-place="${CSS.escape(id)}"]`);
+  if (row) { row.scrollIntoView({ block: 'nearest' }); row.querySelector('button')?.focus({ preventScroll: true }); }
+  else document.querySelector<HTMLElement>('[data-ui="placeQuery"]')?.focus();
+}
+/** Put the square's panel back the way it was, with its list open on one place. */
+function showPlaceIn(at: { x: number; y: number }, id: string, scroll?: number): void {
+  ui.drawer = null;
+  ui.selected = { x: at.x, y: at.y };
+  render();
+  const panel = $('inspector'), fold = panel.querySelector<HTMLDetailsElement>('details[data-key=places]');
+  if (fold) fold.open = true;
+  const link = panel.querySelector<HTMLElement>(`[data-act="placeRegister"][data-id="${CSS.escape(id)}"]`);
+  if (scroll !== undefined) panel.scrollTop = scroll;
+  link?.focus({ preventScroll: scroll !== undefined });
+}
+function closePlaces(): void {
+  const from = ui.places.from;
+  if (from) showPlaceIn(from, from.id, from.scroll);
+  else { ui.drawer = null; render(); document.querySelector<HTMLElement>('#overlay [data-drawer="places"]')?.focus({ preventScroll: true }); }
+}
+/** Go to a named place. It is looked up again first: the row may be older than the city. */
+function locatePlace(id: string): void {
+  if (draft || editor) return;
+  const p = placeDirectory(x.state, slice).byId.get(id), W = x.state.grid.width;
+  if (!p) {
+    const known = ['standing', 'earned', 'public', 'hosted'] as const;
+    const name = known.flatMap((k) => landmarkContent[k] as readonly { id: string; name: L }[]).find((e) => e.id === id)?.name;
+    ui.places = { ...ui.places, gone: name ?? { zh: id, en: id } };
+    delete ui.places.focus;
+    render();
+    return;
+  }
+  const at = { x: p.cell % W, y: Math.floor(p.cell / W) };
+  ui.tool = 'select';
+  delete ui.density;
+  if (inCity) city!.jump([at.x, at.y]);
+  else map.centerOn([[at.x, at.y]], innerWidth / 2, innerHeight / 2, 0);   // the zoom stays as it was
+  showPlaceIn(at, id);
 }
 
 function locate(at: XY): void {
@@ -425,7 +492,7 @@ function fitSidePanels(): void {
 }
 window.addEventListener('resize', fitSidePanels);
 
-const prefs = (): MenuPrefs => ({ theme: look, guidance: ui.guidanceMode, banner: ui.banner });
+const prefs = (): MenuPrefs => ({ theme: look, guidance: ui.guidanceMode, banner: ui.banner, time });
 
 /** The city behind the desk: the picked chapter's opening save, or a new game's town. */
 const backdropKey = (c: MenuChapter) => (c.menu.entry.kind === 'checkpoint' ? c.menu.entry.checkpoint : c.menu.backdrop ?? 'new');
@@ -514,18 +581,56 @@ function render(): void {
     shownQuote = quote;
   }
   const review = draft?.suspended && plan ? renderPreview(plan, v) : null;
-  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle, map.modern)
-    + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
-  if (ui.selected) $('overlay').querySelector('details')?.removeAttribute('open');
+  const presentation = resolveCityPresentation({
+    preference: ui.cityView,
+    layer: ui.layer,
+    tool: ui.tool,
+    turnMode: x.mode === 'turn',
+    draftTool: draft?.gesture.tool ?? null,
+    reviewTool: editor?.tool ?? null,
+    tutorial: tut ?? null,
+    inspectorLayer: ui.inspectorLayer ?? null,
+  });
+  lastPresentation = presentation;
+  const buildingNow = !draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn';
+  const selKey = ui.selected ? `${ui.selected.x},${ui.selected.y}` : null;
+  const newlySelected = selKey !== null && selKey !== prevSelectedKey;
+  prevSelectedKey = selKey;
+  const inspectorOpen = !!(fixed && plan) || (review === null && !editor && !OWN_PANEL(ui.tool) && (ui.selected !== null || ui.accessStart !== undefined));
+  const activeEl = document.activeElement as HTMLElement | null;
+  const overlayFocused = activeEl?.closest<HTMLElement>('#overlay [data-act], #overlay [data-ui]')
+    ? sameControl(activeEl)
+    : activeEl?.closest('#overlay details.atlas-key > summary') ? '#overlay details.atlas-key > summary' : '';
+  const keyWasOpen = !!$('overlay').querySelector('details.atlas-key')?.hasAttribute('open');
+  const layerSelect = inCity
+    ? renderCityLayerSelect(presentation.layer, presentation.showZones, ui.cityView, lang, presentation.forced)
+    : undefined;
+  const planningLegend = inCity && presentation.mode === 'planning'
+    ? renderCityPlanningLegend(presentation.layer, presentation.showZones, buildingNow, lang, x.state)
+    : undefined;
+  show('overlay', viewBar(lang, inCity, opening, unavailable, focusCell(), review, !!x.state.traffic, crowdStyle, {
+    modern: map.modern,
+    placesOpen: ui.drawer === 'places',
+    presentation,
+    layerSelect,
+    planningLegend,
+    showHint: !ui.cityHintSeen && !inspectorOpen,
+  }) + (inCity || review !== null || fixed ? '' : renderOverlaySelect(v)));
+  if (keyWasOpen && !newlySelected) $('overlay').querySelector('details.atlas-key')?.setAttribute('open', '');
+  if (newlySelected) $('overlay').querySelector('details')?.removeAttribute('open');
+  if (overlayFocused) document.querySelector<HTMLElement>(overlayFocused)?.focus({ preventScroll: true });
   // A held draft takes visual priority, without changing the player's selection.
   const focused = document.activeElement?.closest<HTMLElement>('#inspector [data-act]')?.dataset.act;
   const cellOpen = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]')?.open;
+  const placesOpen = !newlySelected && $('inspector').querySelector<HTMLDetailsElement>('details[data-key=places]')?.open;
   show('inspector', fixed && plan ? renderReview(plan, v, {
     tool: fixed.tool, points: fixed.points, ...(fixed.attach ? { attach: fixed.attach } : {}),
     choices: fixed.tool === 'station' ? roadChoices(x, fixed.points[0]!).length : 0, changed: changedQuote,
   }) : review === null && !editor && !OWN_PANEL(ui.tool) ? renderInspector(v) : '');   // these tools need the map its panel would cover
   const cellFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=cell]');
   if (cellFold && cellOpen) cellFold.open = true;
+  const placesFold = $('inspector').querySelector<HTMLDetailsElement>('details[data-key=places]');
+  if (placesFold && placesOpen) placesFold.open = true;
   if (focused && fixed) $('inspector').querySelector<HTMLButtonElement>(`[data-act="${focused}"]`)?.focus({ preventScroll: true });
   const held = document.activeElement?.closest<HTMLElement>('#drawer, #flyout') ? sameControl(document.activeElement as HTMLElement) : '';
   show('rail', renderRail(v));
@@ -583,8 +688,9 @@ function render(): void {
   const lot = ui.tool === 'sell' && ui.opts.sell && !saleLesson(x.state, ui) ? saleOffer(x, ui.opts.sell) : undefined, onOffer = lot?.runs.length ? lotPlan(x, ui.opts.sell!.zone, lot.runs) : null;
   const lit = lot?.runs.length ? { cells: cellsOfRuns(lot.runs, x.state.grid), label: SALE.thisLot } : ui.tool === 'sell' ? null
     : tutCells ? { cells: tutCells, label: tut?.cellLabel ?? T.startHere } : null;
-  const scene: Scene = sceneOf(x, slice, { layer: ui.layer, guide: ui.guide, historical: planNow(), ground, plan: plan ?? marked ?? onOffer,
-    ...(ui.tool === 'bus' || ui.layer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
+  const sceneLayer = inCity ? presentation.layer : ui.layer;
+  const scene: Scene = sceneOf(x, slice, { layer: sceneLayer, guide: ui.guide, historical: planNow(), ground, plan: plan ?? marked ?? onOffer,
+    ...(ui.tool === 'bus' || sceneLayer === 'traffic' ? { buses: ui.tool === 'bus' ? ui.opts.stops ?? [] : [] } : {}),
     selected: ui.accessStart || (review === null && !editor) ? ui.selected : null, suggestion: ui.accessStart,
     ...(editor ? { review: { points: editor.points, path: editor.tool === 'road' ? reviewPath(editor.points) : editor.points,
       hoverPath: [], ...(editor.attach ? { attach: editor.attach } : {}) } } : {}),
@@ -596,9 +702,14 @@ function render(): void {
   map.analytic = ui.layer !== 'land_use' && ui.layer !== 'plan_1984';
   const adapter = activeMap();
   fixedScene = editor ? scene : null;
+  if (inCity && city) {
+    city.setPresentation({ mode: presentation.mode, showZones: presentation.showZones });
+    city.setDaylight(daylightFor(time, x.state));
+  }
   adapter.setScene(scene);
+  if (!canSteer()) dropCameraKeys();
   adapter.setPointMode(!!editor);
-  adapter.setDrawMode(!draft?.suspended && !opening && isBuildTool(ui.tool) && x.mode === 'turn');
+  adapter.setDrawMode(buildingNow);
   adapter.setZoneMode((ui.tool === 'zone' || OWN_PANEL(ui.tool)) && x.mode === 'turn');
   if (draft?.suspended || opening || fixed) {
     document.querySelectorAll<HTMLButtonElement | HTMLSelectElement | HTMLInputElement>(
@@ -634,7 +745,7 @@ function renderMenus(): void {
   };
   if (!menu) $('mainmenu').style.display = 'none';
   sheet('loadmenu', menu === 'load' && renderLoad(lang, slots, menuNote));
-  sheet('gamemenu', gameMenu && !menu && renderGameMenu(lang, x, slots, menuNote));
+  sheet('gamemenu', gameMenu && !menu && renderGameMenu(lang, x, slots, menuNote, ui.fileCopy));
   sheet('settings', settings && (!!menu || gameMenu) && renderSettings(lang, prefs()));
 }
 
@@ -667,7 +778,7 @@ function setGuidance(mode: GuidanceMode): void {
 }
 
 /** The guidance state a save carries: the mode and what has already been shown or dismissed. */
-const guidanceSave = (): GuidanceSave => ({ guidanceMode: ui.guidanceMode, seenTips: ui.seenTips, seenUnlocks: ui.seenUnlocks });
+const guidanceSave = (): GuidanceSave => ({ guidanceMode: ui.guidanceMode, seenTips: ui.seenTips, seenUnlocks: ui.seenUnlocks, fileCopy: ui.fileCopy });
 
 /** Mark one one-time dialogue seen, so no reload or mode switch repeats it. */
 function markTip(id: string): void {
@@ -678,10 +789,12 @@ function markTip(id: string): void {
 function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   resetViews();
   x = next;
+  autosaved = undefined;
+  ui.fileCopy = g?.fileCopy ?? newFileCopy(x.state.turn);
   ui.chapterStart = false;
   standOn(x.slice);
   map.frame('basin');
-  ui.layer = 'land_use'; ui.subject = 'city'; ui.guide = false; ui.planId = undefined;
+  ui.layer = 'land_use'; ui.subject = 'city'; ui.cityView = 'city'; ui.inspectorLayer = null; ui.guide = false; ui.planId = undefined;
   $('tutorial').removeAttribute('style');
   $('tutorial').classList.remove('dragged');
   const loadedOver = !fresh && x.mode === 'over';
@@ -689,6 +802,7 @@ function adopt(next: Session, fresh: boolean, g?: GuidanceSave): void {
   const at1984 = !fresh && x.state.turn >= 20;             // a built city opens on its core
   ui.selected = at1984 ? { x: CHECKPOINT_1984_FOCUS[0], y: CHECKPOINT_1984_FOCUS[1] } : null;
   ui.drawer = null;
+  ui.places = NO_FILTERS;
   ui.inspectVerdict = loadedOver;
   if (fresh) {
     ui.seenTips = []; ui.seenUnlocks = [];                  // one-time guidance restarts with the run
@@ -753,17 +867,26 @@ function standOn(next: Slice): void {
 
 /** Autosave at each new turn's start; quietly skipped when storage refuses it. */
 function autosave(): void {
-  if (canSave(x)) writeSlot(x, 'auto', new Date().toISOString(), undefined, guidanceSave());
+  if (canSave(x) && writeSlot(x, 'auto', new Date().toISOString(), undefined, guidanceSave())) autosaved = x;
+}
+
+/** Record an export or a "Later". The autosave of this turn learns it too, without the choices made since. */
+function setFileCopy(copy: FileCopy): void {
+  ui.fileCopy = copy;
+  if (autosaved?.turnStart !== x.turnStart) return;
+  const at = listSlots(slice).find((s) => s.slot === 'auto')?.savedAt;     // its time stays, so Continue still picks the newest save
+  if (at) writeSlot(autosaved, 'auto', at, undefined, guidanceSave());
 }
 
 function exportSave(): void {
   if (!canSave(x)) { menuNote = { what: MENU.saveOnlyAtTurnStart, warn: true }; return; }
+  setFileCopy(fileCopied(x.state.turn));
   const url = URL.createObjectURL(new Blob([sessionToSave(x, guidanceSave())], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url; a.download = exportName(x.state);
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
-  menuNote = { what: MENU.saved, detail: a.download };
+  menuNote = { what: MENU.copySaved, detail: a.download };
 }
 
 ($('importFile') as HTMLInputElement).addEventListener('change', async (e) => {
@@ -803,6 +926,18 @@ document.addEventListener('click', (e) => {
     case 'reviewQueue': case 'reviewUndo': case 'reviewCancel': case 'reviewCycle':
       reviewCommand(d.act); return;
     case 'switchView': void switchView(); return;
+    case 'cityView': {
+      const next = d.view as CityPresentation | undefined;
+      if (next !== 'city' && next !== 'planning') return;
+      // A forced view never overwrites the player's saved 3D preference when its active button is clicked.
+      if (lastPresentation?.forced) return;
+      ui.cityView = next;
+      ui.cityHintSeen = true;
+      // Choosing City closes optional analysis overlays; Planning keeps the selected planning layer.
+      if (next === 'city') { ui.layer = 'land_use'; ui.subject = 'city'; }
+      break;
+    }
+    case 'dismissCityHint': ui.cityHintSeen = true; break;
     case 'crowdStyle': {
       const next = d.style;
       if (next && (CROWD_STYLES as readonly string[]).includes(next)) {
@@ -863,14 +998,22 @@ document.addEventListener('click', (e) => {
     case 'settings': settings = true; break;
     case 'settingsClose': settings = false; break;
     case 'theme': if (isThemePreference(d.mode)) { look = d.mode; storeTheme(look); } break;
-    case 'menuLoad': loadText(readSlot(d.slot as SlotId), d.slot ?? ''); break;
+    case 'timeOfDay': time = timeOfDay(d.mode); storeTime(time); city?.setDaylight(daylightFor(time, x.state)); break;
+    case 'menuLoad': {
+      const before = x;
+      loadText(readSlot(d.slot as SlotId), d.slot ?? '');
+      if (d.slot === 'auto' && x !== before) autosaved = x;
+      break;
+    }
     case 'menuDelete': deleteSlot(d.slot as SlotId); menuNote = undefined; break;
     case 'menuSave':
       menuNote = !canSave(x) ? { what: MENU.saveOnlyAtTurnStart, warn: true }
-        : writeSlot(x, d.slot as SlotId, new Date().toISOString(), undefined, guidanceSave()) ? { what: MENU.saved, detail: `${pickSlot(d.slot)}` }
+        : writeSlot(x, d.slot as SlotId, new Date().toISOString(), undefined, guidanceSave()) ? { what: MENU.savedHere, detail: `${pickSlot(d.slot)}` }
         : { what: MENU.storageFull, warn: true };
       break;
     case 'menuExport': exportSave(); break;
+    case 'copyExport': exportSave(); ui.toast = MENU.copySaved; menuNote = undefined; break;
+    case 'copyLater': setFileCopy(remindLater(ui.fileCopy, x.state.turn)); break;
     case 'menuImport': ($('importFile') as HTMLInputElement).click(); return;
     case 'gameMenu':
       if (opening) { generation++; opening = false; }
@@ -882,6 +1025,7 @@ document.addEventListener('click', (e) => {
       // the tool switch was happening behind the open modal, so the click looked dead.
       setEditor(null);
       ui.tool = d.tool as Tool; draft = null; ui.drawer = null;
+      if (inCity && isBuildTool(ui.tool)) ui.cityHintSeen = true;
       clearBuildRefusal();
       delete ui.opts.pace;                                 // R13: Push/All-out never leaks across tools
       ui.briefing = false; ui.decisions = false;
@@ -916,8 +1060,8 @@ document.addEventListener('click', (e) => {
     case 'dockGuide': $('tutorial').removeAttribute('style'); $('tutorial').classList.remove('dragged'); break;
     case 'mapFitPlayable': map.fitPlayable(); return;
     case 'mapFitAll': map.fitAll(); return;
-    case 'mapZoomIn': activeMap().zoomBy(1.25); return;
-    case 'mapZoomOut': activeMap().zoomBy(1 / 1.25); return;
+    case 'mapZoomIn': activeMap().zoomBy(1.25, true); return;
+    case 'mapZoomOut': activeMap().zoomBy(1 / 1.25, true); return;
     case 'focusZone': {
       const z = x.state.zones.find((q) => q.id === Number(d.zone));
       if (!z) break;
@@ -945,6 +1089,11 @@ document.addEventListener('click', (e) => {
       const plan = d.kind ? groundOffers(x, zone).find((o) => o.kind === d.kind)?.plan : d.build === '1' ? q?.build : q?.plan;
       if (plan) x = applyPlan(cleared(x), plan);
       delete ui.density;
+      break;
+    }
+    case 'blockServices': {   // needs-and-mood §18: the block's own school and clinic, on or off
+      const zone = ui.selected && zoneAt(ui.selected);
+      if (zone) x = enqueue(cleared(x), { type: 'edit_zone', zone, services: d.on === '1' });
       break;
     }
     case 'shapeOpen': {
@@ -1018,6 +1167,23 @@ document.addEventListener('click', (e) => {
       if (line) x = changeLine(cleared(x), line.id, { fleet });
       break;
     }
+    case 'buildHere': {
+      // bureaus.md §4: the search the bureaus use picks the cell; the order joins the queue and the map shows where
+      const order = siteFor(x, d.bureau as Bureau, Number(d.area));
+      if (!order) { ui.toast = T.noSite; break; }
+      const y = enqueue(cleared(x), order);
+      if (y.queue.length === x.queue.length) { x = y; break; }
+      x = y;
+      ui.selected = { x: order.cell[0], y: order.cell[1] };
+      ui.toast = T.autoSited;
+      locate(order.cell);
+      break;
+    }
+    case 'enlarge': {
+      const g = growthAt(x, Number(d.cell));
+      if (g) x = enqueue(cleared(x), g.order);
+      break;
+    }
     case 'boostAllCrews': {
       const rows = worksView(x.state, slice, x.queue);
       let next = x;
@@ -1042,14 +1208,24 @@ document.addEventListener('click', (e) => {
     case 'drawer':
       // R13 A2: a locked must-answer modal owns the screen; opening a drawer closes the briefing and decisions
       if (ui.decisions && unanswered(x).length) return;
+      if (d.drawer === 'places') { if (ui.drawer === 'places') closePlaces(); else openPlaces(); return; }
       ui.drawer = ui.drawer === d.drawer ? null : d.drawer as DrawerId;
       if (ui.drawer !== null) { ui.briefing = false; ui.decisions = false; }
       break;
-    case 'closeDrawer': ui.drawer = null; break;
+    case 'closeDrawer': if (ui.drawer === 'places') { closePlaces(); return; } ui.drawer = null; break;
+    case 'placeRegister': if (!(ui.decisions && unanswered(x).length)) openPlaces(d.id); return;
+    case 'placeLocate': locatePlace(d.id!); return;
+    case 'placesBack': closePlaces(); return;
+    case 'placesClear':
+      ui.places = { ...NO_FILTERS, ...(ui.places.from ? { from: ui.places.from } : {}) };
+      render();
+      document.querySelector<HTMLElement>('[data-ui="placeQuery"]')?.focus();
+      return;
     case 'bottleneck': {
       // R13 B1: a sick pill opens its drawer and, when it has one, its overlay at the same time
       if (ui.decisions && unanswered(x).length) return;
       if (d.overlay) selectLayer(d.overlay as OverlayLayer);
+      if (d.area) ui.area = Number(d.area);
       ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       ui.decisions = false; ui.briefing = false;
       break;
@@ -1094,8 +1270,22 @@ document.addEventListener('click', (e) => {
       if (!ui.seenUnlocks.includes(key)) ui.seenUnlocks = [...ui.seenUnlocks, key];
       const tip = tipOfUnlock(key);
       if (tip) markTip(tip);
-      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       ui.decisions = false; ui.briefing = false;
+      if (d.tool === 'zone' && d.overlay === 'land_cover') {
+        ui.drawer = null;
+        setEditor(null);
+        ui.tool = 'zone'; draft = null;
+        clearBuildRefusal();
+        selectLayer('land_cover');
+        ui.toast = T.unlockFillToast;
+        const cells = d.fill === 'wetland' || d.fill === 'sea' ? fillCells(d.fill)(x.state, slice) : [];
+        if (cells.length) {
+          if (inCity) locate(cells[0]!);
+          else { map.ensureBuildView(); map.centerOn(cells.slice(0, 24), innerWidth * 0.5, innerHeight * 0.5, 12); }
+        } else if (!inCity && x.mode === 'turn') map.ensureBuildView();
+        break;
+      }
+      ui.drawer = (d.drawer as DrawerId | undefined) ?? null;
       break;
     }
     case 'choose':
@@ -1167,6 +1357,13 @@ function selectLayer(layer: OverlayLayer) {
 document.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   const k = t.dataset.ui;
+  if (k === 'placeQuery') {
+    // Only the rows change, so a Chinese input method can keep composing in the box.
+    const { focus: _focus, gone: _gone, ...rest } = ui.places;
+    ui.places = { ...rest, query: t.value };
+    $('placeRows').innerHTML = renderPlaceRows(view());
+    return;
+  }
   if (!k || t.type !== 'range') return;
   const readout = document.querySelector<HTMLElement>(`[data-live="${k}"]`);
   if (!readout) return;
@@ -1174,7 +1371,8 @@ document.addEventListener('input', (e) => {
   if (k === 'powerBuyKw') readout.textContent = `${num(v)} kW`;
   else if (k === 'creditDrawAmt' || k === 'repayAmt') readout.textContent = yuan(v);
   else if (k === 'autoPowerShare') readout.textContent = `${v}%`;
-  else if (k === 'autoRepayMonths') readout.textContent = `${num(v)}`;
+  else if (k === 'staffing') readout.textContent = `${num(v)}%`;
+  else if (k === 'autoRepayMonths' || k === 'bureauReserve') readout.textContent = `${num(v)}`;
 });
 
 document.addEventListener('change', (e) => {
@@ -1184,8 +1382,17 @@ document.addEventListener('change', (e) => {
       selectLayer(t.value as OverlayLayer);
       break;
     }
+    case 'placeArea': case 'placeKind': {
+      const { focus: _focus, gone: _gone, area, kind, ...rest } = ui.places, next: PlacesUi = { ...rest };
+      const a = t.dataset.ui === 'placeArea' ? (t.value === '' ? undefined : Number(t.value)) : area, q = t.dataset.ui === 'placeKind' ? t.value : kind;
+      if (a !== undefined) next.area = a;
+      if (q) next.kind = q;
+      ui.places = next;
+      break;
+    }
     case 'facility': ui.opts.facility = t.value; break;
     case 'planOnly': ui.opts.planOnly = t.checked; break;
+    case 'services': if (t.checked) delete ui.opts.noServices; else ui.opts.noServices = true; break;   // needs-and-mood §18
     case 'guide':
       ui.guide = t.checked;
       break;
@@ -1234,6 +1441,20 @@ document.addEventListener('change', (e) => {
       x = enqueue(x, { type: 'set_auto_repay', enabled, reserveMonths: months });
       break;
     }
+    case 'staffing': {
+      const share = Math.max(MIN_STAFFING, Math.min(MAX_STAFFING, Math.round(Number(t.value)) / 100));
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_staffing') };
+      if (share !== (x.state.policy.staffing ?? 1)) x = enqueue(x, { type: 'set_staffing', share });
+      break;
+    }
+    case 'bureau': case 'bureauReserve': {
+      const cur = effectiveBureaus(x), b = t.dataset.bureau as Bureau;
+      const on = t.dataset.ui === 'bureau' ? BUREAUS.filter((k) => (k === b ? t.checked : cur.on.includes(k))) : cur.on;
+      const reserveMonths = t.dataset.ui === 'bureau' ? cur.reserveMonths : Math.max(0, Math.min(MAX_BUREAU_RESERVE, Math.round(Number(t.value))));
+      x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_bureaus') };
+      x = enqueue(x, { type: 'set_bureaus', on, reserveMonths });
+      break;
+    }
     case 'autoCrews': {
       x = { ...x, queue: x.queue.filter((a) => a.type !== 'set_auto_crews') };
       x = enqueue(x, { type: 'set_auto_crews', enabled: t.checked });
@@ -1243,7 +1464,22 @@ document.addEventListener('change', (e) => {
   }
   render();
 });
+const cameraKeys = new CameraKeys();
+/** The keyboard moves the 3D camera only while nothing covers the map. */
+const canSteer = () => inCity && !!city && !opening && !menu && !gameMenu && !settings && !ui.decisions && !ui.briefing && !ui.drawer
+  && $('verdict').style.display !== 'flex';
+function steerCity(): void { city?.steer(...cameraKeys.way); }
+function dropCameraKeys(): void { cameraKeys.clear(); steerCity(); }
+window.addEventListener('blur', dropCameraKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) dropCameraKeys(); });
+document.addEventListener('keyup', (e) => { if (cameraKeys.lift(e)) steerCity(); });
 document.addEventListener('keydown', (e) => {
+  if (canSteer() && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing
+    && !(e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) {
+    const zoom = zoomKey(e);
+    if (zoom) { e.preventDefault(); city!.zoomBy(zoom, true); return; }
+    if (cameraKeys.press(e)) { e.preventDefault(); steerCity(); return; }
+  }
   if (editor && !menu && !gameMenu && !ui.decisions && !ui.briefing && !ui.drawer) {
     const target = e.target as HTMLElement;
     if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
@@ -1274,6 +1510,7 @@ document.addEventListener('keydown', (e) => {
     else return;                                         // R13: a must-answer modal locks the Escape key
   }
   else if (OWN_PANEL(ui.tool)) ui.tool = 'select';
+  else if (ui.drawer === 'places') { closePlaces(); return; }
   else if (ui.drawer) ui.drawer = null;
   else if (ui.briefing) leaveBriefing();
   else if (ui.selected) { ui.selected = null; delete ui.accessStart; }

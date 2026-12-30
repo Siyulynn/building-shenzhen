@@ -27,7 +27,9 @@ function mergeCompleted(b: BlockStock): void {
       ? out.find((o) => o.stage === 'completed' && o.era === c.era && o.use === c.use && o.legality === c.legality && o.archetype === c.archetype
         && o.builder === c.builder && o.zone === c.zone)
       : undefined;
-    if (same) same.m2 += c.m2; else out.push(c);
+    if (!same) { out.push(c); continue; }
+    same.m2 += c.m2;
+    if (c.extraM2) same.extraM2 = (same.extraM2 ?? 0) + c.extraM2;
   }
   b.cohorts = out;
 }

@@ -29,6 +29,7 @@ export * from './sites.js';
 export * from './network.js';
 export * from './land.js';
 export * from './works.js';
+export * from './home-services.js';
 export * from './floor.js';
 export * from './growth.js';
 export * from './orders.js';
@@ -39,7 +40,7 @@ export * from './calibration.js';
 export * from './play.js';
 export * from './summary.js';
 export * from './systems/reviews.js';
-export { shedScrutiny, totalShedBeds, upgradableM2 } from './systems/common.js';   // R13 B3: the Politics drawer's scrutiny sources; R22: village upgrades
+export { newFlatM2, shedScrutiny, totalShedBeds, upgradableM2 } from './systems/common.js';   // R13 B3: the Politics drawer's scrutiny sources; R22: village upgrades
 export {
   createFirm, firmTerms, importsUsd, importsYuan, inTaxHoliday, orderFactor, postFirmJobs, prospectiveShare, sizeOffer, utilityShare, utilityShares, type FirmOffer, type FirmSite,
 } from './systems/industry.js';
@@ -53,9 +54,12 @@ export * from './measures.js';
 export * from './feedback.js';
 export * from './rehousing.js';
 export * from './traffic-state.js';
+export { roadGraph, type RoadGraph, type Stretch } from './road-graph.js';
+export * from './service-reach.js';
 export * from './traffic.js';
 export * from './buses.js';
 export * from './mapPlan.js';
+export * from './bureaus.js';
 export * from './designPlan.js';
 export * from './pilot/contract.js';
 export * from './pilot/session.js';

@@ -13,6 +13,7 @@ import { GOLDEN_POLICIES, ROOT, goldenPath, goldenText } from '../../cli/src/sli
 import { loadFirstChapter } from '../src/load.js';
 import { choose, enqueue, newSession, simError, submit, type Session } from '../src/controller.js';
 import { LANGS, LANG_NAME, STORAGE_KEY, readStoredLang, resolveLang, storeLang, withLang, type Lang } from '../src/lang.js';
+import { landmarkContent } from '../src/landmark-sites.js';
 import {
   DRAWERS, errorText, hoverText, initialUi, pageTitle, renderBriefing, renderChips, renderCue, renderDecisions, renderDrawer,
   renderFlyout, renderInspector, renderOverlaySelect, renderPreview, renderQuarter, renderRail, renderStack,
@@ -76,6 +77,7 @@ const PLACES: string[] = [...new Set([
   ...(slice.tick.gateways ?? []).map((g) => bi(g.name)),             // R8d (§5.12): the gateways are place labels
   ...Object.values(SHORT_AREA).map((n) => bi(n)),
   ...Object.values(SITE_NAME).map((n) => bi(n)),
+  ...[...landmarkContent.standing, ...landmarkContent.earned, ...landmarkContent.public, ...landmarkContent.hosted].map((p) => bi(p.name)),
 ])].sort((a, b) => b.length - a.length);
 
 const ENT: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" };
@@ -126,6 +128,7 @@ function screens(x: Session, lang: Lang): [string, string][] {
   const out: [string, string][] = [['quarter', renderQuarter(v)], ['cue', renderCue(v)],
     ['overlays', renderOverlaySelect(v)], ['rail', renderRail(v)], ['chips', renderChips(v)], ['stack', renderStack(v)],
     ['briefing', renderBriefing(v)], ['decisions', renderDecisions(v)], ['tutorial', renderTutorial({ ...v, ui: { ...ui, tutorialStep: 3 } })],
+    ['places drawer', renderDrawer({ ...v, placesHeld: true, ui: { ...ui, drawer: 'places' } })],
     ['readiness drawer', renderDrawer({ ...v, ui: { ...ui, drawer: 'readiness' } })], ['verdict', renderVerdict(v) ?? '']];
   for (const tool of TOOLS) out.push([`flyout ${tool}`, renderFlyout({ ...v, ui: { ...ui, tool } })]);
   for (const drawer of DRAWERS) out.push([`drawer ${drawer}`, renderDrawer({ ...v, ui: { ...ui, drawer } })]);

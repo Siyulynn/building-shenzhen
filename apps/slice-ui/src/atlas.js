@@ -5,11 +5,14 @@ import { crossings, railLine, railPhase, rise } from './railway.js';
 import { apartOf, gatewayOpen, openingProtectedCells, roadClasses, cellsOfRuns, parkCells, expandPath, landCoverAt, isFormable, zoneFrontage } from '@sz/sim-core';
 import { parse } from 'yaml';
 import { PLAN_USE_COLOR, isBuildable, constraintContext, areaAt, siteName, SHORT_AREA } from './views.js';
+import { villageOrderScene } from './campaign-village-orders.js';
 import { deriveLiveCity } from './live-city.js';
+import { corners, landmarkSites } from './landmark-sites.js';
+import { overlap } from './places.js';
 import { reaches } from './campaign-river.js';
 import { worldToPlan } from '@sz/spatial';
-import { cityAround } from './town-ground.js';
-import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMouths, marketStreets, nearLanes, oldHouses, onMainStreet, yardOf } from './old-town.js';
+import { cityAround, fieldsIdle } from './town-ground.js';
+import { clearedRoofs, developedCells, drawnJoins, heldRoads, inTraced, marketMouths, marketStreets, nearLanes, oldHouses, onMainStreet, settlementRings, villageClearance, yardOf } from './old-town.js';
 import { readBundled } from './load.js';
 import xu from './xu.json';
 import geo from './terrain.json';
@@ -18,6 +21,8 @@ import { landNow } from './land-now.js';
 const WEST_LABELS = [[10, 318, 372], [11, 240, 374], [12, 172, 418]];
 const CARD_LABELS = [[8, 180, 436], [9, 186, 368]];   // the wide view already names Shekou and Nantou by their sites
 const WEST_FROM = 8;   // Shekou and every area after it lie west of Shangbu
+// Neighbouring traces reach well beyond the market, including Hubei in a close view.
+const traceReach = 1 + Math.ceil(Math.max(...settlementRings.flat().map(([x, y]) => Math.max(Math.abs(x - 388), Math.abs(y - 375)))));
 const tr = (en, cn) => document.documentElement.lang.startsWith('zh') ? cn : en;
 export function prepareAtlas(scene, slice, modern) {
     const s = scene.state, W = s.grid.width, lc = landNow(s, slice);
@@ -58,15 +63,21 @@ export function prepareAtlas(scene, slice, modern) {
     beyond.rect(0, 0, W, s.grid.height);
     beyond.addPath(outline);
     beyond.addPath(theatre);
+    // A dated building in the old town takes the roofs on its plot, as it does in 3D.
+    const newcomers = landmarkSites(s, slice).filter(l => l.plot), taken = newcomers.map(l => l.plot.map(p => worldToPlan(p, 100)));
     const roofs = xu.roofs.flatMap(([x, y, a, w, d, role, floors], i) => {
-        if (cleared.has(i)) return [];
+        if (cleared.has(i) || taken.some(p => overlap(corners([-w / 2, -d / 2, w / 2, d / 2], -a, [x, y]), p))) return [];
         let c = Math.cos(a), s = Math.sin(a);
         const pt = (u, v) => [x + c * w * u - s * d * v, y + s * w * u + c * d * v];
         return { p: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, .5), pt(-.5, .5)]), ridge: path([pt(-.5, 0), pt(.5, 0)], false), shade: path([pt(-.5, -.5), pt(.5, -.5), pt(.5, 0), pt(-.5, 0)]), role, arcade: path([pt(-.48, .4), pt(.48, .4)], false), color: ['#664f3f', '#604837', '#574236', '#745340', '#644537', '#664b3c', '#765c47'][i % 7] };
     });
+    const newcomerWalls = joined(newcomers.map(l => corners([-l.size.width / 2, -l.size.depth / 2, l.size.width / 2, l.size.depth / 2], l.yaw, l.centre).map(p => worldToPlan(p, 100))));
     // The settlements beside the market, in the same print as its roofs. One path per tint keeps panning light.
     const nearGround = new Path2D(), nearRoofs = new Map(), nearShade = new Path2D(), nearEdge = new Path2D();
-    for (const h of oldHouses(scene, slice)) {
+    // Keep the village underlay until work starts. Order overlays below still use the complete plan.
+    const fabric = villageOrderScene(scene, slice);
+    const villageGone = villageClearance(fabric);
+    for (const h of oldHouses(fabric, slice, undefined, true, villageGone)) {
         if (h.market) continue;
         const c = Math.cos(h.yaw), n = Math.sin(h.yaw), w = h.width / 200, d = h.depth / 200;
         const pt = (u, v) => [h.plan[0] + c * w * u - n * d * v, h.plan[1] + n * w * u + c * d * v];
@@ -102,17 +113,24 @@ export function prepareAtlas(scene, slice, modern) {
     const out = edge(all, (_, n) => owners.has(n)), inside = edge(all, (c, n) => !owners.has(n) || owners.get(c) <= owners.get(n));
     const formed = new Set(cellsOfRuns(s.servicedLand, s.grid));
     const developed = developedCells(s), parks = parkCells(s);
-    const openingFabric = new Path2D();
-    openingFabric.rect(0, 0, W, s.grid.height);
-    for (let c of developed)
-        openingFabric.rect(c % W, Math.floor(c / W), 1, 1);
+    const remaining = cleared => {
+        const p = new Path2D();
+        p.rect(0, 0, W, s.grid.height);
+        for (const c of cleared) p.rect(c % W, Math.floor(c / W), 1, 1);
+        return p;
+    };
+    const openingFabric = remaining(developed), villageFabric = remaining(villageGone);
     const working = new Set(s.cellWorks.filter(w => w.stage !== 'serviced').map(w => w.cell));
-    const built = all.filter(c => ['town', 'village', 'transport_yard'].includes(cover(c)) && !road.has(c) && !working.has(c) && !developed.has(c) && !inTraced(cell(c)));
+    const built = all.filter(c => {
+        const kind = cover(c);
+        if (road.has(c) || !['town', 'village', 'transport_yard'].includes(kind) || inTraced(cell(c))) return false;
+        return kind === 'transport_yard' ? !working.has(c) && !developed.has(c) : !villageGone.has(c);
+    });
     const rectPath = (cells) => { const p = new Path2D(); for (let c of cells)
         p.rect(c % W, Math.floor(c / W), 1, 1); return p; };
     const region = rectPath(all), districts = areas.map(a => rectPath(a.cells)), farms = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c)));
-    // Field strips stop where the city has closed in. The Land layer still marks the farmland.
-    const around = cityAround(s), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5));
+    // Field strips stop where the city has closed in or the fields lie idle. The Land layer still marks the farmland.
+    const around = cityAround(s), idle = fieldsIdle(s, slice), fields = rectPath(all.filter(c => cover(c) === 'lowland_farm' && !developed.has(c) && around(c) < .5 && idle(c) < .5));
     const notAllowed = rectPath(all.filter(c => !isBuildable(slice, c, s) || !isFormable(lc, c))), fixed = rectPath(new Set(oldCore));
     const wetNow = rectPath(all.filter(c => cover(c) === 'water')), dryNow = rectPath(all.filter(c => cover(c) !== 'water'));
     const backdrop = new Path2D();
@@ -124,7 +142,7 @@ export function prepareAtlas(scene, slice, modern) {
     function neighborhood(c) {
         const x = c % W, y = Math.floor(c / W), a = Math.floor(x / 25), b = Math.floor(y / 25), id = b * 100 + a;
         if (!plots.has(id)) {
-            let map = new Map(), city = deriveLiveCity(scene, slice, [25 * a + 12, 25 * b + 12]);
+            let map = new Map(), city = deriveLiveCity(fabric, slice, [25 * a + 12, 25 * b + 12]);
             map.entrances = city.entrances;
             // On the sheet a landmark is its footprint, turned to its road.
             const named = city.landmarks.filter(l => l.size).map(l => ({ cell: l.cell, id: `landmark:${l.id}`, centre: l.centre, yaw: -l.yaw,
@@ -151,7 +169,7 @@ export function prepareAtlas(scene, slice, modern) {
                 neighborhood(c);
                 // The shared block can't see far enough past its own edge.
                 const inside = [x % 25, y % 25].every(v => v > 2 && v < 22);
-                const list = inside ? plots.get(Math.floor(y / 25) * 100 + Math.floor(x / 25)).entrances : deriveLiveCity(scene, slice, [x, y]).entrances;
+                const list = inside ? plots.get(Math.floor(y / 25) * 100 + Math.floor(x / 25)).entrances : deriveLiveCity(fabric, slice, [x, y]).entrances;
                 const e = list.find(e => e.cell === c), plan = p => worldToPlan(p, 100);
                 doors.set(c, e && { street: path(e.path.map(plan), false), court: path(e.court.map(plan)), gate: e.gate && [plan(e.path[0]), e.along] });
             }
@@ -576,15 +594,14 @@ export function prepareAtlas(scene, slice, modern) {
         }
         g.restore();
         g.globalAlpha = compare ? .55 : 1;
-        if (!land && visible(388, 375, 5)) {
+        if (!land && visible(388, 375, traceReach)) {
             g.save();
-            g.clip(openingFabric, 'evenodd');
             if (!survey) {
-                // Trodden ground runs past the outline, so only the density of roofs marks the old town's edge.
-                for (const [w, a] of [[.5, '38'], [.24, '5c']]) {
+                g.save();
+                g.clip(villageFabric, 'evenodd');
+                // The village lanes and roofs stay visible through a plan, unlike the market.
+                for (const [w, a] of [[.5, '38'], [.24, '5c']])
                     stroke(g, nearGround, '#d9c5a1' + a, w * .4);
-                    stroke(g, outline, '#d9c5a1' + a, w);
-                }
                 fill(g, nearGround, wide ? '#a98f6fb0' : '#d9c5a1');
                 if (!wide) {
                     if (close) nearPaths.forEach((p, i) => stroke(g, p, '#f1e4c4', i ? .02 : .034));
@@ -595,6 +612,12 @@ export function prepareAtlas(scene, slice, modern) {
                     if (scale > 78)
                         stroke(g, nearEdge, '#4a392c', .5 * px);
                 }
+                g.restore();
+            }
+            g.clip(openingFabric, 'evenodd');
+            if (!survey) {
+                for (const [w, a] of [[.5, '38'], [.24, '5c']])
+                    stroke(g, outline, '#d9c5a1' + a, w);
                 fill(g, outline, wide ? '#5a4635' : close ? '#d9c5a1' : '#b89f7c');
                 if (close) {
                     fill(g, passages, '#fffae8');
@@ -624,6 +647,8 @@ export function prepareAtlas(scene, slice, modern) {
                     fill(g, mouths, '#fff9de');
                 }
                 fill(g, theatre, '#483529');
+                fill(g, newcomerWalls, '#b0503c');
+                if (close) stroke(g, newcomerWalls, '#7d2a1f', 1.2 * px);
                 if (close) {
                     stroke(g, theatre, '#2c2119', 1.2 * px);
                     hatch(g, theatre, '#dbc79880', px, 5);

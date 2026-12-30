@@ -1,7 +1,37 @@
+import { SurfaceRole } from '../campaign-surfaces.js';
 import * as T from 'three';
 import { PILOT } from '@sz/sim-core';
 import type { Pair } from '@sz/spatial';
 import type { Piece } from '../../../snapshot-3d/src/parts.js';
+
+// Unit 5-face box (no invisible -Y underside), [-0.5, 0.5]^3. Outward normals match BoxGeometry.
+export function openBox(w = 1, h = 1, d = 1, top = true) {
+  const x = w / 2, y = h / 2, z = d / 2;
+  const faces: (readonly [readonly number[], readonly [number, number, number]])[] = [
+    [[x, -y, z, x, -y, -z, x, y, -z, x, y, z], [1, 0, 0]],
+    [[-x, -y, -z, -x, -y, z, -x, y, z, -x, y, -z], [-1, 0, 0]],
+    [[-x, -y, z, x, -y, z, x, y, z, -x, y, z], [0, 0, 1]],
+    [[x, -y, -z, -x, -y, -z, -x, y, -z, x, y, -z], [0, 0, -1]],
+  ];
+  if (top) faces.push([[-x, y, z, x, y, z, x, y, -z, -x, y, -z], [0, 1, 0]]);
+  const positions: number[] = [], normals: number[] = [], indices: number[] = [];
+  for (const [quad, [nx, ny, nz]] of faces) {
+    const base = positions.length / 3;
+    positions.push(...quad);
+    for (let k = 0; k < 4; k++) normals.push(nx, ny, nz);
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
+  g.setIndex(indices);
+  return g;
+}
+
+// Flat horizontal quad for road stripes and thin caps (2 triangles, no shadow casting).
+function flatQuad() {
+  return new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+}
 
 // A unit gable roof on y = 0 with its ridge along x.
 function pitched() {
@@ -16,22 +46,24 @@ function pitched() {
 
 // Instance the small architectural details together, including the repeating window bays.
 export class Kit {
-  private parts = new Map<string, { geometry: T.BufferGeometry; matrices: T.Matrix4[]; colors: T.Color[] }>();
+  private parts = new Map<string, { geometry: T.BufferGeometry; matrices: T.Matrix4[]; colors: T.Color[]; inks: string[]; roles?: SurfaceRole[] }>();
   private pose = new T.Object3D();
   // Ground height under each part. A caller may seat a whole building on one level instead.
   private seat: number | null = null;
-  constructor(private ground: (x: number, z: number) => number = () => 0) {}
+  constructor(private ground: (x: number, z: number) => number = () => 0, private emitSurfaceRoles = false) {}
 
   /** Parts keep together on one level until released with `null`. */
   sit(level: number | null) { this.seat = level; }
 
   private add(shape: string, color: string, x: number, y: number, z: number,
-    w: number, h: number, d: number, yaw = 0, pitch = 0, roll = 0) {
+    w: number, h: number, d: number, yaw = 0, pitch = 0, roll = 0, role = SurfaceRole.Unknown) {
     let batch = this.parts.get(shape);
     if (!batch) {
-      const geometry = shape === 'box' ? new T.BoxGeometry() : shape === 'roof' ? pitched()
-        : new T.CylinderGeometry(Number(shape), 1, 1, 16);
-      batch = { geometry, matrices: [], colors: [] };
+      const geometry = shape === 'box' ? new T.BoxGeometry() : shape === 'wall' ? openBox(1, 1, 1, false)
+        : shape === 'strip' ? flatQuad()
+        : shape === 'roof' ? pitched() : new T.CylinderGeometry(Number(shape), 1, 1, 16);
+      batch = { geometry, matrices: [], colors: [], inks: [] };
+      if (this.emitSurfaceRoles) batch.roles = [];
       this.parts.set(shape, batch);
     }
     this.pose.position.set(x, y + (this.seat ?? this.ground(x, z)), z);
@@ -40,14 +72,26 @@ export class Kit {
     this.pose.updateMatrix();
     batch.matrices.push(this.pose.matrix.clone());
     batch.colors.push(new T.Color(color));
+    batch.inks.push(color);
+    batch.roles?.push(role);
   }
 
-  box(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
-    this.add('box', color, x, y, z, w, h, d, yaw);
+  box(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0, role?: SurfaceRole) {
+    this.add('box', color, x, y, z, w, h, d, yaw, 0, 0, role);
   }
 
-  drum(color: string, x: number, y: number, z: number, radius: number, height: number, taper = 1) {
-    this.add(String(taper), color, x, y, z, radius, height, radius);
+  /** 4-wall box whose top is covered by a roof or overhanging cap (8 triangles). */
+  wall(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
+    this.add('wall', color, x, y, z, w, h, d, yaw);
+  }
+
+  /** Thin horizontal roof or surface cap on the current level (2 triangles, no shadow cast). */
+  cap(color: string, x: number, y: number, z: number, w: number, d: number, yaw = 0, role?: SurfaceRole) {
+    this.add('strip', color, x, y, z, w, 1, d, yaw, 0, 0, role);
+  }
+
+  drum(color: string, x: number, y: number, z: number, radius: number, height: number, taper = 1, role?: SurfaceRole) {
+    this.add(String(taper), color, x, y, z, radius, height, radius, 0, 0, 0, role);
   }
 
   /** One piece of a landmark kit, turned with its building. */
@@ -57,19 +101,19 @@ export class Kit {
       drum ? p.w / 2 : p.w, p.h, drum ? p.d / 2 : p.d, yaw + (p.yaw ?? 0), 0, p.tilt);
   }
 
-  stripe(color: string, a: Pair, b: Pair, y: number, width: number, dash = 0) {
+  stripe(color: string, a: Pair, b: Pair, y: number, width: number, dash = 0, thickness = 0.07, role?: SurfaceRole) {
     const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
     const level = this.ground(...a) === 0 && this.ground(...b) === 0;
     const count = dash ? Math.ceil(length / (dash * 1.7)) : level ? 1 : Math.ceil(length / 25);
     for (let i = 0; i < count; i++) {
       const t = (i + 0.5) / count;
       this.lay(color, a[0] + dx * t, y, a[1] + dz * t,
-        width, 0.07, length / count * (dash ? 0.6 : 1), Math.atan2(dx, dz));
+        width, thickness, length / count * (dash ? 0.6 : 1), Math.atan2(dx, dz), role);
     }
   }
 
   /** A slab lying on the slope, pitched along its length and rolled across its width. */
-  lay(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
+  lay(color: string, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0, role?: SurfaceRole) {
     const s = Math.sin(yaw), c = Math.cos(yaw), u = w / 2, v = d / 2, g = this.ground;
     const ahead = g(x + s * v, z + c * v), behind = g(x - s * v, z - c * v);
     const right = g(x + c * u, z - s * u), left = g(x - c * u, z + s * u);
@@ -77,23 +121,29 @@ export class Kit {
     // Rest on the higher of the middle and the mean edge, so a hump never breaks through.
     const rest = Math.max(g(x, z), (ahead + behind) / 2, (right + left) / 2);
     this.sit(rest);
-    this.add('box', color, x, y, z, w / Math.cos(roll), h, d / Math.cos(pitch), yaw, -pitch, roll);
+    if (h <= 0.1) this.add('strip', color, x, y + h / 2, z, w / Math.cos(roll), 1, d / Math.cos(pitch), yaw, -pitch, roll, role);
+    else this.add('box', color, x, y, z, w / Math.cos(roll), h, d / Math.cos(pitch), yaw, -pitch, roll, role);
     this.sit(null);
   }
 
-  finish(ghost?: string) {
+  /** `glow` says how brightly a part of this colour, standing here, is lit in the evening view. */
+  finish(ghost?: string, glow?: (color: string, x: number, z: number) => number) {
     const group = new T.Group();
     const material = new T.MeshStandardMaterial({
       roughness: 0.89, transparent: !!ghost, opacity: ghost ? 0.62 : 1,
     });
-    for (const { geometry, matrices, colors } of this.parts.values()) {
+    for (const [shape, { geometry, matrices, colors, inks, roles }] of this.parts) {
       const mesh = new T.InstancedMesh(geometry, material, matrices.length);
+      // Instance tags name the top finish. Weather gates response by transformed face normal.
+      if (roles) geometry.setAttribute('aSurfaceRole', new T.InstancedBufferAttribute(Uint8Array.from(roles), 1, false));
+      if (glow) geometry.setAttribute('aGlow', new T.InstancedBufferAttribute(
+        new Float32Array(inks.map((ink, i) => shape === 'box' || shape === 'wall' ? glow(ink, matrices[i]!.elements[12]!, matrices[i]!.elements[14]!) : 0)), 1));
       matrices.forEach((matrix, i) => {
         mesh.setMatrixAt(i, matrix);
         const color = colors[i]!;
         mesh.setColorAt(i, ghost ? color.lerp(new T.Color(ghost), 0.55) : color);
       });
-      mesh.castShadow = !ghost;
+      mesh.castShadow = !ghost && shape !== 'strip';
       mesh.receiveShadow = true;
       group.add(mesh);
     }

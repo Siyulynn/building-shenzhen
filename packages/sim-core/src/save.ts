@@ -8,7 +8,7 @@ import type { YM } from './ym.js';
 import type { EventContent } from './events.js';
 import { cellsOfRuns, runsOfCells } from './zones.js';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 
 /** The content a migration may read (R10a, §5.13): the events, for the unlock keys of events already fired. */
 export interface MigrationContent { events?: EventContent }
@@ -156,6 +156,12 @@ const MIGRATIONS: Record<number, (s: Save, c: MigrationContent) => Save> = {
     const st = s.body.state as GameState, open = st.events.fired.some((f) => f.id === 'news.1982q3.congress') && !st.events.unlocked.includes('industry.estates');
     return { ...s, header: { ...s.header, version: 20 },
       body: { ...s.body, state: open ? { ...st, events: { ...st.events, unlocked: [...st.events.unlocked, 'industry.estates'] } } : st } };
+  },
+  // public-servants.md §3: an older run has the basic police and no opening station
+  20: (s) => {
+    const st = s.body.state as GameState;
+    return { ...s, header: { ...s.header, version: 21 },
+      body: { ...s.body, state: st.needs ? { ...st, needs: { ...st.needs, start: st.needs.start.map((x) => ({ ...x, safety: 0 })) } } : st } };
   },
 };
 

@@ -140,9 +140,9 @@ describe('R12 the historical plan follows the design map', () => {
   });
 
   it('recreates the 1984 checkpoint through sim-core and round-trips cleanly as a save', () => {
-    const steps = createTickSteps(params, slice.tick);
+    const steps = createTickSteps(slice.params, slice.tick);        // the shipped game: this is its checkpoint, not a town at rest
     const rng = new Rng(1);
-    const rec = playQuarters(createInitialState(slice.init), rng, steps, policyNamed('historical_prologue', params, 1, slice.tick));
+    const rec = playQuarters(createInitialState(slice.init), rng, steps, policyNamed('historical_prologue', slice.params, 1, slice.tick));
     const end = rec.final;
     expect(end.date).toBe(parseYM('1984-01'));
     expect(end.ended?.reason).toBe('visit');
