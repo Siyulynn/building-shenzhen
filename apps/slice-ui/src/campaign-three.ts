@@ -32,6 +32,8 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
   'setGhost' | 'isDragging' | 'cancelDrag'> {
   /** Programmatic captures need an exact frame. UI zoom controls may preview while moving. */
   zoomBy(factor: number, interactive?: boolean): void;
+  /** Keep moving right and down the screen, each from -1 to 1. Zero stops and settles. */
+  steer(right: number, down: number): void;
   jump(focus: XY): void;
   setActive(active: boolean): void;
   setCrowdStyle(style: CrowdStyle): void;
@@ -119,6 +121,23 @@ export class CampaignCamera {
     }
     return clamped;
   }
+  /** Ground covered by a step across the screen, in cells. */
+  across(right: number, down: number): XY {
+    const m = this.camera.matrixWorld.elements, run = Math.hypot(eye.x, eye.z);
+    const u = right / this.scale, v = down / this.scale * distance / eye.y;
+    return [(m[0]! * u + eye.x / run * v) / metre, (m[2]! * u + eye.z / run * v) / metre];
+  }
+  slide(right: number, down: number, grid: GridSize) {
+    const [x, y] = this.across(right, down);
+    this.jump([clamp(this.centre[0] + x, 0, grid.width - 1), clamp(this.centre[1] + y, 0, grid.height - 1)]);
+  }
+  /** The same camera over another cell. */
+  over(centre: XY) {
+    const other = new CampaignCamera(centre, this.ground, this.aim);
+    Object.assign(other, { width: this.width, height: this.height, scale: this.scale });
+    other.update();
+    return other;
+  }
   grab(point: XY) { return this.world(point); }
   pan(from: XY, to: XY, grid: GridSize) { this.anchor(this.world(from), to, grid); }
   zoom(factor: number, grid: GridSize, point: XY = [this.width / 2, this.height / 2]) {
@@ -147,13 +166,26 @@ export class CameraPan {
 }
 
 /** What the next frame owes the camera. Only `exact` may rebuild the city in one go.
- * A drag that rests fills in like a finished one. A new press holds the work until it moves or lifts. */
-export function cameraPhase(s: { current: boolean; exact: boolean; quiet: boolean; settling: boolean; pan?: { moved: boolean } | null }):
+ * A drag that rests fills in like a finished one. A new press holds the work until it moves or lifts.
+ * Held keys keep the preview up, and the next board is made ready underneath. */
+export function cameraPhase(s: { current: boolean; exact: boolean; quiet: boolean; settling: boolean; steering?: boolean; pan?: { moved: boolean } | null }):
   'exact' | 'preview' | 'hold' | 'settle' {
   if (!s.current || s.exact) return 'exact';
-  if (s.quiet || (s.pan?.moved && !s.settling)) return 'preview';
+  if (s.steering || s.quiet || (s.pan?.moved && !s.settling)) return 'preview';
   if (!s.settling) return 'exact';
   return s.pan && !s.pan.moved ? 'hold' : 'settle';
+}
+
+/** Screen pixels a second under a held key, and how far ahead the next board is made. */
+const KEY_SPEED = 560, LEAD_S = 1.2, LEAD_CELLS = 6;
+
+/** The cell a moving camera should reach as its next board is ready. None while the board in hand still serves. */
+export function boardAhead(centre: XY, perSecond: XY, board: XY, grid: GridSize): XY | undefined {
+  const far = Math.max(Math.abs(perSecond[0]), Math.abs(perSecond[1])) * LEAD_S;
+  const lead = LEAD_S * Math.min(1, LEAD_CELLS / Math.max(far, 1e-6));
+  const at: XY = [clamp(Math.round(centre[0] + perSecond[0] * lead), 0, grid.width - 1),
+    clamp(Math.round(centre[1] + perSecond[1] * lead), 0, grid.height - 1)];
+  return Math.max(Math.abs(at[0] - board[0]), Math.abs(at[1] - board[1])) < 2 ? undefined : at;
 }
 
 function release(group: T.Group) {
@@ -259,6 +291,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const enabled = () => active && !disposed && !failed;
   const owns = (e: PointerEvent) => enabled() && pointer?.id === e.pointerId && e.timeStamp >= pointer.time;
   let quietTimer = 0, lastInset = -Infinity;
+  let steering: XY | undefined, steeredAt: number | undefined;
   // Prepare the uncropped part of this board after the stationary frame. Nothing
   // is submitted at rest. Replacing the detailed LOD invalidates its complement.
   let previewFrame = 0;
@@ -286,7 +319,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   const baker = new TerrainBaker(slice, request);
   baker.load();
   const warm = window.setTimeout(() => { if (enabled() && scene) baker.warm(scene); }, 600);
-  function fitShadow(light: T.DirectionalLight) {
+  function fitShadow(light: T.DirectionalLight, view: CampaignCamera) {
     // Fit the cached map to this batch, including retained pan and caster margins.
     // Near a yard this keeps contact shadows sharp without a larger depth texture.
     const r = Math.hypot(view.camera.right + 40, (view.camera.top + 40) * distance / eye.y) + 64 + relief(view);
@@ -307,11 +340,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   shadowSun.castShadow = true;
   shadowScene.add(shadowSun, shadowSun.target);
   let stagedModel: T.Group | undefined;
-  function prepareShadow(model: T.Group) {
+  function prepareShadow(model: T.Group, view: CampaignCamera) {
     stagedModel = model;
     shadowScene.add(model);
     shadowSun.shadow = sun.shadow.clone();
-    fitShadow(shadowSun);
+    fitShadow(shadowSun, view);
     renderer.setRenderTarget(shadowTarget);
     renderer.shadowMap.needsUpdate = true;
     try { renderer.render(shadowScene, view.camera); }
@@ -323,9 +356,10 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }
 
   // Publish colour, shadow and wet roles only when they describe the same board.
-  function* prepare(sc: Scene, centre: XY, current: NonNullable<typeof board>,
+  // A moving camera passes the view it will have, and takes the simple buildings around it in the same swap.
+  function* prepare(sc: Scene, centre: XY, from: CampaignCamera, moving: boolean, current: NonNullable<typeof board>,
     old: NonNullable<typeof visible>, rail: RailScene) {
-    const target = view.lod;
+    const target = from.lod;
     const shift = current.centre[0] !== centre[0] || current.centre[1] !== centre[1];
     const early = shift ? yield* baker.bake(sc, centre, !!surfaces) : undefined;
     const city = early?.city ?? (shift ? deriveLiveCity(sc, slice, centre) : current.city);
@@ -345,10 +379,11 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       ? yield* cityModelSteps(sc, slice, city, target, rail, true, ambientMode, focus, true, early?.layout)
       : undefined;
     if (model) yield;
-    const shadow = model && prepareShadow(model);
+    const shadow = model && prepareShadow(model, from);
     if (shadow) yield;
-    if (!boardCoversViewport(view.camera, centre, horizon.yRange)) {
-      yield* horizon.prime(sc, centre, view.camera.right, view.camera.top, renderer);
+    const around = moving ? yield* previewBuildings(sc, city, target, powerGlow(sc.state, slice)) : undefined;
+    if (!boardCoversViewport(from.camera, centre, horizon.yRange)) {
+      yield* horizon.prime(sc, centre, from.camera.right, from.camera.top, renderer);
       yield;
     }
     const baked = early ? yield* baker.pixels() : undefined;
@@ -375,7 +410,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     }
     stagedTexture = undefined;
     stagedModel = undefined;
-    return { city, land, publish, model, shadow };
+    return { centre, lod: target, city, land, publish, model, shadow, around };
   }
   let stagedTexture: T.Texture | undefined;
   let settling = false, draft: ReturnType<typeof prepare> | undefined;
@@ -395,8 +430,34 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }
   function settleSoon(wait = 130) {
     clearQuiet();
-    quietTimer = window.setTimeout(() => { quietTimer = 0; settling = true; request(); }, wait);
+    // Held keys go on past a zoom. They settle when they are let go.
+    quietTimer = window.setTimeout(() => { quietTimer = 0; settling = !steering; request(); }, wait);
     request();
+  }
+  function steer(right: number, down: number) {
+    const go = enabled() && scene && !pointer && (right || down);
+    if (!go) {
+      if (!steering) return;
+      steering = undefined;
+      if (enabled()) settleSoon();
+    } else if (steering?.[0] !== right || steering[1] !== down) {
+      if (!steering) steeredAt = undefined;
+      steering = [right, down];
+      points.invalidate();
+      clearQuiet(); // the board ahead lies another way now
+      request();
+    }
+  }
+  /** Work on a staged board for a few milliseconds. */
+  function advance(ms: number) {
+    const deadline = performance.now() + ms;
+    do {
+      const step = draft!.next();
+      if (step.done) { draft = undefined; return step.value; }
+      if (step.value === 'waiting') return 'waiting';
+      if (stagedTexture) break;
+    } while (performance.now() < deadline);
+    return undefined;
   }
   function fail() {
     if (failed || disposed) return;
@@ -422,6 +483,15 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     asked = false;
     try {
       pointer?.pan?.flush(scene.state.grid);
+      let spare = 5;
+      if (steering) {
+        // Fewer frames on a slow computer, so each does more of the board ahead.
+        spare = clamp((now - (steeredAt ?? now)) / 6, 5, 20);
+        // A long frame moves the camera a little less, never in a leap.
+        const step = KEY_SPEED * Math.min(now - (steeredAt ?? now - 16), 60) / 1000;
+        view.slide(steering[0] * step, steering[1] * step, scene.state.grid);
+        steeredAt = now;
+      }
       const centre = view.focus;
       // Orthographic depth from the centre to the far edge on the picked plane.
       const span = view.camera.top * Math.hypot(eye.x, eye.z) / eye.y;
@@ -429,11 +499,19 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       haze.near = fogState.near;
       haze.far = fogState.far;
       const current = board?.state === scene.state && !!visible;
-      const phase = cameraPhase({ current, exact, quiet: quietTimer !== 0, settling, pan: pointer?.pan });
+      const phase = cameraPhase({ current, exact, quiet: quietTimer !== 0, settling, steering: !!steering, pan: pointer?.pan });
+      let prepared: Exclude<ReturnType<typeof advance>, 'waiting'>;
+      if (steering && phase === 'preview' && !quietTimer && board && visible && life?.state === scene.state) {
+        const ahead = draft ? undefined : boardAhead(centre, view.across(steering[0] * KEY_SPEED, steering[1] * KEY_SPEED), board.centre, scene.state.grid);
+        if (ahead) draft = prepare(scene, ahead, view.over(ahead), true, board, visible, life.rail);
+        const step = draft && advance(spare);
+        if (step !== 'waiting') prepared = step;
+      }
+      const moving = !!prepared;
       const ready = !!preview.geometry.getAttribute('position')?.count;
       // A quick flick can finish before the additional buildings are ready.
       const catchUp = settling && ready && !preview.visible;
-      if (phase !== 'exact' && board && visible && (phase === 'preview' || catchUp || dirty)) {
+      if (!moving && phase !== 'exact' && board && visible && (phase === 'preview' || catchUp || dirty)) {
         clock.suspend();
         // A hover or a panel can change the ink at any time. Never drop the staged city for it.
         if (dirty) drawInk(scene, board, visible.lod);
@@ -443,7 +521,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
         if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
         renderer.render(world, view.camera);
-        if (phase !== 'preview') request();
+        if (phase !== 'preview' || steering) request();
         if (now - lastInset >= 90) {
           inset.paint(scene, centre, view.footprint());
           lastInset = now;
@@ -453,17 +531,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       // A press may become a reversal on its next event. Do not start
       // another terrain tile or a GPU upload between the press and move.
       if (phase === 'hold') return;
-      let prepared;
       if (phase === 'settle' && board && visible && life?.state === scene.state) {
-        const deadline = performance.now() + 7;
-        draft ??= prepare(scene, centre, board, visible, life.rail);
-        do {
-          const step = draft.next();
-          if (step.done) { prepared = step.value; break; }
-          if (step.value === 'waiting') return;
-          if (stagedTexture) break;
-        } while (performance.now() < deadline);
-        if (!prepared) { request(); return; }
+        draft ??= prepare(scene, centre, view, false, board, visible, life.rail);
+        const step = advance(7);
+        if (step === 'waiting') return;
+        if (!step) { request(); return; }
+        prepared = step;
       }
       if (settling) clearQuiet();
       preview.visible = false;
@@ -483,15 +556,16 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         surfaces = new Weather();
         horizon.attachSurfaces(surfaces);
       }
-      if (!board || board.state !== scene.state || board.centre[0] !== centre[0] || board.centre[1] !== centre[1]) {
-        const city = prepared?.city ?? deriveLiveCity(scene, slice, centre);
+      const at = prepared?.centre ?? centre;
+      if (!board || board.state !== scene.state || board.centre[0] !== at[0] || board.centre[1] !== at[1]) {
+        const city = prepared?.city ?? deriveLiveCity(scene, slice, at);
         if (board) retire(board.land);
         if (visible) retire(visible.model);
         visible = undefined;
         prepared?.publish?.();
         const land = prepared?.land ?? new T.Group().add(terrain(scene, slice, city, surfaces));
-        horizon.surround(centre);
-        board = { state: scene.state, centre, cells: new Set(city.cells), city, land };
+        horizon.surround(at);
+        board = { state: scene.state, centre: at, cells: new Set(city.cells), city, land };
         if (!patchAmbient) night.dress(land);
         world.add(land);
         dirty = true;
@@ -515,7 +589,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       }
       horizon.group.visible = horizonCache.visible;
       if (horizonCache.visible) horizon.look(scene, board.centre, c.right, c.top);
-      const lod = view.lod;
+      const lod = moving && prepared ? prepared.lod : view.lod;
       if (!visible || !visible.lod.retains(lod)) {
         if (visible) retire(visible.model);
         if (life?.state !== scene.state) life = { state: scene.state, of: streetLife(scene, slice, noise), rail: railScene(scene, slice) };
@@ -547,7 +621,12 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         surfaces?.model(visible.model);
         night.dress(visible.model);
         world.add(visible.model);
-        queuePreview(scene, board.city, lod);
+        if (prepared?.around) {
+          cancelAnimationFrame(previewFrame);
+          previewFrame = 0;
+          preview.geometry.dispose();
+          preview.geometry = prepared.around;
+        } else queuePreview(scene, board.city, lod);
         dirty = true;
         if (prepared?.shadow) {
           sun.shadow.dispose();
@@ -555,7 +634,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
           sun.target.position.copy(shadowSun.target.position);
           sun.position.copy(shadowSun.position);
         } else {
-          fitShadow(sun);
+          fitShadow(sun, view);
           renderer.shadowMap.needsUpdate = true;
         }
         crowd.look(life.of, scene.bridges, board.cells, lod,
@@ -575,10 +654,16 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       rain.step(clock.seconds, calm.matches || clock.still ? 0 : falling(), view.camera, lod.scale);
       if (dirty) drawInk(scene, board, lod);
       exact = false;
+      if (moving) {
+        preview.visible = !!preview.geometry.getAttribute('position')?.count;
+        backdrop.mesh.visible = !boardCoversViewport(view.camera, board.centre, horizon.yRange);
+        if (backdrop.mesh.visible) backdrop.ensure(scene, centre);
+      }
       renderer.render(world, view.camera);
       if (retiring) for (const group of retiring) release(group);
       if (!onlyLife) inset.paint(scene, centre, footprint);
-      stir();
+      if (moving) request();
+      else stir();
     } catch (error) {
       console.error(error);
       fail();
@@ -651,6 +736,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }, { ...options, passive: false });
   canvas.addEventListener('pointerdown', e => {
     if (!enabled() || pointer || !scene) return;
+    steer(0, 0);
     const start = point(e), from = draw && !e.button ? cellAt(e) : null;
     canvas.setPointerCapture(e.pointerId);
     // Past the board there is nothing to place, so a press there moves the camera, whatever the tool.
@@ -707,7 +793,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
   }, options);
   calm.addEventListener('change', request, options);
   observer.observe(canvas);
-  function jump(target: XY) { points.invalidate(); clearQuiet(); view.jump(target); request(); }
+  function jump(target: XY) { points.invalidate(); steering = undefined; clearQuiet(); view.jump(target); request(); }
   const inset = createInset(canvas, slice, target => {
     if (enabled() && !pointer) jump(target);
   });
@@ -728,6 +814,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     setGhost(next) { if (ghost !== next) { ghost = next; dirty = true; request(); } },
     isDragging: () => !!pointer, cancelDrag,
     zoomBy(factor, interactive = false) { zoom(factor, interactive); },
+    steer,
     jump,
     setCrowdStyle(style) {
       crowd.setStyle(style);
@@ -744,7 +831,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
       if (next === daylight) return;
       // A normal light switch only updates uniforms. An in-flight preview
       // needs an exact paint for lazy wet roles and the Evening lamp map.
-      if (settling || quietTimer || pointer?.pan?.moved) exact = dirty = true;
+      if (settling || quietTimer || steering || pointer?.pan?.moved) exact = dirty = true;
       clearQuiet();
       daylight = next;
       background.set(next.background);
@@ -770,6 +857,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         resize();
       }
       else {
+        steering = undefined;
         clearQuiet();
         cancelDrag();
         cancelAnimationFrame(frame);

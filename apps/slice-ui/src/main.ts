@@ -20,6 +20,7 @@ import { modernSlice } from './modern-slice.js';
 import { loadSlice, readBundled, readLater } from './load.js';
 import { SliceMap, type Cell, type CityBorder, type MapHandlers, type Scene } from './map.js';
 import type { LiveView } from './campaign-three.js';
+import { CameraKeys, zoomKey } from './campaign-keys.js';
 import { resolveCityPresentation, type CityPresentation, type ResolvedPresentation } from './campaign-presentation.js';
 import { daylightFor, readStoredTime, storeTime, timeOfDay, type TimeOfDay } from './campaign-daylight.js';
 import { CROWD_STYLES, DEFAULT_CROWD_STYLE, type CrowdStyle } from './street-colours.js';
@@ -706,6 +707,7 @@ function render(): void {
     city.setDaylight(daylightFor(time, x.state));
   }
   adapter.setScene(scene);
+  if (!canSteer()) dropCameraKeys();
   adapter.setPointMode(!!editor);
   adapter.setDrawMode(buildingNow);
   adapter.setZoneMode((ui.tool === 'zone' || OWN_PANEL(ui.tool)) && x.mode === 'turn');
@@ -1462,7 +1464,22 @@ document.addEventListener('change', (e) => {
   }
   render();
 });
+const cameraKeys = new CameraKeys();
+/** The keyboard moves the 3D camera only while nothing covers the map. */
+const canSteer = () => inCity && !!city && !opening && !menu && !gameMenu && !settings && !ui.decisions && !ui.briefing && !ui.drawer
+  && $('verdict').style.display !== 'flex';
+function steerCity(): void { city?.steer(...cameraKeys.way); }
+function dropCameraKeys(): void { cameraKeys.clear(); steerCity(); }
+window.addEventListener('blur', dropCameraKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) dropCameraKeys(); });
+document.addEventListener('keyup', (e) => { if (cameraKeys.lift(e)) steerCity(); });
 document.addEventListener('keydown', (e) => {
+  if (canSteer() && !e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing
+    && !(e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) {
+    const zoom = zoomKey(e);
+    if (zoom) { e.preventDefault(); city!.zoomBy(zoom, true); return; }
+    if (cameraKeys.press(e)) { e.preventDefault(); steerCity(); return; }
+  }
   if (editor && !menu && !gameMenu && !ui.decisions && !ui.briefing && !ui.drawer) {
     const target = e.target as HTMLElement;
     if (e.repeat || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
