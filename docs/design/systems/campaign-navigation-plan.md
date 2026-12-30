@@ -57,7 +57,8 @@ In the first control, 26 tile reads totalled 99 ms. The longest paint occurred i
 1. Separate key-held preparation, visible swaps, shadows, worker response, street path generation and release. Instrument long iterations inside `cityModelSteps` and `neighborhoodLifeSteps`.
 2. If river queries dominate, compare an exact nearest-bank index against brute force. Include intersections, bends, variable widths, off-map points and samples near every clearance threshold. Retain the original if the gain is negligible.
 3. Split long path batches and reuse stable inputs only with explicit dependencies. Preserve deterministic route ordering, C3F lane clipping, gate and doorway clearances. Benchmark allocation and worker transfer before extending caching.
-4. Recheck long key holds, diagonal reversals, zoom during steering, hover and Plan tools. Compare fresh versus repeated runs and native buffer sizes. Publish a residual-cost report against the P0 targets.
+4. If profiling identifies crowd uploads or scene transforms as a bottleneck, run the [bounded renderer studies](campaign-3d-phase-b.md#parallel-performance-and-deferred-studies) separately. Compare changes in bytes, CPU time, draw calls and the next frame. Keep the optional sign, construction and split-shadow work out of P4.
+5. Recheck long key holds, diagonal reversals, zoom during steering, hover and Plan tools. Compare fresh versus repeated runs and native buffer sizes. Publish a residual-cost report against the P0 targets.
 
 **Decision after P4.** Resume C4A. Only propose P5 separately if unchanged overlap still dominates missed targets. Include a small bounded reuse comparison, invalidation design and memory ceiling before considering a different board architecture.
 
