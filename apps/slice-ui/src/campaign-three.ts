@@ -45,6 +45,7 @@ export interface LiveView extends Pick<SliceMap, 'setScene' | 'setDrawMode' | 's
 }
 
 const cacheNavigationGround = true;
+const warmNavigationShaders = true;
 const metre = SHENZHEN.cell_m;
 const clamp = T.MathUtils.clamp;
 const eye = new T.Vector3(...towards);
@@ -326,6 +327,7 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
     }
     previewFrame = requestAnimationFrame(advance);
   }
+  let firstModel = true;
   const baker = new TerrainBaker(slice, request);
   baker.load();
   const warm = window.setTimeout(() => { if (enabled() && scene) baker.warm(scene); }, 600);
@@ -637,6 +639,15 @@ export function createLiveView(canvas: HTMLCanvasElement, slice: Slice, handlers
         surfaces?.model(visible.model);
         night.dress(visible.model);
         world.add(visible.model);
+        if (warmNavigationShaders && firstModel) {
+          // Sparse views can cull entire material batches. Queue their links
+          // together before the first draw starts checking shader results.
+          // Use the live scene's lights and fog, including the immediate zoom
+          // fallback which can appear before the cached ground is ready.
+          renderer.compile(visible.model, view.camera, world);
+          renderer.compile(backdrop.mesh, view.camera, world);
+          firstModel = false;
+        }
         if (prepared?.around) {
           cancelAnimationFrame(previewFrame);
           previewFrame = 0;

@@ -10,6 +10,41 @@ function timed(source, name, call) {
   return hook(source, call, "window.measure('" + name + "', () => " + call + ")");
 }
 
+// Only the first moving submission is instrumented. A slow draw can include a
+// driver wait, shader compilation or buffer setup. No extra WebGL queries.
+const tracePreview = `
+  let tracedPreview = false;
+  function traceFirstPreview() {
+    tracedPreview = true;
+    const owners = new Map([
+      [preview, 'preview'], [backdrop.mesh, 'backdrop'], [horizon.group, 'horizon'],
+      [visible.railPreview, 'visible.railPreview'], [visible.model, 'visible.model'],
+      [board.land, 'board.land'], [crowd.group, 'crowd'], [trains.group, 'trains'],
+      [rain.lines, 'rain'], [ink, 'ink']
+    ]);
+    const draw = renderer.renderBufferDirect;
+    renderer.renderBufferDirect = function (...args) {
+      const t = performance.now();
+      const result = draw.apply(this, args);
+      if (performance.now() - t > 1) {
+        const [, , geometry, material, object] = args;
+        let root = object;
+        while (root && !owners.has(root)) root = root.parent;
+        const program = renderer.properties.get(material).currentProgram;
+        window.record('slowDraw ' + JSON.stringify({
+          source: root ? owners.get(root) : object.name || object.type,
+          material: material.type, materialId: material.id,
+          instanced: !!(object.isInstancedMesh || geometry.isInstancedBufferGeometry),
+          attributes: Object.keys(geometry.attributes).sort(),
+          programId: program?.id ?? null, programCount: renderer.info.programs.length
+        }), t);
+      }
+      return result;
+    };
+    try { renderer.render(world, view.camera); }
+    finally { renderer.renderBufferDirect = draw; }
+  }`;
+
 const server = await createServer({
   root: 'apps/slice-ui', logLevel: 'error',
   server: { host: '127.0.0.1', port: 5481, strictPort: false, hmr: false },
@@ -39,6 +74,11 @@ const server = await createServer({
         return timed(source, 'atlasUpload', 'renderer.initTexture(this.land.material.map!)');
       }
       if (!id.endsWith('/src/campaign-three.ts')) return;
+      source = timed(source, 'shaderWarmup', 'renderer.compile(visible.model, view.camera, world)');
+      source = timed(source, 'fallbackWarmup', 'renderer.compile(backdrop.mesh, view.camera, world)');
+      if (process.argv.includes('--no-shader-warmup')) {
+        source = hook(source, 'const warmNavigationShaders = true;', 'const warmNavigationShaders = false;');
+      }
       if (process.argv.includes('--no-ground-cache')) {
         source = hook(source, 'const cacheNavigationGround = true;', 'const cacheNavigationGround = false;');
       }
@@ -60,9 +100,11 @@ const server = await createServer({
       const draw = 'renderer.render(world, view.camera);';
       const parts = source.split(draw);
       if (parts.length !== 3) throw Error('Update navigation submission hooks');
+      const trace = process.argv.includes('--trace-shaders');
+      if (trace) parts[0] = hook(parts[0], 'function paint(now: number) {', tracePreview + '\n  function paint(now: number) {');
       const submit = kind => `{
         const start = performance.now();
-        renderer.render(world, view.camera);
+        ${trace ? `if (!tracedPreview && (${kind}) === 'preview') traceFirstPreview(); else ` : ''}${draw}
         window.submitted(${kind}, start, canvas, renderer.info, view.camera, baker, backdrop.mesh);
       }`;
       if (process.argv.includes('--ground-study')) {

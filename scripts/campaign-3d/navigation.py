@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
 VIEWPORT = dict(width=1440, height=900)
-RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light, coldZoom, repeatZoom}) => {
+RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light, coldZoom, repeatZoom, delayMs, noParallel, zoomOnly}) => {
   const {fixtures} = await import(path);
   const {createLiveView} = await import('/src/campaign-three.ts');
   const {daylightFor} = await import('/src/campaign-daylight.ts');
@@ -81,6 +81,12 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light
   };
   // Sync query latency includes waiting for the driver and earlier work.
   const gl = WebGL2RenderingContext.prototype;
+  if (noParallel) {
+    const original = gl.getExtension;
+    gl.getExtension = function(name) {
+      return name === 'KHR_parallel_shader_compile' ? null : original.call(this, name);
+    };
+  }
   for (const key of ['getProgramInfoLog', 'getProgramParameter', 'getUniformLocation']) {
     const original = gl[key];
     gl[key] = function(...args) {
@@ -107,7 +113,9 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light
   const context = canvas.getContext('webgl2');
   const adapter = context.getParameter(context.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL);
   if (/swiftshader|llvmpipe|software|basic render/i.test(adapter)) throw Error('Hardware required: ' + adapter);
-  if (!coldZoom) {
+  const parallel = !!context.getExtension('KHR_parallel_shader_compile');
+  if (delayMs !== null) await sleep(delayMs);
+  else if (!coldZoom) {
     await sleep(3000);
     begin('idle'); await sleep(1000); finish();
   }
@@ -127,7 +135,7 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light
       }
     }
   }
-  if (!capture && !drawStudy && !repeatZoom) {
+  if (!capture && !drawStudy && !repeatZoom && !zoomOnly) {
     begin('steer');
     live.steer(1, 0);
     await sleep(3600);
@@ -143,9 +151,9 @@ RUN = """async ({path, capture, viewport, fixture, groundStudy, drawStudy, light
   observer.disconnect();
   const drawPairs = drawStudy ? await collect() : null;
   live.dispose();
-  return {adapter, dpr: devicePixelRatio, phases, samples, images, frames, drawPairs, buildPairs,
+  return {adapter, parallel, dpr: devicePixelRatio, phases, samples, images, frames, drawPairs, buildPairs,
           motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'normal',
-          route: {focus, zoomFactor: .39, steer: capture || drawStudy || repeatZoom ? null : [1,0], holdMs: capture || drawStudy || repeatZoom ? 0 : 3600}};
+          route: {focus, zoomFactor: .39, steer: capture || drawStudy || repeatZoom || zoomOnly ? null : [1,0], holdMs: capture || drawStudy || repeatZoom || zoomOnly ? 0 : 3600}};
 }"""
 
 
@@ -196,11 +204,21 @@ def summarize(data):
     # Idle preparation can run in the gap between the first frame and the idle control.
     durations = [dt for key, _, dt in data['samples'] if key == 'groundSlice']
     data['groundSlices'] = stats(durations) if durations else dict(count=0, max=0, total=0)
+    pre = [row for row in data['samples'] if data['phases']['open']['end'] <= row[1] < data['phases']['zoom']['start']]
+    data['stationary'] = {kind: stats([dt for k, _, dt in pre if k == kind])
+                          for kind in ['groundSlice', 'longTask', 'getProgramInfoLog']}
+    if 'shaderWarmup' in data:
+        opening = data['phases']['open']
+        for kind in ('shaderWarmup', 'fallbackWarmup'):
+            starts = [t for k, t, _ in data['samples'] if k == kind]
+            if len(starts) != int(data['shaderWarmup']) or any(not opening['start'] <= t < opening['end'] for t in starts):
+                raise RuntimeError(f'Unexpected {kind} scheduling')
     if data.get('groundCache') is not None:
         if any(f['backdropVisible'] and f['kind'] == 'complete' for f in data['frames']):
             raise RuntimeError('Backdrop visible on a detailed draw')
         previews = [f for f in data['frames'] if f['phase'] == 'zoom' and f['kind'] == 'preview']
-        if not previews or not previews[0]['backdropVisible'] or previews[0]['cachedGround'] != (data['groundCache'] and not data['coldZoom']):
+        if not previews or not previews[0]['backdropVisible'] or (
+                data.get('delayMs') is None and previews[0]['cachedGround'] != (data['groundCache'] and not data['coldZoom'])):
             raise RuntimeError('Unexpected initial zoom ground')
         if any(k == 'groundSlice' and p['start'] <= t < p['end'] for k, t, _ in data['samples']
                for name, p in data['phases'].items() if name not in ('open', 'idle')):
@@ -234,6 +252,10 @@ def summarize(data):
               'max paint ms', phase['durations'].get('paint', {}).get('max'))
         if name in ('zoom', 'steer') and 'previewMs' not in phase:
             raise RuntimeError(f'Missing {name} preview')
+    if 'shaderWarmup' in data:
+        zoom = data['phases']['zoom']
+        data['openingToPreviewMs'] = zoom['start'] + zoom['previewMs'] - opening['start']
+        data['openingToDetailMs'] = zoom['start'] + zoom['completeMs'] - opening['start']
     if not data['phases']['open']['durations'].get('railModel'):
         raise RuntimeError('Missing rail build timing')
     if not data['phases']['zoom']['durations'].get('advance'):
@@ -248,13 +270,23 @@ def main():
     rail.add_argument('--rail-build-only', action='store_true', help='Build the railway pilot but suppress both motion draws')
     rail.add_argument('--rail-preview', action='store_true', help='Enable the P1 railway pilot')
     rail.add_argument('--rail-draw-study', action='store_true', help='Pair repeated builds and draws at a fixed camera')
+    parser.add_argument('--zoom-only', action='store_true', help='Stop after zoom settlement')
+    parser.add_argument('--no-shader-warmup', action='store_true', help='Control without initial shader linking')
+    parser.add_argument('--trace-shaders', action='store_true', help='Attribute slow first preview draws to materials')
     parser.add_argument('--no-ground-cache', action='store_true', help='Use the coarse relief control during motion')
     parser.add_argument('--repeat-zoom', action='store_true', help='Repeat three close/wide cycles and check resource stability')
-    parser.add_argument('--cold-zoom', action='store_true', help='Zoom immediately after the first complete frame')
+    parser.add_argument('--no-parallel', action='store_true', help='Hide the parallel compile extension from Three')
+    wait = parser.add_mutually_exclusive_group()
+    wait.add_argument('--delay-ms', type=int, help='Zoom this many ms after opening instead of waiting for the idle control')
+    wait.add_argument('--cold-zoom', action='store_true', help='Zoom immediately after the first complete frame')
     parser.add_argument('--light', choices=['day', 'evening', 'rain'], default='day')
     parser.add_argument('--ground-study', action='store_true', help='Capture the backdrop mask and a current-state colour study')
     parser.add_argument('--fixture', default='luohu-1988', choices=['luohu-1988', 'hills', 'water-shore', 'crossing'])
     args = parser.parse_args()
+    if args.zoom_only and args.repeat_zoom:
+        parser.error('Choose either one zoom or repeated cycles')
+    if args.delay_ms is not None and args.delay_ms < 0:
+        parser.error('Use a non-negative delay')
     if args.ground_study:
         args.capture = True
         args.no_ground_cache = True
@@ -283,6 +315,10 @@ def main():
         command.append('--ground-study')
     if args.rail_draw_study:
         command.append('--rail-draw-study')
+    if args.no_shader_warmup:
+        command.append('--no-shader-warmup')
+    if args.trace_shaders:
+        command.append('--trace-shaders')
     server = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, text=True)
     try:
         url = next(line.strip() for line in server.stdout if line.startswith('http://'))
@@ -298,9 +334,9 @@ def main():
             page.goto(url + 'navigation.html')
             data = page.evaluate(RUN, dict(path='/@fs/' + Path(__file__).with_name('fixtures.js').resolve().as_posix(),
                                            capture=args.capture, viewport=VIEWPORT, fixture=args.fixture, light=args.light,
-                                           coldZoom=args.cold_zoom, repeatZoom=args.repeat_zoom, groundStudy=args.ground_study, drawStudy=args.rail_draw_study))
+                                           coldZoom=args.cold_zoom, delayMs=args.delay_ms, noParallel=args.no_parallel, zoomOnly=args.zoom_only, repeatZoom=args.repeat_zoom, groundStudy=args.ground_study, drawStudy=args.rail_draw_study))
             data.update(browser=browser.version, viewport=VIEWPORT, capture=args.capture, fixture=args.fixture, groundStudy=args.ground_study,
-                        groundCache=not args.no_ground_cache, repeatZoom=args.repeat_zoom, coldZoom=args.cold_zoom, light=args.light,
+                        shaderWarmup=not args.no_shader_warmup, traceShaders=args.trace_shaders, groundCache=not args.no_ground_cache, repeatZoom=args.repeat_zoom, coldZoom=args.cold_zoom, delayMs=args.delay_ms, light=args.light,
                         railPreview=args.rail_preview, railBuilt=args.rail_preview or args.rail_build_only, presentation='city', **revision)
             browser.close()
             if errors:

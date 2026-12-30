@@ -103,7 +103,7 @@ Median first preview improved from 25.0 to 10.9 ms and median release from 591 t
 
 - The cached ground alone matched the Luohu study PNG byte for byte. With the rail preview, settled PNGs matched the original for Luohu Day, Evening and Rain, the 1979 hills, 1984 shore and 1984 crossing. The station, crossing and Luohu hardware inspection tour passed both pick checks, zero return differences, stable memory and all placement and budget checks.
 - Evening no longer exposes bright daytime opening fields beyond the retained board once the map is prepared. Edges remain soft. Rain uses the scene lighting on the temporary surface. Exact wet-role replay belongs to the detailed terrain. Neither roads nor buildings have been extended here.
-- The first coastal zoom still stalls. Separate single timing checks took 317 / 340 ms without rail and 468 / 475 ms with rail (coarse / cached ground). Between 294 and 439 ms elapsed inside WebGL program log queries. Rain in Luohu measured 34 / 63 ms with rail. These calls can include pending GPU work. Trace first use of preview materials and compile waits before adding other motion batches. Keep the railway experimental until this is understood.
+- The first coastal zoom still stalls. Separate single timing checks took 317 / 340 ms without rail and 468 / 475 ms with rail (coarse / cached ground). Between 294 and 439 ms elapsed inside WebGL program log queries. Rain in Luohu measured 34 / 63 ms with rail. These calls can include pending GPU work. The [coastal shader follow-up](coastal-shaders.md) traced this to previously culled batches and tested early linking before further motion work. Keep the railway experimental until this is understood.
 
 ### Reproduction
 

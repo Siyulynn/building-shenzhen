@@ -2,6 +2,8 @@
 
 [Performance targets](../../docs/design/systems/campaign-navigation.md) · [Implementation plan](../../docs/design/systems/campaign-navigation-plan.md)
 
+The [coastal first-zoom investigation](coastal-shaders.md) traces first-use waits and compares linking before the opening draw with the original path.
+
 **[P1 follow-up](navigation-p1.md)** isolated construction and drawing costs and compared the zoom boundary on four routes. The original timing order did not hold on repeat.
 
 **Initial decision.** Keep the railway pilot off by default. The tracks remain visible farther into the first zoom frame. All three successful pilot runs exceeded the 33 ms steering p95 target. All three controls met it. The spread in opening times and a failed release warrant a closer comparison before shipping.
